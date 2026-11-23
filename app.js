@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 2;
+  var SCHEMA_VERSION = 3;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -139,7 +139,7 @@
   function pushState() {
     if (!S || pushing) return;
     pushing = true;
-    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] })
+    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] })
       .then(function (d) {
         if (d && d.auth) {
           var had = Object.keys(S.auth || {}).length;
@@ -183,7 +183,7 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({
         at: Date.now(),
-        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] }
+        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }
       }));
     } catch (e) { /* quota piena o navigazione privata */ }
   }
@@ -246,6 +246,8 @@
     if (!Array.isArray(S.schemes)) S.schemes = [];
     if (!Array.isArray(S.athletes)) S.athletes = [];
     if (!Array.isArray(S.savedStudies)) S.savedStudies = [];
+    if (!Array.isArray(S.groups)) S.groups = [];
+    if (!Array.isArray(S.notifications)) S.notifications = [];
     var version = Number(S.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
     if (version > SCHEMA_VERSION) {
@@ -303,7 +305,9 @@
       foods: JSON.parse(JSON.stringify(data.foods)),
       schemes: JSON.parse(JSON.stringify(data.schemes)),
       athletes: JSON.parse(JSON.stringify(data.athletes)),
-      savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : []
+      savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : [],
+      groups: Array.isArray(data.groups) ? JSON.parse(JSON.stringify(data.groups)) : [],
+      notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : []
     });
     try { normalize(); }
     catch (error) { S = previous; throw error; }
@@ -470,6 +474,7 @@
   /* ===================== navigazione ===================== */
   var NAV = [
     { id: 'atleti', label: 'Atleti' },
+    { id: 'gruppi', label: 'Gruppi' },
     { id: 'inbox', label: 'Inbox' },
     { id: 'schemi', label: 'Schemi' },
     { id: 'alimenti', label: 'Alimenti' },
@@ -484,6 +489,7 @@
     }, 0) : 0;
     var counts = {
       atleti: S ? S.athletes.length : 0,
+      gruppi: S ? (S.groups || []).length : 0,
       inbox: unread,
       schemi: S ? S.schemes.length : 0,
       alimenti: S ? S.foods.length : 0,
@@ -510,7 +516,7 @@
     if (bn) bn.style.display = (ROLE === 'coach') ? '' : 'none';
     if (shell) shell.style.gridTemplateColumns = (ROLE === 'coach') ? '' : '1fr';
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'mio'].forEach(function (v) {
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -524,6 +530,7 @@
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
     else if (UI.view === 'spesa') { show('spesa'); renderSpesa(); }
+    else if (UI.view === 'gruppi') { show('gruppi'); renderGruppi(); }
     else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
     else { UI.view = 'atleti'; show('atleti'); renderDashboard(); }
   }
@@ -1414,6 +1421,147 @@
   }
 
 
+  /* ===================== vista: gruppi ===================== */
+  function renderGruppi() {
+    var host = $('#view-gruppi');
+    var groups = S.groups || [];
+    var athletes = S.athletes || [];
+    var notifs = (S.notifications || []).filter(function (n) { return n.kind === 'message' || n.kind === 'email'; });
+
+    var groupCards = groups.map(function (g) {
+      var members = athletes.filter(function (a) { return (g.ids || []).indexOf(a.id) >= 0; });
+      var memberChips = members.length ? members.map(function (a) {
+        return '<button class="chip" data-group-rem-ath="' + esc(g.id) + '|' + esc(a.id) + '" style="margin:2px;cursor:pointer" title="Rimuovi dal gruppo">' + esc(a.name) + ' ×</button>';
+      }).join('') : '<span class="hint">Nessun atleta assegnato</span>';
+      var avail = athletes.filter(function (a) { return (g.ids || []).indexOf(a.id) < 0; });
+      return '<div class="card" data-group-id="' + esc(g.id) + '">' +
+        '<div class="card-head"><div><h2>' + esc(g.name) + '</h2><div class="hint">' + members.length + ' atleti</div></div>' +
+        '<div class="row wrap">' +
+        '<button class="btn ghost sm" data-group-rename="' + esc(g.id) + '">Rinomina</button>' +
+        '<button class="btn ghost sm danger" data-group-del="' + esc(g.id) + '">Elimina</button>' +
+        '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
+        '</div></div>' +
+        '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
+        (avail.length ? '<div class="row wrap" style="margin-top:10px"><span class="hint">Aggiungi:</span>' +
+          avail.map(function (a) {
+            return '<button class="btn ghost sm" data-group-add-ath="' + esc(g.id) + '|' + esc(a.id) + '">+ ' + esc(a.name) + '</button>';
+          }).join('') + '</div>' : '') +
+        '</div></div>';
+    }).join('') || '<div class="empty-box">Nessun gruppo creato. Crea il primo gruppo per organizzare gli atleti.</div>';
+
+    var notifRows = notifs.length ? notifs.slice(-20).reverse().map(function (n) {
+      var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      var groupName = '';
+      if (n.meta && n.meta.group) {
+        var grp = groups.find(function (g) { return g.id === n.meta.group; });
+        groupName = grp ? ' → ' + esc(grp.name) : '';
+      }
+      return '<div class="food-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
+        '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + (n.read ? ' · letto' : '') + '</div></div></div>';
+    }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
+
+    host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
+      '<button class="btn primary" data-act="newGroup">+ Nuovo gruppo</button></div>' +
+      '<div class="card"><div class="card-head"><div><h2>Gruppi creati</h2><div class="hint">' + groups.length + ' gruppi · ' + athletes.length + ' atleti totali</div></div></div>' +
+      groupCards + '</div>' +
+      '<div class="card"><div class="card-head"><div><h2>Notifiche recenti</h2><div class="hint">Messaggi e email inviate ai gruppi</div></div></div>' + notifRows + '</div>';
+  }
+
+  /* --- modali gruppi --- */
+  function newGroupModal() {
+    var athletes = S.athletes || [];
+    var checks = athletes.map(function (a) {
+      return '<label class="row" style="gap:8px;padding:4px 0"><input type="checkbox" name="grpAth" value="' + esc(a.id) + '"> ' + esc(a.name) + '</label>';
+    }).join('') || '<div class="empty">Nessun atleta disponibile</div>';
+    openModal(
+      '<div class="row between"><div><span class="chip">Gruppo</span><h2 style="margin-top:8px">Nuovo gruppo</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<input class="input" id="grpName" placeholder="Nome gruppo (es. agonisti, master, esordienti)…" maxlength="80">' +
+      '<div style="max-height:260px;overflow-y:auto">' + checks + '</div>' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+      '<button class="btn primary" data-act="saveNewGroup">Crea gruppo</button></div>');
+  }
+
+  function renameGroupModal(gid) {
+    var group = (S.groups || []).find(function (g) { return g.id === gid; });
+    if (!group) return;
+    openModal(
+      '<div class="row between"><div><span class="chip">Gruppo</span><h2 style="margin-top:8px">Rinomina gruppo</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<input class="input" id="grpRenameName" value="' + esc(group.name) + '" maxlength="80">' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+      '<button class="btn primary" data-act="saveRenameGroup" data-id="' + esc(gid) + '">Salva</button></div>');
+  }
+
+  function notifyGroupModal(gid) {
+    var group = (S.groups || []).find(function (g) { return g.id === gid; });
+    if (!group) return;
+    var memberCount = (group.ids || []).length;
+    openModal(
+      '<div class="row between"><div><span class="chip">Notifica</span><h2 style="margin-top:8px">Invia a ' + esc(group.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">' + memberCount + ' atleti nel gruppo</p>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<textarea class="input" id="grpNotifText" rows="4" placeholder="Scrivi il messaggio da inviare al gruppo…" maxlength="2000"></textarea>' +
+      '<div class="row wrap" style="gap:8px">' +
+      '<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="grpNotifKind" value="email"> Invia anche via email (se configurata)</label>' +
+      '</div>' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+      '<button class="btn primary" data-act="sendGroupNotif" data-id="' + esc(gid) + '">Invia notifica</button></div>');
+  }
+
+  function saveNewGroup() {
+    var nameInput = $('#grpName');
+    var name = nameInput ? nameInput.value.trim() : '';
+    if (!name || name.length < 2) { toast('Nome gruppo non valido (minimo 2 caratteri)', true); return; }
+    var checks = document.querySelectorAll('input[name="grpAth"]:checked');
+    var ids = Array.prototype.map.call(checks, function (c) { return c.value; });
+    api('POST', '/api/groups', { name: name, ids: ids }).then(function (r) {
+      if (r.ok) {
+        S.groups = r.groups || S.groups;
+        closeModal(); save(); render(); toast('Gruppo "' + name + '" creato');
+      } else { toast(r.error || 'Errore creazione gruppo', true); }
+    });
+  }
+
+  function saveRenameGroup(el) {
+    var gid = el.getAttribute('data-id');
+    var nameInput = $('#grpRenameName');
+    var name = nameInput ? nameInput.value.trim() : '';
+    if (!name || name.length < 2) { toast('Nome non valido', true); return; }
+    api('PUT', '/api/groups', { id: gid, name: name }).then(function (r) {
+      if (r.ok) {
+        var g = (S.groups || []).find(function (x) { return x.id === gid; });
+        if (g) g.name = name;
+        closeModal(); save(); render(); toast('Gruppo rinominato');
+      } else { toast(r.error || 'Errore', true); }
+    });
+  }
+
+  function sendGroupNotif(el) {
+    var gid = el.getAttribute('data-id');
+    var textInput = $('#grpNotifText');
+    var text = textInput ? textInput.value.trim() : '';
+    if (!text) { toast('Scrivi prima il messaggio', true); return; }
+    var emailChk = $('#grpNotifKind');
+    var kind = emailChk && emailChk.checked ? 'email' : 'message';
+    api('POST', '/api/notify-group', { groupId: gid, text: text, kind: kind }).then(function (r) {
+      if (r.ok) {
+        S.notifications = (S.notifications || []).concat([{
+          id: 'n_' + Date.now(), kind: kind, to: 'group:' + gid, text: text,
+          meta: { group: gid, from: 'coach' }, created: Date.now(), read: false
+        }]);
+        closeModal(); save(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti');
+      } else { toast(r.error || 'Errore invio notifica', true); }
+    });
+  }
+
+
   /* ===================== vista: atleta ===================== */
   function renderMio() {
     var host = $('#view-mio');
@@ -1438,7 +1586,36 @@
         : '<div class="card"><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div><h2>Giorno libero</h2>' +
           '<p class="hint">Il coach non ha assegnato un piano a questo giorno.</p></div>') +
       checkinCard(a) +
-      messagesCard(a);
+      messagesCard(a) +
+      notificationsCard(a) +
+      passwordCard(a);
+  }
+
+  function passwordCard(a) {
+    if (ROLE !== 'atleta') return '';
+    return '<div class="card"><div class="card-head"><h2>La tua password</h2></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<p class="hint" style="margin:0 0 10px">Cambia la password di accesso al tuo profilo. Il coach resta l\'unico a poterla reimpostare se la dimentichi.</p>' +
+      '<div class="grid" style="gap:8px">' +
+      '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
+      '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 4 caratteri)" autocomplete="new-password">' +
+      '<button class="btn primary" data-act="athleteChangePass">Cambia password</button>' +
+      '</div></div></div>';
+  }
+
+  function notificationsCard(a) {
+    var notifs = (S.notifications || []).filter(function (n) { return n.to === a.id; });
+    if (!notifs.length) return '';
+    var rows = notifs.slice(-10).reverse().map(function (n) {
+      var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      var icon = n.kind === 'email' ? '✉' : '💬';
+      return '<div class="food-row" style="' + (n.read ? 'opacity:0.6' : '') + '">' +
+        '<div class="grow"><b>' + icon + ' ' + esc(n.text.slice(0, 100)) + (n.text.length > 100 ? '…' : '') + '</b>' +
+        '<div class="hint">' + esc(dateStr) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
+        (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Segna letto</button>' : '') +
+        '</div>';
+    }).join('');
+    return '<div class="card"><div class="card-head"><h2>Notifiche dal coach</h2><div class="hint">' + notifs.length + ' messaggi</div></div>' + rows + '</div>';
   }
 
   function roDay(a, sc, i) {
@@ -1748,6 +1925,67 @@
       return;
     }
 
+    var notifRead = t.closest('[data-notif-read]');
+    if (notifRead) {
+      var nid = notifRead.getAttribute('data-notif-read');
+      var nObj = (S.notifications || []).find(function (n) { return n.id === nid; });
+      if (nObj) {
+        nObj.read = true;
+        save();
+        api('POST', '/api/notifications', { id: nid }).catch(function () {});
+        render();
+      }
+      return;
+    }
+
+    var groupRename = t.closest('[data-group-rename]');
+    if (groupRename) { renameGroupModal(groupRename.getAttribute('data-group-rename')); return; }
+
+    var groupDel = t.closest('[data-group-del]');
+    if (groupDel) {
+      var gdelId = groupDel.getAttribute('data-group-del');
+      var gdelName = (S.groups || []).find(function (g) { return g.id === gdelId; });
+      if (gdelName) {
+        confirmDialog('Eliminare il gruppo "' + gdelName.name + '"?', 'Gli atleti non verranno eliminati, solo il gruppo.', 'Elimina', function () {
+          S.groups = (S.groups || []).filter(function (g) { return g.id !== gdelId; });
+          save(); render(); toast('Gruppo eliminato');
+        });
+      }
+      return;
+    }
+
+    var groupNotify = t.closest('[data-group-notify]');
+    if (groupNotify) { notifyGroupModal(groupNotify.getAttribute('data-group-notify')); return; }
+
+    var groupAddAth = t.closest('[data-group-add-ath]');
+    if (groupAddAth) {
+      var gaaParts = groupAddAth.getAttribute('data-group-add-ath').split('|');
+      var gaaGid = gaaParts[0];
+      var gaaAid = gaaParts[1];
+      var gaaGroup = (S.groups || []).find(function (g) { return g.id === gaaGid; });
+      if (gaaGroup) {
+        gaaGroup.ids = gaaGroup.ids || [];
+        if (gaaGroup.ids.indexOf(gaaAid) < 0) gaaGroup.ids.push(gaaAid);
+        gaaGroup.updated = Date.now();
+        save(); render(); toast('Atleta aggiunto al gruppo');
+      }
+      return;
+    }
+
+    var groupRemAth = t.closest('[data-group-rem-ath]');
+    if (groupRemAth) {
+      var graParts = groupRemAth.getAttribute('data-group-rem-ath').split('|');
+      var graGid = graParts[0];
+      var graAid = graParts[1];
+      var graGroup = (S.groups || []).find(function (g) { return g.id === graGid; });
+      if (graGroup) {
+        graGroup.ids = (graGroup.ids || []).filter(function (id) { return id !== graAid; });
+        graGroup.updated = Date.now();
+        save(); render(); toast('Atleta rimosso dal gruppo');
+      }
+      return;
+    }
+
     var actEl = t.closest('[data-act]');
     if (!actEl) return;
     act(actEl.getAttribute('data-act'), actEl);
@@ -1758,6 +1996,22 @@
     var sc = schemeById(UI.schemeId);
 
     switch (name) {
+      case 'newGroup':
+        newGroupModal();
+        break;
+
+      case 'saveNewGroup':
+        saveNewGroup();
+        break;
+
+      case 'saveRenameGroup':
+        saveRenameGroup(el);
+        break;
+
+      case 'sendGroupNotif':
+        sendGroupNotif(el);
+        break;
+
       case 'newAthlete': {
         var n = S.athletes.length + 1;
         var na = {
@@ -1817,6 +2071,21 @@
       case 'setupPass':
         showSetup();
         break;
+
+      case 'athleteChangePass': {
+        var oldPass = $('#athOldPass') ? $('#athOldPass').value : '';
+        var newPass = $('#athNewPass') ? $('#athNewPass').value : '';
+        if (!oldPass || !newPass) { toast('Compila entrambi i campi', true); return; }
+        if (newPass.length < 4) { toast('La nuova password deve avere almeno 4 caratteri', true); return; }
+        api('POST', '/api/athlete-password', { oldPass: oldPass, newPass: newPass }).then(function (r) {
+          if (r.ok) {
+            if ($('#athOldPass')) $('#athOldPass').value = '';
+            if ($('#athNewPass')) $('#athNewPass').value = '';
+            toast('Password cambiata con successo');
+          } else { toast(r.error || 'Errore cambio password', true); }
+        });
+        break;
+      }
 
       case 'changePass':
         if (ROLE !== 'coach') return;
@@ -2198,7 +2467,7 @@
           '</div>' +
         '</div>'
       );
-      $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] }, null, 1);
+      $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }, null, 1);
       $('#bkCopy').addEventListener('click', function () {
         $('#bkText').select();
         try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
@@ -2226,9 +2495,12 @@
       if (ROLE === 'coach') {
         adoptServerData(st.athletes || []);
         if (st.auth) S.auth = st.auth;
+        if (Array.isArray(st.groups)) S.groups = st.groups;
+        if (Array.isArray(st.notifications)) S.notifications = st.notifications;
       } else {
         if (Array.isArray(st.foods)) S.foods = st.foods;
         if (Array.isArray(st.schemes)) S.schemes = st.schemes;
+        if (Array.isArray(st.notifications)) S.notifications = st.notifications;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);

@@ -2,7 +2,7 @@
 
 /* State migrations are additive and preserve unknown fields so older clients
    and newer server versions can coexist without dropping user data. */
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -30,7 +30,15 @@ function migrateState(input) {
     state.schemaVersion = 2;
   }
 
+  if (version < 3) {
+    if (!Array.isArray(state.groups)) state.groups = [];
+    if (!Array.isArray(state.notifications)) state.notifications = [];
+    state.schemaVersion = 3;
+  }
+
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];
+  if (!Array.isArray(state.groups)) state.groups = [];
+  if (!Array.isArray(state.notifications)) state.notifications = [];
   return state;
 }
 

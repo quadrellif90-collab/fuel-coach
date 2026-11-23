@@ -356,7 +356,8 @@ function sessionInfo(s) {
 function athleteState(athleteId) {
   const a = state.athletes.find((x) => x.id === athleteId);
   if (!a) return null;
-  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a] };
+  const myNotifs = (state.notifications || []).filter(function (n) { return n.to === athleteId; }).slice(-30);
+  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a], notifications: myNotifs };
 }
 
 /* ---------------- API ---------------- */
@@ -505,7 +506,8 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 200, {
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
-        savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0
+        savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0,
+        groups: state.groups || [], notifications: state.notifications || []
       });
     }
     const st = athleteState(sess.athleteId);
@@ -545,6 +547,8 @@ async function api(req, res, pathname, searchParams) {
     state.schemes = incoming.schemes;
     state.athletes = incoming.athletes;
     if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
+    if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
+    if (Array.isArray(incoming.notifications)) state.notifications = incoming.notifications;
     state.schemaVersion = CURRENT_SCHEMA_VERSION;
     state.updatedAt = Date.now();
     state.auth = rebuildAuth(state.auth || {}, state.athletes);
@@ -662,6 +666,146 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
     }
     return sendJson(res, 200, { ok: true });
+  }
+
+  /* ==================== Gruppi atleti (coach) ==================== */
+  function ensureGroups() {
+    if (!Array.isArray(state.groups)) state.groups = [];
+    if (!Array.isArray(state.notifications)) state.notifications = [];
+  }
+  function sendNotification(kind, targetIds, text, meta) {
+    var now = Date.now();
+    var items = (Array.isArray(targetIds) ? targetIds : []).map(function (id) {
+      return { id: 'n_' + crypto.randomBytes(4).toString('hex'), kind: kind, to: id,
+        text: text, meta: meta || {}, created: now, read: false };
+    });
+    state.notifications = (state.notifications || []).concat(items);
+    if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
+  }
+
+  if (pathname === '/api/groups' && req.method === 'GET') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    ensureGroups();
+    return sendJson(res, 200, { groups: state.groups || [], notifications: state.notifications || [] });
+  }
+
+  if (pathname === '/api/groups' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var gBody = await bodyJson(req);
+    var gName = String((gBody && gBody.name) || '').trim();
+    if (!gName || gName.length < 2) return sendJson(res, 400, { error: 'nome gruppo non valido' });
+    var gIds = Array.isArray(gBody && gBody.ids) ? gBody.ids : [];
+    ensureGroups();
+    var group = { id: 'g_' + crypto.randomBytes(4).toString('hex'), name: gName, ids: gIds, created: Date.now() };
+    state.groups.push(group);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, group: group, groups: state.groups });
+  }
+
+  if (pathname === '/api/groups' && req.method === 'PUT') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var uBody = await bodyJson(req);
+    var uGid = uBody && uBody.id;
+    var uEntry = (state.groups || []).find(function (g) { return g.id === uGid; });
+    if (!uEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    if (uBody.name != null) uEntry.name = String(uBody.name).trim();
+    if (Array.isArray(uBody.ids)) uEntry.ids = uBody.ids;
+    uEntry.updated = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, group: uEntry, groups: state.groups });
+  }
+
+  if (pathname === '/api/groups' && req.method === 'DELETE') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var dBody = await bodyJson(req);
+    var dGid = dBody && dBody.id;
+    state.groups = (state.groups || []).filter(function (g) { return g.id !== dGid; });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, groups: state.groups });
+  }
+
+  /* Notifica rapida a un gruppo (coach) */
+  if (pathname === '/api/notify-group' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var nBody = await bodyJson(req);
+    var nGid = nBody && nBody.groupId;
+    var nText = String((nBody && nBody.text) || '').trim().slice(0, 2000);
+    var nKind = nBody && nBody.kind ? String(nBody.kind) : 'message';
+    if (!nText) return sendJson(res, 400, { error: 'messaggio vuoto' });
+    var nEntry = (state.groups || []).find(function (g) { return g.id === nGid; });
+    if (!nEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    sendNotification(nKind, nEntry.ids || [], nText, { group: nEntry.id, from: 'coach' });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, sent: (nEntry.ids || []).length });
+  }
+
+  /* Notifiche per l'atleta loggato */
+  if (pathname === '/api/notifications' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var myNotifs = (state.notifications || []).filter(function (n) { return n.to === sess.athleteId; });
+    return sendJson(res, 200, { notifications: myNotifs.slice(-50) });
+  }
+
+  /* Segna notifica come letta (atleta) */
+  if (pathname === '/api/notifications' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var rBody = await bodyJson(req);
+    var rNid = rBody && rBody.id;
+    var rNotif = (state.notifications || []).find(function (n) { return n.id === rNid && n.to === sess.athleteId; });
+    if (!rNotif) return sendJson(res, 404, { error: 'notifica non trovata' });
+    rNotif.read = true;
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* ==================== Email (coach) — Resend ==================== */
+  if (pathname === '/api/email-config' && req.method === 'GET') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    return sendJson(res, 200, {
+      configured: !!process.env.RESEND_API_KEY,
+      emailFrom: process.env.EMAIL_FROM || ''
+    });
+  }
+
+  if (pathname === '/api/send-email' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var eBody = await bodyJson(req);
+    var eTo = String((eBody && eBody.to) || '').trim();
+    var eSubject = String((eBody && eBody.subject) || 'Fuel Coach');
+    var eText = String((eBody && eBody.text) || '').trim();
+    if (!eTo || !eText) return sendJson(res, 400, { error: 'destinatario e messaggio obbligatori' });
+    try {
+      var resendKey = process.env.RESEND_API_KEY || '';
+      var emailFrom = process.env.EMAIL_FROM || 'noreply@fuelcoach.local';
+      if (!resendKey) {
+        return sendJson(res, 503, { error: 'Email non configurata: imposta RESEND_API_KEY e EMAIL_FROM nelle variabili del server (gratuito su resend.com)' });
+      }
+      var r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + resendKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: emailFrom, to: eTo, subject: eSubject, text: eText })
+      });
+      if (!r.ok) {
+        var errText = await r.text().catch(function () { return ''; });
+        return sendJson(res, 502, { error: 'email non inviata (HTTP ' + r.status + '): ' + errText.slice(0, 200) });
+      }
+      ensureGroups();
+      sendNotification('email', [sess.athleteId || 'coach'], 'Email inviata: ' + eSubject, { to: eTo });
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'email inviata ma salvataggio stato non riuscito' });
+      return sendJson(res, 200, { ok: true });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'email non inviata: ' + e.message });
+    }
   }
 
   return sendJson(res, 404, { error: 'non trovato' });
