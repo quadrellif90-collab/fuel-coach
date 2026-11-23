@@ -312,8 +312,8 @@
     return (S && S.athletes) ? (S.athletes.filter(function (a) { return a.id === id; })[0] || null) : null;
   }
   function athlete() { return athleteById(UI.athleteId); }
-  function schemeById(id) { return (S.schemes.filter(function (s) { return s.id === id; })[0]) || null; }
-  function foodById(id) { return (S.foods.filter(function (f) { return f.id === id; })[0]) || null; }
+  function schemeById(id) { return (S && S.schemes) ? (S.schemes.filter(function (s) { return s.id === id; })[0] || null) : null; }
+  function foodById(id) { return (S && S.foods) ? (S.foods.filter(function (f) { return f.id === id; })[0] || null) : null; }
   function findMeal(sc, mealId) {
     if (!sc) return null;
     return sc.meals.filter(function (m) { return m.id === mealId; })[0] || null;
@@ -1539,6 +1539,7 @@
   function onClick(e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (!S) return;
 
     var closeBtn = t.closest('[data-close]');
     if (closeBtn) { closeModal(); return; }
@@ -1949,6 +1950,7 @@
   function onChange(e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (!S) return;
     var a = athlete();
     var sc = schemeById(UI.schemeId);
 
@@ -2170,6 +2172,8 @@
         adoptServerData(st.athletes || []);
         if (st.auth) S.auth = st.auth;
       } else {
+        if (Array.isArray(st.foods)) S.foods = st.foods;
+        if (Array.isArray(st.schemes)) S.schemes = st.schemes;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);
