@@ -20,7 +20,7 @@ const COACH_PASSWORD = PASSWORD_FROM_ENV ? process.env.COACH_PASSWORD : 'coach20
 /* Password con cui si entra la prima volta, prima di sceglierne una propria. */
 const DEFAULT_COACH_PASSWORD = 'cosch2026';
 const STARTER_PASSWORDS = ['cosch2026', 'coach2026'];
-const USDA_API_KEY = (process.env.USDA_API_KEY || '').trim();
+/* USDA rimosso: la ricerca alimentare usa Open Food Facts (Italia). */
 
 const sessions = new Map(); /* sid -> { role, athleteId } */
 let state = null;
@@ -89,6 +89,8 @@ function seedState(prevAuth) {
     schemes: seed.buildDefaultSchemes(),
     athletes,
     savedStudies: [],
+    groups: [],
+    notifications: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
 }
@@ -463,17 +465,11 @@ async function api(req, res, pathname, searchParams) {
     if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
     if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
-    const source = String(searchParams && searchParams.get('source') || 'usda').trim().toLowerCase();
     try {
-      if (source === 'off' || source === 'openfoodfacts' || source === 'italia') {
-        const foods = await integrations.searchOpenFoodFacts(query);
-        return sendJson(res, 200, { foods: foods, source: 'Open Food Facts (Italia)' });
-      }
-      const foods = await integrations.searchFoodDataCentral(query, USDA_API_KEY);
-      return sendJson(res, 200, { foods: foods, source: 'USDA FoodData Central' });
+      const foods = await integrations.searchOpenFoodFacts(query);
+      return sendJson(res, 200, { foods: foods, source: 'Open Food Facts (Italia)' });
     } catch (e) {
-      const usdaMissing = (source !== 'off' && source !== 'openfoodfacts' && source !== 'italia' && !USDA_API_KEY);
-      return sendJson(res, usdaMissing ? 503 : 502, { error: e.message });
+      return sendJson(res, 502, { error: e.message });
     }
   }
 
@@ -493,7 +489,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, {
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
       configured: USE_SUPABASE,
-      foodDataConfigured: !!USDA_API_KEY,
+      foodDataConfigured: true,
       schemaVersion: state.schemaVersion || 1,
       ready: storageReady,
       canWrite: !storageBlocker(),
@@ -639,6 +635,21 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
     }
     return sendJson(res, 200, { code: entry.code, user: entry.user });
+  }
+
+  /* Self-service password dell'atleta: serve la password attuale e la nuova.
+     Il coach vede e modifica sempre (/api/code). */
+  if (pathname === '/api/athlete-password' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    const body = await bodyJson(req);
+    const oldPass = String((body && body.oldPass) || '');
+    const newPass = String((body && body.newPass) || '');
+    const entry = state.auth && state.auth[sess.athleteId];
+    if (!entry || entry.code !== oldPass) return sendJson(res, 403, { error: 'password attuale non valida' });
+    if (newPass.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
+    entry.code = newPass;
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, code: entry.code });
   }
 
   if (pathname === '/api/reset' && req.method === 'POST') {

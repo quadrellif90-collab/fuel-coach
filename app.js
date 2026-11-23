@@ -498,7 +498,7 @@
     }).join('');
     $('#bottomnav').innerHTML = NAV.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
-    }).join('');
+    }).join('') + '<button data-act="toggleTheme" class="theme-toggle">Tema</button>';
   }
 
   function render() {
@@ -1116,16 +1116,12 @@
 
     host.innerHTML = '<div class="page-head"><div><h1>Alimenti</h1><div class="sub">Ricerca ampia, valori tracciabili e modifica della tua libreria nutrizionale.</div></div>' +
       '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button></div>' +
-      '<div class="card"><div class="card-head"><div><h2>Ricerca nei database alimentari</h2><div class="hint">USDA FoodData Central oppure Open Food Facts (Italia) · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
-      '<span class="chip ' + (UI.foodRemoteSource === 'usda' ? (HEALTH && HEALTH.foodDataConfigured ? 'ok' : 'warn') : 'ok') + '">' + (UI.foodRemoteSource === 'usda' ? (HEALTH && HEALTH.foodDataConfigured ? 'USDA collegato' : 'USDA: chiave richiesta') : 'Open Food Facts: disponibile') + '</span></div>' +
-      '<form id="foodRemoteForm"><div class="row wrap"><select class="input" id="foodSource" style="max-width:220px">' +
-      '<option value="usda"' + (UI.foodRemoteSource === 'usda' ? ' selected' : '') + '>USDA FoodData Central</option>' +
-      '<option value="off"' + (UI.foodRemoteSource === 'off' ? ' selected' : '') + '>Open Food Facts (Italia)</option>' +
-      '</select><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca: oats, riso, banana, pasta…" autocomplete="off">' +
+      '<div class="card"><div class="card-head"><div><h2>Ricerca in Open Food Facts (Italia)</h2><div class="hint">Database collaborativo di prodotti alimentari italiani · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
+      '<span class="chip ok">Disponibile senza chiave</span></div>' +
+      '<form id="foodRemoteForm"><div class="row wrap"><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca: pasta, riso, banana, olio…" autocomplete="off">' +
       '<button class="btn primary" type="submit">Cerca database</button></div></form>' +
-      (UI.foodRemoteSource === 'usda' && (!HEALTH || !HEALTH.foodDataConfigured) ? '<p class="hint">Per USDA serve una chiave gratuita FoodData Central: <a href="https://api.data.gov/signup/" target="_blank" rel="noopener noreferrer">richiedila qui</a>, poi registrala nelle chiavi del progetto. La chiave non viene inviata al browser. Open Food Facts non richiede chiave.</p>' : '') +
       '<div class="remote-list">' + remoteResults + '</div>' +
-      '<p class="hint">Fonte attiva: ' + (UI.foodRemoteSource === 'usda' ? '<a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>, pubblico dominio.' : '<a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, dati collaborativi (ODbL).') + ' I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
+      '<p class="hint">Fonte: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, dati collaborativi (ODbL). I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
       '<div class="card"><div class="card-head"><div><h2>Libreria alimenti</h2><div class="hint">' + list.length + ' di ' + S.foods.length + ' alimenti · macro per 100 g</div></div>' +
       '<div class="row wrap"><input class="input" id="foodSearch" placeholder="Cerca nome, categoria o fonte…" value="' + esc(UI.foodQ) + '" style="max-width:280px">' +
       '<select class="input" id="foodCategory" style="max-width:170px"><option value="">Tutte le categorie</option>' +
@@ -1169,14 +1165,13 @@
     return 'Altro';
   }
 
-  function searchFoodDatabase(query, source) {
-    if (source) UI.foodRemoteSource = source;
+  function searchFoodDatabase(query) {
     UI.foodRemoteQuery = query;
     UI.foodRemoteLoading = true;
     UI.foodRemoteError = '';
     UI.foodRemoteResults = [];
     render();
-    api('GET', '/api/food-search?q=' + encodeURIComponent(query) + '&source=' + encodeURIComponent(UI.foodRemoteSource)).then(function (data) {
+    api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
       UI.foodRemoteResults = Array.isArray(data.foods) ? data.foods : [];
       UI.foodRemoteLoading = false;
       if (UI.view === 'alimenti') render();
@@ -1436,7 +1431,7 @@
           '<div><h1 style="font-size:22px">' + esc(a.name) + '</h1>' +
             '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') + ' · base ' + a.base + ' kcal</div></div>' +
         '</div>' +
-        '<div class="head-tools"><button class="btn" data-act="printDay">Stampa</button></div>' +
+        '<div class="head-tools"><button class="btn ghost sm" data-act="toggleTheme" aria-label="Cambia tema">Tema</button><button class="btn" data-act="printDay">Stampa</button></div>' +
       '</div>' +
       '<div class="card"><div class="card-head"><h2>La tua settimana</h2></div>' + weekStrip(a) + '</div>' +
       (sc ? roDay(a, sc, i)
@@ -1828,7 +1823,17 @@
         passwordModal(false);
         break;
 
-      case 'storageInfo': {
+      case 'toggleTheme': {
+       var cur = document.documentElement.getAttribute('data-theme') || 'light';
+       var next = cur === 'dark' ? 'light' : 'dark';
+       document.documentElement.setAttribute('data-theme', next);
+       try { localStorage.setItem('fc_theme', next); } catch (e) {}
+       toast(next === 'dark' ? 'Tema scuro attivo' : 'Tema chiaro attivo');
+       render();
+       break;
+     }
+
+     case 'storageInfo': {
         var h = HEALTH || {};
         var st = h.storage || 'file';
         openModal(
@@ -2158,6 +2163,25 @@
 
     var setupCancel = $('#setupCancel');
     if (setupCancel) setupCancel.addEventListener('click', hideSetup);
+
+    var themeBtns = document.querySelectorAll('#themeBtn');
+    Array.prototype.forEach.call(themeBtns, function (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'light';
+        var next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('fc_theme', next); } catch (e) {}
+        Array.prototype.forEach.call(document.querySelectorAll('#themeBtn'), function (b) {
+          b.textContent = next === 'dark' ? 'Chiaro' : 'Scuro';
+        });
+      });
+    });
+    try {
+      var curTheme = document.documentElement.getAttribute('data-theme') || 'light';
+      Array.prototype.forEach.call(document.querySelectorAll('#themeBtn'), function (b) {
+        b.textContent = curTheme === 'dark' ? 'Chiaro' : 'Scuro';
+      });
+    } catch (e) {}
 
     var backup = $('#backupBtn');
     if (backup) backup.addEventListener('click', function () {

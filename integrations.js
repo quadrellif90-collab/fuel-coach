@@ -1,6 +1,5 @@
 'use strict';
 
-const FDC_URL = 'https://api.nal.usda.gov/fdc/v1/foods/search';
 const PUBMED_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const cache = new Map();
 
@@ -33,41 +32,6 @@ function nutrient(food, id, name) {
   return match && match.value != null && match.value !== '' && Number.isFinite(Number(match.value))
     ? Number(match.value)
     : null;
-}
-
-async function searchFoodDataCentral(query, apiKey) {
-  if (!apiKey) throw new Error('ricerca USDA non configurata: registra una chiave gratuita su api.data.gov/signup');
-  const normalized = query.trim().toLowerCase();
-  return cached('fdc:' + normalized, 120000, async () => {
-    const url = new URL(FDC_URL);
-    url.searchParams.set('api_key', apiKey);
-    const data = await requestJson(url.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: query,
-        pageSize: 10,
-        pageNumber: 1,
-        dataType: ['Foundation', 'SR Legacy', 'Survey (FNDDS)']
-      })
-    });
-
-    return (Array.isArray(data.foods) ? data.foods : []).map((food) => ({
-      fdcId: String(food.fdcId),
-      source: 'usda',
-      name: food.description || 'Alimento senza nome',
-      category: food.foodCategory || '',
-      dataType: food.dataType || '',
-      kcal: nutrient(food, 1008, 'Energy'),
-      p: nutrient(food, 1003, 'Protein'),
-      c: nutrient(food, 1005, 'Carbohydrate, by difference'),
-      fat: nutrient(food, 1004, 'Total lipid (fat)'),
-      fiber: nutrient(food, 1079, 'Fiber, total dietary'),
-      sugar: nutrient(food, 2000, 'Sugars, total including NLEA'),
-      sodium: nutrient(food, 1093, 'Sodium, Na'),
-      sourceUrl: 'https://fdc.nal.usda.gov/food-details/' + encodeURIComponent(String(food.fdcId)) + '/nutrients'
-    }));
-  });
 }
 
 async function searchPubMed(query) {
@@ -148,4 +112,4 @@ async function searchOpenFoodFacts(query) {
   });
 }
 
-module.exports = { searchFoodDataCentral, searchPubMed, searchOpenFoodFacts };
+module.exports = { searchPubMed, searchOpenFoodFacts };
