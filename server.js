@@ -1,0 +1,800 @@
+'use strict';
+
+/* Fuel Coach — server: file statici, accesso coach/atleta, stato condiviso.
+   Nessuna dipendenza esterna: gira con il solo Node. */
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const seed = require('./data.js');
+const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
+const integrations = require('./integrations.js');
+
+const PORT = Number(process.env.PORT) || 8080;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const COACH_USER = (process.env.COACH_USER || 'coach').trim();
+const PASSWORD_FROM_ENV = !!(process.env.COACH_PASSWORD || '').trim();
+const COACH_PASSWORD = PASSWORD_FROM_ENV ? process.env.COACH_PASSWORD : 'coach2026';
+/* Password con cui si entra la prima volta, prima di sceglierne una propria. */
+const DEFAULT_COACH_PASSWORD = 'cosch2026';
+const STARTER_PASSWORDS = ['cosch2026', 'coach2026'];
+const USDA_API_KEY = (process.env.USDA_API_KEY || '').trim();
+
+const sessions = new Map(); /* sid -> { role, athleteId } */
+let state = null;
+
+/* ---------------- utilità ---------------- */
+function today() { return new Date().toISOString().slice(0, 10); }
+function randomCode() { return crypto.randomBytes(4).toString('hex'); }
+
+function slug(name) {
+  const s = String(name || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 24);
+  return s || 'atleta';
+}
+
+/* Un accesso per atleta: nome utente stabile, password rigenerabile. */
+function rebuildAuth(prev, athletes) {
+  const out = {};
+  const used = new Set();
+
+  athletes.forEach((a) => {
+    const p = prev[a.id];
+    if (p && p.user) {
+      out[a.id] = { user: p.user, code: p.code || randomCode() };
+      used.add(p.user.toLowerCase());
+    }
+  });
+
+  athletes.forEach((a) => {
+    if (out[a.id]) return;
+    const base = slug(a.name);
+    let user = base;
+    let n = 2;
+    while (used.has(user.toLowerCase())) { user = base + n; n += 1; }
+    used.add(user.toLowerCase());
+    out[a.id] = { user, code: randomCode() };
+  });
+
+  return out;
+}
+
+/* Unione di due liste per id: restano le voci del client e si aggiungono
+   quelle presenti solo sul server (messaggi e check-in scritti dagli atleti). */
+function mergeList(client, server) {
+  const out = Array.isArray(client) ? client.slice() : [];
+  const seen = {};
+  out.forEach((x) => { if (x && x.id) seen[x.id] = true; });
+  (Array.isArray(server) ? server : []).forEach((x) => {
+    if (x && x.id && !seen[x.id]) { out.push(x); seen[x.id] = true; }
+  });
+  return out;
+}
+
+function seedState(prevAuth) {
+  const athletes = seed.buildDefaultAthletes();
+  return {
+    v: 1,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    coachPass: starterCoachPass(),
+    foods: seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
+      source: { type: 'demo', label: 'Valore dimostrativo Fuel Coach — verificare prima dell’uso', verified: false }
+    })),
+    schemes: seed.buildDefaultSchemes(),
+    athletes,
+    savedStudies: [],
+    auth: rebuildAuth(prevAuth || {}, athletes)
+  };
+}
+
+function loadState() {
+  let raw;
+  try { raw = fs.readFileSync(STATE_FILE, 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const parsed = JSON.parse(raw);
+  const previousVersion = Number(parsed && parsed.schemaVersion || 1);
+  const migrated = migrateState(parsed);
+  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
+  return { state: migrated, migrated: previousVersion < CURRENT_SCHEMA_VERSION };
+}
+
+/* Se SUPABASE_URL e SUPABASE_SERVICE_KEY sono impostate, lo stato vive nella
+   tabella fuel_state (piano Free di Supabase); altrimenti resta in un file locale.
+
+   SUPABASE_URL deve essere un indirizzo completo (https://xxxx.supabase.co):
+   fetch non accetta un percorso relativo. Se viene incollato solo il
+   riferimento del progetto lo completo qui, così l'errore non arriva all'utente
+   come "Failed to parse URL". */
+function normalizeSupabaseUrl(raw) {
+  const v = String(raw || '').trim().replace(/\/+$/, '');
+  if (!v) return '';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) return v;
+  if (/^[a-z0-9-]+\.supabase\.co$/i.test(v)) return 'https://' + v;
+  if (/^[a-z0-9-]{6,}$/i.test(v)) return 'https://' + v + '.supabase.co';
+  return v;
+}
+
+const SB_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL);
+const SB_KEY = (process.env.SUPABASE_SERVICE_KEY || '').trim();
+
+/* Un indirizzo non utilizzabile non deve rompere l'app: si segnala e si
+   continua sull'archivio locale, senza toccare i dati remoti. */
+const SB_CONFIG_ERROR = (function () {
+  if (!SB_URL) return '';
+  let u;
+  try { u = new URL(SB_URL); } catch (e) { u = null; }
+  if (!u || !/^https?:$/.test(u.protocol) || !u.hostname) {
+    return 'SUPABASE_URL non è un indirizzo valido (' + SB_URL.slice(0, 60) + '): va copiato il Project URL completo, del tipo https://xxxx.supabase.co (Project Settings → Data API).';
+  }
+  if (!SB_KEY) {
+    return 'SUPABASE_SERVICE_KEY non è configurata: senza la chiave service_role lo stato resta nell’archivio locale.';
+  }
+  return '';
+})();
+
+const USE_SUPABASE = !!(SB_URL && SB_KEY && !SB_CONFIG_ERROR);
+const SB_HOST = USE_SUPABASE ? SB_URL.replace(/^https?:\/\//i, '') : '';
+let remoteOffline = false;
+let storageReady = false;
+let storageError = '';
+let lastRemoteError = '';
+let schemaMissing = false; /* Supabase risponde ma la tabella fuel_state non esiste */
+
+/* Motivo per cui non si può entrare né creare la password, o '' se l'archivio è pronto.
+   Con Supabase non raggiungibile non si lavora mai su dati dimostrativi. */
+function storageBlocker() {
+  if (storageError) return 'archivio non inizializzato: ' + storageError;
+  if (!storageReady) return 'archivio in avvio, riprova tra qualche secondo';
+  if (remoteOffline) return 'archivio Supabase non pronto: ' + (lastRemoteError || 'riprova tra poco');
+  return '';
+}
+
+function sbHeaders(extra) {
+  return Object.assign({
+    apikey: SB_KEY,
+    Authorization: 'Bearer ' + SB_KEY,
+    'Content-Type': 'application/json'
+  }, extra || {});
+}
+
+/* Messaggi leggibili: la causa più frequente non è un guasto di Supabase
+   ma un indirizzo o una chiave sbagliati. */
+function sbHttpHint(status) {
+  if (status === 401 || status === 403) return ' (SUPABASE_SERVICE_KEY non valida o non è la chiave service_role)';
+  if (status === 404) return ' (tabella fuel_state assente: eseguire supabase/schema.sql nel SQL Editor)';
+  if (status === 429) return ' (troppe richieste: piano gratuito in limitazione)';
+  return '';
+}
+
+async function sbFetch(url, options) {
+  const opts = Object.assign({}, options || {});
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, 12000);
+  opts.signal = controller.signal;
+  try {
+    return await fetch(url, opts);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (e && e.name === 'AbortError') {
+      throw new Error('Supabase non ha risposto in 12 secondi (' + SB_HOST + ')');
+    }
+    if (/parse URL/i.test(msg)) {
+      throw new Error('indirizzo Supabase non valido: ' + SB_URL);
+    }
+    if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(msg)) {
+      throw new Error('host ' + SB_HOST + ' non trovato: controllare SUPABASE_URL');
+    }
+    throw new Error('Supabase non raggiungibile (' + SB_HOST + '): ' + msg);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sbLoad() {
+  schemaMissing = false;
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state?id=eq.1&select=data', { headers: sbHeaders() });
+  if (!r.ok) {
+    schemaMissing = r.status === 404;
+    throw new Error('lettura HTTP ' + r.status + sbHttpHint(r.status));
+  }
+  const rows = await r.json();
+  return rows.length ? rows[0].data : null;
+}
+
+/* Le scritture vanno una alla volta, sempre con lo stato più recente. */
+let sbChain = Promise.resolve(true);
+function sbSave() {
+  sbChain = sbChain.then(async () => {
+    try {
+      const r = await sbFetch(SB_URL + '/rest/v1/fuel_state', {
+        method: 'POST',
+        headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify([{ id: 1, data: state }])
+      });
+      if (!r.ok) {
+        lastRemoteError = 'salvataggio HTTP ' + r.status + sbHttpHint(r.status);
+        console.error('Supabase salvataggio: HTTP ' + r.status);
+        return false;
+      }
+      lastRemoteError = '';
+      return true;
+    } catch (e) {
+      lastRemoteError = e.message;
+      console.error('Supabase salvataggio: ' + e.message);
+      return false;
+    }
+  });
+  return sbChain;
+}
+
+/* Restituisce true se il salvataggio è andato a buon fine. */
+function persist() {
+  if (USE_SUPABASE) return remoteOffline ? Promise.resolve(false) : sbSave();
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tempFile = STATE_FILE + '.tmp';
+    try {
+      fs.writeFileSync(tempFile, JSON.stringify(state), { mode: 0o600 });
+      fs.renameSync(tempFile, STATE_FILE);
+    } catch (e) {
+      try { fs.unlinkSync(tempFile); } catch (cleanupError) { /* nessun file temporaneo */ }
+      throw e;
+    }
+    return Promise.resolve(true);
+  } catch (e) {
+    console.error('Salvataggio non riuscito:', e.message);
+    return Promise.resolve(false);
+  }
+}
+
+/* ---------------- password del coach ---------------- */
+function hashPass(pass, salt) {
+  return crypto.scryptSync(String(pass), salt, 64).toString('hex');
+}
+
+/* Password iniziale salvata nell'archivio: si cambia dalle impostazioni. */
+function starterCoachPass() {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return { salt, hash: hashPass(DEFAULT_COACH_PASSWORD, salt), setBy: 'default' };
+}
+
+/* Archivi vecchi possono non avere una password: la si crea, così l'accesso
+   non resta mai bloccato da un campo mancante. */
+function ensureCoachPass() {
+  if (state && state.coachPass && state.coachPass.salt && state.coachPass.hash) return false;
+  state.coachPass = starterCoachPass();
+  return true;
+}
+
+/* Vale la password salvata nell'archivio. Finché è ancora quella iniziale si
+   accettano "cosch2026" (anche scritto coach2026) e COACH_PASSWORD, così il
+   primo accesso non dipende dal ricordare quale fosse configurata.
+   Appena il coach ne sceglie una propria, vale solo quella. */
+function checkCoachPass(pass) {
+  const typed = String(pass == null ? '' : pass).trim();
+  const cp = state && state.coachPass;
+
+  if (cp && cp.salt && cp.hash) {
+    if (cp.setBy === 'default') {
+      if (STARTER_PASSWORDS.indexOf(typed.toLowerCase()) !== -1) return true;
+      if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
+    }
+    const a = Buffer.from(hashPass(pass, cp.salt), 'hex');
+    const b = Buffer.from(cp.hash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
+  return STARTER_PASSWORDS.indexOf(typed.toLowerCase()) !== -1;
+}
+
+/* ---------------- HTTP ---------------- */
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(body)
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 4 * 1024 * 1024) { reject(new Error('richiesta troppo grande')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function bodyJson(req) {
+  const raw = await readBody(req);
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function parseCookies(req) {
+  const out = {};
+  (req.headers.cookie || '').split(';').forEach((part) => {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  });
+  return out;
+}
+
+function sessionOf(req) {
+  /* Il token viaggia in un header: i cookie vengono bloccati da alcuni browser
+     in-app, l'header no. Il cookie resta come ripiego. */
+  const auth = req.headers.authorization || '';
+  const m = /^Bearer\s+(.+)$/i.exec(auth);
+  const sid = m ? m[1].trim() : parseCookies(req).fc_sid;
+  if (!sid) return null;
+  return sessions.get(sid) || null;
+}
+
+function sessionInfo(s) {
+  if (!s) return { role: null };
+  if (s.role === 'coach') return { role: 'coach', name: 'Coach' };
+  const a = state.athletes.find((x) => x.id === s.athleteId);
+  return { role: 'atleta', athleteId: s.athleteId, name: a ? a.name : '' };
+}
+
+function athleteState(athleteId) {
+  const a = state.athletes.find((x) => x.id === athleteId);
+  if (!a) return null;
+  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a] };
+}
+
+/* ---------------- API ---------------- */
+async function api(req, res, pathname, searchParams) {
+  const sess = sessionOf(req);
+
+  if (pathname === '/api/session' && req.method === 'GET') {
+    return sendJson(res, 200, sessionInfo(sess));
+  }
+
+  if (pathname === '/api/login' && req.method === 'POST') {
+    await checkRemoteNow();
+    const blocked = storageBlocker();
+    if (blocked) return sendJson(res, 503, { error: blocked });
+    const body = await bodyJson(req);
+    if (!body) return sendJson(res, 400, { error: 'richiesta non valida' });
+
+    const user = String(body.user || '').trim();
+    const pass = String(body.pass || '');
+    let found = null;
+
+    /* tollero spazi accidentali all'inizio o alla fine della password */
+    if (user.toLowerCase() === COACH_USER.toLowerCase() && checkCoachPass(pass)) {
+      found = { role: 'coach' };
+    } else {
+      const ids = Object.keys(state.auth || {});
+      for (let i = 0; i < ids.length; i += 1) {
+        const e = state.auth[ids[i]];
+        if (e.user.toLowerCase() === user.toLowerCase() && e.code === pass) {
+          found = { role: 'atleta', athleteId: ids[i] };
+          break;
+        }
+      }
+    }
+
+    if (!found) return sendJson(res, 401, { error: 'Credenziali non valide' });
+
+    /* scarto le sessioni vecchie */
+    const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+    sessions.forEach((v, k) => { if (!v.ts || v.ts < cutoff) sessions.delete(k); });
+
+    const sid = crypto.randomBytes(24).toString('hex');
+    const session = Object.assign({ ts: Date.now() }, found);
+    sessions.set(sid, session);
+    res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000');
+    return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+  }
+
+  if (pathname === '/api/logout') {
+    const sid = parseCookies(req).fc_sid;
+    if (sid) sessions.delete(sid);
+    const auth = req.headers.authorization || '';
+    const m = /^Bearer\s+(.+)$/i.exec(auth);
+    if (m) sessions.delete(m[1].trim());
+    res.setHeader('Set-Cookie', 'fc_sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* Informazioni per capire quale password vale, senza rivelarla.
+     Rivaluta l'archivio remoto: l'utente torna qui dopo aver creato la tabella. */
+  if (pathname === '/api/login-info' && req.method === 'GET') {
+    await checkRemoteNow();
+    return sendJson(res, 200, {
+      coachUser: COACH_USER,
+      passwordFromEnv: PASSWORD_FROM_ENV,
+      defaultPassword: !PASSWORD_FROM_ENV,
+      needsSetup: !(state && state.coachPass),
+      starterPassword: !!(state && state.coachPass && state.coachPass.setBy === 'default'),
+      starterPass: (state && state.coachPass && state.coachPass.setBy === 'default') ? DEFAULT_COACH_PASSWORD : '',
+      ready: storageReady,
+      canWrite: !storageBlocker(),
+      storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
+      schemaMissing: schemaMissing,
+      supabaseHost: SB_HOST,
+      supabaseConfigError: SB_CONFIG_ERROR,
+      supabaseError: lastRemoteError || '',
+      storageError: storageError || ''
+    });
+  }
+
+  /* Cambia la password del coach: serve essere collegati come coach, oppure
+     indicare la password attuale. La scelta fatta qui sostituisce quella
+     iniziale e da quel momento vale solo questa. */
+  if (pathname === '/api/coach-password' && req.method === 'POST') {
+    await checkRemoteNow();
+    const blocked = storageBlocker();
+    if (blocked) return sendJson(res, 503, { error: blocked });
+    const body = await bodyJson(req);
+    const fresh = String((body && body.newPass) || '');
+    if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
+    /* Serve essere collegati come coach, oppure dare la password attuale. */
+    const asCoach = !!(sess && sess.role === 'coach');
+    if (state && state.coachPass && !asCoach && !checkCoachPass(String((body && body.oldPass) || ''))) {
+      return sendJson(res, 403, { error: 'password attuale non valida' });
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    state.coachPass = { salt, hash: hashPass(fresh, salt), setBy: 'user' };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+
+  if (pathname === '/api/food-search' && req.method === 'GET') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
+    const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
+    if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
+    try {
+      const foods = await integrations.searchFoodDataCentral(query, USDA_API_KEY);
+      return sendJson(res, 200, { foods: foods, source: 'USDA FoodData Central' });
+    } catch (e) {
+      return sendJson(res, USDA_API_KEY ? 502 : 503, { error: e.message });
+    }
+  }
+
+  if (pathname === '/api/research-search' && req.method === 'GET') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nella letteratura' });
+    const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 180);
+    if (query.length < 3) return sendJson(res, 400, { error: 'inserisci almeno tre caratteri' });
+    try {
+      const studies = await integrations.searchPubMed(query);
+      return sendJson(res, 200, { studies: studies, source: 'PubMed / NCBI' });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'ricerca PubMed non disponibile: ' + e.message });
+    }
+  }
+
+  if (pathname === '/api/health') {
+    return sendJson(res, 200, {
+      storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
+      configured: USE_SUPABASE,
+      foodDataConfigured: !!USDA_API_KEY,
+      schemaVersion: state.schemaVersion || 1,
+      ready: storageReady,
+      canWrite: !storageBlocker(),
+      schemaMissing: schemaMissing,
+      athletes: state ? state.athletes.length : 0,
+      updatedAt: state ? (state.updatedAt || 0) : 0,
+      error: lastRemoteError || ''
+    });
+  }
+
+  if (pathname === '/api/state' && req.method === 'GET') {
+    if (sess.role === 'coach') {
+      return sendJson(res, 200, {
+        v: state.v, schemaVersion: state.schemaVersion || 1,
+        foods: state.foods, schemes: state.schemes, athletes: state.athletes,
+        savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0
+      });
+    }
+    const st = athleteState(sess.athleteId);
+    if (!st) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, st);
+  }
+
+  if (pathname === '/api/state' && req.method === 'PUT') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach può modificare i piani' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    if (!body || !Array.isArray(body.foods) || !Array.isArray(body.schemes) || !Array.isArray(body.athletes) ||
+        (body.savedStudies !== undefined && !Array.isArray(body.savedStudies))) {
+      return sendJson(res, 400, { error: 'formato non valido' });
+    }
+
+    let incoming;
+    try { incoming = migrateState(body); }
+    catch (e) {
+      const future = Number(body.schemaVersion || 1) > CURRENT_SCHEMA_VERSION;
+      return sendJson(res, future ? 409 : 400, { error: e.message });
+    }
+
+    /* le note e i check-in scritti dagli atleti non devono andare persi
+       quando il coach salva la sua copia dello stato */
+    const prevById = {};
+    state.athletes.forEach((a) => { prevById[a.id] = a; });
+    incoming.athletes.forEach((a) => {
+      const p = prevById[a.id];
+      if (!p) return;
+      a.notes = mergeList(a.notes, p.notes);
+      a.log = mergeList(a.log, p.log);
+      if (!a.weight && p.weight) a.weight = p.weight;
+    });
+
+    state.foods = incoming.foods;
+    state.schemes = incoming.schemes;
+    state.athletes = incoming.athletes;
+    if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
+    state.schemaVersion = CURRENT_SCHEMA_VERSION;
+    state.updatedAt = Date.now();
+    state.auth = rebuildAuth(state.auth || {}, state.athletes);
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    return sendJson(res, 200, { ok: true, auth: state.auth, athletes: state.athletes });
+  }
+
+  if (pathname === '/api/checkin' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const a = state.athletes.find((x) => x.id === sess.athleteId);
+    if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
+
+    const weight = Number(body && body.weight);
+    const energyValue = Number(body && body.energy);
+    const sleepRaw = body && body.sleepHours;
+    const sleepValue = sleepRaw == null || sleepRaw === '' ? NaN : Number(sleepRaw);
+    const adherenceValue = String((body && body.adherence) || '');
+    const note = String((body && body.note) || '').trim().slice(0, 500);
+    const hasWeight = Number.isFinite(weight) && weight >= 30 && weight <= 150;
+    const energy = Number.isInteger(energyValue) && energyValue >= 1 && energyValue <= 5 ? energyValue : null;
+    const sleepHours = isFinite(sleepValue) && sleepValue >= 0 && sleepValue <= 24 ? Math.round(sleepValue * 2) / 2 : null;
+    const adherence = ['low', 'medium', 'high'].includes(adherenceValue) ? adherenceValue : '';
+    if (!hasWeight && energy == null && sleepHours == null && !adherence && !note) {
+      return sendJson(res, 400, { error: 'inserisci almeno un dato nel check-in' });
+    }
+
+    a.log = a.log || [];
+    a.log.push({
+      id: crypto.randomBytes(4).toString('hex'),
+      date: today(),
+      weight: hasWeight ? Math.round(weight * 10) / 10 : null,
+      energy: energy,
+      sleepHours: sleepHours,
+      adherence: adherence,
+      note: note,
+      author: 'atleta'
+    });
+    if (hasWeight) a.weight = Math.round(weight * 10) / 10;
+
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    return sendJson(res, 200, { ok: true, log: a.log, weight: a.weight });
+  }
+
+  if (pathname === '/api/note' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const text = String((body && body.text) || '').trim().slice(0, 2000);
+    if (!text) return sendJson(res, 400, { error: 'testo vuoto' });
+    const a = state.athletes.find((x) => x.id === sess.athleteId);
+    if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
+    a.notes = a.notes || [];
+    a.notes.push({ id: crypto.randomBytes(4).toString('hex'), date: today(), text, author: 'atleta', vis: true });
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    return sendJson(res, 200, { ok: true, notes: a.notes });
+  }
+
+  if (pathname === '/api/code' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    const body = await bodyJson(req);
+    const entry = state.auth[body && body.id];
+    if (!entry) return sendJson(res, 404, { error: 'accesso non trovato' });
+    const previousCode = entry.code;
+    entry.code = randomCode();
+    if (!(await persist())) {
+      entry.code = previousCode;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    }
+    return sendJson(res, 200, { code: entry.code, user: entry.user });
+  }
+
+  if (pathname === '/api/reset' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    const previousState = state;
+    state = seedState(state.auth || {});
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state = previousState;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  return sendJson(res, 404, { error: 'non trovato' });
+}
+
+/* ---------------- file statici ---------------- */
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
+  '/data.js': ['data.js', 'application/javascript; charset=utf-8']
+};
+
+function serveStatic(req, res, pathname) {
+  if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  const entry = STATIC[pathname] || STATIC['/'];
+  fs.readFile(path.join(__dirname, entry[0]), (err, buf) => {
+    if (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('File non disponibile');
+    }
+    res.writeHead(200, {
+      'Content-Type': entry[1],
+      'Cache-Control': 'no-store',
+      'Content-Length': buf.length
+    });
+    res.end(buf);
+  });
+}
+
+/* ---------------- avvio ---------------- */
+const server = http.createServer((req, res) => {
+  let parsedUrl;
+  try { parsedUrl = new URL(req.url, 'http://localhost'); }
+  catch (e) { parsedUrl = new URL('/', 'http://localhost'); }
+  const pathname = parsedUrl.pathname;
+
+  if (pathname.indexOf('/api/') === 0) {
+    api(req, res, pathname, parsedUrl.searchParams).catch((e) => {
+      console.error('API:', e && e.message);
+      if (!res.headersSent) sendJson(res, 500, { error: 'errore interno' });
+    });
+    return;
+  }
+  serveStatic(req, res, pathname);
+});
+
+/* ---------------- avvio ---------------- */
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function serverReadyMsg() {
+  console.log('Fuel Coach in ascolto sulla porta ' + PORT + ' — utente coach: ' + COACH_USER +
+    ' — archivio: ' + (USE_SUPABASE ? (remoteOffline ? 'Supabase non disponibile' : 'Supabase') : 'file locale'));
+}
+
+async function loadRemote() {
+  const remote = await sbLoad();
+  if (!remote) return null;
+  const previousVersion = Number(remote.schemaVersion || 1);
+  const migrated = migrateState(remote);
+  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
+  return { state: migrated, migrated: previousVersion < CURRENT_SCHEMA_VERSION };
+}
+
+async function initStorage() {
+  if (!USE_SUPABASE) {
+    const loaded = loadState();
+    if (loaded) {
+      state = loaded.state;
+      const seeded = ensureCoachPass();
+      if ((loaded.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
+    } else {
+      state = seedState({});
+      if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
+    }
+    console.log('Archivio: file locale ' + STATE_FILE);
+    return;
+  }
+
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const remote = await loadRemote();
+      if (remote) {
+        state = remote.state;
+        const seeded = ensureCoachPass();
+        if ((remote.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+        console.log('Archivio: Supabase, ' + remote.state.athletes.length + ' atleti caricati.');
+      } else {
+        state = seedState({});
+        const ok = await persist();
+        if (!ok) throw new Error('primo salvataggio Supabase non riuscito');
+        console.log('Archivio: Supabase, primi dati di esempio creati.');
+      }
+      lastRemoteError = '';
+      return;
+    } catch (e) {
+      lastRemoteError = e.message;
+      console.error('Supabase: ' + e.message + ' (tentativo ' + attempt + ' di 3)');
+      /* tabella mancante o chiave rifiutata: serve un intervento, non un nuovo tentativo */
+      if (schemaMissing || attempt >= 3) break;
+      await sleep(5000);
+    }
+  }
+
+  /* Modalità offline: non sovrascrivo lo stato remoto con esempi e non accetto
+     scritture. L'accesso resta sospeso finché la causa non è risolta. */
+  remoteOffline = true;
+  state = seedState({});
+  console.error('Archivio: Supabase non utilizzabile (' + lastRemoteError + '). Riprovo in background ogni 30 secondi.');
+  scheduleRemoteRecovery();
+}
+
+/* Un solo controllo alla volta: la pagina di accesso lo richiede quando
+   l'utente torna dopo aver creato la tabella. */
+let remoteCheckRunning = false;
+let remoteLastCheck = 0;
+
+async function remoteRecovery() {
+  if (!USE_SUPABASE || !remoteOffline || remoteCheckRunning) return;
+  remoteCheckRunning = true;
+  remoteLastCheck = Date.now();
+  try {
+    const remote = await loadRemote();
+    if (remote) {
+      state = remote.state;
+      remoteOffline = false;
+      const seeded = ensureCoachPass();
+      if ((remote.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+    } else {
+      state = seedState({});
+      remoteOffline = false;
+      if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
+    }
+    storageReady = true;
+    storageError = '';
+    lastRemoteError = '';
+    console.log('Archivio: Supabase di nuovo disponibile (' + state.athletes.length + ' atleti).');
+  } catch (e) {
+    remoteOffline = true;
+    lastRemoteError = e.message;
+    console.error('Supabase: ' + e.message);
+  } finally {
+    remoteCheckRunning = false;
+  }
+}
+
+/* Rivaluta subito lo stato remoto, al massimo una volta ogni pochi secondi. */
+async function checkRemoteNow() {
+  if (!USE_SUPABASE || !remoteOffline || remoteCheckRunning) return;
+  if (Date.now() - remoteLastCheck < 4000) return;
+  await remoteRecovery();
+}
+
+function scheduleRemoteRecovery() {
+  const t = setTimeout(async () => {
+    await remoteRecovery();
+    if (remoteOffline) scheduleRemoteRecovery();
+  }, 30000);
+  if (t.unref) t.unref();
+}
+
+/* I dati di esempio esistono da subito, così una richiesta non trova mai
+   l'archivio vuoto: finché storageReady è falso le scritture sono bloccate. */
+if (!state) state = seedState({});
+
+server.listen(PORT, '0.0.0.0', serverReadyMsg);
+initStorage()
+  .then(function () { storageReady = true; })
+  .catch(function (e) {
+    storageError = e.message;
+    console.error('Archivio non inizializzato: ' + e.message + '. Avvio in sola lettura per proteggere i dati.');
+  });

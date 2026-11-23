@@ -1,0 +1,2368 @@
+/* Fuel Coach — applicazione (vanilla JS, nessuna dipendenza) */
+(function () {
+  'use strict';
+
+  /* ===================== costanti ===================== */
+  var LOADS = {
+    riposo:   { label: 'Riposo',   mult: 0.85, color: '#94a3b8' },
+    leggero:  { label: 'Leggero',  mult: 0.95, color: '#3f9bd6' },
+    moderato: { label: 'Moderato', mult: 1.08, color: '#22a06b' },
+    intenso:  { label: 'Intenso',  mult: 1.22, color: '#e0910c' },
+    molto:    { label: 'Molto',    mult: 1.35, color: '#e2563f' },
+    gara:     { label: 'Gara',     mult: 1.45, color: '#8b5cf6' }
+  };
+  var LOAD_KEYS = ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
+  var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+  var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+  var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
+  var SCHEMA_VERSION = 2;
+  var GOALS = {
+    performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
+    gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
+    mantenimento: { label: 'Mantenimento', p: 0.22, c: 0.52, f: 0.26 },
+    dimagrimento: { label: 'Dimagrimento', p: 0.30, c: 0.40, f: 0.30 }
+  };
+
+  /* ===================== stato ===================== */
+  var S = null;
+  var ROLE = null;
+  var ME = null;
+  var pushing = false, pushAgain = false, pushTimer = null;
+  var pickCb = null;
+  var HEALTH = null;
+  var LOGIN_INFO = null;
+  var LOGIN_RETRY = null;
+  var CACHE_KEY = 'fuelcoach.cache.v1';
+  var TOKEN_KEY = 'fuelcoach.token';
+  var SQL_SETUP = 'create table if not exists fuel_state (\n  id integer primary key,\n  data jsonb not null,\n  updated_at timestamptz not null default now()\n);\n\nalter table fuel_state enable row level security;';
+
+  var UI = {
+    view: 'atleti',
+    athleteId: null,
+    tab: 'piano',
+    day: 0,
+    schemeId: null,
+    foodQ: '',
+    foodCategory: '',
+    foodRemoteQuery: '',
+    foodRemoteResults: [],
+    foodRemoteLoading: false,
+    foodRemoteError: '',
+    researchQuery: '',
+    researchResults: [],
+    researchLoading: false,
+    researchError: '',
+    spesaScope: '',
+    addItem: null,
+    addAlt: null,
+    search: ''
+  };
+
+  /* ===================== utilità ===================== */
+  function $(sel) { return document.querySelector(sel); }
+  function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function safeHref(value) {
+    try {
+      var url = new URL(String(value || ''));
+      return url.protocol === 'https:' ? esc(url.href) : '#';
+    } catch (e) { return '#'; }
+  }
+  function uid(p) { return p + Math.random().toString(36).slice(2, 8); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function r0(n) { return Math.round(n || 0); }
+  function num1(n) { return String(Math.round((n || 0) * 10) / 10); }
+  function num(v, fb) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : fb; }
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function roundGrams(g) { return g >= 20 ? Math.round(g / 5) * 5 : Math.max(1, Math.round(g)); }
+  function initials(name) {
+    return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2)
+      .map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+  }
+  function show(id) {
+    var el = document.getElementById('view-' + id);
+    if (el) el.classList.add('on');
+  }
+
+  /* ===================== rete ===================== */
+  function token() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setToken(t) {
+    try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) { /* nulla */ }
+  }
+
+  function api(method, url, payload) {
+    var headers = {};
+    if (payload) headers['Content-Type'] = 'application/json';
+    var tk = token();
+    if (tk) headers.Authorization = 'Bearer ' + tk;
+
+    return fetch(url, {
+      method: method,
+      credentials: 'same-origin',
+      headers: headers,
+      body: payload ? JSON.stringify(payload) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) {
+          if (r.status === 401 && tk && url !== '/api/login') setToken('');
+          var e = new Error((d && d.error) ? d.error : 'errore di rete');
+          e.status = r.status;
+          throw e;
+        }
+        return d;
+      });
+    });
+  }
+
+  function setSync(v) {
+    var el = document.getElementById('syncDot');
+    if (!el) return;
+    el.textContent = v === 'ok' ? 'salvato' : (v === 'errore' ? 'non salvato' : 'salvataggio…');
+    el.className = 'sync' + (v === 'errore' ? ' err' : '');
+  }
+
+  function save() {
+    if (ROLE !== 'coach' || !S) return;
+    if (pushing) { pushAgain = true; return; }
+    setSync('busy');
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushState, 350);
+  }
+
+  function pushState() {
+    if (!S || pushing) return;
+    pushing = true;
+    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] })
+      .then(function (d) {
+        if (d && d.auth) {
+          var had = Object.keys(S.auth || {}).length;
+          S.auth = d.auth;
+          if (Object.keys(d.auth).length !== had) render();
+        }
+        if (d && Array.isArray(d.athletes)) adoptServerData(d.athletes);
+        setSync('ok');
+        cacheState();
+      })
+      .catch(function (e) {
+        if (e && e.status === 409) {
+          setSync('busy');
+          clearTimeout(pushTimer);
+          pushTimer = setTimeout(pushState, 2500);
+          return;
+        }
+        setSync('errore');
+      })
+      .then(function () {
+        pushing = false;
+        if (pushAgain) { pushAgain = false; save(); }
+      });
+  }
+
+  /* note e check-in scritti dagli atleti non vanno sovrascritti dal salvataggio del coach */
+  function adoptServerData(serverAthletes) {
+    serverAthletes.forEach(function (da) {
+      var a = athleteById(da.id);
+      if (!a) return;
+      if (Array.isArray(da.notes)) a.notes = da.notes;
+      if (Array.isArray(da.log)) a.log = da.log;
+      if (da.weight) a.weight = da.weight;
+    });
+  }
+
+  /* Copia di sicurezza nel browser: se il server perde lo stato (riavvio del
+     container), il coach se la vede proporre e la ricarica. */
+  function cacheState() {
+    if (ROLE !== 'coach' || !S) return;
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        at: Date.now(),
+        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] }
+      }));
+    } catch (e) { /* quota piena o navigazione privata */ }
+  }
+
+  function cachedState() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var c = JSON.parse(raw);
+      if (!c || !c.data || !Array.isArray(c.data.athletes)) return null;
+      return c;
+    } catch (e) { return null; }
+  }
+
+  function stateScore(st) {
+    if (!st || !Array.isArray(st.athletes)) return 0;
+    return st.athletes.reduce(function (s, a) {
+      return s + 1 + (a.week || []).filter(Boolean).length + (a.notes || []).length + (a.log || []).length;
+    }, 0);
+  }
+
+  function offerRestore(c) {
+    openModal(
+      '<h2>Ripristinare i dati salvati?</h2>' +
+      '<p class="hint" style="font-size:13.5px">Il server ha dati più vecchi di quelli conservati in questo browser il ' +
+        esc(new Date(c.at).toLocaleString('it-IT')) + '. Posso ricaricarli io.</p>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px">' +
+        '<button class="btn" data-close>Non ora</button>' +
+        '<button class="btn primary" id="restoreOk">Ripristina</button>' +
+      '</div>'
+    );
+    $('#restoreOk').addEventListener('click', function () {
+      try {
+        applySnapshot(c.data);
+        closeModal();
+        save();
+        render();
+        toast('Dati ripristinati');
+      } catch (error) {
+        toast(error.message || 'Backup non valido', true);
+      }
+    });
+  }
+
+  function storageChip() {
+    var label = 'archivio…';
+    var color = '#cfd4cd';
+    if (HEALTH) {
+      if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; color = '#22a06b'; }
+      else if (HEALTH.storage === 'file') { label = 'archivio temporaneo'; color = '#e0910c'; }
+      else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; color = '#e2563f'; }
+      else { label = 'archivio non disponibile'; color = '#e2563f'; }
+    }
+    return '<button class="chip" data-act="storageInfo"><i class="dot" style="background:' + color + '"></i>' + label + '</button>';
+  }
+
+  /* ===================== modello ===================== */
+  function normalize() {
+    if (!Array.isArray(S.foods)) S.foods = [];
+    if (!Array.isArray(S.schemes)) S.schemes = [];
+    if (!Array.isArray(S.athletes)) S.athletes = [];
+    if (!Array.isArray(S.savedStudies)) S.savedStudies = [];
+    var version = Number(S.schemaVersion || 1);
+    if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
+    if (version > SCHEMA_VERSION) {
+      throw new Error('questo archivio richiede una versione più nuova dell’app (' + version + ')');
+    }
+    S.schemaVersion = SCHEMA_VERSION;
+    S.foods.forEach(function (f) {
+      if (!f.source) f.source = { type: 'legacy', label: 'Fonte non registrata — verificare', verified: false };
+    });
+    if (!S.auth || typeof S.auth !== 'object') S.auth = {};
+
+    S.athletes.forEach(function (a) {
+      if (!Array.isArray(a.week)) a.week = [];
+      while (a.week.length < 7) a.week.push(null);
+      a.week = a.week.slice(0, 7);
+      if (!a.overrides || typeof a.overrides !== 'object') a.overrides = {};
+      if (!Array.isArray(a.notes)) a.notes = [];
+      if (!Array.isArray(a.log)) a.log = [];
+      if (!GOALS[a.goal]) a.goal = 'performance';
+      if (!a.macroMode) a.macroMode = 'auto';
+      if (a.weight === undefined) a.weight = '';
+      if (a.height === undefined) a.height = '';
+      if (a.birth === undefined) a.birth = '';
+      if (a.bodyFat === undefined) a.bodyFat = '';
+      if (a.restrictions === undefined) a.restrictions = '';
+      if (a.supplements === undefined) a.supplements = '';
+    });
+
+    S.schemes.forEach(function (s) {
+      if (!Array.isArray(s.meals)) s.meals = [];
+      if (!LOADS[s.load]) s.load = 'moderato';
+      if (typeof s.adj !== 'number') s.adj = 0;
+      if (s.rule === undefined) s.rule = '';
+      s.meals.forEach(function (m) {
+        if (!Array.isArray(m.items)) m.items = [];
+        m.items.forEach(function (it) { if (!Array.isArray(it.alts)) it.alts = []; });
+      });
+    });
+  }
+
+  function applySnapshot(data) {
+    if (!data || !Array.isArray(data.foods) || !Array.isArray(data.schemes) || !Array.isArray(data.athletes)) {
+      throw new Error('struttura backup non riconosciuta');
+    }
+    var version = Number(data.schemaVersion || 1);
+    if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
+    if (version > SCHEMA_VERSION) {
+      throw new Error('backup versione ' + version + ' più nuovo dell’app (' + SCHEMA_VERSION + '); aggiorna l’app prima di ripristinarlo');
+    }
+
+    var previous = S;
+    S = Object.assign({}, S, {
+      v: data.v || S.v || 1,
+      schemaVersion: version,
+      foods: JSON.parse(JSON.stringify(data.foods)),
+      schemes: JSON.parse(JSON.stringify(data.schemes)),
+      athletes: JSON.parse(JSON.stringify(data.athletes)),
+      savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : []
+    });
+    try { normalize(); }
+    catch (error) { S = previous; throw error; }
+  }
+
+  function athleteById(id) {
+    return (S && S.athletes) ? (S.athletes.filter(function (a) { return a.id === id; })[0] || null) : null;
+  }
+  function athlete() { return athleteById(UI.athleteId); }
+  function schemeById(id) { return (S.schemes.filter(function (s) { return s.id === id; })[0]) || null; }
+  function foodById(id) { return (S.foods.filter(function (f) { return f.id === id; })[0]) || null; }
+  function findMeal(sc, mealId) {
+    if (!sc) return null;
+    return sc.meals.filter(function (m) { return m.id === mealId; })[0] || null;
+  }
+  function findItem(sc, ds) {
+    var m = findMeal(sc, ds.meal);
+    if (!m) return null;
+    return m.items.filter(function (i) { return i.id === ds.item; })[0] || null;
+  }
+  function foodUsed(fid) {
+    return S.schemes.some(function (s) {
+      return s.meals.some(function (m) {
+        return m.items.some(function (it) {
+          return it.foodId === fid || (it.alts || []).some(function (al) { return al.foodId === fid; });
+        });
+      });
+    });
+  }
+  function age(a) {
+    var y = parseInt(a.birth, 10);
+    if (!y || y < 1930 || y > 2020) return null;
+    return new Date().getFullYear() - y;
+  }
+
+  /* ===================== calcoli ===================== */
+  function zeroN() { return { kcal: 0, p: 0, c: 0, fat: 0 }; }
+  function addN(a, b) { a.kcal += b.kcal; a.p += b.p; a.c += b.c; a.fat += b.fat; return a; }
+  function nutr(food, grams) {
+    var k = (grams || 0) / 100;
+    return { kcal: food.kcal * k, p: food.p * k, c: food.c * k, fat: food.fat * k };
+  }
+
+  function schemeMacros(sc) {
+    var scal = zeroN(), fix = zeroN();
+    sc.meals.forEach(function (m) {
+      m.items.forEach(function (it) {
+        var f = foodById(it.foodId);
+        if (!f) return;
+        addN(f.scale ? scal : fix, nutr(f, it.grams));
+      });
+    });
+    return { scal: scal, fix: fix, total: scal.kcal + fix.kcal };
+  }
+
+  function dayTarget(a, sc) {
+    var l = LOADS[sc.load] || LOADS.moderato;
+    return Math.round(a.base * l.mult * (1 + ((sc.adj || 0) / 100)));
+  }
+
+  function macroTargets(a, kcal) {
+    var k = kcal || a.base || 0;
+    var g = GOALS[a.goal] || GOALS.performance;
+    if (a.macroMode === 'manuale' && a.macroP != null && a.macroC != null && a.macroF != null) {
+      return { p: a.macroP, c: a.macroC, f: a.macroF };
+    }
+    return { p: Math.round(k * g.p / 4), c: Math.round(k * g.c / 4), f: Math.round(k * g.f / 9) };
+  }
+
+  /* pasti del giorno già scalati sul fabbisogno dell'atleta */
+  function computeDay(a, sc) {
+    var base = schemeMacros(sc);
+    var target = dayTarget(a, sc);
+    var factor = base.scal.kcal > 0
+      ? clamp((target - base.fix.kcal) / base.scal.kcal, 0.6, 1.6)
+      : 1;
+    var tot = zeroN();
+    var ovs = a.overrides || {};
+
+    var meals = sc.meals.map(function (m) {
+      var items = m.items.map(function (it) {
+        var key = sc.id + '|' + m.id + '|' + it.id;
+        var ov = ovs[key];
+        var foodId = ov ? ov.foodId : it.foodId;
+        var f = foodById(foodId);
+        var grams = ov ? ov.grams : ((f && f.scale) ? roundGrams(it.grams * factor) : it.grams);
+        var n = f ? nutr(f, grams) : zeroN();
+        addN(tot, n);
+        return {
+          id: it.id, key: key, food: f, grams: grams, ov: !!ov,
+          kcal: n.kcal, p: n.p, c: n.c, fat: n.fat,
+          alts: (it.alts || []).map(function (al) {
+            var af = foodById(al.foodId);
+            if (!af) return null;
+            return { food: af, grams: af.scale ? roundGrams(al.grams * factor) : al.grams };
+          }).filter(Boolean)
+        };
+      });
+      return { id: m.id, name: m.name, items: items, kcal: items.reduce(function (s, i) { return s + i.kcal; }, 0) };
+    });
+
+    return { target: target, factor: factor, meals: meals, tot: tot, baseKcal: base.total };
+  }
+
+  /* ===================== interfaccia: avvisi ===================== */
+  function toast(msg, bad) {
+    var host = $('#toasts');
+    if (!host) return;
+    var el = document.createElement('div');
+    el.className = 'toast' + (bad ? ' bad' : '');
+    el.textContent = msg;
+    host.appendChild(el);
+    setTimeout(function () { el.remove(); }, 2600);
+  }
+
+  function openModal(html) {
+    $('#modalBox').innerHTML = html;
+    $('#modal').classList.add('on');
+  }
+  function closeModal() {
+    $('#modal').classList.remove('on');
+    $('#modalBox').innerHTML = '';
+  }
+  function confirmDialog(title, msg, okLabel, onOk) {
+    openModal(
+      '<h2>' + esc(title) + '</h2>' +
+      '<p class="hint" style="font-size:13.5px;margin:6px 0 18px;color:var(--muted)">' + esc(msg) + '</p>' +
+      '<div class="row" style="justify-content:flex-end">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" id="confirmOk">' + esc(okLabel || 'Conferma') + '</button>' +
+      '</div>'
+    );
+    $('#confirmOk').addEventListener('click', function () { closeModal(); onOk(); });
+  }
+
+  function pickFood(onPick) {
+    pickCb = onPick;
+    var q = '';
+    function listHtml() {
+      var list = S.foods.filter(function (f) { return !q || f.name.toLowerCase().indexOf(q) >= 0; });
+      if (!list.length) return '<div class="empty" style="padding:14px">Nessun alimento trovato.</div>';
+      return list.map(function (f) {
+        return '<button class="pick-item" data-pick="' + f.id + '">' +
+          '<span>' + esc(f.name) + '</span>' +
+          '<small>' + r0(f.kcal) + ' kcal · P' + num1(f.p) + ' · C' + num1(f.c) + ' · G' + num1(f.fat) + '</small>' +
+        '</button>';
+      }).join('');
+    }
+    openModal(
+      '<h2>Scegli alimento</h2>' +
+      '<input class="input" id="pickQ" placeholder="Cerca per nome…" autocomplete="off" style="margin-top:8px">' +
+      '<div class="pick-list" id="pickList">' + listHtml() + '</div>'
+    );
+    var inp = $('#pickQ');
+    if (inp) {
+      inp.focus();
+      inp.addEventListener('input', function () {
+        q = inp.value.toLowerCase().trim();
+        $('#pickList').innerHTML = listHtml();
+      });
+    }
+  }
+
+  /* ===================== navigazione ===================== */
+  var NAV = [
+    { id: 'atleti', label: 'Atleti' },
+    { id: 'inbox', label: 'Inbox' },
+    { id: 'schemi', label: 'Schemi' },
+    { id: 'alimenti', label: 'Alimenti' },
+    { id: 'evidenze', label: 'Evidenze' },
+    { id: 'spesa', label: 'Spesa' }
+  ];
+
+  function renderNav() {
+    var active = (UI.view === 'atleta') ? 'atleti' : UI.view;
+    var unread = S ? S.athletes.reduce(function (total, a) {
+      return total + (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n.readAt; }).length;
+    }, 0) : 0;
+    var counts = {
+      atleti: S ? S.athletes.length : 0,
+      inbox: unread,
+      schemi: S ? S.schemes.length : 0,
+      alimenti: S ? S.foods.length : 0,
+      evidenze: S ? (S.savedStudies || []).length : 0,
+      spesa: ''
+    };
+    $('#nav').innerHTML = NAV.map(function (n) {
+      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
+        '<span>' + n.label + '</span>' +
+        (counts[n.id] !== '' ? '<em>' + counts[n.id] + '</em>' : '') +
+      '</button>';
+    }).join('');
+    $('#bottomnav').innerHTML = NAV.map(function (n) {
+      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
+    }).join('');
+  }
+
+  function render() {
+    document.body.setAttribute('data-role', ROLE || 'none');
+    var shell = document.querySelector('.app');
+    var side = document.querySelector('.side');
+    var bn = document.getElementById('bottomnav');
+    if (side) side.style.display = (ROLE === 'coach') ? '' : 'none';
+    if (bn) bn.style.display = (ROLE === 'coach') ? '' : 'none';
+    if (shell) shell.style.gridTemplateColumns = (ROLE === 'coach') ? '' : '1fr';
+
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'mio'].forEach(function (v) {
+      var el = document.getElementById('view-' + v);
+      if (el) el.classList.remove('on');
+    });
+
+    if (!ROLE) { show('login'); return; }
+    if (ROLE === 'atleta') { show('mio'); renderMio(); return; }
+
+    renderNav();
+    if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
+    else if (UI.view === 'alimenti') { show('alimenti'); renderAlimenti(); }
+    else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
+    else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
+    else if (UI.view === 'spesa') { show('spesa'); renderSpesa(); }
+    else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
+    else { UI.view = 'atleti'; show('atleti'); renderDashboard(); }
+  }
+
+
+  /* ===================== vista: elenco atleti ===================== */
+  function renderDashboard() {
+    var host = $('#view-atleti');
+    var q = (UI.search || '').toLowerCase().trim();
+    var list = S.athletes.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
+    var todayIdx = (new Date().getDay() + 6) % 7;
+
+    var plannedToday = S.athletes.filter(function (a) { return !!a.week[todayIdx]; }).length;
+    var avg = S.athletes.length
+      ? Math.round(S.athletes.reduce(function (s, a) { return s + (a.base || 0); }, 0) / S.athletes.length)
+      : 0;
+
+    var cards = list.map(function (a) {
+      var sc = a.week[todayIdx] ? schemeById(a.week[todayIdx]) : null;
+      var msgs = (a.notes || []).filter(function (n) { return n.author === 'atleta'; });
+      var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
+      var wk = a.week.filter(Boolean).length;
+
+      return '<button class="ath-card" data-athlete="' + a.id + '">' +
+        '<div class="top">' +
+          '<span class="avatar">' + esc(initials(a.name)) + '</span>' +
+          '<div class="grow">' +
+            '<div class="nm">' + esc(a.name) + '</div>' +
+            '<div class="mt">' + (a.weight ? a.weight + ' kg' : 'peso —') + (age(a) ? ' · ' + age(a) + ' anni' : '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="row between">' +
+          '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : '#cfd4cd') + '"></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
+          '<span class="kcal">' + (sc ? r0(dayTarget(a, sc)) : '—') + ' <small>kcal</small></span>' +
+        '</div>' +
+        '<div class="foot">' +
+          '<span class="mt">' + wk + '/7 giorni pianificati</span>' +
+          (lastMsg ? '<span class="chip warn">msg ' + esc(lastMsg.slice(5)) + '</span>' : '') +
+        '</div>' +
+      '</button>';
+    }).join('') || '<div class="empty-box">Nessun atleta con questo nome.</div>';
+
+    host.innerHTML =
+      '<div class="page-head">' +
+        '<div><h1>Atleti</h1><div class="sub">' + S.athletes.length + ' in gestione · ' + plannedToday + ' con piano oggi · media ' + avg + ' kcal</div></div>' +
+        '<div class="head-tools">' +
+          storageChip() +
+          '<input class="input" id="athSearch" placeholder="Cerca atleta…" value="' + esc(UI.search) + '" style="width:200px">' +
+          '<button class="btn primary" data-act="newAthlete">+ Nuovo atleta</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ath-grid">' + cards + '</div>';
+  }
+
+  /* ===================== inbox coach ===================== */
+  function checkinDetails(item, includeWeight) {
+    var details = [];
+    if (includeWeight && item.weight) details.push(item.weight + ' kg');
+    if (item.energy != null) details.push('energia ' + item.energy + '/5');
+    if (item.sleepHours != null) details.push('sonno ' + num1(item.sleepHours) + ' h');
+    if (item.adherence) details.push('aderenza ' + ({ low: 'bassa', medium: 'media', high: 'alta' }[item.adherence] || item.adherence));
+    return details.join(' · ');
+  }
+
+  function renderInbox() {
+    var host = $('#view-inbox');
+    var entries = [];
+    S.athletes.forEach(function (a) {
+      (a.notes || []).forEach(function (n) {
+        if (n.author === 'atleta') entries.push({ athlete: a, item: n, kind: 'Messaggio' });
+      });
+      (a.log || []).forEach(function (l) {
+        if (l.author === 'atleta' && (l.note || l.weight || l.energy != null || l.sleepHours != null || l.adherence)) {
+          entries.push({ athlete: a, item: l, kind: 'Check-in' });
+        }
+      });
+    });
+    entries.sort(function (x, y) { return String(y.item.date || '').localeCompare(String(x.item.date || '')); });
+    var unread = entries.filter(function (entry) { return entry.kind === 'Messaggio' && !entry.item.readAt; }).length;
+    var cards = entries.map(function (entry) {
+      var item = entry.item;
+      var isMessage = entry.kind === 'Messaggio';
+      var openKey = entry.athlete.id + '|' + item.id;
+      var text = isMessage ? item.text : (item.note || 'Check-in inviato');
+      var details = !isMessage ? checkinDetails(item, true) : '';
+      return '<article class="card inbox-item' + (isMessage && !item.readAt ? ' unread' : '') + '">' +
+        '<div class="card-head"><div class="row"><span class="avatar">' + esc(initials(entry.athlete.name)) + '</span>' +
+          '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint" style="margin:0">' + esc(entry.kind) + ' · ' + esc(item.date || '') + '</div></div></div>' +
+          '<button class="btn sm" data-inbox-open="' + esc(openKey) + '">Apri scheda</button></div>' +
+        (text ? '<p class="inbox-text">' + esc(text) + '</p>' : '') +
+        (details ? '<div class="chip">' + esc(details) + '</div>' : '') +
+        (isMessage && !item.readAt ? '<button class="btn ghost sm" data-inbox-read="' + esc(openKey) + '">Segna come gestito</button>' : '') +
+      '</article>';
+    }).join('') || '<div class="empty-box">Nessun messaggio o check-in ricevuto. Le comunicazioni dei tuoi atleti compariranno qui.</div>';
+    host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1><div class="sub">Messaggi e check-in degli atleti in un unico posto · ' + unread + ' da leggere</div></div>' +
+      '<button class="btn" data-nav="atleti">Vai agli atleti</button></div>' + cards;
+  }
+
+  /* ===================== letteratura scientifica ===================== */
+  function renderEvidence() {
+    var host = $('#view-evidenze');
+    var saved = S.savedStudies || [];
+    var savedIds = {};
+    saved.forEach(function (item) { savedIds[item.pmid] = true; });
+    var results = UI.researchResults.map(function (study, index) {
+      var authors = (study.authors || []).join(', ');
+      return '<article class="card research-result"><div class="row wrap between">' +
+        '<span class="chip ok">PubMed · ' + esc(study.year || 'anno n/d') + '</span>' +
+        '<span class="hint" style="margin:0">PMID ' + esc(study.pmid) + '</span></div>' +
+        '<h2>' + esc(study.title) + '</h2>' +
+        '<p class="hint">' + esc(authors) + (study.journal ? ' · ' + esc(study.journal) : '') + '</p>' +
+        '<div class="row wrap"><a class="btn sm" href="' + safeHref(study.url) + '" target="_blank" rel="noopener noreferrer">Apri abstract e scheda PubMed</a>' +
+        (study.doi ? '<a class="btn ghost sm" href="https://doi.org/' + encodeURIComponent(study.doi) + '" target="_blank" rel="noopener noreferrer">DOI</a>' : '') +
+        (savedIds[study.pmid] ? '<span class="chip">Salvato</span>' : '<button class="btn primary sm" data-study-save="' + index + '">Salva in libreria</button>') +
+        '</div></article>';
+    }).join('');
+    var savedHtml = saved.map(function (study, index) {
+      return '<div class="saved-study"><div><b>' + esc(study.title) + '</b><div class="hint">' + esc(study.year || '') + (study.journal ? ' · ' + esc(study.journal) : '') + ' · PMID ' + esc(study.pmid) + '</div></div>' +
+        '<div class="row"><a class="btn ghost sm" href="' + safeHref(study.url) + '" target="_blank" rel="noopener noreferrer">Apri</a><button class="btn ghost danger sm" data-study-remove="' + index + '" aria-label="Rimuovi studio salvato">Rimuovi</button></div></div>';
+    }).join('') || '<p class="hint">Salva qui i riferimenti utili per ritrovarli nella tua libreria.</p>';
+    var resultBlock = UI.researchLoading ? '<div class="empty-box">Ricerca PubMed in corso…</div>' :
+      (UI.researchError ? '<div class="empty-box" style="color:var(--danger)">' + esc(UI.researchError) + '</div>' :
+        (UI.researchQuery && !UI.researchResults.length ? '<div class="empty-box">Nessun risultato. Prova una query in inglese più breve, per esempio “cycling nutrition carbohydrate”.</div>' : results));
+
+    host.innerHTML = '<div class="page-head"><div><h1>Evidenze</h1><div class="sub">Cerca articoli scientifici indicizzati in PubMed/NCBI e salva le citazioni utili alla pratica.</div></div><span class="chip">Fonte: PubMed · ricerca gratuita</span></div>' +
+      '<div class="card"><form id="researchForm"><label class="field"><span>Cerca studi per argomento, sport, nutriente o popolazione</span>' +
+      '<input class="input" id="researchQuery" value="' + esc(UI.researchQuery) + '" placeholder="es. cycling nutrition carbohydrate" autocomplete="off"></label>' +
+      '<div class="row wrap"><button class="btn primary" type="submit">Cerca in PubMed</button>' +
+      '<button class="btn sm" type="button" data-study-query="cycling nutrition carbohydrate">Ciclismo e carboidrati</button>' +
+      '<button class="btn sm" type="button" data-study-query="endurance athletes protein recovery">Proteine e recupero</button>' +
+      '<button class="btn sm" type="button" data-study-query="REDs athletes consensus sport nutrition">REDs / salute atleta</button>' +
+      '<button class="btn sm" type="button" data-study-query="endurance exercise hydration sodium">Idratazione e sodio</button></div></form></div>' +
+      '<div class="row between" style="margin:20px 0 10px"><h2>Risultati</h2><span class="hint">' + UI.researchResults.length + ' riferimenti</span></div>' + resultBlock +
+      '<div class="card"><div class="card-head"><h2>Libreria salvata</h2><span class="chip">' + saved.length + '</span></div>' + savedHtml + '</div>' +
+      '<div class="notice"><b>Uso responsabile</b><br>Gli articoli sono pubblicati da terzi. Verifica metodi, popolazione e data; la ricerca non costituisce una raccomandazione clinica. <a href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">PubMed</a> · <a href="https://www.alimentinutrizione.it/" target="_blank" rel="noopener noreferrer">CREA AlimentiNUTrizione</a>.</div>';
+  }
+
+  /* ===================== vista: scheda atleta ===================== */
+  function renderAthletePage() {
+    var a = athlete();
+    if (!a) { UI.view = 'atleti'; render(); return; }
+    var host = $('#view-atleta');
+
+    var tabs = [['piano', 'Piano'], ['profilo', 'Profilo'], ['note', 'Note'], ['progressi', 'Progressi']];
+    var tabHtml = tabs.map(function (t) {
+      var badge = (t[0] === 'note' && (a.notes || []).length) ? ' <span class="chip" style="padding:0 6px">' + a.notes.length + '</span>' : '';
+      return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '">' + t[1] + badge + '</button>';
+    }).join('');
+
+    var body = '';
+    if (UI.tab === 'profilo') body = profilePane(a);
+    else if (UI.tab === 'note') body = notesPane(a);
+    else if (UI.tab === 'progressi') body = progressPane(a);
+    else body = planPane(a);
+
+    host.innerHTML =
+      '<div class="page-head">' +
+        '<div class="row" style="gap:12px;align-items:flex-start">' +
+          '<button class="btn ghost sm" data-nav="atleti" style="align-self:center">←</button>' +
+          '<span class="avatar lg">' + esc(initials(a.name)) + '</span>' +
+          '<div>' +
+            '<h1 style="font-size:22px">' + esc(a.name) + '</h1>' +
+            '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') +
+              (a.weight ? ' · ' + a.weight + ' kg' : '') +
+              (age(a) ? ' · ' + age(a) + ' anni' : '') +
+              ' · base ' + a.base + ' kcal</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="head-tools">' +
+          '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
+          '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tabs" style="margin-bottom:14px">' + tabHtml + '</div>' +
+      body;
+  }
+
+  /* ---- scheda: piano ---- */
+  function planPane(a) {
+    var i = UI.day;
+    var sc = a.week[i] ? schemeById(a.week[i]) : null;
+
+    var select = '<select class="input no-print" style="max-width:300px" data-act="dayScheme" data-day="' + i + '">' +
+      '<option value="">— nessuno schema —</option>' +
+      S.schemes.map(function (s) {
+        return '<option value="' + s.id + '"' + (s.id === (a.week[i] || '') ? ' selected' : '') + '>' +
+          esc(s.name) + ' · ' + LOADS[s.load].label + '</option>';
+      }).join('') +
+    '</select>';
+
+    var weekCard = '<div class="card">' +
+      '<div class="card-head"><h2>Settimana</h2>' +
+        '<span class="hint" style="margin:0">' + a.name.split(' ')[0] + '</span>' +
+      '</div>' +
+      weekStrip(a) +
+    '</div>';
+
+    if (!sc) {
+      return weekCard + '<div class="card">' +
+        '<div class="day-head"><div><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div><h2>Giorno libero</h2></div>' + select + '</div>' +
+        '<div class="empty-box">Nessuno schema assegnato a questo giorno.<br>Assegnane uno dal menu qui sopra.</div>' +
+      '</div>';
+    }
+
+    var p = computeDay(a, sc);
+    var mt = macroTargets(a, p.target);
+    var diff = p.tot.kcal - p.target;
+    var pct = p.target > 0 ? Math.round(p.tot.kcal / p.target * 100) : 0;
+
+    var meals = p.meals.map(function (m) {
+      return '<div class="meal">' +
+        '<div class="meal-head"><span class="meal-name">' + esc(m.name) + '</span>' +
+          '<span class="meal-kcal">' + r0(m.kcal) + ' kcal</span></div>' +
+        m.items.map(itemRowHtml).join('') +
+      '</div>';
+    }).join('') || '<div class="empty">Questo schema non ha ancora pasti.</div>';
+
+    return weekCard +
+      '<div class="card">' +
+        '<div class="day-head">' +
+          '<div><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div>' +
+            '<h2>' + esc(sc.name) + '</h2>' +
+            '<div class="row wrap" style="gap:6px;margin-top:6px">' +
+              '<span class="chip"><i class="dot" style="background:' + LOADS[sc.load].color + '"></i>' + LOADS[sc.load].label + '</span>' +
+              '<span class="chip">grammature al ' + Math.round(p.factor * 100) + '%</span>' +
+            '</div>' +
+          '</div>' + select +
+        '</div>' +
+
+        '<div class="summary">' +
+          '<span class="big">' + r0(p.tot.kcal) + ' kcal</span>' +
+          '<span class="hint">obiettivo ' + r0(p.target) + ' · scarto ' + (diff >= 0 ? '+' : '') + r0(diff) + ' (' + (diff >= 0 ? '+' : '') + Math.round(diff / (p.target || 1) * 100) + '%)</span>' +
+        '</div>' +
+        '<div class="bar' + (p.tot.kcal > p.target * 1.03 ? ' over' : '') + '"><i style="width:' + clamp(pct, 0, 100) + '%"></i></div>' +
+
+        '<div class="macros">' +
+          macroBox('Proteine', p.tot.p, mt.p) +
+          macroBox('Carboidrati', p.tot.c, mt.c) +
+          macroBox('Grassi', p.tot.fat, mt.f) +
+        '</div>' +
+
+        (sc.rule ? '<p class="hint" style="margin-bottom:12px">Regola del giorno: ' + esc(sc.rule) + '</p>' : '') +
+        meals +
+        '<div class="row wrap no-print" style="margin-top:14px;gap:8px">' +
+          '<button class="btn sm" data-open-scheme="' + sc.id + '">Modifica schema</button>' +
+          '<button class="btn sm" data-act="printDay">Stampa il giorno</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function macroBox(label, val, target) {
+    var t = target ? r0(target) : 0;
+    return '<div class="macro"><span>' + label + '</span><b>' + r0(val) + ' g</b>' +
+      (t ? '<div class="t">su ' + t + ' g</div>' : '') + '</div>';
+  }
+
+  function weekStrip(a) {
+    return '<div class="week">' + DAYS.map(function (d, i) {
+      var sc = a.week[i] ? schemeById(a.week[i]) : null;
+      return '<button class="day-btn' + (i === UI.day ? ' on' : '') + (sc ? '' : ' empty') + '" data-day="' + i + '">' +
+        '<span class="dow">' + d + '</span>' +
+        '<span class="nm">' + (sc ? esc(sc.name) : '— libero —') + '</span>' +
+        '<span class="kc">' + (sc ? r0(dayTarget(a, sc)) + ' kcal' : '&nbsp;') + '</span>' +
+        '<span class="chip" style="font-size:9.5px;padding:2px 6px;align-self:flex-start"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : '#d5d9d3') + '"></i>' + (sc ? LOADS[sc.load].label : '') + '</span>' +
+      '</button>';
+    }).join('') + '</div>';
+  }
+
+  function itemRowHtml(it) {
+    if (!it.food) return '';
+    var alts = it.alts.length
+      ? '<div class="alt-row"><span class="hint" style="margin:0">oppure</span>' + it.alts.map(function (al) {
+          return '<button class="alt-btn no-print" data-swap="' + it.key + '" data-food="' + al.food.id + '" data-grams="' + al.grams + '">' +
+            esc(al.food.name) + ' ' + al.grams + ' g</button>' +
+            '<span class="alt-btn" style="display:none">' + esc(al.food.name) + ' ' + al.grams + ' g</span>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="item-row">' +
+      '<span class="fname">' + esc(it.food.name) + (it.ov ? '<i class="ovflag" title="personalizzato"></i>' : '') + '</span>' +
+      '<input class="input num no-print" style="width:76px" type="number" min="0" step="5" data-grams="' + it.key + '" data-food="' + it.food.id + '" value="' + it.grams + '">' +
+      '<span class="unit no-print">g</span>' +
+      '<span class="kcal">' + r0(it.kcal) + ' kcal</span>' +
+      (it.ov ? '<button class="btn ghost sm no-print" data-reset="' + it.key + '" title="torna al piano base">↺</button>' : '') +
+    '</div>' + alts;
+  }
+
+
+  /* ---- scheda: profilo ---- */
+  function field(label, control) {
+    return '<label class="field"><span>' + label + '</span>' + control + '</label>';
+  }
+
+  function profilePane(a) {
+    var g = GOALS[a.goal] || GOALS.performance;
+    var mt = macroTargets(a, a.base);
+
+    var goalOpts = Object.keys(GOALS).map(function (k) {
+      return '<option value="' + k + '"' + (k === a.goal ? ' selected' : '') + '>' + GOALS[k].label + '</option>';
+    }).join('');
+
+    var macroBlock;
+    if (a.macroMode === 'manuale') {
+      macroBlock = '<div class="grid g3">' +
+        field('Proteine (g)', '<input class="input num" type="number" step="5" data-ath="macroP" value="' + (a.macroP != null ? a.macroP : mt.p) + '">') +
+        field('Carboidrati (g)', '<input class="input num" type="number" step="5" data-ath="macroC" value="' + (a.macroC != null ? a.macroC : mt.c) + '">') +
+        field('Grassi (g)', '<input class="input num" type="number" step="5" data-ath="macroF" value="' + (a.macroF != null ? a.macroF : mt.f) + '">') +
+      '</div>' +
+      '<p class="hint">I grammi valgono per il giorno base; nei giorni con carico diverso l’app li scala proporzionalmente.</p>';
+    } else {
+      macroBlock = '<div class="macros">' +
+        '<div class="macro"><span>Proteine</span><b>' + r0(mt.p) + ' g</b><div class="t">' + Math.round(g.p * 100) + '% kcal</div></div>' +
+        '<div class="macro"><span>Carboidrati</span><b>' + r0(mt.c) + ' g</b><div class="t">' + Math.round(g.c * 100) + '% kcal</div></div>' +
+        '<div class="macro"><span>Grassi</span><b>' + r0(mt.f) + ' g</b><div class="t">' + Math.round(g.f * 100) + '% kcal</div></div>' +
+      '</div>' +
+      '<p class="hint">Ripartizione legata all’obiettivo. Passa a “Manuale” se preferisci fissare i grammi.</p>';
+    }
+
+    return '<div class="card">' +
+        '<div class="card-head"><h2>Dati atleta</h2></div>' +
+        '<div class="grid g2">' +
+          field('Nome', '<input class="input" data-ath="name" value="' + esc(a.name) + '">') +
+          field('Anno di nascita', '<input class="input num" type="number" min="1940" max="2015" data-ath="birth" value="' + (a.birth || '') + '" placeholder="1998">') +
+          field('Peso (kg)', '<input class="input num" type="number" step="0.1" data-ath="weight" value="' + (a.weight || '') + '">') +
+          field('Altezza (cm)', '<input class="input num" type="number" step="1" data-ath="height" value="' + (a.height || '') + '">') +
+          field('Massa grassa (%)', '<input class="input num" type="number" step="0.1" data-ath="bodyFat" value="' + (a.bodyFat || '') + '">') +
+          field('Obiettivo', '<select class="input" data-ath="goal">' + goalOpts + '</select>') +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>Fabbisogno e macro</h2>' +
+          '<button class="btn sm" data-act="calcKcal">Calcola fabbisogno</button></div>' +
+        '<div class="grid g2">' +
+          field('Fabbisogno base (kcal, giorno medio)', '<input class="input num" type="number" step="50" data-ath="base" value="' + a.base + '">') +
+          field('Ripartizione', '<select class="input" data-ath="macroMode">' +
+            '<option value="auto"' + (a.macroMode === 'auto' ? ' selected' : '') + '>Automatica per obiettivo</option>' +
+            '<option value="manuale"' + (a.macroMode === 'manuale' ? ' selected' : '') + '>Manuale (grammi)</option>' +
+          '</select>') +
+        '</div>' +
+        macroBlock +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>Note alimentari</h2></div>' +
+        field('Intolleranze, allergie, alimenti da evitare', '<textarea class="input" data-ath="restrictions" placeholder="es. intolleranza al lattosio, niente frutta secca…">' + esc(a.restrictions) + '</textarea>') +
+        field('Integratori e timing', '<textarea class="input" data-ath="supplements" placeholder="es. maltodestrine 60 g/h in gara…">' + esc(a.supplements) + '</textarea>') +
+      '</div>' +
+      accessCard(a);
+  }
+
+  function accessCard(a) {
+    var e = (S.auth && S.auth[a.id]) || null;
+    if (!e) {
+      return '<div class="card"><div class="card-head"><h2>Accesso dell’atleta</h2></div>' +
+        '<p class="hint">Le credenziali vengono generate al primo salvataggio dell’atleta.</p></div>';
+    }
+    return '<div class="card">' +
+      '<div class="card-head"><h2>Accesso dell’atleta</h2>' +
+        '<button class="btn sm" data-act="regenCode" data-id="' + a.id + '">Nuova password</button></div>' +
+      '<div class="grid g2">' +
+        field('Nome utente', '<input class="input" value="' + esc(e.user) + '" readonly>') +
+        field('Password', '<input class="input" value="' + esc(e.code) + '" readonly>') +
+      '</div>' +
+      '<p class="hint">L’atleta apre ' + esc(location.origin) + ' e vede solo la sua settimana, i suoi check-in e i messaggi con te.</p>' +
+    '</div>';
+  }
+
+  /* ---- scheda: note ---- */
+  function notesPane(a) {
+    var list = (a.notes || []).slice().reverse().map(function (n) {
+      var who = n.author === 'atleta' ? 'atleta' : 'coach';
+      var priv = (n.author !== 'atleta' && n.vis === false) ? '<span class="tag">privata</span>' : '';
+      return '<div class="note">' +
+        '<div class="when">' + esc(n.date) + ' · ' + who + ' ' + priv +
+          '<button class="btn ghost sm" data-del-note="' + n.id + '" style="margin-left:auto">×</button></div>' +
+        '<div class="txt">' + esc(n.text) + '</div>' +
+      '</div>';
+    }).join('') || '<div class="empty">Nessuna nota per questo atleta.</div>';
+
+    return '<div class="card">' +
+        '<div class="card-head"><h2>Note e messaggi</h2></div>' +
+        list +
+      '</div>' +
+      '<div class="card">' +
+        '<textarea class="input" id="noteInput" rows="3" placeholder="Osservazione, richiesta, promemoria…"></textarea>' +
+        '<label class="row" style="margin:10px 0;gap:8px;font-size:13px;color:var(--muted)">' +
+          '<input type="checkbox" id="noteVis"> condividi con l’atleta' +
+        '</label>' +
+        '<button class="btn primary" data-act="addNote">Aggiungi nota</button>' +
+      '</div>';
+  }
+
+  /* ---- scheda: progressi ---- */
+  function sparkline(points) {
+    if (!points || points.length < 2) {
+      return '<div class="empty">Servono almeno due pesate per disegnare l’andamento.</div>';
+    }
+    var w = 600, h = 160, pad = 12;
+    var vals = points.map(function (p) { return p.v; });
+    var min = Math.min.apply(null, vals);
+    var max = Math.max.apply(null, vals);
+    var span = (max - min) || 1;
+    var step = (w - pad * 2) / (points.length - 1);
+    var d = points.map(function (p, i) {
+      var x = pad + i * step;
+      var y = h - pad - ((p.v - min) / span) * (h - pad * 2);
+      return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }).join(' ');
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<path d="' + d + '" fill="none" stroke="#1c7a4f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
+    '</svg>';
+  }
+
+  function progressPane(a) {
+    var log = (a.log || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : (x.date > y.date ? 1 : 0); });
+    var withW = log.filter(function (l) { return l.weight; });
+    var pts = withW.slice(-14).map(function (l) { return { v: l.weight, d: l.date }; });
+
+    var trend = '';
+    if (withW.length >= 2) {
+      var delta = Math.round((withW[withW.length - 1].weight - withW[0].weight) * 10) / 10;
+      trend = '<span class="chip ' + (delta < -0.2 ? 'warn' : (delta > 0.2 ? 'ok' : '')) + '">' +
+        (delta > 0 ? '+' : '') + String(delta).replace('.', ',') + ' kg dal primo check-in</span>';
+    }
+
+    var rows = log.slice().reverse().map(function (l) {
+      var details = checkinDetails(l, false);
+      return '<div class="log-row">' +
+        '<div><b>' + esc(l.date) + '</b>' + (l.author === 'atleta' ? ' <span class="tag">atleta</span>' : '') +
+          (l.note ? '<div class="hint" style="margin:0">' + esc(l.note) + '</div>' : '') +
+          (details ? '<div class="hint" style="margin:0">' + esc(details) + '</div>' : '') + '</div>' +
+        '<div class="kcal">' + (l.weight ? l.weight + ' kg' : '—') + '</div>' +
+      '</div>';
+    }).join('') || '<div class="empty">Nessun check-in registrato.</div>';
+
+    return '<div class="card">' +
+        '<div class="card-head"><h2>Andamento peso</h2>' + trend + '</div>' +
+        sparkline(pts) +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>Check-in</h2>' +
+          '<button class="btn sm" data-act="addMeasure">+ Aggiungi misurazione</button></div>' +
+        rows +
+      '</div>';
+  }
+
+
+  /* ===================== vista: schemi ===================== */
+  function renderSchemi() {
+    var host = $('#view-schemi');
+    var sc = schemeById(UI.schemeId);
+    if (sc) { host.innerHTML = schemeEditor(sc); return; }
+
+    var cards = S.schemes.map(function (s) {
+      var used = S.athletes.filter(function (a) { return a.week.indexOf(s.id) >= 0; }).length;
+      var base = schemeMacros(s);
+      return '<button class="ath-card" data-open-scheme="' + s.id + '">' +
+        '<div class="row between" style="margin-bottom:8px">' +
+          '<span class="chip"><i class="dot" style="background:' + LOADS[s.load].color + '"></i>' + LOADS[s.load].label + '</span>' +
+          '<span class="kcal">' + r0(base.total) + ' <small>kcal</small></span>' +
+        '</div>' +
+        '<div class="nm" style="font-size:15px">' + esc(s.name) + '</div>' +
+        '<div class="mt" style="margin-top:4px">' + s.meals.length + ' pasti · usato da ' + used + ' atleti</div>' +
+      '</button>';
+    }).join('') || '<div class="empty-box">Nessuno schema. Creane uno per iniziare.</div>';
+
+    host.innerHTML =
+      '<div class="page-head">' +
+        '<div><h1>Schemi</h1><div class="sub">Giornate tipo condivise da tutti gli atleti: le grammature si adattano al fabbisogno.</div></div>' +
+        '<div class="head-tools"><button class="btn primary" data-act="newScheme">+ Nuovo schema</button></div>' +
+      '</div>' +
+      '<div class="ath-grid">' + cards + '</div>';
+  }
+
+  function schemeEditor(sc) {
+    var base = schemeMacros(sc);
+    var all = zeroN();
+    addN(all, base.scal);
+    addN(all, base.fix);
+
+    var loadOpts = LOAD_KEYS.map(function (k) {
+      return '<option value="' + k + '"' + (k === sc.load ? ' selected' : '') + '>' +
+        LOADS[k].label + ' · ×' + String(LOADS[k].mult).replace('.', ',') + '</option>';
+    }).join('');
+
+    var meals = sc.meals.map(function (m) {
+      var rows = m.items.map(function (it) { return itemEditRow(m, it); }).join('') ||
+        '<div class="empty">Nessun alimento in questo pasto.</div>';
+      var mk = m.items.reduce(function (s, it) {
+        var f = foodById(it.foodId);
+        return s + (f ? nutr(f, it.grams).kcal : 0);
+      }, 0);
+      return '<div class="meal">' +
+        '<div class="meal-head">' +
+          '<input class="input" data-meal-name="' + m.id + '" value="' + esc(m.name) + '" style="max-width:280px">' +
+          '<div class="row"><span class="meal-kcal">' + r0(mk) + ' kcal</span>' +
+            '<button class="btn ghost sm" data-del-meal="' + m.id + '">×</button></div>' +
+        '</div>' +
+        rows +
+        '<button class="btn sm" data-add-item="' + m.id + '">+ alimento</button>' +
+      '</div>';
+    }).join('') || '<div class="empty-box">Nessun pasto: aggiungine uno.</div>';
+
+    return '<div class="page-head">' +
+        '<div class="row" style="gap:12px;align-items:flex-start">' +
+          '<button class="btn ghost sm" data-act="closeScheme" style="align-self:center">←</button>' +
+          '<div><div class="sub">Schema condiviso</div>' +
+            '<input class="input" data-scheme-name value="' + esc(sc.name) + '" style="font-size:20px;font-weight:750;border-color:transparent;background:#fbfbf6;max-width:420px">' +
+          '</div>' +
+        '</div>' +
+        '<div class="head-tools"><button class="btn ghost danger" data-act="delScheme">Elimina schema</button></div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="grid g3">' +
+          field('Carico della giornata', '<select class="input" data-scheme-load>' + loadOpts + '</select>') +
+          field('Correzione calorie (%)', '<input class="input num" type="number" step="1" min="-30" max="30" data-scheme-adj value="' + (sc.adj || 0) + '">') +
+          field('Piano base', '<div class="input" style="background:#fbfbf6;border-style:dashed"><b>' + r0(all.kcal) + ' kcal</b> · P ' + r0(all.p) + ' · C ' + r0(all.c) + ' · G ' + r0(all.fat) + '</div>') +
+        '</div>' +
+        field('Regola del giorno', '<textarea class="input" data-scheme-rule rows="2">' + esc(sc.rule || '') + '</textarea>') +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2>Pasti</h2><button class="btn sm" data-act="newMeal">+ pasto</button></div>' +
+        meals +
+      '</div>';
+  }
+
+  function itemEditRow(m, it) {
+    var f = foodById(it.foodId);
+    var k = f ? nutr(f, it.grams).kcal : 0;
+    var alts = (it.alts || []).map(function (al, idx) {
+      var af = foodById(al.foodId);
+      return '<span class="chip" style="gap:4px;padding-right:4px">' + esc(af ? af.name : '—') + ' ' + al.grams + ' g' +
+        '<button class="btn ghost sm" data-del-alt="' + m.id + '|' + it.id + '|' + idx + '" style="padding:0 4px;font-size:12px">×</button></span>';
+    }).join('');
+
+    return '<div class="item-row">' +
+        '<button class="btn ghost" data-pick-item="' + m.id + '|' + it.id + '" style="flex:1 1 160px;justify-content:flex-start;font-weight:600">' +
+          esc(f ? f.name : '— scegli alimento —') + '</button>' +
+        '<input class="input num" style="width:78px" type="number" min="0" step="5" data-grams-base="' + m.id + '|' + it.id + '" value="' + it.grams + '">' +
+        '<span class="unit">g</span>' +
+        '<span class="kcal">' + r0(k) + ' kcal</span>' +
+        '<button class="btn ghost sm" data-del-item="' + m.id + '|' + it.id + '">×</button>' +
+      '</div>' +
+      '<div class="alt-row"><span class="hint" style="margin:0">oppure</span>' + alts +
+        '<button class="alt-btn" data-add-alt="' + m.id + '|' + it.id + '">+ alternativa</button></div>';
+  }
+
+  /* ===================== vista: alimenti ===================== */
+  function renderAlimenti() {
+    var host = $('#view-alimenti');
+    var q = (UI.foodQ || '').toLowerCase().trim();
+    var list = S.foods.filter(function (f) {
+      var source = f.source || {};
+      var hay = [f.name, f.cat, source.label, source.type, source.id, f.kcal, f.p, f.c, f.fat].join(' ').toLowerCase();
+      return (!q || hay.indexOf(q) >= 0) && (!UI.foodCategory || f.cat === UI.foodCategory);
+    });
+
+    var rows = list.map(function (f) {
+      var source = f.source || { label: 'Fonte non registrata' };
+      var id = esc(f.id);
+      var sourceName = source.label || (source.type === 'USDA' ? 'USDA FoodData Central' : 'Inserito manualmente');
+      return '<div class="food-row">' +
+        '<div class="fname"><input class="input" data-food-field="name" data-id="' + id + '" value="' + esc(f.name) + '">' +
+          '<div class="food-meta"><span>' + esc(sourceName) + (source.verified ? ' · verificato' : ' · da verificare') + '</span>' +
+          '<button class="btn ghost sm" data-food-details="' + id + '">Dettagli</button></div></div>' +
+        '<select class="input cat" data-food-field="cat" data-id="' + id + '">' +
+          CATS.map(function (c) { return '<option' + (c === f.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
+        '</select>' +
+        '<input class="input num" type="number" step="1" min="0" data-food-field="kcal" data-id="' + id + '" value="' + Number(f.kcal || 0) + '" aria-label="kcal per 100 grammi">' +
+        '<input class="input num" type="number" step="0.1" min="0" data-food-field="p" data-id="' + id + '" value="' + Number(f.p || 0) + '" aria-label="proteine per 100 grammi">' +
+        '<input class="input num" type="number" step="0.1" min="0" data-food-field="c" data-id="' + id + '" value="' + Number(f.c || 0) + '" aria-label="carboidrati per 100 grammi">' +
+        '<input class="input num" type="number" step="0.1" min="0" data-food-field="fat" data-id="' + id + '" value="' + Number(f.fat || 0) + '" aria-label="grassi per 100 grammi">' +
+        '<label class="row" style="gap:5px;font-size:11px;color:var(--muted);justify-content:center"><input type="checkbox" data-food-scale="' + id + '"' + (f.scale ? ' checked' : '') + '>scala</label>' +
+        '<button class="btn ghost sm" data-del-food="' + id + '" aria-label="Elimina alimento">×</button>' +
+      '</div>';
+    }).join('') || '<div class="empty">Nessun alimento trovato. Prova a cambiare filtro o aggiungi un alimento.</div>';
+
+    var remoteResults = UI.foodRemoteLoading ? '<div class="empty">Ricerca FoodData Central in corso…</div>' :
+      (UI.foodRemoteError ? '<div class="empty" style="color:var(--danger)">' + esc(UI.foodRemoteError) + '</div>' :
+        UI.foodRemoteResults.map(function (food, index) {
+          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(food.fdcId); });
+          var complete = food.kcal != null && food.p != null && food.c != null && food.fat != null;
+          return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || 'USDA') + ' · ' + esc(food.dataType || '') + '</div>' +
+            '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
+            (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') + '</div></div>' +
+            '<div class="row wrap"><a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte</a>' +
+            (imported ? '<span class="chip">Già importato</span>' : (complete ? '<button class="btn primary sm" data-food-import="' + index + '">Importa</button>' : '<span class="chip warn">Macro incompleti</span>')) + '</div></article>';
+        }).join(''));
+
+    host.innerHTML = '<div class="page-head"><div><h1>Alimenti</h1><div class="sub">Ricerca ampia, valori tracciabili e modifica della tua libreria nutrizionale.</div></div>' +
+      '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button></div>' +
+      '<div class="card"><div class="card-head"><div><h2>Ricerca nel database USDA</h2><div class="hint">Foundation, SR Legacy e FNDDS · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
+      '<span class="chip ' + (HEALTH && HEALTH.foodDataConfigured ? 'ok' : 'warn') + '">' + (HEALTH && HEALTH.foodDataConfigured ? 'Collegato' : 'Richiede chiave gratuita') + '</span></div>' +
+      '<form id="foodRemoteForm"><div class="row wrap"><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca in inglese o italiano: oats, riso, banana…" autocomplete="off">' +
+      '<button class="btn primary" type="submit">Cerca database</button></div></form>' +
+      (!HEALTH || !HEALTH.foodDataConfigured ? '<p class="hint">Per la ricerca estesa serve una chiave gratuita FoodData Central: <a href="https://api.data.gov/signup/" target="_blank" rel="noopener noreferrer">richiedila qui</a>, poi registrala nelle chiavi del progetto FreeMilk. La chiave non viene inviata al browser.</p>' : '') +
+      '<div class="remote-list">' + remoteResults + '</div>' +
+      '<p class="hint">Fonte: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>, pubblico dominio. I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
+      '<div class="card"><div class="card-head"><div><h2>Libreria alimenti</h2><div class="hint">' + list.length + ' di ' + S.foods.length + ' alimenti · macro per 100 g</div></div>' +
+      '<div class="row wrap"><input class="input" id="foodSearch" placeholder="Cerca nome, categoria o fonte…" value="' + esc(UI.foodQ) + '" style="max-width:280px">' +
+      '<select class="input" id="foodCategory" style="max-width:170px"><option value="">Tutte le categorie</option>' +
+      CATS.map(function (c) { return '<option value="' + esc(c) + '"' + (UI.foodCategory === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="food-head"><span>Alimento / fonte</span><span>Categoria</span><span>kcal</span><span>P</span><span>C</span><span>G</span><span style="text-align:center">Scala</span><span></span></div>' + rows + '</div>' +
+      '<div class="notice"><b>Qualità del dato</b><br>I valori iniziali e quelli inseriti manualmente non sono certificati. CREA AlimentiNUTrizione è una fonte italiana autorevole consultabile per singola scheda; i dati non vengono copiati in blocco. Per uso clinico verifica sempre la fonte, la parte edibile e il metodo di preparazione.</div>';
+  }
+
+  function nutritionValue(value) {
+    return value == null || !isFinite(Number(value)) ? 'n/d' : num1(Number(value));
+  }
+
+  function showFoodDetails(id) {
+    var food = foodById(id);
+    if (!food) return;
+    var src = food.source || {};
+    openModal('<div class="row between"><div><span class="chip">Profilo alimento</span><h2 style="margin-top:8px">' + esc(food.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Valori per 100 g, salvo diversa indicazione della fonte.</p>' +
+      '<div class="source-panel"><b>Provenienza</b><div>' + esc(src.label || 'Inserito manualmente — fonte non dichiarata') + '</div>' +
+      (src.type === 'USDA' ? '<div class="hint">Tipo dataset: ' + esc(src.dataType || 'n/d') + ' · ID: ' + esc(src.id || '') + '</div>' : '') +
+      (src.url ? '<a href="' + safeHref(src.url) + '" target="_blank" rel="noopener noreferrer">Apri fonte originale</a>' : '') +
+      '<div class="hint">' + (src.verified ? 'Verificato dal coach' : 'Non verificato: controlla alimento, preparazione e unità prima di usarlo') + '</div></div>' +
+      '<div class="grid g3">' +
+      field('Fibre (g)', '<input class="input num" id="foodFiber" type="number" min="0" step="0.1" value="' + (food.fiber == null ? '' : esc(food.fiber)) + '" placeholder="n/d">') +
+      field('Zuccheri (g)', '<input class="input num" id="foodSugar" type="number" min="0" step="0.1" value="' + (food.sugar == null ? '' : esc(food.sugar)) + '" placeholder="n/d">') +
+      field('Sodio (mg)', '<input class="input num" id="foodSodium" type="number" min="0" step="1" value="' + (food.sodium == null ? '' : esc(food.sodium)) + '" placeholder="n/d">') +
+      '</div><label class="row" style="font-size:13px;margin:8px 0 14px"><input type="checkbox" id="foodVerified"' + (src.verified ? ' checked' : '') + '> Ho verificato i dati sulla fonte originale</label>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="saveFoodDetails" data-id="' + esc(food.id) + '">Salva profilo</button></div>');
+  }
+
+  function categoryFromExternal(raw) {
+    var text = String(raw || '').toLowerCase();
+    if (/fruit|frutta/.test(text)) return 'Frutta';
+    if (/vegetable|verdura/.test(text)) return 'Verdura';
+    if (/dairy|milk|egg|lattic/.test(text)) return 'Latticini';
+    if (/grain|cereal|pasta|bread|cereali/.test(text)) return 'Carboidrati';
+    if (/meat|poultry|fish|seafood|legume|protein|carne|pesce|legum/.test(text)) return 'Proteine';
+    if (/oil|fat|nut|seed|grassi|olio/.test(text)) return 'Grassi';
+    if (/beverage|sport|supplement|bevanda|integrat/.test(text)) return 'Energetici';
+    return 'Altro';
+  }
+
+  function searchFoodDatabase(query) {
+    UI.foodRemoteQuery = query;
+    UI.foodRemoteLoading = true;
+    UI.foodRemoteError = '';
+    UI.foodRemoteResults = [];
+    render();
+    api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
+      UI.foodRemoteResults = Array.isArray(data.foods) ? data.foods : [];
+      UI.foodRemoteLoading = false;
+      if (UI.view === 'alimenti') render();
+    }).catch(function (error) {
+      UI.foodRemoteLoading = false;
+      UI.foodRemoteError = error.message || 'Ricerca non disponibile';
+      if (UI.view === 'alimenti') render();
+    });
+  }
+
+  function searchLiterature(query) {
+    UI.researchQuery = query;
+    UI.researchLoading = true;
+    UI.researchError = '';
+    UI.researchResults = [];
+    render();
+    api('GET', '/api/research-search?q=' + encodeURIComponent(query)).then(function (data) {
+      UI.researchResults = Array.isArray(data.studies) ? data.studies : [];
+      UI.researchLoading = false;
+      if (UI.view === 'evidenze') render();
+    }).catch(function (error) {
+      UI.researchLoading = false;
+      UI.researchError = error.message || 'Ricerca non disponibile';
+      if (UI.view === 'evidenze') render();
+    });
+  }
+
+  function importFoodFromUSDA(index) {
+    var data = UI.foodRemoteResults[index];
+    if (!data) return;
+    if (data.kcal == null || data.p == null || data.c == null || data.fat == null) {
+      toast('La fonte non contiene tutti i macro essenziali: non importato', true);
+      return;
+    }
+    if (S.foods.some(function (f) { return f.source && String(f.source.id) === String(data.fdcId); })) {
+      toast('Questo alimento è già nella libreria');
+      return;
+    }
+    var food = {
+      id: 'fdc_' + String(data.fdcId).replace(/[^0-9]/g, ''),
+      name: data.name,
+      cat: categoryFromExternal(data.category),
+      kcal: data.kcal,
+      p: data.p,
+      c: data.c,
+      fat: data.fat,
+      fiber: data.fiber,
+      sugar: data.sugar,
+      sodium: data.sodium,
+      scale: true,
+      source: {
+        type: 'USDA', label: 'USDA FoodData Central', id: data.fdcId,
+        dataType: data.dataType, url: data.sourceUrl,
+        basis: 'per 100 g', retrievedAt: todayStr(), verified: false
+      }
+    };
+    S.foods.unshift(food);
+    save();
+    render();
+    toast('Alimento importato: verifica la preparazione e i dati');
+  }
+
+  /* ===================== vista: spesa ===================== */
+  function shoppingTotals(athletes) {
+    var totals = {};
+    athletes.forEach(function (a) {
+      a.week.forEach(function (sid) {
+        if (!sid) return;
+        var sc = schemeById(sid);
+        if (!sc) return;
+        var p = computeDay(a, sc);
+        p.meals.forEach(function (m) {
+          m.items.forEach(function (it) {
+            if (!it.food) return;
+            var t = totals[it.food.id] || (totals[it.food.id] = { food: it.food, grams: 0 });
+            t.grams += it.grams;
+          });
+        });
+      });
+    });
+    return totals;
+  }
+
+  function gramsLabel(g) {
+    return g >= 1000 ? (Math.round(g / 100) / 10).toString().replace('.', ',') + ' kg' : Math.round(g) + ' g';
+  }
+
+  function shoppingHtml(athletes) {
+    var totals = shoppingTotals(athletes);
+    var byCat = {};
+    Object.keys(totals).forEach(function (id) {
+      var t = totals[id];
+      (byCat[t.food.cat] = byCat[t.food.cat] || []).push(t);
+    });
+    var cats = CATS.filter(function (c) { return byCat[c]; });
+    Object.keys(byCat).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
+
+    if (!cats.length) return '<div class="empty-box">Assegna qualche giorno agli atleti per generare la lista.</div>';
+
+    return cats.map(function (c) {
+      var rows = byCat[c].sort(function (x, y) { return y.grams - x.grams; }).map(function (t) {
+        return '<div class="spesa-row"><span>' + esc(t.food.name) + '</span><b>' + gramsLabel(t.grams) + '</b></div>';
+      }).join('');
+      return '<div class="card"><div class="card-head"><h2>' + esc(c) + '</h2><span class="hint" style="margin:0">' + byCat[c].length + ' voci</span></div>' + rows + '</div>';
+    }).join('');
+  }
+
+  function renderSpesa() {
+    var host = $('#view-spesa');
+    if (!UI.spesaScope) UI.spesaScope = UI.athleteId || (S.athletes[0] ? S.athletes[0].id : '');
+
+    var scopeOpts = S.athletes.map(function (a) {
+      return '<option value="' + a.id + '"' + (a.id === UI.spesaScope ? ' selected' : '') + '>' + esc(a.name) + '</option>';
+    }).join('') + '<option value="__tutti"' + (UI.spesaScope === '__tutti' ? ' selected' : '') + '>Tutti gli atleti</option>';
+
+    var athletes = UI.spesaScope === '__tutti'
+      ? S.athletes
+      : [athleteById(UI.spesaScope)].filter(Boolean);
+
+    host.innerHTML =
+      '<div class="page-head">' +
+        '<div><h1>Lista della spesa</h1><div class="sub">Somma delle grammature di tutti i giorni pianificati.</div></div>' +
+        '<div class="head-tools">' +
+          '<select class="input" id="spesaScope" style="width:220px">' + scopeOpts + '</select>' +
+          '<button class="btn" data-act="printSpesa">Stampa lista</button>' +
+        '</div>' +
+      '</div>' +
+      shoppingHtml(athletes);
+  }
+
+  /* ===================== stampa ===================== */
+  function printHtml(html) {
+    $('#printArea').innerHTML = html;
+    window.print();
+  }
+
+  function printDay() {
+    var a = athlete();
+    var sc = a && a.week[UI.day] ? schemeById(a.week[UI.day]) : null;
+    if (!sc) { toast('Nessuno schema in questo giorno', true); return; }
+    var p = computeDay(a, sc);
+    var mt = macroTargets(a, p.target);
+
+    var meals = p.meals.map(function (m) {
+      return '<div class="card"><div class="meal-head"><span class="meal-name">' + esc(m.name) + '</span>' +
+        '<span class="meal-kcal">' + r0(m.kcal) + ' kcal</span></div>' +
+        m.items.map(function (it) {
+          if (!it.food) return '';
+          return '<div class="spesa-row"><span>' + esc(it.food.name) + '</span><b>' + it.grams + ' g</b></div>';
+        }).join('') + '</div>';
+    }).join('');
+
+    printHtml(
+      '<div style="font-family:-apple-system,sans-serif;padding:8px">' +
+        '<h1 style="font-size:22px">' + esc(a.name) + ' — ' + DAYS_FULL[UI.day] + '</h1>' +
+        '<p style="color:#666;font-size:13px;margin:4px 0 16px">' + esc(sc.name) + ' · ' + r0(p.tot.kcal) + ' kcal' +
+          ' · P ' + r0(p.tot.p) + ' g · C ' + r0(p.tot.c) + ' g · G ' + r0(p.tot.fat) + ' g</p>' +
+        (sc.rule ? '<p style="font-size:13px;margin-bottom:14px">' + esc(sc.rule) + '</p>' : '') +
+        meals +
+        '<p style="color:#888;font-size:11px;margin-top:18px">Fuel Coach · piano generato il ' + todayStr() + '</p>' +
+      '</div>'
+    );
+  }
+
+  function printWeek() {
+    var a = athlete();
+    if (!a) return;
+    var days = DAYS.map(function (d, i) {
+      var sc = a.week[i] ? schemeById(a.week[i]) : null;
+      if (!sc) return '<div class="card"><b>' + DAYS_FULL[i] + '</b><div style="font-size:12px;color:#777">giorno libero</div></div>';
+      var p = computeDay(a, sc);
+      var meals = p.meals.map(function (m) {
+        return '<div style="margin:6px 0"><b style="font-size:12px">' + esc(m.name) + '</b>' +
+          m.items.map(function (it) {
+            return it.food ? '<div style="font-size:12px;color:#333">' + esc(it.food.name) + ' — ' + it.grams + ' g</div>' : '';
+          }).join('') + '</div>';
+      }).join('');
+      return '<div class="card"><b>' + DAYS_FULL[i] + '</b>' +
+        '<div style="font-size:12px;color:#777">' + esc(sc.name) + ' · ' + r0(p.tot.kcal) + ' kcal</div>' + meals + '</div>';
+    }).join('');
+
+    printHtml('<div style="font-family:-apple-system,sans-serif;padding:8px">' +
+      '<h1 style="font-size:22px">' + esc(a.name) + ' — settimana</h1>' +
+      '<p style="color:#666;font-size:13px;margin:4px 0 16px">Fabbisogno base ' + a.base + ' kcal · generato il ' + todayStr() + '</p>' +
+      days + '</div>');
+  }
+
+  function printShopping() {
+    var athletes = UI.spesaScope === '__tutti' ? S.athletes : [athleteById(UI.spesaScope)].filter(Boolean);
+    var title = UI.spesaScope === '__tutti' ? 'Tutti gli atleti' : (athletes[0] ? athletes[0].name : '');
+    printHtml('<div style="font-family:-apple-system,sans-serif;padding:8px">' +
+      '<h1 style="font-size:22px">Lista della spesa</h1>' +
+      '<p style="color:#666;font-size:13px;margin:4px 0 16px">' + esc(title) + ' · ' + todayStr() + '</p>' +
+      shoppingHtml(athletes) + '</div>');
+  }
+
+  /* ===================== calcolatore fabbisogno ===================== */
+  function calcModal(a) {
+    openModal(
+      '<h2>Calcola fabbisogno</h2>' +
+      '<p class="hint" style="font-size:13px">Stima con la formula di Mifflin-St Jeor, moltiplicata per il livello di attività. È un punto di partenza da verificare con i dati reali dell’atleta.</p>' +
+      '<div class="grid g2">' +
+        field('Sesso', '<select class="input" id="cSex"><option value="m">Uomo</option><option value="f">Donna</option></select>') +
+        field('Peso (kg)', '<input class="input num" id="cW" type="number" step="0.1" value="' + (a.weight || 70) + '">') +
+        field('Altezza (cm)', '<input class="input num" id="cH" type="number" step="1" value="' + (a.height || 178) + '">') +
+        field('Età', '<input class="input num" id="cAge" type="number" step="1" value="' + (age(a) || 25) + '">') +
+        field('Attività', '<select class="input" id="cAct">' +
+          '<option value="1.6">Leggera (5-8 h/settimana)</option>' +
+          '<option value="1.8" selected>Media (10-15 h/settimana)</option>' +
+          '<option value="2.0">Alta (16-20 h/settimana)</option>' +
+          '<option value="2.2">Molto alta (>20 h/settimana)</option>' +
+        '</select>') +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" id="calcOk">Applica</button>' +
+      '</div>'
+    );
+
+    $('#calcOk').addEventListener('click', function () {
+      var sex = $('#cSex').value;
+      var kg = num($('#cW').value, 70);
+      var cm = num($('#cH').value, 178);
+      var eta = num($('#cAge').value, 25);
+      var act = num($('#cAct').value, 1.8);
+      var bmr = 10 * kg + 6.25 * cm - 5 * eta + (sex === 'm' ? 5 : -161);
+      var kcal = Math.round(bmr * act / 10) * 10;
+      a.base = kcal;
+      a.weight = kg;
+      a.height = cm;
+      save();
+      closeModal();
+      render();
+      toast('Fabbisogno impostato: ' + kcal + ' kcal');
+    });
+  }
+
+
+  /* ===================== vista: atleta ===================== */
+  function renderMio() {
+    var host = $('#view-mio');
+    var a = athlete() || (S.athletes && S.athletes[0]);
+    if (!a) { host.innerHTML = '<div class="empty-box">Profilo non collegato a questa sessione.</div>'; return; }
+    UI.athleteId = a.id;
+
+    var i = UI.day || 0;
+    var sc = a.week[i] ? schemeById(a.week[i]) : null;
+
+    host.innerHTML =
+      '<div class="page-head">' +
+        '<div class="row" style="gap:12px">' +
+          '<span class="avatar lg">' + esc(initials(a.name)) + '</span>' +
+          '<div><h1 style="font-size:22px">' + esc(a.name) + '</h1>' +
+            '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') + ' · base ' + a.base + ' kcal</div></div>' +
+        '</div>' +
+        '<div class="head-tools"><button class="btn" data-act="printDay">Stampa</button></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-head"><h2>La tua settimana</h2></div>' + weekStrip(a) + '</div>' +
+      (sc ? roDay(a, sc, i)
+        : '<div class="card"><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div><h2>Giorno libero</h2>' +
+          '<p class="hint">Il coach non ha assegnato un piano a questo giorno.</p></div>') +
+      checkinCard(a) +
+      messagesCard(a);
+  }
+
+  function roDay(a, sc, i) {
+    var p = computeDay(a, sc);
+    var mt = macroTargets(a, p.target);
+    var diff = p.tot.kcal - p.target;
+    var pct = p.target ? Math.round(p.tot.kcal / p.target * 100) : 0;
+
+    var meals = p.meals.map(function (m) {
+      return '<div class="meal">' +
+        '<div class="meal-head"><span class="meal-name">' + esc(m.name) + '</span>' +
+          '<span class="meal-kcal">' + r0(m.kcal) + ' kcal</span></div>' +
+        m.items.map(function (it) {
+          if (!it.food) return '';
+          var alts = it.alts.length
+            ? '<div class="alt-row"><span class="hint" style="margin:0">oppure</span>' +
+              it.alts.map(function (al) {
+                return '<span class="alt-btn" style="pointer-events:none">' + esc(al.food.name) + ' ' + al.grams + ' g</span>';
+              }).join('') + '</div>'
+            : '';
+          return '<div class="item-row"><span class="fname">' + esc(it.food.name) + '</span>' +
+            '<span class="kcal">' + it.grams + ' g · ' + r0(it.kcal) + ' kcal</span></div>' + alts;
+        }).join('') +
+      '</div>';
+    }).join('');
+
+    return '<div class="card">' +
+      '<div class="day-head">' +
+        '<div><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div><h2>' + esc(sc.name) + '</h2></div>' +
+        '<span class="chip"><i class="dot" style="background:' + LOADS[sc.load].color + '"></i>' + LOADS[sc.load].label + '</span>' +
+      '</div>' +
+      '<div class="summary"><span class="big">' + r0(p.tot.kcal) + ' kcal</span>' +
+        '<span class="hint">obiettivo ' + r0(p.target) + ' · ' + (diff >= 0 ? '+' : '') + r0(diff) + ' kcal</span></div>' +
+      '<div class="bar' + (p.tot.kcal > p.target * 1.03 ? ' over' : '') + '"><i style="width:' + clamp(pct, 0, 100) + '%"></i></div>' +
+      '<div class="macros">' +
+        macroBox('Proteine', p.tot.p, mt.p) +
+        macroBox('Carboidrati', p.tot.c, mt.c) +
+        macroBox('Grassi', p.tot.fat, mt.f) +
+      '</div>' +
+      (sc.rule ? '<p class="hint">' + esc(sc.rule) + '</p>' : '') +
+      meals +
+    '</div>';
+  }
+
+  function checkinCard(a) {
+    var last = (a.log || []).slice(-1)[0];
+    return '<div class="card">' +
+      '<div class="card-head"><h2>Check-in</h2>' +
+        (last ? '<span class="hint" style="margin:0">ultimo ' + esc(last.date) + (last.weight ? ' · ' + last.weight + ' kg' : '') + '</span>' : '') +
+      '</div>' +
+      '<div class="grid g2">' +
+        field('Peso di oggi (kg)', '<input class="input num" id="mioWeight" type="number" min="30" max="150" step="0.1" value="' + (a.weight || '') + '">') +
+        field('Energia percepita', '<select class="input" id="mioEnergy"><option value="">Non indicata</option><option value="1">1 · Molto bassa</option><option value="2">2 · Bassa</option><option value="3">3 · Nella norma</option><option value="4">4 · Buona</option><option value="5">5 · Ottima</option></select>') +
+        field('Sonno (ore)', '<input class="input num" id="mioSleep" type="number" min="0" max="24" step="0.5" placeholder="es. 8">') +
+        field('Aderenza al piano', '<select class="input" id="mioAdherence"><option value="">Non indicata</option><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select>') +
+      '</div>' +
+      field('Note facoltative', '<input class="input" id="mioNote" placeholder="appetito, digestione, allenamento…">') +
+      '<button class="btn primary" data-act="sendCheckin">Invia check-in</button>' +
+    '</div>';
+  }
+
+  function messagesCard(a) {
+    var list = (a.notes || []).filter(function (n) { return n.vis !== false; }).slice().reverse().map(function (n) {
+      return '<div class="note"><div class="when">' + esc(n.date) + ' · ' + (n.author === 'atleta' ? 'tu' : 'coach') + '</div>' +
+        '<div class="txt">' + esc(n.text) + '</div></div>';
+    }).join('') || '<div class="empty">Nessun messaggio.</div>';
+
+    return '<div class="card">' +
+      '<div class="card-head"><h2>Messaggi con il coach</h2></div>' +
+      list +
+      '<textarea class="input" id="mioMsg" rows="2" placeholder="Scrivi al coach…"></textarea>' +
+      '<button class="btn" data-act="sendMsg" style="margin-top:8px">Invia messaggio</button>' +
+    '</div>';
+  }
+
+  /* ===================== finestre aggiuntive ===================== */
+  function measureModal(a) {
+    openModal(
+      '<h2>Aggiungi misurazione</h2>' +
+      '<div class="grid g2">' +
+        field('Data', '<input class="input" id="mDate" type="date" value="' + todayStr() + '">') +
+        field('Peso (kg)', '<input class="input num" id="mWeight" type="number" step="0.1" value="' + (a.weight || '') + '">') +
+      '</div>' +
+      field('Nota', '<input class="input" id="mNote" placeholder="opzionale">') +
+      '<div class="row" style="justify-content:flex-end;gap:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" id="mOk">Salva</button>' +
+      '</div>'
+    );
+    $('#mOk').addEventListener('click', function () {
+      var w = num($('#mWeight').value, 0);
+      a.log = a.log || [];
+      a.log.push({
+        id: uid('l_'), date: $('#mDate').value || todayStr(),
+        weight: w || null, note: $('#mNote').value.trim(), author: 'coach'
+      });
+      if (w) a.weight = w;
+      save(); closeModal(); render(); toast('Misurazione salvata');
+    });
+  }
+
+  /* ===================== eventi ===================== */
+  function onClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var closeBtn = t.closest('[data-close]');
+    if (closeBtn) { closeModal(); return; }
+
+    var pick = t.closest('[data-pick]');
+    if (pick && pickCb) {
+      var cb = pickCb;
+      pickCb = null;
+      closeModal();
+      cb(pick.getAttribute('data-pick'));
+      return;
+    }
+
+    var studyQuery = t.closest('[data-study-query]');
+    if (studyQuery) { searchLiterature(studyQuery.getAttribute('data-study-query')); return; }
+
+    var studySave = t.closest('[data-study-save]');
+    if (studySave) {
+      var foundStudy = UI.researchResults[+studySave.getAttribute('data-study-save')];
+      if (foundStudy && !(S.savedStudies || []).some(function (item) { return item.pmid === foundStudy.pmid; })) {
+        S.savedStudies = S.savedStudies || [];
+        S.savedStudies.unshift(foundStudy);
+        save(); render(); toast('Riferimento salvato');
+      }
+      return;
+    }
+
+    var studyRemove = t.closest('[data-study-remove]');
+    if (studyRemove) {
+      S.savedStudies.splice(+studyRemove.getAttribute('data-study-remove'), 1);
+      save(); render();
+      return;
+    }
+
+    var inboxRead = t.closest('[data-inbox-read]');
+    if (inboxRead) {
+      var readParts = inboxRead.getAttribute('data-inbox-read').split('|');
+      var readAthlete = athleteById(readParts[0]);
+      var readNote = readAthlete && (readAthlete.notes || []).filter(function (n) { return n.id === readParts[1]; })[0];
+      if (readNote) readNote.readAt = todayStr();
+      save(); render();
+      return;
+    }
+
+    var inboxOpen = t.closest('[data-inbox-open]');
+    if (inboxOpen) {
+      var openParts = inboxOpen.getAttribute('data-inbox-open').split('|');
+      var openAthlete = athleteById(openParts[0]);
+      if (openAthlete) {
+        var openNote = (openAthlete.notes || []).filter(function (n) { return n.id === openParts[1]; })[0];
+        var openCheckin = (openAthlete.log || []).filter(function (item) { return item.id === openParts[1]; })[0];
+        if (openNote && !openNote.readAt) { openNote.readAt = todayStr(); save(); }
+        UI.athleteId = openAthlete.id;
+        UI.tab = openCheckin ? 'progressi' : 'note';
+        UI.view = 'atleta';
+        render();
+      }
+      return;
+    }
+
+    var foodDetails = t.closest('[data-food-details]');
+    if (foodDetails) { showFoodDetails(foodDetails.getAttribute('data-food-details')); return; }
+
+    var foodImport = t.closest('[data-food-import]');
+    if (foodImport) { importFoodFromUSDA(+foodImport.getAttribute('data-food-import')); return; }
+
+    var nav = t.closest('[data-nav]');
+    if (nav) {
+      UI.view = nav.getAttribute('data-nav');
+      UI.schemeId = null;
+      render();
+      return;
+    }
+
+    var ath = t.closest('[data-athlete]');
+    if (ath) {
+      UI.athleteId = ath.getAttribute('data-athlete');
+      UI.tab = 'piano'; UI.day = 0;
+      UI.view = 'atleta';
+      render();
+      return;
+    }
+
+    var tab = t.closest('[data-tab]');
+    if (tab) { UI.tab = tab.getAttribute('data-tab'); render(); return; }
+
+    var day = t.closest('[data-day]');
+    if (day) { UI.day = +day.getAttribute('data-day'); render(); return; }
+
+    var openScheme = t.closest('[data-open-scheme]');
+    if (openScheme) {
+      UI.schemeId = openScheme.getAttribute('data-open-scheme');
+      UI.view = 'schemi';
+      render();
+      return;
+    }
+
+    var pickItem = t.closest('[data-pick-item]');
+    if (pickItem) {
+      var parts = pickItem.getAttribute('data-pick-item').split('|');
+      var sc0 = schemeById(UI.schemeId);
+      pickFood(function (foodId) {
+        var it = findItem(sc0, { meal: parts[0], item: parts[1] });
+        if (it) { it.foodId = foodId; save(); render(); }
+      });
+      return;
+    }
+
+    var addItem = t.closest('[data-add-item]');
+    if (addItem) {
+      var mealId = addItem.getAttribute('data-add-item');
+      pickFood(function (foodId) {
+        var sc1 = schemeById(UI.schemeId);
+        var m = findMeal(sc1, mealId);
+        if (m) { m.items.push({ id: uid('i_'), foodId: foodId, grams: 100, alts: [] }); save(); render(); }
+      });
+      return;
+    }
+
+    var addAlt = t.closest('[data-add-alt]');
+    if (addAlt) {
+      var seg = addAlt.getAttribute('data-add-alt').split('|');
+      pickFood(function (foodId) {
+        var sc2 = schemeById(UI.schemeId);
+        var it2 = findItem(sc2, { meal: seg[0], item: seg[1] });
+        if (it2) {
+          it2.alts = it2.alts || [];
+          it2.alts.push({ foodId: foodId, grams: it2.grams });
+          save(); render();
+        }
+      });
+      return;
+    }
+
+    var delItem = t.closest('[data-del-item]');
+    if (delItem) {
+      var s2 = delItem.getAttribute('data-del-item').split('|');
+      var sc3 = schemeById(UI.schemeId);
+      var m3 = findMeal(sc3, s2[0]);
+      if (m3) { m3.items = m3.items.filter(function (i) { return i.id !== s2[1]; }); save(); render(); }
+      return;
+    }
+
+    var delAlt = t.closest('[data-del-alt]');
+    if (delAlt) {
+      var s3 = delAlt.getAttribute('data-del-alt').split('|');
+      var sc4 = schemeById(UI.schemeId);
+      var it4 = findItem(sc4, { meal: s3[0], item: s3[1] });
+      if (it4 && it4.alts) { it4.alts.splice(+s3[2], 1); save(); render(); }
+      return;
+    }
+
+    var delMeal = t.closest('[data-del-meal]');
+    if (delMeal) {
+      var sc5 = schemeById(UI.schemeId);
+      var id5 = delMeal.getAttribute('data-del-meal');
+      confirmDialog('Eliminare il pasto?', 'Verrà tolto da questo schema per tutti gli atleti.', 'Elimina', function () {
+        sc5.meals = sc5.meals.filter(function (m) { return m.id !== id5; });
+        save(); render();
+      });
+      return;
+    }
+
+    var delFood = t.closest('[data-del-food]');
+    if (delFood) {
+      var fid = delFood.getAttribute('data-del-food');
+      if (foodUsed(fid)) { toast('Alimento usato in uno schema: toglilo prima dai pasti', true); return; }
+      confirmDialog('Eliminare alimento?', 'Verrà rimosso dalla banca dati.', 'Elimina', function () {
+        S.foods = S.foods.filter(function (f) { return f.id !== fid; });
+        save(); render();
+      });
+      return;
+    }
+
+    var delNote = t.closest('[data-del-note]');
+    if (delNote) {
+      var nid = delNote.getAttribute('data-del-note');
+      var aa = athlete();
+      if (aa) { aa.notes = (aa.notes || []).filter(function (n) { return n.id !== nid; }); save(); render(); }
+      return;
+    }
+
+    var swap = t.closest('[data-swap]');
+    if (swap) {
+      var a2 = athlete();
+      if (a2) {
+        a2.overrides = a2.overrides || {};
+        a2.overrides[swap.getAttribute('data-swap')] = {
+          foodId: swap.getAttribute('data-food'),
+          grams: +swap.getAttribute('data-grams') || 0
+        };
+        save(); render();
+      }
+      return;
+    }
+
+    var reset = t.closest('[data-reset]');
+    if (reset) {
+      var a3 = athlete();
+      if (a3 && a3.overrides) { delete a3.overrides[reset.getAttribute('data-reset')]; save(); render(); }
+      return;
+    }
+
+    var actEl = t.closest('[data-act]');
+    if (!actEl) return;
+    act(actEl.getAttribute('data-act'), actEl);
+  }
+
+  function act(name, el) {
+    var a = athlete();
+    var sc = schemeById(UI.schemeId);
+
+    switch (name) {
+      case 'newAthlete': {
+        var n = S.athletes.length + 1;
+        var na = {
+          id: uid('a_'), name: 'Nuovo atleta ' + n, base: 3400, weight: '', height: '', birth: '',
+          bodyFat: '', goal: 'performance', macroMode: 'auto', restrictions: '', supplements: '',
+          week: [null, null, null, null, null, null, null], overrides: {}, notes: [], log: []
+        };
+        S.athletes.push(na);
+        UI.athleteId = na.id; UI.tab = 'profilo'; UI.view = 'atleta'; UI.day = 0;
+        save(); render(); toast('Atleta creato');
+        break;
+      }
+
+      case 'delAthlete':
+        if (!a) return;
+        confirmDialog('Eliminare ' + a.name + '?', 'Verranno persi piano, note e check-in di questo atleta.', 'Elimina', function () {
+          S.athletes = S.athletes.filter(function (x) { return x.id !== a.id; });
+          UI.athleteId = S.athletes[0] ? S.athletes[0].id : null;
+          UI.view = 'atleti';
+          save(); render();
+        });
+        break;
+
+      case 'addNote': {
+        var ta = $('#noteInput');
+        var vis = $('#noteVis');
+        if (!a || !ta || !ta.value.trim()) { toast('Scrivi prima la nota', true); return; }
+        a.notes = a.notes || [];
+        a.notes.push({
+          id: uid('n_'), date: todayStr(), text: ta.value.trim(),
+          author: 'coach', vis: !!(vis && vis.checked)
+        });
+        save(); render(); toast('Nota aggiunta');
+        break;
+      }
+
+      case 'addMeasure':
+        if (a) measureModal(a);
+        break;
+
+      case 'calcKcal':
+        if (a) calcModal(a);
+        break;
+
+      case 'printDay':
+        printDay();
+        break;
+
+      case 'printWeek':
+        printWeek();
+        break;
+
+      case 'printSpesa':
+        printShopping();
+        break;
+
+      case 'setupPass':
+        showSetup();
+        break;
+
+      case 'changePass':
+        if (ROLE !== 'coach') return;
+        passwordModal(false);
+        break;
+
+      case 'storageInfo': {
+        var h = HEALTH || {};
+        var st = h.storage || 'file';
+        openModal(
+          '<h2>Archivio dei dati</h2>' +
+          '<p class="hint" style="font-size:13.5px">' + (st === 'supabase'
+            ? 'I dati sono su Supabase: restano anche quando il server si riavvia.'
+            : (st === 'offline'
+              ? 'Supabase è configurato ma non utilizzabile: l’accesso resta sospeso e le modifiche non vengono salvate finché il problema non è risolto.' +
+                (h.schemaMissing ? ' Manca la tabella <b>fuel_state</b>: esegui il codice qui sotto nel SQL Editor di Supabase, poi pubblica di nuovo.' : '')
+              : 'I dati sono in un file temporaneo sul server: un riavvio o una nuova pubblicazione può ripristinare i dati di esempio. Esporta regolarmente un backup o configura Supabase per conservarli.')) + '</p>' +
+          (h.error ? '<p class="hint" style="color:var(--danger)">Ultimo errore Supabase: ' + esc(h.error) + '</p>' : '') +
+          '<h3 style="margin-top:16px">Collegare Supabase (piano Free)</h3>' +
+          '<ol class="hint" style="font-size:13px;line-height:1.6;padding-left:18px;margin:6px 0 10px;color:var(--ink)">' +
+            '<li>Crea un progetto su supabase.com e scegli il piano Free.</li>' +
+            '<li>Apri il SQL Editor, incolla questo e premi Run.</li>' +
+            '<li>Registra SUPABASE_URL e SUPABASE_SERVICE_KEY nelle chiavi del progetto FreeMilk; non incollare la service_role qui nel sito. Poi esegui Run per applicarle.</li>' +
+          '</ol>' +
+          '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
+          '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
+            '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+            '<div class="row" style="gap:8px">' +
+              '<button class="btn" data-act="changePass">Cambia password</button>' +
+              '<button class="btn primary" data-close>Chiudi</button>' +
+            '</div>' +
+          '</div>'
+        );
+        $('#sqlCopy').addEventListener('click', function () {
+          var t = $('#sqlText');
+          t.select();
+          try { document.execCommand('copy'); toast('SQL copiato'); } catch (e) { toast('Copia manuale', true); }
+        });
+        break;
+      }
+
+      case 'newScheme': {
+        var ns = {
+          id: uid('s_'), name: 'Nuovo schema', load: 'moderato', adj: 0, rule: '',
+          meals: [{ id: uid('m_'), name: 'Colazione', items: [] }]
+        };
+        S.schemes.push(ns);
+        UI.schemeId = ns.id;
+        save(); render();
+        break;
+      }
+
+      case 'closeScheme':
+        UI.schemeId = null; render();
+        break;
+
+      case 'delScheme':
+        if (!sc) return;
+        confirmDialog('Eliminare lo schema?', 'Verrà tolto anche dai giorni degli atleti che lo usano.', 'Elimina', function () {
+          S.schemes = S.schemes.filter(function (s) { return s.id !== sc.id; });
+          S.athletes.forEach(function (x) {
+            x.week = x.week.map(function (id) { return id === sc.id ? null : id; });
+          });
+          UI.schemeId = null;
+          save(); render();
+        });
+        break;
+
+      case 'newMeal':
+        if (!sc) return;
+        sc.meals.push({ id: uid('m_'), name: 'Nuovo pasto', items: [] });
+        save(); render();
+        break;
+
+      case 'saveFoodDetails': {
+        var detailFood = foodById(el.getAttribute('data-id'));
+        if (!detailFood) return;
+        detailFood.fiber = $('#foodFiber').value === '' ? null : Math.max(0, num($('#foodFiber').value, 0));
+        detailFood.sugar = $('#foodSugar').value === '' ? null : Math.max(0, num($('#foodSugar').value, 0));
+        detailFood.sodium = $('#foodSodium').value === '' ? null : Math.max(0, num($('#foodSodium').value, 0));
+        detailFood.source = detailFood.source || { type: 'custom', label: 'Inserito manualmente' };
+        detailFood.source.verified = !!$('#foodVerified').checked;
+        detailFood.source.verifiedAt = detailFood.source.verified ? todayStr() : '';
+        save(); closeModal(); render(); toast('Profilo nutrizionale aggiornato');
+        break;
+      }
+
+      case 'newFood': {
+        var nf = { id: uid('f_'), name: 'Nuovo alimento', cat: 'Carboidrati', kcal: 0, p: 0, c: 0, fat: 0, fiber: null, sugar: null, sodium: null, scale: true,
+          source: { type: 'custom', label: 'Inserito manualmente — verificare', verified: false } };
+        S.foods.push(nf);
+        save(); render();
+        var inp = document.querySelector('[data-food-field="name"][data-id="' + nf.id + '"]');
+        if (inp) { inp.focus(); inp.select(); }
+        break;
+      }
+
+      case 'regenCode':
+        api('POST', '/api/code', { id: el.getAttribute('data-id') }).then(function (d) {
+          if (S.auth && S.auth[el.getAttribute('data-id')]) S.auth[el.getAttribute('data-id')].code = d.code;
+          render(); toast('Nuova password generata');
+        }).catch(function () { toast('Non riuscito', true); });
+        break;
+
+      case 'sendCheckin': {
+        var w = num(($('#mioWeight') || {}).value, 0);
+        var note = ($('#mioNote') || {}).value || '';
+        api('POST', '/api/checkin', {
+          weight: w || null,
+          energy: ($('#mioEnergy') || {}).value || null,
+          sleepHours: ($('#mioSleep') || {}).value || null,
+          adherence: ($('#mioAdherence') || {}).value || '',
+          note: note.trim()
+        }).then(function (d) {
+          if (S.athletes[0]) {
+            if (Array.isArray(d.log)) S.athletes[0].log = d.log;
+            if (d.weight) S.athletes[0].weight = d.weight;
+          }
+          render(); toast('Check-in inviato');
+        }).catch(function (error) { toast(error.message || 'Invio non riuscito', true); });
+        break;
+      }
+
+      case 'sendMsg': {
+        var txt = (($('#mioMsg') || {}).value || '').trim();
+        if (!txt) { toast('Scrivi un messaggio', true); return; }
+        api('POST', '/api/note', { text: txt }).then(function (d) {
+          if (S.athletes[0] && Array.isArray(d.notes)) S.athletes[0].notes = d.notes;
+          render(); toast('Messaggio inviato');
+        }).catch(function () { toast('Invio non riuscito', true); });
+        break;
+      }
+    }
+  }
+
+  function onChange(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var a = athlete();
+    var sc = schemeById(UI.schemeId);
+
+    if (t.id === 'spesaScope') { UI.spesaScope = t.value; render(); return; }
+    if (t.id === 'foodCategory') { UI.foodCategory = t.value; render(); return; }
+    if (t.hasAttribute('data-food-extra')) {
+      var extraFood = foodById(t.getAttribute('data-id'));
+      if (extraFood) {
+        var extraKey = t.getAttribute('data-food-extra');
+        extraFood[extraKey] = t.value === '' ? null : Math.max(0, num(t.value, 0));
+        save();
+      }
+      return;
+    }
+
+    if (t.hasAttribute('data-act') && t.getAttribute('data-act') === 'dayScheme') {
+      if (a) { a.week[+t.getAttribute('data-day')] = t.value || null; save(); render(); }
+      return;
+    }
+
+    if (t.hasAttribute('data-grams')) {
+      if (a) {
+        a.overrides = a.overrides || {};
+        a.overrides[t.getAttribute('data-grams')] = {
+          foodId: t.getAttribute('data-food'), grams: Math.max(0, num(t.value, 0))
+        };
+        save(); render();
+      }
+      return;
+    }
+
+    if (t.hasAttribute('data-grams-base')) {
+      var seg = t.getAttribute('data-grams-base').split('|');
+      var it = findItem(sc, { meal: seg[0], item: seg[1] });
+      if (it) { it.grams = Math.max(0, num(t.value, it.grams)); save(); render(); }
+      return;
+    }
+
+    if (t.hasAttribute('data-meal-name')) {
+      var m = findMeal(sc, t.getAttribute('data-meal-name'));
+      if (m) { m.name = t.value; save(); }
+      return;
+    }
+
+    if (t.hasAttribute('data-scheme-name')) { if (sc) { sc.name = t.value.trim() || sc.name; save(); render(); } return; }
+    if (t.hasAttribute('data-scheme-load')) { if (sc) { sc.load = t.value; save(); render(); } return; }
+    if (t.hasAttribute('data-scheme-adj')) { if (sc) { sc.adj = clamp(num(t.value, 0), -30, 30); save(); render(); } return; }
+    if (t.hasAttribute('data-scheme-rule')) { if (sc) { sc.rule = t.value; save(); } return; }
+
+    if (t.hasAttribute('data-ath')) {
+      if (!a) return;
+      var f = t.getAttribute('data-ath');
+      if (f === 'name') a.name = t.value.trim() || a.name;
+      else if (f === 'goal') a.goal = t.value;
+      else if (f === 'macroMode') a.macroMode = t.value;
+      else if (f === 'restrictions') a.restrictions = t.value;
+      else if (f === 'supplements') a.supplements = t.value;
+      else if (f === 'birth') a.birth = t.value === '' ? '' : clamp(num(t.value, 0), 1940, 2015);
+      else if (f === 'height') a.height = t.value === '' ? '' : clamp(num(t.value, 0), 100, 230);
+      else if (f === 'weight') a.weight = t.value === '' ? '' : clamp(num(t.value, 0), 30, 150);
+      else if (f === 'bodyFat') a.bodyFat = t.value === '' ? '' : clamp(num(t.value, 0), 0, 60);
+      else if (f === 'base') a.base = clamp(num(t.value, 2000), 800, 8000);
+      else if (f === 'macroP' || f === 'macroC' || f === 'macroF') a[f] = Math.max(0, num(t.value, 0));
+      save(); render();
+      return;
+    }
+
+    if (t.hasAttribute('data-food-field')) {
+      var ff = foodById(t.getAttribute('data-id'));
+      if (!ff) return;
+      var key = t.getAttribute('data-food-field');
+      if (key === 'name') ff.name = t.value.trim() || ff.name;
+      else if (key === 'cat') ff.cat = t.value;
+      else ff[key] = Math.max(0, num(t.value, ff[key]));
+      ff.source = ff.source || { type: 'custom', label: 'Inserito manualmente — verificare' };
+      ff.source.verified = false;
+      if (ff.source.type === 'USDA') ff.source.modified = true;
+      save(); render();
+      return;
+    }
+
+    if (t.hasAttribute('data-food-scale')) {
+      var fs = foodById(t.getAttribute('data-food-scale'));
+      if (fs) { fs.scale = t.checked; save(); render(); }
+    }
+  }
+
+  function onInput(e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'athSearch') {
+      UI.search = t.value;
+      var pos = t.selectionStart;
+      render();
+      var el = $('#athSearch');
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {} }
+    } else if (t.id === 'foodSearch') {
+      UI.foodQ = t.value;
+      var pos2 = t.selectionStart;
+      render();
+      var el2 = $('#foodSearch');
+      if (el2) { el2.focus(); try { el2.setSelectionRange(pos2, pos2); } catch (err) {} }
+    }
+  }
+
+  function onSubmit(e) {
+    var form = e.target;
+    if (!form || !form.id) return;
+    if (form.id === 'foodRemoteForm') {
+      e.preventDefault();
+      var foodQuery = ($('#foodRemoteQuery') || {}).value || '';
+      if (foodQuery.trim().length < 2) { toast('Inserisci almeno due caratteri', true); return; }
+      searchFoodDatabase(foodQuery.trim());
+    } else if (form.id === 'researchForm') {
+      e.preventDefault();
+      var researchQuery = ($('#researchQuery') || {}).value || '';
+      if (researchQuery.trim().length < 3) { toast('Inserisci almeno tre caratteri', true); return; }
+      searchLiterature(researchQuery.trim());
+    }
+  }
+
+  /* ===================== avvio ===================== */
+  function bindChrome() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('change', onChange);
+    document.addEventListener('input', onInput);
+    document.addEventListener('submit', onSubmit);
+
+    var modal = $('#modal');
+    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+    var form = $('#loginForm');
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var err = $('#loginErr');
+      if (err) err.textContent = '';
+      api('POST', '/api/login', { user: $('#loginUser').value.trim(), pass: $('#loginPass').value })
+        .then(function (d) {
+          if (d && d.token) setToken(d.token);
+          location.reload();
+        })
+        .catch(function (e) {
+          if (err) err.textContent = (e.status === 401)
+            ? 'Nome utente o password non validi.'
+            : 'Accesso non riuscito (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova.';
+        });
+    });
+
+    var setup = $('#setupForm');
+    if (setup) setup.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var err = $('#setupErr');
+      if (err) err.textContent = '';
+      var a = $('#setupPass1').value;
+      var b = $('#setupPass2').value;
+      if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
+      if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
+
+      api('POST', '/api/coach-password', { newPass: a })
+        .then(function () {
+          return api('POST', '/api/login', {
+            user: (LOGIN_INFO && LOGIN_INFO.coachUser) || 'coach',
+            pass: a
+          });
+        })
+        .then(function (d) {
+          if (d && d.token) setToken(d.token);
+          location.reload();
+        })
+        .catch(function (e) {
+          if (err) err.textContent = 'Non riuscito: ' + ((e && (e.message || e.status)) || 'errore');
+        });
+    });
+
+    var setupCancel = $('#setupCancel');
+    if (setupCancel) setupCancel.addEventListener('click', hideSetup);
+
+    var backup = $('#backupBtn');
+    if (backup) backup.addEventListener('click', function () {
+      if (ROLE !== 'coach' || !S) return;
+      openModal(
+        '<h2>Backup dei dati</h2>' +
+        '<p class="hint" style="font-size:13px">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; conserva il file in un luogo sicuro.</p>' +
+        '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
+        '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
+          '<button class="btn" id="bkCopy">Copia</button>' +
+          '<div class="row" style="gap:8px">' +
+            '<button class="btn" data-close>Chiudi</button>' +
+            '<button class="btn primary" id="bkApply">Applica</button>' +
+          '</div>' +
+        '</div>'
+      );
+      $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 2, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [] }, null, 1);
+      $('#bkCopy').addEventListener('click', function () {
+        $('#bkText').select();
+        try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
+      });
+      $('#bkApply').addEventListener('click', function () {
+        try {
+          var d = JSON.parse($('#bkText').value);
+          applySnapshot(d);
+          save(); closeModal(); render(); toast('Backup ripristinato');
+        } catch (err) {
+          toast(err.message || 'Backup non valido', true);
+        }
+      });
+    });
+
+    var logout = $('#logoutBtn');
+    if (logout) logout.addEventListener('click', function () {
+      var done = function () { setToken(''); location.reload(); };
+      api('POST', '/api/logout', {}).then(done).catch(done);
+    });
+  }
+
+  function refresh() {
+    return api('GET', '/api/state').then(function (st) {
+      if (ROLE === 'coach') {
+        adoptServerData(st.athletes || []);
+        if (st.auth) S.auth = st.auth;
+      } else {
+        var mine = (st.athletes || [])[0];
+        if (mine) {
+          var cur = athleteById(mine.id);
+          if (cur) {
+            cur.notes = mine.notes || [];
+            cur.log = mine.log || [];
+            cur.week = mine.week || cur.week;
+            cur.overrides = mine.overrides || cur.overrides;
+            cur.base = mine.base;
+            if (mine.weight) cur.weight = mine.weight;
+          }
+        }
+      }
+      render();
+    }).catch(function () {});
+  }
+
+  function autoRefresh() {
+    if (!ROLE || document.visibilityState !== 'visible') return;
+    var el = document.activeElement;
+    if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')) return;
+    refresh();
+  }
+
+  /* Dice quale utente usare e permette di creare la password del coach. */
+  function loginInfo() {
+    api('GET', '/api/login-info').then(function (i) {
+      LOGIN_INFO = i || null;
+      var el = document.getElementById('loginInfo');
+      if (!el || !i) return;
+      var text = '';
+      var red = function (msg) { return '<br><span style="color:var(--danger)">' + msg + '</span>'; };
+
+      var note = '';
+      if (i.supabaseConfigError) {
+        note = red('Supabase non configurato: ' + esc(i.supabaseConfigError) + ' Intanto l’app usa l’archivio locale temporaneo.');
+      }
+
+      if (i.schemaMissing && !i.canWrite) {
+        text += 'Supabase è collegato, ma manca la tabella <b>fuel_state</b>. ' +
+          'Apri il SQL Editor del progetto Supabase, incolla questo codice e premi Run, poi ricarica la pagina:' +
+          '<textarea class="input" readonly rows="6" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;margin-top:6px" id="loginSql">' + esc(SQL_SETUP) + '</textarea>' +
+          '<button class="btn sm" type="button" id="loginSqlCopy" style="margin-top:6px">Copia SQL</button>';
+      } else if (!i.canWrite) {
+        text += 'Archivio non pronto, accesso sospeso per proteggere i dati. ' +
+          (i.supabaseError ? red('Errore Supabase: ' + esc(i.supabaseError)) : '') +
+          (i.storageError ? red('Archivio: ' + esc(i.storageError)) : '');
+      } else {
+        text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
+        if (i.needsSetup) {
+          text += 'nessuna password impostata. Password iniziale: <b>cosch2026</b>. Puoi usarla oppure crearne una nuova. ';
+          text += '<br><button class="btn sm" type="button" data-act="setupPass" style="margin-top:8px">Crea la password del coach</button>';
+        } else if (i.starterPassword) {
+          text += 'password iniziale: <b>' + esc(i.starterPass || 'cosch2026') + '</b>. ' +
+            'Entra con questa e cambiala subito dal pulsante <b>Password</b> in basso nella barra laterale, così ne avrai una tua.';
+        } else {
+          text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
+        }
+        if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
+        if (i.supabaseError) text += red('Errore Supabase: ' + esc(i.supabaseError));
+        if (i.storageError) text += red('Archivio protetto in sola lettura: ' + esc(i.storageError));
+      }
+      text = note + text;
+      el.innerHTML = text;
+
+      var copyBtn = document.getElementById('loginSqlCopy');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var area = document.getElementById('loginSql');
+        if (!area) return;
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        if (ok) toast('SQL copiato');
+        else if (navigator.clipboard) {
+          navigator.clipboard.writeText(area.value).then(function () { toast('SQL copiato'); }, function () { toast('Copia manuale', true); });
+        } else toast('Copia manuale', true);
+      });
+
+      /* Finché l'archivio non è utilizzabile la pagina si aggiorna da sola:
+         appena la tabella esiste l'accesso torna disponibile. */
+      if (LOGIN_RETRY) { clearTimeout(LOGIN_RETRY); LOGIN_RETRY = null; }
+      if (!ROLE && !i.canWrite) LOGIN_RETRY = setTimeout(loginInfo, 15000);
+    }).catch(function () {});
+  }
+
+  function showSetup() {
+    var f = $('#loginForm');
+    var s = $('#setupForm');
+    if (!f || !s) return;
+    f.style.display = 'none';
+    s.style.display = 'block';
+    var el = $('#setupPass1');
+    if (el) el.focus();
+  }
+
+  function hideSetup() {
+    var f = $('#loginForm');
+    var s = $('#setupForm');
+    if (!f || !s) return;
+    s.style.display = 'none';
+    f.style.display = 'block';
+  }
+
+  function passwordModal(isSetup) {
+    openModal(
+      '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la password') + '</h2>' +
+      '<p class="hint" style="font-size:13px">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +
+      '<label class="field"><span>Nuova password</span><input class="input" id="pw1" type="password" autocomplete="new-password"></label>' +
+      '<label class="field"><span>Ripetila</span><input class="input" id="pw2" type="password" autocomplete="new-password"></label>' +
+      '<p class="err" id="pwErr"></p>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" id="pwOk">Salva ed entra</button>' +
+      '</div>'
+    );
+
+    $('#pwOk').addEventListener('click', function () {
+      var a = $('#pw1').value;
+      var b = $('#pw2').value;
+      var err = $('#pwErr');
+      if (err) err.textContent = '';
+      if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
+      if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
+
+      api('POST', '/api/coach-password', { newPass: a })
+        .then(function () {
+          return api('POST', '/api/login', {
+            user: (LOGIN_INFO && LOGIN_INFO.coachUser) || 'coach',
+            pass: a
+          }).then(function (d) {
+            if (d && d.token) setToken(d.token);
+          });
+        })
+        .then(function () {
+          closeModal();
+          location.reload();
+        })
+        .catch(function (e) {
+          if (err) err.textContent = 'Non riuscito: ' + ((e && e.message) || 'errore');
+        });
+    });
+  }
+
+  function boot() {
+    bindChrome();
+    api('GET', '/api/session').then(function (s) {
+      if (!s || !s.role) { ROLE = null; render(); loginInfo(); return; }
+      ROLE = s.role;
+      ME = s;
+      return api('GET', '/api/state').then(function (st) {
+        S = st;
+        normalize();
+        UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
+        UI.day = 0;
+        UI.view = 'atleti';
+        render();
+        window.addEventListener('focus', autoRefresh);
+        document.addEventListener('visibilitychange', autoRefresh);
+        setInterval(autoRefresh, 120000);
+
+        if (ROLE === 'coach') {
+          /* leggo la copia locale PRIMA di sovrascriverla con lo stato del server */
+          var cached = cachedState();
+          var needsRestore = !!(cached && cached.at > (S.updatedAt || 0) + 60000 && stateScore(cached.data) > stateScore(S));
+          if (!needsRestore) cacheState();
+
+          api('GET', '/api/health').then(function (h) {
+            HEALTH = h || null;
+            render();
+            if (h && h.storage === 'offline') {
+              toast('Archivio Supabase non pronto: le modifiche non vengono salvate', true);
+            } else if (h && h.storage !== 'supabase') {
+              toast('Archivio temporaneo: i dati non sopravvivono a un riavvio', true);
+            }
+          }).catch(function () {});
+
+          if (needsRestore) offerRestore(cached);
+        }
+      }).catch(function (e) {
+        ROLE = null;
+        render();
+        var err = $('#loginErr');
+        if (err) err.textContent = 'Accesso riuscito ma l’archivio non risponde (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova tra qualche secondo.';
+      });
+    }).catch(function () {
+      ROLE = null;
+      render();
+      var err = $('#loginErr');
+      if (err) err.textContent = 'Server non raggiungibile.';
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
