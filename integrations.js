@@ -54,6 +54,7 @@ async function searchFoodDataCentral(query, apiKey) {
 
     return (Array.isArray(data.foods) ? data.foods : []).map((food) => ({
       fdcId: String(food.fdcId),
+      source: 'usda',
       name: food.description || 'Alimento senza nome',
       category: food.foodCategory || '',
       dataType: food.dataType || '',
@@ -107,4 +108,44 @@ async function searchPubMed(query) {
   });
 }
 
-module.exports = { searchFoodDataCentral, searchPubMed };
+const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
+
+async function searchOpenFoodFacts(query) {
+  const normalized = query.trim().toLowerCase();
+  if (normalized.length < 2) return [];
+  return cached('off:' + normalized, 120000, async () => {
+    const url = new URL(OFF_SEARCH_URL);
+    url.searchParams.set('search_terms', query);
+    url.searchParams.set('search_simple', '1');
+    url.searchParams.set('action', 'process');
+    url.searchParams.set('json', '1');
+    url.searchParams.set('page_size', '12');
+    url.searchParams.set('lc', 'it');
+    const data = await requestJson(url.toString());
+    const products = Array.isArray(data && data.products) ? data.products : [];
+    return products.map((product) => {
+      const n = (product && product.nutriments) || {};
+      const numOrNull = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+      const code = String(product.code || product._id || product.id || '').trim();
+      const name = String(product.product_name_it || product.product_name || product.generic_name || 'Alimento senza nome').trim();
+      const sodiumG = numOrNull(n['sodium_100g']);
+      return {
+        id: code || name,
+        source: 'off',
+        name: name,
+        category: String(product.categories || product.category || '').split(',')[0].trim(),
+        dataType: 'Open Food Facts',
+        kcal: numOrNull(n['energy-kcal_100g']),
+        p: numOrNull(n['proteins_100g']),
+        c: numOrNull(n['carbohydrates_100g']),
+        fat: numOrNull(n['fat_100g']),
+        fiber: numOrNull(n['fiber_100g']),
+        sugar: numOrNull(n['sugars_100g']),
+        sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+        sourceUrl: code ? 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code) : ''
+      };
+    });
+  });
+}
+
+module.exports = { searchFoodDataCentral, searchPubMed, searchOpenFoodFacts };

@@ -45,6 +45,7 @@
     foodQ: '',
     foodCategory: '',
     foodRemoteQuery: '',
+    foodRemoteSource: 'usda',
     foodRemoteResults: [],
     foodRemoteLoading: false,
     foodRemoteError: '',
@@ -1100,10 +1101,11 @@
       '</div>';
     }).join('') || '<div class="empty">Nessun alimento trovato. Prova a cambiare filtro o aggiungi un alimento.</div>';
 
-    var remoteResults = UI.foodRemoteLoading ? '<div class="empty">Ricerca FoodData Central in corso…</div>' :
+    var remoteResults = UI.foodRemoteLoading ? '<div class="empty">Ricerca ' + (UI.foodRemoteSource === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts') + ' in corso…</div>' :
       (UI.foodRemoteError ? '<div class="empty" style="color:var(--danger)">' + esc(UI.foodRemoteError) + '</div>' :
         UI.foodRemoteResults.map(function (food, index) {
-          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(food.fdcId); });
+          var remoteId = food.source === 'off' ? food.id : food.fdcId;
+          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); });
           var complete = food.kcal != null && food.p != null && food.c != null && food.fat != null;
           return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || 'USDA') + ' · ' + esc(food.dataType || '') + '</div>' +
             '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
@@ -1114,13 +1116,16 @@
 
     host.innerHTML = '<div class="page-head"><div><h1>Alimenti</h1><div class="sub">Ricerca ampia, valori tracciabili e modifica della tua libreria nutrizionale.</div></div>' +
       '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button></div>' +
-      '<div class="card"><div class="card-head"><div><h2>Ricerca nel database USDA</h2><div class="hint">Foundation, SR Legacy e FNDDS · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
-      '<span class="chip ' + (HEALTH && HEALTH.foodDataConfigured ? 'ok' : 'warn') + '">' + (HEALTH && HEALTH.foodDataConfigured ? 'Collegato' : 'Richiede chiave gratuita') + '</span></div>' +
-      '<form id="foodRemoteForm"><div class="row wrap"><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca in inglese o italiano: oats, riso, banana…" autocomplete="off">' +
+      '<div class="card"><div class="card-head"><div><h2>Ricerca nei database alimentari</h2><div class="hint">USDA FoodData Central oppure Open Food Facts (Italia) · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
+      '<span class="chip ' + (UI.foodRemoteSource === 'usda' ? (HEALTH && HEALTH.foodDataConfigured ? 'ok' : 'warn') : 'ok') + '">' + (UI.foodRemoteSource === 'usda' ? (HEALTH && HEALTH.foodDataConfigured ? 'USDA collegato' : 'USDA: chiave richiesta') : 'Open Food Facts: disponibile') + '</span></div>' +
+      '<form id="foodRemoteForm"><div class="row wrap"><select class="input" id="foodSource" style="max-width:220px">' +
+      '<option value="usda"' + (UI.foodRemoteSource === 'usda' ? ' selected' : '') + '>USDA FoodData Central</option>' +
+      '<option value="off"' + (UI.foodRemoteSource === 'off' ? ' selected' : '') + '>Open Food Facts (Italia)</option>' +
+      '</select><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca: oats, riso, banana, pasta…" autocomplete="off">' +
       '<button class="btn primary" type="submit">Cerca database</button></div></form>' +
-      (!HEALTH || !HEALTH.foodDataConfigured ? '<p class="hint">Per la ricerca estesa serve una chiave gratuita FoodData Central: <a href="https://api.data.gov/signup/" target="_blank" rel="noopener noreferrer">richiedila qui</a>, poi registrala nelle chiavi del progetto FreeMilk. La chiave non viene inviata al browser.</p>' : '') +
+      (UI.foodRemoteSource === 'usda' && (!HEALTH || !HEALTH.foodDataConfigured) ? '<p class="hint">Per USDA serve una chiave gratuita FoodData Central: <a href="https://api.data.gov/signup/" target="_blank" rel="noopener noreferrer">richiedila qui</a>, poi registrala nelle chiavi del progetto. La chiave non viene inviata al browser. Open Food Facts non richiede chiave.</p>' : '') +
       '<div class="remote-list">' + remoteResults + '</div>' +
-      '<p class="hint">Fonte: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>, pubblico dominio. I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
+      '<p class="hint">Fonte attiva: ' + (UI.foodRemoteSource === 'usda' ? '<a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>, pubblico dominio.' : '<a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, dati collaborativi (ODbL).') + ' I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
       '<div class="card"><div class="card-head"><div><h2>Libreria alimenti</h2><div class="hint">' + list.length + ' di ' + S.foods.length + ' alimenti · macro per 100 g</div></div>' +
       '<div class="row wrap"><input class="input" id="foodSearch" placeholder="Cerca nome, categoria o fonte…" value="' + esc(UI.foodQ) + '" style="max-width:280px">' +
       '<select class="input" id="foodCategory" style="max-width:170px"><option value="">Tutte le categorie</option>' +
@@ -1164,13 +1169,14 @@
     return 'Altro';
   }
 
-  function searchFoodDatabase(query) {
+  function searchFoodDatabase(query, source) {
+    if (source) UI.foodRemoteSource = source;
     UI.foodRemoteQuery = query;
     UI.foodRemoteLoading = true;
     UI.foodRemoteError = '';
     UI.foodRemoteResults = [];
     render();
-    api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
+    api('GET', '/api/food-search?q=' + encodeURIComponent(query) + '&source=' + encodeURIComponent(UI.foodRemoteSource)).then(function (data) {
       UI.foodRemoteResults = Array.isArray(data.foods) ? data.foods : [];
       UI.foodRemoteLoading = false;
       if (UI.view === 'alimenti') render();
@@ -1198,19 +1204,21 @@
     });
   }
 
-  function importFoodFromUSDA(index) {
+  function importFoodFromRemote(index) {
     var data = UI.foodRemoteResults[index];
     if (!data) return;
     if (data.kcal == null || data.p == null || data.c == null || data.fat == null) {
       toast('La fonte non contiene tutti i macro essenziali: non importato', true);
       return;
     }
-    if (S.foods.some(function (f) { return f.source && String(f.source.id) === String(data.fdcId); })) {
+    var remoteId = data.source === 'off' ? data.id : data.fdcId;
+    if (S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); })) {
       toast('Questo alimento è già nella libreria');
       return;
     }
+    var isOff = data.source === 'off';
     var food = {
-      id: 'fdc_' + String(data.fdcId).replace(/[^0-9]/g, ''),
+      id: (isOff ? 'off_' : 'fdc_') + String(remoteId).replace(/[^a-z0-9]/gi, ''),
       name: data.name,
       cat: categoryFromExternal(data.category),
       kcal: data.kcal,
@@ -1222,7 +1230,9 @@
       sodium: data.sodium,
       scale: true,
       source: {
-        type: 'USDA', label: 'USDA FoodData Central', id: data.fdcId,
+        type: isOff ? 'OpenFoodFacts' : 'USDA',
+        label: isOff ? 'Open Food Facts' : 'USDA FoodData Central',
+        id: remoteId,
         dataType: data.dataType, url: data.sourceUrl,
         basis: 'per 100 g', retrievedAt: todayStr(), verified: false
       }
@@ -1604,7 +1614,7 @@
     if (foodDetails) { showFoodDetails(foodDetails.getAttribute('data-food-details')); return; }
 
     var foodImport = t.closest('[data-food-import]');
-    if (foodImport) { importFoodFromUSDA(+foodImport.getAttribute('data-food-import')); return; }
+    if (foodImport) { importFoodFromRemote(+foodImport.getAttribute('data-food-import')); return; }
 
     var nav = t.closest('[data-nav]');
     if (nav) {
@@ -1956,6 +1966,7 @@
 
     if (t.id === 'spesaScope') { UI.spesaScope = t.value; render(); return; }
     if (t.id === 'foodCategory') { UI.foodCategory = t.value; render(); return; }
+    if (t.id === 'foodSource') { UI.foodRemoteSource = t.value; UI.foodRemoteResults = []; UI.foodRemoteError = ''; render(); return; }
     if (t.hasAttribute('data-food-extra')) {
       var extraFood = foodById(t.getAttribute('data-id'));
       if (extraFood) {
@@ -2063,7 +2074,8 @@
       e.preventDefault();
       var foodQuery = ($('#foodRemoteQuery') || {}).value || '';
       if (foodQuery.trim().length < 2) { toast('Inserisci almeno due caratteri', true); return; }
-      searchFoodDatabase(foodQuery.trim());
+      var srcSel = ($('#foodSource') || {}).value || UI.foodRemoteSource;
+      searchFoodDatabase(foodQuery.trim(), srcSel);
     } else if (form.id === 'researchForm') {
       e.preventDefault();
       var researchQuery = ($('#researchQuery') || {}).value || '';

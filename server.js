@@ -463,11 +463,17 @@ async function api(req, res, pathname, searchParams) {
     if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
     if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
+    const source = String(searchParams && searchParams.get('source') || 'usda').trim().toLowerCase();
     try {
+      if (source === 'off' || source === 'openfoodfacts' || source === 'italia') {
+        const foods = await integrations.searchOpenFoodFacts(query);
+        return sendJson(res, 200, { foods: foods, source: 'Open Food Facts (Italia)' });
+      }
       const foods = await integrations.searchFoodDataCentral(query, USDA_API_KEY);
       return sendJson(res, 200, { foods: foods, source: 'USDA FoodData Central' });
     } catch (e) {
-      return sendJson(res, USDA_API_KEY ? 502 : 503, { error: e.message });
+      const usdaMissing = (source !== 'off' && source !== 'openfoodfacts' && source !== 'italia' && !USDA_API_KEY);
+      return sendJson(res, usdaMissing ? 503 : 502, { error: e.message });
     }
   }
 
