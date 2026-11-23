@@ -882,10 +882,10 @@
       '<div class="card-head"><h2>Accesso dell’atleta</h2>' +
         '<button class="btn sm" data-act="regenCode" data-id="' + a.id + '">Nuova password</button></div>' +
       '<div class="grid g2">' +
-        field('Nome utente', '<input class="input" value="' + esc(e.user) + '" readonly>') +
-        field('Password', '<input class="input" value="' + esc(e.code) + '" readonly>') +
+        field('Nome utente', '<input class="input" data-auth-field="user" data-auth-id="' + a.id + '" value="' + esc(e.user) + '">') +
+        field('Password', '<input class="input" data-auth-field="code" data-auth-id="' + a.id + '" value="' + esc(e.code) + '">') +
       '</div>' +
-      '<p class="hint">L’atleta apre ' + esc(location.origin) + ' e vede solo la sua settimana, i suoi check-in e i messaggi con te.</p>' +
+      '<p class="hint">Modifica nome utente o password e premi Invio o esci dal campo per salvare. Oppure usa “Nuova password” per generarne una casuale. L’atleta apre ' + esc(location.origin) + ' e vede solo la sua settimana, i suoi check-in e i messaggi con te.</p>' +
     '</div>';
   }
 
@@ -1920,7 +1920,7 @@
       }
 
       case 'regenCode':
-        api('POST', '/api/code', { id: el.getAttribute('data-id') }).then(function (d) {
+        api('POST', '/api/code', { id: el.getAttribute('data-id'), regenerate: true }).then(function (d) {
           if (S.auth && S.auth[el.getAttribute('data-id')]) S.auth[el.getAttribute('data-id')].code = d.code;
           render(); toast('Nuova password generata');
         }).catch(function () { toast('Non riuscito', true); });
@@ -2046,6 +2046,25 @@
     if (t.hasAttribute('data-food-scale')) {
       var fs = foodById(t.getAttribute('data-food-scale'));
       if (fs) { fs.scale = t.checked; save(); render(); }
+    }
+
+    if (t.hasAttribute('data-auth-field')) {
+      var authId = t.getAttribute('data-auth-id');
+      var authField = t.getAttribute('data-auth-field');
+      var authEntry = S.auth && S.auth[authId];
+      if (!authEntry) return;
+      var payload = { id: authId };
+      if (authField === 'user') payload.user = t.value;
+      else if (authField === 'code') payload.code = t.value;
+      api('POST', '/api/code', payload).then(function (d) {
+        if (S.auth && S.auth[authId]) {
+          S.auth[authId].user = d.user;
+          S.auth[authId].code = d.code;
+        }
+        toast('Credenziali aggiornate');
+        render();
+      }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+      return;
     }
   }
 

@@ -613,8 +613,27 @@ async function api(req, res, pathname, searchParams) {
     const body = await bodyJson(req);
     const entry = state.auth[body && body.id];
     if (!entry) return sendJson(res, 404, { error: 'accesso non trovato' });
+
+    /* Username personalizzato: deve essere unico tra gli atleti. */
+    if (body && body.user != null) {
+      const wanted = String(body.user).trim();
+      if (wanted.length < 2) return sendJson(res, 400, { error: 'nome utente troppo corto' });
+      const clash = Object.keys(state.auth).some((id) => id !== body.id &&
+        state.auth[id] && String(state.auth[id].user).toLowerCase() === wanted.toLowerCase());
+      if (clash) return sendJson(res, 409, { error: 'nome utente già in uso' });
+      entry.user = wanted;
+    }
+
+    /* Password personalizzata oppure rigenerata. */
     const previousCode = entry.code;
-    entry.code = randomCode();
+    if (body && body.code != null && String(body.code).trim() !== '') {
+      const wantedCode = String(body.code).trim();
+      if (wantedCode.length < 4) return sendJson(res, 400, { error: 'password troppo corta (minimo 4 caratteri)' });
+      entry.code = wantedCode;
+    } else if (body && body.regenerate) {
+      entry.code = randomCode();
+    }
+
     if (!(await persist())) {
       entry.code = previousCode;
       return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
