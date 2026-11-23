@@ -274,6 +274,7 @@
       if (a.bodyFat === undefined) a.bodyFat = '';
       if (a.restrictions === undefined) a.restrictions = '';
       if (a.supplements === undefined) a.supplements = '';
+      if (!a.integrations) a.integrations = {};
     });
 
     S.schemes.forEach(function (s) {
@@ -1588,7 +1589,45 @@
       checkinCard(a) +
       messagesCard(a) +
       notificationsCard(a) +
+      integrationsCard(a) +
       passwordCard(a);
+  }
+
+  function integrationsCard(a) {
+    if (ROLE !== 'atleta') return '';
+    var ints = a.integrations || {};
+    var stravaConnected = ints.strava && ints.strava.connected;
+    var intervalsConnected = ints.intervals && ints.intervals.connected;
+    var uploads = ints.uploads || [];
+    var stravaRow = stravaConnected
+      ? '<div class="row between"><div><b>Strava</b><div class="hint">Connesso come ' + esc(ints.strava.athleteName || 'atleta') + '</div></div>' +
+        '<button class="btn ghost sm danger" data-act="stravaDisconnect">Disconnetti</button></div>'
+      : '<div class="row between"><div><b>Strava</b><div class="hint">Collega il tuo account per importare le attività</div></div>' +
+        '<button class="btn primary sm" data-act="stravaConnect">Collega</button></div>';
+    var intervalsRow = intervalsConnected
+      ? '<div class="row between"><div><b>Intervals.icu</b><div class="hint">Connesso' + (ints.intervals.athleteId ? ' (atleta ' + esc(ints.intervals.athleteId) + ')' : '') + '</div></div>' +
+        '<button class="btn ghost sm danger" data-act="intervalsDisconnect">Disconnetti</button></div>'
+      : '<div class="row between"><div><b>Intervals.icu</b><div class="hint">API key per importare attività e carichi</div></div>' +
+        '<button class="btn primary sm" data-act="intervalsConnect">Collega</button></div>';
+    var uploadRows = uploads.length ? '<div class="hint" style="margin-top:10px"><b>Attività importate:</b></div>' +
+      uploads.slice(-10).reverse().map(function (act) {
+        return '<div class="food-row"><div class="grow"><b>' + esc(act.name) + '</b>' +
+          '<div class="hint">' + esc(act.source) + ' · ' + esc(act.date || '') + ' · ' + (act.duration || 0) + ' min · ' +
+          (act.distance || 0) + ' km' + (act.avgHr ? ' · ' + act.avgHr + ' bpm' : '') + '</div></div></div>';
+      }).join('') : '';
+    return '<div class="card"><div class="card-head"><h2>App e integrazioni salute</h2><div class="hint">Collega Strava, Intervals.icu o carica un file FIT/TCX/CSV</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<div class="grid" style="gap:14px">' +
+      stravaRow + intervalsRow +
+      '<div class="row between"><div><b>Garmin Health</b><div class="hint">Richiede account sviluppatore Garmin Connect (approvazione richiesta)</div></div>' +
+      '<button class="btn ghost sm" data-act="garminInfo">Info</button></div>' +
+      '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Richiede API key TrainingPeaks (piano Premium)</div></div>' +
+      '<button class="btn ghost sm" data-act="tpInfo">Info</button></div>' +
+      '<div><b>Carica file attività</b><div class="hint" style="margin:4px 0 8px">Formati supportati: FIT, TCX, XML, CSV</div>' +
+      '<div class="row wrap"><input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">' +
+      '<button class="btn ghost sm" data-act="uploadActivity">Scegli file…</button></div></div>' +
+      uploadRows +
+      '</div></div></div>';
   }
 
   function passwordCard(a) {
@@ -2087,6 +2126,81 @@
         break;
       }
 
+      case 'stravaConnect':
+        api('GET', '/api/strava/auth-url').then(function (r) {
+          if (r.url) { window.location.href = r.url; }
+          else { toast(r.error || 'Strava non disponibile', true); }
+        });
+        break;
+
+      case 'stravaDisconnect':
+        confirmDialog('Disconnettere Strava?', 'Le attività già importate resteranno nel tuo profilo.', 'Disconnetti', function () {
+          api('POST', '/api/strava/disconnect').then(function (r) {
+            if (r.ok) {
+              var ath0 = athlete() || (S.athletes && S.athletes[0]);
+              if (ath0 && ath0.integrations) delete ath0.integrations.strava;
+              save(); render(); toast('Strava disconnesso');
+            } else { toast(r.error || 'Errore', true); }
+          });
+        });
+        break;
+
+      case 'intervalsConnect':
+        openModal(
+          '<div class="row between"><div><span class="chip">Integrazione</span><h2 style="margin-top:8px">Collega Intervals.icu</h2></div>' +
+          '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+          '<p class="hint" style="margin:12px 0">Inserisci la tua API key e l\'ID atleta da Intervals.icu (Impostazioni → API).</p>' +
+          '<div class="grid" style="gap:8px">' +
+          '<input class="input" id="intervalsKey" type="password" placeholder="API key">' +
+          '<input class="input" id="intervalsAth" placeholder="ID atleta (opzionale, default 0)">' +
+          '</div>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+          '<button class="btn primary" data-act="intervalsSave">Connetti</button></div>');
+        break;
+
+      case 'intervalsSave': {
+        var iKey = $('#intervalsKey') ? $('#intervalsKey').value.trim() : '';
+        var iAth = $('#intervalsAth') ? $('#intervalsAth').value.trim() : '';
+        if (!iKey) { toast('Inserisci la API key', true); return; }
+        api('POST', '/api/intervals/connect', { apiKey: iKey, athleteId: iAth }).then(function (r) {
+          if (r.ok) {
+            var ath1 = athlete() || (S.athletes && S.athletes[0]);
+            if (ath1) {
+              ath1.integrations = ath1.integrations || {};
+              ath1.integrations.intervals = { apiKey: iKey, athleteId: iAth, connected: true, connectedAt: Date.now() };
+            }
+            closeModal(); save(); render(); toast('Intervals.icu connesso');
+          } else { toast(r.error || 'Errore connessione', true); }
+        });
+        break;
+      }
+
+      case 'intervalsDisconnect':
+        confirmDialog('Disconnettere Intervals.icu?', 'I dati già importati resteranno nel profilo.', 'Disconnetti', function () {
+          api('POST', '/api/intervals/disconnect').then(function (r) {
+            if (r.ok) {
+              var ath2 = athlete() || (S.athletes && S.athletes[0]);
+              if (ath2 && ath2.integrations) delete ath2.integrations.intervals;
+              save(); render(); toast('Intervals.icu disconnesso');
+            } else { toast(r.error || 'Errore', true); }
+          });
+        });
+        break;
+
+      case 'uploadActivity': {
+        var fileInput = $('#fitFile');
+        if (fileInput) { fileInput.value = ''; fileInput.click(); }
+        break;
+      }
+
+      case 'garminInfo':
+        openModal('<h2>Garmin Health</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Garmin Health API richiede un account sviluppatore su <a href="https://developer.garmin.com/" target="_blank" rel="noopener noreferrer">developer.garmin.com</a> e l\'approvazione dell\'app. Nel frattempo puoi caricare manualmente i file FIT esportati da Garmin Connect.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+        break;
+
+      case 'tpInfo':
+        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">L\'API TrainingPeaks richiede un piano Premium e una API key. Puoi esportare le attività in formato CSV/TCX da TrainingPeaks e caricarle manualmente qui.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+        break;
+
       case 'changePass':
         if (ROLE !== 'coach') return;
         passwordModal(false);
@@ -2322,6 +2436,30 @@
       if (fs) { fs.scale = t.checked; save(); render(); }
     }
 
+    if (t.id === 'fitFile' && t.files && t.files[0]) {
+      var file = t.files[0];
+      var fileName = file.name || 'upload';
+      var ext = fileName.toLowerCase().split('.').pop();
+      if (ext === 'fit') {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var buf = new Uint8Array(e.target.result);
+          var binary = '';
+          for (var i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i]);
+          var b64 = btoa(binary);
+          uploadActivityFile(fileName, b64);
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        var reader2 = new FileReader();
+        reader2.onload = function (e2) {
+          uploadActivityFile(fileName, e2.target.result);
+        };
+        reader2.readAsText(file);
+      }
+      return;
+    }
+
     if (t.hasAttribute('data-auth-field')) {
       var authId = t.getAttribute('data-auth-id');
       var authField = t.getAttribute('data-auth-field');
@@ -2340,6 +2478,21 @@
       }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
       return;
     }
+  }
+
+  function uploadActivityFile(name, content) {
+    toast('Caricamento ' + name + '…');
+    api('POST', '/api/upload-activity', { name: name, content: content }).then(function (r) {
+      if (r.ok) {
+        var ath = athlete() || (S.athletes && S.athletes[0]);
+        if (ath) {
+          ath.integrations = ath.integrations || {};
+          ath.integrations.uploads = (ath.integrations.uploads || []).concat(r.activities || []);
+        }
+        save(); render();
+        toast(r.count + ' attività importate da ' + name);
+      } else { toast(r.error || 'Errore upload', true); }
+    }).catch(function (e) { toast((e && e.message) || 'Upload fallito', true); });
   }
 
   function onInput(e) {

@@ -808,6 +808,162 @@ async function api(req, res, pathname, searchParams) {
     }
   }
 
+  /* ==================== Integrazioni salute ==================== */
+
+  /* Strava: URL di autorizzazione */
+  if (pathname === '/api/strava/auth-url' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var clientId = process.env.STRAVA_CLIENT_ID || '';
+    if (!clientId) return sendJson(res, 503, { error: 'Strava non configurato: imposta STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET' });
+    var redirectUri = (process.env.STRAVA_REDIRECT_URI || '') + '/api/strava/callback';
+    var scope = 'activity:read_all';
+    var authUrl = 'https://www.strava.com/oauth/authorize?client_id=' + encodeURIComponent(clientId) +
+      '&redirect_uri=' + encodeURIComponent(redirectUri) + '&response_type=code&approval_prompt=auto&scope=' + scope;
+    return sendJson(res, 200, { url: authUrl });
+  }
+
+  /* Strava: callback OAuth */
+  if (pathname === '/api/strava/callback' && req.method === 'GET') {
+    var scode = searchParams && searchParams.get('code');
+    if (!scode) return sendJson(res, 400, { error: 'codice autorizzazione mancante' });
+    try {
+      var tokenData = await integrations.stravaExchangeToken(scode);
+      var a = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+      if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
+      a.integrations = a.integrations || {};
+      a.integrations.strava = {
+        accessToken: tokenData.accessToken,
+        refreshToken: tokenData.refreshToken,
+        expiresAt: tokenData.expiresAt,
+        athleteId: tokenData.athleteId,
+        athleteName: tokenData.athleteName,
+        connected: true,
+        connectedAt: Date.now()
+      };
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      return sendJson(res, 200, { ok: true, athlete: tokenData.athleteName, redirect: '/' });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Strava: ' + e.message });
+    }
+  }
+
+  /* Strava: disconnetti */
+  if (pathname === '/api/strava/disconnect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var sa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!sa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (sa.integrations) delete sa.integrations.strava;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* Strava: attività recenti */
+  if (pathname === '/api/strava/activities' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var sa2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!sa2 || !sa2.integrations || !sa2.integrations.strava) return sendJson(res, 400, { error: 'Strava non connesso' });
+    var sInt = sa2.integrations.strava;
+    try {
+      /* Refresh token if expired */
+      if (sInt.expiresAt && sInt.expiresAt < Date.now() / 1000 + 60) {
+        if (!sInt.refreshToken) return sendJson(res, 401, { error: 'token scaduto, riconnetti Strava' });
+        var refreshed = await integrations.stravaRefreshToken(sInt.refreshToken);
+        sInt.accessToken = refreshed.accessToken;
+        sInt.expiresAt = refreshed.expiresAt;
+        await persist();
+      }
+      var acts = await integrations.stravaFetchActivities(sInt.accessToken, 20);
+      return sendJson(res, 200, { activities: acts });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Strava: ' + e.message });
+    }
+  }
+
+  /* Intervals.icu: connetti */
+  if (pathname === '/api/intervals/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var ib = await bodyJson(req);
+    var apiKey = String((ib && ib.apiKey) || '').trim();
+    var iAthleteId = String((ib && ib.athleteId) || '').trim();
+    if (!apiKey) return sendJson(res, 400, { error: 'API key obbligatoria' });
+    var ia = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ia) return sendJson(res, 404, { error: 'atleta non trovato' });
+    ia.integrations = ia.integrations || {};
+    ia.integrations.intervals = { apiKey: apiKey, athleteId: iAthleteId, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* Intervals.icu: attività */
+  if (pathname === '/api/intervals/activities' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var ia2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ia2 || !ia2.integrations || !ia2.integrations.intervals) return sendJson(res, 400, { error: 'Intervals.icu non connesso' });
+    try {
+      var iacts = await integrations.intervalsFetchActivities(ia2.integrations.intervals.apiKey, ia2.integrations.intervals.athleteId);
+      return sendJson(res, 200, { activities: iacts });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Intervals.icu: ' + e.message });
+    }
+  }
+
+  /* Intervals.icu: disconnetti */
+  if (pathname === '/api/intervals/disconnect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var ia3 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ia3) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (ia3.integrations) delete ia3.integrations.intervals;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* Upload file attività (FIT/TCX/CSV) */
+  if (pathname === '/api/upload-activity' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var uploadA = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!uploadA) return sendJson(res, 404, { error: 'atleta non trovato' });
+    try {
+      var chunks = [];
+      for await (var chunk of req) chunks.push(chunk);
+      var rawBody = Buffer.concat(chunks);
+      /* Support both raw binary (FIT) and JSON body (base64 for TCX/CSV) */
+      var contentType = req.headers['content-type'] || '';
+      var acts = [];
+      if (contentType.includes('application/octet-stream') || contentType.includes('ant.fit')) {
+        acts = integrations.parseFitSummary(rawBody);
+      } else {
+        var uploadJson = JSON.parse(rawBody.toString('utf8'));
+        var fileContent = String(uploadJson.content || '');
+        var fileName = String(uploadJson.name || 'upload');
+        if (fileName.toLowerCase().endsWith('.fit')) {
+          var fitBuf = Buffer.from(fileContent, 'base64');
+          acts = integrations.parseFitSummary(fitBuf);
+        } else if (fileName.toLowerCase().endsWith('.tcx') || fileName.toLowerCase().endsWith('.xml')) {
+          acts = integrations.parseTcx(fileContent);
+        } else if (fileName.toLowerCase().endsWith('.csv')) {
+          acts = integrations.parseCsv(fileContent);
+        } else {
+          return sendJson(res, 400, { error: 'formato non supportato (usa .fit, .tcx, .xml o .csv)' });
+        }
+      }
+      if (!acts.length) return sendJson(res, 400, { error: 'nessuna attività trovata nel file' });
+      uploadA.log = uploadA.log || [];
+      acts.forEach(function (act) { uploadA.log.push({ id: 'act_' + crypto.randomBytes(4).toString('hex'), date: act.date || today(), activity: act, author: 'upload' }); });
+      uploadA.integrations = uploadA.integrations || {};
+      uploadA.integrations.uploads = (uploadA.integrations.uploads || []).concat(acts);
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      return sendJson(res, 200, { ok: true, activities: acts, count: acts.length });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'upload fallito: ' + e.message });
+    }
+  }
+
   return sendJson(res, 404, { error: 'non trovato' });
 }
 
