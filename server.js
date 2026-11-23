@@ -84,7 +84,7 @@ function seedState(prevAuth) {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     coachPass: starterCoachPass(),
     foods: seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
-      source: { type: 'demo', label: 'Valore dimostrativo Fuel Coach — verificare prima dell’uso', verified: false }
+      source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
     })),
     schemes: seed.buildDefaultSchemes(),
     athletes,
