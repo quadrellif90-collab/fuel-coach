@@ -182,3 +182,14 @@ test('il limitatore di frequenza riguarda solo le API', function () {
   assert.match(server, /const isApi = pathname\.indexOf\('\/api\/'\) === 0;/, 'manca il riconoscimento delle API');
   assert.match(server, /isApi && rateLimited\(req\)/, 'i file statici non devono consumare la quota');
 });
+
+
+test('la protezione CSRF accetta il client dietro un proxy', function () {
+  const server = read('server.js');
+  const app = read('app.js');
+  const fn = server.slice(server.indexOf('function checkCsrf(req)'), server.indexOf('/* ---------------- rate limiting generico'));
+  assert.match(fn, /x-forwarded-host/, 'dietro un proxy va usato l\'host inoltrato, non solo Host');
+  assert.match(fn, /x-requested-with/, 'il client deve poter segnalare le proprie richieste');
+  assert.match(fn, /same-origin/, 'va accettato anche Sec-Fetch-Site: same-origin');
+  assert.match(app, /X-Requested-With/, 'il client deve inviare l\'header sulle richieste che modificano lo stato');
+});

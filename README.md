@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.4.0** (vedi `CHANGELOG.md`).
+Versione corrente: **3.4.1** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
@@ -167,7 +167,7 @@ Ritorno indietro: su Render dashboard si può eseguire "Revert" alla build prece
 
 ## Sicurezza
 
-Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. Le modifiche richiedono lo stesso origin, i tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
+Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. Le richieste che modificano lo stato sono protette da CSRF: il server accetta solo richieste della pagina dell'app, riconosciute da `X-Forwarded-Host`/`Host`, dall'header `X-Requested-With` o da `Sec-Fetch-Site: same-origin` (necessario dietro i proxy di Render e dell'anteprima). I tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
 
 ## Ricerca alimenti e studi
 

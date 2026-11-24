@@ -15,7 +15,7 @@ const integrations = require('./integrations.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.4.0';
+let APP_VERSION = '3.4.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -530,16 +530,39 @@ function checkCoachPass(pass) {
 
 /* ---------------- CSRF protection ---------------- */
 /* Verifica che le richieste che modificano lo stato provengano dallo stesso
-   origin. Le richieste GET/HEAD/OPTIONS sono esenti. */
+   origin. Le richieste GET/HEAD/OPTIONS sono esenti.
+
+   Dietro un proxy (Render, Cloud Run, l'anteprima) l'header Host può essere
+   quello interno al servizio mentre l'Origin resta l'indirizzo pubblico: per
+   questo si accettano anche X-Forwarded-Host, l'header X-Requested-With che
+   invia il nostro client e Sec-Fetch-Site: same-origin, che il browser
+   aggiunge da sé. Un modulo o una fetch di un altro sito non può impostare
+   header personalizzati senza un preflight CORS, che il server non concede. */
 function checkCsrf(req) {
   const method = (req.method || 'GET').toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+
+  if (req.headers['x-requested-with']) return true;
+
+  const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (site === 'same-origin') return true;
+
   const origin = req.headers.origin || req.headers.referer || '';
   if (!origin) return true; /* richieste same-origin senza Origin header (es. curl) */
   try {
     const url = new URL(origin);
-    const host = req.headers.host || '';
-    return url.host === host;
+    const originHost = url.host.toLowerCase();
+    const originName = url.hostname.toLowerCase();
+    const hosts = String(req.headers['x-forwarded-host'] || '') + ',' + String(req.headers.host || '');
+    const match = hosts.split(',').map(function (h) {
+      return h.trim().toLowerCase();
+    }).filter(Boolean).some(function (host) {
+      return host === originHost || host === originName || host.indexOf(originName + ':') === 0;
+    });
+    if (!match) {
+      console.warn('CSRF: origine ' + originHost + ' non corrisponde a ' + hosts + ' (' + (req.url || '') + ')');
+    }
+    return match;
   } catch (e) {
     return false;
   }

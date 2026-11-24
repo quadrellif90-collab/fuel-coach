@@ -143,6 +143,10 @@
   function api(method, url, payload) {
     var headers = {};
     if (payload) headers['Content-Type'] = 'application/json';
+    /* Segnala al server che la richiesta arriva dal client dell'app: dietro
+       un proxy l'header Host può non coincidere con l'indirizzo pubblico e il
+       controllo dello stesso origin da solo rifiuterebbe il login. */
+    if (String(method || 'GET').toUpperCase() !== 'GET') headers['X-Requested-With'] = 'fuel-coach';
     var tk = token();
     if (tk) headers.Authorization = 'Bearer ' + tk;
 

@@ -46,6 +46,24 @@ nascondere ciò che non compete: non è una difesa.
 - La password non è mai restituita da un'API, non compare in `/api/health` né
   nel registro, ed è salvata come hash scrypt con salt casuale.
 
+## Protezione CSRF
+
+Le richieste che modificano lo stato devono arrivare dalla pagina dell'app. Il
+server le accetta quando una di queste condizioni è vera:
+
+- è presente `X-Requested-With` (lo imposta il nostro client; un modulo di un
+  altro sito non può aggiungere header personalizzati senza un preflight CORS,
+  che il server non concede);
+- il browser dichiara `Sec-Fetch-Site: same-origin`;
+- l'host dell'`Origin` coincide con `Host` oppure con `X-Forwarded-Host`,
+  confrontato sul nome host, senza distinzione fra maiuscole e minuscole e
+  ignorando la porta. Serve perché dietro un proxy (Render, Cloud Run,
+  l'anteprima) l'header `Host` può essere quello interno al servizio.
+
+Le richieste `GET`, `HEAD` e `OPTIONS` non sono soggette al controllo. Quando
+una richiesta viene rifiutata, il server scrive nei log l'origine ricevuta e
+gli host confrontati, senza dati personali.
+
 ## Come segnalare un problema
 
 Scrivi al titolare del progetto, senza aprire una issue pubblica con dettagli

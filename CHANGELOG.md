@@ -3,6 +3,19 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.4.1]
+
+### Corretto
+
+- **Accesso dietro un proxy**: il controllo CSRF confrontava l'`Origin` con
+  l'header `Host` del servizio, che su Render e sull'anteprima cloud è quello
+  interno, e respingeva il login con "richiesta non autorizzata (CSRF)". Ora
+  accetta anche `X-Forwarded-Host`, l'header `X-Requested-With` inviato dal
+  client e `Sec-Fetch-Site: same-origin`; il confronto avviene sul nome host e
+  ignora la porta. Un modulo o una fetch di un altro sito restano bloccati,
+  perché non possono aggiungere header personalizzati senza un preflight CORS
+  che il server non concede.
+
 ## [3.4.0]
 
 ### Cambiato
