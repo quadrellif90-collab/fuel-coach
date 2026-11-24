@@ -563,7 +563,10 @@
         (counts[n.id] !== '' ? '<em>' + counts[n.id] + '</em>' : '') +
       '</button>';
     }).join('');
-    $('#bottomnav').innerHTML = items.map(function (n) {
+    /* Sul telefono la barra in basso resta a cinque voci: le altre stanno in
+       "Altro", come nelle app native. */
+    var bottomItems = items.slice(0, 4);
+    $('#bottomnav').innerHTML = bottomItems.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
     }).join('') + '<button data-act="moreMenu">Altro</button>';
   }
@@ -2088,6 +2091,7 @@
 
     var nav = t.closest('[data-nav]');
     if (nav) {
+      closeModal();
       UI.view = nav.getAttribute('data-nav');
       UI.schemeId = null;
       render();
@@ -2531,14 +2535,21 @@
         /* Su telefono la barra laterale è nascosta: questi comandi devono
            restare raggiungibili lo stesso. */
         openModal(
-          '<div class="row between"><div><span class="chip">Coach</span><h2 style="margin-top:8px">Altro</h2></div>' +
+          '<div class="row between"><div><span class="chip">' + (isAdmin() ? 'Amministratore' : 'Coach') + '</span><h2 style="margin-top:8px">Altro</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-          '<div class="grid" style="gap:8px;margin-top:14px">' +
+          '<div class="section-title">Viste</div>' +
+          '<div class="grid" style="gap:6px">' +
+            navForRole().map(function (n) {
+              return '<button class="btn" data-nav="' + n.id + '">' + n.label + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="section-title">Strumenti</div>' +
+          '<div class="grid" style="gap:8px">' +
             (isAdmin() ? '<button class="btn" data-act="adminGoto">Amministrazione</button>' : '') +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
-            '<button class="btn" data-act="changePass">Password del coach</button>' +
+            '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'Password del coach') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
