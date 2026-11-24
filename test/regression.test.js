@@ -107,7 +107,7 @@ test('la password dell\'amministratore non viene mai restituita dalle API', func
 
 test('il registro non conserva password', function () {
   const accessSrc = read('access.js');
-  assert.match(accessSrc, /metodo: 'verifica'|delete|cleanMeta/, 'il registro deve filtrare i campi');
+  assert.match(accessSrc, /SENSITIVE_KEY/, 'il registro deve riconoscere le chiavi sensibili');
   const auditFn = accessSrc.slice(accessSrc.indexOf('function appendAudit'), accessSrc.indexOf('module.exports'));
   assert.doesNotMatch(auditFn, /password\s*:/i, 'il registro non deve copiare campi password');
 });

@@ -189,17 +189,31 @@ function applySettingsPatch(current, patch) {
 
 /* ---------------- registro delle operazioni ---------------- */
 const AUDIT_CAP = 500;
-const AUDIT_META_MAX = 400;
 
+const SENSITIVE_KEY = /(pass|secret|token|code|key|cookie|authorization|credential)/i;
+
+/* Il registro descrive l'azione, non il contenuto: scarta le chiavi che
+   potrebbero contenere credenziali o dati personali e non accetta oggetti
+   annidati. */
 function cleanMeta(meta) {
   if (!meta || typeof meta !== 'object') return {};
-  try {
-    const raw = JSON.stringify(meta);
-    if (raw.length <= AUDIT_META_MAX) return JSON.parse(raw);
-    return { note: 'dettagli troppo lunghi, omessi' };
-  } catch (e) {
-    return {};
-  }
+  const out = {};
+  let count = 0;
+  Object.keys(meta).forEach(function (key) {
+    if (count >= 8) return;
+    if (SENSITIVE_KEY.test(key)) return;
+    const value = meta[key];
+    if (value === null || typeof value === 'number' || typeof value === 'boolean') {
+      out[key.slice(0, 40)] = value;
+      count += 1;
+      return;
+    }
+    if (typeof value === 'string') {
+      out[key.slice(0, 40)] = value.slice(0, 120);
+      count += 1;
+    }
+  });
+  return out;
 }
 
 /* Non registrare mai password, token o contenuti sanitari: solo l'azione. */
