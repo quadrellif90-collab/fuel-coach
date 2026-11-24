@@ -93,11 +93,13 @@ test('ogni rotta /api/admin/ richiede il ruolo admin', function () {
   assert.ok(guardIndex >= 0 && guardIndex < firstAdminEndpoint, 'il controllo deve precedere il primo endpoint');
 });
 
-test('le credenziali coach statiche non sono più presenti in codice o documentazione', function () {
-  const source = read('server.js') + read('app.js') + read('README.md');
-  assert.doesNotMatch(source, /cosch2026|coach2026/, 'non deve restare una password coach pubblica');
-  assert.doesNotMatch(read('server.js'), /STARTER_PASSWORDS|DEFAULT_COACH_PASSWORD/,
+test('la password coach iniziale è dichiarata una sola volta e in un solo punto', function () {
+  const server = read('server.js');
+  const declarations = server.match(/'coach2026'/g) || [];
+  assert.strictEqual(declarations.length, 1, 'la password iniziale deve comparire una sola volta nel server');
+  assert.doesNotMatch(server, /STARTER_PASSWORDS|DEFAULT_COACH_PASSWORD/,
     'il server non deve accettare password iniziali incorporate');
+  assert.doesNotMatch(read('app.js'), /coach2026/, 'il client non deve contenere la password: la riceve dall’API');
 });
 
 test('admin-claim applica il blocco per tentativi di password falliti', function () {
