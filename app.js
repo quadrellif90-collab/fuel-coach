@@ -2548,6 +2548,7 @@
           '<label class="field"><span>Password del coach</span><input class="input" id="claimCoachPass" type="password" autocomplete="current-password"></label>' +
           '<label class="field"><span>Nuova password amministratore (almeno 10 caratteri)</span><input class="input" id="claimAdminPass" type="password" autocomplete="new-password"></label>' +
           '<label class="field"><span>Ripetila</span><input class="input" id="claimAdminPass2" type="password" autocomplete="new-password"></label>' +
+          '<p class="err" id="claimErr"></p>' +
           '<button class="btn primary block" data-act="adminClaimSave">Salva</button>'
         );
         break;
@@ -2556,12 +2557,25 @@
         var claimCoach = ($('#claimCoachPass') || {}).value || '';
         var claimNew = ($('#claimAdminPass') || {}).value || '';
         var claimNew2 = ($('#claimAdminPass2') || {}).value || '';
-        if (claimNew !== claimNew2) { toast('Le due password non coincidono', true); return; }
+        var claimErr = $('#claimErr');
+        if (claimErr) claimErr.textContent = '';
+        if (claimNew !== claimNew2) {
+          if (claimErr) claimErr.textContent = 'Le due password non coincidono.';
+          toast('Le due password non coincidono', true);
+          return;
+        }
         api('POST', '/api/admin-claim', { coachPass: claimCoach, newPass: claimNew }).then(function () {
           closeModal();
           toast('Amministratore configurato: entra con l\'utente admin');
           location.reload();
-        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        }).catch(function (e) {
+          var message = (e && e.message) || 'Non riuscito';
+          /* L'errore resta nel modale, vicino al campo che lo ha causato. */
+          if (claimErr) claimErr.textContent = message;
+          var coachField = $('#claimCoachPass');
+          if (coachField && /coach/i.test(message)) { coachField.value = ''; coachField.focus(); }
+          toast(message, true);
+        });
         break;
       }
 
@@ -3987,8 +4001,11 @@
 
   function boot() {
     bindChrome();
+    /* Il testo di aiuto non deve aspettare il controllo della sessione:
+       su un servizio gratuito il primo avvio può richiedere secondi. */
+    loginInfo();
     api('GET', '/api/session').then(function (s) {
-      if (!s || !s.role) { ROLE = null; render(); loginInfo(); return; }
+      if (!s || !s.role) { ROLE = null; render(); return; }
       ROLE = s.role;
       ME = s;
       return api('GET', '/api/state').then(function (st) {
