@@ -3,7 +3,29 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
-## [2.1.0]
+## [3.0.0] — 2026-11-24
+
+### Aggiunto
+- **Sicurezza**: XSS fix, CSRF, rate limiting, token filtering, cookie Secure, timing-safe password
+- **Food logging**: diario alimentare, ricerca live, kcal/macros, confronto piano vs consumato, idratazione
+- **Ricette**: creazione con ingredienti e calcolo macros automatico
+- **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
+- **Analytics**: dashboard aderenza, energia, sonno, peso, kcal per atleta
+- **Gamification**: 10 achievement, streak tracking, progress bar
+- **Weight management**: obiettivo peso, deficit calorico, ritmo settimanale
+- **Carb periodization**: algoritmo macros dinamici per carico, 3 metodi
+- **Dynamic nutrition plan**: endpoint /api/dynamic-plan con macros per carico giornaliero
+- **Barcode scanner**: Open Food Facts barcode lookup
+- **More integrations**: Garmin, Wahoo, TrainingPeaks (token-based) + disconnect generico
+- **PWA**: manifest.json, service worker, meta tags, caching offline
+- **GitHub backup**: workflow cron giornaliero
+- **Schema v5**: achievements, streak, carbPeriodization, weightGoal su atleti
+- **Test**: 28 test unitari
+
+### Modificato
+- USDA rimosso, Open Food Facts unica fonte alimentare
+- Migrazioni schema v3→v5 complete
+
 
 ### Aggiunto
 

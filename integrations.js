@@ -448,3 +448,39 @@ function parseFitSummary(buffer) {
   }
   return results;
 }
+
+/* ==================== Open Food Facts Barcode Lookup ==================== */
+
+async function searchOpenFoodFactsByBarcode(barcode) {
+  const code = String(barcode || '').trim();
+  if (!code) return null;
+  const url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json';
+  try {
+    const data = await requestJson(url);
+    if (!data || data.status !== 1 || !data.product) return null;
+    const p = data.product;
+    const n = (p && p.nutriments) || {};
+    const numOrNull = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+    const sodiumG = numOrNull(n['sodium_100g']);
+    return {
+      id: String(p.code || code),
+      source: 'off',
+      name: String(p.product_name_it || p.product_name || p.generic_name || 'Prodotto senza nome').trim(),
+      category: String(p.categories || p.category || '').split(',')[0].trim(),
+      dataType: 'Open Food Facts (barcode)',
+      kcal: numOrNull(n['energy-kcal_100g']),
+      p: numOrNull(n['proteins_100g']),
+      c: numOrNull(n['carbohydrates_100g']),
+      fat: numOrNull(n['fat_100g']),
+      fiber: numOrNull(n['fiber_100g']),
+      sugar: numOrNull(n['sugars_100g']),
+      sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+      sourceUrl: 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code),
+      barcode: code
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+module.exports = Object.assign(module.exports, { searchOpenFoodFactsByBarcode });

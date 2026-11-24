@@ -16,7 +16,7 @@ const integrations = require('./integrations.js');
 let APP_VERSION = '2.1.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
-const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
+const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
 const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -146,6 +146,8 @@ function seedState(prevAuth) {
     savedStudies: [],
     groups: [],
     notifications: [],
+    recipes: [],
+    racePlans: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
 }
@@ -371,7 +373,15 @@ function checkCoachPass(pass) {
 
   if (cp && cp.salt && cp.hash) {
     if (cp.setBy === 'default') {
-      if (STARTER_PASSWORDS.indexOf(typed.toLowerCase()) !== -1) return true;
+      // Timing-safe comparison for starter passwords
+      for (let i = 0; i < STARTER_PASSWORDS.length; i++) {
+        const starter = STARTER_PASSWORDS[i].toLowerCase();
+        if (typed.toLowerCase().length === starter.length) {
+          try {
+            if (crypto.timingSafeEqual(Buffer.from(typed.toLowerCase()), Buffer.from(starter))) return true;
+          } catch (e) { /* length mismatch, continue */ }
+        }
+      }
       if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
     }
     const a = Buffer.from(hashPass(pass, cp.salt), 'hex');
@@ -380,10 +390,59 @@ function checkCoachPass(pass) {
   }
 
   if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
-  return STARTER_PASSWORDS.indexOf(typed.toLowerCase()) !== -1;
+  for (let i = 0; i < STARTER_PASSWORDS.length; i++) {
+    const starter = STARTER_PASSWORDS[i].toLowerCase();
+    if (typed.toLowerCase().length === starter.length) {
+      try {
+        if (crypto.timingSafeEqual(Buffer.from(typed.toLowerCase()), Buffer.from(starter))) return true;
+      } catch (e) { /* length mismatch, continue */ }
+    }
+  }
+  return false;
 }
 
-/* ---------------- HTTP ---------------- */
+/* ---------------- CSRF protection ---------------- */
+/* Verifica che le richieste che modificano lo stato provengano dallo stesso
+   origin. Le richieste GET/HEAD/OPTIONS sono esenti. */
+function checkCsrf(req) {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+  const origin = req.headers.origin || req.headers.referer || '';
+  if (!origin) return true; /* richieste same-origin senza Origin header (es. curl) */
+  try {
+    const url = new URL(origin);
+    const host = req.headers.host || '';
+    return url.host === host;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* ---------------- rate limiting generico ---------------- */
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 60; /* 60 richieste per minuto per IP */
+const rateLimitMap = new Map();
+
+function rateLimited(req) {
+  const ip = clientIp(req);
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  if (entry.count > RATE_LIMIT_MAX) return true;
+  return false;
+}
+
+/* pulizia periodica */
+setInterval(function () {
+  const now = Date.now();
+  rateLimitMap.forEach(function (v, k) {
+    if (now > v.resetAt) rateLimitMap.delete(k);
+  });
+}, 5 * 60 * 1000);
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
@@ -447,11 +506,40 @@ function sessionInfo(s) {
   return { role: 'atleta', athleteId: s.athleteId, name: a ? a.name : '' };
 }
 
+/* Rimuove i segreti (token OAuth, API key) dallo stato prima di inviarlo al client.
+   Il server li usa internamente, il browser non deve mai vederli. */
+function sanitizeStateForClient(stateObj) {
+  if (!stateObj) return stateObj;
+  const out = JSON.parse(JSON.stringify(stateObj));
+  if (Array.isArray(out.athletes)) {
+    out.athletes.forEach(function (a) {
+      if (a.integrations) {
+        if (a.integrations.strava) {
+          delete a.integrations.strava.accessToken;
+          delete a.integrations.strava.refreshToken;
+        }
+        if (a.integrations.intervals) {
+          delete a.integrations.intervals.apiKey;
+        }
+        if (a.integrations.garmin) {
+          delete a.integrations.garmin.token;
+        }
+        if (a.integrations.wahoo) {
+          delete a.integrations.wahoo.token;
+        }
+        if (a.integrations.trainingpeaks) {
+          delete a.integrations.trainingpeaks.token;
+        }
+      }
+    });
+  }
+  return out;
+}
 function athleteState(athleteId) {
   const a = state.athletes.find((x) => x.id === athleteId);
   if (!a) return null;
   const myNotifs = (state.notifications || []).filter(function (n) { return n.to === athleteId; }).slice(-30);
-  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a], notifications: myNotifs };
+  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a], notifications: myNotifs, recipes: state.recipes || [] };
 }
 
 /* ---------------- API ---------------- */
@@ -507,7 +595,9 @@ async function api(req, res, pathname, searchParams) {
     const sid = crypto.randomBytes(24).toString('hex');
     const session = Object.assign({ ts: Date.now() }, found);
     sessions.set(sid, session);
-    res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000');
+    const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+const cookieSecure = isProduction ? '; Secure' : '';
+res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000' + cookieSecure);
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
   }
 
@@ -612,16 +702,17 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/state' && req.method === 'GET') {
     if (sess.role === 'coach') {
-      return sendJson(res, 200, {
+      const sanitized = sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
         savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || []
       });
+      return sendJson(res, 200, sanitized);
     }
     const st = athleteState(sess.athleteId);
     if (!st) return sendJson(res, 404, { error: 'atleta non trovato' });
-    return sendJson(res, 200, st);
+    return sendJson(res, 200, sanitizeStateForClient(st));
   }
 
   if (pathname === '/api/state' && req.method === 'PUT') {
@@ -1089,6 +1180,512 @@ async function api(req, res, pathname, searchParams) {
     }
   }
 
+  /* ==================== Food logging (atleta) ==================== */
+  if (pathname === '/api/food-log' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var fa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!fa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var dateFilter = searchParams && searchParams.get('date');
+    var logs = (fa.foodLog || []).filter(function (l) {
+      return !dateFilter || l.date === dateFilter;
+    });
+    return sendJson(res, 200, { logs: logs.slice(-100) });
+  }
+
+  if (pathname === '/api/food-log' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var fla = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!fla) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var flBody = await bodyJson(req);
+    var foodId = String((flBody && flBody.foodId) || '').trim();
+    var grams = Number(flBody && flBody.grams);
+    var meal = String((flBody && flBody.meal) || '').trim();
+    var date = String((flBody && flBody.date) || today()).trim();
+    if (!foodId) return sendJson(res, 400, { error: 'alimento obbligatorio' });
+    if (!Number.isFinite(grams) || grams <= 0) return sendJson(res, 400, { error: 'grammatura non valida' });
+    var food = state.foods.find(function (f) { return f.id === foodId; });
+    if (!food) return sendJson(res, 404, { error: 'alimento non trovato' });
+    var entry = {
+      id: 'fl_' + crypto.randomBytes(4).toString('hex'),
+      foodId: foodId,
+      foodName: food.name,
+      grams: Math.round(grams * 10) / 10,
+      meal: meal || 'Pasto',
+      date: date,
+      time: new Date().toISOString().slice(11, 16),
+      kcal: Math.round((food.kcal || 0) * grams / 100),
+      p: Math.round((food.p || 0) * grams / 100 * 10) / 10,
+      c: Math.round((food.c || 0) * grams / 100 * 10) / 10,
+      fat: Math.round((food.fat || 0) * grams / 100 * 10) / 10,
+      loggedAt: Date.now()
+    };
+    fla.foodLog = fla.foodLog || [];
+    fla.foodLog.push(entry);
+    if (fla.foodLog.length > 500) fla.foodLog = fla.foodLog.slice(-500);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, entry: entry });
+  }
+
+  if (pathname === '/api/food-log' && req.method === 'DELETE') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var flda = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!flda) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var fldBody = await bodyJson(req);
+    var fldId = fldBody && fldBody.id;
+    flda.foodLog = (flda.foodLog || []).filter(function (l) { return l.id !== fldId; });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* ==================== Ricette (coach) ==================== */
+  if (pathname === '/api/recipes' && req.method === 'GET') {
+    ensureGroups();
+    return sendJson(res, 200, { recipes: state.recipes || [] });
+  }
+
+  if (pathname === '/api/recipes' && req.method === 'POST') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var rb = await bodyJson(req);
+    var rName = String((rb && rb.name) || '').trim();
+    if (!rName || rName.length < 2) return sendJson(res, 400, { error: 'nome ricetta non valido' });
+    var rIngredients = Array.isArray(rb && rb.ingredients) ? rb.ingredients : [];
+    var rRecipe = {
+      id: 'r_' + crypto.randomBytes(4).toString('hex'),
+      name: rName,
+      description: String((rb && rb.description) || '').trim(),
+      ingredients: rIngredients.map(function (ing) {
+        return { foodId: ing.foodId, grams: Number(ing.grams) || 100 };
+      }),
+      instructions: String((rb && rb.instructions) || '').trim(),
+      servings: Number(rb && rb.servings) || 1,
+      tags: Array.isArray(rb && rb.tags) ? rb.tags : [],
+      created: Date.now()
+    };
+    // Calcola macros totali
+    var totalKcal = 0, totalP = 0, totalC = 0, totalFat = 0;
+    rRecipe.ingredients.forEach(function (ing) {
+      var f = state.foods.find(function (x) { return x.id === ing.foodId; });
+      if (f) {
+        totalKcal += (f.kcal || 0) * ing.grams / 100;
+        totalP += (f.p || 0) * ing.grams / 100;
+        totalC += (f.c || 0) * ing.grams / 100;
+        totalFat += (f.fat || 0) * ing.grams / 100;
+      }
+    });
+    rRecipe.macros = {
+      kcal: Math.round(totalKcal),
+      p: Math.round(totalP * 10) / 10,
+      c: Math.round(totalC * 10) / 10,
+      fat: Math.round(totalFat * 10) / 10
+    };
+    state.recipes = state.recipes || [];
+    state.recipes.push(rRecipe);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, recipe: rRecipe, recipes: state.recipes });
+  }
+
+  if (pathname === '/api/recipes' && req.method === 'PUT') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var rub = await bodyJson(req);
+    var ruId = rub && rub.id;
+    var ruEntry = (state.recipes || []).find(function (r) { return r.id === ruId; });
+    if (!ruEntry) return sendJson(res, 404, { error: 'ricetta non trovata' });
+    if (rub.name != null) ruEntry.name = String(rub.name).trim();
+    if (rub.description != null) ruEntry.description = String(rub.description).trim();
+    if (Array.isArray(rub.ingredients)) ruEntry.ingredients = rub.ingredients.map(function (ing) {
+      return { foodId: ing.foodId, grams: Number(ing.grams) || 100 };
+    });
+    if (rub.instructions != null) ruEntry.instructions = String(rub.instructions).trim();
+    if (rub.servings != null) ruEntry.servings = Number(rub.servings) || 1;
+    if (Array.isArray(rub.tags)) ruEntry.tags = rub.tags;
+    // Ricalcola macros
+    var rKcal = 0, rP = 0, rC = 0, rFat = 0;
+    ruEntry.ingredients.forEach(function (ing) {
+      var f = state.foods.find(function (x) { return x.id === ing.foodId; });
+      if (f) {
+        rKcal += (f.kcal || 0) * ing.grams / 100;
+        rP += (f.p || 0) * ing.grams / 100;
+        rC += (f.c || 0) * ing.grams / 100;
+        rFat += (f.fat || 0) * ing.grams / 100;
+      }
+    });
+    ruEntry.macros = { kcal: Math.round(rKcal), p: Math.round(rP * 10) / 10, c: Math.round(rC * 10) / 10, fat: Math.round(rFat * 10) / 10 };
+    ruEntry.updated = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, recipe: ruEntry, recipes: state.recipes });
+  }
+
+  if (pathname === '/api/recipes' && req.method === 'DELETE') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var rdb = await bodyJson(req);
+    var rdId = rdb && rdb.id;
+    state.recipes = (state.recipes || []).filter(function (r) { return r.id !== rdId; });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, recipes: state.recipes });
+  }
+
+  /* ==================== Race fueling calculator (coach/atleta) ==================== */
+  if (pathname === '/api/race-fuel' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    var rfBody = await bodyJson(req);
+    var duration = Number(rfBody && rfBody.duration) || 0; // minuti
+    var intensity = String((rfBody && rfBody.intensity) || 'moderato');
+    var weight = Number(rfBody && rfBody.weight) || 70;
+    var temp = Number(rfBody && rfBody.temp) || 20;
+    var gutTolerance = String((rfBody && rfBody.gutTolerance) || 'medium');
+    
+    // Carboidrati per ora in base all'intensità
+    var carbPerHour = 60;
+    if (intensity === 'leggero') carbPerHour = 40;
+    else if (intensity === 'moderato') carbPerHour = 60;
+    else if (intensity === 'intenso') carbPerHour = 80;
+    else if (intensity === 'gara') carbPerHour = 90;
+    
+    // Aggiustamento per tolleranza gastrointestinale
+    if (gutTolerance === 'low') carbPerHour = Math.round(carbPerHour * 0.7);
+    else if (gutTolerance === 'high') carbPerHour = Math.round(carbPerHour * 1.15);
+    
+    // Aggiustamento per temperatura
+    var fluidPerHour = 500; // ml
+    if (temp > 25) fluidPerHour = 750;
+    if (temp > 30) fluidPerHour = 1000;
+    
+    // Sodio per ora (mg)
+    var sodiumPerHour = 400;
+    if (temp > 25) sodiumPerHour = 600;
+    if (temp > 30) sodiumPerHour = 800;
+    
+    // Totale
+    var totalCarbs = Math.round(carbPerHour * (duration / 60));
+    var totalFluid = Math.round(fluidPerHour * (duration / 60));
+    var totalSodium = Math.round(sodiumPerHour * (duration / 60));
+    var totalKcal = totalCarbs * 4;
+    
+    // Carb-load (3 giorni prima)
+    var carbLoadPerDay = Math.round(weight * 8); // g/kg per giorno
+    
+    // Piano per ora
+    var hourlyPlan = [];
+    for (var h = 0; h < Math.ceil(duration / 60); h++) {
+      var remaining = duration - (h * 60);
+      var hourDur = Math.min(60, remaining);
+      hourlyPlan.push({
+        hour: h + 1,
+        duration: hourDur,
+        carbs: Math.round(carbPerHour * (hourDur / 60)),
+        fluid: Math.round(fluidPerHour * (hourDur / 60)),
+        sodium: Math.round(sodiumPerHour * (hourDur / 60))
+      });
+    }
+    
+    return sendJson(res, 200, {
+      duration: duration,
+      intensity: intensity,
+      weight: weight,
+      temp: temp,
+      gutTolerance: gutTolerance,
+      carbPerHour: carbPerHour,
+      fluidPerHour: fluidPerHour,
+      sodiumPerHour: sodiumPerHour,
+      totalCarbs: totalCarbs,
+      totalFluid: totalFluid,
+      totalSodium: totalSodium,
+      totalKcal: totalKcal,
+      carbLoadPerDay: carbLoadPerDay,
+      hourlyPlan: hourlyPlan,
+      tips: [
+        'Inizia a bere 500ml di fluidi 2-3 ore prima della gara',
+        'Consuma l\'ultimo solido 2-3 ore prima del via',
+        'Usa gel ogni 20-30 minuti durante la gara',
+        'Non superare mai 90g di carboidrati/ora (limite assorbimento intestinale)',
+        'Testa il piano in allenamento prima della gara'
+      ]
+    });
+  }
+
+  /* ==================== Analytics (coach) ==================== */
+  if (pathname === '/api/analytics' && req.method === 'GET') {
+    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    var athletes = state.athletes || [];
+    var analytics = athletes.map(function (a) {
+      var logs = a.log || [];
+      var checkins = logs.filter(function (l) { return l.author === 'atleta'; });
+      var lastCheckin = checkins.length ? checkins[checkins.length - 1] : null;
+      var avgEnergy = checkins.length ? Math.round(checkins.reduce(function (s, l) { return s + (l.energy || 0); }, 0) / checkins.length * 10) / 10 : null;
+      var avgSleep = checkins.length ? Math.round(checkins.reduce(function (s, l) { return s + (l.sleepHours || 0); }, 0) / checkins.length * 10) / 10 : null;
+      var weights = checkins.filter(function (l) { return l.weight; }).map(function (l) { return l.weight; });
+      var weightTrend = weights.length >= 2 ? Math.round((weights[weights.length - 1] - weights[0]) * 10) / 10 : null;
+      var foodLogs = a.foodLog || [];
+      var todayFood = foodLogs.filter(function (l) { return l.date === today(); });
+      var todayKcal = todayFood.reduce(function (s, l) { return s + (l.kcal || 0); }, 0);
+      var adherenceCounts = { low: 0, medium: 0, high: 0 };
+      checkins.forEach(function (l) { if (l.adherence) adherenceCounts[l.adherence]++; });
+      return {
+        id: a.id,
+        name: a.name,
+        checkinCount: checkins.length,
+        lastCheckin: lastCheckin ? lastCheckin.date : null,
+        avgEnergy: avgEnergy,
+        avgSleep: avgSleep,
+        weightTrend: weightTrend,
+        currentWeight: a.weight || null,
+        todayKcal: todayKcal,
+        adherenceCounts: adherenceCounts,
+        groupIds: (state.groups || []).filter(function (g) { return (g.ids || []).indexOf(a.id) >= 0; }).map(function (g) { return g.id; })
+      };
+    });
+    return sendJson(res, 200, { analytics: analytics, updatedAt: Date.now() });
+  }
+
+  /* ==================== Hydration tracking (atleta) ==================== */
+  if (pathname === '/api/hydration' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var ha = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ha) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var hb = await bodyJson(req);
+    var hAmount = Number(hb && hb.amount);
+    var hDate = String((hb && hb.date) || today()).trim();
+    if (!Number.isFinite(hAmount) || hAmount <= 0) return sendJson(res, 400, { error: 'quantità non valida (ml)' });
+    ha.hydration = ha.hydration || [];
+    ha.hydration.push({ id: 'h_' + crypto.randomBytes(4).toString('hex'), amount: Math.round(hAmount), date: hDate, time: new Date().toISOString().slice(11, 16), loggedAt: Date.now() });
+    if (ha.hydration.length > 200) ha.hydration = ha.hydration.slice(-200);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/hydration' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var hg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!hg) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var hDateFilter = searchParams && searchParams.get('date');
+    var hLogs = (hg.hydration || []).filter(function (l) { return !hDateFilter || l.date === hDateFilter; });
+    var hTotal = hLogs.reduce(function (s, l) { return s + (l.amount || 0); }, 0);
+    return sendJson(res, 200, { logs: hLogs, total: hTotal });
+  }
+
+  /* ==================== Weight management (atleta) ==================== */
+  if (pathname === '/api/weight-goal' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var wa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var wb = await bodyJson(req);
+    var target = Number(wb && wb.target);
+    var deadline = String((wb && wb.deadline) || '').trim();
+    if (!Number.isFinite(target) || target < 30 || target > 150) return sendJson(res, 400, { error: 'peso target non valido (30-150 kg)' });
+    wa.weightGoal = { target: target, deadline: deadline, setAt: Date.now() };
+    // Calcola deficit calorico giornaliero per raggiungere il target
+    var currentWeight = wa.weight || target;
+    var diff = currentWeight - target;
+    var weeks = deadline ? Math.max(1, Math.ceil((new Date(deadline) - Date.now()) / (7 * 24 * 3600 * 1000))) : 8;
+    var weeklyRate = diff / weeks;
+    var dailyDeficit = Math.round(weeklyRate * 7700 / 7); // 7700 kcal per kg
+    wa.weightGoal.dailyDeficit = dailyDeficit;
+    wa.weightGoal.weeklyRate = Math.round(weeklyRate * 100) / 100;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, weightGoal: wa.weightGoal });
+  }
+
+  if (pathname === '/api/weight-goal' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var wg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wg) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { weightGoal: wg.weightGoal || null, currentWeight: wg.weight || null });
+  }
+
+  /* ==================== Carb periodization (atleta) ==================== */
+  if (pathname === '/api/carb-periodization' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var cpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var cpb = await bodyJson(req);
+    var enabled = !!(cpb && cpb.enabled);
+    var method = String((cpb && cpb.method) || 'moderate');
+    cpa.carbPeriodization = { enabled: enabled, method: method, updatedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, carbPeriodization: cpa.carbPeriodization });
+  }
+
+  if (pathname === '/api/carb-periodization' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var cpg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpg) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { carbPeriodization: cpg.carbPeriodization || { enabled: false, method: 'moderate' } });
+  }
+
+  /* ==================== More integrations (Garmin, Wahoo, TrainingPeaks) ==================== */
+  if (pathname === '/api/garmin/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var gb = await bodyJson(req);
+    var gToken = String((gb && gb.token) || '').trim();
+    if (!gToken) return sendJson(res, 400, { error: 'token Garmin obbligatorio' });
+    var ga = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ga) return sendJson(res, 404, { error: 'atleta non trovato' });
+    ga.integrations = ga.integrations || {};
+    ga.integrations.garmin = { token: gToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/wahoo/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var wb2 = await bodyJson(req);
+    var wToken = String((wb2 && wb2.token) || '').trim();
+    if (!wToken) return sendJson(res, 400, { error: 'token Wahoo obbligatorio' });
+    var wa2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wa2) return sendJson(res, 404, { error: 'atleta non trovato' });
+    wa2.integrations = wa2.integrations || {};
+    wa2.integrations.wahoo = { token: wToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/trainingpeaks/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var tb = await bodyJson(req);
+    var tToken = String((tb && tb.token) || '').trim();
+    if (!tToken) return sendJson(res, 400, { error: 'token TrainingPeaks obbligatorio' });
+    var ta = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ta) return sendJson(res, 404, { error: 'atleta non trovato' });
+    ta.integrations = ta.integrations || {};
+    ta.integrations.trainingpeaks = { token: tToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/integrations/disconnect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var db = await bodyJson(req);
+    var provider = String((db && db.provider) || '').trim();
+    if (!provider) return sendJson(res, 400, { error: 'provider obbligatorio' });
+    var da = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!da) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (da.integrations) delete da.integrations[provider];
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* ==================== Barcode lookup (coach/atleta) ==================== */
+  if (pathname === '/api/barcode' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    var barcode = searchParams && searchParams.get('code');
+    if (!barcode || barcode.length < 3) return sendJson(res, 400, { error: 'codice a barre non valido' });
+    try {
+      var product = await integrations.searchOpenFoodFactsByBarcode(barcode);
+      if (!product) return sendJson(res, 404, { error: 'prodotto non trovato su Open Food Facts' });
+      return sendJson(res, 200, { product: product });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'ricerca barcode fallita: ' + e.message });
+    }
+  }
+
+  /* ==================== Carb periodization algorithm ==================== */
+  if (pathname === '/api/carb-periodization/calculate' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var cpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var cpBody = await bodyJson(req);
+    var load = String((cpBody && cpBody.load) || 'moderato');
+    var baseKcal = Number(cpa.base) || 2500;
+    var method = (cpa.carbPeriodization && cpa.carbPeriodization.method) || 'moderate';
+
+    // Carboidrati per kg in base al carico
+    var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
+    var weight = cpa.weight || 70;
+
+    // Aggiustamento per metodo
+    if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
+    else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
+
+    var totalCarbs = Math.round(carbPerKg * weight);
+    var carbKcal = totalCarbs * 4;
+    var remainingKcal = baseKcal - carbKcal;
+    var proteinKcal = Math.round(baseKcal * 0.20);
+    var fatKcal = remainingKcal - proteinKcal;
+    var protein = Math.round(proteinKcal / 4);
+    var fat = Math.round(fatKcal / 9);
+
+    // Distribuzione per pasto (percentuali)
+    var mealDist = { colazione: 0.25, spuntino: 0.10, pranzo: 0.30, merenda: 0.10, cena: 0.25 };
+    var meals = Object.keys(mealDist).map(function (meal) {
+      return {
+        meal: meal,
+        carbs: Math.round(totalCarbs * mealDist[meal]),
+        protein: Math.round(protein * mealDist[meal]),
+        fat: Math.round(fat * mealDist[meal]),
+        kcal: Math.round(baseKcal * mealDist[meal])
+      };
+    });
+
+    return sendJson(res, 200, {
+      load: load,
+      method: method,
+      weight: weight,
+      totalCarbs: totalCarbs,
+      totalProtein: protein,
+      totalFat: fat,
+      totalKcal: baseKcal,
+      carbPerKg: carbPerKg,
+      meals: meals
+    });
+  }
+
+  /* ==================== Dynamic nutrition plan ==================== */
+  if (pathname === '/api/dynamic-plan' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var dpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!dpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var todayIdx = (new Date().getDay() + 6) % 7;
+    var dayNames = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+    var schemeId = dpa.week ? dpa.week[todayIdx] : null;
+    var scheme = schemeId ? state.schemes.find(function (s) { return s.id === schemeId; }) : null;
+    var load = scheme ? (scheme.load || 'moderato') : 'riposo';
+    var cpEnabled = dpa.carbPeriodization && dpa.carbPeriodization.enabled;
+    var plan = {
+      date: today(),
+      dayOfWeek: dayNames[todayIdx],
+      scheme: scheme ? scheme.name : 'Giorno libero',
+      load: load,
+      loadLabel: LOADS_LABELS[load] || load,
+      carbPeriodization: cpEnabled
+    };
+    if (cpEnabled) {
+      // Calcola macros dinamici
+      var baseKcal = dpa.base || 2500;
+      var weight = dpa.weight || 70;
+      var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
+      var method = (dpa.carbPeriodization && dpa.carbPeriodization.method) || 'moderate';
+      if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
+      else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
+      plan.dynamicMacros = {
+        carbs: Math.round(carbPerKg * weight),
+        protein: Math.round(baseKcal * 0.20 / 4),
+        fat: Math.round((baseKcal - carbPerKg * weight * 4 - baseKcal * 0.20) / 9),
+        kcal: baseKcal
+      };
+    }
+    return sendJson(res, 200, { plan: plan });
+  }
+
   return sendJson(res, 404, { error: 'non trovato' });
 }
 
@@ -1097,7 +1694,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
-  '/data.js': ['data.js', 'application/javascript; charset=utf-8']
+  '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
+  '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
+  '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
 function serveStatic(req, res, pathname) {
@@ -1141,6 +1740,17 @@ function applySecurityHeaders(res) {
 /* ---------------- avvio ---------------- */
 const server = http.createServer((req, res) => {
   applySecurityHeaders(res);
+  /* rate limiting */
+  if (rateLimited(req)) {
+    res.setHeader('Retry-After', '60');
+    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ error: 'troppe richieste: riprova tra poco' }));
+  }
+  /* CSRF protection */
+  if (!checkCsrf(req)) {
+    res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ error: 'richiesta non autorizzata (CSRF)' }));
+  }
   let parsedUrl;
   try { parsedUrl = new URL(req.url, 'http://localhost'); }
   catch (e) { parsedUrl = new URL('/', 'http://localhost'); }

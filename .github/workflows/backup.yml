@@ -1,0 +1,37 @@
+name: Backup dati
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Ogni giorno alle 2:00 UTC
+  workflow_dispatch:  # Manuale
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Backup stato Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "Supabase non configurato, skip backup"
+            exit 0
+          fi
+          curl -s "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -o backup.json
+          echo "Backup salvato: $(wc -c < backup.json) bytes"
+      - name: Commit backup
+        uses: actions/checkout@v4
+        with:
+          ref: backup/data
+          create-branch: true
+      - name: Save backup
+        run: |
+          mkdir -p backups
+          cp backup.json backups/$(date +%Y-%m-%d).json 2>/dev/null || true
+          git add backups/ || true
+          git commit -m "backup: $(date +%Y-%m-%d)" || true
+          git push origin backup/data || true
