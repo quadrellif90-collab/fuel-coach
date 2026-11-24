@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 3;
+  var SCHEMA_VERSION = 4;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -56,7 +56,8 @@
     spesaScope: '',
     addItem: null,
     addAlt: null,
-    search: ''
+    search: '',
+    recipeIngredients: []
   };
 
   /* ===================== utilità ===================== */
@@ -139,7 +140,7 @@
   function pushState() {
     if (!S || pushing) return;
     pushing = true;
-    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] })
+    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] })
       .then(function (d) {
         if (d && d.auth) {
           var had = Object.keys(S.auth || {}).length;
@@ -183,7 +184,7 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({
         at: Date.now(),
-        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }
+        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }
       }));
     } catch (e) { /* quota piena o navigazione privata */ }
   }
@@ -248,6 +249,8 @@
     if (!Array.isArray(S.savedStudies)) S.savedStudies = [];
     if (!Array.isArray(S.groups)) S.groups = [];
     if (!Array.isArray(S.notifications)) S.notifications = [];
+    if (!Array.isArray(S.recipes)) S.recipes = [];
+    if (!Array.isArray(S.racePlans)) S.racePlans = [];
     var version = Number(S.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
     if (version > SCHEMA_VERSION) {
@@ -266,6 +269,9 @@
       if (!a.overrides || typeof a.overrides !== 'object') a.overrides = {};
       if (!Array.isArray(a.notes)) a.notes = [];
       if (!Array.isArray(a.log)) a.log = [];
+      if (!Array.isArray(a.foodLog)) a.foodLog = [];
+      if (!Array.isArray(a.hydration)) a.hydration = [];
+      if (!a.integrations) a.integrations = {};
       if (!GOALS[a.goal]) a.goal = 'performance';
       if (!a.macroMode) a.macroMode = 'auto';
       if (a.weight === undefined) a.weight = '';
@@ -308,7 +314,9 @@
       athletes: JSON.parse(JSON.stringify(data.athletes)),
       savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : [],
       groups: Array.isArray(data.groups) ? JSON.parse(JSON.stringify(data.groups)) : [],
-      notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : []
+      notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : [],
+      recipes: Array.isArray(data.recipes) ? JSON.parse(JSON.stringify(data.recipes)) : [],
+      racePlans: Array.isArray(data.racePlans) ? JSON.parse(JSON.stringify(data.racePlans)) : []
     });
     try { normalize(); }
     catch (error) { S = previous; throw error; }
@@ -479,8 +487,10 @@
     { id: 'inbox', label: 'Inbox' },
     { id: 'schemi', label: 'Schemi' },
     { id: 'alimenti', label: 'Alimenti' },
+    { id: 'ricette', label: 'Ricette' },
     { id: 'evidenze', label: 'Evidenze' },
-    { id: 'spesa', label: 'Spesa' }
+    { id: 'spesa', label: 'Spesa' },
+    { id: 'analytics', label: 'Analytics' }
   ];
 
   function renderNav() {
@@ -491,6 +501,8 @@
     var counts = {
       atleti: S ? S.athletes.length : 0,
       gruppi: S ? (S.groups || []).length : 0,
+      ricette: S ? (S.recipes || []).length : 0,
+      analytics: '',
       inbox: unread,
       schemi: S ? S.schemes.length : 0,
       alimenti: S ? S.foods.length : 0,
@@ -517,7 +529,7 @@
     if (bn) bn.style.display = (ROLE === 'coach') ? '' : 'none';
     if (shell) shell.style.gridTemplateColumns = (ROLE === 'coach') ? '' : '1fr';
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'mio'].forEach(function (v) {
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'analytics', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -528,10 +540,12 @@
     renderNav();
     if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
     else if (UI.view === 'alimenti') { show('alimenti'); renderAlimenti(); }
+    else if (UI.view === 'ricette') { show('ricette'); renderRicette(); }
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
     else if (UI.view === 'spesa') { show('spesa'); renderSpesa(); }
     else if (UI.view === 'gruppi') { show('gruppi'); renderGruppi(); }
+    else if (UI.view === 'analytics') { show('analytics'); renderAnalytics(); }
     else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
     else { UI.view = 'atleti'; show('atleti'); renderDashboard(); }
   }
@@ -1564,6 +1578,62 @@
   }
 
 
+  /* ===================== vista: ricette ===================== */
+  function renderRicette() {
+    var host = $('#view-ricette');
+    var recipes = S.recipes || [];
+    var cards = recipes.map(function (r) {
+      var ingNames = (r.ingredients || []).map(function (ing) {
+        var f = foodById(ing.foodId);
+        return esc(f ? f.name : ing.foodId) + ' ' + ing.grams + 'g';
+      }).join(', ');
+      var macros = r.macros || { kcal: 0, p: 0, c: 0, fat: 0 };
+      return '<div class="card" data-recipe-id="' + esc(r.id) + '">' +
+        '<div class="card-head"><div><h2>' + esc(r.name) + '</h2>' +
+        '<div class="hint">' + esc(r.description || '') + ' · ' + (r.servings || 1) + ' porzioni</div></div>' +
+        '<div class="row wrap">' +
+        '<button class="btn ghost sm" data-recipe-edit="' + esc(r.id) + '">Modifica</button>' +
+        '<button class="btn ghost sm danger" data-recipe-del="' + esc(r.id) + '">Elimina</button>' +
+        '</div></div>' +
+        '<div class="card-body"><div class="hint" style="margin-bottom:6px"><b>Ingredienti:</b> ' + ingNames + '</div>' +
+        '<div class="food-macros"><b>' + macros.kcal + ' kcal</b> · P ' + macros.p + 'g · C ' + macros.c + 'g · G ' + macros.fat + 'g (totale)</div>' +
+        (r.instructions ? '<div class="hint" style="margin-top:8px">' + esc(r.instructions) + '</div>' : '') +
+        '</div></div>';
+    }).join('') || '<div class="empty-box">Nessuna ricetta creata. Crea la prima ricetta per comporre pasti.</div>';
+
+    host.innerHTML = '<div class="page-head"><div><h1>Ricette</h1><div class="sub">Componi pasti con ingredienti e calcolo automatico dei macros.</div></div>' +
+      '<button class="btn primary" data-act="newRecipe">+ Nuova ricetta</button></div>' +
+      '<div class="card"><div class="card-head"><div><h2>Ricette create</h2><div class="hint">' + recipes.length + ' ricette</div></div></div>' +
+      cards + '</div>';
+  }
+
+  /* ===================== vista: analytics ===================== */
+  function renderAnalytics() {
+    var host = $('#view-analytics');
+    api('GET', '/api/analytics').then(function (data) {
+      var analytics = (data && data.analytics) || [];
+      var rows = analytics.map(function (a) {
+        var adherence = a.adherenceCounts || { low: 0, medium: 0, high: 0 };
+        var total = adherence.low + adherence.medium + adherence.high || 1;
+        var highPct = Math.round(adherence.high / total * 100);
+        return '<div class="list-row">' +
+          '<div class="grow"><b>' + esc(a.name) + '</b>' +
+          '<div class="hint">' + a.checkinCount + ' check-in · energia media ' + (a.avgEnergy || 'n/d') + ' · sonno medio ' + (a.avgSleep || 'n/d') + 'h' +
+          (a.weightTrend != null ? ' · peso ' + (a.weightTrend > 0 ? '+' : '') + a.weightTrend + ' kg' : '') +
+          ' · kcal oggi ' + (a.todayKcal || 0) + '</div>' +
+          '<div class="hint">Aderenza: ' + highPct + '% alta · ' + Math.round(adherence.medium / total * 100) + '% media · ' + Math.round(adherence.low / total * 100) + '% bassa</div></div>' +
+          '<button class="btn ghost sm" data-athlete="' + esc(a.id) + '">Dettagli</button>' +
+          '</div>';
+      }).join('') || '<div class="empty">Nessun atleta.</div>';
+
+      host.innerHTML = '<div class="page-head"><div><h1>Analytics</h1><div class="sub">Panoramica aderenza, energia, sonno e peso degli atleti.</div></div>' +
+        '<button class="btn ghost sm" data-act="refreshAnalytics">Aggiorna</button></div>' +
+        '<div class="card"><div class="card-head"><div><h2>Panoramica atleti</h2><div class="hint">' + analytics.length + ' atleti</div></div></div>' + rows + '</div>';
+    }).catch(function (e) {
+      host.innerHTML = '<div class="empty-box">Errore caricamento analytics: ' + esc(e.message || '') + '</div>';
+    });
+  }
+
   /* ===================== vista: atleta ===================== */
   function renderMio() {
     var host = $('#view-mio');
@@ -1589,9 +1659,49 @@
           '<p class="hint">Il coach non ha assegnato un piano a questo giorno.</p></div>') +
       checkinCard(a) +
       messagesCard(a) +
+      foodLogCard(a) +
+      hydrationCard(a) +
       notificationsCard(a) +
       integrationsCard(a) +
       passwordCard(a);
+  }
+
+  function foodLogCard(a) {
+    var todayLogs = (a.foodLog || []).filter(function (l) { return l.date === today(); });
+    var totalKcal = todayLogs.reduce(function (s, l) { return s + (l.kcal || 0); }, 0);
+    var totalP = todayLogs.reduce(function (s, l) { return s + (l.p || 0); }, 0);
+    var totalC = todayLogs.reduce(function (s, l) { return s + (l.c || 0); }, 0);
+    var totalF = todayLogs.reduce(function (s, l) { return s + (l.fat || 0); }, 0);
+    var rows = todayLogs.slice().reverse().map(function (l) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
+        '<div class="hint">' + l.grams + 'g · ' + l.meal + ' · ' + l.time + ' · ' + l.kcal + ' kcal</div></div>' +
+        '<button class="btn ghost sm danger" data-del-foodlog="' + esc(l.id) + '">×</button></div>';
+    }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
+    return '<div class="card"><div class="card-head"><h2>Diario alimentare oggi</h2><div class="hint">' + totalKcal + ' kcal · P ' + totalP.toFixed(1) + 'g · C ' + totalC.toFixed(1) + 'g · G ' + totalF.toFixed(1) + 'g</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
+      '<input class="input grow" id="foodLogSearch" placeholder="Cerca alimento…" style="max-width:200px">' +
+      '<select class="input" id="foodLogMeal" style="max-width:120px"><option>Colazione</option><option>Spuntino</option><option>Pranzo</option><option>Merenda</option><option>Cena</option><option>Altro</option></select>' +
+      '<input class="input num" id="foodLogGrams" type="number" min="1" value="100" style="max-width:80px" placeholder="g">' +
+      '<button class="btn primary sm" data-act="logFood">Registra</button>' +
+      '</div>' +
+      '<div id="foodLogResults" style="max-height:200px;overflow-y:auto;margin-bottom:10px"></div>' +
+      rows + '</div></div>';
+  }
+
+  function hydrationCard(a) {
+    var todayHyd = (a.hydration || []).filter(function (l) { return l.date === today(); });
+    var totalMl = todayHyd.reduce(function (s, l) { return s + (l.amount || 0); }, 0);
+    var goal = 2000; // 2L default
+    var pct = Math.min(100, Math.round(totalMl / goal * 100));
+    return '<div class="card"><div class="card-head"><h2>Idratazione oggi</h2><div class="hint">' + totalMl + ' / ' + goal + ' ml (' + pct + '%)</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<div style="background:var(--line);border-radius:8px;height:8px;margin-bottom:10px"><div style="background:var(--accent);border-radius:8px;height:8px;width:' + pct + '%;transition:width .3s"></div></div>' +
+      '<div class="row wrap" style="gap:8px">' +
+      '<button class="btn ghost sm" data-act="addHydration" data-amount="250">+250ml</button>' +
+      '<button class="btn ghost sm" data-act="addHydration" data-amount="500">+500ml</button>' +
+      '<button class="btn ghost sm" data-act="addHydration" data-amount="750">+750ml</button>' +
+      '</div></div></div>';
   }
 
   function integrationsCard(a) {
@@ -2033,6 +2143,57 @@
       return;
     }
 
+    var delFoodLog = t.closest('[data-del-foodlog]');
+    if (delFoodLog) {
+      var flid = delFoodLog.getAttribute('data-del-foodlog');
+      api('DELETE', '/api/food-log', { id: flid }).then(function (r) {
+        if (r.ok) {
+          var ath = athlete() || (S.athletes && S.athletes[0]);
+          if (ath) ath.foodLog = (ath.foodLog || []).filter(function (l) { return l.id !== flid; });
+          save(); render(); toast('Pasto eliminato');
+        } else { toast(r.error || 'Errore', true); }
+      });
+      return;
+    }
+
+    var logFoodItem = t.closest('[data-log-food]');
+    if (logFoodItem) {
+      var lfid = logFoodItem.getAttribute('data-log-food');
+      var gramsInput = $('#foodLogGrams');
+      var grams = gramsInput ? +gramsInput.value || 100 : 100;
+      var mealSel = $('#foodLogMeal');
+      var meal = mealSel ? mealSel.value : 'Pasto';
+      api('POST', '/api/food-log', { foodId: lfid, grams: grams, meal: meal, date: today() }).then(function (r) {
+        if (r.ok) {
+          var ath = athlete() || (S.athletes && S.athletes[0]);
+          if (ath) ath.foodLog = ath.foodLog || [];
+          if (ath) ath.foodLog.push(r.entry);
+          save(); render(); toast('Pasto registrato');
+        } else { toast(r.error || 'Errore', true); }
+      });
+      return;
+    }
+
+    var recipeDel = t.closest('[data-recipe-del]');
+    if (recipeDel) {
+      var rid = recipeDel.getAttribute('data-recipe-del');
+      confirmDialog('Eliminare questa ricetta?', 'L\'operazione non è reversibile.', 'Elimina', function () {
+        api('DELETE', '/api/recipes', { id: rid }).then(function (r) {
+          if (r.ok) {
+            S.recipes = (S.recipes || []).filter(function (x) { return x.id !== rid; });
+            save(); render(); toast('Ricetta eliminata');
+          } else { toast(r.error || 'Errore', true); }
+        });
+      });
+      return;
+    }
+
+    var recipeEdit = t.closest('[data-recipe-edit]');
+    if (recipeEdit) {
+      toast('Modifica ricetta: funzionalità in arrivo', true);
+      return;
+    }
+
     var actEl = t.closest('[data-act]');
     if (!actEl) return;
     act(actEl.getAttribute('data-act'), actEl);
@@ -2054,6 +2215,7 @@
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
             '<button class="btn" data-act="changePass">Password del coach</button>' +
+            '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
         );
@@ -2081,6 +2243,174 @@
 
       case 'sendGroupNotif':
         sendGroupNotif(el);
+        break;
+
+      case 'logFood': {
+        var searchInput = $('#foodLogSearch');
+        var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        if (!q) { toast('Cerca prima un alimento', true); return; }
+        var matches = S.foods.filter(function (f) { return f.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 5);
+        var resDiv = $('#foodLogResults');
+        if (!matches.length) { if (resDiv) resDiv.innerHTML = '<div class="empty">Nessun alimento trovato</div>'; return; }
+        if (resDiv) {
+          resDiv.innerHTML = matches.map(function (f) {
+            return '<div class="list-row" style="cursor:pointer" data-log-food="' + esc(f.id) + '">' +
+              '<div class="grow"><b>' + esc(f.name) + '</b><div class="hint">' + f.kcal + ' kcal/100g · P ' + f.p + ' · C ' + f.c + ' · G ' + f.fat + '</div></div>' +
+              '<button class="btn primary sm" data-log-food="' + esc(f.id) + '">Aggiungi</button></div>';
+          }).join('');
+        }
+        break;
+      }
+
+      case 'addHydration': {
+        var amount = +el.getAttribute('data-amount') || 250;
+        api('POST', '/api/hydration', { amount: amount }).then(function (r) {
+          if (r.ok) {
+            var ath = athlete() || (S.athletes && S.athletes[0]);
+            if (ath) {
+              ath.hydration = ath.hydration || [];
+              ath.hydration.push({ id: 'h_' + Date.now(), amount: amount, date: today(), time: new Date().toISOString().slice(11, 16), loggedAt: Date.now() });
+            }
+            save(); render(); toast('+' + amount + 'ml registrati');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'newRecipe': {
+        openModal(
+          '<div class="row between"><div><span class="chip">Ricetta</span><h2 style="margin-top:8px">Nuova ricetta</h2></div>' +
+          '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+          '<div class="grid" style="gap:12px;margin-top:12px">' +
+          '<input class="input" id="recName" placeholder="Nome ricetta (es. Pasta al tonno)…" maxlength="80">' +
+          '<textarea class="input" id="recDesc" rows="2" placeholder="Descrizione…" maxlength="200"></textarea>' +
+          '<textarea class="input" id="recInstr" rows="3" placeholder="Istruzioni di preparazione…"></textarea>' +
+          '<input class="input" id="recServings" type="number" min="1" value="1" placeholder="Porzioni" style="max-width:100px">' +
+          '<div><div class="hint" style="margin-bottom:6px">Ingredienti (cerca e aggiungi)</div>' +
+          '<div class="row wrap" style="gap:8px;margin-bottom:8px">' +
+          '<input class="input grow" id="recFoodSearch" placeholder="Cerca alimento…" style="max-width:200px">' +
+          '<input class="input num" id="recFoodGrams" type="number" min="1" value="100" style="max-width:80px">' +
+          '<button class="btn primary sm" data-act="recAddIng">Aggiungi</button></div>' +
+          '<div id="recIngList" style="max-height:200px;overflow-y:auto"></div>' +
+          '</div></div>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+          '<button class="btn primary" data-act="recSave">Salva ricetta</button></div>');
+        UI.recipeIngredients = [];
+        break;
+      }
+
+      case 'recAddIng': {
+        var rfs = $('#recFoodSearch');
+        var rfg = $('#recFoodGrams');
+        var q2 = rfs ? rfs.value.trim().toLowerCase() : '';
+        var grams2 = rfg ? +rfg.value || 100 : 100;
+        if (!q2) { toast('Cerca un alimento', true); return; }
+        var match = S.foods.filter(function (f) { return f.name.toLowerCase().indexOf(q2) >= 0; })[0];
+        if (!match) { toast('Alimento non trovato', true); return; }
+        UI.recipeIngredients = UI.recipeIngredients || [];
+        UI.recipeIngredients.push({ foodId: match.id, grams: grams2 });
+        var listEl = $('#recIngList');
+        if (listEl) {
+          listEl.innerHTML = UI.recipeIngredients.map(function (ing, idx) {
+            var f = foodById(ing.foodId);
+            return '<div class="list-row"><div class="grow"><b>' + esc(f ? f.name : ing.foodId) + '</b> ' + ing.grams + 'g</div>' +
+              '<button class="btn ghost sm danger" data-act="recRemIng" data-idx="' + idx + '">×</button></div>';
+          }).join('');
+        }
+        if (rfs) rfs.value = '';
+        break;
+      }
+
+      case 'recRemIng': {
+        var idx = +el.getAttribute('data-idx');
+        if (UI.recipeIngredients) UI.recipeIngredients.splice(idx, 1);
+        var listEl2 = $('#recIngList');
+        if (listEl2 && UI.recipeIngredients) {
+          listEl2.innerHTML = UI.recipeIngredients.map(function (ing, i) {
+            var f = foodById(ing.foodId);
+            return '<div class="list-row"><div class="grow"><b>' + esc(f ? f.name : ing.foodId) + '</b> ' + ing.grams + 'g</div>' +
+              '<button class="btn ghost sm danger" data-act="recRemIng" data-idx="' + i + '">×</button></div>';
+          }).join('');
+        }
+        break;
+      }
+
+      case 'recSave': {
+        var recName = $('#recName') ? $('#recName').value.trim() : '';
+        if (!recName || recName.length < 2) { toast('Nome ricetta non valido', true); return; }
+        var recDesc = $('#recDesc') ? $('#recDesc').value.trim() : '';
+        var recInstr = $('#recInstr') ? $('#recInstr').value.trim() : '';
+        var recServ = $('#recServings') ? +$('#recServings').value || 1 : 1;
+        var ings = UI.recipeIngredients || [];
+        if (!ings.length) { toast('Aggiungi almeno un ingrediente', true); return; }
+        api('POST', '/api/recipes', {
+          name: recName, description: recDesc, instructions: recInstr,
+          servings: recServ, ingredients: ings, tags: []
+        }).then(function (r) {
+          if (r.ok) {
+            S.recipes = r.recipes || S.recipes;
+            S.recipes.push(r.recipe);
+            // dedup
+            var seen = {};
+            S.recipes = S.recipes.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = true; return true; });
+            closeModal(); save(); render(); toast('Ricetta "' + recName + '" creata');
+            UI.recipeIngredients = [];
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'raceFuel': {
+        openModal(
+          '<div class="row between"><div><span class="chip">Race Fueling</span><h2 style="margin-top:8px">Calcolatore fueling gara</h2></div>' +
+          '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+          '<div class="grid" style="gap:12px;margin-top:12px">' +
+          '<input class="input" id="rfDuration" type="number" min="30" value="240" placeholder="Durata (minuti)">' +
+          '<select class="input" id="rfIntensity"><option value="leggero">Leggero</option><option value="moderato" selected>Moderato</option><option value="intenso">Intenso</option><option value="gara">Gara</option></select>' +
+          '<input class="input" id="rfWeight" type="number" min="40" max="120" value="70" placeholder="Peso (kg)">' +
+          '<input class="input" id="rfTemp" type="number" min="0" max="45" value="20" placeholder="Temperatura (°C)">' +
+          '<select class="input" id="rfGut"><option value="low">Tolleranza bassa</option><option value="medium" selected>Media</option><option value="high">Alta</option></select>' +
+          '</div>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+          '<button class="btn primary" data-act="rfCalc">Calcola</button></div>' +
+          '<div id="rfResult" style="margin-top:14px"></div>');
+        break;
+      }
+
+      case 'rfCalc': {
+        var rfDur = +$('#rfDuration').value || 240;
+        var rfInt = $('#rfIntensity').value;
+        var rfW = +$('#rfWeight').value || 70;
+        var rfT = +$('#rfTemp').value || 20;
+        var rfG = $('#rfGut').value;
+        api('POST', '/api/race-fuel', { duration: rfDur, intensity: rfInt, weight: rfW, temp: rfT, gutTolerance: rfG }).then(function (r) {
+          if (r.ok) {
+            var resEl = $('#rfResult');
+            if (resEl) {
+              var hourlyHtml = r.hourlyPlan.map(function (h) {
+                return '<div class="list-row"><div class="grow"><b>Ora ' + h.hour + '</b> (' + h.duration + ' min)</div>' +
+                  '<div class="hint">Carb ' + h.carbs + 'g · Fluidi ' + h.fluid + 'ml · Sodio ' + h.sodium + 'mg</div></div>';
+              }).join('');
+              resEl.innerHTML = '<div class="card" style="margin-top:10px"><div class="card-head"><h3>Piano fueling</h3></div>' +
+                '<div class="card-body" style="padding:14px">' +
+                '<div class="grid g3" style="gap:8px;margin-bottom:10px">' +
+                '<div><b>Carb totali</b><br>' + r.totalCarbs + 'g (' + r.totalKcal + ' kcal)</div>' +
+                '<div><b>Fluidi totali</b><br>' + r.totalFluid + 'ml</div>' +
+                '<div><b>Sodio totale</b><br>' + r.totalSodium + 'mg</div>' +
+                '</div>' +
+                '<div class="hint" style="margin-bottom:6px"><b>Carb/h:</b> ' + r.carbPerHour + 'g · <b>Fluidi/h:</b> ' + r.fluidPerHour + 'ml · <b>Sodio/h:</b> ' + r.sodiumPerHour + 'mg</div>' +
+                '<div class="hint" style="margin-bottom:8px"><b>Carb-load (3gg prima):</b> ' + r.carbLoadPerDay + 'g/giorno</div>' +
+                hourlyHtml +
+                '<div class="hint" style="margin-top:8px">' + r.tips.map(function (t) { return '• ' + t; }).join('<br>') + '</div>' +
+                '</div></div>';
+            }
+          } else { toast(r.error || 'Errore calcolo', true); }
+        });
+        break;
+      }
+
+      case 'refreshAnalytics':
+        renderAnalytics();
         break;
 
       case 'newAthlete': {
@@ -2539,6 +2869,19 @@
       render();
       var el = $('#athSearch');
       if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {} }
+    } else if (t.id === 'foodLogSearch') {
+      var pos3 = t.selectionStart;
+      var q3 = t.value.trim().toLowerCase();
+      var resDiv2 = $('#foodLogResults');
+      if (resDiv2) {
+        if (q3.length < 2) { resDiv2.innerHTML = ''; return; }
+        var matches2 = S.foods.filter(function (f) { return f.name.toLowerCase().indexOf(q3) >= 0; }).slice(0, 8);
+        resDiv2.innerHTML = matches2.map(function (f) {
+          return '<div class="list-row" style="cursor:pointer" data-log-food="' + esc(f.id) + '">' +
+            '<div class="grow"><b>' + esc(f.name) + '</b><div class="hint">' + f.kcal + ' kcal/100g</div></div>' +
+            '<button class="btn primary sm" data-log-food="' + esc(f.id) + '">+</button></div>';
+        }).join('') || '<div class="empty">Nessun risultato</div>';
+      }
     } else if (t.id === 'foodSearch') {
       UI.foodQ = t.value;
       var pos2 = t.selectionStart;
@@ -2580,7 +2923,7 @@
         '</div>' +
       '</div>'
     );
-    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }, null, 1);
+    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
     $('#bkCopy').addEventListener('click', function () {
       $('#bkText').select();
       try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
@@ -2690,16 +3033,20 @@
         if (st.auth) S.auth = st.auth;
         if (Array.isArray(st.groups)) S.groups = st.groups;
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
+        if (Array.isArray(st.recipes)) S.recipes = st.recipes;
       } else {
         if (Array.isArray(st.foods)) S.foods = st.foods;
         if (Array.isArray(st.schemes)) S.schemes = st.schemes;
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
+        if (Array.isArray(st.recipes)) S.recipes = st.recipes;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);
           if (cur) {
             cur.notes = mine.notes || [];
             cur.log = mine.log || [];
+            cur.foodLog = mine.foodLog || cur.foodLog || [];
+            cur.hydration = mine.hydration || cur.hydration || [];
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

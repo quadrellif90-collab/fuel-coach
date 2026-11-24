@@ -25,7 +25,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
-| `COACH_PASSWORD` | password accettata finché non ne scegli una tua | `cosch2026` |
+| `COACH_PASSWORD` | password accettata finché non ne scegli una tua | (vuoto: usa la password iniziale generata) |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
 | `SUPABASE_SERVICE_KEY` | chiave segreta Supabase, solo server | vuoto |
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
@@ -35,7 +35,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 
 Le chiavi vanno registrate nelle impostazioni del servizio (FreeMilk o Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca PubMed e Open Food Facts non richiedono chiavi.
 
-La prima volta si entra come utente `coach` con la password iniziale indicata qui sopra (è accettato anche `coach2026`; se è impostata `COACH_PASSWORD` vale anche quella). La password salvata nell'archivio è quella che conta: si cambia dal pulsante **Password**, e da quel momento vale solo quella scelta. La pagina di accesso non mostra più la password iniziale: la conosce solo chi legge questa documentazione.
+La prima volta si entra come utente `coach` con la password iniziale (vedi `COACH_PASSWORD` o la password generata al primo avvio). La password salvata nell'archivio è quella che conta: si cambia dal pulsante **Password**, e da quel momento vale solo quella scelta. La pagina di accesso non mostra la password iniziale. Cambiala immediatamente dopo il primo accesso.
 
 Se la password viene dimenticata: esporta un **Backup**, elimina lo stato dell'archivio (la riga `fuel_state` su Supabase, oppure `DATA_DIR/state.json`), ricarica la pagina per ricreare i dati di esempio e riapplica il backup dal pulsante **Backup**. I dati tornano e la password ridiventa quella iniziale, perché le copie di sicurezza non contengono le credenziali.
 

@@ -27,33 +27,56 @@ function makeState_v2() {
   return s;
 }
 
-test('migrateState: v1 → v3 aggiunge groups e notifications', function () {
+test('migrateState: v1 → v4 aggiunge groups, notifications, recipes, racePlans', function () {
   var state = makeState_v1();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 3);
+  assert.strictEqual(result.schemaVersion, 4);
   assert.ok(Array.isArray(result.groups), 'groups should be array');
   assert.ok(Array.isArray(result.notifications), 'notifications should be array');
+  assert.ok(Array.isArray(result.recipes), 'recipes should be array');
+  assert.ok(Array.isArray(result.racePlans), 'racePlans should be array');
   assert.strictEqual(result.groups.length, 0);
   assert.strictEqual(result.notifications.length, 0);
+  assert.strictEqual(result.recipes.length, 0);
+  assert.strictEqual(result.racePlans.length, 0);
 });
 
-test('migrateState: v2 → v3 aggiunge groups e notifications', function () {
+test('migrateState: v2 → v4 aggiunge groups, notifications, recipes, racePlans', function () {
   var state = makeState_v2();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 3);
+  assert.strictEqual(result.schemaVersion, 4);
   assert.ok(Array.isArray(result.groups));
   assert.ok(Array.isArray(result.notifications));
+  assert.ok(Array.isArray(result.recipes));
+  assert.ok(Array.isArray(result.racePlans));
 });
 
-test('migrateState: v3 resta v3', function () {
+test('migrateState: v3 → v4 aggiunge recipes e racePlans', function () {
   var state = makeState_v2();
   state.schemaVersion = 3;
   state.groups = [{ id: 'g1', name: 'Test', ids: [] }];
   state.notifications = [{ id: 'n1', text: 'ciao' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 3);
+  assert.strictEqual(result.schemaVersion, 4);
   assert.strictEqual(result.groups.length, 1);
   assert.strictEqual(result.notifications.length, 1);
+  assert.ok(Array.isArray(result.recipes));
+  assert.ok(Array.isArray(result.racePlans));
+});
+
+test('migrateState: v4 resta v4', function () {
+  var state = makeState_v2();
+  state.schemaVersion = 4;
+  state.groups = [{ id: 'g1', name: 'Test', ids: [] }];
+  state.notifications = [{ id: 'n1', text: 'ciao' }];
+  state.recipes = [{ id: 'r1', name: 'Pasta' }];
+  state.racePlans = [{ id: 'rp1', name: 'Gara' }];
+  var result = migrations.migrateState(state);
+  assert.strictEqual(result.schemaVersion, 4);
+  assert.strictEqual(result.groups.length, 1);
+  assert.strictEqual(result.notifications.length, 1);
+  assert.strictEqual(result.recipes.length, 1);
+  assert.strictEqual(result.racePlans.length, 1);
 });
 
 test('migrateState: rifiuta versione futura', function () {
@@ -76,6 +99,6 @@ test('migrateState: aggiunge source ai cibi legacy', function () {
   });
 });
 
-test('CURRENT_SCHEMA_VERSION è 3', function () {
-  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 3);
+test('CURRENT_SCHEMA_VERSION è 4', function () {
+  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 4);
 });
