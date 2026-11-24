@@ -64,12 +64,14 @@ test('la cache del service worker è versionata come package.json', function () 
   assert.ok(server.indexOf("'" + version + "'") >= 0, 'server.js deve dichiarare la versione ' + version + ' come ripiego');
 });
 
-test('il workflow di backup non scrive dati degli atleti nel repository', function () {
+test('il backup GitHub cifra lo stato prima di caricarlo come artefatto', function () {
   const workflow = read('.github/workflows/backup.yml');
   assert.doesNotMatch(workflow, /git push/, 'il backup non deve committare lo stato su un branch');
   assert.doesNotMatch(workflow, /git commit/, 'il backup non deve committare lo stato');
-  assert.match(workflow, /upload-artifact/, 'il backup deve conservare un artefatto');
-  assert.match(workflow, /retention-days:/, 'l\'artefatto deve avere una conservazione definita');
+  assert.match(workflow, /--cipher-algo AES256/, 'lo stato deve essere cifrato con AES-256');
+  assert.match(workflow, /SUPABASE_BACKUP_PASSPHRASE/, 'serve una chiave di cifratura dedicata');
+  assert.match(workflow, /backup\.json\.gpg/, 'solo il file cifrato può essere conservato');
+  assert.match(workflow, /retention-days: 7/, 'la conservazione deve essere breve');
 });
 
 test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {
@@ -89,6 +91,36 @@ test('ogni rotta /api/admin/ richiede il ruolo admin', function () {
   const guardIndex = server.indexOf("pathname.indexOf('/api/admin/') === 0 && !access.isAdmin(sess.role)");
   const firstAdminEndpoint = server.indexOf("pathname === '/api/admin/overview'");
   assert.ok(guardIndex >= 0 && guardIndex < firstAdminEndpoint, 'il controllo deve precedere il primo endpoint');
+});
+
+test('le credenziali coach statiche non sono più presenti in codice o documentazione', function () {
+  const source = read('server.js') + read('app.js') + read('README.md');
+  assert.doesNotMatch(source, /cosch2026|coach2026/, 'non deve restare una password coach pubblica');
+  assert.doesNotMatch(read('server.js'), /STARTER_PASSWORDS|DEFAULT_COACH_PASSWORD/,
+    'il server non deve accettare password iniziali incorporate');
+});
+
+test('admin-claim applica il blocco per tentativi di password falliti', function () {
+  const server = read('server.js');
+  const route = server.slice(server.indexOf("if (pathname === '/api/admin-claim'"), server.indexOf("if (pathname === '/api/logout'"));
+  assert.match(route, /loginBlockedFor\(req\)/, 'la rotta admin-claim deve verificare il rate limit login');
+  assert.match(route, /noteLoginFailure\(req\)/, 'la password coach errata deve incrementare il contatore');
+});
+
+test('il rate limiting non si fida di X-Forwarded-For controllabile dal client', function () {
+  const server = read('server.js');
+  const ipHelper = server.slice(server.indexOf('function clientIp(req)'), server.indexOf('function loginBlockedFor(req)'));
+  assert.match(ipHelper, /process\.env\.RENDER === 'true'/, 'il proxy header va usato solo su Render');
+  assert.match(ipHelper, /cf-connecting-ip/, 'su Render va letto l\'IP inserito dal proxy');
+  assert.doesNotMatch(ipHelper, /x-forwarded-for/i, 'X-Forwarded-For non deve influenzare i limiti');
+});
+
+test('Strava OAuth lega lo state monouso alla stessa sessione atleta', function () {
+  const server = read('server.js');
+  assert.match(server, /stravaOAuthStates\.set\(oauthState/, 'il nonce deve essere conservato lato server');
+  assert.match(server, /stravaOAuthStates\.delete\(oauthStateValue\)/, 'il nonce deve essere monouso');
+  assert.match(server, /callbackSessionId !== pendingOAuth\.sessionId/, 'il callback deve tornare alla stessa sessione');
+  assert.match(server, /refreshToken = refreshed\.refreshToken/, 'il refresh token ruotato deve essere conservato');
 });
 
 test('il ripristino dei dati dimostrativi richiede la conferma RESET', function () {

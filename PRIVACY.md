@@ -11,7 +11,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Dati fisici | peso, altezza, anno di nascita, massa grassa | stesso archivio |
 | Dati di benessere | ore di sonno, energia percepita, aderenza al piano | stesso archivio |
 | Note e messaggi | testo libero scritto da atleta o coach | stesso archivio |
-| Attività sportive | dati importati da Strava, Intervals.icu, Garmin Connect, Wahoo, TrainingPeaks o file FIT/TCX/CSV | stesso archivio |
+| Attività sportive | dati importati da Strava, Intervals.icu o file FIT/TCX/CSV; decisione del coach sul piano (mantieni/adatta) | stesso archivio |
 | Diario alimentare | pasti registrati, kcal/macros, confronto piano vs consumato | stesso archivio |
 | Idratazione | ml assunti al giorno con barra progresso | stesso archivio |
 | Obiettivo peso | target, deficit calorico, ritmo settimanale, progress bar | stesso archivio |
@@ -26,11 +26,14 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 ## Dove non finiscono i dati
 
 - I dati degli atleti non vengono inviati a servizi terzi dall'app, salvo:
-  Strava, Intervals.icu, Garmin Connect, Wahoo e TrainingPeaks (solo se l'atleta
-  collega l'account), PubMed e Open Food Facts (solo testo della ricerca, nessun
-  dato personale), Resend (solo se il coach invia una email).
+  Strava e Intervals.icu (solo se l'atleta collega l'account), PubMed e Open
+  Food Facts (solo testo della ricerca, nessun dato personale), Resend (solo
+  se il coach invia una email). Garmin Connect, Wahoo e TrainingPeaks non hanno
+  connettore diretto: le attività si importano come file FIT/TCX/CSV.
 - Il token di ogni integrazione è conservato nello stato dell'atleta ma **non
   viene mai inviato al client**: viene filtrato da tutte le risposte del server.
+  I token dei provider senza connettore (Garmin, Wahoo, TrainingPeaks) vengono
+  rimossi dall'archivio dalla migrazione allo schema v7.
 - Il dataset dimostrativo in `data.js` è fittizio e non contiene persone reali.
 - Le copie di sicurezza esportate dal pulsante Backup **non** contengono credenziali.
 - Il service worker PWA non cache dati sensibili: le richieste API passano sempre
@@ -44,8 +47,9 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per il
   periodo configurato (14 giorni in partenza), poi vengono rimossi
   automaticamente dal server.
-- I backup automatici GitHub Actions sono salvati come artefatto del workflow e
-  vengono eliminati dopo 30 giorni; non vengono mai scritti nel repository.
+- I backup automatici GitHub Actions sono cifrati con AES-256 prima del
+  caricamento come artefatto del workflow, vengono eliminati dopo 7 giorni e
+  non vengono mai scritti nel repository.
 - Il registro delle operazioni conserva le ultime 500 azioni: ruolo, azione,
   bersaglio, indirizzo IP e ora. Non contiene password, token né il contenuto di
   messaggi o note.

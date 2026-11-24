@@ -20,6 +20,7 @@ test('il coach gestisce piani e atleti ma non l\'amministrazione', function () {
   assert.strictEqual(access.can('coach', 'state:write'), true);
   assert.strictEqual(access.can('coach', 'athletes:write'), true);
   assert.strictEqual(access.can('coach', 'groups:write'), true);
+  assert.strictEqual(access.can('coach', 'activities:review'), true);
   assert.strictEqual(access.can('coach', 'admin:settings'), false);
   assert.strictEqual(access.can('coach', 'admin:restore'), false);
   assert.strictEqual(access.can('coach', 'admin:sessions'), false);
@@ -34,6 +35,8 @@ test('l\'atleta non può toccare piani, atleti o amministrazione', function () {
   assert.strictEqual(access.can('atleta', 'plans:write'), false);
   assert.strictEqual(access.can('atleta', 'athletes:write'), false);
   assert.strictEqual(access.can('atleta', 'groups:write'), false);
+  assert.strictEqual(access.can('atleta', 'activities:review'), false);
+  assert.strictEqual(access.can('atleta', 'activities:upload'), true);
   assert.strictEqual(access.can('atleta', 'admin:read'), false);
   assert.strictEqual(access.can('atleta', 'data:reset'), false);
 });

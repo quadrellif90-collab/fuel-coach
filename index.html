@@ -274,6 +274,19 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .log-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .log-row:first-of-type{border-top:0}
 
+/* ---------- attività sincronizzate e integrazioni ---------- */
+.integration-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.integration-row:first-of-type{border-top:0}
+.integration-row .hint{margin-top:2px}
+.integration-row .btn.sm,.activity-entry .btn.sm{min-height:44px}
+.activity-entry{padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.activity-entry:first-of-type{border-top:0}
+.activity-entry b{word-break:break-word}
+.activity-review{align-items:center}
+@media (max-width:760px){
+  .integration-row .row.wrap{width:100%}
+}
+
 /* ---------- tabelle ---------- */
 .food-head,.food-row{display:grid;grid-template-columns:minmax(190px,1fr) 112px 62px 54px 54px 54px 62px 30px;gap:6px;align-items:center}
 .food-head{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:750;padding:0 2px 7px}

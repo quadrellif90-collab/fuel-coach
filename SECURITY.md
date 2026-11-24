@@ -10,14 +10,27 @@ Tre ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
 - `admin` — titolare dell'installazione: utenti, sessioni, backup, ripristino,
   impostazioni, manutenzione, registro. Unico ruolo che può ripristinare i dati
   dimostrativi e leggere il registro delle operazioni.
-- `coach` — gestisce piani, atleti, gruppi, messaggi, alimenti, ricerche e
-  l'esportazione manuale. Non può accedere a `/api/admin/*` né cambiare la
-  password dell'amministratore.
+- `coach` — gestisce piani, atleti, gruppi, messaggi, alimenti, ricerche,
+  l'esportazione manuale e registra la decisione sul piano per le attività
+  sincronizzate (`activities:review`). Non può accedere a `/api/admin/*` né
+  cambiare la password dell'amministratore.
 - `atleta` — solo i propri dati: settimana, check-in, diario, idratazione,
   messaggi e integrazioni personali.
 
 La verifica avviene sempre lato server. Il client riceve i permessi solo per
 nascondere ciò che non compete: non è una difesa.
+
+## Password del coach
+
+- Non esiste una password predefinita nel codice. Se `COACH_PASSWORD` è vuota,
+  il server ne genera una casuale al primo avvio e la scrive **una sola volta**
+  nei log privati del servizio; va letta e cambiata subito.
+- `COACH_PASSWORD` inizializza solo un archivio nuovo o una vecchia credenziale
+  demo. Non sovrascrive password già cambiate dall’utente.
+- Al primo avvio con questa versione, gli archivi che contengono ancora il vecchio
+  hash demo vengono migrati e la password viene ruotata. Recuperare la nuova
+  credenziale dai log; se non è possibile, configurare `COACH_PASSWORD` e riavviare.
+- Le password sono conservate come hash scrypt con salt casuale.
 
 ## Password dell'amministratore
 
@@ -44,8 +57,10 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 - `SUPABASE_SERVICE_KEY` esiste solo come variabile d'ambiente del server.
 - `RESEND_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
   `STRAVA_REDIRECT_URI` e le altre chiavi seguono la stessa regola.
-- I token delle integrazioni (Garmin Connect, Wahoo, TrainingPeaks) sono
-  conservati nello stato dell'atleta e filtrati da ogni risposta al client.
+- I token delle integrazioni (Strava, Intervals.icu) sono conservati nello stato
+  dell'atleta e filtrati da ogni risposta al client; i token dei provider senza
+  connettore (Garmin Connect, Wahoo, TrainingPeaks) non vengono più accettati
+  né conservati.
 - `.env` è escluso da `.gitignore`; `.env.example` contiene solo nomi di variabili.
 - Se una chiave viene esposta, va ruotata subito dal provider: rimuoverla dal
   commit non basta, resta nella storia di git.
@@ -61,6 +76,11 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 7. Nessuna rotta `/api/admin/*` raggiungibile senza ruolo `admin`: il controllo è
    in testa al blocco, prima di ogni singolo endpoint.
 8. Il registro delle operazioni non contiene password, token o dati sanitari.
+9. I backup destinati agli artefatti GitHub sono cifrati prima dell'upload; la
+   passphrase è un secret separato e non viene registrata nel repository.
+10. Il rate limiting protegge sia il login sia la configurazione iniziale admin;
+    su Render l'indirizzo si ricava da `CF-Connecting-IP`, non da X-Forwarded-For.
+11. Il service worker non conserva risposte API o dati sensibili in cache.
 
 ## Registro delle operazioni
 
@@ -68,9 +88,6 @@ Le ultime 500 azioni (accessi, password, ripristini, impostazioni, pulizie) sono
 conservate nell'archivio con esito, ruolo, indirizzo IP e bersaglio. Le voci sono
 visibili solo all'amministratore. Il registro non contiene password né contenuti
 di messaggi: solo l'azione e il suo oggetto.
-7. Sanitizzazione token attiva: nessuna credenziale integra le risposte JSON al client.
-8. Rate limiting login attivo (max 8 tentativi per 10 minuti per indirizzo IP).
-9. PWA: service worker non cache dati sensibili (network-first per le API).
 
 ## Punto di ritorno
 

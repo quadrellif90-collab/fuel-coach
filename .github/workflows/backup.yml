@@ -1,8 +1,7 @@
 name: Backup dati
 
-# Copia giornaliera dello stato Supabase conservata come artefatto del workflow.
-# Non scrive nulla nel repository: lo stato contiene dati sanitari degli atleti
-# e non deve mai finire in un commit, nemmeno su un branch separato.
+# Lo snapshot contiene dati sanitari e token: viene cifrato prima di lasciare
+# il runner. Configurare SUPABASE_BACKUP_PASSPHRASE come secret GitHub.
 
 on:
   schedule:
@@ -11,32 +10,44 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Scarica lo stato da Supabase
+      - name: Scarica e cifra lo stato da Supabase
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
         run: |
-          set -e
+          set -euo pipefail
+          umask 077
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
             echo "Supabase non configurato: backup saltato."
             exit 0
           fi
-          code=$(curl -sS -o backup.json -w '%{http_code}' \
+          if [ -z "$SUPABASE_BACKUP_PASSPHRASE" ]; then
+            echo "Secret SUPABASE_BACKUP_PASSPHRASE mancante: rifiuto di scaricare dati non cifrati." >&2
+            exit 1
+          fi
+          trap 'rm -f backup.json' EXIT
+          code=$(curl --silent --show-error --output backup.json --write-out '%{http_code}' \
             "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
-          echo "HTTP $code — $(wc -c < backup.json) bytes"
           test "$code" = "200"
-      - name: Conserva la copia
-        if: hashFiles('backup.json') != ''
+          gpg --quiet --batch --yes --pinentry-mode loopback --symmetric \
+            --cipher-algo AES256 --passphrase-fd 3 \
+            --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
+          rm -f backup.json
+          echo "Backup cifrato — $(wc -c < backup.json.gpg) bytes"
+      - name: Conserva la copia cifrata
+        if: hashFiles('backup.json.gpg') != ''
         uses: actions/upload-artifact@v4
         with:
           name: fuel-state-${{ github.run_id }}
-          path: backup.json
-          retention-days: 30
+          path: backup.json.gpg
+          retention-days: 7
           if-no-files-found: error

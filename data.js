@@ -270,7 +270,7 @@ function buildDefaultSchemes() {
   return [
     {
       id: 's_riposo',
-      name: 'Riposo — 1h rulli Z2',
+      name: 'Riposo / recupero',
       load: 'riposo',
       adj: 0,
       rule: 'Giorno di riposo: niente pasta a cena, il pranzo resta il pasto con più carboidrati.',
@@ -310,7 +310,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_lavori',
-      name: '1h rulli lavori',
+      name: 'Allenamento breve',
       load: 'leggero',
       adj: 0,
       rule: 'Giornata corta ma intensa: carboidrati distribuiti prima e dopo la seduta.',
@@ -354,7 +354,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_palestra',
-      name: 'Palestra',
+      name: 'Allenamento di forza',
       load: 'moderato',
       adj: 0,
       rule: 'Doppia seduta bici + palestra: proteine a ogni pasto e carbo concentrati intorno alla palestra.',
@@ -395,7 +395,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_medio',
-      name: 'Medio — 3h / 2.30h lavori',
+      name: 'Allenamento medio',
       load: 'intenso',
       adj: 0,
       rule: 'Tre ore con lavori: rifornimento in bici obbligatorio, cena con carboidrati abbondanti per il recupero.',
@@ -441,7 +441,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_lungo',
-      name: 'Lungo — 4h / 3.30h lavori',
+      name: 'Allenamento lungo',
       load: 'molto',
       adj: 0,
       rule: 'Quattro ore: colazione ricca, 60-70 g di carboidrati l’ora in bici, recupero entro 30 minuti.',
@@ -492,7 +492,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_moltolungo',
-      name: 'Molto lungo — 5h',
+      name: 'Allenamento molto lungo',
       load: 'molto',
       adj: 6,
       rule: 'Cinque ore: due colazioni, borraccia e gel ogni ora, cena con carboidrati alti ma proteine adeguate.',
@@ -543,7 +543,7 @@ function buildDefaultSchemes() {
 
     {
       id: 's_gara',
-      name: 'Gara',
+      name: 'Gara / evento' ,
       load: 'gara',
       adj: 0,
       rule: 'Colazione 3 ore prima senza fibre, ultimo solido a 3 ore, gel fino a 30 minuti dal via.',
@@ -590,7 +590,7 @@ function buildDefaultSchemes() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Atleti demo: 20 profili con fabbisogno diverso.                     */
+/* Atleti demo anonimi: i dati sono sintetici e non identificano persone. */
 /* week[i] = id dello schema assegnato a quel giorno (Lun..Dom).       */
 /* overrides = personalizzazioni per atleta: chiave "schema|pasto|voce"*/
 /* ------------------------------------------------------------------ */
@@ -598,38 +598,37 @@ function buildDefaultAthletes() {
   var full = ['s_riposo', 's_lavori', 's_palestra', 's_medio', 's_lungo', 's_moltolungo', 's_gara'];
   var partial = ['s_riposo', 's_lavori', 's_palestra', 's_medio', 's_lungo', 's_moltolungo', null];
 
-  function ath(id, name, base, weight, week, notes) {
+  function ath(id, base, weight, week) {
+    var number = String(parseInt(id.slice(2), 10)).padStart(2, '0');
     return {
-      id: id, name: name, base: base, weight: weight,
+      id: id, name: 'Atleta demo ' + number, primarySport: 'ciclismo', base: base, weight: weight,
       week: week.slice(),
       overrides: {},
-      notes: notes || []
+      notes: []
     };
   }
 
   return [
-    ath('a_01', 'Mattia Collinucci', 3900, 69, full, [
-      { id: 'n1', date: '2026-01-12', text: 'Atleta di riferimento: gli schemi caricati sono calibrati su di lui.' }
-    ]),
-    ath('a_02', 'Marco Villa', 3400, 72, partial, []),
-    ath('a_03', 'Luca Ferretti', 3550, 70, [], []),
-    ath('a_04', 'Andrea Bianchi', 3700, 74, full, []),
-    ath('a_05', 'Davide Rinaldi', 3200, 66, [], []),
-    ath('a_06', 'Simone Greco', 3450, 71, [], []),
-    ath('a_07', 'Federico Marchetti', 3800, 76, [], []),
-    ath('a_08', 'Alessio Conti', 3350, 69, [], []),
-    ath('a_09', 'Riccardo Fontana', 3650, 73, [], []),
-    ath('a_10', 'Matteo Serra', 3300, 67, [], []),
-    ath('a_11', 'Tommaso Bruni', 3950, 78, [], []),
-    ath('a_12', 'Lorenzo De Santis', 3150, 65, [], []),
-    ath('a_13', 'Gabriele Moretti', 3500, 72, [], []),
-    ath('a_14', 'Nicolò Barone', 3420, 70, [], []),
-    ath('a_15', 'Stefano Ricci', 3750, 75, [], []),
-    ath('a_16', 'Pietro Gallo', 3280, 68, [], []),
-    ath('a_17', 'Emanuele Costa', 3480, 71, [], []),
-    ath('a_18', 'Francesco Vitale', 3380, 69, [], []),
-    ath('a_19', 'Samuele Lombardi', 3600, 74, [], []),
-    ath('a_20', 'Filippo Caruso', 3250, 66, [], [])
+    ath('a_01', 3900, 69, full),
+    ath('a_02', 3400, 72, partial),
+    ath('a_03', 3550, 70, []),
+    ath('a_04', 3700, 74, full),
+    ath('a_05', 3200, 66, []),
+    ath('a_06', 3450, 71, []),
+    ath('a_07', 3800, 76, []),
+    ath('a_08', 3350, 69, []),
+    ath('a_09', 3650, 73, []),
+    ath('a_10', 3300, 67, []),
+    ath('a_11', 3950, 78, []),
+    ath('a_12', 3150, 65, []),
+    ath('a_13', 3500, 72, []),
+    ath('a_14', 3420, 70, []),
+    ath('a_15', 3750, 75, []),
+    ath('a_16', 3280, 68, []),
+    ath('a_17', 3480, 71, []),
+    ath('a_18', 3380, 69, []),
+    ath('a_19', 3600, 74, []),
+    ath('a_20', 3250, 66, [])
   ];
 }
 

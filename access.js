@@ -32,6 +32,7 @@ const PERMISSIONS = {
     'email:send',
     'backup:export',
     'activities:read',
+    'activities:review',
     'password:coach'
   ],
   atleta: [

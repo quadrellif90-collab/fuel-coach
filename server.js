@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
 const seed = require('./data.js');
 const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
@@ -14,7 +15,7 @@ const integrations = require('./integrations.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.1.0';
+let APP_VERSION = '3.3.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -23,11 +24,8 @@ const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const COACH_USER = (process.env.COACH_USER || 'coach').trim();
-const PASSWORD_FROM_ENV = !!(process.env.COACH_PASSWORD || '').trim();
-const COACH_PASSWORD = PASSWORD_FROM_ENV ? process.env.COACH_PASSWORD : 'coach2026';
-/* Password con cui si entra la prima volta, prima di sceglierne una propria. */
-const DEFAULT_COACH_PASSWORD = 'cosch2026';
-const STARTER_PASSWORDS = ['cosch2026', 'coach2026'];
+const COACH_PASSWORD = (process.env.COACH_PASSWORD || '').trim();
+const PASSWORD_FROM_ENV = !!COACH_PASSWORD;
 /* Amministratore del sito: utente fisso, password da variabile d'ambiente o
    generata al primo avvio e scritta una sola volta nel log del server. */
 const ADMIN_USER = (process.env.ADMIN_USER || 'admin').trim();
@@ -36,6 +34,7 @@ const STARTED_AT = Date.now();
 /* USDA rimosso: la ricerca alimentare usa Open Food Facts (Italia). */
 
 const sessions = new Map(); /* sid -> { role, athleteId, created, seen, ip, agent } */
+const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
 let state = null;
 
 /* Impostazioni operative: stanno nell'archivio, così l'amministratore le
@@ -66,15 +65,17 @@ function auditFrom(req, sess, action, target, extra) {
 }
 
 /* ---------------- protezione degli accessi ---------------- */
-/* I tentativi falliti si contano per indirizzo IP: oltre la soglia il login
-   risponde 429 per qualche minuto. Dietro un proxy (Render) l'indirizzo reale
-   arriva in X-Forwarded-For, altrimenti si usa la connessione. */
+/* I tentativi falliti si contano per indirizzo IP. Su Render si usa solo
+   CF-Connecting-IP, inserito dal proxy; X-Forwarded-For è controllabile dal
+   client e non viene mai considerato attendibile. */
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const loginFailures = new Map();
 
 function clientIp(req) {
-  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  if (forwarded) return forwarded;
+  const proxyIp = process.env.RENDER === 'true'
+    ? String(req.headers['cf-connecting-ip'] || '').trim()
+    : '';
+  if (net.isIP(proxyIp)) return proxyIp;
   return (req.socket && req.socket.remoteAddress) || 'sconosciuto';
 }
 
@@ -168,7 +169,7 @@ function seedState(prevAuth) {
   return {
     v: 1,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    coachPass: starterCoachPass(),
+    coachPass: null,
     adminPass: null,
     settings: access.normalizeSettings(null),
     audit: [],
@@ -446,17 +447,30 @@ function verifyPass(pass, stored) {
   return access.verifyPassword(pass, stored);
 }
 
-/* Password iniziale salvata nell'archivio: si cambia dalle impostazioni. */
-function starterCoachPass() {
-  const made = makePass(DEFAULT_COACH_PASSWORD);
-  return { salt: made.salt, hash: made.hash, setBy: 'default' };
+/* La password del coach non ha mai un valore statico predefinito. Se non è
+   configurata nell'ambiente, viene generata casualmente e mostrata una sola
+   volta nei log del primo avvio. */
+function initialCoachPass() {
+  const generated = PASSWORD_FROM_ENV ? COACH_PASSWORD : access.generatePassword(20);
+  const made = makePass(generated);
+  if (!PASSWORD_FROM_ENV) {
+    console.log('[Fuel Coach] Password coach generata: ' + generated +
+      ' — utente "' + COACH_USER + '". Cambiala dall’app dopo il primo accesso.');
+  }
+  return {
+    salt: made.salt,
+    hash: made.hash,
+    setBy: PASSWORD_FROM_ENV ? 'env' : 'generated',
+    createdAt: Date.now()
+  };
 }
 
-/* Archivi vecchi possono non avere una password: la si crea, così l'accesso
-   non resta mai bloccato da un campo mancante. */
+/* Crea la credenziale solo per archivi nuovi o privi di hash. Le vecchie
+   password demo note vengono ruotate al primo avvio che include questa patch. */
 function ensureCoachPass() {
-  if (state && state.coachPass && state.coachPass.salt && state.coachPass.hash) return false;
-  state.coachPass = starterCoachPass();
+  if (!state) return false;
+  if (state.coachPass && state.coachPass.salt && state.coachPass.hash && state.coachPass.setBy !== 'default') return false;
+  state.coachPass = initialCoachPass();
   return true;
 }
 
@@ -507,42 +521,11 @@ function adminClaimAvailable() {
   return Date.now() - createdAt < ADMIN_CLAIM_WINDOW_MS;
 }
 
-/* Vale la password salvata nell'archivio. Finché è ancora quella iniziale si
-   accettano "cosch2026" (anche scritto coach2026) e COACH_PASSWORD, così il
-   primo accesso non dipende dal ricordare quale fosse configurata.
-   Appena il coach ne sceglie una propria, vale solo quella. */
+/* Vale solo la credenziale verificata contro l'hash salvato nell'archivio. */
 function checkCoachPass(pass) {
-  const typed = String(pass == null ? '' : pass).trim();
   const cp = state && state.coachPass;
-
-  if (cp && cp.salt && cp.hash) {
-    if (cp.setBy === 'default') {
-      // Timing-safe comparison for starter passwords
-      for (let i = 0; i < STARTER_PASSWORDS.length; i++) {
-        const starter = STARTER_PASSWORDS[i].toLowerCase();
-        if (typed.toLowerCase().length === starter.length) {
-          try {
-            if (crypto.timingSafeEqual(Buffer.from(typed.toLowerCase()), Buffer.from(starter))) return true;
-          } catch (e) { /* length mismatch, continue */ }
-        }
-      }
-      if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
-    }
-    const a = Buffer.from(hashPass(pass, cp.salt), 'hex');
-    const b = Buffer.from(cp.hash, 'hex');
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  }
-
-  if (PASSWORD_FROM_ENV && typed === COACH_PASSWORD.trim()) return true;
-  for (let i = 0; i < STARTER_PASSWORDS.length; i++) {
-    const starter = STARTER_PASSWORDS[i].toLowerCase();
-    if (typed.toLowerCase().length === starter.length) {
-      try {
-        if (crypto.timingSafeEqual(Buffer.from(typed.toLowerCase()), Buffer.from(starter))) return true;
-      } catch (e) { /* length mismatch, continue */ }
-    }
-  }
-  return false;
+  if (!cp || !cp.salt || !cp.hash) return false;
+  return verifyPass(pass, cp);
 }
 
 /* ---------------- CSRF protection ---------------- */
@@ -597,6 +580,9 @@ function sendJson(res, code, obj) {
   });
   res.end(body);
 }
+
+/* Il caricamento delle attività (FIT/TCX/CSV) è limitato a 10 MB. */
+const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -745,6 +731,49 @@ function athleteState(athleteId) {
   return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a], notifications: myNotifs, recipes: state.recipes || [] };
 }
 
+function integrationError(message, status) {
+  var error = new Error(message);
+  error.status = status || 502;
+  return error;
+}
+
+async function fetchStravaActivitiesFor(athlete) {
+  var integration = athlete && athlete.integrations && athlete.integrations.strava;
+  if (!integration || !integration.connected) throw integrationError('Strava non connesso', 400);
+  if (integration.expiresAt && integration.expiresAt < Date.now() / 1000 + 60) {
+    if (!integration.refreshToken) throw integrationError('token scaduto, riconnetti Strava', 401);
+    var refreshed = await integrations.stravaRefreshToken(integration.refreshToken);
+    integration.accessToken = refreshed.accessToken;
+    integration.refreshToken = refreshed.refreshToken || integration.refreshToken;
+    integration.expiresAt = refreshed.expiresAt;
+    if (!(await persist())) throw integrationError('nuove credenziali Strava non salvate: riprova prima di usare le attività', 503);
+  }
+  if (!integration.accessToken) throw integrationError('token Strava mancante, riconnetti l’account', 401);
+  return integrations.stravaFetchActivities(integration.accessToken, 20);
+}
+
+async function saveSyncedActivities(athlete, provider, incoming) {
+  athlete.activities = Array.isArray(athlete.activities) ? athlete.activities : [];
+  var known = new Set(athlete.activities.map(function (activity) { return activity && activity.id != null ? String(activity.id) : ''; }));
+  var seen = new Set();
+  var added = 0;
+  (Array.isArray(incoming) ? incoming : []).forEach(function (activity) {
+    if (!activity || activity.id == null) return;
+    var id = String(activity.id);
+    if (!known.has(id) && !seen.has(id)) added += 1;
+    seen.add(id);
+  });
+  athlete.activities = integrations.mergeActivities(athlete.activities, incoming);
+  athlete.integrations = athlete.integrations || {};
+  if (provider === 'strava' || provider === 'intervals') {
+    athlete.integrations[provider] = athlete.integrations[provider] || {};
+    athlete.integrations[provider].lastSyncedAt = Date.now();
+  }
+  state.updatedAt = Date.now();
+  if (!(await persist())) throw integrationError('attività ricevute ma salvataggio non riuscito', 503);
+  return { activities: athlete.activities, added: added, total: athlete.activities.length };
+}
+
 /* ---------------- API ---------------- */
 async function api(req, res, pathname, searchParams) {
   const sess = sessionOf(req);
@@ -821,6 +850,13 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin-claim' && req.method === 'POST') {
+    const retryAfter = loginBlockedFor(req);
+    if (retryAfter) {
+      res.setHeader('Retry-After', String(retryAfter));
+      return sendJson(res, 429, {
+        error: 'troppi tentativi non riusciti: riprova tra ' + Math.ceil(retryAfter / 60) + ' minuti'
+      });
+    }
     if (ADMIN_PASSWORD_ENV) {
       return sendJson(res, 409, { error: 'la password dell\'amministratore è gestita dalla variabile ADMIN_PASSWORD' });
     }
@@ -832,6 +868,7 @@ async function api(req, res, pathname, searchParams) {
       noteLoginFailure(req);
       return sendJson(res, 403, { error: 'password del coach non valida' });
     }
+    clearLoginFailures(req);
     const fresh = String(body.newPass || '');
     if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
     const made = makePass(fresh);
@@ -863,12 +900,11 @@ async function api(req, res, pathname, searchParams) {
       adminPasswordGenerated: !!(state && state.adminPass && state.adminPass.setBy === 'generated'),
       adminPasswordFromEnv: !!(state && state.adminPass && state.adminPass.setBy === 'env'),
       adminClaimAvailable: adminClaimAvailable(),
-      passwordFromEnv: PASSWORD_FROM_ENV,
-      defaultPassword: !PASSWORD_FROM_ENV,
-      needsSetup: !(state && state.coachPass),
-      starterPassword: !!(state && state.coachPass && state.coachPass.setBy === 'default'),
-      /* La password iniziale non viene più restituita da qui: chiunque
-         raggiunga questa rotta la leggerebbe. Resta documentata nel README. */
+      coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
+      coachPasswordGenerated: !!(state && state.coachPass && state.coachPass.setBy === 'generated'),
+      needsSetup: !(state && state.coachPass && state.coachPass.salt && state.coachPass.hash),
+      /* Le password non vengono mai restituite: soltanto la modalità di
+         inizializzazione, senza hash o credenziali, è visibile al client. */
       version: APP_VERSION,
       ready: storageReady,
       canWrite: !storageBlocker(),
@@ -1014,6 +1050,9 @@ async function api(req, res, pathname, searchParams) {
       if (!p) return;
       a.notes = mergeList(a.notes, p.notes);
       a.log = mergeList(a.log, p.log);
+      /* Le attività sincronizzate e le decisioni del coach sono scritte dagli
+         endpoint dedicati: un client con stato vecchio non deve cancellarle. */
+      a.activities = Array.isArray(p.activities) ? p.activities : (a.activities || []);
       if (!a.weight && p.weight) a.weight = p.weight;
       /* Dati scritti dagli endpoint dell'atleta: il browser del coach non li
          aggiorna mai, quindi la copia del server è quella che conta. */
@@ -1331,25 +1370,56 @@ async function api(req, res, pathname, searchParams) {
 
   /* ==================== Integrazioni salute ==================== */
 
-  /* Strava: URL di autorizzazione */
+  /* Strava: URL di autorizzazione con nonce OAuth monouso legato alla sessione. */
   if (pathname === '/api/strava/auth-url' && req.method === 'GET') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     var clientId = process.env.STRAVA_CLIENT_ID || '';
     if (!clientId) return sendJson(res, 503, { error: 'Strava non configurato: imposta STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET' });
+    var sessionId = parseCookies(req).fc_sid;
+    if (!sessionId || sessions.get(sessionId) !== sess) {
+      return sendJson(res, 401, { error: 'collega Strava da una sessione browser attiva' });
+    }
+    var now = Date.now();
+    stravaOAuthStates.forEach(function (pending, nonce) {
+      if (pending.expiresAt <= now || !sessions.has(pending.sessionId)) stravaOAuthStates.delete(nonce);
+    });
+    if (stravaOAuthStates.size >= 500) {
+      var oldestNonce = stravaOAuthStates.keys().next().value;
+      if (oldestNonce) stravaOAuthStates.delete(oldestNonce);
+    }
+    var oauthState = crypto.randomBytes(32).toString('hex');
+    stravaOAuthStates.set(oauthState, {
+      athleteId: sess.athleteId,
+      sessionId: sessionId,
+      expiresAt: now + 10 * 60 * 1000
+    });
     var redirectUri = (process.env.STRAVA_REDIRECT_URI || '') + '/api/strava/callback';
     var scope = 'activity:read_all';
     var authUrl = 'https://www.strava.com/oauth/authorize?client_id=' + encodeURIComponent(clientId) +
-      '&redirect_uri=' + encodeURIComponent(redirectUri) + '&response_type=code&approval_prompt=auto&scope=' + scope;
+      '&redirect_uri=' + encodeURIComponent(redirectUri) + '&response_type=code&approval_prompt=auto&scope=' + scope +
+      '&state=' + encodeURIComponent(oauthState);
     return sendJson(res, 200, { url: authUrl });
   }
 
-  /* Strava: callback OAuth */
+  /* Strava: callback OAuth. Stato monouso + cookie impediscono il login CSRF
+     e legano il token restituito allo stesso atleta che ha avviato il flusso. */
   if (pathname === '/api/strava/callback' && req.method === 'GET') {
+    var oauthStateValue = String(searchParams && searchParams.get('state') || '');
+    var pendingOAuth = stravaOAuthStates.get(oauthStateValue);
+    if (oauthStateValue) stravaOAuthStates.delete(oauthStateValue);
+    var callbackSessionId = parseCookies(req).fc_sid;
+    if (!pendingOAuth || pendingOAuth.expiresAt <= Date.now() || !sess || sess.role !== 'atleta' ||
+        sess.athleteId !== pendingOAuth.athleteId || callbackSessionId !== pendingOAuth.sessionId) {
+      return sendJson(res, 403, { error: 'richiesta OAuth Strava non valida o scaduta: avvia di nuovo il collegamento' });
+    }
+    if (searchParams && searchParams.get('error')) {
+      return sendJson(res, 400, { error: 'autorizzazione Strava annullata' });
+    }
     var scode = searchParams && searchParams.get('code');
     if (!scode) return sendJson(res, 400, { error: 'codice autorizzazione mancante' });
     try {
       var tokenData = await integrations.stravaExchangeToken(scode);
-      var a = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+      var a = state.athletes.find(function (x) { return x.id === pendingOAuth.athleteId; });
       if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
       a.integrations = a.integrations || {};
       a.integrations.strava = {
@@ -1363,8 +1433,6 @@ async function api(req, res, pathname, searchParams) {
       };
       state.updatedAt = Date.now();
       if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-      /* Il browser arriva qui da strava.com: si torna all'app invece di
-         mostrare il JSON grezzo. */
       res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
       return res.end();
     } catch (e) {
@@ -1383,25 +1451,31 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
-  /* Strava: attività recenti */
+  /* Strava: attività recenti, senza importarle nello storico condiviso. */
   if (pathname === '/api/strava/activities' && req.method === 'GET') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     var sa2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!sa2 || !sa2.integrations || !sa2.integrations.strava) return sendJson(res, 400, { error: 'Strava non connesso' });
-    var sInt = sa2.integrations.strava;
+    if (!sa2) return sendJson(res, 404, { error: 'atleta non trovato' });
     try {
-      /* Refresh token if expired */
-      if (sInt.expiresAt && sInt.expiresAt < Date.now() / 1000 + 60) {
-        if (!sInt.refreshToken) return sendJson(res, 401, { error: 'token scaduto, riconnetti Strava' });
-        var refreshed = await integrations.stravaRefreshToken(sInt.refreshToken);
-        sInt.accessToken = refreshed.accessToken;
-        sInt.expiresAt = refreshed.expiresAt;
-        await persist();
-      }
-      var acts = await integrations.stravaFetchActivities(sInt.accessToken, 20);
+      var acts = await fetchStravaActivitiesFor(sa2);
       return sendJson(res, 200, { activities: acts });
     } catch (e) {
-      return sendJson(res, 502, { error: 'Strava: ' + e.message });
+      return sendJson(res, e.status || 502, { error: 'Strava: ' + e.message });
+    }
+  }
+
+  /* Strava: sincronizzazione esplicita e idempotente nello stato condiviso. */
+  if (pathname === '/api/strava/sync' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var syncStravaAthlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!syncStravaAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    try {
+      var stravaActivities = await fetchStravaActivitiesFor(syncStravaAthlete);
+      var stravaSyncResult = await saveSyncedActivities(syncStravaAthlete, 'strava', stravaActivities);
+      return sendJson(res, 200, Object.assign({ ok: true, syncedAt: syncStravaAthlete.integrations.strava.lastSyncedAt }, stravaSyncResult));
+    } catch (e) {
+      return sendJson(res, e.status || 502, { error: 'Strava: ' + e.message });
     }
   }
 
@@ -1421,7 +1495,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
-  /* Intervals.icu: attività */
+  /* Intervals.icu: attività recenti */
   if (pathname === '/api/intervals/activities' && req.method === 'GET') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     var ia2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
@@ -1431,6 +1505,25 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 200, { activities: iacts });
     } catch (e) {
       return sendJson(res, 502, { error: 'Intervals.icu: ' + e.message });
+    }
+  }
+
+  /* Intervals.icu: sincronizzazione esplicita e idempotente nello stato condiviso. */
+  if (pathname === '/api/intervals/sync' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var syncIntervalsAthlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!syncIntervalsAthlete || !syncIntervalsAthlete.integrations || !syncIntervalsAthlete.integrations.intervals) {
+      return sendJson(res, 400, { error: 'Intervals.icu non connesso' });
+    }
+    try {
+      var intervalsActivities = await integrations.intervalsFetchActivities(
+        syncIntervalsAthlete.integrations.intervals.apiKey, syncIntervalsAthlete.integrations.intervals.athleteId
+      );
+      var intervalsSyncResult = await saveSyncedActivities(syncIntervalsAthlete, 'intervals', intervalsActivities);
+      return sendJson(res, 200, Object.assign({ ok: true, syncedAt: syncIntervalsAthlete.integrations.intervals.lastSyncedAt }, intervalsSyncResult));
+    } catch (e) {
+      return sendJson(res, e.status || 502, { error: 'Intervals.icu: ' + e.message });
     }
   }
 
@@ -1485,15 +1578,43 @@ async function api(req, res, pathname, searchParams) {
       }
       if (!acts.length) return sendJson(res, 400, { error: 'nessuna attività trovata nel file' });
       uploadA.log = uploadA.log || [];
-      acts.forEach(function (act) { uploadA.log.push({ id: 'act_' + crypto.randomBytes(4).toString('hex'), date: act.date || today(), activity: act, author: 'upload' }); });
-      uploadA.integrations = uploadA.integrations || {};
-      uploadA.integrations.uploads = (uploadA.integrations.uploads || []).concat(acts);
-      state.updatedAt = Date.now();
-      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-      return sendJson(res, 200, { ok: true, activities: acts, count: acts.length });
+      acts.forEach(function (act) {
+        var alreadyLogged = uploadA.log.some(function (entry) { return entry.activity && entry.activity.id === act.id; });
+        if (!alreadyLogged) uploadA.log.push({ id: 'act_' + String(act.id || crypto.randomBytes(4).toString('hex')), date: act.date || today(), activity: act, author: 'upload' });
+      });
+      var uploadResult = await saveSyncedActivities(uploadA, 'upload', acts);
+      return sendJson(res, 200, Object.assign({ ok: true, count: acts.length }, uploadResult));
     } catch (e) {
       return sendJson(res, 502, { error: 'upload fallito: ' + e.message });
     }
+  }
+
+  /* Il coach registra la decisione sul piano relativo a un'attività; non
+     modifica automaticamente alimenti o grammature. */
+  if (pathname === '/api/activities/review' && req.method === 'POST') {
+    if (!access.can(sess.role, 'activities:review')) return sendJson(res, 403, { error: 'solo il coach può registrare la decisione sul piano' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var reviewBody = await bodyJson(req);
+    var reviewAthleteId = String((reviewBody && reviewBody.athleteId) || '').trim().slice(0, 100);
+    var reviewActivityId = String((reviewBody && reviewBody.activityId) || '').trim().slice(0, 200);
+    var reviewDecision = String((reviewBody && reviewBody.decision) || '');
+    if (!reviewAthleteId || !reviewActivityId || ['keep', 'adapt'].indexOf(reviewDecision) < 0) {
+      return sendJson(res, 400, { error: 'atleta, attività e decisione valida sono obbligatori' });
+    }
+    var reviewAthlete = state.athletes.find(function (x) { return x.id === reviewAthleteId; });
+    if (!reviewAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var reviewedActivity = (reviewAthlete.activities || []).find(function (x) { return x.id === reviewActivityId; });
+    if (!reviewedActivity) return sendJson(res, 404, { error: 'attività non trovata' });
+    var previousReview = reviewedActivity.review;
+    reviewedActivity.review = { decision: reviewDecision, at: Date.now(), by: sess.role };
+    state.updatedAt = Date.now();
+    audit(auditFrom(req, sess, 'activity.review', reviewAthleteId, { decision: reviewDecision }));
+    if (!(await persist())) {
+      if (previousReview) reviewedActivity.review = previousReview;
+      else delete reviewedActivity.review;
+      return sendJson(res, 503, { error: 'decisione non salvata, riprova' });
+    }
+    return sendJson(res, 200, { ok: true, activity: reviewedActivity });
   }
 
   /* ==================== Food logging (atleta) ==================== */
@@ -1844,47 +1965,11 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { carbPeriodization: cpg.carbPeriodization || { enabled: false, method: 'moderate' } });
   }
 
-  /* ==================== More integrations (Garmin, Wahoo, TrainingPeaks) ==================== */
-  if (pathname === '/api/garmin/connect' && req.method === 'POST') {
+  /* Niente token fittizi: questi provider non hanno un connettore attività
+     attivo in questa build; l'importazione avviene tramite FIT/TCX/CSV. */
+  if ((pathname === '/api/garmin/connect' || pathname === '/api/wahoo/connect' || pathname === '/api/trainingpeaks/connect') && req.method === 'POST') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    var gb = await bodyJson(req);
-    var gToken = String((gb && gb.token) || '').trim();
-    if (!gToken) return sendJson(res, 400, { error: 'token Garmin obbligatorio' });
-    var ga = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!ga) return sendJson(res, 404, { error: 'atleta non trovato' });
-    ga.integrations = ga.integrations || {};
-    ga.integrations.garmin = { token: gToken, connected: true, connectedAt: Date.now() };
-    state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true });
-  }
-
-  if (pathname === '/api/wahoo/connect' && req.method === 'POST') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    var wb2 = await bodyJson(req);
-    var wToken = String((wb2 && wb2.token) || '').trim();
-    if (!wToken) return sendJson(res, 400, { error: 'token Wahoo obbligatorio' });
-    var wa2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!wa2) return sendJson(res, 404, { error: 'atleta non trovato' });
-    wa2.integrations = wa2.integrations || {};
-    wa2.integrations.wahoo = { token: wToken, connected: true, connectedAt: Date.now() };
-    state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true });
-  }
-
-  if (pathname === '/api/trainingpeaks/connect' && req.method === 'POST') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    var tb = await bodyJson(req);
-    var tToken = String((tb && tb.token) || '').trim();
-    if (!tToken) return sendJson(res, 400, { error: 'token TrainingPeaks obbligatorio' });
-    var ta = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!ta) return sendJson(res, 404, { error: 'atleta non trovato' });
-    ta.integrations = ta.integrations || {};
-    ta.integrations.trainingpeaks = { token: tToken, connected: true, connectedAt: Date.now() };
-    state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 501, { error: 'sincronizzazione diretta non disponibile; esporta un file FIT, TCX o CSV e importalo qui' });
   }
 
   if (pathname === '/api/integrations/disconnect' && req.method === 'POST') {
@@ -2031,7 +2116,7 @@ async function api(req, res, pathname, searchParams) {
       adminUser: ADMIN_USER,
       coachUser: COACH_USER,
       adminPasswordFromEnv: adminPasswordManagedByEnv(),
-      coachPasswordFromEnv: PASSWORD_FROM_ENV,
+      coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
       counts: {
         athletes: state.athletes.length,
         auths: Object.keys(state.auth || {}).length,
@@ -2484,6 +2569,7 @@ async function initStorage() {
       if ((loaded.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
     } else {
       state = seedState({});
+      ensureCoachPass();
       ensureAdminPass();
       if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
     }
@@ -2502,6 +2588,7 @@ async function initStorage() {
         console.log('Archivio: Supabase, ' + remote.state.athletes.length + ' atleti caricati.');
       } else {
         state = seedState({});
+        ensureCoachPass();
         ensureAdminPass();
         const ok = await persist();
         if (!ok) throw new Error('primo salvataggio Supabase non riuscito');
@@ -2549,6 +2636,7 @@ async function remoteRecovery() {
     } else {
       state = seedState({});
       remoteOffline = false;
+      ensureCoachPass();
       ensureAdminPass();
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
     }

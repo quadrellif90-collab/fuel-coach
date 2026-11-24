@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
+Versione corrente: **3.3.0** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
@@ -10,8 +10,8 @@ Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
 - `app.js` — viste coach/atleta, diario alimentare, idratazione, ricette, analytics, pannello di amministrazione
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
-- `integrations.js` — connettori per Open Food Facts (anche barcode), PubMed/NCBI, Strava, Intervals.icu, Garmin, Wahoo, TrainingPeaks e parser FIT/TCX/CSV
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v6)
+- `integrations.js` — connettori per Open Food Facts (anche barcode), PubMed/NCBI, Strava e Intervals.icu, più i parser FIT/TCX/CSV
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v7)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -30,7 +30,7 @@ Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
 - **Ricette**: creazione ricette con ingredienti e calcolo macros automatico
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Analytics**: dashboard aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: Strava, Intervals.icu, Garmin Connect, Wahoo, TrainingPeaks, upload FIT/TCX/CSV
+- **Integrazioni**: attività condivise Strava/Intervals.icu con sincronizzazione idempotente, decisione mantieni/adatta il piano, upload FIT/TCX/CSV (Garmin Connect, Wahoo e TrainingPeaks restano importabili solo via file)
 - **Messaggi**: comunicazione coach-atleta
 - **Backup**: esportazione/importazione stato JSON
 
@@ -63,8 +63,8 @@ Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
 - Fallback file locale (`data/state.json`) quando Supabase non è configurato
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
-- Backup automatico giornaliero su GitHub Actions come artefatto del workflow (30 giorni), mai nel repository
-- Migrazioni schema v1→v5 automatiche
+- Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
+- Migrazioni schema v1→v7 automatiche
 
 ## Avvio e configurazione
 
@@ -74,7 +74,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
-| `COACH_PASSWORD` | password accettata finché non ne scegli una tua | `cosch2026` |
+| `COACH_PASSWORD` | password iniziale opzionale; se vuota viene generata casualmente | vuoto |
 | `ADMIN_USER` | utente amministratore del sito | `admin` |
 | `ADMIN_PASSWORD` | password dell'amministratore; se vuota viene generata e scritta nel log | vuoto |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
@@ -83,11 +83,12 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava facoltativo | vuoto |
-| `GARMIN_TOKEN`, `WAHOO_TOKEN`, `TRAININGPEAKS_TOKEN` | token integrazioni (opzionale) | vuoto |
 
 Le chiavi vanno registrate nelle impostazioni del servizio (Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca PubMed e Open Food Facts non richiedono chiavi.
 
-La prima volta si entra come utente `coach` con la password iniziale indicata qui sopra (è accettato anche `coach2026`; se è impostata `COACH_PASSWORD` vale anche quella). La password salvata nell'archivio è quella che conta: si cambia dal pulsante **Password**, e da quel momento vale solo quella scelta. La pagina di accesso non mostra più la password iniziale: la conosce solo chi legge questa documentazione.
+Al primo avvio, se `COACH_PASSWORD` è vuota, il server genera una password casuale e la scrive una sola volta nei log privati del servizio. Leggila subito e cambiala nell’app. `COACH_PASSWORD` serve solo per inizializzare un archivio nuovo o migrare la vecchia password demo; non sovrascrive una password già scelta dall’utente.
+
+Le vecchie password coach statiche non sono più accettate. Al primo avvio dopo l’aggiornamento, un archivio che le usava viene ruotato: recupera la nuova password una tantum dai log del servizio, oppure configura `COACH_PASSWORD` prima del deploy.
 
 Gli atleti possono cambiare la propria password dal profilo; il coach può reimpostare la password di un atleta dalla scheda atleta.
 
@@ -121,18 +122,20 @@ Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e pas
 
 L'elenco macchina è in `access.js` (`PERMISSIONS`) ed è applicato dal server su ogni rotta; il client riceve gli stessi permessi con la sessione e nasconde solo i comandi che il server rifiuterebbe comunque.
 
-Se la password viene dimenticata: esporta un **Backup**, elimina lo stato dell'archivio (la riga `fuel_state` su Supabase, oppure `DATA_DIR/state.json`), ricarica la pagina per ricreare i dati di esempio e riapplica il backup dal pulsante **Backup**. I dati tornano e la password ridiventa quella iniziale, perché le copie di sicurezza non contengono le credenziali.
+Se il coach dimentica la password, l’amministratore può reimpostarla dal pannello. Se non è disponibile alcun account amministratore, configura una nuova `ADMIN_PASSWORD` nelle variabili del servizio oppure usa il ripristino dell’archivio solo come ultima risorsa: esporta prima un backup, svuota lo stato e reimporta i dati. Quando lo stato viene ricreato, la password coach è generata casualmente e compare una sola volta nei log; non esiste più una password iniziale pubblica.
 
 ## Persistenza, backup e ritorno indietro
 
 Con `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` configurate, lo stato condiviso è salvato nella tabella `fuel_state`. Senza Supabase viene usato `DATA_DIR/state.json`; in un container cloud quel file può essere temporaneo e andare perso a un riavvio.
 
-Le copie di sicurezza vivono su tre livelli:
+Le copie di sicurezza vivono su quattro livelli:
 
 1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
-3. **Backup automatico GitHub** — il workflow `.github/workflows/backup.yml` scarica lo stato ogni giorno e lo conserva come artefatto del workflow per 30 giorni, senza mai scriverlo nel repository.
+3. **Backup automatico GitHub** — il workflow `.github/workflows/backup.yml` cifra lo snapshot con AES-256 prima di caricarlo come artefatto, conservato per 7 giorni. Aggiungi `SUPABASE_BACKUP_PASSPHRASE` ai repository secrets di GitHub (Settings → Secrets and variables → Actions); usa una passphrase casuale robusta e conservala separatamente. Senza questo secret il workflow interrompe il backup prima di scaricare dati in chiaro.
 4. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
+
+Gli artefatti non cifrati creati prima di questa modifica restano nella cronologia di GitHub finché non vengono eliminati manualmente dalla pagina Actions.
 
 La versione in esecuzione è visibile in `GET /api/login-info` (`version`) e nella scheda **Archivio e versione** del menu.
 
@@ -222,13 +225,16 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `GET /api/streak` — streak attuale
 
 ### Integrazioni
-- `POST /api/strava/connect` — collega Strava
-- `POST /api/intervals/connect` — collega Intervals.icu
-- `POST /api/garmin/connect` — collega Garmin Connect
-- `POST /api/wahoo/connect` — collega Wahoo
-- `POST /api/trainingpeaks/connect` — collega TrainingPeaks
+- `GET /api/strava/auth-url` + `GET /api/strava/callback` — collegamento Strava (OAuth)
+- `POST /api/strava/sync` — sincronizza le attività Strava nell'archivio condiviso (atleta)
+- `GET /api/strava/activities` — attività recenti Strava, senza importarle
+- `POST /api/strava/disconnect` — disconnetti Strava
+- `POST /api/intervals/connect` / `POST /api/intervals/disconnect` — collega/disconnetti Intervals.icu
+- `POST /api/intervals/sync` — sincronizza le attività Intervals.icu nell'archivio condiviso (atleta)
+- `POST /api/activities/review` — decisione del coach su un'attività (`keep` o `adapt`)
+- `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
-- `POST /api/upload` — upload file FIT/TCX/CSV
+- Garmin Connect, Wahoo e TrainingPeaks non hanno connettore diretto: le rotte `connect` rispondono 501 e l'importazione avviene via file FIT/TCX/CSV
 
 ### Backup
 - `POST /api/backup/export` — esporta stato
@@ -256,13 +262,13 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-62 test unitari: dataset, migrazioni schema, parser, permessi e impostazioni, regressioni di sicurezza.
+Dataset alimentare, migrazioni dello schema (v1→v7), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
 
 ## Ruoli e funzionalità
 
 - **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach.
-- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
-- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, collegamenti Strava/Intervals.icu/Garmin/Wahoo/TrainingPeaks e caricamento attività.
+- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 

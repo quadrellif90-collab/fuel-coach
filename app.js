@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 6;
+  var SCHEMA_VERSION = 7;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -68,7 +68,8 @@
     addItem: null,
     addAlt: null,
     search: '',
-    recipeIngredients: []
+    recipeIngredients: [],
+    activitySync: null
   };
 
   /* ===================== utilità ===================== */
@@ -171,7 +172,7 @@
   function pushState() {
     if (!S || pushing) return;
     pushing = true;
-    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] })
+    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] })
       .then(function (d) {
         if (d && d.auth) {
           var had = Object.keys(S.auth || {}).length;
@@ -209,6 +210,7 @@
       if (Array.isArray(da.hydration)) a.hydration = da.hydration;
       if (Array.isArray(da.achievements)) a.achievements = da.achievements;
       if (da.streak) a.streak = da.streak;
+      if (Array.isArray(da.activities)) a.activities = da.activities;
       if (da.weightGoal !== undefined) a.weightGoal = da.weightGoal;
       if (da.carbPeriodization) a.carbPeriodization = da.carbPeriodization;
     });
@@ -221,7 +223,7 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({
         at: Date.now(),
-        data: { v: S.v || 1, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }
+        data: { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }
       }));
     } catch (e) { /* quota piena o navigazione privata */ }
   }
@@ -309,6 +311,7 @@
       if (!Array.isArray(a.foodLog)) a.foodLog = [];
       if (!Array.isArray(a.hydration)) a.hydration = [];
       if (!Array.isArray(a.achievements)) a.achievements = [];
+      if (!Array.isArray(a.activities)) a.activities = [];
       if (!a.integrations) a.integrations = {};
       if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
       if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
@@ -925,6 +928,11 @@
         '<div class="card-head"><h2>Dati atleta</h2></div>' +
         '<div class="grid g2">' +
           field('Nome', '<input class="input" data-ath="name" value="' + esc(a.name) + '">') +
+          field('Sport praticato', '<select class="input" data-ath="primarySport">' +
+            '<option value="ciclismo"' + (a.primarySport === 'ciclismo' ? ' selected' : '') + '>Ciclismo</option>' +
+            '<option value="corsa"' + (a.primarySport === 'corsa' ? ' selected' : '') + '>Corsa</option>' +
+            '<option value="entrambi"' + (!a.primarySport || a.primarySport === 'entrambi' ? ' selected' : '') + '>Ciclismo e corsa</option>' +
+          '</select>') +
           field('Anno di nascita', '<input class="input num" type="number" min="1940" max="2015" data-ath="birth" value="' + (a.birth || '') + '" placeholder="1998">') +
           field('Peso (kg)', '<input class="input num" type="number" step="0.1" data-ath="weight" value="' + (a.weight || '') + '">') +
           field('Altezza (cm)', '<input class="input num" type="number" step="1" data-ath="height" value="' + (a.height || '') + '">') +
@@ -1045,6 +1053,58 @@
         '<div class="card-head"><h2>Check-in</h2>' +
           '<button class="btn sm" data-act="addMeasure">+ Aggiungi misurazione</button></div>' +
         rows +
+      '</div>' +
+      activitiesCard(a, true);
+  }
+
+  function activitySportLabel(activity) {
+    var sport = activity && activity.sport;
+    if (!sport) {
+      var type = String(activity && activity.type || '').toLowerCase();
+      sport = /run|corsa|trail|jog/.test(type) ? 'corsa' : (/ride|cycl|bike|biking|ciclismo/.test(type) ? 'ciclismo' : 'altro');
+    }
+    return sport === 'corsa' ? 'Corsa' : (sport === 'ciclismo' ? 'Ciclismo' : 'Altro');
+  }
+
+  function activityDateLabel(value) {
+    var dateText = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return 'Data non disponibile';
+    var date = new Date(dateText + 'T12:00:00');
+    return isNaN(date.getTime()) ? 'Data non disponibile' : date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function sortedActivities(a) {
+    return (a.activities || []).slice().sort(function (x, y) {
+      return String(y.date || '').localeCompare(String(x.date || ''));
+    }).slice(0, 20);
+  }
+
+  function activityRowsHtml(a, allowReview) {
+    return sortedActivities(a).map(function (activity) {
+      var review = activity.review || null;
+      var decision = review && review.decision;
+      var decisionLabel = decision === 'keep' ? 'Piano confermato' : (decision === 'adapt' ? 'Piano da adattare' : 'In attesa del coach');
+      var reviewUi = allowReview
+        ? '<div class="row wrap activity-review" style="gap:8px;margin-top:8px">' +
+          '<button class="btn sm activity-review-btn' + (decision === 'keep' ? ' primary' : '') + '" data-act="reviewActivity" data-athlete-id="' + esc(a.id) + '" data-activity-id="' + esc(activity.id) + '" data-decision="keep" aria-pressed="' + (decision === 'keep') + '">Mantieni piano</button>' +
+          '<button class="btn sm activity-review-btn' + (decision === 'adapt' ? ' primary' : '') + '" data-act="reviewActivity" data-athlete-id="' + esc(a.id) + '" data-activity-id="' + esc(activity.id) + '" data-decision="adapt" aria-pressed="' + (decision === 'adapt') + '">Adatta piano</button></div>'
+        : '<div class="hint" style="margin:4px 0 0">Decisione del coach: ' + esc(decisionLabel) + (decision === 'adapt' ? '. Il piano va aggiornato manualmente.' : '') + '</div>';
+      var metrics = [activitySportLabel(activity), esc(activity.source || 'File'), activityDateLabel(activity.date)];
+      if (activity.duration) metrics.push(r0(activity.duration) + ' min');
+      if (activity.distance) metrics.push(num1(activity.distance) + ' km');
+      if (activity.avgHr) metrics.push(r0(activity.avgHr) + ' bpm');
+      return '<div class="activity-entry"><div class="row wrap between"><b>' + esc(activity.name || 'Attività') + '</b>' +
+        (allowReview ? '<span class="chip">' + esc(decisionLabel) + '</span>' : '') + '</div>' +
+        '<div class="hint" style="margin:3px 0">' + metrics.join(' · ') + '</div>' +
+        (activity.url ? '<a href="' + safeHref(activity.url) + '" target="_blank" rel="noopener noreferrer">Apri attività</a>' : '') + reviewUi + '</div>';
+    }).join('');
+  }
+
+  function activitiesCard(a, allowReview) {
+    var activities = sortedActivities(a);
+    return '<div class="card"><div class="card-head"><h2>Attività sincronizzate</h2><span class="hint">' + activities.length + (activities.length === 20 ? ' · ultime 20' : '') + '</span></div>' +
+      (activityRowsHtml(a, allowReview) || '<div class="empty">Non ci sono ancora attività. Collega Strava o Intervals.icu, oppure importa un file FIT, TCX o CSV.</div>') +
+      (allowReview ? '<p class="hint" style="margin:12px 0 0">La decisione non modifica automaticamente il piano: aggiorna pasti e grammature dalla scheda Piano.</p>' : '') +
       '</div>';
   }
 
@@ -1841,55 +1901,65 @@
       '</div></div></div>';
   }
 
+  function integrationSyncLabel(integration) {
+    if (!integration || !integration.lastSyncedAt) return 'Mai sincronizzato';
+    var date = new Date(integration.lastSyncedAt);
+    return isNaN(date.getTime()) ? 'Ultima sincronizzazione non disponibile' : 'Ultima sincronizzazione: ' + date.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
   function integrationsCard(a) {
     if (ROLE !== 'atleta') return '';
     var ints = a.integrations || {};
     var stravaConnected = ints.strava && ints.strava.connected;
     var intervalsConnected = ints.intervals && ints.intervals.connected;
-    var garminConnected = ints.garmin && ints.garmin.connected;
-    var wahooConnected = ints.wahoo && ints.wahoo.connected;
-    var tpConnected = ints.trainingpeaks && ints.trainingpeaks.connected;
-    var garminRow = garminConnected
-      ? '<div class="row between"><div><b>Garmin Connect</b><div class="hint">Connesso</div></div>' +
-        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="garmin">Disconnetti</button></div>'
-      : '<div class="row between"><div><b>Garmin Connect</b><div class="hint">Inserisci il token Garmin Connect</div></div>' +
-        '<button class="btn primary sm" data-act="connectGarmin">Collega</button></div>';
-    var wahooRow = wahooConnected
-      ? '<div class="row between"><div><b>Wahoo</b><div class="hint">Connesso</div></div>' +
-        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="wahoo">Disconnetti</button></div>'
-      : '<div class="row between"><div><b>Wahoo</b><div class="hint">Inserisci il token Wahoo</div></div>' +
-        '<button class="btn primary sm" data-act="connectWahoo">Collega</button></div>';
-    var tpRow = tpConnected
-      ? '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Connesso</div></div>' +
-        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="trainingpeaks">Disconnetti</button></div>'
-      : '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Inserisci il token TrainingPeaks</div></div>' +
-        '<button class="btn primary sm" data-act="connectTrainingPeaks">Collega</button></div>';
+    var stravaBusy = UI.activitySync === 'strava';
+    var intervalsBusy = UI.activitySync === 'intervals';
     var stravaRow = stravaConnected
-      ? '<div class="row between"><div><b>Strava</b><div class="hint">Connesso come ' + esc(ints.strava.athleteName || 'atleta') + '</div></div>' +
-        '<button class="btn ghost sm danger" data-act="stravaDisconnect">Disconnetti</button></div>'
-      : '<div class="row between"><div><b>Strava</b><div class="hint">Collega il tuo account per importare le attività</div></div>' +
-        '<button class="btn primary sm" data-act="stravaConnect">Collega</button></div>';
+      ? '<div class="integration-row"><div><b>Strava</b><div class="hint">Connesso come ' + esc(ints.strava.athleteName || 'atleta') + ' · ' + esc(integrationSyncLabel(ints.strava)) + '</div></div>' +
+        '<div class="row wrap"><button class="btn primary sm integration-sync" data-act="syncActivities" data-provider="strava"' + (stravaBusy ? ' disabled' : '') + '>' + (stravaBusy ? 'Sincronizzazione…' : 'Sincronizza') + '</button>' +
+        '<button class="btn ghost sm danger integration-sync" data-act="stravaDisconnect">Disconnetti</button></div></div>'
+      : '<div class="integration-row"><div><b>Strava</b><div class="hint">Collega il tuo account per sincronizzare le attività</div></div>' +
+        '<button class="btn primary sm integration-sync" data-act="stravaConnect">Collega</button></div>';
     var intervalsRow = intervalsConnected
-      ? '<div class="row between"><div><b>Intervals.icu</b><div class="hint">Connesso' + (ints.intervals.athleteId ? ' (atleta ' + esc(ints.intervals.athleteId) + ')' : '') + '</div></div>' +
-        '<button class="btn ghost sm danger" data-act="intervalsDisconnect">Disconnetti</button></div>'
-      : '<div class="row between"><div><b>Intervals.icu</b><div class="hint">API key per importare attività e carichi</div></div>' +
-        '<button class="btn primary sm" data-act="intervalsConnect">Collega</button></div>';
-    var uploads = ints.uploads || [];
-    var uploadRows = uploads.length ? '<div class="hint" style="margin-top:10px"><b>Attività importate:</b></div>' +
-      uploads.slice(-10).reverse().map(function (act) {
-        return '<div class="list-row"><div class="grow"><b>' + esc(act.name) + '</b>' +
-          '<div class="hint">' + esc(act.source) + ' · ' + esc(act.date || '') + ' · ' + (act.duration || 0) + ' min · ' +
-          (act.distance || 0) + ' km' + (act.avgHr ? ' · ' + act.avgHr + ' bpm' : '') + '</div></div></div>';
-      }).join('') : '';
-    return '<div class="card"><div class="card-head"><h2>App e integrazioni salute</h2><div class="hint">Collega Strava, Intervals.icu o carica un file FIT/TCX/CSV</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
-      '<div class="grid" style="gap:14px">' +
-      stravaRow + intervalsRow + garminRow + wahooRow + tpRow +
-      '<div><b>Carica file attività</b><div class="hint" style="margin:4px 0 8px">Formati supportati: FIT, TCX, XML, CSV</div>' +
+      ? '<div class="integration-row"><div><b>Intervals.icu</b><div class="hint">Connesso' + (ints.intervals.athleteId ? ' · atleta ' + esc(ints.intervals.athleteId) : '') + ' · ' + esc(integrationSyncLabel(ints.intervals)) + '</div></div>' +
+        '<div class="row wrap"><button class="btn primary sm integration-sync" data-act="syncActivities" data-provider="intervals"' + (intervalsBusy ? ' disabled' : '') + '>' + (intervalsBusy ? 'Sincronizzazione…' : 'Sincronizza') + '</button>' +
+        '<button class="btn ghost sm danger integration-sync" data-act="intervalsDisconnect">Disconnetti</button></div></div>'
+      : '<div class="integration-row"><div><b>Intervals.icu</b><div class="hint">Collega una API key privata per sincronizzare le attività</div></div>' +
+        '<button class="btn primary sm integration-sync" data-act="intervalsConnect">Collega</button></div>';
+    var manualProviders = '<div class="integration-row"><div><b>Garmin Connect, Wahoo e TrainingPeaks</b>' +
+      '<div class="hint">La sincronizzazione diretta non è attiva. Esporta le attività e importale come file FIT, TCX o CSV.</div></div></div>';
+    var activityRows = activityRowsHtml(a, false) || '<div class="empty">Nessuna attività ancora. Sincronizza un provider o importa un file.</div>';
+    return '<div class="card"><div class="card-head"><h2>Attività e integrazioni</h2><div class="hint">Le attività sono visibili anche al coach</div></div>' +
+      '<div class="card-body" style="padding:14px"><div class="grid" style="gap:12px">' +
+      stravaRow + intervalsRow + manualProviders +
+      '<div><b>Importa file attività</b><div class="hint" style="margin:4px 0 8px">FIT, TCX, XML o CSV</div>' +
       '<div class="row wrap"><input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">' +
-      '<button class="btn ghost sm" data-act="uploadActivity">Scegli file…</button></div></div>' +
-      uploadRows +
+      '<button class="btn ghost sm integration-sync" data-act="uploadActivity">Scegli file…</button></div></div>' +
+      '<div><h3>Attività sincronizzate</h3>' + activityRows + '</div>' +
       '</div></div></div>';
+  }
+
+  function syncActivities(provider) {
+    if (UI.activitySync) return;
+    var route = provider === 'strava' ? '/api/strava/sync' : (provider === 'intervals' ? '/api/intervals/sync' : '');
+    if (!route) { toast('Provider non supportato', true); return; }
+    var targetAthlete = athlete() || (S.athletes && S.athletes[0]);
+    UI.activitySync = provider;
+    render();
+    api('POST', route, {}).then(function (result) {
+      if (targetAthlete) {
+        targetAthlete.activities = result.activities || [];
+        targetAthlete.integrations = targetAthlete.integrations || {};
+        targetAthlete.integrations[provider] = targetAthlete.integrations[provider] || {};
+        targetAthlete.integrations[provider].lastSyncedAt = result.syncedAt || Date.now();
+      }
+      toast((result.added || 0) + ' nuove attività sincronizzate · ' + (result.total || 0) + ' totali');
+    }).catch(function (error) {
+      toast((error && error.message) || 'Sincronizzazione non riuscita', true);
+    }).then(function () {
+      UI.activitySync = null;
+      render();
+    });
   }
 
   function passwordCard(a) {
@@ -2903,6 +2973,7 @@
         var na = {
           id: uid('a_'), name: 'Nuovo atleta ' + n, base: 3400, weight: '', height: '', birth: '',
           bodyFat: '', goal: 'performance', macroMode: 'auto', restrictions: '', supplements: '',
+          primarySport: 'entrambi', activities: [], foodLog: [], hydration: [], achievements: [],
           week: [null, null, null, null, null, null, null], overrides: {}, notes: [], log: []
         };
         S.athletes.push(na);
@@ -3037,6 +3108,29 @@
       case 'uploadActivity': {
         var fileInput = $('#fitFile');
         if (fileInput) { fileInput.value = ''; fileInput.click(); }
+        break;
+      }
+
+      case 'syncActivities':
+        syncActivities(el.getAttribute('data-provider'));
+        break;
+
+      case 'reviewActivity': {
+        var rvAthleteId = el.getAttribute('data-athlete-id');
+        var rvActivityId = el.getAttribute('data-activity-id');
+        var rvDecision = el.getAttribute('data-decision');
+        var rvAthlete = rvAthleteId ? athleteById(rvAthleteId) : null;
+        var rvActivity = rvAthlete && (rvAthlete.activities || []).filter(function (x) { return String(x.id) === String(rvActivityId); })[0];
+        if (!rvAthlete || !rvActivity) return;
+        api('POST', '/api/activities/review', { athleteId: rvAthleteId, activityId: rvActivityId, decision: rvDecision })
+          .then(function (r) {
+            if (r.ok && r.activity) {
+              rvActivity.review = r.activity.review;
+              save(); render();
+              toast(rvDecision === 'keep' ? 'Piano confermato per questa attività' : 'Piano segnato da adattare');
+            } else { toast((r && r.error) || 'Decisione non salvata', true); }
+          })
+          .catch(function (e) { toast((e && e.message) || 'Decisione non salvata', true); });
         break;
       }
 
@@ -3272,6 +3366,7 @@
       var f = t.getAttribute('data-ath');
       if (f === 'name') a.name = t.value.trim() || a.name;
       else if (f === 'goal') a.goal = t.value;
+      else if (f === 'primarySport') a.primarySport = ['ciclismo', 'corsa', 'entrambi'].indexOf(t.value) >= 0 ? t.value : 'entrambi';
       else if (f === 'macroMode') a.macroMode = t.value;
       else if (f === 'restrictions') a.restrictions = t.value;
       else if (f === 'supplements') a.supplements = t.value;
@@ -3354,11 +3449,13 @@
       if (r.ok) {
         var ath = athlete() || (S.athletes && S.athletes[0]);
         if (ath) {
-          ath.integrations = ath.integrations || {};
-          ath.integrations.uploads = (ath.integrations.uploads || []).concat(r.activities || []);
+          /* Il server salva le attività nello storico condiviso e restituisce
+             la lista già unita: la copia locale non va ricomposta, e le
+             decisioni del coach vanno conservate. */
+          ath.activities = Array.isArray(r.activities) ? r.activities : (ath.activities || []);
         }
         save(); render();
-        toast(r.count + ' attività importate da ' + name);
+        toast((r.added != null ? r.added : r.count) + ' nuove attività importate da ' + name);
       } else { toast(r.error || 'Errore upload', true); }
     }).catch(function (e) { toast((e && e.message) || 'Upload fallito', true); });
   }
@@ -3426,7 +3523,7 @@
         '</div>' +
       '</div>'
     );
-    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 4, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
+    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
     $('#bkCopy').addEventListener('click', function () {
       $('#bkText').select();
       try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
@@ -3852,6 +3949,7 @@
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;
+            if (Array.isArray(mine.activities)) cur.activities = mine.activities;
             if (mine.weight) cur.weight = mine.weight;
           }
         }
@@ -3896,11 +3994,12 @@
       } else {
         text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
         if (i.needsSetup) {
-          text += 'nessuna password impostata. Password iniziale: <b>cosch2026</b>. Puoi usarla oppure crearne una nuova. ';
-          text += '<br><button class="btn sm" type="button" data-act="setupPass" style="margin-top:8px">Crea la password del coach</button>';
-        } else if (i.starterPassword) {
-          text += 'la password è ancora quella iniziale indicata nella documentazione del progetto. ' +
-            'Entra e cambiala subito dal pulsante <b>Password</b>: finché resta quella di partenza, chi conosce il progetto potrebbe entrare al tuo posto.';
+          text += 'password coach non inizializzata. Imposta COACH_PASSWORD nelle variabili del servizio e riavvia; non esiste una password predefinita.';
+        } else if (i.coachPasswordGenerated) {
+          text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
+            'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
+        } else if (i.coachPasswordFromEnv) {
+          text += 'password coach iniziale gestita da COACH_PASSWORD. Dopo averla cambiata nell’app, vale solo quella salvata nell’archivio.';
         } else {
           text += 'password attiva. Accedi per cambiarla dalle impostazioni. ' +
             'Se sei il titolare del sito, entra come amministratore con l\'utente <b>admin</b>: da lì gestisci utenti, backup e impostazioni.';

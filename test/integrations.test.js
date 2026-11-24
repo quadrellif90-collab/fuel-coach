@@ -143,6 +143,34 @@ test('intervalsFetchActivities: formatta correttamente le attività', function (
   });
 });
 
+test('stravaRefreshToken preserves a provider-rotated refresh token', async function () {
+  var originalFetch = global.fetch;
+  var originalId = process.env.STRAVA_CLIENT_ID;
+  var originalSecret = process.env.STRAVA_CLIENT_SECRET;
+  process.env.STRAVA_CLIENT_ID = 'test-client';
+  process.env.STRAVA_CLIENT_SECRET = 'test-secret';
+  global.fetch = async function () {
+    return {
+      ok: true,
+      json: async function () {
+        return { access_token: 'new-access', refresh_token: 'new-refresh', expires_at: 123456 };
+      }
+    };
+  };
+  try {
+    var refreshed = await integrations.stravaRefreshToken('old-refresh');
+    assert.strictEqual(refreshed.accessToken, 'new-access');
+    assert.strictEqual(refreshed.refreshToken, 'new-refresh');
+    assert.strictEqual(refreshed.expiresAt, 123456);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalId === undefined) delete process.env.STRAVA_CLIENT_ID;
+    else process.env.STRAVA_CLIENT_ID = originalId;
+    if (originalSecret === undefined) delete process.env.STRAVA_CLIENT_SECRET;
+    else process.env.STRAVA_CLIENT_SECRET = originalSecret;
+  }
+});
+
 /* Costruisce un file FIT minimale ma valido secondo il formato reale:
    header a 14 byte, un messaggio di definizione e un messaggio dati per la
    sessione (global 18), con distanza, tempo, calorie e frequenza media. */
@@ -188,4 +216,41 @@ test('parseFitSummary: file FIT troncato non produce attività fantasma', functi
   var acts = integrations.parseFitSummary(file.subarray(0, 18));
   assert.ok(Array.isArray(acts));
   assert.strictEqual(acts.length, 0);
+});
+
+
+test('normalizeSport: classifica corsa, ciclismo e altro', function () {
+  assert.strictEqual(integrations.normalizeSport('Run'), 'corsa');
+  assert.strictEqual(integrations.normalizeSport('Trail Running'), 'corsa');
+  assert.strictEqual(integrations.normalizeSport('Ride'), 'ciclismo');
+  assert.strictEqual(integrations.normalizeSport('VirtualRide'), 'ciclismo');
+  assert.strictEqual(integrations.normalizeSport('ciclismo su strada'), 'ciclismo');
+  assert.strictEqual(integrations.normalizeSport('Swim'), 'altro');
+  assert.strictEqual(integrations.normalizeSport(''), 'altro');
+  assert.strictEqual(integrations.normalizeSport(null), 'altro');
+});
+
+test('mergeActivities: unisce per id senza duplicati e conserva la review', function () {
+  var existing = [
+    { id: 'strava_1', name: 'Giro del mattino', date: '2026-03-02', type: 'Ride', review: { decision: 'keep', at: 1 } },
+    { id: 'strava_2', name: 'Corsa', date: '2026-03-01', type: 'Run' }
+  ];
+  var incoming = [
+    /* stesso id, dati più ricchi: il campo review locale va conservato */
+    { id: 'strava_1', name: 'Giro del mattino', date: '2026-03-02', type: 'Ride', distance: 42 },
+    /* nuova attività */
+    { id: 'strava_3', name: 'Gravel', date: '2026-03-03', type: 'Ride' }
+  ];
+  var merged = integrations.mergeActivities(existing, incoming);
+  assert.strictEqual(merged.length, 3, 'nessun duplicato e nessuna attività persa');
+  assert.strictEqual(merged[0].id, 'strava_3', 'ordinate per data decrescente');
+  var first = merged.filter(function (a) { return a.id === 'strava_1'; })[0];
+  assert.strictEqual(first.distance, 42, 'i dati nuovi completano quelli noti');
+  assert.strictEqual(first.review.decision, 'keep', 'la decisione del coach va conservata');
+  assert.strictEqual(first.sport, 'ciclismo', 'lo sport va derivato dal tipo');
+});
+
+test('mergeActivities: input non validi non producono errori', function () {
+  assert.deepStrictEqual(integrations.mergeActivities(null, null), []);
+  assert.deepStrictEqual(integrations.mergeActivities([{ id: 'a1' }], [null, {}]), [{ id: 'a1' }]);
 });

@@ -3,6 +3,56 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.3.0]
+
+### Aggiunto
+
+- **Attività condivise atleta–coach**: le attività di Strava e Intervals.icu e
+  i file FIT/TCX/CSV importati finiscono in un unico archivio (`a.activities`)
+  visibile all'atleta e al coach. La sincronizzazione è esplicita e idempotente
+  (`POST /api/strava/sync`, `POST /api/intervals/sync`); le attività note non
+  vengono duplicate e la decisione del coach già registrata sopravvive a un
+  nuovo caricamento.
+- **Decisione del coach sul piano**: dalla scheda "Progressi" il coach registra
+  "Mantieni piano" o "Adatta piano" per ogni attività
+  (`POST /api/activities/review`, permesso `activities:review`). La decisione
+  non modifica mai i pasti in automatico: l'aggiornamento del piano resta
+  manuale, e la scelta è visibile anche all'atleta.
+- **Sport dichiarato dall'atleta**: campo `primarySport` (ciclismo, corsa,
+  entrambi) nel profilo, impostato anche per i nuovi atleti, con etichetta
+  sportiva derivata automaticamente per le attività importate.
+
+### Cambiato
+
+- **Schema v7**: migrazione additiva che unisce i vecchi upload
+  (`integrations.uploads`) in `activities` deduplicando per id, rimuove i token
+  Garmin/Wahoo/TrainingPeaks senza connettore e imposta `primarySport`.
+- Garmin Connect, Wahoo e TrainingPeaks non accettano più token fittizi: le
+  rotte `/api/*/connect` rispondono 501 spiegando di importare i file esportati
+  (FIT/TCX/CSV), che restano il percorso supportato.
+- Il client dopo un upload usa la lista di attività restituita dal server;
+  la vecchia lista `integrations.uploads` non è più letta né scritta.
+- I pulsanti di sincronizzazione e revisione sono collegati alle azioni e
+  hanno aree di tocco di almeno 44 px.
+
+### Corretto
+
+- Dichiarata la costante `UPLOAD_LIMIT_BYTES`: il limite di 10 MB dei
+  caricamenti ora si applica davvero invece di generare un errore interno.
+- La data delle attività mostrava sempre "Data non disponibile" per un errore
+  nella regex di riconoscimento.
+
+## [3.2.0]
+
+### Sicurezza
+
+- Rimosse le password coach statiche dal codice, dalla documentazione e dalla UI. Le installazioni che le usavano vengono migrate a una password casuale, mostrata una sola volta nei log; è possibile impostarne una iniziale con `COACH_PASSWORD`.
+- `/api/admin-claim` applica lo stesso blocco per tentativi falliti del login.
+- Il rate limiting usa l'IP inserito dal proxy Render (`CF-Connecting-IP`) solo su Render e ignora `X-Forwarded-For` inviato dal client.
+- Il workflow Supabase carica solo backup cifrati AES-256, con passphrase dedicata e conservazione di 7 giorni.
+- Il callback OAuth Strava richiede uno state casuale, monouso e legato alla sessione e all'atleta.
+- Salvato il refresh token ruotato da Strava prima di proseguire con il fetch delle attività.
+
 ## [3.1.0]
 
 ### Aggiunto

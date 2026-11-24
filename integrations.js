@@ -1,7 +1,41 @@
 'use strict';
 
+const crypto = require('crypto');
 const PUBMED_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const cache = new Map();
+
+function normalizeSport(type) {
+  var value = String(type || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+  if (/run|running|trail|jog|corsa/.test(value)) return 'corsa';
+  if (/ride|cycling|bike|biking|ciclismo|gravel/.test(value)) return 'ciclismo';
+  return 'altro';
+}
+
+function stableActivityId(prefix, value) {
+  var input = Buffer.isBuffer(value) ? value : String(value || '');
+  return prefix + '_' + crypto.createHash('sha256').update(input).digest('hex').slice(0, 20);
+}
+
+function mergeActivities(existing, incoming) {
+  var byId = new Map();
+  (Array.isArray(existing) ? existing : []).forEach(function (activity) {
+    if (activity && activity.id != null) byId.set(String(activity.id), activity);
+  });
+  (Array.isArray(incoming) ? incoming : []).forEach(function (activity) {
+    if (!activity || activity.id == null) return;
+    var id = String(activity.id);
+    var previous = byId.get(id);
+    var merged = Object.assign({}, previous || {}, activity, {
+      id: id,
+      sport: activity.sport || normalizeSport(activity.type)
+    });
+    if (previous && previous.review && !activity.review) merged.review = previous.review;
+    byId.set(id, merged);
+  });
+  return Array.from(byId.values()).sort(function (a, b) {
+    return String(b.date || '').localeCompare(String(a.date || ''));
+  });
+}
 
 async function requestJson(url, options) {
   const response = await fetch(url, Object.assign({ signal: AbortSignal.timeout(12000) }, options || {}));
@@ -112,7 +146,7 @@ async function searchOpenFoodFacts(query) {
   });
 }
 
-module.exports = { searchPubMed, searchOpenFoodFacts, stravaExchangeToken, stravaRefreshToken, stravaFetchActivities, intervalsFetchActivities, parseTcx, parseCsv, parseFitSummary };
+module.exports = { searchPubMed, searchOpenFoodFacts, stravaExchangeToken, stravaRefreshToken, stravaFetchActivities, intervalsFetchActivities, parseTcx, parseCsv, parseFitSummary, normalizeSport, mergeActivities };
 
 /* ==================== Strava OAuth2 ==================== */
 
@@ -159,7 +193,7 @@ async function stravaRefreshToken(refreshToken) {
   if (!resp.ok) throw new Error('Strava refresh error: ' + (data.message || resp.status));
   return {
     accessToken: data.access_token,
-    refreshToken: refreshToken,
+    refreshToken: data.refresh_token || refreshToken,
     expiresAt: data.expires_at
   };
 }
@@ -176,7 +210,8 @@ async function stravaFetchActivities(accessToken, perPage) {
       id: 'strava_' + a.id,
       source: 'Strava',
       name: a.name || 'Attività',
-      type: a.type || 'Ride',
+      type: a.sport_type || a.type || 'Activity',
+      sport: normalizeSport(a.sport_type || a.type),
       date: a.start_date ? a.start_date.slice(0, 10) : '',
       duration: a.moving_time ? Math.round(a.moving_time / 60) : 0,
       distance: a.distance ? Math.round(a.distance / 1000 * 10) / 10 : 0,
@@ -207,7 +242,8 @@ async function intervalsFetchActivities(apiKey, athleteId) {
       id: 'intervals_' + a.id,
       source: 'Intervals.icu',
       name: a.name || a.type || 'Attività',
-      type: a.type || 'Ride',
+      type: a.type || 'Activity',
+      sport: normalizeSport(a.type),
       date: a.start_date ? String(a.start_date).slice(0, 10) : '',
       duration: a.duration ? Math.round(a.duration / 60) : 0,
       distance: a.distance ? Math.round(a.distance / 1000 * 10) / 10 : 0,
@@ -238,10 +274,11 @@ function parseTcx(xmlText) {
     if (totalTimeSec < 1 && distanceM < 1) return;
     var dateStr = id ? id.slice(0, 10) : '';
     activities.push({
-      id: 'tcx_' + (id || Date.now() + activities.length),
+      id: id ? 'tcx_' + id : stableActivityId('tcx', block),
       source: 'TCX',
       name: 'Attività ' + sport,
       type: sport === 'Biking' ? 'Ride' : (sport === 'Running' ? 'Run' : sport),
+      sport: normalizeSport(sport),
       date: dateStr,
       duration: Math.round(totalTimeSec / 60),
       distance: Math.round(distanceM / 1000 * 10) / 10,
@@ -279,10 +316,11 @@ function parseCsv(csvText) {
     var maxHr = parseFloat(row['max hr'] || row['max heart rate'] || '0') || null;
     if (!date && !duration && !distance) continue;
     activities.push({
-      id: 'csv_' + i,
+      id: stableActivityId('csv', lines[i]),
       source: 'CSV',
       name: name,
-      type: row['type'] || row['sport'] || 'Ride',
+      type: row['type'] || row['sport'] || 'Activity',
+      sport: normalizeSport(row['type'] || row['sport']),
       date: date,
       duration: Math.round(duration),
       distance: Math.round(distance * 10) / 10,
@@ -425,14 +463,15 @@ function parseFitSummary(buffer) {
     if (distanceM <= 0 && seconds <= 0) return results;
 
     var sport = session ? session.sport : null;
-    var type = sport === 1 ? 'Run' : (sport === 5 ? 'Swim' : 'Ride');
+    var type = sport === 1 ? 'Run' : (sport === 2 ? 'Ride' : (sport === 5 ? 'Swim' : (sport === 11 ? 'Walk' : 'Activity')));
     var avgHr = (session && session.avgHr) || (recordHrCount ? Math.round(recordHrSum / recordHrCount) : null);
 
     results.push({
-      id: 'fit_' + Date.now(),
+      id: stableActivityId('fit', buf),
       source: 'FIT',
       name: 'Attività FIT',
       type: type,
+      sport: normalizeSport(type),
       date: (session && session.date) || new Date().toISOString().slice(0, 10),
       duration: Math.round(seconds / 60),
       distance: Math.round(distanceM / 100) / 10,

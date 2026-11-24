@@ -3,7 +3,7 @@
 /* State migrations are additive and preserve unknown fields so older clients
    and newer server versions can coexist without dropping user data. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 6;
+const CURRENT_SCHEMA_VERSION = 7;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -68,6 +68,26 @@ function migrateState(input) {
     state.schemaVersion = 6;
   }
 
+  if (version < 7) {
+    /* Schema v7: attività condivise e sport dichiarato; token legacy non
+       utilizzati dei provider senza connettore diretto vengono rimossi. */
+    state.athletes.forEach(function (a) {
+      var previousActivities = Array.isArray(a.activities) ? a.activities : [];
+      var legacyUploads = a.integrations && Array.isArray(a.integrations.uploads) ? a.integrations.uploads : [];
+      var byId = {};
+      previousActivities.concat(legacyUploads).forEach(function (activity) {
+        if (activity && activity.id != null) byId[String(activity.id)] = activity;
+      });
+      a.activities = Object.keys(byId).map(function (id) { return byId[id]; });
+      if (!['ciclismo', 'corsa', 'entrambi'].includes(a.primarySport)) a.primarySport = 'entrambi';
+      if (a.integrations) {
+        delete a.integrations.uploads;
+        ['garmin', 'wahoo', 'trainingpeaks'].forEach(function (provider) { delete a.integrations[provider]; });
+      }
+    });
+    state.schemaVersion = 7;
+  }
+
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];
   if (!Array.isArray(state.groups)) state.groups = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
@@ -78,6 +98,8 @@ function migrateState(input) {
     if (!Array.isArray(a.recipes)) a.recipes = [];
     if (!Array.isArray(a.hydration)) a.hydration = [];
     if (!Array.isArray(a.achievements)) a.achievements = [];
+    if (!Array.isArray(a.activities)) a.activities = [];
+    if (!['ciclismo', 'corsa', 'entrambi'].includes(a.primarySport)) a.primarySport = 'entrambi';
     if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
     if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
     if (!a.weightGoal) a.weightGoal = null;
