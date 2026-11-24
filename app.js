@@ -248,7 +248,7 @@
   function offerRestore(c) {
     openModal(
       '<h2>Ripristinare i dati salvati?</h2>' +
-      '<p class="hint" style="font-size:13.5px">Il server ha dati più vecchi di quelli conservati in questo browser il ' +
+      '<p class="hint">Il server ha dati più vecchi di quelli conservati in questo browser il ' +
         esc(new Date(c.at).toLocaleString('it-IT')) + '. Posso ricaricarli io.</p>' +
       '<div class="row" style="justify-content:flex-end;gap:8px">' +
         '<button class="btn" data-close>Non ora</button>' +
@@ -768,7 +768,7 @@
           '<button class="btn ghost sm" data-nav="atleti" style="align-self:center">←</button>' +
           '<span class="avatar lg">' + esc(initials(a.name)) + '</span>' +
           '<div>' +
-            '<h1 style="font-size:22px">' + esc(a.name) + '</h1>' +
+            '<h1>' + esc(a.name) + '</h1>' +
             '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') +
               (a.weight ? ' · ' + a.weight + ' kg' : '') +
               (age(a) ? ' · ' + age(a) + ' anni' : '') +
@@ -1516,7 +1516,7 @@
   function calcModal(a) {
     openModal(
       '<h2>Calcola fabbisogno</h2>' +
-      '<p class="hint" style="font-size:13px">Stima con la formula di Mifflin-St Jeor, moltiplicata per il livello di attività. È un punto di partenza da verificare con i dati reali dell’atleta.</p>' +
+      '<p class="hint">Stima con la formula di Mifflin-St Jeor, moltiplicata per il livello di attività. È un punto di partenza da verificare con i dati reali dell’atleta.</p>' +
       '<div class="grid g2">' +
         field('Sesso', '<select class="input" id="cSex"><option value="m">Uomo</option><option value="f">Donna</option></select>') +
         field('Peso (kg)', '<input class="input num" id="cW" type="number" step="0.1" value="' + (a.weight || 70) + '">') +
@@ -1840,7 +1840,7 @@
       '<div class="page-head">' +
         '<div class="row" style="gap:12px">' +
           '<span class="avatar lg">' + esc(initials(a.name)) + '</span>' +
-          '<div><h1 style="font-size:22px">' + esc(a.name) + '</h1>' +
+          '<div><h1>' + esc(a.name) + '</h1>' +
             '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') + ' · base ' + a.base + ' kcal</div></div>' +
         '</div>' +
         '<div class="head-tools"><button class="btn ghost sm" data-act="toggleTheme" aria-label="Cambia tema">Tema</button><button class="btn" data-act="printDay">Stampa</button></div>' +
@@ -3166,7 +3166,7 @@
           '<p class="hint" style="margin:-2px 0 10px">Versione ' + esc(h.version || '—') +
             (h.schemaVersion ? ' · archivio schema v' + h.schemaVersion : '') +
             (h.history ? ' · copie di sicurezza attive' : '') + '</p>' +
-          '<p class="hint" style="font-size:13.5px">' + (st === 'supabase'
+          '<p class="hint">' + (st === 'supabase'
             ? 'I dati sono su Supabase: restano anche quando il server si riavvia.'
             : (st === 'offline'
               ? 'Supabase è configurato ma non utilizzabile: l’accesso resta sospeso e le modifiche non vengono salvate finché il problema non è risolto.' +
@@ -3513,7 +3513,7 @@
     if (!isStaff() || !S) return;
     openModal(
       '<h2>Backup dei dati</h2>' +
-      '<p class="hint" style="font-size:13px">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
+      '<p class="hint">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
       '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
       '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
         '<button class="btn" id="bkCopy">Copia</button>' +
@@ -3895,21 +3895,21 @@
     var setupCancel = $('#setupCancel');
     if (setupCancel) setupCancel.addEventListener('click', hideSetup);
 
-    var themeBtns = document.querySelectorAll('#themeBtn');
+    var themeBtns = document.querySelectorAll('#themeBtn, #themeBtnSide');
     Array.prototype.forEach.call(themeBtns, function (themeBtn) {
       themeBtn.addEventListener('click', function () {
         var cur = document.documentElement.getAttribute('data-theme') || 'light';
         var next = cur === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
         try { localStorage.setItem('fc_theme', next); } catch (e) {}
-        Array.prototype.forEach.call(document.querySelectorAll('#themeBtn'), function (b) {
+        Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
           b.textContent = next === 'dark' ? 'Chiaro' : 'Scuro';
         });
       });
     });
     try {
       var curTheme = document.documentElement.getAttribute('data-theme') || 'light';
-      Array.prototype.forEach.call(document.querySelectorAll('#themeBtn'), function (b) {
+      Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
         b.textContent = curTheme === 'dark' ? 'Chiaro' : 'Scuro';
       });
     } catch (e) {}
@@ -4061,7 +4061,7 @@
   function passwordModal(isSetup) {
     openModal(
       '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la password') + '</h2>' +
-      '<p class="hint" style="font-size:13px">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +
+      '<p class="hint">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +
       '<label class="field"><span>Nuova password</span><input class="input" id="pw1" type="password" autocomplete="new-password"></label>' +
       '<label class="field"><span>Ripetila</span><input class="input" id="pw2" type="password" autocomplete="new-password"></label>' +
       '<p class="err" id="pwErr"></p>' +

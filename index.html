@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f5f1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f5f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1412">
 <link rel="manifest" href="/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -11,17 +12,17 @@
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
-  --bg:#f6f5f1; --card:#ffffff; --ink:#14181a; --muted:#6c7570; --line:#e6e6e0;
+  --bg:#f6f5f1; --card:#ffffff; --ink:#14181a; --muted:#616a66; --line:#e3e2da;
   --accent:#1c7a4f; --accent-dark:#14563a; --accent-soft:#e8f3ec;
   --gold:#a45a12; --gold-soft:#fdf1e3; --danger:#b42318; --danger-soft:#fdeceb;
   --hover:#f0efe9; --strong:#cfd9cf; --nav-em:#e9e8e1; --tag-bg:#f1f0ea;
   --alt-bg:#fafdf9; --alt-line:#d3dccf;
   --notice-bg:#eef5ef; --notice-line:#d6e7da; --notice-ink:#365341; --notice-strong:#14563a;
-  --r:16px; --shadow:0 1px 2px rgba(20,24,26,.04), 0 6px 18px rgba(20,24,26,.05);
+  --r:16px; --shadow:0 1px 2px rgba(20,24,26,.05), 0 8px 24px rgba(20,24,26,.07);
   color-scheme:light;
 }
 html[data-theme="dark"]{
-  --bg:#0f1412; --card:#1a201d; --ink:#e8ecea; --muted:#9aa39e; --line:#2a332f;
+  --bg:#0f1412; --card:#1a201d; --ink:#e8ecea; --muted:#9aa39e; --line:#333e37;
   --accent:#3fb37a; --accent-dark:#2d8a5e; --accent-soft:#1f3329;
   --gold:#d49a4a; --gold-soft:#3a2e1e; --danger:#e05a4f; --danger-soft:#3a2220;
   --hover:#232b27; --strong:#3a463f; --nav-em:#242c28; --tag-bg:#242c28;
@@ -35,15 +36,20 @@ body{
   font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased;
 }
-h1,h2,h3,h4{margin:0;font-weight:750;letter-spacing:-.015em;line-height:1.25}
+h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 h1{font-size:24px}
 h2{font-size:16px}
-h3{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
 p{margin:0 0 8px}
-a{color:var(--accent-dark)}
+a{color:var(--accent-dark);text-underline-offset:2px;text-decoration-thickness:1px}
 button{font:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 ::selection{background:var(--accent-soft)}
+*{scrollbar-width:thin;scrollbar-color:var(--strong) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--strong);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#3d4841}
 
 /* ---------- struttura ---------- */
 .app{display:grid;grid-template-columns:238px minmax(0,1fr);min-height:100vh}
@@ -62,7 +68,7 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
   .main{padding:16px 14px 96px}
 }
 
-.brand{font-size:18px;font-weight:820;letter-spacing:-.03em;padding:0 6px}
+.brand{font-size:18px;font-weight:800;letter-spacing:-.02em;padding:0 6px}
 .brand em{font-style:normal;color:var(--accent)}
 .brand small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:2px}
 
@@ -109,14 +115,14 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 /* ---------- tab e righe di elenco ---------- */
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
 .tabs button{
-  border:0;background:transparent;padding:9px 13px;font-size:13.5px;font-weight:650;color:var(--muted);
+  border:0;background:transparent;padding:10px 13px;font-size:14px;font-weight:600;color:var(--muted);
   border-bottom:2px solid transparent;white-space:nowrap;display:inline-flex;align-items:center;
-  gap:6px;min-height:40px;
+  gap:6px;min-height:44px;
 }
 .tabs button:hover{color:var(--ink);background:var(--hover)}
 .tabs button.on{color:var(--accent-dark);border-bottom-color:var(--accent);background:transparent}
 .card-body{padding-top:2px}
-.list-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+.list-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .list-row:first-of-type{border-top:0}
 
 /* ---------- amministrazione ---------- */
@@ -129,7 +135,7 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .table th{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.07em}
 .table tr:last-child td{border-bottom:0}
 .table code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--tag-bg);padding:1px 5px;border-radius:5px}
-.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--tag-bg);color:var(--ink);font-size:11.5px;font-weight:650;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--tag-bg);color:var(--ink);font-size:11.5px;font-weight:600;white-space:nowrap}
 .badge.ok{background:var(--accent-soft);color:var(--accent-dark)}
 .badge.bad{background:var(--danger-soft);color:var(--danger)}
 .badge.warn{background:var(--gold-soft);color:var(--gold)}
@@ -142,7 +148,6 @@ html[data-theme="dark"] .badge.warn{background:var(--gold-soft);color:var(--gold
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
   outline:2px solid var(--accent);outline-offset:2px;
 }
-.btn.sm{min-height:30px}
 .bottomnav button{min-height:44px}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
@@ -154,27 +159,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* ---------- controlli ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  border:1px solid var(--line);background:var(--card);color:var(--ink);
-  border-radius:10px;padding:8px 13px;font-weight:650;font-size:13.5px;
+  min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:11px;padding:8px 14px;font-weight:600;font-size:14px;
   transition:background .15s,border-color .15s,transform .1s;
 }
 .btn:hover{background:var(--bg)}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+html[data-theme="dark"] .btn.primary{color:#0b120e}
+html[data-theme="dark"] .btn.primary:hover{background:var(--accent)}
 .btn.danger{color:var(--danger);border-color:var(--line)}
 .btn.danger:hover{background:var(--danger-soft)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .btn.ghost:hover{background:var(--hover);color:var(--ink)}
-.btn.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+.btn.sm{min-height:36px;padding:6px 11px;font-size:12.5px;border-radius:9px}
 .btn.block{width:100%}
 .btn[disabled]{opacity:.45;pointer-events:none}
 
 .input{
-  width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;
-  background:var(--card);font-size:14px;
+  width:100%;border:1px solid #d9d7cd;border-radius:11px;padding:9px 12px;
+  background:var(--card);font-size:14px;caret-color:var(--accent);
 }
 .input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+html[data-theme="dark"] .input{background:#222a25;border-color:#3d4841}
+html[data-theme="dark"] .input:focus{box-shadow:0 0 0 3px rgba(63,179,122,.18)}
+.field .input,.login-wrap .input{min-height:44px}
 .input.num{text-align:right;font-variant-numeric:tabular-nums}
 select.input{
   appearance:none;-webkit-appearance:none;padding-right:28px;
@@ -182,9 +192,10 @@ select.input{
   background-repeat:no-repeat;background-position:right 10px center;
 }
 textarea.input{min-height:78px;resize:vertical;line-height:1.45}
-.field{display:block;margin-bottom:12px}
-.field>span{display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:5px}
-.hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+.field{display:block;margin-bottom:14px}
+.field>span{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.hint{font-size:12.5px;line-height:1.55;color:var(--muted);margin-top:4px}
+.hint b{color:var(--ink);font-weight:600}
 .grid{display:grid;gap:12px}
 .g2{grid-template-columns:1fr 1fr}
 .g3{grid-template-columns:repeat(3,1fr)}
@@ -196,7 +207,7 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .grow{flex:1 1 auto;min-width:0}
 
 /* ---------- chip, badge ---------- */
-.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:650;padding:3px 8px;border-radius:999px;background:var(--line);color:var(--muted);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--line);color:var(--ink);white-space:nowrap}
 .chip.ok{background:var(--accent-soft);color:var(--accent-dark)}
 .chip.warn{background:var(--gold-soft);color:var(--gold)}
 .chip.bad{background:var(--danger-soft);color:var(--danger)}
@@ -271,7 +282,7 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 
 /* ---------- progressi ---------- */
 .spark{width:100%;height:80px;display:block}
-.log-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.log-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .log-row:first-of-type{border-top:0}
 
 /* ---------- attività sincronizzate e integrazioni ---------- */
@@ -279,7 +290,7 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .integration-row:first-of-type{border-top:0}
 .integration-row .hint{margin-top:2px}
 .integration-row .btn.sm,.activity-entry .btn.sm{min-height:44px}
-.activity-entry{padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.activity-entry{padding:11px 0;border-top:1px solid var(--line);font-size:14px}
 .activity-entry:first-of-type{border-top:0}
 .activity-entry b{word-break:break-word}
 .activity-review{align-items:center}
@@ -312,7 +323,7 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .inbox-text{white-space:pre-wrap;margin:4px 0 12px}
 .notice{padding:14px 16px;margin:14px 0;background:var(--notice-bg);border:1px solid var(--notice-line);border-radius:14px;color:var(--notice-ink);font-size:13px}
 .notice b{color:var(--notice-strong)}
-.spesa-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.spesa-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .spesa-row b{font-variant-numeric:tabular-nums}
 
 /* ---------- modali e avvisi ---------- */
@@ -331,11 +342,14 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* ---------- accesso ---------- */
-.login-wrap{max-width:392px;margin:8vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
-.login-wrap .brand{padding:0;margin-bottom:4px}
-.login-wrap .lead{font-size:13px;color:var(--muted);margin:6px 0 18px}
-.login-wrap .field{margin-bottom:12px}
-.err{color:var(--danger);font-size:12.5px;margin-top:8px;min-height:16px}
+body[data-role="none"] .main{display:flex;align-items:center;justify-content:center;min-height:100vh;padding-bottom:24px}
+.login-wrap{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+.login-wrap .brand{padding:0;margin-bottom:4px;font-size:24px}
+.login-wrap .lead{font-size:13.5px;color:var(--muted);margin:8px 0 20px}
+.login-wrap .field{margin-bottom:14px}
+#loginInfo .btn.sm{min-height:44px;margin-top:10px}
+.err{color:var(--danger);font-size:12.5px;margin-top:8px}
+.err:empty{display:none}
 
 /* ---------- stampa ---------- */
 #printArea{display:none}
@@ -363,7 +377,7 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
     <div class="side-foot">
       <span class="sync" id="syncDot"></span>
       <div class="row" style="gap:2px">
-        <button class="btn ghost sm" id="themeBtn" aria-label="Cambia tema">Tema</button>
+        <button class="btn ghost sm" id="themeBtnSide" aria-label="Cambia tema">Tema</button>
         <button class="btn ghost sm" id="backupBtn">Backup</button>
         <button class="btn ghost sm" data-act="changePass">Password</button>
         <button class="btn ghost sm" id="logoutBtn">Esci</button>
@@ -374,8 +388,8 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
   <main class="main">
     <section class="view on" id="view-login">
       <div class="login-wrap">
-        <div class="row between" style="margin-bottom:4px">
-          <div class="brand" style="font-size:22px">Fuel <em>Coach</em></div>
+        <div class="row between" style="margin-bottom:6px">
+          <h1 class="brand">Fuel <em>Coach</em></h1>
           <button class="btn ghost sm" id="themeBtn" aria-label="Cambia tema">Tema</button>
         </div>
         <p class="lead">Entra come nutrizionista con la tua password, oppure con le credenziali che ti ha consegnato.</p>

@@ -34,6 +34,11 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
   la vecchia lista `integrations.uploads` non è più letta né scritta.
 - I pulsanti di sincronizzazione e revisione sono collegati alle azioni e
   hanno aree di tocco di almeno 44 px.
+- **Rifinitura visiva**: scala tipografica unificata, bottoni e input con
+  altezze coerenti (42/36 px, 44 px dove si tocca), righe di elenco omogenee
+  (inbox, progressi, spesa, attività), tema scuro riparato (primario leggibile,
+  input visibili), login centrato con gerarchia di titolo corretta, tema
+  colore del browser adattivo, scrollbar e caret coerenti.
 
 ### Corretto
 
