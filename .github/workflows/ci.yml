@@ -25,6 +25,7 @@ jobs:
           node --check data.js
           node --check migrations.js
           node --check integrations.js
+          node --check access.js
       - name: Run tests
         run: node --test test/*.test.js
   secrets:

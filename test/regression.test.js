@@ -82,6 +82,53 @@ test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {
   assert.match(server, /applySecurityHeaders\(res\);/, 'gli header devono essere applicati a ogni richiesta');
 });
 
+test('ogni rotta /api/admin/ richiede il ruolo admin', function () {
+  const server = read('server.js');
+  assert.match(server, /pathname\.indexOf\('\/api\/admin\/'\) === 0 && !access\.isAdmin\(sess\.role\)/,
+    'le rotte di amministrazione devono essere protette prima di ogni endpoint');
+  const guardIndex = server.indexOf("pathname.indexOf('/api/admin/') === 0 && !access.isAdmin(sess.role)");
+  const firstAdminEndpoint = server.indexOf("pathname === '/api/admin/overview'");
+  assert.ok(guardIndex >= 0 && guardIndex < firstAdminEndpoint, 'il controllo deve precedere il primo endpoint');
+});
+
+test('il ripristino dei dati dimostrativi richiede la conferma RESET', function () {
+  const server = read('server.js');
+  assert.match(server, /access\.can\(sess\.role, 'data:reset'\)/, 'solo admin può ripristinare i dati');
+  assert.match(server, /!== 'RESET'/, 'serve la conferma esplicita');
+});
+
+test('la password dell\'amministratore non viene mai restituita dalle API', function () {
+  const server = read('server.js');
+  const leaks = server.split('\n').filter(function (line) {
+    return /adminPass/.test(line) && /sendJson|JSON\.stringify\(state\)/.test(line);
+  });
+  assert.deepStrictEqual(leaks, [], 'la password dell\'amministratore non deve uscire dal server');
+});
+
+test('il registro non conserva password', function () {
+  const accessSrc = read('access.js');
+  assert.match(accessSrc, /SENSITIVE_KEY/, 'il registro deve riconoscere le chiavi sensibili');
+  const auditFn = accessSrc.slice(accessSrc.indexOf('function appendAudit'), accessSrc.indexOf('module.exports'));
+  assert.doesNotMatch(auditFn, /password\s*:/i, 'il registro non deve copiare campi password');
+});
+
+test('il pannello di amministrazione esiste nel client e ha le sue rotte', function () {
+  const app = read('app.js');
+  const index = read('index.html');
+  assert.match(index, /id="view-admin"/, 'manca la sezione del pannello');
+  assert.match(app, /function renderAdmin\(\)/, 'manca il render del pannello');
+  assert.match(app, /'\/api\/admin\/overview'/, 'manca la chiamata alla panoramica');
+  assert.match(app, /data-admin-tab=/, 'le schede non devono collidere con data-tab della scheda atleta');
+});
+
+test('l\'elenco sessioni non espone il token', function () {
+  const server = read('server.js');
+  assert.match(server, /function sessionLabel\(sid\)/, 'manca l\'etichetta non reversibile');
+  const publicFn = server.slice(server.indexOf('function sessionPublic'), server.indexOf('function pruneExpiredSessions'));
+  assert.doesNotMatch(publicFn, /sid\.slice\(/, 'l\'elenco non deve contenere parti del token');
+  assert.match(publicFn, /sessionLabel\(sid\)/, 'deve usare solo l\'impronta');
+});
+
 test('il limitatore di frequenza riguarda solo le API', function () {
   const server = read('server.js');
   assert.match(server, /const isApi = pathname\.indexOf\('\/api\/'\) === 0;/, 'manca il riconoscimento delle API');

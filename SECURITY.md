@@ -3,6 +3,32 @@
 Fuel Coach tratta dati relativi alla salute (peso, composizione corporea, sonno,
 energia, aderenza al piano). Vanno protetti come dati particolari.
 
+## Ruoli e permessi
+
+Tre ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
+
+- `admin` — titolare dell'installazione: utenti, sessioni, backup, ripristino,
+  impostazioni, manutenzione, registro. Unico ruolo che può ripristinare i dati
+  dimostrativi e leggere il registro delle operazioni.
+- `coach` — gestisce piani, atleti, gruppi, messaggi, alimenti, ricerche e
+  l'esportazione manuale. Non può accedere a `/api/admin/*` né cambiare la
+  password dell'amministratore.
+- `atleta` — solo i propri dati: settimana, check-in, diario, idratazione,
+  messaggi e integrazioni personali.
+
+La verifica avviene sempre lato server. Il client riceve i permessi solo per
+nascondere ciò che non compete: non è una difesa.
+
+## Password dell'amministratore
+
+- `ADMIN_PASSWORD` è la fonte preferita; se impostata, comanda su tutto e la
+  password si cambia solo da Render.
+- Se la variabile è vuota, il server genera una password casuale al primo avvio
+  e la scrive **una sola volta** nel log: va letta, cambiata e il log trattato
+  come materiale sensibile.
+- La password non è mai restituita da un'API, non compare in `/api/health` né
+  nel registro, ed è salvata come hash scrypt con salt casuale.
+
 ## Come segnalare un problema
 
 Scrivi al titolare del progetto, senza aprire una issue pubblica con dettagli
@@ -28,6 +54,16 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 4. Endpoint modificati rivisti per ruolo, validazione dell'input ed escaping dell'output.
 5. `SUPABASE_SERVICE_KEY` usata solo lato server; RLS attiva sulle tabelle.
 6. CI verde su tutte le versioni di Node previste.
+7. Nessuna rotta `/api/admin/*` raggiungibile senza ruolo `admin`: il controllo è
+   in testa al blocco, prima di ogni singolo endpoint.
+8. Il registro delle operazioni non contiene password, token o dati sanitari.
+
+## Registro delle operazioni
+
+Le ultime 500 azioni (accessi, password, ripristini, impostazioni, pulizie) sono
+conservate nell'archivio con esito, ruolo, indirizzo IP e bersaglio. Le voci sono
+visibili solo all'amministratore. Il registro non contiene password né contenuti
+di messaggi: solo l'azione e il suo oggetto.
 7. Sanitizzazione token attiva: nessuna credenziale integra le risposte JSON al client.
 8. Rate limiting login attivo (max 8 tentativi per 10 minuti per indirizzo IP).
 9. PWA: service worker non cache dati sensibili (network-first per le API).

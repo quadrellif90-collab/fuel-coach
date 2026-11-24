@@ -2,7 +2,8 @@
 
 /* State migrations are additive and preserve unknown fields so older clients
    and newer server versions can coexist without dropping user data. */
-const CURRENT_SCHEMA_VERSION = 5;
+const access = require('./access.js');
+const CURRENT_SCHEMA_VERSION = 6;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -59,6 +60,14 @@ function migrateState(input) {
     state.schemaVersion = 5;
   }
 
+  if (version < 6) {
+    /* Schema v6: amministratore del sito, impostazioni operative, registro. */
+    if (state.adminPass === undefined) state.adminPass = null;
+    state.settings = access.normalizeSettings(state.settings);
+    if (!Array.isArray(state.audit)) state.audit = [];
+    state.schemaVersion = 6;
+  }
+
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];
   if (!Array.isArray(state.groups)) state.groups = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
@@ -73,6 +82,9 @@ function migrateState(input) {
     if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
     if (!a.weightGoal) a.weightGoal = null;
   });
+  state.settings = access.normalizeSettings(state.settings);
+  if (!Array.isArray(state.audit)) state.audit = [];
+  if (state.adminPass === undefined) state.adminPass = null;
   return state;
 }
 

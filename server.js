@@ -8,16 +8,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const seed = require('./data.js');
+const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
 const integrations = require('./integrations.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.0.1';
+let APP_VERSION = '3.1.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
-const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 
 const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -28,17 +28,48 @@ const COACH_PASSWORD = PASSWORD_FROM_ENV ? process.env.COACH_PASSWORD : 'coach20
 /* Password con cui si entra la prima volta, prima di sceglierne una propria. */
 const DEFAULT_COACH_PASSWORD = 'cosch2026';
 const STARTER_PASSWORDS = ['cosch2026', 'coach2026'];
+/* Amministratore del sito: utente fisso, password da variabile d'ambiente o
+   generata al primo avvio e scritta una sola volta nel log del server. */
+const ADMIN_USER = (process.env.ADMIN_USER || 'admin').trim();
+const ADMIN_PASSWORD_ENV = (process.env.ADMIN_PASSWORD || '').trim();
+const STARTED_AT = Date.now();
 /* USDA rimosso: la ricerca alimentare usa Open Food Facts (Italia). */
 
-const sessions = new Map(); /* sid -> { role, athleteId } */
+const sessions = new Map(); /* sid -> { role, athleteId, created, seen, ip, agent } */
 let state = null;
+
+/* Impostazioni operative: stanno nell'archivio, così l'amministratore le
+   cambia dall'app senza toccare le variabili di Render. */
+function settings() {
+  return access.normalizeSettings(state && state.settings);
+}
+function sessionTtlMs() { return settings().sessionTtlDays * 24 * 3600 * 1000; }
+
+/* Registro delle operazioni: solo azioni e bersagli, mai password o contenuti. */
+function audit(entry) {
+  access.appendAudit(state, entry);
+}
+function auditFrom(req, sess, action, target, extra) {
+  var who = '';
+  if (sess) {
+    if (sess.role === 'atleta') who = String(sess.athleteId || '');
+    else who = sess.role === 'admin' ? 'admin' : 'coach';
+  }
+  return {
+    role: sess && sess.role,
+    user: who,
+    action: action,
+    target: target || '',
+    ip: req ? clientIp(req) : '',
+    meta: extra || {}
+  };
+}
 
 /* ---------------- protezione degli accessi ---------------- */
 /* I tentativi falliti si contano per indirizzo IP: oltre la soglia il login
    risponde 429 per qualche minuto. Dietro un proxy (Render) l'indirizzo reale
    arriva in X-Forwarded-For, altrimenti si usa la connessione. */
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
-const LOGIN_MAX_FAILURES = 8;
 const loginFailures = new Map();
 
 function clientIp(req) {
@@ -52,7 +83,7 @@ function loginBlockedFor(req) {
   const entry = loginFailures.get(ip);
   if (!entry) return 0;
   if (Date.now() > entry.until) { loginFailures.delete(ip); return 0; }
-  return entry.count >= LOGIN_MAX_FAILURES ? Math.ceil((entry.until - Date.now()) / 1000) : 0;
+  return entry.count >= settings().loginMaxFailures ? Math.ceil((entry.until - Date.now()) / 1000) : 0;
 }
 
 function noteLoginFailure(req) {
@@ -138,6 +169,9 @@ function seedState(prevAuth) {
     v: 1,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     coachPass: starterCoachPass(),
+    adminPass: null,
+    settings: access.normalizeSettings(null),
+    audit: [],
     foods: seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
       source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
     })),
@@ -300,9 +334,15 @@ function sbSave() {
 let historyReady = null; /* null = da verificare, false = tabella non trovata */
 let historyRetryAt = 0;
 let lastSnapshotAt = 0;
-const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
-const HISTORY_RETRY_MS = 60 * 60 * 1000;
-const SNAPSHOT_RETENTION_DAYS = 14;
+
+const SNAPSHOT_RETRY_MS = 60 * 60 * 1000;
+
+function snapshotIntervalMs() {
+  return settings().snapshotIntervalMinutes * 60 * 1000;
+}
+function snapshotRetentionDays() {
+  return settings().snapshotRetentionDays;
+}
 
 async function sbSnapshot() {
   if (!USE_SUPABASE || remoteOffline || !state) return;
@@ -310,7 +350,7 @@ async function sbSnapshot() {
   /* Un 404 non è definitivo: la tabella può essere creata mentre il server gira. */
   if (historyReady === false) {
     if (now < historyRetryAt) return;
-  } else if (now - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) {
+  } else if (now - lastSnapshotAt < snapshotIntervalMs()) {
     return;
   }
   lastSnapshotAt = now;
@@ -322,12 +362,12 @@ async function sbSnapshot() {
     });
     if (r.status === 404) {
       historyReady = false;
-      historyRetryAt = now + HISTORY_RETRY_MS;
+      historyRetryAt = now + SNAPSHOT_RETRY_MS;
       return;
     }
     historyReady = r.ok;
     if (!r.ok) return;
-    const cutoff = new Date(now - SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
+    const cutoff = new Date(now - snapshotRetentionDays() * 24 * 3600 * 1000).toISOString();
     await sbFetch(SB_URL + '/rest/v1/fuel_state_history?created_at=lt.' + encodeURIComponent(cutoff), {
       method: 'DELETE',
       headers: sbHeaders({ Prefer: 'return=minimal' })
@@ -335,6 +375,42 @@ async function sbSnapshot() {
   } catch (e) {
     /* il backup non deve mai far fallire il salvataggio */
   }
+}
+
+/* Storico disponibile all'amministratore: elenco, lettura di una copia e
+   creazione di una copia su richiesta. */
+async function sbHistoryList(limit) {
+  if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
+  const take = Math.min(100, Math.max(1, Number(limit) || 30));
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id,created_at,schema_version&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
+  if (r.status === 404) { historyReady = false; throw new Error('tabella fuel_state_history assente: eseguire supabase/schema.sql'); }
+  if (!r.ok) throw new Error('lettura storico HTTP ' + r.status + sbHttpHint(r.status));
+  historyReady = true;
+  return r.json();
+}
+
+async function sbHistoryGet(id) {
+  if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
+  const wanted = String(id || '').replace(/[^0-9]/g, '');
+  if (!wanted) throw new Error('identificativo copia non valido');
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id,created_at,schema_version,snapshot&id=eq.' + wanted, { headers: sbHeaders() });
+  if (r.status === 404) { historyReady = false; throw new Error('tabella fuel_state_history assente'); }
+  if (!r.ok) throw new Error('lettura copia HTTP ' + r.status + sbHttpHint(r.status));
+  const rows = await r.json();
+  if (!rows.length) throw new Error('copia non trovata');
+  return rows[0];
+}
+
+async function sbHistoryInsert(snapshot, label) {
+  if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
+    method: 'POST',
+    headers: sbHeaders({ Prefer: 'return=minimal' }),
+    body: JSON.stringify([{ snapshot: snapshot, schema_version: snapshot.schemaVersion || 1 }])
+  });
+  if (!r.ok) throw new Error('scrittura copia HTTP ' + r.status + sbHttpHint(r.status));
+  historyReady = true;
+  return { ok: true, label: label || '' };
 }
 
 /* Restituisce true se il salvataggio è andato a buon fine. */
@@ -357,15 +433,23 @@ function persist() {
   }
 }
 
-/* ---------------- password del coach ---------------- */
+/* ---------------- password del coach e dell'amministratore ---------------- */
 function hashPass(pass, salt) {
-  return crypto.scryptSync(String(pass), salt, 64).toString('hex');
+  return access.hashPassword(pass, salt);
+}
+
+function makePass(pass) {
+  return access.makePassword(pass);
+}
+
+function verifyPass(pass, stored) {
+  return access.verifyPassword(pass, stored);
 }
 
 /* Password iniziale salvata nell'archivio: si cambia dalle impostazioni. */
 function starterCoachPass() {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return { salt, hash: hashPass(DEFAULT_COACH_PASSWORD, salt), setBy: 'default' };
+  const made = makePass(DEFAULT_COACH_PASSWORD);
+  return { salt: made.salt, hash: made.hash, setBy: 'default' };
 }
 
 /* Archivi vecchi possono non avere una password: la si crea, così l'accesso
@@ -374,6 +458,39 @@ function ensureCoachPass() {
   if (state && state.coachPass && state.coachPass.salt && state.coachPass.hash) return false;
   state.coachPass = starterCoachPass();
   return true;
+}
+
+/* Amministratore: la variabile d'ambiente vince sempre; senza, si genera una
+   password casuale al primo avvio e la si scrive una sola volta nel log.
+   Non viene mai restituita da nessuna API. */
+function ensureAdminPass() {
+  if (!state) return false;
+  if (ADMIN_PASSWORD_ENV) {
+    if (!state.adminPass || !verifyPass(ADMIN_PASSWORD_ENV, state.adminPass)) {
+      const made = makePass(ADMIN_PASSWORD_ENV);
+      state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'env' };
+      return true;
+    }
+    if (state.adminPass.setBy !== 'env') { state.adminPass.setBy = 'env'; return true; }
+    return false;
+  }
+  if (state.adminPass && state.adminPass.salt && state.adminPass.hash) return false;
+  const generated = access.generatePassword(16);
+  const made = makePass(generated);
+  state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'generated', createdAt: Date.now() };
+  console.log('[Fuel Coach] Password amministratore generata: ' + generated +
+    ' — utente "' + ADMIN_USER + '". Cambiala dal pannello Amministrazione al primo accesso.');
+  return true;
+}
+
+function checkAdminPass(pass) {
+  const ap = state && state.adminPass;
+  if (!ap) return false;
+  return verifyPass(pass, ap);
+}
+
+function adminPasswordManagedByEnv() {
+  return !!ADMIN_PASSWORD_ENV;
 }
 
 /* Vale la password salvata nell'archivio. Finché è ancora quella iniziale si
@@ -435,7 +552,6 @@ function checkCsrf(req) {
 /* Si applica solo alle API: i file statici di una pagina sono cinque richieste
    che non devono consumare la quota dell'utente. */
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = 180; /* richieste API per minuto per IP */
 const rateLimitMap = new Map();
 
 function rateLimited(req) {
@@ -447,7 +563,7 @@ function rateLimited(req) {
     return false;
   }
   entry.count += 1;
-  if (entry.count > RATE_LIMIT_MAX) return true;
+  if (entry.count > settings().rateLimitMax) return true;
   return false;
 }
 
@@ -507,18 +623,76 @@ function sessionOf(req) {
   const session = sessions.get(sid);
   if (!session) return null;
   /* la scadenza si controlla a ogni richiesta, non solo al login */
-  if (!session.ts || Date.now() - session.ts > SESSION_TTL_MS) {
+  if (!session.ts || Date.now() - session.ts > sessionTtlMs()) {
     sessions.delete(sid);
     return null;
   }
+  session.seen = Date.now();
   return session;
 }
 
 function sessionInfo(s) {
-  if (!s) return { role: null };
-  if (s.role === 'coach') return { role: 'coach', name: 'Coach' };
+  const permissions = s ? access.permissionsFor(s.role) : [];
+  if (!s) return { role: null, permissions: permissions };
+  if (s.role === 'admin') return { role: 'admin', name: 'Amministratore', permissions: permissions };
+  if (s.role === 'coach') return { role: 'coach', name: 'Coach', permissions: permissions };
   const a = state.athletes.find((x) => x.id === s.athleteId);
-  return { role: 'atleta', athleteId: s.athleteId, name: a ? a.name : '' };
+  return { role: 'atleta', athleteId: s.athleteId, name: a ? a.name : '', permissions: permissions };
+}
+
+/* ---------------- sessioni viste dall'amministratore ---------------- */
+function countSessionsFor(predicate) {
+  let n = 0;
+  sessions.forEach(function (s) { if (predicate(s)) n += 1; });
+  return n;
+}
+
+/* Etichetta non reversibile per l'elenco sessioni: mai una parte del token. */
+function sessionLabel(sid) {
+  return crypto.createHash('sha256').update(String(sid)).digest('hex').slice(0, 8);
+}
+
+function sessionPublic(sid, s) {
+  if (s.role === 'atleta') {
+    const athlete = state.athletes.find(function (x) { return x.id === s.athleteId; });
+    return {
+      id: sessionLabel(sid),
+      role: s.role,
+      athleteId: s.athleteId,
+      name: athlete ? athlete.name : '(atleta rimosso)',
+      created: s.created || s.ts || 0,
+      seen: s.seen || s.ts || 0,
+      ip: s.ip || '',
+      agent: s.agent || ''
+    };
+  }
+  return {
+    id: sessionLabel(sid),
+    role: s.role,
+    name: s.role === 'admin' ? 'Amministratore' : 'Coach',
+    created: s.created || s.ts || 0,
+    seen: s.seen || s.ts || 0,
+    ip: s.ip || '',
+    agent: s.agent || ''
+  };
+}
+
+function pruneExpiredSessions() {
+  const cutoff = Date.now() - sessionTtlMs();
+  let removed = 0;
+  sessions.forEach(function (value, key) {
+    if (!value.ts || value.ts < cutoff) { sessions.delete(key); removed += 1; }
+  });
+  return removed;
+}
+
+function lastLoginFromAudit(role, target) {
+  if (!Array.isArray(state.audit)) return 0;
+  for (let i = state.audit.length - 1; i >= 0; i -= 1) {
+    const entry = state.audit[i];
+    if (entry.action === 'login' && entry.ok && entry.role === role && entry.target === target) return entry.at;
+  }
+  return 0;
 }
 
 /* Rimuove i segreti (token OAuth, API key) dallo stato prima di inviarlo al client.
@@ -574,8 +748,6 @@ async function api(req, res, pathname, searchParams) {
       });
     }
     await checkRemoteNow();
-    const blocked = storageBlocker();
-    if (blocked) return sendJson(res, 503, { error: blocked });
     const body = await bodyJson(req);
     if (!body) return sendJson(res, 400, { error: 'richiesta non valida' });
 
@@ -583,8 +755,11 @@ async function api(req, res, pathname, searchParams) {
     const pass = String(body.pass || '');
     let found = null;
 
-    /* tollero spazi accidentali all'inizio o alla fine della password */
-    if (user.toLowerCase() === COACH_USER.toLowerCase() && checkCoachPass(pass)) {
+    /* Amministratore del sito: utente dedicato, password mai esposta. */
+    if (user.toLowerCase() === ADMIN_USER.toLowerCase() && checkAdminPass(pass)) {
+      found = { role: 'admin' };
+    } else if (user.toLowerCase() === COACH_USER.toLowerCase() && checkCoachPass(pass)) {
+      /* tollero spazi accidentali all'inizio o alla fine della password */
       found = { role: 'coach' };
     } else {
       const ids = Object.keys(state.auth || {});
@@ -599,20 +774,35 @@ async function api(req, res, pathname, searchParams) {
 
     if (!found) {
       noteLoginFailure(req);
+      audit(auditFrom(req, null, 'login', user, { ok: false, meta: { motivo: 'credenziali non valide' } }));
       return sendJson(res, 401, { error: 'Credenziali non valide' });
     }
     clearLoginFailures(req);
+    const blocked = storageBlocker();
+    if (blocked) {
+      /* L'amministratore entra lo stesso: serve a vedere e correggere la causa. */
+      if (found.role !== 'admin') return sendJson(res, 503, { error: blocked });
+    }
 
-    /* scarto le sessioni vecchie */
-    const cutoff = Date.now() - SESSION_TTL_MS;
+    /* scarto le sessioni scadute */
+    const cutoff = Date.now() - sessionTtlMs();
     sessions.forEach((v, k) => { if (!v.ts || v.ts < cutoff) sessions.delete(k); });
 
     const sid = crypto.randomBytes(24).toString('hex');
-    const session = Object.assign({ ts: Date.now() }, found);
+    const now = Date.now();
+    const session = Object.assign({
+      ts: now,
+      created: now,
+      seen: now,
+      ip: clientIp(req),
+      agent: String(req.headers['user-agent'] || '').slice(0, 120)
+    }, found);
     sessions.set(sid, session);
     const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
-const cookieSecure = isProduction ? '; Secure' : '';
-res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000' + cookieSecure);
+    const cookieSecure = isProduction ? '; Secure' : '';
+    const maxAge = Math.round(sessionTtlMs() / 1000);
+    res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
+    audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : found.role, { ok: true }));
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
   }
 
@@ -632,6 +822,10 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     await checkRemoteNow();
     return sendJson(res, 200, {
       coachUser: COACH_USER,
+      adminUser: ADMIN_USER,
+      adminConfigured: !!(state && state.adminPass),
+      adminPasswordGenerated: !!(state && state.adminPass && state.adminPass.setBy === 'generated'),
+      adminPasswordFromEnv: !!(state && state.adminPass && state.adminPass.setBy === 'env'),
       passwordFromEnv: PASSWORD_FROM_ENV,
       defaultPassword: !PASSWORD_FROM_ENV,
       needsSetup: !(state && state.coachPass),
@@ -650,9 +844,9 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     });
   }
 
-  /* Cambia la password del coach: serve essere collegati come coach, oppure
-     indicare la password attuale. La scelta fatta qui sostituisce quella
-     iniziale e da quel momento vale solo questa. */
+  /* Cambia la password del coach: serve essere collegati come coach o
+     amministratore, oppure indicare la password attuale. La scelta fatta qui
+     sostituisce quella iniziale e da quel momento vale solo questa. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
     await checkRemoteNow();
     const blocked = storageBlocker();
@@ -660,22 +854,28 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     const body = await bodyJson(req);
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
-    /* Serve essere collegati come coach, oppure dare la password attuale. */
-    const asCoach = !!(sess && sess.role === 'coach');
-    if (state && state.coachPass && !asCoach && !checkCoachPass(String((body && body.oldPass) || ''))) {
+    /* Serve essere collegati come coach o admin, oppure dare la password attuale. */
+    const asStaff = !!(sess && access.isStaff(sess.role));
+    if (state && state.coachPass && !asStaff && !checkCoachPass(String((body && body.oldPass) || ''))) {
       return sendJson(res, 403, { error: 'password attuale non valida' });
     }
-    const salt = crypto.randomBytes(16).toString('hex');
-    state.coachPass = { salt, hash: hashPass(fresh, salt), setBy: 'user' };
+    const made = makePass(fresh);
+    state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'user' };
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'coach-password', 'coach'));
     return sendJson(res, 200, { ok: true });
   }
 
   if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
 
+  /* Manutenzione: solo l'amministratore può lavorare. */
+  if (settings().maintenance && sess.role !== 'admin') {
+    return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
+  }
+
   if (pathname === '/api/food-search' && req.method === 'GET') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
     if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
     try {
@@ -687,7 +887,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/research-search' && req.method === 'GET') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nella letteratura' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nella letteratura' });
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 180);
     if (query.length < 3) return sendJson(res, 400, { error: 'inserisci almeno tre caratteri' });
     try {
@@ -699,7 +899,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/health') {
-    return sendJson(res, 200, {
+    const base = {
       version: APP_VERSION,
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
       configured: USE_SUPABASE,
@@ -712,11 +912,32 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
       athletes: state ? state.athletes.length : 0,
       updatedAt: state ? (state.updatedAt || 0) : 0,
       error: lastRemoteError || ''
-    });
+    };
+    if (sess.role !== 'admin') return sendJson(res, 200, base);
+    /* Dettagli operativi: solo per l'amministratore del sito. */
+    return sendJson(res, 200, Object.assign(base, {
+      admin: {
+        user: ADMIN_USER,
+        passwordFromEnv: adminPasswordManagedByEnv(),
+        uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+        sessions: sessions.size,
+        auditEntries: Array.isArray(state.audit) ? state.audit.length : 0,
+        settings: settings(),
+        node: process.version,
+        memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+        storageError: storageError || '',
+        supabaseHost: SB_HOST,
+        supabaseConfigError: SB_CONFIG_ERROR,
+        authEntries: Object.keys(state.auth || {}).length,
+        recipes: (state.recipes || []).length,
+        groups: (state.groups || []).length,
+        notifications: (state.notifications || []).length
+      }
+    }));
   }
 
   if (pathname === '/api/state' && req.method === 'GET') {
-    if (sess.role === 'coach') {
+    if (access.isStaff(sess.role)) {
       const sanitized = sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
@@ -732,7 +953,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/state' && req.method === 'PUT') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach può modificare i piani' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach può modificare i piani' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
     if (!body || !Array.isArray(body.foods) || !Array.isArray(body.schemes) || !Array.isArray(body.athletes) ||
@@ -855,7 +1076,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/code' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     const body = await bodyJson(req);
     const entry = state.auth[body && body.id];
     if (!entry) return sendJson(res, 404, { error: 'accesso non trovato' });
@@ -891,6 +1112,9 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
      Il coach vede e modifica sempre (/api/code). */
   if (pathname === '/api/athlete-password' && req.method === 'POST') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!settings().allowAthleteSelfPassword) {
+      return sendJson(res, 403, { error: 'il cambio password personale è disattivato: chiedi al coach' });
+    }
     const body = await bodyJson(req);
     const oldPass = String((body && body.oldPass) || '');
     const newPass = String((body && body.newPass) || '');
@@ -903,14 +1127,25 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/reset' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    /* Il ripristino dei dati dimostrativi cancella tutto: solo l'amministratore. */
+    if (!access.can(sess.role, 'data:reset')) return sendJson(res, 403, { error: 'operazione riservata all\'amministratore' });
+    const body = await bodyJson(req);
+    if (String((body && body.confirm) || '') !== 'RESET') {
+      return sendJson(res, 400, { error: 'conferma mancante: inviare confirm: "RESET"' });
+    }
     const previousState = state;
     state = seedState(state.auth || {});
+    /* La password dell'amministratore, le impostazioni e il registro non sono
+       dati dimostrativi: sopravvivono al ripristino. */
+    state.adminPass = previousState.adminPass || state.adminPass;
+    state.settings = previousState.settings || state.settings;
+    state.audit = previousState.audit || [];
     state.updatedAt = Date.now();
     if (!(await persist())) {
       state = previousState;
       return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
     }
+    audit(auditFrom(req, sess, 'reset-demo', 'state'));
     return sendJson(res, 200, { ok: true });
   }
 
@@ -933,13 +1168,13 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/groups' && req.method === 'GET') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     ensureGroups();
     return sendJson(res, 200, { groups: state.groups || [], notifications: state.notifications || [] });
   }
 
   if (pathname === '/api/groups' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var gBody = await bodyJson(req);
     var gName = String((gBody && gBody.name) || '').trim();
@@ -954,7 +1189,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/groups' && req.method === 'PUT') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var uBody = await bodyJson(req);
     var uGid = uBody && uBody.id;
@@ -969,7 +1204,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/groups' && req.method === 'DELETE') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var dBody = await bodyJson(req);
     var dGid = dBody && dBody.id;
@@ -981,7 +1216,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
 
   /* Notifica rapida a un gruppo (coach) */
   if (pathname === '/api/notify-group' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var nBody = await bodyJson(req);
     var nGid = nBody && nBody.groupId;
@@ -1017,7 +1252,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
 
   /* ==================== Email (coach) — Resend ==================== */
   if (pathname === '/api/email-config' && req.method === 'GET') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     return sendJson(res, 200, {
       configured: !!process.env.RESEND_API_KEY,
       emailFrom: process.env.EMAIL_FROM || ''
@@ -1025,7 +1260,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/send-email' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var eBody = await bodyJson(req);
     var eTo = String((eBody && eBody.to) || '').trim();
@@ -1292,7 +1527,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/recipes' && req.method === 'POST') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var rb = await bodyJson(req);
     var rName = String((rb && rb.name) || '').trim();
@@ -1335,7 +1570,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/recipes' && req.method === 'PUT') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var rub = await bodyJson(req);
     var ruId = rub && rub.id;
@@ -1368,7 +1603,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
   }
 
   if (pathname === '/api/recipes' && req.method === 'DELETE') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var rdb = await bodyJson(req);
     var rdId = rdb && rdb.id;
@@ -1459,7 +1694,7 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
 
   /* ==================== Analytics (coach) ==================== */
   if (pathname === '/api/analytics' && req.method === 'GET') {
-    if (sess.role !== 'coach') return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     var athletes = state.athletes || [];
     var analytics = athletes.map(function (a) {
       var logs = a.log || [];
@@ -1730,6 +1965,378 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     return sendJson(res, 200, { plan: plan });
   }
 
+  /* ==================== amministrazione del sito ==================== */
+  /* Tutte le rotte qui sotto sono riservate all'amministratore: il coach
+     gestisce atleti e piani, ma non l'archivio, le sessioni o le impostazioni. */
+  if (pathname.indexOf('/api/admin/') === 0 && !access.isAdmin(sess.role)) {
+    return sendJson(res, 403, { error: 'riservato all\'amministratore del sito' });
+  }
+
+  if (pathname === '/api/admin/overview' && req.method === 'GET') {
+    const list = [];
+    sessions.forEach(function (s, sid) { list.push(sessionPublic(sid, s)); });
+    return sendJson(res, 200, {
+      version: APP_VERSION,
+      schemaVersion: state.schemaVersion || 1,
+      storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
+      ready: storageReady,
+      canWrite: !storageBlocker(),
+      storageError: storageError || '',
+      lastRemoteError: lastRemoteError || '',
+      schemaMissing: schemaMissing,
+      supabaseHost: SB_HOST,
+      supabaseConfigError: SB_CONFIG_ERROR,
+      historyReady: USE_SUPABASE && historyReady !== false,
+      lastSnapshotAt: lastSnapshotAt,
+      uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+      node: process.version,
+      memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+      adminUser: ADMIN_USER,
+      coachUser: COACH_USER,
+      adminPasswordFromEnv: adminPasswordManagedByEnv(),
+      coachPasswordFromEnv: PASSWORD_FROM_ENV,
+      counts: {
+        athletes: state.athletes.length,
+        auths: Object.keys(state.auth || {}).length,
+        foods: state.foods.length,
+        schemes: state.schemes.length,
+        recipes: (state.recipes || []).length,
+        groups: (state.groups || []).length,
+        notifications: (state.notifications || []).length,
+        studies: (state.savedStudies || []).length,
+        sessions: sessions.size,
+        audit: Array.isArray(state.audit) ? state.audit.length : 0,
+        foodLogEntries: state.athletes.reduce(function (sum, a) { return sum + (a.foodLog || []).length; }, 0),
+        checkins: state.athletes.reduce(function (sum, a) {
+          return sum + (a.log || []).filter(function (l) { return l.author === 'atleta'; }).length;
+        }, 0)
+      },
+      settings: settings(),
+      updatedAt: state.updatedAt || 0,
+      sessionsSample: list.slice(0, 5)
+    });
+  }
+
+  if (pathname === '/api/admin/sessions' && req.method === 'GET') {
+    const list = [];
+    sessions.forEach(function (s, sid) { list.push(sessionPublic(sid, s)); });
+    list.sort(function (a, b) { return (b.seen || 0) - (a.seen || 0); });
+    return sendJson(res, 200, { sessions: list, total: list.length });
+  }
+
+  if (pathname === '/api/admin/sessions/revoke' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const scope = String(body.scope || 'others');
+    let removed = 0;
+    const currentSid = (function () {
+      const auth = req.headers.authorization || '';
+      const m = /^Bearer\s+(.+)$/i.exec(auth);
+      return m ? m[1].trim() : parseCookies(req).fc_sid;
+    })();
+    sessions.forEach(function (s, sid) {
+      if (scope === 'all') { sessions.delete(sid); removed += 1; return; }
+      if (scope === 'role' && s.role === body.role && sid !== currentSid) { sessions.delete(sid); removed += 1; return; }
+      if (scope === 'athlete' && s.athleteId === body.athleteId) { sessions.delete(sid); removed += 1; return; }
+      if (scope === 'others' && sid !== currentSid) { sessions.delete(sid); removed += 1; }
+    });
+    audit(auditFrom(req, sess, 'sessions-revoke', scope, { removed: removed }));
+    return sendJson(res, 200, { ok: true, removed: removed, remaining: sessions.size });
+  }
+
+  if (pathname === '/api/admin/audit' && req.method === 'GET') {
+    const limit = Math.min(200, Math.max(1, Number(searchParams && searchParams.get('limit')) || 100));
+    const all = Array.isArray(state.audit) ? state.audit.slice().reverse() : [];
+    return sendJson(res, 200, { entries: all.slice(0, limit), total: all.length, cap: access.AUDIT_CAP });
+  }
+
+  if (pathname === '/api/admin/settings' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      settings: settings(),
+      defaults: access.DEFAULT_SETTINGS,
+      bounds: access.SETTINGS_BOUNDS
+    });
+  }
+
+  if (pathname === '/api/admin/settings' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const patch = body && body.settings ? body.settings : body;
+    const applied = access.applySettingsPatch(state.settings, patch);
+    if (applied.errors.length) return sendJson(res, 400, { error: applied.errors.join('; ') });
+    state.settings = applied.settings;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'settings', 'state', { changed: Object.keys(patch || {}) }));
+    return sendJson(res, 200, { ok: true, settings: state.settings });
+  }
+
+  if (pathname === '/api/admin/users' && req.method === 'GET') {
+    const rows = [{
+      role: 'admin',
+      name: 'Amministratore del sito',
+      user: ADMIN_USER,
+      id: 'admin',
+      passwordManagedByEnv: adminPasswordManagedByEnv(),
+      passwordSetBy: state.adminPass ? state.adminPass.setBy : 'assente',
+      lastLogin: lastLoginFromAudit('admin', 'admin'),
+      sessions: countSessionsFor(function (s) { return s.role === 'admin'; })
+    }, {
+      role: 'coach',
+      name: 'Coach / nutrizionista',
+      user: COACH_USER,
+      id: 'coach',
+      passwordManagedByEnv: PASSWORD_FROM_ENV,
+      passwordSetBy: state.coachPass ? state.coachPass.setBy : 'assente',
+      lastLogin: lastLoginFromAudit('coach', 'coach'),
+      sessions: countSessionsFor(function (s) { return s.role === 'coach'; })
+    }];
+    state.athletes.forEach(function (a) {
+      const credentials = (state.auth || {})[a.id] || {};
+      rows.push({
+        role: 'atleta',
+        id: a.id,
+        name: a.name,
+        user: credentials.user || '',
+        code: credentials.code || '',
+        weight: a.weight || null,
+        base: a.base || null,
+        lastLogin: lastLoginFromAudit('atleta', a.id),
+        sessions: countSessionsFor(function (s) { return s.role === 'atleta' && s.athleteId === a.id; })
+      });
+    });
+    return sendJson(res, 200, { users: rows });
+  }
+
+  if (pathname === '/api/admin/coach-password' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const fresh = String((body && body.newPass) || '');
+    if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
+    const made = makePass(fresh);
+    state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'admin' };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'coach-password-reset', 'coach'));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/admin/admin-password' && req.method === 'POST') {
+    if (adminPasswordManagedByEnv()) {
+      return sendJson(res, 409, { error: 'la password dell\'amministratore è gestita dalla variabile ADMIN_PASSWORD su Render: modificala lì' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const oldPass = String((body && body.oldPass) || '');
+    const fresh = String((body && body.newPass) || '');
+    if (!checkAdminPass(oldPass)) return sendJson(res, 403, { error: 'password attuale non valida' });
+    if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
+    const made = makePass(fresh);
+    state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'admin-password', 'admin'));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/admin/athlete-password' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const entry = state.auth && state.auth[body.id];
+    if (!entry) return sendJson(res, 404, { error: 'accesso atleta non trovato' });
+    const wanted = body.code != null ? String(body.code).trim() : '';
+    if (wanted && wanted.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
+    entry.code = wanted || randomCode();
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'athlete-password', body.id));
+    return sendJson(res, 200, { ok: true, user: entry.user, code: entry.code });
+  }
+
+  if (pathname === '/api/admin/backups' && req.method === 'GET') {
+    if (!USE_SUPABASE) {
+      return sendJson(res, 200, {
+        available: false,
+        reason: 'Lo storico delle copie è disponibile solo con Supabase configurato.',
+        backups: []
+      });
+    }
+    try {
+      const rows = await sbHistoryList(50);
+      return sendJson(res, 200, { available: true, backups: rows, settings: { intervalMinutes: settings().snapshotIntervalMinutes, retentionDays: settings().snapshotRetentionDays } });
+    } catch (e) {
+      return sendJson(res, 200, { available: false, reason: e.message, backups: [] });
+    }
+  }
+
+  if (pathname === '/api/admin/backups/create' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    try {
+      const snapshot = JSON.parse(JSON.stringify(state));
+      await sbHistoryInsert(snapshot, 'manuale');
+      lastSnapshotAt = Date.now();
+      audit(auditFrom(req, sess, 'backup-create', 'state'));
+      return sendJson(res, 200, { ok: true });
+    } catch (e) {
+      return sendJson(res, 502, { error: e.message });
+    }
+  }
+
+  if (pathname === '/api/admin/backups/get' && req.method === 'GET') {
+    const id = searchParams && searchParams.get('id');
+    try {
+      const row = await sbHistoryGet(id);
+      return sendJson(res, 200, { backup: row });
+    } catch (e) {
+      return sendJson(res, 404, { error: e.message });
+    }
+  }
+
+  if (pathname === '/api/admin/restore' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    if (String((body && body.confirm) || '') !== 'RIPRISTINA') {
+      return sendJson(res, 400, { error: 'conferma mancante: inviare confirm: "RIPRISTINA"' });
+    }
+    let snapshot = body && body.snapshot;
+    if (!snapshot && body && body.id) {
+      try {
+        const row = await sbHistoryGet(body.id);
+        snapshot = row && row.snapshot;
+      } catch (e) {
+        return sendJson(res, 404, { error: e.message });
+      }
+    }
+    if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.athletes)) {
+      return sendJson(res, 400, { error: 'copia non valida: manca l\'elenco atleti' });
+    }
+    let restored;
+    try {
+      restored = migrateState(JSON.parse(JSON.stringify(snapshot)));
+    } catch (e) {
+      return sendJson(res, 400, { error: 'copia non ripristinabile: ' + e.message });
+    }
+    /* Copia di sicurezza dello stato attuale prima di sostituirlo. */
+    try { await sbHistoryInsert(JSON.parse(JSON.stringify(state)), 'pre-ripristino'); } catch (e) { /* non blocca */ }
+    restored.adminPass = state.adminPass;
+    restored.settings = state.settings;
+    restored.audit = Array.isArray(state.audit) ? state.audit : [];
+    restored.auth = rebuildAuth(restored.auth || {}, restored.athletes);
+    restored.updatedAt = Date.now();
+    state = restored;
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato')));
+    return sendJson(res, 200, { ok: true, athletes: state.athletes.length, schemaVersion: state.schemaVersion });
+  }
+
+  if (pathname === '/api/admin/export' && req.method === 'GET') {
+    const includeCredentials = String(searchParams && searchParams.get('credentials')) === '1';
+    const copy = JSON.parse(JSON.stringify(state));
+    if (!includeCredentials) {
+      delete copy.auth;
+      delete copy.coachPass;
+      delete copy.adminPass;
+    }
+    copy.audit = Array.isArray(copy.audit) ? copy.audit.slice(-100) : [];
+    copy.exportedAt = Date.now();
+    copy.exportedBy = 'admin';
+    copy.appVersion = APP_VERSION;
+    const body = JSON.stringify(copy, null, 1);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-' + today() + '.json"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(body)
+    });
+    return res.end(body);
+  }
+
+  if (pathname === '/api/admin/integrity' && req.method === 'GET') {
+    const issues = [];
+    const add = function (level, code, message, ref) {
+      issues.push({ level: level, code: code, message: message, ref: ref || '' });
+    };
+    const athleteIds = {};
+    state.athletes.forEach(function (a) {
+      if (!a.id) add('error', 'athlete-senza-id', 'Atleta senza identificativo', a.name || '');
+      if (athleteIds[a.id]) add('error', 'atleta-duplicato', 'Identificativo atleta duplicato', a.id);
+      athleteIds[a.id] = true;
+      if (!(state.auth || {})[a.id]) add('error', 'atleta-senza-accesso', 'Atleta senza credenziali: non può entrare', a.name || a.id);
+      (a.week || []).forEach(function (schemeId, index) {
+        if (schemeId && !state.schemes.some(function (s) { return s.id === schemeId; })) {
+          add('error', 'giorno-schema-mancante', 'Il giorno ' + (index + 1) + ' punta a uno schema inesistente', (a.name || a.id) + ' → ' + schemeId);
+        }
+      });
+      Object.keys(a.overrides || {}).forEach(function (key) {
+        const parts = key.split('|');
+        const scheme = state.schemes.find(function (s) { return s.id === parts[0]; });
+        if (!scheme) { add('warn', 'override-schema-mancante', 'Personalizzazione su uno schema inesistente', key); return; }
+        const meal = (scheme.meals || []).find(function (m) { return m.id === parts[1]; });
+        if (!meal) { add('warn', 'override-pasto-mancante', 'Personalizzazione su un pasto inesistente', key); return; }
+        if (parts[2] && !(meal.items || []).some(function (i) { return i.id === parts[2]; })) {
+          add('warn', 'override-voce-mancante', 'Personalizzazione su una voce inesistente', key);
+        }
+      });
+      (a.foodLog || []).forEach(function (entry) {
+        if (entry.foodId && !state.foods.some(function (f) { return f.id === entry.foodId; })) {
+          add('info', 'diario-alimento-mancante', 'Voce del diario con alimento rimosso dalla libreria', (a.name || a.id) + ' → ' + (entry.foodName || entry.foodId));
+        }
+      });
+    });
+    const seenUsers = {};
+    Object.keys(state.auth || {}).forEach(function (id) {
+      const entry = state.auth[id] || {};
+      const key = String(entry.user || '').toLowerCase();
+      if (!key) add('error', 'accesso-senza-utente', 'Credenziale senza nome utente', id);
+      if (seenUsers[key]) add('error', 'utente-duplicato', 'Nome utente duplicato tra atleti', entry.user);
+      seenUsers[key] = true;
+      if (!athleteIds[id]) add('warn', 'accesso-orfano', 'Credenziale di un atleta che non esiste più', entry.user || id);
+    });
+    (state.groups || []).forEach(function (g) {
+      (g.ids || []).forEach(function (id) {
+        if (!athleteIds[id]) add('warn', 'gruppo-atleta-mancante', 'Gruppo con un atleta che non esiste più', (g.name || g.id) + ' → ' + id);
+      });
+    });
+    (state.notifications || []).forEach(function (n) {
+      if (n.to && !athleteIds[n.to]) add('info', 'notifica-orfana', 'Notifica destinata a un atleta rimosso', n.id);
+    });
+    (state.recipes || []).forEach(function (r) {
+      (r.ingredients || []).forEach(function (ing) {
+        if (!state.foods.some(function (f) { return f.id === ing.foodId; })) {
+          add('warn', 'ricetta-alimento-mancante', 'Ricetta con un ingrediente non più in libreria', (r.name || r.id) + ' → ' + ing.foodId);
+        }
+      });
+    });
+    const summary = { error: 0, warn: 0, info: 0 };
+    issues.forEach(function (i) { summary[i.level] += 1; });
+    return sendJson(res, 200, {
+      checked: {
+        athletes: state.athletes.length,
+        schemes: state.schemes.length,
+        foods: state.foods.length,
+        recipes: (state.recipes || []).length,
+        groups: (state.groups || []).length,
+        notifications: (state.notifications || []).length,
+        auth: Object.keys(state.auth || {}).length
+      },
+      summary: summary,
+      issues: issues.slice(0, 200),
+      totalIssues: issues.length
+    });
+  }
+
+  if (pathname === '/api/admin/cleanup' && req.method === 'POST') {
+    const removedSessions = pruneExpiredSessions();
+    const before = (state.notifications || []).length;
+    if (Array.isArray(state.notifications) && state.notifications.length > 500) {
+      state.notifications = state.notifications.slice(-500);
+    }
+    const removedNotifications = before - (state.notifications || []).length;
+    state.updatedAt = Date.now();
+    if (storageReady && !(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'cleanup', 'sessions', { removedSessions: removedSessions, removedNotifications: removedNotifications }));
+    return sendJson(res, 200, { ok: true, removedSessions: removedSessions, removedNotifications: removedNotifications });
+  }
+
   return sendJson(res, 404, { error: 'non trovato' });
 }
 
@@ -1836,9 +2443,11 @@ async function initStorage() {
     if (loaded) {
       state = loaded.state;
       const seeded = ensureCoachPass();
-      if ((loaded.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
+      const adminSeeded = ensureAdminPass();
+      if ((loaded.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
     } else {
       state = seedState({});
+      ensureAdminPass();
       if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
     }
     console.log('Archivio: file locale ' + STATE_FILE);
@@ -1851,10 +2460,12 @@ async function initStorage() {
       if (remote) {
         state = remote.state;
         const seeded = ensureCoachPass();
-        if ((remote.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+        const adminSeeded = ensureAdminPass();
+        if ((remote.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
         console.log('Archivio: Supabase, ' + remote.state.athletes.length + ' atleti caricati.');
       } else {
         state = seedState({});
+        ensureAdminPass();
         const ok = await persist();
         if (!ok) throw new Error('primo salvataggio Supabase non riuscito');
         console.log('Archivio: Supabase, primi dati di esempio creati.');
@@ -1874,6 +2485,9 @@ async function initStorage() {
      scritture. L'accesso resta sospeso finché la causa non è risolta. */
   remoteOffline = true;
   state = seedState({});
+  /* Anche con l'archivio remoto irraggiungibile l'amministratore deve poter
+     entrare e vedere la causa dal pannello. */
+  ensureAdminPass();
   console.error('Archivio: Supabase non utilizzabile (' + lastRemoteError + '). Riprovo in background ogni 30 secondi.');
   scheduleRemoteRecovery();
 }
@@ -1893,10 +2507,12 @@ async function remoteRecovery() {
       state = remote.state;
       remoteOffline = false;
       const seeded = ensureCoachPass();
-      if ((remote.migrated || seeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+      const adminSeeded = ensureAdminPass();
+      if ((remote.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
     } else {
       state = seedState({});
       remoteOffline = false;
+      ensureAdminPass();
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
     }
     storageReady = true;

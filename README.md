@@ -1,16 +1,17 @@
 # Fuel Coach
 
-Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include due ruoli: coach/nutrizionista e atleta.
+Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.0.1** (vedi `CHANGELOG.md`).
+Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
 - `index.html` — struttura e stile dell'interfaccia
-- `app.js` — viste coach/atleta, diario alimentare, idratazione, ricette, analytics
+- `app.js` — viste coach/atleta, diario alimentare, idratazione, ricette, analytics, pannello di amministrazione
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
+- `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — connettori per Open Food Facts (anche barcode), PubMed/NCBI, Strava, Intervals.icu, Garmin, Wahoo, TrainingPeaks e parser FIT/TCX/CSV
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v5)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v6)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -60,9 +61,9 @@ Versione corrente: **3.0.1** (vedi `CHANGELOG.md`).
 ### Backup e persistenza
 - Supabase (piano Free) per stato condiviso persistente
 - Fallback file locale (`data/state.json`) quando Supabase non è configurato
-- Storico su Supabase (`fuel_state_history`, 90 giorni)
+- Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
-- Backup automatico giornaliero su GitHub Actions
+- Backup automatico giornaliero su GitHub Actions come artefatto del workflow (30 giorni), mai nel repository
 - Migrazioni schema v1→v5 automatiche
 
 ## Avvio e configurazione
@@ -74,6 +75,8 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
 | `COACH_PASSWORD` | password accettata finché non ne scegli una tua | `cosch2026` |
+| `ADMIN_USER` | utente amministratore del sito | `admin` |
+| `ADMIN_PASSWORD` | password dell'amministratore; se vuota viene generata e scritta nel log | vuoto |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
 | `SUPABASE_SERVICE_KEY` | chiave segreta Supabase, solo server | vuoto |
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
@@ -88,6 +91,34 @@ La prima volta si entra come utente `coach` con la password iniziale indicata qu
 
 Gli atleti possono cambiare la propria password dal profilo; il coach può reimpostare la password di un atleta dalla scheda atleta.
 
+### Amministratore del sito
+
+Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra con l'utente `ADMIN_USER` (predefinito `admin`) e la password `ADMIN_PASSWORD`.
+
+- Se `ADMIN_PASSWORD` è impostata, quella è la password e si cambia solo da Render.
+- Se è vuota, al primo avvio il server genera una password casuale e la scrive **una sola volta** nel log del servizio (`[Fuel Coach] Password amministratore generata: …`). Su Render si legge in **Logs**. Poi si cambia dal pannello **Amministrazione → Manutenzione**.
+- La password non viene mai restituita da nessuna API e non compare in nessuna pagina.
+
+Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, registro delle operazioni e controllo di integrità dei dati.
+
+#### Chi può fare cosa
+
+| Azione | Amministratore | Coach | Atleta |
+|---|---|---|---|
+| Piani, atleti, gruppi, messaggi | sì | sì | no |
+| Ricerca alimenti e letteratura | sì | sì | no |
+| Propria settimana, check-in, diario, idratazione | — | — | sì |
+| Password degli atleti | sì | sì | solo la propria |
+| Password del coach | sì | solo la propria | no |
+| Password dell'amministratore | sì (se non da ambiente) | no | no |
+| Sessioni, revoca accessi | sì | no | no |
+| Backup e ripristino da storico | sì | esportazione manuale | no |
+| Impostazioni, manutenzione | sì | no | no |
+| Ripristino dati dimostrativi | sì | no | no |
+| Registro operazioni e integrità | sì | no | no |
+
+L'elenco macchina è in `access.js` (`PERMISSIONS`) ed è applicato dal server su ogni rotta; il client riceve gli stessi permessi con la sessione e nasconde solo i comandi che il server rifiuterebbe comunque.
+
 Se la password viene dimenticata: esporta un **Backup**, elimina lo stato dell'archivio (la riga `fuel_state` su Supabase, oppure `DATA_DIR/state.json`), ricarica la pagina per ricreare i dati di esempio e riapplica il backup dal pulsante **Backup**. I dati tornano e la password ridiventa quella iniziale, perché le copie di sicurezza non contengono le credenziali.
 
 ## Persistenza, backup e ritorno indietro
@@ -98,7 +129,7 @@ Le copie di sicurezza vivono su tre livelli:
 
 1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
-3. **Backup automatico GitHub** — workflow `.github/workflows/backup.yml` esegue un backup giornaliero dello stato su un branch dedicato del repository.
+3. **Backup automatico GitHub** — il workflow `.github/workflows/backup.yml` scarica lo stato ogni giorno e lo conserva come artefatto del workflow per 30 giorni, senza mai scriverlo nel repository.
 4. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
 
 La versione in esecuzione è visibile in `GET /api/login-info` (`version`) e nella scheda **Archivio e versione** del menu.
@@ -202,7 +233,20 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `POST /api/backup/import` — importa stato
 
 ### Health
-- `GET /api/health` — stato server (versione, storage, ready, richiede sessione)
+- `GET /api/health` — stato server (versione, storage, ready, richiede sessione); per l'amministratore include anche impostazioni, sessioni, memoria e dettagli archivio
+
+### Amministrazione (solo ruolo admin)
+- `GET /api/admin/overview` — stato completo dell'installazione
+- `GET /api/admin/users` — amministratore, coach e atleti con accessi e sessioni
+- `GET /api/admin/sessions` · `POST /api/admin/sessions/revoke` — sessioni attive e revoca
+- `GET /api/admin/settings` · `POST /api/admin/settings` — impostazioni operative
+- `GET /api/admin/backups` · `POST /api/admin/backups/create` · `GET /api/admin/backups/get?id=` · `POST /api/admin/restore` — copie e ripristino
+- `GET /api/admin/audit` — registro delle operazioni
+- `GET /api/admin/integrity` — controllo coerenza dati
+- `POST /api/admin/cleanup` — pulizia sessioni e notifiche
+- `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`
+- `GET /api/admin/export` — archivio completo in JSON (senza credenziali salvo `?credentials=1`)
+- `POST /api/reset` — ripristino dati dimostrativi (richiede `confirm: "RESET"`)
 
 ## Test
 
@@ -214,7 +258,8 @@ npm test
 
 ## Ruoli e funzionalità
 
-- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, backup, accessi atleta.
+- **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach.
+- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
 - **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, collegamenti Strava/Intervals.icu/Garmin/Wahoo/TrainingPeaks e caricamento attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.

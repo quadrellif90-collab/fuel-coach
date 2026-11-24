@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 5;
+  var SCHEMA_VERSION = 6;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -72,6 +72,14 @@
   };
 
   /* ===================== utilità ===================== */
+  function isStaff() { return ROLE === 'coach' || ROLE === 'admin'; }
+  function isAdmin() { return ROLE === 'admin'; }
+  /* I permessi arrivano dal server con la sessione: qui servono solo a non
+     mostrare comandi che verrebbero comunque rifiutati. */
+  function can(action) {
+    if (!ME || !Array.isArray(ME.permissions)) return false;
+    return ME.permissions.indexOf('*') >= 0 || ME.permissions.indexOf(action) >= 0;
+  }
   function $(sel) { return document.querySelector(sel); }
   function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
   function esc(s) {
@@ -153,7 +161,7 @@
   }
 
   function save() {
-    if (ROLE !== 'coach' || !S) return;
+    if (!isStaff() || !S) return;
     if (pushing) { pushAgain = true; return; }
     setSync('busy');
     clearTimeout(pushTimer);
@@ -209,7 +217,7 @@
   /* Copia di sicurezza nel browser: se il server perde lo stato (riavvio del
      container), il coach se la vede proporre e la ricarica. */
   function cacheState() {
-    if (ROLE !== 'coach' || !S) return;
+    if (!isStaff() || !S) return;
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({
         at: Date.now(),
@@ -526,12 +534,19 @@
     { id: 'analytics', label: 'Analytics' }
   ];
 
+  function navForRole() {
+    if (!isAdmin()) return NAV;
+    return [{ id: 'admin', label: 'Amministrazione' }].concat(NAV);
+  }
+
   function renderNav() {
+    var items = navForRole();
     var active = (UI.view === 'atleta') ? 'atleti' : UI.view;
     var unread = S ? S.athletes.reduce(function (total, a) {
       return total + (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n.readAt && !n._deleted; }).length;
     }, 0) : 0;
     var counts = {
+      admin: '',
       atleti: S ? S.athletes.length : 0,
       gruppi: S ? (S.groups || []).length : 0,
       ricette: S ? (S.recipes || []).length : 0,
@@ -542,13 +557,16 @@
       evidenze: S ? (S.savedStudies || []).length : 0,
       spesa: ''
     };
-    $('#nav').innerHTML = NAV.map(function (n) {
+    $('#nav').innerHTML = items.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
         '<span>' + n.label + '</span>' +
         (counts[n.id] !== '' ? '<em>' + counts[n.id] + '</em>' : '') +
       '</button>';
     }).join('');
-    $('#bottomnav').innerHTML = NAV.map(function (n) {
+    /* Sul telefono la barra in basso resta a cinque voci: le altre stanno in
+       "Altro", come nelle app native. */
+    var bottomItems = items.slice(0, 4);
+    $('#bottomnav').innerHTML = bottomItems.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
     }).join('') + '<button data-act="moreMenu">Altro</button>';
   }
@@ -558,11 +576,12 @@
     var shell = document.querySelector('.app');
     var side = document.querySelector('.side');
     var bn = document.getElementById('bottomnav');
-    if (side) side.style.display = (ROLE === 'coach') ? '' : 'none';
-    if (bn) bn.style.display = (ROLE === 'coach') ? '' : 'none';
-    if (shell) shell.style.gridTemplateColumns = (ROLE === 'coach') ? '' : '1fr';
+    var staff = isStaff();
+    if (side) side.style.display = staff ? '' : 'none';
+    if (bn) bn.style.display = staff ? '' : 'none';
+    if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'analytics', 'mio'].forEach(function (v) {
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'analytics', 'admin', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -571,7 +590,12 @@
     if (ROLE === 'atleta') { show('mio'); renderMio(); return; }
 
     renderNav();
-    if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
+    if (UI.view === 'admin' && isAdmin()) {
+      show('admin');
+      renderAdmin();
+      if (!ADMIN_DATA.overview && !ADMIN_DATA.loading) adminLoad('panoramica');
+    }
+    else if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
     else if (UI.view === 'alimenti') { show('alimenti'); renderAlimenti(); }
     else if (UI.view === 'ricette') { show('ricette'); renderRicette(); }
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
@@ -2067,6 +2091,7 @@
 
     var nav = t.closest('[data-nav]');
     if (nav) {
+      closeModal();
       UI.view = nav.getAttribute('data-nav');
       UI.schemeId = null;
       render();
@@ -2079,6 +2104,12 @@
       UI.tab = 'piano'; UI.day = 0;
       UI.view = 'atleta';
       render();
+      return;
+    }
+
+    var adminTabEl = t.closest('[data-admin-tab]');
+    if (adminTabEl) {
+      adminLoad(adminTabEl.getAttribute('data-admin-tab'));
       return;
     }
 
@@ -2331,17 +2362,194 @@
     var sc = schemeById(UI.schemeId);
 
     switch (name) {
+      /* ---------- amministrazione ---------- */
+      case 'adminTab':
+        adminLoad(el.getAttribute('data-tab'));
+        break;
+
+      case 'adminGoto':
+        UI.view = 'admin';
+        render();
+        break;
+
+      case 'adminRefresh':
+        adminLoad(ADMIN_TAB);
+        break;
+
+      case 'adminExport':
+        downloadExport();
+        break;
+
+      case 'adminRevokeAll':
+        if (!isAdmin()) return;
+        confirmDialog('Chiudere le altre sessioni?', 'Restano attive solo le tue. Coach e atleti dovranno rientrare.', 'Chiudi', function () {
+          api('POST', '/api/admin/sessions/revoke', { scope: 'others' }).then(function (r) {
+            closeModal();
+            toast('Chiuse ' + (r.removed || 0) + ' sessioni');
+            adminLoad('sessioni');
+          }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        });
+        break;
+
+      case 'adminRevokeAthlete':
+        if (!isAdmin()) return;
+        api('POST', '/api/admin/sessions/revoke', { scope: 'athlete', athleteId: el.getAttribute('data-id') })
+          .then(function (r) { toast('Chiuse ' + (r.removed || 0) + ' sessioni'); adminLoad('utenti'); })
+          .catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+
+      case 'adminAthletePass': {
+        if (!isAdmin()) return;
+        var targetId = el.getAttribute('data-id');
+        confirmDialog('Nuova password per l\'atleta?', 'La password attuale smetterà di funzionare. Potrai copiarla dal riepilogo.', 'Genera', function () {
+          api('POST', '/api/admin/athlete-password', { id: targetId }).then(function (r) {
+            closeModal();
+            toast('Nuova password: ' + (r.code || ''));
+            adminLoad('utenti');
+          }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        });
+        break;
+      }
+
+      case 'adminSnapshot':
+        if (!isAdmin()) return;
+        api('POST', '/api/admin/backups/create', {}).then(function () {
+          toast('Copia creata');
+          adminLoad('backup');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+
+      case 'adminRestore': {
+        if (!isAdmin()) return;
+        var backupId = el.getAttribute('data-id');
+        confirmDialog('Ripristinare questa copia?',
+          'Lo stato attuale viene prima copiato, poi sostituito con quello scelto. Piani e messaggi successivi alla copia andranno persi.',
+          'Ripristina', function () {
+            api('POST', '/api/admin/restore', { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
+              closeModal();
+              toast('Ripristinati ' + (r.athletes || 0) + ' atleti');
+              api('GET', '/api/state').then(function (st) { S = st; normalize(); render(); adminLoad('backup'); });
+            }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+          });
+        break;
+      }
+
+      case 'adminToggleMaintenance': {
+        if (!isAdmin()) return;
+        var current = (ADMIN_DATA.overview && ADMIN_DATA.overview.settings && ADMIN_DATA.overview.settings.maintenance) ||
+          (ADMIN_DATA.settings && ADMIN_DATA.settings.settings && ADMIN_DATA.settings.settings.maintenance) || false;
+        api('POST', '/api/admin/settings', { settings: { maintenance: !current } }).then(function () {
+          toast(!current ? 'Manutenzione attiva' : 'Manutenzione disattivata');
+          adminLoad('manutenzione');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+      }
+
+      case 'adminCleanup':
+        if (!isAdmin()) return;
+        api('POST', '/api/admin/cleanup', {}).then(function (r) {
+          toast('Pulizia: ' + (r.removedSessions || 0) + ' sessioni, ' + (r.removedNotifications || 0) + ' notifiche');
+          adminLoad('manutenzione');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+
+      case 'adminResetDemo':
+        if (!isAdmin()) return;
+        confirmDialog('Ripristinare i dati dimostrativi?',
+          'Tutti gli atleti, i piani e i messaggi reali vengono cancellati. Password di amministratore, impostazioni e registro restano.',
+          'Ripristina', function () {
+            api('POST', '/api/reset', { confirm: 'RESET' }).then(function () {
+              closeModal();
+              toast('Dati dimostrativi ripristinati');
+              location.reload();
+            }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+          });
+        break;
+
+      case 'adminCoachPass': {
+        if (!isAdmin()) return;
+        openModal(
+          '<h2>Nuova password del coach</h2>' +
+          '<p class="hint">Da questo momento il coach entra solo con questa password.</p>' +
+          '<label class="field"><span>Nuova password (almeno 6 caratteri)</span><input class="input" id="adminNewCoachPass" type="password" autocomplete="new-password"></label>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminCoachPassSave">Salva</button></div>'
+        );
+        break;
+      }
+
+      case 'adminCoachPassSave': {
+        if (!isAdmin()) return;
+        var coachPass = ($('#adminNewCoachPass') || {}).value || '';
+        api('POST', '/api/admin/coach-password', { newPass: coachPass }).then(function () {
+          closeModal();
+          toast('Password del coach aggiornata');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+      }
+
+      case 'adminAdminPass': {
+        if (!isAdmin()) return;
+        if (ADMIN_DATA.overview && ADMIN_DATA.overview.adminPasswordFromEnv) {
+          toast('La password è gestita da ADMIN_PASSWORD su Render: modificala lì', true);
+          return;
+        }
+        openModal(
+          '<h2>Cambia la password di amministratore</h2>' +
+          '<label class="field"><span>Password attuale</span><input class="input" id="adminOldPass" type="password" autocomplete="current-password"></label>' +
+          '<label class="field"><span>Nuova password (almeno 10 caratteri)</span><input class="input" id="adminNewPass" type="password" autocomplete="new-password"></label>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminAdminPassSave">Salva</button></div>'
+        );
+        break;
+      }
+
+      case 'adminAdminPassSave': {
+        if (!isAdmin()) return;
+        api('POST', '/api/admin/admin-password', {
+          oldPass: ($('#adminOldPass') || {}).value || '',
+          newPass: ($('#adminNewPass') || {}).value || ''
+        }).then(function () {
+          closeModal();
+          toast('Password di amministratore aggiornata');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+      }
+
+      case 'adminSaveSettings': {
+        if (!isAdmin()) return;
+        var payload = {
+          loginMaxFailures: num(($('#setLoginMax') || {}).value, 8),
+          rateLimitMax: num(($('#setRateLimit') || {}).value, 180),
+          snapshotIntervalMinutes: num(($('#setSnapshotInterval') || {}).value, 60),
+          snapshotRetentionDays: num(($('#setSnapshotRetention') || {}).value, 14),
+          sessionTtlDays: num(($('#setSessionTtl') || {}).value, 30),
+          allowAthleteSelfPassword: !!($('#setAthletePass') || {}).checked
+        };
+        api('POST', '/api/admin/settings', { settings: payload }).then(function () {
+          toast('Impostazioni salvate');
+          adminLoad('impostazioni');
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+      }
+
       case 'moreMenu':
         /* Su telefono la barra laterale è nascosta: questi comandi devono
            restare raggiungibili lo stesso. */
         openModal(
-          '<div class="row between"><div><span class="chip">Coach</span><h2 style="margin-top:8px">Altro</h2></div>' +
+          '<div class="row between"><div><span class="chip">' + (isAdmin() ? 'Amministratore' : 'Coach') + '</span><h2 style="margin-top:8px">Altro</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-          '<div class="grid" style="gap:8px;margin-top:14px">' +
+          '<div class="section-title">Viste</div>' +
+          '<div class="grid" style="gap:6px">' +
+            navForRole().map(function (n) {
+              return '<button class="btn" data-nav="' + n.id + '">' + n.label + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="section-title">Strumenti</div>' +
+          '<div class="grid" style="gap:8px">' +
+            (isAdmin() ? '<button class="btn" data-act="adminGoto">Amministrazione</button>' : '') +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
-            '<button class="btn" data-act="changePass">Password del coach</button>' +
+            '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'Password del coach') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
@@ -2793,7 +3001,8 @@
         break;
 
       case 'changePass':
-        if (ROLE !== 'coach') return;
+        if (!isStaff()) return;
+        if (isAdmin()) { act('adminAdminPass'); return; }
         passwordModal(false);
         break;
 
@@ -3156,7 +3365,7 @@
 
   /* Backup: raggiungibile dalla barra laterale e dal menu "Altro" su telefono. */
   function backupModal() {
-    if (ROLE !== 'coach' || !S) return;
+    if (!isStaff() || !S) return;
     openModal(
       '<h2>Backup dei dati</h2>' +
       '<p class="hint" style="font-size:13px">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
@@ -3188,6 +3397,301 @@
   function doLogout() {
     var done = function () { setToken(''); location.reload(); };
     api('POST', '/api/logout', {}).then(done).catch(done);
+  }
+
+  /* Scarica l'archivio completo usando il token in localStorage: un semplice
+     link non basterebbe dove i cookie sono bloccati dal browser in-app. */
+  function downloadExport() {
+    if (!isAdmin()) return;
+    var headers = {};
+    if (token()) headers.Authorization = 'Bearer ' + token();
+    fetch('/api/admin/export', { headers: headers })
+      .then(function (r) {
+        if (!r.ok) throw new Error('esportazione non riuscita (HTTP ' + r.status + ')');
+        return r.blob();
+      })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'fuel-coach-' + todayStr() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        toast('Archivio scaricato');
+      })
+      .catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+  }
+
+  /* ===================== amministrazione del sito ===================== */
+  var ADMIN_TAB = 'panoramica';
+  var ADMIN_DATA = {
+    loading: false,
+    error: '',
+    overview: null,
+    users: null,
+    sessions: null,
+    backups: null,
+    audit: null,
+    settings: null,
+    integrity: null
+  };
+
+  function adminTabs() {
+    return [
+      { id: 'panoramica', label: 'Panoramica' },
+      { id: 'utenti', label: 'Utenti' },
+      { id: 'sessioni', label: 'Sessioni' },
+      { id: 'backup', label: 'Backup' },
+      { id: 'manutenzione', label: 'Manutenzione' },
+      { id: 'impostazioni', label: 'Impostazioni' },
+      { id: 'registro', label: 'Registro' },
+      { id: 'integrita', label: 'Integrità' }
+    ];
+  }
+
+  function when(ts) {
+    if (!ts) return '—';
+    try { return new Date(ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }); }
+    catch (e) { return String(ts); }
+  }
+
+  function adminLoad(tab) {
+    ADMIN_TAB = tab || ADMIN_TAB;
+    ADMIN_DATA.loading = true;
+    ADMIN_DATA.error = '';
+    if (ADMIN_TAB === 'panoramica') ADMIN_DATA.overview = null;
+    if (ADMIN_TAB === 'utenti') ADMIN_DATA.users = null;
+    if (ADMIN_TAB === 'sessioni') ADMIN_DATA.sessions = null;
+    if (ADMIN_TAB === 'backup') ADMIN_DATA.backups = null;
+    if (ADMIN_TAB === 'registro') ADMIN_DATA.audit = null;
+    if (ADMIN_TAB === 'impostazioni') ADMIN_DATA.settings = null;
+    if (ADMIN_TAB === 'integrita') ADMIN_DATA.integrity = null;
+    renderAdmin();
+
+    var request;
+    if (ADMIN_TAB === 'panoramica') {
+      request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
+    } else if (ADMIN_TAB === 'utenti') {
+      request = api('GET', '/api/admin/users').then(function (d) { ADMIN_DATA.users = d; });
+    } else if (ADMIN_TAB === 'sessioni') {
+      request = api('GET', '/api/admin/sessions').then(function (d) { ADMIN_DATA.sessions = d; });
+    } else if (ADMIN_TAB === 'backup') {
+      request = api('GET', '/api/admin/backups').then(function (d) { ADMIN_DATA.backups = d; });
+    } else if (ADMIN_TAB === 'impostazioni') {
+      request = api('GET', '/api/admin/settings').then(function (d) { ADMIN_DATA.settings = d; });
+    } else if (ADMIN_TAB === 'registro') {
+      request = api('GET', '/api/admin/audit?limit=150').then(function (d) { ADMIN_DATA.audit = d; });
+    } else if (ADMIN_TAB === 'integrita') {
+      request = api('GET', '/api/admin/integrity').then(function (d) { ADMIN_DATA.integrity = d; });
+    } else if (ADMIN_TAB === 'manutenzione') {
+      request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
+    } else {
+      request = Promise.resolve();
+    }
+    return request.then(function () {
+      ADMIN_DATA.loading = false;
+      renderAdmin();
+    }).catch(function (e) {
+      ADMIN_DATA.loading = false;
+      ADMIN_DATA.error = (e && (e.message || e.error)) || 'caricamento non riuscito';
+      renderAdmin();
+    });
+  }
+
+  function renderAdmin() {
+    var host = $('#view-admin');
+    if (!host) return;
+    host.innerHTML =
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<div><h2>Amministrazione del sito</h2>' +
+          '<div class="hint">Controllo completo: archivio, utenti, sessioni, backup, impostazioni.</div></div>' +
+          '<div class="row" style="gap:6px">' +
+            '<button class="btn sm" data-act="adminRefresh">Aggiorna</button>' +
+            '<button class="btn sm ghost" data-act="adminExport">Scarica tutto</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tabs">' + adminTabs().map(function (t) {
+          return '<button data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
+        }).join('') + '</div>' +
+        '<div class="card-body" style="padding-top:14px" id="adminBody">' + adminBody() + '</div>' +
+      '</div>';
+  }
+
+  function adminBody() {
+    if (ADMIN_DATA.loading) return '<div class="empty">Caricamento…</div>';
+    if (ADMIN_DATA.error) return '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(ADMIN_DATA.error) + '</div>';
+    if (ADMIN_TAB === 'panoramica') return adminOverview();
+    if (ADMIN_TAB === 'utenti') return adminUsers();
+    if (ADMIN_TAB === 'sessioni') return adminSessions();
+    if (ADMIN_TAB === 'backup') return adminBackups();
+    if (ADMIN_TAB === 'manutenzione') return adminMaintenance();
+    if (ADMIN_TAB === 'impostazioni') return adminSettings();
+    if (ADMIN_TAB === 'registro') return adminAudit();
+    if (ADMIN_TAB === 'integrita') return adminIntegrity();
+    return '';
+  }
+
+  function kv(rows) {
+    return '<dl class="kv">' + rows.map(function (r) {
+      return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>';
+    }).join('') + '</dl>';
+  }
+
+  function adminOverview() {
+    var d = ADMIN_DATA.overview;
+    if (!d) return '';
+    var storageBadge = d.storage === 'supabase' ? '<span class="badge ok">Supabase</span>'
+      : d.storage === 'offline' ? '<span class="badge bad">Supabase non raggiungibile</span>'
+      : '<span class="badge warn">Archivio locale</span>';
+    var writeBadge = d.canWrite ? '<span class="badge ok">scrittura attiva</span>' : '<span class="badge bad">scrittura bloccata</span>';
+    var c = d.counts || {};
+    return kv([
+      ['Versione', esc(d.version) + ' · schema v' + esc(d.schemaVersion)],
+      ['Archivio', storageBadge + ' ' + writeBadge + (d.supabaseHost ? ' <span class="hint">' + esc(d.supabaseHost) + '</span>' : '')],
+      ['Copie di sicurezza', d.historyReady ? '<span class="badge ok">attive</span> ultima ' + esc(when(d.lastSnapshotAt)) : '<span class="badge warn">non attive</span>'],
+      ['Server', esc(d.node) + ' · ' + Math.round((d.uptimeSeconds || 0) / 60) + ' min · ' + esc(d.memoryMb) + ' MB'],
+      ['Utenti', esc(c.athletes) + ' atleti · ' + esc(c.auths) + ' accessi · ' + esc(c.sessions) + ' sessioni attive'],
+      ['Dati', esc(c.foods) + ' alimenti · ' + esc(c.schemes) + ' schemi · ' + esc(c.recipes) + ' ricette · ' + esc(c.groups) + ' gruppi'],
+      ['Attività', esc(c.checkins) + ' check-in · ' + esc(c.foodLogEntries) + ' pasti registrati · ' + esc(c.notifications) + ' notifiche'],
+      ['Ultima modifica', esc(when(d.updatedAt))],
+      ['Manutenzione', d.settings && d.settings.maintenance ? '<span class="badge bad">attiva: solo tu puoi entrare</span>' : '<span class="badge ok">spenta</span>'],
+      ['Password amministratore', d.adminPasswordFromEnv ? 'gestita da ADMIN_PASSWORD su Render' : 'salvata nell\'archivio (modificabile qui)'],
+      ['Errori archivio', d.storageError || d.lastRemoteError ? '<span style="color:var(--danger)">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno']
+    ]);
+  }
+
+  function adminUsers() {
+    var d = ADMIN_DATA.users;
+    if (!d) return '';
+    var rows = d.users.map(function (u) {
+      var badge = u.role === 'admin' ? '<span class="badge bad">amministratore</span>'
+        : u.role === 'coach' ? '<span class="badge ok">coach</span>'
+        : '<span class="badge">atleta</span>';
+      var pass = u.role === 'atleta'
+        ? '<code>' + esc(u.code || '—') + '</code>'
+        : (u.passwordManagedByEnv ? 'da variabile d\'ambiente' : 'impostata (' + esc(u.passwordSetBy) + ')');
+      return '<tr><td>' + badge + '<div class="hint">' + esc(u.name || '') + '</div></td>' +
+        '<td><code>' + esc(u.user || '—') + '</code></td>' +
+        '<td>' + pass + '</td>' +
+        '<td>' + esc(when(u.lastLogin)) + '</td>' +
+        '<td>' + esc(u.sessions || 0) + '</td>' +
+        '<td style="white-space:nowrap">' +
+          (u.role === 'atleta' ? '<button class="btn sm ghost" data-act="adminAthletePass" data-id="' + esc(u.id) + '">Nuova password</button> ' : '') +
+          (u.role === 'atleta' ? '<button class="btn sm ghost danger" data-act="adminRevokeAthlete" data-id="' + esc(u.id) + '">Esci</button>' : '') +
+        '</td></tr>';
+    }).join('');
+    return '<div class="table-wrap"><table class="table"><thead><tr>' +
+      '<th>Ruolo</th><th>Utente</th><th>Password</th><th>Ultimo accesso</th><th>Sessioni</th><th></th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="hint" style="margin-top:10px">Le password degli atleti sono visibili perché il coach deve poterle consegnare. Chi non deve vederle non deve avere accesso a questa pagina.</p>';
+  }
+
+  function adminSessions() {
+    var d = ADMIN_DATA.sessions;
+    if (!d) return '';
+    var body = d.sessions.length ? d.sessions.map(function (s) {
+      var badge = s.role === 'admin' ? '<span class="badge bad">admin</span>'
+        : s.role === 'coach' ? '<span class="badge ok">coach</span>' : '<span class="badge">atleta</span>';
+      return '<tr><td>' + badge + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.ip || '—') +
+        '</td><td>' + esc(when(s.created)) + '</td><td>' + esc(when(s.seen)) +
+        '</td><td class="hint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.agent || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="empty">Nessuna sessione attiva.</td></tr>';
+    return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
+      '<div class="hint">' + esc(d.total) + ' sessioni attive. Il token non è mai mostrato.</div>' +
+      '<button class="btn sm danger" data-act="adminRevokeAll">Chiudi tutte le altre sessioni</button></div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Ruolo</th><th>Chi</th><th>Indirizzo</th><th>Inizio</th><th>Ultima attività</th><th>Dispositivo</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  function adminBackups() {
+    var d = ADMIN_DATA.backups;
+    if (!d) return '';
+    if (!d.available) {
+      return '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
+        '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>';
+    }
+    var rows = (d.backups || []).map(function (b) {
+      return '<tr><td>' + esc(when(new Date(b.created_at).getTime())) + '</td>' +
+        '<td>schema v' + esc(b.schema_version) + '</td>' +
+        '<td style="white-space:nowrap">' +
+          '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
+        '</td></tr>';
+    }).join('') || '<tr><td colspan="3" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';
+    return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
+      '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
+      '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function adminMaintenance() {
+    var o = ADMIN_DATA.overview || {};
+    var settingsNow = (ADMIN_DATA.settings && ADMIN_DATA.settings.settings) || o.settings || {};
+    return '<div class="grid" style="gap:12px">' +
+      '<div class="notice"><b>Manutenzione</b><p class="hint" style="margin:6px 0 10px">Con la manutenzione attiva solo l\'amministratore può usare il gestionale: coach e atleti ricevono un avviso di servizio chiuso.</p>' +
+        '<button class="btn ' + (settingsNow.maintenance ? 'danger' : 'primary') + ' sm" data-act="adminToggleMaintenance">' + (settingsNow.maintenance ? 'Disattiva manutenzione' : 'Attiva manutenzione') + '</button></div>' +
+      '<div class="notice"><b>Pulizia</b><p class="hint" style="margin:6px 0 10px">Chiude le sessioni scadute e limita le notifiche accumulate.</p>' +
+        '<button class="btn sm" data-act="adminCleanup">Esegui pulizia</button></div>' +
+      '<div class="notice" style="border-color:var(--danger)"><b>Ripristino dati dimostrativi</b><p class="hint" style="margin:6px 0 10px">Cancella piani, atleti e messaggi reali e ricrea i dati di esempio. Password di amministratore, impostazioni e registro restano.</p>' +
+        '<button class="btn danger sm" data-act="adminResetDemo">Ripristina dati dimostrativi</button></div>' +
+      '<div class="notice"><b>Password</b><p class="hint" style="margin:6px 0 10px">Reimposta la password del coach o la tua.</p>' +
+        '<div class="row wrap" style="gap:8px"><button class="btn sm" data-act="adminCoachPass">Nuova password coach</button>' +
+        '<button class="btn sm" data-act="adminAdminPass">Cambia la mia password</button></div></div>' +
+    '</div>';
+  }
+
+  function adminSettings() {
+    var d = ADMIN_DATA.settings;
+    if (!d) return '';
+    var s = d.settings;
+    var field = function (id, label, value, min, max, hint) {
+      return '<label class="field"><span>' + esc(label) + '</span>' +
+        '<input class="input" id="' + id + '" type="number" min="' + min + '" max="' + max + '" value="' + esc(value) + '">' +
+        (hint ? '<small class="hint">' + esc(hint) + '</small>' : '') + '</label>';
+    };
+    return '<div class="grid" style="gap:12px;max-width:520px">' +
+      field('setLoginMax', 'Tentativi di accesso prima del blocco', s.loginMaxFailures, d.bounds.loginMaxFailures[0], d.bounds.loginMaxFailures[1], 'per indirizzo IP, finestra di 10 minuti') +
+      field('setRateLimit', 'Richieste API al minuto', s.rateLimitMax, d.bounds.rateLimitMax[0], d.bounds.rateLimitMax[1]) +
+      field('setSnapshotInterval', 'Copia di sicurezza ogni (minuti)', s.snapshotIntervalMinutes, d.bounds.snapshotIntervalMinutes[0], d.bounds.snapshotIntervalMinutes[1]) +
+      field('setSnapshotRetention', 'Conservazione copie (giorni)', s.snapshotRetentionDays, d.bounds.snapshotRetentionDays[0], d.bounds.snapshotRetentionDays[1]) +
+      field('setSessionTtl', 'Durata sessione (giorni)', s.sessionTtlDays, d.bounds.sessionTtlDays[0], d.bounds.sessionTtlDays[1]) +
+      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span style="margin:0">L\'atleta può cambiare la propria password</span></label>' +
+      '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
+    '</div>';
+  }
+
+  function adminAudit() {
+    var d = ADMIN_DATA.audit;
+    if (!d) return '';
+    var rows = (d.entries || []).map(function (e) {
+      var badge = e.ok ? '<span class="badge ok">ok</span>' : '<span class="badge bad">rifiutato</span>';
+      return '<tr><td>' + esc(when(e.at)) + '</td><td>' + badge + '</td><td>' + esc(e.action) +
+        '</td><td>' + esc(e.role) + (e.user ? ' · ' + esc(e.user) : '') + '</td><td>' + esc(e.target || '—') +
+        '</td><td>' + esc(e.ip || '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="empty">Ancora nessuna operazione registrata.</td></tr>';
+    return '<div class="hint" style="margin-bottom:8px">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Quando</th><th>Esito</th><th>Azione</th><th>Chi</th><th>Oggetto</th><th>Indirizzo</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function adminIntegrity() {
+    var d = ADMIN_DATA.integrity;
+    if (!d) return '';
+    var s = d.summary || {};
+    var head = '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
+      '<span class="badge bad">' + esc(s.error || 0) + ' errori</span>' +
+      '<span class="badge warn">' + esc(s.warn || 0) + ' avvisi</span>' +
+      '<span class="badge">' + esc(s.info || 0) + ' note</span>' +
+      '<button class="btn sm ghost" data-act="adminRefresh">Ricontrolla</button></div>';
+    if (!d.issues || !d.issues.length) {
+      return head + '<div class="notice">Nessun problema rilevato su ' + esc(d.checked.athletes) + ' atleti, ' + esc(d.checked.schemes) + ' schemi e ' + esc(d.checked.foods) + ' alimenti.</div>';
+    }
+    var rows = d.issues.map(function (i) {
+      var badge = i.level === 'error' ? '<span class="badge bad">errore</span>' : i.level === 'warn' ? '<span class="badge warn">avviso</span>' : '<span class="badge">nota</span>';
+      return '<tr><td>' + badge + '</td><td>' + esc(i.message) + '<div class="hint">' + esc(i.ref || '') + '</div></td></tr>';
+    }).join('');
+    return head + '<div class="table-wrap"><table class="table"><thead><tr><th>Livello</th><th>Problema</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (d.totalIssues > 200 ? '<p class="hint">Mostrati i primi 200 di ' + esc(d.totalIssues) + '.</p>' : '');
   }
 
   /* ===================== avvio ===================== */
@@ -3274,7 +3778,7 @@
 
   function refresh() {
     return api('GET', '/api/state').then(function (st) {
-      if (ROLE === 'coach') {
+      if (isStaff()) {
         adoptServerData(st.athletes || []);
         if (st.auth) S.auth = st.auth;
         if (Array.isArray(st.groups)) S.groups = st.groups;
@@ -3304,6 +3808,9 @@
           }
         }
       }
+      /* Nel pannello di amministrazione i dati si ricaricano per scheda:
+         ridisegnare qui cancellerebbe i campi mentre si scrivono. */
+      if (isAdmin() && UI.view === 'admin') return;
       render();
     }).catch(function () {});
   }
@@ -3347,9 +3854,15 @@
           text += 'la password è ancora quella iniziale indicata nella documentazione del progetto. ' +
             'Entra e cambiala subito dal pulsante <b>Password</b>: finché resta quella di partenza, chi conosce il progetto potrebbe entrare al tuo posto.';
         } else {
-          text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
+          text += 'password attiva. Accedi per cambiarla dalle impostazioni. ' +
+            'Se sei il titolare del sito, entra come amministratore con l\'utente <b>admin</b>: da lì gestisci utenti, backup e impostazioni.';
         }
         if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
+        if (i.adminUser && i.adminPasswordGenerated) {
+          text += '<br><span class="hint">Amministratore: <b>' + esc(i.adminUser) + '</b>. La password è stata generata al primo avvio e si legge una sola volta nel log del servizio (Render → Logs), oppure si imposta la variabile <b>ADMIN_PASSWORD</b>.</span>';
+        } else if (i.adminUser && i.adminConfigured) {
+          text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password gestita da ADMIN_PASSWORD.' : '.') + '</span>';
+        }
         if (i.supabaseError) text += red('Errore Supabase: ' + esc(i.supabaseError));
         if (i.storageError) text += red('Archivio protetto in sola lettura: ' + esc(i.storageError));
       }
@@ -3446,13 +3959,13 @@
         normalize();
         UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
         UI.day = 0;
-        UI.view = 'atleti';
+        UI.view = isAdmin() ? 'admin' : 'atleti';
         render();
         window.addEventListener('focus', autoRefresh);
         document.addEventListener('visibilitychange', autoRefresh);
         setInterval(autoRefresh, 120000);
 
-        if (ROLE === 'coach') {
+        if (isStaff()) {
           /* leggo la copia locale PRIMA di sovrascriverla con lo stato del server */
           var cached = cachedState();
           var needsRestore = !!(cached && cached.at > (S.updatedAt || 0) + 60000 && stateScore(cached.data) > stateScore(S));

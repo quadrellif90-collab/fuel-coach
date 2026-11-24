@@ -3,6 +3,39 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.1.0]
+
+### Aggiunto
+
+- **Amministratore del sito**: terzo ruolo oltre a coach e atleta, con pannello
+  completo (`/api/admin/*`). Password da `ADMIN_PASSWORD` oppure generata al
+  primo avvio e scritta una sola volta nel log; mai restituita dalle API.
+- **Permessi centralizzati** in `access.js`: tabella `PERMISSIONS` e funzione
+  `can()`, applicata dal server su ogni rotta. Il client riceve la stessa lista
+  con la sessione e nasconde solo i comandi che verrebbero rifiutati.
+- **Pannello Amministrazione** in otto schede: panoramica, utenti, sessioni
+  (con revoca), backup (elenco, creazione, ripristino), manutenzione,
+  impostazioni, registro operazioni, controllo di integrità dei dati.
+- **Impostazioni operative** salvate nell'archivio e modificabili dall'app:
+  tentativi di accesso, richieste API al minuto, intervallo e conservazione
+  delle copie, durata della sessione, cambio password atleta.
+- **Manutenzione**: con l'interruttore attivo solo l'amministratore può usare il
+  gestionale; gli altri ricevono un messaggio chiaro.
+- **Registro delle operazioni** (ultime 500): accessi, password, ripristini,
+  impostazioni e pulizie, con esito, indirizzo e bersaglio. Mai password.
+- **Controllo di integrità**: atleti senza accesso, nomi utente duplicati,
+  giorni che puntano a schemi inesistenti, personalizzazioni orfane, gruppi con
+  atleti rimossi, ricette con ingredienti non più in libreria.
+- **Schema v6**: `adminPass`, `settings`, `audit`. Migrazione additiva.
+
+### Cambiato
+
+- Il ripristino dei dati dimostrativi passa dall'amministratore e richiede la
+  conferma esplicita `RESET`: prima era alla portata del coach.
+- Le copie di sicurezza e il loro intervallo dipendono dalle impostazioni, non
+  più da costanti nel codice.
+- `/api/health` mostra i dettagli operativi solo all'amministratore.
+
 ## [3.0.1]
 
 ### Corretto
