@@ -2531,6 +2531,30 @@
         break;
       }
 
+      case 'adminClaim':
+        openModal(
+          '<h2>Configura l\'amministratore</h2>' +
+          '<p class="hint">Serve la password del coach per dimostrare che sei il titolare. Da qui scegli la password con cui entrerai come amministratore del sito.</p>' +
+          '<label class="field"><span>Password del coach</span><input class="input" id="claimCoachPass" type="password" autocomplete="current-password"></label>' +
+          '<label class="field"><span>Nuova password amministratore (almeno 10 caratteri)</span><input class="input" id="claimAdminPass" type="password" autocomplete="new-password"></label>' +
+          '<label class="field"><span>Ripetila</span><input class="input" id="claimAdminPass2" type="password" autocomplete="new-password"></label>' +
+          '<button class="btn primary block" data-act="adminClaimSave">Salva</button>'
+        );
+        break;
+
+      case 'adminClaimSave': {
+        var claimCoach = ($('#claimCoachPass') || {}).value || '';
+        var claimNew = ($('#claimAdminPass') || {}).value || '';
+        var claimNew2 = ($('#claimAdminPass2') || {}).value || '';
+        if (claimNew !== claimNew2) { toast('Le due password non coincidono', true); return; }
+        api('POST', '/api/admin-claim', { coachPass: claimCoach, newPass: claimNew }).then(function () {
+          closeModal();
+          toast('Amministratore configurato: entra con l\'utente admin');
+          location.reload();
+        }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
+        break;
+      }
+
       case 'moreMenu':
         /* Su telefono la barra laterale è nascosta: questi comandi devono
            restare raggiungibili lo stesso. */
@@ -3860,6 +3884,9 @@
         if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
         if (i.adminUser && i.adminPasswordGenerated) {
           text += '<br><span class="hint">Amministratore: <b>' + esc(i.adminUser) + '</b>. La password è stata generata al primo avvio e si legge una sola volta nel log del servizio (Render → Logs), oppure si imposta la variabile <b>ADMIN_PASSWORD</b>.</span>';
+          if (i.adminClaimAvailable) {
+            text += '<br><button class="btn sm" type="button" data-act="adminClaim" style="margin-top:8px">Configura ora l\'amministratore</button>';
+          }
         } else if (i.adminUser && i.adminConfigured) {
           text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password gestita da ADMIN_PASSWORD.' : '.') + '</span>';
         }
