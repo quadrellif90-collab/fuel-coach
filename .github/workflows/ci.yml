@@ -55,7 +55,12 @@ jobs:
       - name: Archivio dati non tracciato
         run: |
           set -e
-          if git ls-files | grep -E '(^|/)(state\.json|data/.*\.json|\.env($|\.))' ; then
+          # .env.example è voluto: contiene solo i nomi delle variabili.
+          tracked=$(git ls-files \
+            | grep -E '(^|/)(state\.json|data/.+\.json|\.env($|\.))' \
+            | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$tracked" ]; then
+            echo "$tracked"
             echo "File di dati o di configurazione locale tracciati: vanno nel .gitignore."
             exit 1
           fi
