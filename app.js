@@ -1759,6 +1759,8 @@
       '<div class="card-body" style="padding:14px">' +
       '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
       '<input class="input grow" id="foodLogSearch" placeholder="Cerca alimento…" style="max-width:200px">' +
+      '<input class="input" id="barcodeInput" placeholder="Codice a barre…" style="max-width:140px">' +
+      '<button class="btn ghost sm" data-act="scanBarcode">Barcode</button>' +
       '<select class="input" id="foodLogMeal" style="max-width:120px"><option>Colazione</option><option>Spuntino</option><option>Pranzo</option><option>Merenda</option><option>Cena</option><option>Altro</option></select>' +
       '<input class="input num" id="foodLogGrams" type="number" min="1" value="100" style="max-width:80px" placeholder="g">' +
       '<button class="btn primary sm" data-act="logFood">Registra</button>' +
@@ -2335,6 +2337,29 @@
       case 'sendGroupNotif':
         sendGroupNotif(el);
         break;
+
+      case 'scanBarcode': {
+        var barcodeInput = $('#barcodeInput');
+        var code = barcodeInput ? barcodeInput.value.trim() : '';
+        if (!code) { toast('Inserisci un codice a barre', true); return; }
+        api('GET', '/api/barcode?code=' + encodeURIComponent(code)).then(function (r) {
+          if (r.product) {
+            var p = r.product;
+            // Add to foods if not already present
+            var existing = S.foods.find(function (f) { return f.id === p.id || (f.barcode && f.barcode === p.barcode); });
+            if (!existing) {
+              S.foods.push(Object.assign({}, p, { scale: true, source: { type: 'openfoodfacts', label: 'Open Food Facts (barcode)', verified: false } }));
+              save();
+            }
+            // Auto-fill search
+            var searchInput = $('#foodLogSearch');
+            if (searchInput) searchInput.value = p.name;
+            toast('Prodotto trovato: ' + p.name);
+            render();
+          } else { toast(r.error || 'Prodotto non trovato', true); }
+        });
+        break;
+      }
 
       case 'logFood': {
         var searchInput = $('#foodLogSearch');

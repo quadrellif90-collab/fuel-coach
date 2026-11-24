@@ -16,7 +16,7 @@ const integrations = require('./integrations.js');
 let APP_VERSION = '2.1.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
-const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
+const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
 const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -1582,6 +1582,108 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true });
+  }
+
+  /* ==================== Barcode lookup (coach/atleta) ==================== */
+  if (pathname === '/api/barcode' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    var barcode = searchParams && searchParams.get('code');
+    if (!barcode || barcode.length < 3) return sendJson(res, 400, { error: 'codice a barre non valido' });
+    try {
+      var product = await integrations.searchOpenFoodFactsByBarcode(barcode);
+      if (!product) return sendJson(res, 404, { error: 'prodotto non trovato su Open Food Facts' });
+      return sendJson(res, 200, { product: product });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'ricerca barcode fallita: ' + e.message });
+    }
+  }
+
+  /* ==================== Carb periodization algorithm ==================== */
+  if (pathname === '/api/carb-periodization/calculate' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var cpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var cpBody = await bodyJson(req);
+    var load = String((cpBody && cpBody.load) || 'moderato');
+    var baseKcal = Number(cpa.base) || 2500;
+    var method = (cpa.carbPeriodization && cpa.carbPeriodization.method) || 'moderate';
+
+    // Carboidrati per kg in base al carico
+    var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
+    var weight = cpa.weight || 70;
+
+    // Aggiustamento per metodo
+    if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
+    else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
+
+    var totalCarbs = Math.round(carbPerKg * weight);
+    var carbKcal = totalCarbs * 4;
+    var remainingKcal = baseKcal - carbKcal;
+    var proteinKcal = Math.round(baseKcal * 0.20);
+    var fatKcal = remainingKcal - proteinKcal;
+    var protein = Math.round(proteinKcal / 4);
+    var fat = Math.round(fatKcal / 9);
+
+    // Distribuzione per pasto (percentuali)
+    var mealDist = { colazione: 0.25, spuntino: 0.10, pranzo: 0.30, merenda: 0.10, cena: 0.25 };
+    var meals = Object.keys(mealDist).map(function (meal) {
+      return {
+        meal: meal,
+        carbs: Math.round(totalCarbs * mealDist[meal]),
+        protein: Math.round(protein * mealDist[meal]),
+        fat: Math.round(fat * mealDist[meal]),
+        kcal: Math.round(baseKcal * mealDist[meal])
+      };
+    });
+
+    return sendJson(res, 200, {
+      load: load,
+      method: method,
+      weight: weight,
+      totalCarbs: totalCarbs,
+      totalProtein: protein,
+      totalFat: fat,
+      totalKcal: baseKcal,
+      carbPerKg: carbPerKg,
+      meals: meals
+    });
+  }
+
+  /* ==================== Dynamic nutrition plan ==================== */
+  if (pathname === '/api/dynamic-plan' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var dpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!dpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var todayIdx = (new Date().getDay() + 6) % 7;
+    var dayNames = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+    var schemeId = dpa.week ? dpa.week[todayIdx] : null;
+    var scheme = schemeId ? state.schemes.find(function (s) { return s.id === schemeId; }) : null;
+    var load = scheme ? (scheme.load || 'moderato') : 'riposo';
+    var cpEnabled = dpa.carbPeriodization && dpa.carbPeriodization.enabled;
+    var plan = {
+      date: today(),
+      dayOfWeek: dayNames[todayIdx],
+      scheme: scheme ? scheme.name : 'Giorno libero',
+      load: load,
+      loadLabel: LOADS_LABELS[load] || load,
+      carbPeriodization: cpEnabled
+    };
+    if (cpEnabled) {
+      // Calcola macros dinamici
+      var baseKcal = dpa.base || 2500;
+      var weight = dpa.weight || 70;
+      var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
+      var method = (dpa.carbPeriodization && dpa.carbPeriodization.method) || 'moderate';
+      if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
+      else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
+      plan.dynamicMacros = {
+        carbs: Math.round(carbPerKg * weight),
+        protein: Math.round(baseKcal * 0.20 / 4),
+        fat: Math.round((baseKcal - carbPerKg * weight * 4 - baseKcal * 0.20) / 9),
+        kcal: baseKcal
+      };
+    }
+    return sendJson(res, 200, { plan: plan });
   }
 
   return sendJson(res, 404, { error: 'non trovato' });
