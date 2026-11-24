@@ -256,7 +256,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-29 test unitari (migrazioni schema, sanitizzazione, validazione).
+62 test unitari: dataset, migrazioni schema, parser, permessi e impostazioni, regressioni di sicurezza.
 
 ## Ruoli e funzionalità
 
