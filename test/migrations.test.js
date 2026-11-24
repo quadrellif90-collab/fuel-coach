@@ -27,10 +27,10 @@ function makeState_v2() {
   return s;
 }
 
-test('migrateState: v1 → v4 aggiunge groups, notifications, recipes, racePlans', function () {
+test('migrateState: v1 → v5 aggiunge groups, notifications, recipes, racePlans', function () {
   var state = makeState_v1();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 4);
+  assert.strictEqual(result.schemaVersion, 5);
   assert.ok(Array.isArray(result.groups), 'groups should be array');
   assert.ok(Array.isArray(result.notifications), 'notifications should be array');
   assert.ok(Array.isArray(result.recipes), 'recipes should be array');
@@ -41,30 +41,30 @@ test('migrateState: v1 → v4 aggiunge groups, notifications, recipes, racePlans
   assert.strictEqual(result.racePlans.length, 0);
 });
 
-test('migrateState: v2 → v4 aggiunge groups, notifications, recipes, racePlans', function () {
+test('migrateState: v2 → v5 aggiunge groups, notifications, recipes, racePlans', function () {
   var state = makeState_v2();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 4);
+  assert.strictEqual(result.schemaVersion, 5);
   assert.ok(Array.isArray(result.groups));
   assert.ok(Array.isArray(result.notifications));
   assert.ok(Array.isArray(result.recipes));
   assert.ok(Array.isArray(result.racePlans));
 });
 
-test('migrateState: v3 → v4 aggiunge recipes e racePlans', function () {
+test('migrateState: v3 → v5 aggiunge recipes e racePlans', function () {
   var state = makeState_v2();
   state.schemaVersion = 3;
   state.groups = [{ id: 'g1', name: 'Test', ids: [] }];
   state.notifications = [{ id: 'n1', text: 'ciao' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 4);
+  assert.strictEqual(result.schemaVersion, 5);
   assert.strictEqual(result.groups.length, 1);
   assert.strictEqual(result.notifications.length, 1);
   assert.ok(Array.isArray(result.recipes));
   assert.ok(Array.isArray(result.racePlans));
 });
 
-test('migrateState: v4 resta v4', function () {
+test('migrateState: v5 resta v5', function () {
   var state = makeState_v2();
   state.schemaVersion = 4;
   state.groups = [{ id: 'g1', name: 'Test', ids: [] }];
@@ -72,11 +72,23 @@ test('migrateState: v4 resta v4', function () {
   state.recipes = [{ id: 'r1', name: 'Pasta' }];
   state.racePlans = [{ id: 'rp1', name: 'Gara' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 4);
+  assert.strictEqual(result.schemaVersion, 5);
   assert.strictEqual(result.groups.length, 1);
   assert.strictEqual(result.notifications.length, 1);
   assert.strictEqual(result.recipes.length, 1);
   assert.strictEqual(result.racePlans.length, 1);
+});
+
+test('migrateState: v5 → v5 aggiunge achievements, streak, carbPeriodization, weightGoal', function () {
+  var state = makeState_v2();
+  state.schemaVersion = 4;
+  state.athletes[0].foodLog = [{ id: 'fl1' }];
+  var result = migrations.migrateState(state);
+  assert.strictEqual(result.schemaVersion, 5);
+  assert.ok(Array.isArray(result.athletes[0].achievements));
+  assert.ok(result.athletes[0].streak);
+  assert.ok(result.athletes[0].carbPeriodization);
+  assert.strictEqual(result.athletes[0].weightGoal, null);
 });
 
 test('migrateState: rifiuta versione futura', function () {
@@ -99,6 +111,6 @@ test('migrateState: aggiunge source ai cibi legacy', function () {
   });
 });
 
-test('CURRENT_SCHEMA_VERSION è 4', function () {
-  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 4);
+test('CURRENT_SCHEMA_VERSION è 5', function () {
+  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 5);
 });

@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 4;
+  var SCHEMA_VERSION = 5;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -23,7 +23,18 @@
     dimagrimento: { label: 'Dimagrimento', p: 0.30, c: 0.40, f: 0.30 }
   };
 
-  /* ===================== stato ===================== */
+  var ACHIEVEMENTS = [
+    { id: 'first_checkin', name: 'Primo check-in', desc: 'Hai registrato il tuo primo check-in', icon: '🎯', condition: function (a) { return (a.log || []).filter(function (l) { return l.author === 'atleta'; }).length >= 1; } },
+    { id: 'week_streak', name: 'Settimana perfetta', desc: '7 check-in consecutivi', icon: '🔥', condition: function (a) { return (a.streak && a.streak.current >= 7); } },
+    { id: 'month_streak', name: 'Mese di ferro', desc: '30 check-in consecutivi', icon: '💪', condition: function (a) { return (a.streak && a.streak.current >= 30); } },
+    { id: 'food_log_10', name: 'Food logger', desc: '10 pasti registrati', icon: '🍽️', condition: function (a) { return (a.foodLog || []).length >= 10; } },
+    { id: 'food_log_50', name: 'Nutrition tracker', desc: '50 pasti registrati', icon: '📊', condition: function (a) { return (a.foodLog || []).length >= 50; } },
+    { id: 'hydration_goal', name: 'Idratato', desc: 'Raggiunto obiettivo idratazione (2L)', icon: '💧', condition: function (a) { var today = a.hydration ? a.hydration.filter(function (h) { return h.date === new Date().toISOString().slice(0, 10); }) : []; var total = today.reduce(function (s, h) { return s + (h.amount || 0); }, 0); return total >= 2000; } },
+    { id: 'weight_goal', name: 'Obiettivo peso', desc: 'Raggiunto il peso target', icon: '⚖️', condition: function (a) { if (!a.weightGoal || !a.weight) return false; return Math.abs(a.weight - a.weightGoal.target) <= 0.5; } },
+    { id: 'first_race', name: 'Prima gara', desc: 'Completato il primo piano gara', icon: '🏁', condition: function (a) { return (a.log || []).some(function (l) { return l.activity && l.activity.type === 'Ride' && l.activity.distance > 50; }); } },
+    { id: 'protein_master', name: 'Protein master', desc: 'Media proteine > 2g/kg per 7 giorni', icon: '🥩', condition: function (a) { return false; } }, // placeholder
+    { id: 'carb_periodization', name: 'Carb periodizer', desc: 'Attivato la periodizzazione carboidrati', icon: '🔄', condition: function (a) { return a.carbPeriodization && a.carbPeriodization.enabled; } }
+  ];
   var S = null;
   var ROLE = null;
   var ME = null;
@@ -271,7 +282,11 @@
       if (!Array.isArray(a.log)) a.log = [];
       if (!Array.isArray(a.foodLog)) a.foodLog = [];
       if (!Array.isArray(a.hydration)) a.hydration = [];
+      if (!Array.isArray(a.achievements)) a.achievements = [];
       if (!a.integrations) a.integrations = {};
+      if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
+      if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
+      if (a.weightGoal === undefined) a.weightGoal = null;
       if (!GOALS[a.goal]) a.goal = 'performance';
       if (!a.macroMode) a.macroMode = 'auto';
       if (a.weight === undefined) a.weight = '';
@@ -1634,7 +1649,67 @@
     });
   }
 
-  /* ===================== vista: atleta ===================== */
+  function checkAchievements(a) {
+    if (!a || !a.achievements) return;
+    ACHIEVEMENTS.forEach(function (ach) {
+      if (a.achievements.indexOf(ach.id) >= 0) return; // already earned
+      try {
+        if (ach.condition(a)) {
+          a.achievements.push(ach.id);
+          toast('🏆 Nuovo traguardo: ' + ach.name + ' ' + ach.icon);
+        }
+      } catch (e) { /* condition failed */ }
+    });
+  }
+
+  function achievementsCard(a) {
+    var earned = a.achievements || [];
+    var total = ACHIEVEMENTS.length;
+    var pct = Math.round(earned.length / total * 100);
+    var badges = ACHIEVEMENTS.map(function (ach) {
+      var isEarned = earned.indexOf(ach.id) >= 0;
+      return '<div style="display:inline-block;margin:4px;padding:8px 12px;border-radius:8px;' +
+        (isEarned ? 'background:var(--accent-soft);border:1px solid var(--accent)' : 'background:var(--line);opacity:0.5') + '">' +
+        '<span style="font-size:20px">' + ach.icon + '</span> ' +
+        '<span style="font-size:12px;font-weight:600">' + esc(ach.name) + '</span>' +
+        (isEarned ? '' : '<div style="font-size:10px;color:var(--muted)">' + esc(ach.desc) + '</div>') +
+        '</div>';
+    }).join('');
+    return '<div class="card"><div class="card-head"><h2>Traguardi</h2><div class="hint">' + earned.length + ' / ' + total + ' (' + pct + '%)</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<div style="margin-bottom:8px"><div style="background:var(--line);border-radius:8px;height:6px"><div style="background:var(--accent);border-radius:8px;height:6px;width:' + pct + '%;transition:width .3s"></div></div></div>' +
+      badges + '</div></div>';
+  }
+  function weightGoalCard(a) {
+    var wg = a.weightGoal;
+    var current = a.weight || 0;
+    var target = wg ? wg.target : null;
+    return '<div class="card"><div class="card-head"><h2>Obiettivo peso</h2><div class="hint">' + (wg ? 'Target: ' + target + ' kg' : 'Nessun obiettivo') + '</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      (wg ? '<div style="margin-bottom:8px"><b>Peso attuale:</b> ' + current + ' kg · <b>Target:</b> ' + target + ' kg' +
+        (wg.dailyDeficit ? '<br><b>Deficit giornaliero:</b> ' + wg.dailyDeficit + ' kcal' : '') + '</div>' : '') +
+      '<div class="row wrap" style="gap:8px">' +
+      '<input class="input" id="wgTarget" type="number" min="30" max="150" placeholder="Peso target (kg)" style="max-width:140px">' +
+      '<input class="input" id="wgDeadline" type="date" style="max-width:160px">' +
+      '<button class="btn primary sm" data-act="setWeightGoal">Imposta</button>' +
+      '</div></div></div>';
+  }
+
+  function carbPeriodizationCard(a) {
+    var cp = a.carbPeriodization || { enabled: false, method: 'moderate' };
+    return '<div class="card"><div class="card-head"><h2>Periodizzazione carboidrati</h2><div class="hint">' + (cp.enabled ? 'Attiva' : 'Disattivata') + '</div></div>' +
+      '<div class="card-body" style="padding:14px">' +
+      '<div class="row wrap" style="gap:8px">' +
+      '<label class="row" style="gap:6px"><input type="checkbox" id="cpEnabled"' + (cp.enabled ? ' checked' : '') + '> Attiva</label>' +
+      '<select class="input" id="cpMethod" style="max-width:160px">' +
+      '<option value="conservative"' + (cp.method === 'conservative' ? ' selected' : '') + '>Conservativo</option>' +
+      '<option value="moderate"' + (cp.method === 'moderate' ? ' selected' : '') + '>Moderato</option>' +
+      '<option value="aggressive"' + (cp.method === 'aggressive' ? ' selected' : '') + '>Aggressivo</option>' +
+      '</select>' +
+      '<button class="btn primary sm" data-act="setCarbPeriodization">Salva</button>' +
+      '</div></div></div>';
+  }
+
   function renderMio() {
     var host = $('#view-mio');
     var a = athlete() || (S.athletes && S.athletes[0]);
@@ -1661,6 +1736,9 @@
       messagesCard(a) +
       foodLogCard(a) +
       hydrationCard(a) +
+      achievementsCard(a) +
+      weightGoalCard(a) +
+      carbPeriodizationCard(a) +
       notificationsCard(a) +
       integrationsCard(a) +
       passwordCard(a);
@@ -1709,7 +1787,24 @@
     var ints = a.integrations || {};
     var stravaConnected = ints.strava && ints.strava.connected;
     var intervalsConnected = ints.intervals && ints.intervals.connected;
-    var uploads = ints.uploads || [];
+    var garminConnected = ints.garmin && ints.garmin.connected;
+    var wahooConnected = ints.wahoo && ints.wahoo.connected;
+    var tpConnected = ints.trainingpeaks && ints.trainingpeaks.connected;
+    var garminRow = garminConnected
+      ? '<div class="row between"><div><b>Garmin Connect</b><div class="hint">Connesso</div></div>' +
+        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="garmin">Disconnetti</button></div>'
+      : '<div class="row between"><div><b>Garmin Connect</b><div class="hint">Inserisci il token Garmin Connect</div></div>' +
+        '<button class="btn primary sm" data-act="connectGarmin">Collega</button></div>';
+    var wahooRow = wahooConnected
+      ? '<div class="row between"><div><b>Wahoo</b><div class="hint">Connesso</div></div>' +
+        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="wahoo">Disconnetti</button></div>'
+      : '<div class="row between"><div><b>Wahoo</b><div class="hint">Inserisci il token Wahoo</div></div>' +
+        '<button class="btn primary sm" data-act="connectWahoo">Collega</button></div>';
+    var tpRow = tpConnected
+      ? '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Connesso</div></div>' +
+        '<button class="btn ghost sm danger" data-act="disconnectIntegration" data-provider="trainingpeaks">Disconnetti</button></div>'
+      : '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Inserisci il token TrainingPeaks</div></div>' +
+        '<button class="btn primary sm" data-act="connectTrainingPeaks">Collega</button></div>';
     var stravaRow = stravaConnected
       ? '<div class="row between"><div><b>Strava</b><div class="hint">Connesso come ' + esc(ints.strava.athleteName || 'atleta') + '</div></div>' +
         '<button class="btn ghost sm danger" data-act="stravaDisconnect">Disconnetti</button></div>'
@@ -1729,11 +1824,7 @@
     return '<div class="card"><div class="card-head"><h2>App e integrazioni salute</h2><div class="hint">Collega Strava, Intervals.icu o carica un file FIT/TCX/CSV</div></div>' +
       '<div class="card-body" style="padding:14px">' +
       '<div class="grid" style="gap:14px">' +
-      stravaRow + intervalsRow +
-      '<div class="row between"><div><b>Garmin Health</b><div class="hint">Richiede account sviluppatore Garmin Connect (approvazione richiesta)</div></div>' +
-      '<button class="btn ghost sm" data-act="garminInfo">Info</button></div>' +
-      '<div class="row between"><div><b>TrainingPeaks</b><div class="hint">Richiede API key TrainingPeaks (piano Premium)</div></div>' +
-      '<button class="btn ghost sm" data-act="tpInfo">Info</button></div>' +
+      stravaRow + intervalsRow + garminRow + wahooRow + tpRow +
       '<div><b>Carica file attività</b><div class="hint" style="margin:4px 0 8px">Formati supportati: FIT, TCX, XML, CSV</div>' +
       '<div class="row wrap"><input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">' +
       '<button class="btn ghost sm" data-act="uploadActivity">Scegli file…</button></div></div>' +
@@ -2413,6 +2504,85 @@
         renderAnalytics();
         break;
 
+      case 'setWeightGoal': {
+        var wgTarget = +$('#wgTarget').value || 0;
+        var wgDeadline = $('#wgDeadline') ? $('#wgDeadline').value : '';
+        if (!wgTarget || wgTarget < 30 || wgTarget > 150) { toast('Peso target non valido (30-150 kg)', true); return; }
+        api('POST', '/api/weight-goal', { target: wgTarget, deadline: wgDeadline }).then(function (r) {
+          if (r.ok) {
+            var ath = (S.athletes || [])[0];
+            if (ath) ath.weightGoal = r.weightGoal;
+            save(); render(); toast('Obiettivo peso impostato: ' + wgTarget + ' kg');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'setCarbPeriodization': {
+        var cpEnabled = $('#cpEnabled') ? $('#cpEnabled').checked : false;
+        var cpMethod = $('#cpMethod') ? $('#cpMethod').value : 'moderate';
+        api('POST', '/api/carb-periodization', { enabled: cpEnabled, method: cpMethod }).then(function (r) {
+          if (r.ok) {
+            var ath = (S.athletes || [])[0];
+            if (ath) ath.carbPeriodization = r.carbPeriodization;
+            save(); render(); toast('Periodizzazione ' + (cpEnabled ? 'attivata' : 'disattivata'));
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'connectGarmin': {
+        var gToken = prompt('Inserisci il token Garmin Connect:');
+        if (!gToken) return;
+        api('POST', '/api/garmin/connect', { token: gToken }).then(function (r) {
+          if (r.ok) {
+            var ath = athlete() || (S.athletes && S.athletes[0]);
+            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.garmin = { connected: true, connectedAt: Date.now() }; }
+            save(); render(); toast('Garmin Connect collegato');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'connectWahoo': {
+        var wToken = prompt('Inserisci il token Wahoo:');
+        if (!wToken) return;
+        api('POST', '/api/wahoo/connect', { token: wToken }).then(function (r) {
+          if (r.ok) {
+            var ath = athlete() || (S.athletes && S.athletes[0]);
+            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.wahoo = { connected: true, connectedAt: Date.now() }; }
+            save(); render(); toast('Wahoo collegato');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'connectTrainingPeaks': {
+        var tToken = prompt('Inserisci il token TrainingPeaks:');
+        if (!tToken) return;
+        api('POST', '/api/trainingpeaks/connect', { token: tToken }).then(function (r) {
+          if (r.ok) {
+            var ath = athlete() || (S.athletes && S.athletes[0]);
+            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.trainingpeaks = { connected: true, connectedAt: Date.now() }; }
+            save(); render(); toast('TrainingPeaks collegato');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
+      case 'disconnectIntegration': {
+        var provider = el.getAttribute('data-provider');
+        if (!provider) return;
+        api('POST', '/api/integrations/disconnect', { provider: provider }).then(function (r) {
+          if (r.ok) {
+            var ath = athlete() || (S.athletes && S.athletes[0]);
+            if (ath && ath.integrations) delete ath.integrations[provider];
+            save(); render(); toast(provider + ' disconnesso');
+          } else { toast(r.error || 'Errore', true); }
+        });
+        break;
+      }
+
       case 'newAthlete': {
         var n = S.athletes.length + 1;
         var na = {
@@ -2689,9 +2859,26 @@
           adherence: ($('#mioAdherence') || {}).value || '',
           note: note.trim()
         }).then(function (d) {
-          if (S.athletes[0]) {
-            if (Array.isArray(d.log)) S.athletes[0].log = d.log;
-            if (d.weight) S.athletes[0].weight = d.weight;
+          var ath = (S.athletes || [])[0];
+          if (ath) {
+            if (Array.isArray(d.log)) ath.log = d.log;
+            if (d.weight) ath.weight = d.weight;
+            // Update streak
+            var todayStr = today();
+            ath.streak = ath.streak || { current: 0, best: 0, lastDate: null };
+            if (ath.streak.lastDate !== todayStr) {
+              var yesterday = new Date();
+              yesterday.setDate(yesterday.getDate() - 1);
+              var yStr = yesterday.toISOString().slice(0, 10);
+              if (ath.streak.lastDate === yStr) {
+                ath.streak.current += 1;
+              } else {
+                ath.streak.current = 1;
+              }
+              ath.streak.lastDate = todayStr;
+              if (ath.streak.current > ath.streak.best) ath.streak.best = ath.streak.current;
+            }
+            checkAchievements(ath);
           }
           render(); toast('Check-in inviato');
         }).catch(function (error) { toast(error.message || 'Invio non riuscito', true); });
@@ -3232,6 +3419,10 @@
       var err = $('#loginErr');
       if (err) err.textContent = 'Server non raggiungibile.';
     });
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

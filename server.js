@@ -521,6 +521,15 @@ function sanitizeStateForClient(stateObj) {
         if (a.integrations.intervals) {
           delete a.integrations.intervals.apiKey;
         }
+        if (a.integrations.garmin) {
+          delete a.integrations.garmin.token;
+        }
+        if (a.integrations.wahoo) {
+          delete a.integrations.wahoo.token;
+        }
+        if (a.integrations.trainingpeaks) {
+          delete a.integrations.trainingpeaks.token;
+        }
       }
     });
   }
@@ -1466,6 +1475,115 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     return sendJson(res, 200, { logs: hLogs, total: hTotal });
   }
 
+  /* ==================== Weight management (atleta) ==================== */
+  if (pathname === '/api/weight-goal' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var wa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var wb = await bodyJson(req);
+    var target = Number(wb && wb.target);
+    var deadline = String((wb && wb.deadline) || '').trim();
+    if (!Number.isFinite(target) || target < 30 || target > 150) return sendJson(res, 400, { error: 'peso target non valido (30-150 kg)' });
+    wa.weightGoal = { target: target, deadline: deadline, setAt: Date.now() };
+    // Calcola deficit calorico giornaliero per raggiungere il target
+    var currentWeight = wa.weight || target;
+    var diff = currentWeight - target;
+    var weeks = deadline ? Math.max(1, Math.ceil((new Date(deadline) - Date.now()) / (7 * 24 * 3600 * 1000))) : 8;
+    var weeklyRate = diff / weeks;
+    var dailyDeficit = Math.round(weeklyRate * 7700 / 7); // 7700 kcal per kg
+    wa.weightGoal.dailyDeficit = dailyDeficit;
+    wa.weightGoal.weeklyRate = Math.round(weeklyRate * 100) / 100;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, weightGoal: wa.weightGoal });
+  }
+
+  if (pathname === '/api/weight-goal' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var wg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wg) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { weightGoal: wg.weightGoal || null, currentWeight: wg.weight || null });
+  }
+
+  /* ==================== Carb periodization (atleta) ==================== */
+  if (pathname === '/api/carb-periodization' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var cpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var cpb = await bodyJson(req);
+    var enabled = !!(cpb && cpb.enabled);
+    var method = String((cpb && cpb.method) || 'moderate');
+    cpa.carbPeriodization = { enabled: enabled, method: method, updatedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, carbPeriodization: cpa.carbPeriodization });
+  }
+
+  if (pathname === '/api/carb-periodization' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var cpg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!cpg) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { carbPeriodization: cpg.carbPeriodization || { enabled: false, method: 'moderate' } });
+  }
+
+  /* ==================== More integrations (Garmin, Wahoo, TrainingPeaks) ==================== */
+  if (pathname === '/api/garmin/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var gb = await bodyJson(req);
+    var gToken = String((gb && gb.token) || '').trim();
+    if (!gToken) return sendJson(res, 400, { error: 'token Garmin obbligatorio' });
+    var ga = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ga) return sendJson(res, 404, { error: 'atleta non trovato' });
+    ga.integrations = ga.integrations || {};
+    ga.integrations.garmin = { token: gToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/wahoo/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var wb2 = await bodyJson(req);
+    var wToken = String((wb2 && wb2.token) || '').trim();
+    if (!wToken) return sendJson(res, 400, { error: 'token Wahoo obbligatorio' });
+    var wa2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!wa2) return sendJson(res, 404, { error: 'atleta non trovato' });
+    wa2.integrations = wa2.integrations || {};
+    wa2.integrations.wahoo = { token: wToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/trainingpeaks/connect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var tb = await bodyJson(req);
+    var tToken = String((tb && tb.token) || '').trim();
+    if (!tToken) return sendJson(res, 400, { error: 'token TrainingPeaks obbligatorio' });
+    var ta = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ta) return sendJson(res, 404, { error: 'atleta non trovato' });
+    ta.integrations = ta.integrations || {};
+    ta.integrations.trainingpeaks = { token: tToken, connected: true, connectedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/integrations/disconnect' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    var db = await bodyJson(req);
+    var provider = String((db && db.provider) || '').trim();
+    if (!provider) return sendJson(res, 400, { error: 'provider obbligatorio' });
+    var da = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!da) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (da.integrations) delete da.integrations[provider];
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true });
+  }
+
   return sendJson(res, 404, { error: 'non trovato' });
 }
 
@@ -1474,7 +1592,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
-  '/data.js': ['data.js', 'application/javascript; charset=utf-8']
+  '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
+  '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
+  '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
 function serveStatic(req, res, pathname) {
