@@ -117,9 +117,19 @@
     return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2)
       .map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
   }
+  /* L'animazione d'ingresso parte solo quando cambia la vista: un semplice
+     aggiornamento della stessa schermata non deve farla lampeggiare. */
+  var VIEW_SHOWN = null;
   function show(id) {
     var el = document.getElementById('view-' + id);
-    if (el) el.classList.add('on');
+    if (!el) return;
+    if (VIEW_SHOWN !== id) {
+      VIEW_SHOWN = id;
+      el.classList.remove('enter');
+      void el.offsetWidth;
+      el.classList.add('enter');
+    }
+    el.classList.add('on');
   }
 
   /* ===================== rete ===================== */
@@ -542,6 +552,27 @@
     return [{ id: 'admin', label: 'Amministrazione' }].concat(NAV);
   }
 
+  /* Icone delle voci di navigazione: tracciati SVG in linea, così restano
+     nitidi su ogni schermo e seguono il colore del testo (currentColor). */
+  var NAV_ICONS = {
+    atleti: '<circle cx="9" cy="7" r="4"/><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    gruppi: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    inbox: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>',
+    schemi: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>',
+    alimenti: '<circle cx="12" cy="13" r="8"/><path d="M12 5V3M12 5c2-2 4-1 5-3"/>',
+    ricette: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    evidenze: '<circle cx="11" cy="11" r="6"/><path d="m21 21-4.5-4.5"/>',
+    spesa: '<path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
+    analytics: '<path d="M3 20h18"/><path d="M7 20v-6M12 20V9M17 20v-9"/>',
+    admin: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/>',
+    more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+  };
+
+  function navIcon(id) {
+    return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      (NAV_ICONS[id] || '') + '</svg>';
+  }
+
   function renderNav() {
     var items = navForRole();
     var active = (UI.view === 'atleta') ? 'atleti' : UI.view;
@@ -562,6 +593,7 @@
     };
     $('#nav').innerHTML = items.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
+        navIcon(n.id) +
         '<span>' + n.label + '</span>' +
         (counts[n.id] !== '' ? '<em>' + counts[n.id] + '</em>' : '') +
       '</button>';
@@ -570,8 +602,9 @@
        "Altro", come nelle app native. */
     var bottomItems = items.slice(0, 4);
     $('#bottomnav').innerHTML = bottomItems.map(function (n) {
-      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
-    }).join('') + '<button data-act="moreMenu">Altro</button>';
+      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
+        navIcon(n.id) + '<span>' + (n.id === 'admin' ? 'Admin' : n.label) + '</span></button>';
+    }).join('') + '<button data-act="moreMenu">' + navIcon('more') + '<span>Altro</span></button>';
   }
 
   function render() {
@@ -653,7 +686,7 @@
         '<div><h1>Atleti</h1><div class="sub">' + S.athletes.length + ' in gestione · ' + plannedToday + ' con piano oggi · media ' + avg + ' kcal</div></div>' +
         '<div class="head-tools">' +
           storageChip() +
-          '<input class="input" id="athSearch" placeholder="Cerca atleta…" value="' + esc(UI.search) + '" style="width:200px">' +
+          '<input class="input" id="athSearch" placeholder="Cerca atleta…" value="' + esc(UI.search) + '">' +
           '<button class="btn primary" data-act="newAthlete">+ Nuovo atleta</button>' +
         '</div>' +
       '</div>' +
@@ -1013,13 +1046,17 @@
     var max = Math.max.apply(null, vals);
     var span = (max - min) || 1;
     var step = (w - pad * 2) / (points.length - 1);
-    var d = points.map(function (p, i) {
+    var pts = points.map(function (p, i) {
       var x = pad + i * step;
       var y = h - pad - ((p.v - min) / span) * (h - pad * 2);
-      return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
-    }).join(' ');
+      return { x: x, y: y };
+    });
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ');
+    var area = d + 'L' + pts[pts.length - 1].x.toFixed(1) + ' ' + (h - pad) +
+      'L' + pts[0].x.toFixed(1) + ' ' + (h - pad) + 'Z';
     return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
-      '<path d="' + d + '" fill="none" stroke="#1c7a4f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
+      '<path d="' + area + '" fill="var(--accent-soft)" stroke="none"></path>' +
+      '<path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
     '</svg>';
   }
 
@@ -1169,7 +1206,7 @@
         '<div class="row" style="gap:12px;align-items:flex-start">' +
           '<button class="btn ghost sm" data-act="closeScheme" style="align-self:center">←</button>' +
           '<div><div class="sub">Schema condiviso</div>' +
-            '<input class="input" data-scheme-name value="' + esc(sc.name) + '" style="font-size:20px;font-weight:750;border-color:transparent;background:#fbfbf6;max-width:420px">' +
+            '<input class="input scheme-name" data-scheme-name value="' + esc(sc.name) + '">' +
           '</div>' +
         '</div>' +
         '<div class="head-tools"><button class="btn ghost danger" data-act="delScheme">Elimina schema</button></div>' +
@@ -1179,7 +1216,7 @@
         '<div class="grid g3">' +
           field('Carico della giornata', '<select class="input" data-scheme-load>' + loadOpts + '</select>') +
           field('Correzione calorie (%)', '<input class="input num" type="number" step="1" min="-30" max="30" data-scheme-adj value="' + (sc.adj || 0) + '">') +
-          field('Piano base', '<div class="input" style="background:#fbfbf6;border-style:dashed"><b>' + r0(all.kcal) + ' kcal</b> · P ' + r0(all.p) + ' · C ' + r0(all.c) + ' · G ' + r0(all.fat) + '</div>') +
+          field('Piano base', '<div class="input readonly"><b>' + r0(all.kcal) + ' kcal</b> · P ' + r0(all.p) + ' · C ' + r0(all.c) + ' · G ' + r0(all.fat) + '</div>') +
         '</div>' +
         field('Regola del giorno', '<textarea class="input" data-scheme-rule rows="2">' + esc(sc.rule || '') + '</textarea>') +
       '</div>' +
@@ -1439,7 +1476,7 @@
       '<div class="page-head">' +
         '<div><h1>Lista della spesa</h1><div class="sub">Somma delle grammature di tutti i giorni pianificati.</div></div>' +
         '<div class="head-tools">' +
-          '<select class="input" id="spesaScope" style="width:220px">' + scopeOpts + '</select>' +
+          '<select class="input" id="spesaScope">' + scopeOpts + '</select>' +
           '<button class="btn" data-act="printSpesa">Stampa lista</button>' +
         '</div>' +
       '</div>' +
@@ -1785,16 +1822,15 @@
     var pct = Math.round(earned.length / total * 100);
     var badges = ACHIEVEMENTS.map(function (ach) {
       var isEarned = earned.indexOf(ach.id) >= 0;
-      return '<div style="display:inline-block;margin:4px;padding:8px 12px;border-radius:8px;' +
-        (isEarned ? 'background:var(--accent-soft);border:1px solid var(--accent)' : 'background:var(--line);opacity:0.5') + '">' +
-        '<span style="font-size:20px">' + ach.icon + '</span> ' +
-        '<span style="font-size:12px;font-weight:600">' + esc(ach.name) + '</span>' +
-        (isEarned ? '' : '<div style="font-size:10px;color:var(--muted)">' + esc(ach.desc) + '</div>') +
+      return '<div class="achievement' + (isEarned ? ' earned' : '') + '">' +
+        '<span class="ach-icon">' + ach.icon + '</span> ' +
+        '<span class="ach-name">' + esc(ach.name) + '</span>' +
+        (isEarned ? '' : '<div class="ach-desc">' + esc(ach.desc) + '</div>') +
         '</div>';
     }).join('');
     return '<div class="card"><div class="card-head"><h2>Traguardi</h2><div class="hint">' + earned.length + ' / ' + total + ' (' + pct + '%)</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
-      '<div style="margin-bottom:8px"><div style="background:var(--line);border-radius:8px;height:6px"><div style="background:var(--accent);border-radius:8px;height:6px;width:' + pct + '%;transition:width .3s"></div></div></div>' +
+      '<div class="card-body">' +
+      '<div class="bar" style="margin-bottom:10px"><i style="width:' + pct + '%"></i></div>' +
       badges + '</div></div>';
   }
   function weightGoalCard(a) {
@@ -1802,7 +1838,7 @@
     var current = a.weight || 0;
     var target = wg ? wg.target : null;
     return '<div class="card"><div class="card-head"><h2>Obiettivo peso</h2><div class="hint">' + (wg ? 'Target: ' + target + ' kg' : 'Nessun obiettivo') + '</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
+      '<div class="card-body">' +
       (wg ? '<div style="margin-bottom:8px"><b>Peso attuale:</b> ' + current + ' kg · <b>Target:</b> ' + target + ' kg' +
         (wg.dailyDeficit ? '<br><b>Deficit giornaliero:</b> ' + wg.dailyDeficit + ' kcal' : '') + '</div>' : '') +
       '<div class="row wrap" style="gap:8px">' +
@@ -1815,7 +1851,7 @@
   function carbPeriodizationCard(a) {
     var cp = a.carbPeriodization || { enabled: false, method: 'moderate' };
     return '<div class="card"><div class="card-head"><h2>Periodizzazione carboidrati</h2><div class="hint">' + (cp.enabled ? 'Attiva' : 'Disattivata') + '</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
+      '<div class="card-body">' +
       '<div class="row wrap" style="gap:8px">' +
       '<label class="row" style="gap:6px"><input type="checkbox" id="cpEnabled"' + (cp.enabled ? ' checked' : '') + '> Attiva</label>' +
       '<select class="input" id="cpMethod" style="max-width:160px">' +
@@ -1873,7 +1909,7 @@
         '<button class="btn ghost sm danger" data-del-foodlog="' + esc(l.id) + '">×</button></div>';
     }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
     return '<div class="card"><div class="card-head"><h2>Diario alimentare oggi</h2><div class="hint">' + totalKcal + ' kcal · P ' + totalP.toFixed(1) + 'g · C ' + totalC.toFixed(1) + 'g · G ' + totalF.toFixed(1) + 'g</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
+      '<div class="card-body">' +
       '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
       '<input class="input grow" id="foodLogSearch" placeholder="Cerca alimento…" style="max-width:200px">' +
       '<input class="input" id="barcodeInput" placeholder="Codice a barre…" style="max-width:140px">' +
@@ -1892,8 +1928,8 @@
     var goal = 2000; // 2L default
     var pct = Math.min(100, Math.round(totalMl / goal * 100));
     return '<div class="card"><div class="card-head"><h2>Idratazione oggi</h2><div class="hint">' + totalMl + ' / ' + goal + ' ml (' + pct + '%)</div></div>' +
-      '<div class="card-body" style="padding:14px">' +
-      '<div style="background:var(--line);border-radius:8px;height:8px;margin-bottom:10px"><div style="background:var(--accent);border-radius:8px;height:8px;width:' + pct + '%;transition:width .3s"></div></div>' +
+      '<div class="card-body">' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="row wrap" style="gap:8px">' +
       '<button class="btn ghost sm" data-act="addHydration" data-amount="250">+250ml</button>' +
       '<button class="btn ghost sm" data-act="addHydration" data-amount="500">+500ml</button>' +
@@ -1930,7 +1966,7 @@
       '<div class="hint">La sincronizzazione diretta non è attiva. Esporta le attività e importale come file FIT, TCX o CSV.</div></div></div>';
     var activityRows = activityRowsHtml(a, false) || '<div class="empty">Nessuna attività ancora. Sincronizza un provider o importa un file.</div>';
     return '<div class="card"><div class="card-head"><h2>Attività e integrazioni</h2><div class="hint">Le attività sono visibili anche al coach</div></div>' +
-      '<div class="card-body" style="padding:14px"><div class="grid" style="gap:12px">' +
+      '<div class="card-body"><div class="grid" style="gap:12px">' +
       stravaRow + intervalsRow + manualProviders +
       '<div><b>Importa file attività</b><div class="hint" style="margin:4px 0 8px">FIT, TCX, XML o CSV</div>' +
       '<div class="row wrap"><input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">' +
@@ -1965,7 +2001,7 @@
   function passwordCard(a) {
     if (ROLE !== 'atleta') return '';
     return '<div class="card"><div class="card-head"><h2>La tua password</h2></div>' +
-      '<div class="card-body" style="padding:14px">' +
+      '<div class="card-body">' +
       '<p class="hint" style="margin:0 0 10px">Cambia la password di accesso al tuo profilo. Il coach resta l\'unico a poterla reimpostare se la dimentichi.</p>' +
       '<div class="grid" style="gap:8px">' +
       '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
@@ -2868,7 +2904,7 @@
                   '<div class="hint">Carb ' + h.carbs + 'g · Fluidi ' + h.fluid + 'ml · Sodio ' + h.sodium + 'mg</div></div>';
               }).join('');
               resEl.innerHTML = '<div class="card" style="margin-top:10px"><div class="card-head"><h3>Piano fueling</h3></div>' +
-                '<div class="card-body" style="padding:14px">' +
+                '<div class="card-body">' +
                 '<div class="grid g3" style="gap:8px;margin-bottom:10px">' +
                 '<div><b>Carb totali</b><br>' + r.totalCarbs + 'g (' + r.totalKcal + ' kcal)</div>' +
                 '<div><b>Fluidi totali</b><br>' + r.totalFluid + 'ml</div>' +
@@ -3661,7 +3697,7 @@
         '<div class="tabs">' + adminTabs().map(function (t) {
           return '<button data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
         }).join('') + '</div>' +
-        '<div class="card-body" style="padding-top:14px" id="adminBody">' + adminBody() + '</div>' +
+        '<div class="card-body" id="adminBody">' + adminBody() + '</div>' +
       '</div>';
   }
 

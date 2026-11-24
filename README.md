@@ -1,8 +1,8 @@
 # Fuel Coach
 
-Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
+Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.3.0** (vedi `CHANGELOG.md`).
+Versione corrente: **3.4.0** (vedi `CHANGELOG.md`).
 
 ## Struttura
 

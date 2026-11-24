@@ -3,6 +3,36 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.4.0]
+
+### Cambiato
+
+- **Nuova identità visiva**: direzione "laboratorio sportivo" — verde bosco e
+  giallo lime come accenti, carta calda per lo sfondo, schede con angoli più
+  morbidi e ombre stratificate, numeri tabellari per i dati.
+- **Barra laterale scura** con voce attiva a pillola lime e icone SVG in linea:
+  la navigazione si legge a colpo d'occhio e resta coerente con la barra in
+  basso sul telefono, ora flottante, con icone e sfondo traslucido.
+- **Tab a segmenti** al posto delle sottolineature: la sezione attiva è una
+  pillola sollevata, più chiara da distinguere anche al buio.
+- **Pulsanti e campi** con raggi e altezze uniformi, primario a gradiente
+  verde (in tema scuro testo scuro su verde chiaro), anello di focus coerente
+  e stato premuto percepibile.
+- **Login** con marchio a fulmine, sfondo a bagliore verde e scheda più ampia;
+  titolo aggiornato a "nutrizione per ciclismo e corsa".
+- **Dettagli**: grafico del peso con area colorata, barra dei macros a
+  gradiente, giornata selezionata piena, avatar e chip con tinte derivate dai
+  token, modali con sfondo sfocato, transizione morbida fra le viste.
+- Token dei colori aggiornati anche in `manifest.json` e nel `theme-color`
+  del browser, così barra di stato e icona installata seguono il nuovo tema.
+
+### Corretto
+
+- Rimossa la doppia spaziatura interna delle schede (`.card` più
+  `.card-body` con padding inline): il contenuto ora è allineato al titolo.
+- Larghezza della ricerca nella testata gestita dal CSS e non più da uno stile
+  in linea, con adattamento sotto i 560 px.
+
 ## [3.3.0]
 
 ### Aggiunto
