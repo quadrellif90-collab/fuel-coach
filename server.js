@@ -2025,8 +2025,8 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin/sessions/revoke' && req.method === 'POST') {
-    const body = await bodyJson(req);
-    const scope = String((body && body.scope) || 'others');
+    const body = (await bodyJson(req)) || {};
+    const scope = String(body.scope || 'others');
     let removed = 0;
     const currentSid = (function () {
       const auth = req.headers.authorization || '';
@@ -2140,10 +2140,10 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/admin/athlete-password' && req.method === 'POST') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    const body = await bodyJson(req);
-    const entry = state.auth && state.auth[body && body.id];
+    const body = (await bodyJson(req)) || {};
+    const entry = state.auth && state.auth[body.id];
     if (!entry) return sendJson(res, 404, { error: 'accesso atleta non trovato' });
-    const wanted = body && body.code != null ? String(body.code).trim() : '';
+    const wanted = body.code != null ? String(body.code).trim() : '';
     if (wanted && wanted.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
     entry.code = wanted || randomCode();
     state.updatedAt = Date.now();
