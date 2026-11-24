@@ -121,6 +121,13 @@ test('il pannello di amministrazione esiste nel client e ha le sue rotte', funct
   assert.match(app, /data-admin-tab=/, 'le schede non devono collidere con data-tab della scheda atleta');
 });
 
+test('i comandi della pagina di accesso funzionano senza stato caricato', function () {
+  const app = read('app.js');
+  const onClick = app.slice(app.indexOf('function onClick(e)'), app.indexOf('function onClick(e)') + 900);
+  assert.match(onClick, /earlyName === 'adminClaim'/, 'la configurazione admin deve funzionare prima del login');
+  assert.match(onClick, /earlyName === 'setupPass'/, 'la creazione della password coach deve funzionare prima del login');
+});
+
 test('la configurazione iniziale dell\'amministratore è limitata e si chiude', function () {
   const server = read('server.js');
   assert.match(server, /function adminClaimAvailable\(\)/, 'manca il controllo di disponibilità');

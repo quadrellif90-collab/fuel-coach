@@ -2022,7 +2022,17 @@
   function onClick(e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    if (!S) return;
+    /* Prima del login non c'è stato caricato, ma alcuni comandi della pagina
+       di accesso devono funzionare lo stesso: configurazione iniziale
+       dell'amministratore e creazione della password del coach. */
+    if (!S) {
+      var earlyEl = t.closest('[data-act]');
+      var earlyName = earlyEl && earlyEl.getAttribute('data-act');
+      if (earlyName === 'adminClaim' || earlyName === 'adminClaimSave' || earlyName === 'setupPass') {
+        act(earlyName, earlyEl);
+      }
+      return;
+    }
 
     var closeBtn = t.closest('[data-close]');
     if (closeBtn) { closeModal(); return; }
