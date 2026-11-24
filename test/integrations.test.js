@@ -142,3 +142,50 @@ test('intervalsFetchActivities: formatta correttamente le attività', function (
     throw e;
   });
 });
+
+/* Costruisce un file FIT minimale ma valido secondo il formato reale:
+   header a 14 byte, un messaggio di definizione e un messaggio dati per la
+   sessione (global 18), con distanza, tempo, calorie e frequenza media. */
+function makeFitSession(options) {
+  var body = [];
+  body.push(0x40, 0x00, 0x00, 0x12, 0x00, 0x04); /* definizione, local 0, global 18, 4 campi */
+  body.push(0x09, 0x04, 0x86); /* total_distance, uint32 */
+  body.push(0x08, 0x04, 0x86); /* total_timer_time, uint32 */
+  body.push(0x0b, 0x02, 0x84); /* total_calories, uint16 */
+  body.push(0x10, 0x01, 0x02); /* avg_heart_rate, uint8 */
+
+  var data = Buffer.alloc(12);
+  data.writeUInt8(0x00, 0); /* messaggio dati, local 0 */
+  data.writeUInt32LE(Math.round(options.distanceM * 100), 1);
+  data.writeUInt32LE(Math.round(options.seconds * 1000), 5);
+  data.writeUInt16LE(options.calories, 9);
+  data.writeUInt8(options.avgHr, 11);
+  Array.prototype.push.apply(body, data);
+
+  var header = Buffer.alloc(14);
+  header.writeUInt8(14, 0);
+  header.writeUInt8(0x10, 1);
+  header.writeUInt16LE(2100, 2);
+  header.writeUInt32LE(body.length, 4);
+  header.write('.FIT', 8, 'ascii');
+  header.writeUInt16LE(0, 12);
+  return Buffer.concat([header, Buffer.from(body)]);
+}
+
+test('parseFitSummary: legge la sessione da un file FIT valido', function () {
+  var file = makeFitSession({ distanceM: 40000, seconds: 3600, calories: 850, avgHr: 145 });
+  var acts = integrations.parseFitSummary(file);
+  assert.strictEqual(acts.length, 1);
+  assert.strictEqual(acts[0].source, 'FIT');
+  assert.strictEqual(acts[0].distance, 40);
+  assert.strictEqual(acts[0].duration, 60);
+  assert.strictEqual(acts[0].calories, 850);
+  assert.strictEqual(acts[0].avgHr, 145);
+});
+
+test('parseFitSummary: file FIT troncato non produce attività fantasma', function () {
+  var file = makeFitSession({ distanceM: 40000, seconds: 3600, calories: 850, avgHr: 145 });
+  var acts = integrations.parseFitSummary(file.subarray(0, 18));
+  assert.ok(Array.isArray(acts));
+  assert.strictEqual(acts.length, 0);
+});
