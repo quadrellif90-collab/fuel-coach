@@ -2,7 +2,7 @@
 
 /* State migrations are additive and preserve unknown fields so older clients
    and newer server versions can coexist without dropping user data. */
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 5;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -36,9 +36,43 @@ function migrateState(input) {
     state.schemaVersion = 3;
   }
 
+  if (version < 4) {
+    // Schema v4: food logging, ricette, race fueling, analytics
+    state.athletes.forEach(function (a) {
+      if (!Array.isArray(a.foodLog)) a.foodLog = [];
+      if (!Array.isArray(a.recipes)) a.recipes = [];
+      if (!a.weightGoal) a.weightGoal = null;
+      if (!a.hydration) a.hydration = [];
+    });
+    if (!Array.isArray(state.recipes)) state.recipes = [];
+    if (!Array.isArray(state.racePlans)) state.racePlans = [];
+    state.schemaVersion = 4;
+  }
+
+  if (version < 5) {
+    state.athletes.forEach(function (a) {
+      if (!Array.isArray(a.achievements)) a.achievements = [];
+      if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
+      if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
+      if (!a.weightGoal) a.weightGoal = null;
+    });
+    state.schemaVersion = 5;
+  }
+
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];
   if (!Array.isArray(state.groups)) state.groups = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
+  if (!Array.isArray(state.recipes)) state.recipes = [];
+  if (!Array.isArray(state.racePlans)) state.racePlans = [];
+  state.athletes.forEach(function (a) {
+    if (!Array.isArray(a.foodLog)) a.foodLog = [];
+    if (!Array.isArray(a.recipes)) a.recipes = [];
+    if (!Array.isArray(a.hydration)) a.hydration = [];
+    if (!Array.isArray(a.achievements)) a.achievements = [];
+    if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
+    if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
+    if (!a.weightGoal) a.weightGoal = null;
+  });
   return state;
 }
 
