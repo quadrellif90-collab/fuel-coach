@@ -11,6 +11,14 @@ const seed = require('./data.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
 const integrations = require('./integrations.js');
 
+/* Versione della build in esecuzione: visibile in /api/health e nella scheda
+   Archivio, così su Render si capisce subito cosa è stato pubblicato. */
+let APP_VERSION = '2.1.0';
+try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
+
+const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
+const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+
 const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
@@ -25,8 +33,55 @@ const STARTER_PASSWORDS = ['cosch2026', 'coach2026'];
 const sessions = new Map(); /* sid -> { role, athleteId } */
 let state = null;
 
+/* ---------------- protezione degli accessi ---------------- */
+/* I tentativi falliti si contano per indirizzo IP: oltre la soglia il login
+   risponde 429 per qualche minuto. Dietro un proxy (Render) l'indirizzo reale
+   arriva in X-Forwarded-For, altrimenti si usa la connessione. */
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 8;
+const loginFailures = new Map();
+
+function clientIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  if (forwarded) return forwarded;
+  return (req.socket && req.socket.remoteAddress) || 'sconosciuto';
+}
+
+function loginBlockedFor(req) {
+  const ip = clientIp(req);
+  const entry = loginFailures.get(ip);
+  if (!entry) return 0;
+  if (Date.now() > entry.until) { loginFailures.delete(ip); return 0; }
+  return entry.count >= LOGIN_MAX_FAILURES ? Math.ceil((entry.until - Date.now()) / 1000) : 0;
+}
+
+function noteLoginFailure(req) {
+  const ip = clientIp(req);
+  const now = Date.now();
+  const entry = loginFailures.get(ip);
+  if (!entry || now > entry.until) {
+    loginFailures.set(ip, { count: 1, until: now + LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+    entry.until = now + LOGIN_WINDOW_MS;
+  }
+  if (loginFailures.size > 500) {
+    loginFailures.forEach((value, key) => { if (now > value.until) loginFailures.delete(key); });
+  }
+}
+
+function clearLoginFailures(req) { loginFailures.delete(clientIp(req)); }
+
 /* ---------------- utilità ---------------- */
-function today() { return new Date().toISOString().slice(0, 10); }
+/* Data locale del server (TZ=Europe/Rome): toISOString sarebbe UTC e un
+   check-in inviato dopo mezzanotte finirebbe nel giorno precedente. */
+function today() {
+  try {
+    var local = new Date().toLocaleDateString('sv-SE');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(local)) return local;
+  } catch (e) { /* ambiente senza Intl completo */ }
+  return new Date().toISOString().slice(0, 10);
+}
 function randomCode() { return crypto.randomBytes(4).toString('hex'); }
 
 function slug(name) {
@@ -225,6 +280,7 @@ function sbSave() {
         return false;
       }
       lastRemoteError = '';
+      sbSnapshot().catch(function () { /* non blocca il salvataggio */ });
       return true;
     } catch (e) {
       lastRemoteError = e.message;
@@ -233,6 +289,37 @@ function sbSave() {
     }
   });
   return sbChain;
+}
+
+/* Copia di sicurezza dello stato su Supabase: al massimo una ogni 5 minuti,
+   senza bloccare il salvataggio principale. Se la tabella non esiste, o
+   l'archivio è locale, gli snapshot vengono saltati in silenzio. */
+let historyReady = null; /* null = da verificare, false = tabella assente */
+let lastSnapshotAt = 0;
+const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
+const SNAPSHOT_RETENTION_DAYS = 90;
+
+async function sbSnapshot() {
+  if (!USE_SUPABASE || historyReady === false || remoteOffline || !state) return;
+  if (Date.now() - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) return;
+  lastSnapshotAt = Date.now();
+  try {
+    const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
+      method: 'POST',
+      headers: sbHeaders({ Prefer: 'return=minimal' }),
+      body: JSON.stringify([{ snapshot: state, schema_version: state.schemaVersion || 1 }])
+    });
+    if (r.status === 404) { historyReady = false; return; }
+    historyReady = r.ok;
+    if (!r.ok) return;
+    const cutoff = new Date(Date.now() - SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
+    await sbFetch(SB_URL + '/rest/v1/fuel_state_history?created_at=lt.' + encodeURIComponent(cutoff), {
+      method: 'DELETE',
+      headers: sbHeaders({ Prefer: 'return=minimal' })
+    });
+  } catch (e) {
+    /* il backup non deve mai far fallire il salvataggio */
+  }
 }
 
 /* Restituisce true se il salvataggio è andato a buon fine. */
@@ -343,7 +430,14 @@ function sessionOf(req) {
   const m = /^Bearer\s+(.+)$/i.exec(auth);
   const sid = m ? m[1].trim() : parseCookies(req).fc_sid;
   if (!sid) return null;
-  return sessions.get(sid) || null;
+  const session = sessions.get(sid);
+  if (!session) return null;
+  /* la scadenza si controlla a ogni richiesta, non solo al login */
+  if (!session.ts || Date.now() - session.ts > SESSION_TTL_MS) {
+    sessions.delete(sid);
+    return null;
+  }
+  return session;
 }
 
 function sessionInfo(s) {
@@ -369,6 +463,13 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/login' && req.method === 'POST') {
+    const retryAfter = loginBlockedFor(req);
+    if (retryAfter) {
+      res.setHeader('Retry-After', String(retryAfter));
+      return sendJson(res, 429, {
+        error: 'troppi tentativi di accesso non riusciti: riprova tra ' + Math.ceil(retryAfter / 60) + ' minuti'
+      });
+    }
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
@@ -393,10 +494,14 @@ async function api(req, res, pathname, searchParams) {
       }
     }
 
-    if (!found) return sendJson(res, 401, { error: 'Credenziali non valide' });
+    if (!found) {
+      noteLoginFailure(req);
+      return sendJson(res, 401, { error: 'Credenziali non valide' });
+    }
+    clearLoginFailures(req);
 
     /* scarto le sessioni vecchie */
-    const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+    const cutoff = Date.now() - SESSION_TTL_MS;
     sessions.forEach((v, k) => { if (!v.ts || v.ts < cutoff) sessions.delete(k); });
 
     const sid = crypto.randomBytes(24).toString('hex');
@@ -426,7 +531,9 @@ async function api(req, res, pathname, searchParams) {
       defaultPassword: !PASSWORD_FROM_ENV,
       needsSetup: !(state && state.coachPass),
       starterPassword: !!(state && state.coachPass && state.coachPass.setBy === 'default'),
-      starterPass: (state && state.coachPass && state.coachPass.setBy === 'default') ? DEFAULT_COACH_PASSWORD : '',
+      /* La password iniziale non viene più restituita da qui: chiunque
+         raggiunga questa rotta la leggerebbe. Resta documentata nel README. */
+      version: APP_VERSION,
       ready: storageReady,
       canWrite: !storageBlocker(),
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
@@ -488,8 +595,10 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/health') {
     return sendJson(res, 200, {
+      version: APP_VERSION,
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
       configured: USE_SUPABASE,
+      history: USE_SUPABASE && historyReady !== false,
       foodDataConfigured: true,
       schemaVersion: state.schemaVersion || 1,
       ready: storageReady,
@@ -548,7 +657,9 @@ async function api(req, res, pathname, searchParams) {
     state.athletes = incoming.athletes;
     if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
-    if (Array.isArray(incoming.notifications)) state.notifications = incoming.notifications;
+    /* notifications è di sola competenza del server: un salvataggio del coach
+       non deve cancellare i messaggi appena creati da /api/notify-group né
+       riportare a "non letto" quelli già letti dagli atleti. */
     state.schemaVersion = CURRENT_SCHEMA_VERSION;
     state.updatedAt = Date.now();
     state.auth = rebuildAuth(state.auth || {}, state.athletes);
@@ -681,6 +792,9 @@ async function api(req, res, pathname, searchParams) {
     });
     state.notifications = (state.notifications || []).concat(items);
     if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
+    /* restituite al chiamante: il client aggiunge esattamente queste alla sua
+       lista, senza inventarne una e senza cancellare le altre al salvataggio */
+    return items;
   }
 
   if (pathname === '/api/groups' && req.method === 'GET') {
@@ -741,10 +855,10 @@ async function api(req, res, pathname, searchParams) {
     if (!nText) return sendJson(res, 400, { error: 'messaggio vuoto' });
     var nEntry = (state.groups || []).find(function (g) { return g.id === nGid; });
     if (!nEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
-    sendNotification(nKind, nEntry.ids || [], nText, { group: nEntry.id, from: 'coach' });
+    var created = sendNotification(nKind, nEntry.ids || [], nText, { group: nEntry.id, from: 'coach' });
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, sent: (nEntry.ids || []).length });
+    return sendJson(res, 200, { ok: true, sent: created.length, notifications: created });
   }
 
   /* Notifiche per l'atleta loggato */
@@ -842,7 +956,10 @@ async function api(req, res, pathname, searchParams) {
       };
       state.updatedAt = Date.now();
       if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-      return sendJson(res, 200, { ok: true, athlete: tokenData.athleteName, redirect: '/' });
+      /* Il browser arriva qui da strava.com: si torna all'app invece di
+         mostrare il JSON grezzo. */
+      res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+      return res.end();
     } catch (e) {
       return sendJson(res, 502, { error: 'Strava: ' + e.message });
     }
@@ -929,7 +1046,15 @@ async function api(req, res, pathname, searchParams) {
     if (!uploadA) return sendJson(res, 404, { error: 'atleta non trovato' });
     try {
       var chunks = [];
-      for await (var chunk of req) chunks.push(chunk);
+      var uploadSize = 0;
+      for await (var chunk of req) {
+        uploadSize += chunk.length;
+        if (uploadSize > UPLOAD_LIMIT_BYTES) {
+          req.destroy();
+          return sendJson(res, 413, { error: 'file troppo grande: il limite è 10 MB' });
+        }
+        chunks.push(chunk);
+      }
       var rawBody = Buffer.concat(chunks);
       /* Support both raw binary (FIT) and JSON body (base64 for TCX/CSV) */
       var contentType = req.headers['content-type'] || '';
@@ -992,8 +1117,30 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+/* ---------------- header di sicurezza ---------------- */
+/* Applicazione privata: niente indicizzazione, nessun uso dentro un iframe,
+   nessuno script o stile da origini esterne. Gli stili e lo script inline di
+   index.html sono ammessi con 'unsafe-inline'. */
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+    "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; " +
+    "base-uri 'none'; frame-ancestors 'none'"
+};
+
+function applySecurityHeaders(res) {
+  Object.keys(SECURITY_HEADERS).forEach(function (name) {
+    res.setHeader(name, SECURITY_HEADERS[name]);
+  });
+}
+
 /* ---------------- avvio ---------------- */
 const server = http.createServer((req, res) => {
+  applySecurityHeaders(res);
   let parsedUrl;
   try { parsedUrl = new URL(req.url, 'http://localhost'); }
   catch (e) { parsedUrl = new URL('/', 'http://localhost'); }

@@ -112,7 +112,7 @@ async function searchOpenFoodFacts(query) {
   });
 }
 
-module.exports = { searchPubMed, searchOpenFoodFacts, stravaExchangeToken, stravaFetchActivities, intervalsFetchActivities, parseTcx, parseCsv, parseFitSummary };
+module.exports = { searchPubMed, searchOpenFoodFacts, stravaExchangeToken, stravaRefreshToken, stravaFetchActivities, intervalsFetchActivities, parseTcx, parseCsv, parseFitSummary };
 
 /* ==================== Strava OAuth2 ==================== */
 
@@ -297,104 +297,154 @@ function parseCsv(csvText) {
   return activities;
 }
 
+/* File FIT: header, messaggi di definizione e messaggi dati. Si leggono i campi
+   della sessione (messaggio globale 18); se manca, distanza e frequenza
+   cardiaca si ricavano dai record (messaggio 20). Le scale seguono il profilo
+   FIT: distanza in centesimi di metro, tempi in millesimi di secondo. */
+var FIT_EPOCH_OFFSET_SECONDS = 631065600; /* 1989-12-31T00:00:00Z */
+var FIT_SESSION_MESSAGE = 18;
+var FIT_RECORD_MESSAGE = 20;
+
+function fitSecondsToDate(seconds) {
+  if (seconds == null || seconds <= 0) return '';
+  try {
+    return new Date((seconds + FIT_EPOCH_OFFSET_SECONDS) * 1000).toISOString().slice(0, 10);
+  } catch (e) {
+    return '';
+  }
+}
+
+function fitReadValue(buffer, offset, size, bigEndian) {
+  if (size === 1) return buffer.readUInt8(offset);
+  if (size === 2) return bigEndian ? buffer.readUInt16BE(offset) : buffer.readUInt16LE(offset);
+  if (size === 4) return bigEndian ? buffer.readUInt32BE(offset) : buffer.readUInt32LE(offset);
+  return null;
+}
+
+/* Un campo pieno di 1 bit è "non valido" secondo il profilo FIT. */
+function fitValid(value, size) {
+  if (value == null) return null;
+  if (size === 1 && value === 0xff) return null;
+  if (size === 2 && value === 0xffff) return null;
+  if (size === 4 && value === 0xffffffff) return null;
+  return value;
+}
+
 function parseFitSummary(buffer) {
-  /* Basic FIT file parser: extracts key metrics from the summary records.
-     FIT files are binary; this is a simplified parser that looks for known
-     field definitions. For full parsing use a FIT SDK. */
   var results = [];
   try {
-    var buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
-    if (buf.length < 12 || buf[0] !== 0x0E) return [];
+    var buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
+    if (buf.length < 14) return results;
     var headerSize = buf[0];
-    var dataOffset = headerSize;
+    if (headerSize !== 12 && headerSize !== 14) return results;
+    if (buf.length < headerSize) return results;
     var dataSize = buf.readUInt32LE(4);
-    var crc = buf.readUInt16LE(8);
-    var data = buf.slice(dataOffset, dataOffset + dataSize);
-    /* Parse FIT records */
+    if (!dataSize || dataSize < 0) return results;
+    var data = buf.subarray(headerSize, Math.min(buf.length, headerSize + dataSize));
+
+    var definitions = {}; /* tipo locale -> { bigEndian, global, fields } */
+    var session = null;
+    var recordDistanceM = 0;
+    var recordHrSum = 0;
+    var recordHrCount = 0;
+    var recordMaxHr = 0;
     var offset = 0;
-    var totalDistance = 0;
-    var totalTime = 0;
-    var totalCalories = 0;
-    var maxHr = 0;
-    var avgHrSum = 0;
-    var hrCount = 0;
+
     while (offset < data.length) {
-      var recordHeader = data[offset];
-      offset++;
-      if (recordHeader & 0x80) {
-        /* Compressed timestamp header */
+      var header = data[offset];
+      offset += 1;
+
+      /* header compresso: tipo locale nei bit 5-6, un byte di timestamp */
+      if (header & 0x80) { offset += 1; continue; }
+
+      var localType = header & 0x0f;
+
+      if (header & 0x40) {
+        /* messaggio di definizione */
+        if (offset + 5 > data.length) break;
+        offset += 1; /* reserved */
+        var bigEndian = data[offset] === 1;
         offset += 1;
+        if (offset + 2 > data.length) break;
+        var global = bigEndian ? data.readUInt16BE(offset) : data.readUInt16LE(offset);
+        offset += 2;
+        var fieldCount = data[offset];
+        offset += 1;
+        var fields = [];
+        for (var f = 0; f < fieldCount; f += 1) {
+          if (offset + 3 > data.length) { offset = data.length; break; }
+          fields.push({ num: data[offset], size: data[offset + 1] });
+          offset += 3;
+        }
+        if (header & 0x20) {
+          /* campi definiti dallo sviluppatore */
+          if (offset >= data.length) break;
+          var devCount = data[offset];
+          offset += 1 + devCount * 3;
+        }
+        definitions[localType] = { bigEndian: bigEndian, global: global, fields: fields };
         continue;
       }
-      var recordType = recordHeader & 0x0F;
-      var hasTimestamp = recordHeader & 0x10;
-      var messageType = (recordHeader >> 5) & 0x03;
-      var definitionNumber = 0;
-      if (recordType === 0) {
-        /* Definition record */
-        offset++; /* reserved */
-        definitionNumber = data[offset];
-        offset++;
-        var architecture = data[offset];
-        offset++;
-        var numFields = data[offset];
-        offset++;
-        var fields = [];
-        for (var f = 0; f < numFields; f++) {
-          var fieldDefNum = data[offset];
-          var fieldSize = data[offset + 1];
-          var fieldType = data[offset + 2];
-          offset += 3;
-          fields.push({ num: fieldDefNum, size: fieldSize, type: fieldType });
+
+      var def = definitions[localType];
+      if (!def) break;
+
+      var values = {};
+      var readable = true;
+      for (var i = 0; i < def.fields.length; i += 1) {
+        var field = def.fields[i];
+        if (offset + field.size > data.length) { readable = false; break; }
+        values[field.num] = fitValid(fitReadValue(data, offset, field.size, def.bigEndian), field.size);
+        offset += field.size;
+      }
+      if (!readable) break;
+
+      if (def.global === FIT_SESSION_MESSAGE) {
+        session = session || {};
+        if (values[9] != null) session.distanceM = values[9] / 100;
+        if (values[8] != null) session.seconds = values[8] / 1000;
+        else if (values[7] != null) session.seconds = values[7] / 1000;
+        if (values[11] != null) session.calories = values[11];
+        if (values[16] != null) session.avgHr = values[16];
+        if (values[17] != null) session.maxHr = values[17];
+        if (values[5] != null) session.sport = values[5];
+        if (values[2] != null) session.date = fitSecondsToDate(values[2]);
+        if (!session.date && values[253] != null) session.date = fitSecondsToDate(values[253]);
+      } else if (def.global === FIT_RECORD_MESSAGE) {
+        if (values[5] != null) recordDistanceM = Math.max(recordDistanceM, values[5] / 100);
+        if (values[3] != null) {
+          recordHrSum += values[3];
+          recordHrCount += 1;
+          if (values[3] > recordMaxHr) recordMaxHr = values[3];
         }
-        /* Store definition for data records */
-        data._defs = data._defs || {};
-        data._defs[definitionNumber] = { architecture: architecture, fields: fields };
-      } else {
-        /* Data record */
-        var def = data._defs && data._defs[definitionNumber];
-        if (!def) { offset += recordType; continue; }
-        var fieldValues = {};
-        for (var f2 = 0; f2 < def.fields.length; f2++) {
-          var fld = def.fields[f2];
-          var bytes = data.slice(offset, offset + fld.size);
-          offset += fld.size;
-          if (fld.size === 2 && def.architecture === 0) fieldValues[fld.num] = bytes.readUInt16LE(0);
-          else if (fld.size === 4 && def.architecture === 0) fieldValues[fld.num] = bytes.readUInt32LE(0);
-          else if (fld.size === 2 && def.architecture === 1) fieldValues[fld.num] = bytes.readUInt16BE(0);
-          else if (fld.size === 4 && def.architecture === 1) fieldValues[fld.num] = bytes.readUInt32BE(0);
-          else if (fld.size === 1) fieldValues[fld.num] = bytes[0];
-        }
-        /* Extract summary metrics */
-        /* Field 101 = total_distance (cm), 103 = total_time (s), 111 = avg_speed (mm/s) */
-        if (fieldValues[101]) totalDistance = Math.max(totalDistance, fieldValues[101] / 100000);
-        if (fieldValues[103] || fieldValues[104]) totalTime = Math.max(totalTime, fieldValues[103] || fieldValues[104]);
-        /* Calories field 129 in session record */
-        if (fieldValues[129]) totalCalories = Math.max(totalCalories, fieldValues[129]);
-        /* Heart rate: field 104 in record message, field 142 in session */
-        if (fieldValues[104]) { avgHrSum += fieldValues[104]; hrCount++; if (fieldValues[104] > maxHr) maxHr = fieldValues[104]; }
-        /* Field 2 in session = sport, field 253 = timestamp */
       }
     }
-    if (totalDistance > 0 || totalTime > 0) {
-      results.push({
-        id: 'fit_' + Date.now(),
-        source: 'FIT',
-        name: 'Attività FIT',
-        type: 'Ride',
-        date: new Date().toISOString().slice(0, 10),
-        duration: Math.round(totalTime / 60),
-        distance: Math.round(totalDistance * 10) / 10,
-        elevation: null,
-        avgHr: hrCount > 0 ? Math.round(avgHrSum / hrCount) : null,
-        maxHr: maxHr || null,
-        calories: totalCalories || null,
-        avgSpeed: null,
-        url: ''
-      });
-    }
+
+    var distanceM = (session && session.distanceM) || recordDistanceM || 0;
+    var seconds = (session && session.seconds) || 0;
+    if (distanceM <= 0 && seconds <= 0) return results;
+
+    var sport = session ? session.sport : null;
+    var type = sport === 1 ? 'Run' : (sport === 5 ? 'Swim' : 'Ride');
+    var avgHr = (session && session.avgHr) || (recordHrCount ? Math.round(recordHrSum / recordHrCount) : null);
+
+    results.push({
+      id: 'fit_' + Date.now(),
+      source: 'FIT',
+      name: 'Attività FIT',
+      type: type,
+      date: (session && session.date) || new Date().toISOString().slice(0, 10),
+      duration: Math.round(seconds / 60),
+      distance: Math.round(distanceM / 100) / 10,
+      elevation: null,
+      avgHr: avgHr,
+      maxHr: (session && session.maxHr) || recordMaxHr || null,
+      calories: (session && session.calories) || null,
+      avgSpeed: null,
+      url: ''
+    });
   } catch (e) {
-    /* Parsing error: return empty */
+    /* file non interpretabile: nessuna attività */
   }
   return results;
 }

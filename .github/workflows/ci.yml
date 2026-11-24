@@ -27,3 +27,41 @@ jobs:
           node --check integrations.js
       - name: Run tests
         run: node --test test/*.test.js
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nessun segreto nel repository
+        run: |
+          set -e
+          fail=0
+          # Forme tipiche di chiave o token. Il file che definisce i pattern
+          # viene escluso, altrimenti trova se stesso.
+          if grep -rInE --exclude-dir=.git --exclude=ci.yml \
+              '(sk-[A-Za-z0-9]{20,}|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY-----)' . ; then
+            fail=1
+          fi
+          # Assegnazione di un valore letterale a una variabile sensibile:
+          # una costante che LEGGE una variabile d'ambiente non è un segreto.
+          if grep -rInE --exclude-dir=.git --exclude=ci.yml --exclude='.env.example' \
+              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=-]{12,}['\"]" . ; then
+            fail=1
+          fi
+          if [ "$fail" = "1" ]; then
+            echo "Trovato un possibile segreto nel repository: rimuoverlo e ruotare la chiave."
+            exit 1
+          fi
+          echo "Nessun segreto rilevato."
+      - name: Archivio dati non tracciato
+        run: |
+          set -e
+          # .env.example è voluto: contiene solo i nomi delle variabili.
+          tracked=$(git ls-files \
+            | grep -E '(^|/)(state\.json|data/.+\.json|\.env($|\.))' \
+            | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$tracked" ]; then
+            echo "$tracked"
+            echo "File di dati o di configurazione locale tracciati: vanno nel .gitignore."
+            exit 1
+          fi
+          echo "Nessun file di dati tracciato."
