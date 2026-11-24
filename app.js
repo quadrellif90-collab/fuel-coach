@@ -1835,6 +1835,7 @@
         '<button class="btn ghost sm danger" data-act="intervalsDisconnect">Disconnetti</button></div>'
       : '<div class="row between"><div><b>Intervals.icu</b><div class="hint">API key per importare attività e carichi</div></div>' +
         '<button class="btn primary sm" data-act="intervalsConnect">Collega</button></div>';
+    var uploads = ints.uploads || [];
     var uploadRows = uploads.length ? '<div class="hint" style="margin-top:10px"><b>Attività importate:</b></div>' +
       uploads.slice(-10).reverse().map(function (act) {
         return '<div class="list-row"><div class="grow"><b>' + esc(act.name) + '</b>' +

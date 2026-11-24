@@ -12,7 +12,10 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 
 - Le chiavi non vanno mai nei file del repository, né nei messaggi, né nel sito.
 - `SUPABASE_SERVICE_KEY` esiste solo come variabile d'ambiente del server.
-- `RESEND_API_KEY`, `STRAVA_CLIENT_SECRET` e le altre chiavi seguono la stessa regola.
+- `RESEND_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
+  `STRAVA_REDIRECT_URI` e le altre chiavi seguono la stessa regola.
+- I token delle integrazioni (Garmin Connect, Wahoo, TrainingPeaks) sono
+  conservati nello stato dell'atleta e filtrati da ogni risposta al client.
 - `.env` è escluso da `.gitignore`; `.env.example` contiene solo nomi di variabili.
 - Se una chiave viene esposta, va ruotata subito dal provider: rimuoverla dal
   commit non basta, resta nella storia di git.
@@ -25,6 +28,9 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 4. Endpoint modificati rivisti per ruolo, validazione dell'input ed escaping dell'output.
 5. `SUPABASE_SERVICE_KEY` usata solo lato server; RLS attiva sulle tabelle.
 6. CI verde su tutte le versioni di Node previste.
+7. Sanitizzazione token attiva: nessuna credenziale integra le risposte JSON al client.
+8. Rate limiting login attivo (max 8 tentativi per 10 minuti per indirizzo IP).
+9. PWA: service worker non cache dati sensibili (network-first per le API).
 
 ## Punto di ritorno
 
