@@ -121,6 +121,15 @@ test('il pannello di amministrazione esiste nel client e ha le sue rotte', funct
   assert.match(app, /data-admin-tab=/, 'le schede non devono collidere con data-tab della scheda atleta');
 });
 
+test('la configurazione iniziale dell\'amministratore è limitata e si chiude', function () {
+  const server = read('server.js');
+  assert.match(server, /function adminClaimAvailable\(\)/, 'manca il controllo di disponibilità');
+  assert.match(server, /ADMIN_CLAIM_WINDOW_MS/, 'deve avere una finestra temporale');
+  assert.match(server, /checkCoachPass\(String\(body\.coachPass/, 'deve richiedere la password del coach');
+  assert.match(server, /ap\.setBy !== 'generated'/, 'deve chiudersi quando la password è già scelta');
+  assert.match(server, /if \(ADMIN_PASSWORD_ENV\) return false;/, 'deve tacere quando la password è da ambiente');
+});
+
 test('l\'elenco sessioni non espone il token', function () {
   const server = read('server.js');
   assert.match(server, /function sessionLabel\(sid\)/, 'manca l\'etichetta non reversibile');

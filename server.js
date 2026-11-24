@@ -493,6 +493,20 @@ function adminPasswordManagedByEnv() {
   return !!ADMIN_PASSWORD_ENV;
 }
 
+/* Configurazione iniziale dell'amministratore senza leggere i log.
+   Vale solo se la password è stata generata dal server, non è stata ancora
+   sostituita e sono passate meno di 72 ore: richiede la password del coach. */
+const ADMIN_CLAIM_WINDOW_MS = 72 * 3600 * 1000;
+
+function adminClaimAvailable() {
+  if (ADMIN_PASSWORD_ENV) return false;
+  const ap = state && state.adminPass;
+  if (!ap || ap.setBy !== 'generated') return false;
+  const createdAt = Number(ap.createdAt || 0);
+  if (!createdAt) return false;
+  return Date.now() - createdAt < ADMIN_CLAIM_WINDOW_MS;
+}
+
 /* Vale la password salvata nell'archivio. Finché è ancora quella iniziale si
    accettano "cosch2026" (anche scritto coach2026) e COACH_PASSWORD, così il
    primo accesso non dipende dal ricordare quale fosse configurata.
@@ -806,6 +820,28 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
   }
 
+  if (pathname === '/api/admin-claim' && req.method === 'POST') {
+    if (ADMIN_PASSWORD_ENV) {
+      return sendJson(res, 409, { error: 'la password dell\'amministratore è gestita dalla variabile ADMIN_PASSWORD' });
+    }
+    if (!adminClaimAvailable()) {
+      return sendJson(res, 409, { error: 'la configurazione iniziale non è più disponibile: imposta ADMIN_PASSWORD su Render' });
+    }
+    const body = (await bodyJson(req)) || {};
+    if (!checkCoachPass(String(body.coachPass || ''))) {
+      noteLoginFailure(req);
+      return sendJson(res, 403, { error: 'password del coach non valida' });
+    }
+    const fresh = String(body.newPass || '');
+    if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
+    const made = makePass(fresh);
+    state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit({ role: 'sistema', user: 'coach', action: 'admin-claim', target: 'admin', ok: true, ip: clientIp(req), meta: {} });
+    return sendJson(res, 200, { ok: true });
+  }
+
   if (pathname === '/api/logout') {
     const sid = parseCookies(req).fc_sid;
     if (sid) sessions.delete(sid);
@@ -826,6 +862,7 @@ async function api(req, res, pathname, searchParams) {
       adminConfigured: !!(state && state.adminPass),
       adminPasswordGenerated: !!(state && state.adminPass && state.adminPass.setBy === 'generated'),
       adminPasswordFromEnv: !!(state && state.adminPass && state.adminPass.setBy === 'env'),
+      adminClaimAvailable: adminClaimAvailable(),
       passwordFromEnv: PASSWORD_FROM_ENV,
       defaultPassword: !PASSWORD_FROM_ENV,
       needsSetup: !(state && state.coachPass),

@@ -7,6 +7,11 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
 ### Aggiunto
 
+- **Configurazione iniziale dell'amministratore senza leggere i log**: entro 72
+  ore dal primo avvio, la pagina di accesso propone "Configura ora
+  l'amministratore". Richiede la password del coach e imposta quella di
+  amministratore; si disattiva da sola appena la password è scelta o se
+  `ADMIN_PASSWORD` è impostata.
 - **Amministratore del sito**: terzo ruolo oltre a coach e atleta, con pannello
   completo (`/api/admin/*`). Password da `ADMIN_PASSWORD` oppure generata al
   primo avvio e scritta una sola volta nel log; mai restituita dalle API.

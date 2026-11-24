@@ -26,6 +26,10 @@ nascondere ciò che non compete: non è una difesa.
 - Se la variabile è vuota, il server genera una password casuale al primo avvio
   e la scrive **una sola volta** nel log: va letta, cambiata e il log trattato
   come materiale sensibile.
+- In alternativa, entro 72 ore dal primo avvio, la pagina di accesso permette di
+  impostarla richiedendo la password del coach. La finestra si chiude da sola
+  quando la password viene scelta o quando `ADMIN_PASSWORD` è presente: oltre
+  quel termine l'unico percorso è la variabile d'ambiente.
 - La password non è mai restituita da un'API, non compare in `/api/health` né
   nel registro, ed è salvata come hash scrypt con salt casuale.
 

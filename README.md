@@ -96,7 +96,9 @@ Gli atleti possono cambiare la propria password dal profilo; il coach può reimp
 Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra con l'utente `ADMIN_USER` (predefinito `admin`) e la password `ADMIN_PASSWORD`.
 
 - Se `ADMIN_PASSWORD` è impostata, quella è la password e si cambia solo da Render.
-- Se è vuota, al primo avvio il server genera una password casuale e la scrive **una sola volta** nel log del servizio (`[Fuel Coach] Password amministratore generata: …`). Su Render si legge in **Logs**. Poi si cambia dal pannello **Amministrazione → Manutenzione**.
+- Se è vuota, al primo avvio il server genera una password casuale e la scrive **una sola volta** nel log del servizio (`[Fuel Coach] Password amministratore generata: …`). Su Render si legge in **Logs**.
+- Alternativa senza log: entro 72 ore dal primo avvio, la pagina di accesso mostra **Configura ora l'amministratore**. Chiede la password del coach (a prova che sei il titolare) e la nuova password di amministratore. Disponibile solo finché la password generata non è stata sostituita.
+- Se `ADMIN_PASSWORD` viene impostata in un secondo momento, vince lei: si riavvia il servizio e si entra con quella.
 - La password non viene mai restituita da nessuna API e non compare in nessuna pagina.
 
 Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, registro delle operazioni e controllo di integrità dei dati.
