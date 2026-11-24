@@ -677,7 +677,8 @@
 
     var tabs = [['piano', 'Piano'], ['profilo', 'Profilo'], ['note', 'Note'], ['progressi', 'Progressi']];
     var tabHtml = tabs.map(function (t) {
-      var badge = (t[0] === 'note' && (a.notes || []).length) ? ' <span class="chip" style="padding:0 6px">' + a.notes.length + '</span>' : '';
+      var noteCount = (a.notes || []).filter(function (n) { return !n._deleted; }).length;
+      var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
       return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '">' + t[1] + badge + '</button>';
     }).join('');
 
@@ -1450,7 +1451,20 @@
         '</div></div>';
     }).join('') || '<div class="empty-box">Nessun gruppo creato. Crea il primo gruppo per organizzare gli atleti.</div>';
 
-    var notifRows = notifs.length ? notifs.slice(-20).reverse().map(function (n) {
+    /* Il server crea una notifica per ogni atleta del gruppo: nel riepilogo
+       del coach vanno raggruppate per invio, non ripetute venti volte. */
+    var batches = {};
+    var batchOrder = [];
+    notifs.forEach(function (n) {
+      var key = String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
+      if (!batches[key]) {
+        batches[key] = { item: n, count: 0 };
+        batchOrder.push(batches[key]);
+      }
+      batches[key].count += 1;
+    });
+    var notifRows = batchOrder.length ? batchOrder.slice(-20).reverse().map(function (batch) {
+      var n = batch.item;
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var groupName = '';
       if (n.meta && n.meta.group) {
@@ -1458,7 +1472,8 @@
         groupName = grp ? ' → ' + esc(grp.name) : '';
       }
       return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
-        '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + (n.read ? ' · letto' : '') + '</div></div></div>';
+        '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + ' · ' + batch.count +
+        (batch.count === 1 ? ' destinatario' : ' destinatari') + (n.read ? ' · letto' : '') + '</div></div></div>';
     }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +

@@ -1,6 +1,6 @@
 {
   "name": "fuel-coach",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Piattaforma nutrizione per ciclismo — multi-coach, gruppi atleti, integrazioni salute",
   "main": "server.js",
   "scripts": {

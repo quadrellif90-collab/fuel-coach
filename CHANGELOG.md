@@ -3,6 +3,20 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [2.1.1]
+
+### Corretto
+
+- Lo storico su Supabase non si arrendeva più per sempre se la tabella
+  `fuel_state_history` mancava al primo salvataggio: ora riprova ogni ora.
+- Frequenza degli snapshot ridotta da 5 minuti a 1 ora e conservazione da 90 a
+  14 giorni: 288 copie al giorno di un intero stato avrebbero potuto esaurire
+  lo spazio del piano gratuito Supabase.
+- Il riepilogo dei gruppi mostrava una riga identica per ogni atleta: ora
+  raggruppa gli invii e indica il numero di destinatari.
+- Il contatore della scheda Note includeva le note contrassegnate come eliminate.
+- Aggiunto l'header `Strict-Transport-Security`.
+
 ## [2.1.0]
 
 ### Aggiunto

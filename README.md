@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti e consultare fonti nutrizionali e bibliografiche. Include due ruoli: coach/nutrizionista e atleta.
 
-Versione corrente: **2.1.0** (vedi `CHANGELOG.md`).
+Versione corrente: **2.1.1** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
@@ -45,7 +45,7 @@ Con `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` configurate, lo stato condiviso è s
 
 Le copie di sicurezza vivono su tre livelli:
 
-1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato al massimo ogni 5 minuti; le copie più vecchie di 90 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e gli snapshot vengono saltati: `/api/health` riporta `history: false`.
+1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
 3. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
 

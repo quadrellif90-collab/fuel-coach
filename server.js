@@ -291,28 +291,41 @@ function sbSave() {
   return sbChain;
 }
 
-/* Copia di sicurezza dello stato su Supabase: al massimo una ogni 5 minuti,
-   senza bloccare il salvataggio principale. Se la tabella non esiste, o
-   l'archivio è locale, gli snapshot vengono saltati in silenzio. */
-let historyReady = null; /* null = da verificare, false = tabella assente */
+/* Copia di sicurezza dello stato su Supabase: al massimo una ogni ora, senza
+   bloccare il salvataggio principale. Una copia all'ora per 14 giorni resta
+   entro pochi decine di MB anche sul piano gratuito. Se la tabella non esiste
+   si riprova ogni ora: la si può creare senza riavviare il server. */
+let historyReady = null; /* null = da verificare, false = tabella non trovata */
+let historyRetryAt = 0;
 let lastSnapshotAt = 0;
-const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
-const SNAPSHOT_RETENTION_DAYS = 90;
+const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
+const HISTORY_RETRY_MS = 60 * 60 * 1000;
+const SNAPSHOT_RETENTION_DAYS = 14;
 
 async function sbSnapshot() {
-  if (!USE_SUPABASE || historyReady === false || remoteOffline || !state) return;
-  if (Date.now() - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) return;
-  lastSnapshotAt = Date.now();
+  if (!USE_SUPABASE || remoteOffline || !state) return;
+  var now = Date.now();
+  /* Un 404 non è definitivo: la tabella può essere creata mentre il server gira. */
+  if (historyReady === false) {
+    if (now < historyRetryAt) return;
+  } else if (now - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) {
+    return;
+  }
+  lastSnapshotAt = now;
   try {
     const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'return=minimal' }),
       body: JSON.stringify([{ snapshot: state, schema_version: state.schemaVersion || 1 }])
     });
-    if (r.status === 404) { historyReady = false; return; }
+    if (r.status === 404) {
+      historyReady = false;
+      historyRetryAt = now + HISTORY_RETRY_MS;
+      return;
+    }
     historyReady = r.ok;
     if (!r.ok) return;
-    const cutoff = new Date(Date.now() - SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
+    const cutoff = new Date(now - SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
     await sbFetch(SB_URL + '/rest/v1/fuel_state_history?created_at=lt.' + encodeURIComponent(cutoff), {
       method: 'DELETE',
       headers: sbHeaders({ Prefer: 'return=minimal' })
@@ -1123,6 +1136,7 @@ function serveStatic(req, res, pathname) {
    index.html sono ammessi con 'unsafe-inline'. */
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
+  'Strict-Transport-Security': 'max-age=31536000',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
