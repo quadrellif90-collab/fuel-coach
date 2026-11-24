@@ -3847,6 +3847,11 @@
             'Se sei il titolare del sito, entra come amministratore con l\'utente <b>admin</b>: da lì gestisci utenti, backup e impostazioni.';
         }
         if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
+        if (i.adminUser && i.adminPasswordGenerated) {
+          text += '<br><span class="hint">Amministratore: <b>' + esc(i.adminUser) + '</b>. La password è stata generata al primo avvio e si legge una sola volta nel log del servizio (Render → Logs), oppure si imposta la variabile <b>ADMIN_PASSWORD</b>.</span>';
+        } else if (i.adminUser && i.adminConfigured) {
+          text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password gestita da ADMIN_PASSWORD.' : '.') + '</span>';
+        }
         if (i.supabaseError) text += red('Errore Supabase: ' + esc(i.supabaseError));
         if (i.storageError) text += red('Archivio protetto in sola lettura: ' + esc(i.storageError));
       }

@@ -824,6 +824,8 @@ async function api(req, res, pathname, searchParams) {
       coachUser: COACH_USER,
       adminUser: ADMIN_USER,
       adminConfigured: !!(state && state.adminPass),
+      adminPasswordGenerated: !!(state && state.adminPass && state.adminPass.setBy === 'generated'),
+      adminPasswordFromEnv: !!(state && state.adminPass && state.adminPass.setBy === 'env'),
       passwordFromEnv: PASSWORD_FROM_ENV,
       defaultPassword: !PASSWORD_FROM_ENV,
       needsSetup: !(state && state.coachPass),
