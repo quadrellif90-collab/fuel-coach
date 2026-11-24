@@ -61,9 +61,9 @@ Versione corrente: **3.1.0** (vedi `CHANGELOG.md`).
 ### Backup e persistenza
 - Supabase (piano Free) per stato condiviso persistente
 - Fallback file locale (`data/state.json`) quando Supabase non è configurato
-- Storico su Supabase (`fuel_state_history`, 90 giorni)
+- Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
-- Backup automatico giornaliero su GitHub Actions
+- Backup automatico giornaliero su GitHub Actions come artefatto del workflow (30 giorni), mai nel repository
 - Migrazioni schema v1→v5 automatiche
 
 ## Avvio e configurazione
@@ -129,7 +129,7 @@ Le copie di sicurezza vivono su tre livelli:
 
 1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
-3. **Backup automatico GitHub** — workflow `.github/workflows/backup.yml` esegue un backup giornaliero dello stato su un branch dedicato del repository.
+3. **Backup automatico GitHub** — il workflow `.github/workflows/backup.yml` scarica lo stato ogni giorno e lo conserva come artefatto del workflow per 30 giorni, senza mai scriverlo nel repository.
 4. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
 
 La versione in esecuzione è visibile in `GET /api/login-info` (`version`) e nella scheda **Archivio e versione** del menu.
