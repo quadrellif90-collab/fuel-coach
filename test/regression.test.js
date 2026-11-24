@@ -121,6 +121,14 @@ test('il pannello di amministrazione esiste nel client e ha le sue rotte', funct
   assert.match(app, /data-admin-tab=/, 'le schede non devono collidere con data-tab della scheda atleta');
 });
 
+test('l\'elenco sessioni non espone il token', function () {
+  const server = read('server.js');
+  assert.match(server, /function sessionLabel\(sid\)/, 'manca l\'etichetta non reversibile');
+  const publicFn = server.slice(server.indexOf('function sessionPublic'), server.indexOf('function pruneExpiredSessions'));
+  assert.doesNotMatch(publicFn, /sid\.slice\(/, 'l\'elenco non deve contenere parti del token');
+  assert.match(publicFn, /sessionLabel\(sid\)/, 'deve usare solo l\'impronta');
+});
+
 test('il limitatore di frequenza riguarda solo le API', function () {
   const server = read('server.js');
   assert.match(server, /const isApi = pathname\.indexOf\('\/api\/'\) === 0;/, 'manca il riconoscimento delle API');

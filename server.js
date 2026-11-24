@@ -647,11 +647,16 @@ function countSessionsFor(predicate) {
   return n;
 }
 
+/* Etichetta non reversibile per l'elenco sessioni: mai una parte del token. */
+function sessionLabel(sid) {
+  return crypto.createHash('sha256').update(String(sid)).digest('hex').slice(0, 8);
+}
+
 function sessionPublic(sid, s) {
   if (s.role === 'atleta') {
     const athlete = state.athletes.find(function (x) { return x.id === s.athleteId; });
     return {
-      id: sid.slice(0, 8),
+      id: sessionLabel(sid),
       role: s.role,
       athleteId: s.athleteId,
       name: athlete ? athlete.name : '(atleta rimosso)',
@@ -662,7 +667,7 @@ function sessionPublic(sid, s) {
     };
   }
   return {
-    id: sid.slice(0, 8),
+    id: sessionLabel(sid),
     role: s.role,
     name: s.role === 'admin' ? 'Amministratore' : 'Coach',
     created: s.created || s.ts || 0,
