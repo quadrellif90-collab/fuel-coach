@@ -72,7 +72,7 @@ Procedura di rilascio:
 
 1. Modifiche su un branch, pull request e CI verde.
 2. Merge su `main`: Render pubblica la nuova build.
-3. Verifica di `GET /api/health` (versione attesa, `storage`, `canWrite`) e della pagina di accesso.
+3. Verifica la pagina di accesso e `GET /api/login-info`: deve riportare la `version` attesa e `canWrite: true`. `GET /api/health` richiede una sessione e in più riporta `history` e il numero di atleti.
 4. Branch `release/<versione>` sullo stesso commit e voce nel `CHANGELOG.md`.
 
 ## Sicurezza
