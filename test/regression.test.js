@@ -1,0 +1,89 @@
+/* Regression guards per i bug corretti nella 3.0.1.
+   Sono controlli sul testo dei sorgenti: economici, e impediscono che una
+   modifica futura reintroduca gli stessi difetti.
+   Run: node --test test/regression.test.js */
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+
+test('app.js definisce today() e todayStr()', function () {
+  const app = read('app.js');
+  assert.match(app, /function todayStr\s*\(/, 'manca function todayStr()');
+  assert.match(app, /function today\s*\(/, 'manca function today(): il diario alimentare e l\'idratazione lo chiamano');
+});
+
+test('le date "di oggi" non usano toISOString nel client', function () {
+  const app = read('app.js');
+  const lines = app.split('\n');
+  const offenders = lines.filter((line) => {
+    if (line.indexOf('toISOString().slice(0, 10)') < 0) return false;
+    /* l'unico uso accettabile è il ripiego dentro dateStr */
+    return !/return date\.toISOString\(\)\.slice\(0, 10\);/.test(line.trim());
+  });
+  assert.deepStrictEqual(offenders, [], 'date UTC fuori da dateStr(): ' + offenders.join(' | '));
+});
+
+test('server.js conserva diario e idratazione scritti dagli atleti', function () {
+  const server = read('server.js');
+  assert.match(server, /a\.foodLog = Array\.isArray\(p\.foodLog\)/, 'il salvataggio del coach perderebbe il diario alimentare');
+  assert.match(server, /a\.hydration = Array\.isArray\(p\.hydration\)/, 'il salvataggio del coach perderebbe l\'idratazione');
+});
+
+test('server.js conserva i token delle integrazioni rimossi dalla risposta', function () {
+  const server = read('server.js');
+  assert.match(server, /delete a\.integrations\.strava\.accessToken/, 'la risposta deve filtrare i token');
+  assert.match(server, /Object\.keys\(prevInt\)\.forEach/, 'i campi filtrati devono essere ripristinati al salvataggio');
+});
+
+test('lo stato completo del coach include ricette e piani gara', function () {
+  const server = read('server.js');
+  assert.match(server, /recipes: state\.recipes \|\| \[\]/, 'le ricette non arriverebbero al coach dopo un ricaricamento');
+  assert.match(server, /if \(Array\.isArray\(incoming\.recipes\)\) state\.recipes = incoming\.recipes;/, 'il salvataggio deve accettare le ricette');
+});
+
+test('il service worker non serve l\'app dalla cache prima della rete', function () {
+  const sw = read('sw.js');
+  assert.match(sw, /function networkFirst/, 'manca la strategia network-first');
+  assert.match(sw, /request\.mode === 'navigate'/, 'la navigazione deve passare dalla rete');
+  assert.doesNotMatch(sw, /caches\.match\(event\.request\)\.then\(function \(cached\) \{\s*return cached \|\| fetch/, 'la vecchia strategia cache-first è tornata');
+});
+
+test('la cache del service worker è versionata come package.json', function () {
+  const version = JSON.parse(read('package.json')).version;
+  const sw = read('sw.js');
+  const match = sw.match(/CACHE_NAME = '([^']+)'/);
+  assert.ok(match, 'CACHE_NAME assente');
+  assert.ok(match[1].indexOf(version) >= 0, 'CACHE_NAME (' + match[1] + ') deve contenere la versione ' + version);
+  const server = read('server.js');
+  assert.ok(server.indexOf("'" + version + "'") >= 0, 'server.js deve dichiarare la versione ' + version + ' come ripiego');
+});
+
+test('il workflow di backup non scrive dati degli atleti nel repository', function () {
+  const workflow = read('.github/workflows/backup.yml');
+  assert.doesNotMatch(workflow, /git push/, 'il backup non deve committare lo stato su un branch');
+  assert.doesNotMatch(workflow, /git commit/, 'il backup non deve committare lo stato');
+  assert.match(workflow, /upload-artifact/, 'il backup deve conservare un artefatto');
+  assert.match(workflow, /retention-days:/, 'l\'artefatto deve avere una conservazione definita');
+});
+
+test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {
+  const server = read('server.js');
+  ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options',
+   'Referrer-Policy', 'Permissions-Policy', 'X-Robots-Tag', 'Strict-Transport-Security'
+  ].forEach(function (header) {
+    assert.ok(server.indexOf("'" + header + "'") >= 0, 'manca ' + header);
+  });
+  assert.match(server, /applySecurityHeaders\(res\);/, 'gli header devono essere applicati a ogni richiesta');
+});
+
+test('il limitatore di frequenza riguarda solo le API', function () {
+  const server = read('server.js');
+  assert.match(server, /const isApi = pathname\.indexOf\('\/api\/'\) === 0;/, 'manca il riconoscimento delle API');
+  assert.match(server, /isApi && rateLimited\(req\)/, 'i file statici non devono consumare la quota');
+});

@@ -29,7 +29,7 @@
     { id: 'month_streak', name: 'Mese di ferro', desc: '30 check-in consecutivi', icon: '💪', condition: function (a) { return (a.streak && a.streak.current >= 30); } },
     { id: 'food_log_10', name: 'Food logger', desc: '10 pasti registrati', icon: '🍽️', condition: function (a) { return (a.foodLog || []).length >= 10; } },
     { id: 'food_log_50', name: 'Nutrition tracker', desc: '50 pasti registrati', icon: '📊', condition: function (a) { return (a.foodLog || []).length >= 50; } },
-    { id: 'hydration_goal', name: 'Idratato', desc: 'Raggiunto obiettivo idratazione (2L)', icon: '💧', condition: function (a) { var today = a.hydration ? a.hydration.filter(function (h) { return h.date === new Date().toISOString().slice(0, 10); }) : []; var total = today.reduce(function (s, h) { return s + (h.amount || 0); }, 0); return total >= 2000; } },
+    { id: 'hydration_goal', name: 'Idratato', desc: 'Raggiunto obiettivo idratazione (2L)', icon: '💧', condition: function (a) { var todayKey = todayStr(); var today = a.hydration ? a.hydration.filter(function (h) { return h.date === todayKey; }) : []; var total = today.reduce(function (s, h) { return s + (h.amount || 0); }, 0); return total >= 2000; } },
     { id: 'weight_goal', name: 'Obiettivo peso', desc: 'Raggiunto il peso target', icon: '⚖️', condition: function (a) { if (!a.weightGoal || !a.weight) return false; return Math.abs(a.weight - a.weightGoal.target) <= 0.5; } },
     { id: 'first_race', name: 'Prima gara', desc: 'Completato il primo piano gara', icon: '🏁', condition: function (a) { return (a.log || []).some(function (l) { return l.activity && l.activity.type === 'Ride' && l.activity.distance > 50; }); } },
     { id: 'protein_master', name: 'Protein master', desc: 'Media proteine > 2g/kg per 7 giorni', icon: '🥩', condition: function (a) { return false; } }, // placeholder
@@ -90,7 +90,19 @@
   function r0(n) { return Math.round(n || 0); }
   function num1(n) { return String(Math.round((n || 0) * 10) / 10); }
   function num(v, fb) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : fb; }
-  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  /* Data locale (non UTC): con toISOString un check-in dopo mezzanotte
+     finirebbe nel giorno precedente. */
+  function dateStr(d) {
+    var date = d || new Date();
+    try {
+      var local = date.toLocaleDateString('sv-SE');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(local)) return local;
+    } catch (e) { /* browser senza Intl completo */ }
+    return date.toISOString().slice(0, 10);
+  }
+  function todayStr() { return dateStr(new Date()); }
+  /* Usata da diario alimentare, idratazione e invio dei pasti. */
+  function today() { return todayStr(); }
   function roundGrams(g) { return g >= 20 ? Math.round(g / 5) * 5 : Math.max(1, Math.round(g)); }
   function initials(name) {
     return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2)
@@ -185,6 +197,12 @@
       if (Array.isArray(da.notes)) a.notes = da.notes;
       if (Array.isArray(da.log)) a.log = da.log;
       if (da.weight) a.weight = da.weight;
+      if (Array.isArray(da.foodLog)) a.foodLog = da.foodLog;
+      if (Array.isArray(da.hydration)) a.hydration = da.hydration;
+      if (Array.isArray(da.achievements)) a.achievements = da.achievements;
+      if (da.streak) a.streak = da.streak;
+      if (da.weightGoal !== undefined) a.weightGoal = da.weightGoal;
+      if (da.carbPeriodization) a.carbPeriodization = da.carbPeriodization;
     });
   }
 
@@ -2890,18 +2908,18 @@
             if (Array.isArray(d.log)) ath.log = d.log;
             if (d.weight) ath.weight = d.weight;
             // Update streak
-            var todayStr = today();
+            var todayKey = today();
             ath.streak = ath.streak || { current: 0, best: 0, lastDate: null };
-            if (ath.streak.lastDate !== todayStr) {
+            if (ath.streak.lastDate !== todayKey) {
               var yesterday = new Date();
               yesterday.setDate(yesterday.getDate() - 1);
-              var yStr = yesterday.toISOString().slice(0, 10);
+              var yStr = dateStr(yesterday);
               if (ath.streak.lastDate === yStr) {
                 ath.streak.current += 1;
               } else {
                 ath.streak.current = 1;
               }
-              ath.streak.lastDate = todayStr;
+              ath.streak.lastDate = todayKey;
               if (ath.streak.current > ath.streak.best) ath.streak.best = ath.streak.current;
             }
             checkAchievements(ath);
@@ -3260,6 +3278,10 @@
             cur.log = mine.log || [];
             cur.foodLog = mine.foodLog || cur.foodLog || [];
             cur.hydration = mine.hydration || cur.hydration || [];
+            cur.achievements = mine.achievements || cur.achievements || [];
+            if (mine.streak) cur.streak = mine.streak;
+            if (mine.weightGoal !== undefined) cur.weightGoal = mine.weightGoal;
+            if (mine.carbPeriodization) cur.carbPeriodization = mine.carbPeriodization;
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

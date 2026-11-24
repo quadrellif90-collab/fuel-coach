@@ -1,37 +1,42 @@
 name: Backup dati
 
+# Copia giornaliera dello stato Supabase conservata come artefatto del workflow.
+# Non scrive nulla nel repository: lo stato contiene dati sanitari degli atleti
+# e non deve mai finire in un commit, nemmeno su un branch separato.
+
 on:
   schedule:
-    - cron: '0 2 * * *'  # Ogni giorno alle 2:00 UTC
-  workflow_dispatch:  # Manuale
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Backup stato Supabase
+      - name: Scarica lo stato da Supabase
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
+          set -e
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
-            echo "Supabase non configurato, skip backup"
+            echo "Supabase non configurato: backup saltato."
             exit 0
           fi
-          curl -s "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
+          code=$(curl -sS -o backup.json -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
-            -o backup.json
-          echo "Backup salvato: $(wc -c < backup.json) bytes"
-      - name: Commit backup
-        uses: actions/checkout@v4
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
+          echo "HTTP $code — $(wc -c < backup.json) bytes"
+          test "$code" = "200"
+      - name: Conserva la copia
+        if: hashFiles('backup.json') != ''
+        uses: actions/upload-artifact@v4
         with:
-          ref: backup/data
-          create-branch: true
-      - name: Save backup
-        run: |
-          mkdir -p backups
-          cp backup.json backups/$(date +%Y-%m-%d).json 2>/dev/null || true
-          git add backups/ || true
-          git commit -m "backup: $(date +%Y-%m-%d)" || true
-          git push origin backup/data || true
+          name: fuel-state-${{ github.run_id }}
+          path: backup.json
+          retention-days: 30
+          if-no-files-found: error

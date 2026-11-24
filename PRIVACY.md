@@ -40,7 +40,7 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Lo stato resta finché il titolare non lo elimina.
 - Eliminare un atleta dall'app rimuove i suoi dati dallo stato condiviso; le
   copie di sicurezza già esportate restano dove sono state salvate.
-- Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per 90
+- Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per 14
   giorni, poi vengono rimossi automaticamente dal server.
 - I backup automatici GitHub Actions vengono conservati sul repository GitHub
   finché non rimossi manualmente.

@@ -3,6 +3,32 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.0.1]
+
+### Corretto
+
+- **Perdita delle integrazioni**: `/api/state` non invia più i token al browser,
+  ma il salvataggio successivo del coach scriveva l'atleta senza token e
+  cancellava i collegamenti Strava, Intervals.icu, Garmin, Wahoo e TrainingPeaks.
+  Ora i campi che il client non vede vengono conservati lato server.
+- **Perdita di diario e idratazione**: un salvataggio del coach sovrascriveva
+  `foodLog`, `hydration`, `achievements`, `streak`, `weightGoal` e
+  `carbPeriodization` con la copia ferma del browser. Ora restano quelli del server.
+- **Token nella risposta**: il salvataggio restituiva gli atleti completi,
+  annullando il filtro applicato in lettura.
+- **Service worker che serviva la versione vecchia**: `/`, `app.js` e `data.js`
+  erano in cache-first con un nome di cache invariato, quindi dopo un deploy i
+  browser già passati continuavano a usare l'app precedente. Ora navigazione e
+  file dell'app sono network-first e la cache è versionata.
+- **Workflow di backup**: committava lo stato con i dati sanitari degli atleti su
+  un branch del repository e non funzionava (`actions/checkout` non accetta
+  `create-branch`, il file scaricato veniva cancellato dal checkout successivo).
+  Ora salva un artefatto con conservazione di 30 giorni, senza toccare git.
+- **Storico Supabase**: se la tabella mancava al primo salvataggio il server non
+  ci riprovava più; ora riprova ogni ora. Frequenza delle copie da 5 minuti a
+  1 ora e conservazione da 90 a 14 giorni, per non esaurire il piano gratuito.
+- Aggiunto l'header `Strict-Transport-Security`.
+
 ## [3.0.0] — 2026-11-24
 
 ### Aggiunto
