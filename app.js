@@ -486,7 +486,7 @@
   function renderNav() {
     var active = (UI.view === 'atleta') ? 'atleti' : UI.view;
     var unread = S ? S.athletes.reduce(function (total, a) {
-      return total + (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n.readAt; }).length;
+      return total + (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n.readAt && !n._deleted; }).length;
     }, 0) : 0;
     var counts = {
       atleti: S ? S.athletes.length : 0,
@@ -505,7 +505,7 @@
     }).join('');
     $('#bottomnav').innerHTML = NAV.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' + n.label + '</button>';
-    }).join('') + '<button data-act="toggleTheme" class="theme-toggle">Tema</button>';
+    }).join('') + '<button data-act="moreMenu">Altro</button>';
   }
 
   function render() {
@@ -551,7 +551,7 @@
 
     var cards = list.map(function (a) {
       var sc = a.week[todayIdx] ? schemeById(a.week[todayIdx]) : null;
-      var msgs = (a.notes || []).filter(function (n) { return n.author === 'atleta'; });
+      var msgs = (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n._deleted; });
       var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
       var wk = a.week.filter(Boolean).length;
 
@@ -601,7 +601,7 @@
     var entries = [];
     S.athletes.forEach(function (a) {
       (a.notes || []).forEach(function (n) {
-        if (n.author === 'atleta') entries.push({ athlete: a, item: n, kind: 'Messaggio' });
+        if (n.author === 'atleta' && !n._deleted) entries.push({ athlete: a, item: n, kind: 'Messaggio' });
       });
       (a.log || []).forEach(function (l) {
         if (l.author === 'atleta' && (l.note || l.weight || l.energy != null || l.sleepHours != null || l.adherence)) {
@@ -899,7 +899,7 @@
 
   /* ---- scheda: note ---- */
   function notesPane(a) {
-    var list = (a.notes || []).slice().reverse().map(function (n) {
+    var list = (a.notes || []).filter(function (n) { return !n._deleted; }).slice().reverse().map(function (n) {
       var who = n.author === 'atleta' ? 'atleta' : 'coach';
       var priv = (n.author !== 'atleta' && n.vis === false) ? '<span class="tag">privata</span>' : '';
       return '<div class="note">' +
@@ -1457,7 +1457,7 @@
         var grp = groups.find(function (g) { return g.id === n.meta.group; });
         groupName = grp ? ' → ' + esc(grp.name) : '';
       }
-      return '<div class="food-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
+      return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
         '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + (n.read ? ' · letto' : '') + '</div></div></div>';
     }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
 
@@ -1553,11 +1553,12 @@
     var kind = emailChk && emailChk.checked ? 'email' : 'message';
     api('POST', '/api/notify-group', { groupId: gid, text: text, kind: kind }).then(function (r) {
       if (r.ok) {
-        S.notifications = (S.notifications || []).concat([{
-          id: 'n_' + Date.now(), kind: kind, to: 'group:' + gid, text: text,
-          meta: { group: gid, from: 'coach' }, created: Date.now(), read: false
-        }]);
-        closeModal(); save(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti');
+        /* il server restituisce le notifiche realmente create e le ha già
+           salvate: non serve un altro salvataggio dello stato */
+        if (Array.isArray(r.notifications)) {
+          S.notifications = (S.notifications || []).concat(r.notifications);
+        }
+        closeModal(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti');
       } else { toast(r.error || 'Errore invio notifica', true); }
     });
   }
@@ -1611,7 +1612,7 @@
         '<button class="btn primary sm" data-act="intervalsConnect">Collega</button></div>';
     var uploadRows = uploads.length ? '<div class="hint" style="margin-top:10px"><b>Attività importate:</b></div>' +
       uploads.slice(-10).reverse().map(function (act) {
-        return '<div class="food-row"><div class="grow"><b>' + esc(act.name) + '</b>' +
+        return '<div class="list-row"><div class="grow"><b>' + esc(act.name) + '</b>' +
           '<div class="hint">' + esc(act.source) + ' · ' + esc(act.date || '') + ' · ' + (act.duration || 0) + ' min · ' +
           (act.distance || 0) + ' km' + (act.avgHr ? ' · ' + act.avgHr + ' bpm' : '') + '</div></div></div>';
       }).join('') : '';
@@ -1648,7 +1649,7 @@
     var rows = notifs.slice(-10).reverse().map(function (n) {
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var icon = n.kind === 'email' ? '✉' : '💬';
-      return '<div class="food-row" style="' + (n.read ? 'opacity:0.6' : '') + '">' +
+      return '<div class="list-row" style="' + (n.read ? 'opacity:0.6' : '') + '">' +
         '<div class="grow"><b>' + icon + ' ' + esc(n.text.slice(0, 100)) + (n.text.length > 100 ? '…' : '') + '</b>' +
         '<div class="hint">' + esc(dateStr) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Segna letto</button>' : '') +
@@ -1717,7 +1718,7 @@
   }
 
   function messagesCard(a) {
-    var list = (a.notes || []).filter(function (n) { return n.vis !== false; }).slice().reverse().map(function (n) {
+    var list = (a.notes || []).filter(function (n) { return n.vis !== false && !n._deleted; }).slice().reverse().map(function (n) {
       return '<div class="note"><div class="when">' + esc(n.date) + ' · ' + (n.author === 'atleta' ? 'tu' : 'coach') + '</div>' +
         '<div class="txt">' + esc(n.text) + '</div></div>';
     }).join('') || '<div class="empty">Nessun messaggio.</div>';
@@ -1847,7 +1848,9 @@
     var tab = t.closest('[data-tab]');
     if (tab) { UI.tab = tab.getAttribute('data-tab'); render(); return; }
 
-    var day = t.closest('[data-day]');
+    /* solo i pulsanti del calendario cambiano giorno: il <select> dello schema
+       porta data-day per il salvataggio e non deve ridisegnare la vista */
+    var day = t.closest('button[data-day]');
     if (day) { UI.day = +day.getAttribute('data-day'); render(); return; }
 
     var openScheme = t.closest('[data-open-scheme]');
@@ -1939,7 +1942,12 @@
     if (delNote) {
       var nid = delNote.getAttribute('data-del-note');
       var aa = athlete();
-      if (aa) { aa.notes = (aa.notes || []).filter(function (n) { return n.id !== nid; }); save(); render(); }
+      if (aa) {
+        /* contrassegno invece di rimozione: la sincronizzazione con il server
+           altrimenti rimette la nota appena cancellata */
+        (aa.notes || []).forEach(function (n) { if (n.id === nid) n._deleted = true; });
+        save(); render(); toast('Nota eliminata');
+      }
       return;
     }
 
@@ -2035,6 +2043,30 @@
     var sc = schemeById(UI.schemeId);
 
     switch (name) {
+      case 'moreMenu':
+        /* Su telefono la barra laterale è nascosta: questi comandi devono
+           restare raggiungibili lo stesso. */
+        openModal(
+          '<div class="row between"><div><span class="chip">Coach</span><h2 style="margin-top:8px">Altro</h2></div>' +
+          '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+          '<div class="grid" style="gap:8px;margin-top:14px">' +
+            '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
+            '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
+            '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
+            '<button class="btn" data-act="changePass">Password del coach</button>' +
+            '<button class="btn danger" data-act="logout">Esci</button>' +
+          '</div>'
+        );
+        break;
+
+      case 'openBackup':
+        backupModal();
+        break;
+
+      case 'logout':
+        doLogout();
+        break;
+
       case 'newGroup':
         newGroupModal();
         break;
@@ -2221,6 +2253,9 @@
         var st = h.storage || 'file';
         openModal(
           '<h2>Archivio dei dati</h2>' +
+          '<p class="hint" style="margin:-2px 0 10px">Versione ' + esc(h.version || '—') +
+            (h.schemaVersion ? ' · archivio schema v' + h.schemaVersion : '') +
+            (h.history ? ' · copie di sicurezza attive' : '') + '</p>' +
           '<p class="hint" style="font-size:13.5px">' + (st === 'supabase'
             ? 'I dati sono su Supabase: restano anche quando il server si riavvia.'
             : (st === 'offline'
@@ -2530,6 +2565,42 @@
     }
   }
 
+  /* Backup: raggiungibile dalla barra laterale e dal menu "Altro" su telefono. */
+  function backupModal() {
+    if (ROLE !== 'coach' || !S) return;
+    openModal(
+      '<h2>Backup dei dati</h2>' +
+      '<p class="hint" style="font-size:13px">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
+      '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
+      '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
+        '<button class="btn" id="bkCopy">Copia</button>' +
+        '<div class="row" style="gap:8px">' +
+          '<button class="btn" data-close>Chiudi</button>' +
+          '<button class="btn primary" id="bkApply">Applica</button>' +
+        '</div>' +
+      '</div>'
+    );
+    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }, null, 1);
+    $('#bkCopy').addEventListener('click', function () {
+      $('#bkText').select();
+      try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
+    });
+    $('#bkApply').addEventListener('click', function () {
+      try {
+        var d = JSON.parse($('#bkText').value);
+        applySnapshot(d);
+        save(); closeModal(); render(); toast('Backup ripristinato');
+      } catch (err) {
+        toast(err.message || 'Backup non valido', true);
+      }
+    });
+  }
+
+  function doLogout() {
+    var done = function () { setToken(''); location.reload(); };
+    api('POST', '/api/logout', {}).then(done).catch(done);
+  }
+
   /* ===================== avvio ===================== */
   function bindChrome() {
     document.addEventListener('click', onClick);
@@ -2606,41 +2677,10 @@
     } catch (e) {}
 
     var backup = $('#backupBtn');
-    if (backup) backup.addEventListener('click', function () {
-      if (ROLE !== 'coach' || !S) return;
-      openModal(
-        '<h2>Backup dei dati</h2>' +
-        '<p class="hint" style="font-size:13px">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; conserva il file in un luogo sicuro.</p>' +
-        '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
-        '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
-          '<button class="btn" id="bkCopy">Copia</button>' +
-          '<div class="row" style="gap:8px">' +
-            '<button class="btn" data-close>Chiudi</button>' +
-            '<button class="btn primary" id="bkApply">Applica</button>' +
-          '</div>' +
-        '</div>'
-      );
-      $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || 3, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [] }, null, 1);
-      $('#bkCopy').addEventListener('click', function () {
-        $('#bkText').select();
-        try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
-      });
-      $('#bkApply').addEventListener('click', function () {
-        try {
-          var d = JSON.parse($('#bkText').value);
-          applySnapshot(d);
-          save(); closeModal(); render(); toast('Backup ripristinato');
-        } catch (err) {
-          toast(err.message || 'Backup non valido', true);
-        }
-      });
-    });
+    if (backup) backup.addEventListener('click', backupModal);
 
     var logout = $('#logoutBtn');
-    if (logout) logout.addEventListener('click', function () {
-      var done = function () { setToken(''); location.reload(); };
-      api('POST', '/api/logout', {}).then(done).catch(done);
-    });
+    if (logout) logout.addEventListener('click', doLogout);
   }
 
   function refresh() {
@@ -2707,8 +2747,8 @@
           text += 'nessuna password impostata. Password iniziale: <b>cosch2026</b>. Puoi usarla oppure crearne una nuova. ';
           text += '<br><button class="btn sm" type="button" data-act="setupPass" style="margin-top:8px">Crea la password del coach</button>';
         } else if (i.starterPassword) {
-          text += 'password iniziale: <b>' + esc(i.starterPass || 'cosch2026') + '</b>. ' +
-            'Entra con questa e cambiala subito dal pulsante <b>Password</b> in basso nella barra laterale, così ne avrai una tua.';
+          text += 'la password è ancora quella iniziale indicata nella documentazione del progetto. ' +
+            'Entra e cambiala subito dal pulsante <b>Password</b>: finché resta quella di partenza, chi conosce il progetto potrebbe entrare al tuo posto.';
         } else {
           text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
         }
