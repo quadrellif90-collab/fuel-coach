@@ -17,7 +17,8 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Obiettivo peso | target, deficit calorico, ritmo settimanale, progress bar | stesso archivio |
 | Periodizzazione carboidrati | metodo (conservativo/moderato/aggressivo), macros dinamici | stesso archivio |
 | Gamification | achievement ottenuti, streak consecutivi | stesso archivio |
-| Backup | esportazione JSON manuale + backup automatico GitHub Actions | file scaricato dal coach + branch GitHub |
+| Backup | esportazione JSON manuale, storico Supabase e artefatto del workflow GitHub Actions | file scaricato, tabella `fuel_state_history`, artefatto Actions |
+| Registro operazioni | chi ha fatto cosa e quando (accessi, password, ripristini, impostazioni) | stesso archivio, visibile solo all'amministratore |
 
 Alcune categorie rientrano nei **dati particolari** dell'art. 9 GDPR: il
 trattamento richiede base giuridica adeguata e consenso esplicito quando previsto.
@@ -40,16 +41,21 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Lo stato resta finché il titolare non lo elimina.
 - Eliminare un atleta dall'app rimuove i suoi dati dallo stato condiviso; le
   copie di sicurezza già esportate restano dove sono state salvate.
-- Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per 14
-  giorni, poi vengono rimossi automaticamente dal server.
-- I backup automatici GitHub Actions vengono conservati sul repository GitHub
-  finché non rimossi manualmente.
+- Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per il
+  periodo configurato (14 giorni in partenza), poi vengono rimossi
+  automaticamente dal server.
+- I backup automatici GitHub Actions sono salvati come artefatto del workflow e
+  vengono eliminati dopo 30 giorni; non vengono mai scritti nel repository.
+- Il registro delle operazioni conserva le ultime 500 azioni: ruolo, azione,
+  bersaglio, indirizzo IP e ora. Non contiene password, token né il contenuto di
+  messaggi o note.
 
 ## Diritti degli interessati
 
 Accesso, rettifica, cancellazione, limitazione e portabilità si esercitano oggi
-tramite il coach: esportazione dal pulsante Backup e cancellazione della scheda
-atleta. Non esiste ancora un flusso automatico di autoservizio.
+tramite il coach o l'amministratore dell'installazione: esportazione dal pannello
+Amministrazione o dal pulsante Backup e cancellazione della scheda atleta. Non
+esiste ancora un flusso automatico di autoservizio.
 
 ## Prima di usare dati reali
 
