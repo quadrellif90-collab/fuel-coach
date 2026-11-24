@@ -15,7 +15,7 @@ const integrations = require('./integrations.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.4.1';
+let APP_VERSION = '3.4.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -447,30 +447,67 @@ function verifyPass(pass, stored) {
   return access.verifyPassword(pass, stored);
 }
 
-/* La password del coach non ha mai un valore statico predefinito. Se non è
-   configurata nell'ambiente, viene generata casualmente e mostrata una sola
-   volta nei log del primo avvio. */
+/* Password iniziale del coach. Se COACH_PASSWORD è impostata nell'ambiente vale
+   quella e viene imposta a ogni avvio (utile per recuperare un accesso perso);
+   altrimenti si usa la password iniziale indicata dal titolare, da cambiare
+   subito dopo il primo accesso. */
+const INITIAL_COACH_PASSWORD = COACH_PASSWORD || 'coach2026';
+const PASSWORD_RESET_MARKER = 1;
+
 function initialCoachPass() {
-  const generated = PASSWORD_FROM_ENV ? COACH_PASSWORD : access.generatePassword(20);
-  const made = makePass(generated);
-  if (!PASSWORD_FROM_ENV) {
-    console.log('[Fuel Coach] Password coach generata: ' + generated +
-      ' — utente "' + COACH_USER + '". Cambiala dall’app dopo il primo accesso.');
-  }
+  const made = makePass(INITIAL_COACH_PASSWORD);
   return {
     salt: made.salt,
     hash: made.hash,
-    setBy: PASSWORD_FROM_ENV ? 'env' : 'generated',
+    setBy: PASSWORD_FROM_ENV ? 'env' : 'initial',
     createdAt: Date.now()
   };
 }
 
-/* Crea la credenziale solo per archivi nuovi o privi di hash. Le vecchie
-   password demo note vengono ruotate al primo avvio che include questa patch. */
+/* La variabile d'ambiente vince sempre; senza, la credenziale viene creata solo
+   per archivi nuovi o ancora privi di hash. */
 function ensureCoachPass() {
   if (!state) return false;
+  if (PASSWORD_FROM_ENV) {
+    if (!state.coachPass || !state.coachPass.salt || !state.coachPass.hash ||
+        !verifyPass(COACH_PASSWORD, state.coachPass)) {
+      state.coachPass = initialCoachPass();
+      console.log('[Fuel Coach] Password coach allineata a COACH_PASSWORD per l’utente "' + COACH_USER + '".');
+      return true;
+    }
+    if (state.coachPass.setBy !== 'env') { state.coachPass.setBy = 'env'; return true; }
+    return false;
+  }
   if (state.coachPass && state.coachPass.salt && state.coachPass.hash && state.coachPass.setBy !== 'default') return false;
   state.coachPass = initialCoachPass();
+  return true;
+}
+
+/* Ripristino una tantum di tutte le credenziali, registrato nell'archivio:
+   coach alla password iniziale, atleti a nuovi codici casuali (visibili al
+   coach in Amministrazione) e amministratore rigenerato con la relativa
+   finestra di configurazione. Le sessioni aperte vengono chiuse. */
+function resetAllPasswordsOnce() {
+  if (!state) return false;
+  if (state.passwordsReset === PASSWORD_RESET_MARKER) return false;
+
+  state.coachPass = initialCoachPass();
+
+  const auth = state.auth || {};
+  Object.keys(auth).forEach(function (id) {
+    if (auth[id]) auth[id].code = randomCode();
+  });
+
+  if (!ADMIN_PASSWORD_ENV) {
+    const generated = access.generatePassword(16);
+    const made = makePass(generated);
+    state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'generated', createdAt: Date.now() };
+    console.log('[Fuel Coach] Password amministratore reimpostata: ' + generated +
+      ' — utente "' + ADMIN_USER + '". Leggila qui e cambiala subito.');
+  }
+
+  sessions.clear();
+  state.passwordsReset = PASSWORD_RESET_MARKER;
   return true;
 }
 
@@ -925,6 +962,10 @@ async function api(req, res, pathname, searchParams) {
       adminClaimAvailable: adminClaimAvailable(),
       coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
       coachPasswordGenerated: !!(state && state.coachPass && state.coachPass.setBy === 'generated'),
+      coachPasswordIsInitial: !!(state && state.coachPass && state.coachPass.setBy === 'initial'),
+      /* La password iniziale è nota per definizione: si mostra solo finché non
+         viene sostituita dall'utente. Le altre non escono mai dal server. */
+      initialPassword: (state && state.coachPass && state.coachPass.setBy === 'initial') ? INITIAL_COACH_PASSWORD : '',
       needsSetup: !(state && state.coachPass && state.coachPass.salt && state.coachPass.hash),
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */
@@ -1234,9 +1275,11 @@ async function api(req, res, pathname, searchParams) {
     }
     const previousState = state;
     state = seedState(state.auth || {});
-    /* La password dell'amministratore, le impostazioni e il registro non sono
-       dati dimostrativi: sopravvivono al ripristino. */
+    /* La password dell'amministratore, quella del coach, le impostazioni e il
+       registro non sono dati dimostrativi: sopravvivono al ripristino. */
     state.adminPass = previousState.adminPass || state.adminPass;
+    state.coachPass = previousState.coachPass || state.coachPass;
+    state.passwordsReset = previousState.passwordsReset;
     state.settings = previousState.settings || state.settings;
     state.audit = previousState.audit || [];
     state.updatedAt = Date.now();
@@ -2587,11 +2630,13 @@ async function initStorage() {
     const loaded = loadState();
     if (loaded) {
       state = loaded.state;
+      const reset = resetAllPasswordsOnce();
       const seeded = ensureCoachPass();
       const adminSeeded = ensureAdminPass();
-      if ((loaded.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
+      if ((loaded.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
     } else {
       state = seedState({});
+      resetAllPasswordsOnce();
       ensureCoachPass();
       ensureAdminPass();
       if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
@@ -2605,12 +2650,14 @@ async function initStorage() {
       const remote = await loadRemote();
       if (remote) {
         state = remote.state;
+        const reset = resetAllPasswordsOnce();
         const seeded = ensureCoachPass();
         const adminSeeded = ensureAdminPass();
-        if ((remote.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+        if ((remote.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
         console.log('Archivio: Supabase, ' + remote.state.athletes.length + ' atleti caricati.');
       } else {
         state = seedState({});
+        resetAllPasswordsOnce();
         ensureCoachPass();
         ensureAdminPass();
         const ok = await persist();
@@ -2653,12 +2700,14 @@ async function remoteRecovery() {
     if (remote) {
       state = remote.state;
       remoteOffline = false;
+      const reset = resetAllPasswordsOnce();
       const seeded = ensureCoachPass();
       const adminSeeded = ensureAdminPass();
-      if ((remote.migrated || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+      if ((remote.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
     } else {
       state = seedState({});
       remoteOffline = false;
+      resetAllPasswordsOnce();
       ensureCoachPass();
       ensureAdminPass();
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');

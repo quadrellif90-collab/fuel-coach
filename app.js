@@ -3752,13 +3752,22 @@
   function adminUsers() {
     var d = ADMIN_DATA.users;
     if (!d) return '';
+    var setByLabel = {
+      initial: 'iniziale',
+      user: 'scelta dall’utente',
+      admin: 'reimpostata dall’amministratore',
+      generated: 'generata',
+      env: 'da variabile d’ambiente',
+      assente: 'assente'
+    };
     var rows = d.users.map(function (u) {
       var badge = u.role === 'admin' ? '<span class="badge bad">amministratore</span>'
         : u.role === 'coach' ? '<span class="badge ok">coach</span>'
         : '<span class="badge">atleta</span>';
       var pass = u.role === 'atleta'
         ? '<code>' + esc(u.code || '—') + '</code>'
-        : (u.passwordManagedByEnv ? 'da variabile d\'ambiente' : 'impostata (' + esc(u.passwordSetBy) + ')');
+        : (u.passwordManagedByEnv ? 'da variabile d\'ambiente'
+          : 'impostata (' + esc(setByLabel[u.passwordSetBy] || u.passwordSetBy || 'assente') + ')');
       return '<tr><td>' + badge + '<div class="hint">' + esc(u.name || '') + '</div></td>' +
         '<td><code>' + esc(u.user || '—') + '</code></td>' +
         '<td>' + pass + '</td>' +
@@ -4035,12 +4044,15 @@
       } else {
         text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
         if (i.needsSetup) {
-          text += 'password coach non inizializzata. Imposta COACH_PASSWORD nelle variabili del servizio e riavvia; non esiste una password predefinita.';
+          text += 'password coach non inizializzata: verrà impostata al prossimo avvio del servizio. Riavvia e ricarica questa pagina.';
+        } else if (i.coachPasswordIsInitial) {
+          text += 'password iniziale del coach: <b>' + esc(i.initialPassword) + '</b>. ' +
+            'Cambiala subito dopo il primo accesso dal pulsante <b>Password</b>: da quel momento vale solo quella scelta da te.';
         } else if (i.coachPasswordGenerated) {
           text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
             'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
         } else if (i.coachPasswordFromEnv) {
-          text += 'password coach iniziale gestita da COACH_PASSWORD. Dopo averla cambiata nell’app, vale solo quella salvata nell’archivio.';
+          text += 'password coach impostata da COACH_PASSWORD: vince a ogni avvio. Per usare una password scelta nell’app, rimuovi la variabile dal servizio.';
         } else {
           text += 'password attiva. Accedi per cambiarla dalle impostazioni. ' +
             'Se sei il titolare del sito, entra come amministratore con l\'utente <b>admin</b>: da lì gestisci utenti, backup e impostazioni.';

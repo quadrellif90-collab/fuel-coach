@@ -193,3 +193,12 @@ test('la protezione CSRF accetta il client dietro un proxy', function () {
   assert.match(fn, /same-origin/, 'va accettato anche Sec-Fetch-Site: same-origin');
   assert.match(app, /X-Requested-With/, 'il client deve inviare l\'header sulle richieste che modificano lo stato');
 });
+
+
+test('la password iniziale del coach è nota e ripristinata una sola volta', function () {
+  const server = read('server.js');
+  assert.match(server, /INITIAL_COACH_PASSWORD = COACH_PASSWORD \|\| 'coach2026'/, 'serve una password iniziale esplicita');
+  assert.match(server, /function resetAllPasswordsOnce\(\)/, 'deve esistere il ripristino una tantum');
+  assert.match(server, /state\.passwordsReset = PASSWORD_RESET_MARKER/, 'il ripristino non deve ripetersi a ogni avvio');
+  assert.match(server, /sessions\.clear\(\)/, 'il ripristino deve chiudere le sessioni');
+});

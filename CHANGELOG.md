@@ -3,6 +3,26 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.4.2]
+
+### Cambiato
+
+- **Password iniziale del coach**: al posto di una password casuale leggibile
+  solo nei log, ora è `coach2026` (utente `coach`) e la pagina di accesso la
+  mostra finché non viene cambiata. Se `COACH_PASSWORD` è impostata, vince a
+  ogni avvio e riallinea la credenziale dell'archivio: è la via per recuperare
+  un accesso perso.
+- **Ripristino una tantum delle password**: al primo avvio di questa versione
+  gli archivi esistenti ricevono la password coach iniziale, nuovi codici per
+  gli atleti (visibili al coach in Amministrazione → Utenti) e una password
+  amministratore rigenerata con la relativa finestra "Configura ora
+  l'amministratore". Le sessioni aperte vengono chiuse.
+
+### Corretto
+
+- L'aiuto della pagina di accesso non parla più di password casuale nei log e
+  indica la password iniziale attiva.
+
 ## [3.4.1]
 
 ### Corretto

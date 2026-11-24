@@ -22,14 +22,19 @@ nascondere ciò che non compete: non è una difesa.
 
 ## Password del coach
 
-- Non esiste una password predefinita nel codice. Se `COACH_PASSWORD` è vuota,
-  il server ne genera una casuale al primo avvio e la scrive **una sola volta**
-  nei log privati del servizio; va letta e cambiata subito.
-- `COACH_PASSWORD` inizializza solo un archivio nuovo o una vecchia credenziale
-  demo. Non sovrascrive password già cambiate dall’utente.
-- Al primo avvio con questa versione, gli archivi che contengono ancora il vecchio
-  hash demo vengono migrati e la password viene ruotata. Recuperare la nuova
-  credenziale dai log; se non è possibile, configurare `COACH_PASSWORD` e riavviare.
+- La password iniziale è **`coach2026`** (utente `coach`) oppure il valore di
+  `COACH_PASSWORD`. Se la variabile è impostata vince a ogni avvio e riallinea
+  la credenziale: serve a recuperare un accesso perso.
+- Va cambiata subito dal pulsante **Password**. Da quel momento vale solo la
+  password scelta dall'utente, finché `COACH_PASSWORD` resta impostata.
+- La password iniziale compare nella pagina di accesso finché non viene
+  sostituita: è nota per definizione e non va considerata un segreto. Chiunque
+  raggiunga l'app in quella finestra può entrare, quindi la finestra va chiusa
+  subito.
+- Al primo avvio della versione 3.4.2 gli archivi esistenti ricevono un
+  ripristino una tantum: coach alla password iniziale, atleti a nuovi codici
+  casuali, amministratore rigenerato con la relativa finestra di
+  configurazione. Le sessioni aperte vengono chiuse.
 - Le password sono conservate come hash scrypt con salt casuale.
 
 ## Password dell'amministratore

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.4.1** (vedi `CHANGELOG.md`).
+Versione corrente: **3.4.2** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
@@ -74,7 +74,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
-| `COACH_PASSWORD` | password iniziale opzionale; se vuota viene generata casualmente | vuoto |
+| `COACH_PASSWORD` | password del coach; se impostata vince a ogni avvio, altrimenti vale quella iniziale | `coach2026` |
 | `ADMIN_USER` | utente amministratore del sito | `admin` |
 | `ADMIN_PASSWORD` | password dell'amministratore; se vuota viene generata e scritta nel log | vuoto |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
@@ -86,9 +86,9 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 
 Le chiavi vanno registrate nelle impostazioni del servizio (Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca PubMed e Open Food Facts non richiedono chiavi.
 
-Al primo avvio, se `COACH_PASSWORD` è vuota, il server genera una password casuale e la scrive una sola volta nei log privati del servizio. Leggila subito e cambiala nell’app. `COACH_PASSWORD` serve solo per inizializzare un archivio nuovo o migrare la vecchia password demo; non sovrascrive una password già scelta dall’utente.
+La password iniziale del coach è **`coach2026`** (utente `coach`). Compare nella pagina di accesso finché non la cambi dal pulsante **Password**: da quel momento vale solo quella scelta da te. Se `COACH_PASSWORD` è impostata, invece, quella vince a ogni avvio e riallinea la credenziale dell'archivio: è la via per recuperare un accesso perso.
 
-Le vecchie password coach statiche non sono più accettate. Al primo avvio dopo l’aggiornamento, un archivio che le usava viene ruotato: recupera la nuova password una tantum dai log del servizio, oppure configura `COACH_PASSWORD` prima del deploy.
+La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo.
 
 Gli atleti possono cambiare la propria password dal profilo; il coach può reimpostare la password di un atleta dalla scheda atleta.
 
