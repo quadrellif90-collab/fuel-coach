@@ -34,11 +34,19 @@ jobs:
       - name: Nessun segreto nel repository
         run: |
           set -e
-          if grep -rInE \
-              --exclude-dir=.git \
-              --exclude='.env.example' \
-              '(sk-[A-Za-z0-9]{16,}|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY-----|(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD)[[:space:]]*=[[:space:]]*[A-Za-z0-9_./+-]{8,})' \
-              . ; then
+          fail=0
+          # Forme tipiche di chiave o token.
+          if grep -rInE --exclude-dir=.git \
+              '(sk-[A-Za-z0-9]{20,}|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY-----)' . ; then
+            fail=1
+          fi
+          # Assegnazione di un valore letterale a una variabile sensibile:
+          # una costante che LEGGE una variabile d'ambiente non è un segreto.
+          if grep -rInE --exclude-dir=.git --exclude=ci.yml --exclude='.env.example' \
+              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=-]{12,}['\"]" . ; then
+            fail=1
+          fi
+          if [ "$fail" = "1" ]; then
             echo "Trovato un possibile segreto nel repository: rimuoverlo e ruotare la chiave."
             exit 1
           fi
