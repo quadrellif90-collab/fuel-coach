@@ -1,0 +1,18 @@
+# Archivio locale dei dati: contiene dati sanitari reali degli atleti.
+# Non deve mai finire nel repository.
+data/
+state.json
+*.state.json
+*.state.json.tmp
+
+# Segreti e configurazione locale
+.env
+.env.*
+!.env.example
+
+# Dipendenze, build e cache
+node_modules/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
