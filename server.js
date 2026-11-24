@@ -13,7 +13,7 @@ const integrations = require('./integrations.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '2.1.0';
+let APP_VERSION = '3.0.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -293,25 +293,38 @@ function sbSave() {
   return sbChain;
 }
 
-/* Copia di sicurezza dello stato su Supabase: al massimo una ogni 5 minuti,
-   senza bloccare il salvataggio principale. Se la tabella non esiste, o
-   l'archivio è locale, gli snapshot vengono saltati in silenzio. */
-let historyReady = null; /* null = da verificare, false = tabella assente */
+/* Copia di sicurezza dello stato su Supabase: al massimo una ogni ora, senza
+   bloccare il salvataggio principale. Una copia all'ora per 14 giorni resta
+   entro poche decine di MB anche sul piano gratuito. Se la tabella non esiste
+   si riprova ogni ora: la si può creare senza riavviare il server. */
+let historyReady = null; /* null = da verificare, false = tabella non trovata */
+let historyRetryAt = 0;
 let lastSnapshotAt = 0;
-const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
-const SNAPSHOT_RETENTION_DAYS = 90;
+const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
+const HISTORY_RETRY_MS = 60 * 60 * 1000;
+const SNAPSHOT_RETENTION_DAYS = 14;
 
 async function sbSnapshot() {
-  if (!USE_SUPABASE || historyReady === false || remoteOffline || !state) return;
-  if (Date.now() - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) return;
-  lastSnapshotAt = Date.now();
+  if (!USE_SUPABASE || remoteOffline || !state) return;
+  var now = Date.now();
+  /* Un 404 non è definitivo: la tabella può essere creata mentre il server gira. */
+  if (historyReady === false) {
+    if (now < historyRetryAt) return;
+  } else if (now - lastSnapshotAt < SNAPSHOT_INTERVAL_MS) {
+    return;
+  }
+  lastSnapshotAt = now;
   try {
     const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'return=minimal' }),
       body: JSON.stringify([{ snapshot: state, schema_version: state.schemaVersion || 1 }])
     });
-    if (r.status === 404) { historyReady = false; return; }
+    if (r.status === 404) {
+      historyReady = false;
+      historyRetryAt = now + HISTORY_RETRY_MS;
+      return;
+    }
     historyReady = r.ok;
     if (!r.ok) return;
     const cutoff = new Date(Date.now() - SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
@@ -419,8 +432,10 @@ function checkCsrf(req) {
 }
 
 /* ---------------- rate limiting generico ---------------- */
+/* Si applica solo alle API: i file statici di una pagina sono cinque richieste
+   che non devono consumare la quota dell'utente. */
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = 60; /* 60 richieste per minuto per IP */
+const RATE_LIMIT_MAX = 180; /* richieste API per minuto per IP */
 const rateLimitMap = new Map();
 
 function rateLimited(req) {
@@ -706,7 +721,8 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
         savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0,
-        groups: state.groups || [], notifications: state.notifications || []
+        groups: state.groups || [], notifications: state.notifications || [],
+        recipes: state.recipes || [], racePlans: state.racePlans || []
       });
       return sendJson(res, 200, sanitized);
     }
@@ -741,6 +757,27 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
       a.notes = mergeList(a.notes, p.notes);
       a.log = mergeList(a.log, p.log);
       if (!a.weight && p.weight) a.weight = p.weight;
+      /* Dati scritti dagli endpoint dell'atleta: il browser del coach non li
+         aggiorna mai, quindi la copia del server è quella che conta. */
+      a.foodLog = Array.isArray(p.foodLog) ? p.foodLog : (a.foodLog || []);
+      a.hydration = Array.isArray(p.hydration) ? p.hydration : (a.hydration || []);
+      a.achievements = Array.isArray(p.achievements) ? p.achievements : (a.achievements || []);
+      if (p.streak) a.streak = p.streak;
+      if (p.weightGoal) a.weightGoal = p.weightGoal;
+      if (p.carbPeriodization) a.carbPeriodization = p.carbPeriodization;
+      /* I token OAuth non viaggiano verso il browser (sanitizeStateForClient):
+         senza questo il primo salvataggio del coach cancellerebbe i
+         collegamenti Strava/Intervals/Garmin/Wahoo/TrainingPeaks. */
+      if (p.integrations && a.integrations) {
+        Object.keys(p.integrations).forEach(function (provider) {
+          var prevInt = p.integrations[provider];
+          var nextInt = a.integrations[provider];
+          if (!prevInt || !nextInt) return;
+          Object.keys(prevInt).forEach(function (field) {
+            if (nextInt[field] === undefined) nextInt[field] = prevInt[field];
+          });
+        });
+      }
     });
 
     state.foods = incoming.foods;
@@ -748,6 +785,8 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     state.athletes = incoming.athletes;
     if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
+    if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
+    if (Array.isArray(incoming.racePlans)) state.racePlans = incoming.racePlans;
     /* notifications è di sola competenza del server: un salvataggio del coach
        non deve cancellare i messaggi appena creati da /api/notify-group né
        riportare a "non letto" quelli già letti dagli atleti. */
@@ -755,7 +794,12 @@ res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax;
     state.updatedAt = Date.now();
     state.auth = rebuildAuth(state.auth || {}, state.athletes);
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
-    return sendJson(res, 200, { ok: true, auth: state.auth, athletes: state.athletes });
+    /* La risposta non deve rimandare al browser i token che la lettura filtra. */
+    return sendJson(res, 200, {
+      ok: true,
+      auth: state.auth,
+      athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
+    });
   }
 
   if (pathname === '/api/checkin' && req.method === 'POST') {
@@ -1722,6 +1766,7 @@ function serveStatic(req, res, pathname) {
    index.html sono ammessi con 'unsafe-inline'. */
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
+  'Strict-Transport-Security': 'max-age=31536000',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
@@ -1740,23 +1785,25 @@ function applySecurityHeaders(res) {
 /* ---------------- avvio ---------------- */
 const server = http.createServer((req, res) => {
   applySecurityHeaders(res);
-  /* rate limiting */
-  if (rateLimited(req)) {
+  let parsedUrl;
+  try { parsedUrl = new URL(req.url, 'http://localhost'); }
+  catch (e) { parsedUrl = new URL('/', 'http://localhost'); }
+  const pathname = parsedUrl.pathname;
+  const isApi = pathname.indexOf('/api/') === 0;
+
+  /* rate limiting: solo le API, per non contare i file statici */
+  if (isApi && rateLimited(req)) {
     res.setHeader('Retry-After', '60');
     res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ error: 'troppe richieste: riprova tra poco' }));
   }
   /* CSRF protection */
-  if (!checkCsrf(req)) {
+  if (isApi && !checkCsrf(req)) {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ error: 'richiesta non autorizzata (CSRF)' }));
   }
-  let parsedUrl;
-  try { parsedUrl = new URL(req.url, 'http://localhost'); }
-  catch (e) { parsedUrl = new URL('/', 'http://localhost'); }
-  const pathname = parsedUrl.pathname;
 
-  if (pathname.indexOf('/api/') === 0) {
+  if (isApi) {
     api(req, res, pathname, parsedUrl.searchParams).catch((e) => {
       console.error('API:', e && e.message);
       if (!res.headersSent) sendJson(res, 500, { error: 'errore interno' });

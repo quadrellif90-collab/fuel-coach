@@ -2,15 +2,16 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo, gestire gli atleti e consultare fonti nutrizionali e bibliografiche. Include due ruoli: coach/nutrizionista e atleta.
 
-Versione corrente: **2.1.0** (vedi `CHANGELOG.md`).
+Versione corrente: **3.0.1** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
 - `index.html` — struttura e stile dell'interfaccia
-- `app.js` — viste coach/atleta, interazioni e calcoli
+- `app.js` — viste coach/atleta, diario alimentare, idratazione, ricette, analytics
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
-- `integrations.js` — connettori per Open Food Facts, PubMed/NCBI, Strava, Intervals.icu e parser FIT/TCX/CSV
-- `migrations.js` — migrazioni additive e versionate dello stato
+- `integrations.js` — connettori per Open Food Facts (anche barcode), PubMed/NCBI, Strava, Intervals.icu, Garmin, Wahoo, TrainingPeaks e parser FIT/TCX/CSV
+- `sw.js`, `manifest.json` — installazione come app e ripiego offline
+- `migrations.js` — migrazioni additive e versionate dello stato (fino a v5)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server
@@ -25,7 +26,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
-| `COACH_PASSWORD` | password accettata finché non ne scegli una tua | (vuoto: usa la password iniziale generata) |
+| `COACH_PASSWORD` | password accettata finché non ne scegli una tua | `cosch2026` |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
 | `SUPABASE_SERVICE_KEY` | chiave segreta Supabase, solo server | vuoto |
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
@@ -35,7 +36,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 
 Le chiavi vanno registrate nelle impostazioni del servizio (FreeMilk o Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca PubMed e Open Food Facts non richiedono chiavi.
 
-La prima volta si entra come utente `coach` con la password iniziale (vedi `COACH_PASSWORD` o la password generata al primo avvio). La password salvata nell'archivio è quella che conta: si cambia dal pulsante **Password**, e da quel momento vale solo quella scelta. La pagina di accesso non mostra la password iniziale. Cambiala immediatamente dopo il primo accesso.
+La prima volta si entra come utente `coach` con la password iniziale indicata qui sopra (è accettato anche `coach2026`; se è impostata `COACH_PASSWORD` vale anche quella). La password salvata nell'archivio è quella che conta: si cambia dal pulsante **Password**, e da quel momento vale solo quella scelta. La pagina di accesso non mostra più la password iniziale: la conosce solo chi legge questa documentazione.
 
 Se la password viene dimenticata: esporta un **Backup**, elimina lo stato dell'archivio (la riga `fuel_state` su Supabase, oppure `DATA_DIR/state.json`), ricarica la pagina per ricreare i dati di esempio e riapplica il backup dal pulsante **Backup**. I dati tornano e la password ridiventa quella iniziale, perché le copie di sicurezza non contengono le credenziali.
 
@@ -45,7 +46,7 @@ Con `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` configurate, lo stato condiviso è s
 
 Le copie di sicurezza vivono su tre livelli:
 
-1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato al massimo ogni 5 minuti; le copie più vecchie di 90 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e gli snapshot vengono saltati: `/api/health` riporta `history: false`.
+1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
 3. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
 
@@ -77,7 +78,7 @@ Procedura di rilascio:
 
 ## Sicurezza
 
-Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. I tentativi di accesso falliti sono limitati per indirizzo IP e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
+Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. Le modifiche richiedono lo stesso origin, i tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
 
 ## Ricerca alimenti e studi
 
@@ -88,8 +89,8 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 
 ## Ruoli e funzionalità
 
-- **Coach**: dashboard e schede atleta, assegnazione settimanale di schemi condivisi, grammature adattate al fabbisogno individuale, gruppi di atleti con notifiche, gestione alimenti, spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, backup, accessi atleta.
-- **Atleta**: piano personale, pasti e alternative, check-in strutturati (peso facoltativo, energia, sonno, aderenza e note), messaggi con il coach, collegamento Strava/Intervals.icu e caricamento attività.
+- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, backup, accessi atleta.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, collegamenti Strava/Intervals.icu/Garmin/Wahoo/TrainingPeaks e caricamento attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere rigenerate dalla scheda atleta.
 
