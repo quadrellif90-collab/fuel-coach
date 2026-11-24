@@ -601,9 +601,10 @@
     /* Sul telefono la barra in basso resta a cinque voci: le altre stanno in
        "Altro", come nelle app native. */
     var bottomItems = items.slice(0, 4);
+    var shortLabel = { admin: 'Admin', analytics: 'Dati' };
     $('#bottomnav').innerHTML = bottomItems.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
-        navIcon(n.id) + '<span>' + (n.id === 'admin' ? 'Admin' : n.label) + '</span></button>';
+        navIcon(n.id) + '<span>' + (shortLabel[n.id] || n.label) + '</span></button>';
     }).join('') + '<button data-act="moreMenu">' + navIcon('more') + '<span>Altro</span></button>';
   }
 
