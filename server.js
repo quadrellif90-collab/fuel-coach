@@ -12,10 +12,12 @@ const seed = require('./data.js');
 const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
 const integrations = require('./integrations.js');
+const recipeBook = require('./recipes.js');
+const channels = require('./channels.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.4.2';
+let APP_VERSION = '3.5.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -31,7 +33,15 @@ const PASSWORD_FROM_ENV = !!COACH_PASSWORD;
 const ADMIN_USER = (process.env.ADMIN_USER || 'admin').trim();
 const ADMIN_PASSWORD_ENV = (process.env.ADMIN_PASSWORD || '').trim();
 const STARTED_AT = Date.now();
-/* USDA rimosso: la ricerca alimentare usa Open Food Facts (Italia). */
+/* Segreto condiviso con Telegram per il webhook del bot: se manca, il webhook
+   accetta solo la firma standard di Telegram tramite questo token casuale. */
+const TELEGRAM_WEBHOOK_SECRET = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim() ||
+  crypto.createHash('sha256').update('fuel-coach-telegram:' + (process.env.COACH_PASSWORD || 'fuelcoach')).digest('hex').slice(0, 32);
+
+/* I dati di esempio partono dallo stesso dataset della libreria alimentare. */
+const SEED_FOODS = seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
+  source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
+}));
 
 const sessions = new Map(); /* sid -> { role, athleteId, created, seen, ip, agent } */
 const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
@@ -166,22 +176,24 @@ function mergeList(client, server) {
 
 function seedState(prevAuth) {
   const athletes = seed.buildDefaultAthletes();
+  const foods = SEED_FOODS.map((f) => Object.assign({}, f));
   return {
     v: 1,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     coachPass: null,
     adminPass: null,
+    coachProfile: { contact: channels.normalizeContact({}, channels.DEFAULT_CONTACT) },
     settings: access.normalizeSettings(null),
     audit: [],
-    foods: seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
-      source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
-    })),
+    foods: foods,
     schemes: seed.buildDefaultSchemes(),
     athletes,
     savedStudies: [],
     groups: [],
     notifications: [],
-    recipes: [],
+    recipes: recipeBook.defaultRecipes().map(function (recipe) {
+      return Object.assign({}, recipe, { macros: recipeBook.computeMacros(recipe, foods) });
+    }),
     racePlans: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
@@ -762,6 +774,12 @@ function sanitizeStateForClient(stateObj) {
   const out = JSON.parse(JSON.stringify(stateObj));
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
+      /* Il codice di collegamento Telegram e l'impronta del token per i servizi
+         esterni non servono al browser: si vedono solo quando si generano. */
+      if (a.contact) {
+        delete a.contact.linkCode;
+        delete a.contact.linkCodeExpiresAt;
+      }
       if (a.integrations) {
         if (a.integrations.strava) {
           delete a.integrations.strava.accessToken;
@@ -769,6 +787,10 @@ function sanitizeStateForClient(stateObj) {
         }
         if (a.integrations.intervals) {
           delete a.integrations.intervals.apiKey;
+        }
+        if (a.integrations.ingest) {
+          delete a.integrations.ingest.tokenHash;
+          delete a.integrations.ingest.createdAt;
         }
         if (a.integrations.garmin) {
           delete a.integrations.garmin.token;
@@ -782,13 +804,250 @@ function sanitizeStateForClient(stateObj) {
       }
     });
   }
+  if (out.coachProfile && out.coachProfile.contact) {
+    delete out.coachProfile.contact.linkCode;
+    delete out.coachProfile.contact.linkCodeExpiresAt;
+  }
   return out;
 }
 function athleteState(athleteId) {
   const a = state.athletes.find((x) => x.id === athleteId);
   if (!a) return null;
   const myNotifs = (state.notifications || []).filter(function (n) { return n.to === athleteId; }).slice(-30);
-  return { v: state.v, foods: state.foods, schemes: state.schemes, athletes: [a], notifications: myNotifs, recipes: state.recipes || [] };
+  /* Le ricette visibili all'atleta: il catalogo, quelle assegnate dal coach e le
+     sue personali. */
+  const shared = (state.recipes || []).filter(function (r) { return r && r.visibility !== 'private'; });
+  return {
+    v: state.v,
+    foods: state.foods,
+    schemes: state.schemes,
+    athletes: [a],
+    notifications: myNotifs,
+    recipes: shared,
+    settings: { theme: access.normalizeTheme(settings().theme) },
+    coachName: 'Coach'
+  };
+}
+
+/* ---------------- contatti e canali di messaggistica ---------------- */
+/* Il contatto del coach sta in state.coachProfile, quello di ogni atleta nel
+   suo record: la stessa forma per entrambi, così un solo invio serve i due lati. */
+function coachProfile() {
+  if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
+  if (!state.coachProfile.contact) state.coachProfile.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+  return state.coachProfile;
+}
+
+function contactOwner(role, athleteId) {
+  if (role === 'atleta') {
+    const athlete = state.athletes.find(function (x) { return x.id === athleteId; });
+    if (!athlete) return null;
+    if (!athlete.contact || typeof athlete.contact !== 'object') athlete.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+    return { role: 'atleta', id: athlete.id, contact: athlete.contact, athlete: athlete };
+  }
+  const profile = coachProfile();
+  return { role: role || 'coach', id: 'coach', contact: profile.contact };
+}
+
+/* Il destinatario dei messaggi scritti dal coach o dagli atleti. */
+function coachContact() {
+  return coachProfile().contact;
+}
+
+function findContactByLinkCode(code) {
+  const wanted = String(code || '').toUpperCase();
+  if (!wanted) return null;
+  const now = Date.now();
+  const roster = [{ role: 'coach', id: 'coach', contact: coachProfile().contact, athlete: null }];
+  state.athletes.forEach(function (a) {
+    if (a.contact) roster.push({ role: 'atleta', id: a.id, contact: a.contact, athlete: a });
+  });
+  for (let i = 0; i < roster.length; i += 1) {
+    const entry = roster[i];
+    if (entry.contact && entry.contact.linkCode === wanted && Number(entry.contact.linkCodeExpiresAt || 0) > now) return entry;
+  }
+  return null;
+}
+
+function findAthleteByTelegramChat(chatId) {
+  const wanted = String(chatId || '');
+  return state.athletes.find(function (a) {
+    return a.contact && String(a.contact.telegramChatId || '') === wanted;
+  }) || null;
+}
+
+/* Testo breve verso il coach quando succede qualcosa che lo riguarda. Proprio
+   come per l'atleta, valgono le preferenze: l'app è sempre attiva, i canali
+   esterni solo se il coach li ha attivati. */
+function notifyCoachOfAthlete(athlete, kind, detail) {
+  const contact = coachContact();
+  const wanted = [];
+  if (contact && contact.pref) {
+    ['email', 'telegram', 'whatsapp'].forEach(function (channel) {
+      if (contact.pref[channel]) wanted.push(channel);
+    });
+  }
+  if (!wanted.length) return Promise.resolve({});
+  const text = (kind === 'check-in' ? 'Check-in di ' : 'Messaggio da ') + (athlete.name || 'atleta') + ': ' + String(detail || '').slice(0, 400);
+  return channels.deliver(contact, text, { channels: wanted, subject: 'Fuel Coach · ' + (athlete.name || 'atleta') }).catch(function () { return {}; });
+}
+
+/* Consegna il messaggio ai canali esterni scelti dal destinatario; quelli
+   spenti dall'amministratore vengono riportati come non disponibili. */
+async function deliverToContact(contact, text, requested, subject) {
+  const conf = channels.config();
+  const available = [];
+  const skipped = {};
+  const list = Array.isArray(requested) && requested.length
+    ? requested
+    : ['email', 'telegram', 'whatsapp'].filter(function (channel) { return contact && contact.pref && contact.pref[channel]; });
+  list.forEach(function (channel) {
+    if (channel === 'email' && !conf.email.key) { skipped.email = 'email non configurata sul server'; return; }
+    if (channel === 'telegram' && !conf.telegram.token) { skipped.telegram = 'Telegram non configurato sul server'; return; }
+    if (channel === 'whatsapp' && !(conf.whatsapp.token && conf.whatsapp.phoneId)) { skipped.whatsapp = 'WhatsApp non configurato sul server'; return; }
+    available.push(channel);
+  });
+  const results = available.length ? await channels.deliver(contact, text, { channels: available, subject: subject }) : {};
+  Object.keys(skipped).forEach(function (channel) { results[channel] = { ok: false, error: skipped[channel], disabled: true }; });
+  return results;
+}
+
+/* ---------------- ricette: validazione condivisa ---------------- */
+/* Accetta ingredienti della libreria (foodId) e ingredienti arrivati da un
+   catalogo esterno (nome e grammature, da collegare alla libreria). */
+function cleanRecipeInput(raw, foods) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const name = String(input.name || '').trim().slice(0, 120);
+  if (name.length < 2) return { error: 'nome ricetta non valido' };
+  const ingredients = [];
+  const list = Array.isArray(input.ingredients) ? input.ingredients.slice(0, 40) : [];
+  for (let i = 0; i < list.length; i += 1) {
+    const ing = list[i] || {};
+    const grams = Number(ing.grams);
+    if (!Number.isFinite(grams) || grams <= 0) continue;
+    const foodId = String(ing.foodId || '');
+    const food = foodId ? foods.find(function (f) { return f.id === foodId; }) : null;
+    if (food) {
+      ingredients.push({ foodId: food.id, name: food.name, grams: Math.round(Math.min(3000, grams)) });
+      continue;
+    }
+    const label = String(ing.name || '').trim().slice(0, 120);
+    if (!label) continue;
+    ingredients.push({
+      foodId: '',
+      name: label,
+      grams: Math.round(Math.min(3000, grams)),
+      per: 100,
+      kcal: Number(ing.kcal) || 0,
+      p: Number(ing.p) || 0,
+      c: Number(ing.c) || 0,
+      fat: Number(ing.fat) || 0
+    });
+  }
+  if (!ingredients.length) return { error: 'serve almeno un ingrediente con grammature valide' };
+  const meal = recipeBook.MEALS.indexOf(String(input.meal || '')) >= 0 ? String(input.meal) : 'Pranzo';
+  return {
+    recipe: {
+      name: name,
+      description: String(input.description || '').slice(0, 400),
+      meal: meal,
+      ingredients: ingredients,
+      instructions: String(input.instructions || '').slice(0, 4000),
+      servings: Math.max(1, Math.min(20, Number(input.servings) || 1)),
+      prepMinutes: Math.max(0, Math.min(600, Number(input.prepMinutes) || 0)),
+      tags: Array.isArray(input.tags) ? input.tags.slice(0, 8).map(function (t) { return String(t).slice(0, 30); }) : [],
+      source: input.source && typeof input.source === 'object' ? {
+        type: String(input.source.type || 'manuale').slice(0, 30),
+        label: String(input.source.label || '').slice(0, 80),
+        id: String(input.source.id || '').slice(0, 60),
+        url: String(input.source.url || '').slice(0, 200)
+      } : { type: 'manuale', label: 'Creata a mano' }
+    }
+  };
+}
+
+/* ---------------- valutazioni: validazione condivisa ---------------- */
+function numberIn(value, min, max) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  if (n < min || n > max) return null;
+  return Math.round(n * 10) / 10;
+}
+
+/* BIA e test di endurance: si accettano solo i campi previsti, con i limiti
+   fisiologici plausibili per evitare numeri assurdi nei grafici. */
+function buildAssessment(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const kind = String(input.kind || '');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date || '')) ? String(input.date) : today();
+  if (kind === 'bia') {
+    const test = {
+      kind: 'bia',
+      date: date,
+      note: String(input.note || '').slice(0, 300),
+      weight: numberIn(input.weight, 30, 200),
+      fatPct: numberIn(input.fatPct, 2, 60),
+      leanMass: numberIn(input.leanMass, 20, 120),
+      fatMass: numberIn(input.fatMass, 1, 80),
+      muscleMass: numberIn(input.muscleMass, 10, 90),
+      bodyWater: numberIn(input.bodyWater, 20, 75),
+      ecwTbw: numberIn(input.ecwTbw, 0.2, 0.6),
+      basalMetabolicRate: numberIn(input.basalMetabolicRate, 800, 4000),
+      phaseAngle: numberIn(input.phaseAngle, 2, 12),
+      bmi: numberIn(input.bmi, 15, 50)
+    };
+    if (test.weight == null && test.fatPct == null && test.leanMass == null) {
+      return { error: 'inserisci almeno peso, massa grassa o massa magra' };
+    }
+    /* La massa magra si ricava dal peso quando la bilancia non la dà. */
+    if (!test.leanMass && test.weight && test.fatPct) {
+      test.leanMass = Math.round(test.weight * (1 - test.fatPct / 100) * 10) / 10;
+    }
+    return { test: test };
+  }
+  if (kind === 'endurance') {
+    const sport = ['ciclismo', 'corsa', 'altro'].indexOf(String(input.sport || '')) >= 0 ? String(input.sport) : 'ciclismo';
+    const protocol = ['lattato', 'vo2max', 'soglia', 'ftp', 'altro'].indexOf(String(input.protocol || '')) >= 0
+      ? String(input.protocol)
+      : 'lattato';
+    const steps = (Array.isArray(input.steps) ? input.steps : []).slice(0, 30).map(function (step) {
+      const load = Number(step && (step.load_fixed_speed || step.load));
+      if (!Number.isFinite(load) || load < 0) return null;
+      return {
+        load_fixed_speed: Math.round(load * 10) / 10,
+        unit: step && step.unit === 'km/h' ? 'km/h' : (sport === 'ciclismo' ? 'W' : 'km/h'),
+        hr: numberIn(step && step.hr, 30, 230),
+        lactate: numberIn(step && step.lactate, 0.1, 30)
+      };
+    }).filter(function (s) { return s && s.lactate != null; });
+    const test = {
+      kind: 'endurance',
+      date: date,
+      sport: sport,
+      protocol: protocol,
+      note: String(input.note || '').slice(0, 300),
+      vo2max: numberIn(input.vo2max, 15, 95),
+      vo2maxRel: numberIn(input.vo2maxRel, 20, 95),
+      maxHr: numberIn(input.maxHr, 100, 230),
+      restingHr: numberIn(input.restingHr, 25, 120),
+      thresholdHr: numberIn(input.thresholdHr, 80, 220),
+      thresholdPower: numberIn(input.thresholdPower, 40, 800),
+      ftp: numberIn(input.ftp, 40, 800),
+      map: numberIn(input.map, 60, 900),
+      cp: numberIn(input.cp, 40, 800),
+      wPrime: numberIn(input.wPrime, 1000, 60000),
+      thresholdPace: String(input.thresholdPace || '').slice(0, 12),
+      vam: numberIn(input.vam, 300, 3000),
+      economy: numberIn(input.economy, 5, 40),
+      steps: steps
+    };
+    const hasValue = ['vo2max', 'vo2maxRel', 'thresholdPower', 'ftp', 'map', 'cp', 'thresholdHr', 'maxHr', 'vam']
+      .some(function (key) { return test[key] != null; }) || steps.length >= 2;
+    if (!hasValue) return { error: 'inserisci almeno un risultato: VO2max, soglia, FTP oppure due passi del test del lattato' };
+    return { test: test };
+  }
+  return { error: 'tipo di valutazione non riconosciuto (bia o endurance)' };
 }
 
 function integrationError(message, status) {
@@ -909,6 +1168,113 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
   }
 
+  /* Colori del sito: pubblici, servono alla pagina di accesso prima del login. */
+  if (pathname === '/api/theme' && req.method === 'GET') {
+    return sendJson(res, 200, { theme: access.normalizeTheme(settings().theme) });
+  }
+
+  /* ==================== webhook di ingresso ==================== */
+  /* Telegram: collega un account con /start CODICE e accetta i messaggi degli
+     atleti già collegati. Con un servizio che dorme quando è inattivo il
+     polling non riceve nulla, il webhook sì. */
+  if (pathname === '/api/channels/telegram/webhook' && req.method === 'POST') {
+    if (String(req.headers['x-telegram-bot-api-secret-token'] || '') !== TELEGRAM_WEBHOOK_SECRET) {
+      return sendJson(res, 403, { ok: false });
+    }
+    const update = await bodyJson(req);
+    const parsed = channels.parseTelegramUpdate(update);
+    if (!parsed) return sendJson(res, 200, { ok: true });
+
+    if (parsed.code) {
+      const owner = findContactByLinkCode(parsed.code);
+      if (!owner) {
+        try { await channels.deliver({ telegramChatId: parsed.chatId, pref: { telegram: true } }, 'Codice non valido o scaduto: generane uno nuovo dall’app.', { channels: ['telegram'] }); }
+        catch (e) { /* nulla */ }
+        return sendJson(res, 200, { ok: true });
+      }
+      owner.contact.telegramChatId = parsed.chatId;
+      owner.contact.pref = Object.assign({}, owner.contact.pref, { telegram: true });
+      owner.contact.linkCode = '';
+      owner.contact.linkCodeExpiresAt = 0;
+      if (!owner.contact.telegramName) owner.contact.telegramName = parsed.name;
+      state.updatedAt = Date.now();
+      audit({ role: owner.role, user: owner.id, action: 'channels.telegram-link', target: owner.id, ok: true, ip: clientIp(req), meta: {} });
+      await persist();
+      try { await channels.deliver(owner.contact, 'Telegram collegato a Fuel Coach: da ora ricevi qui avvisi e messaggi del tuo coach.', { channels: ['telegram'] }); }
+      catch (e) { /* nulla */ }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    /* Messaggio normale da un atleta collegato: entra nel thread con il coach. */
+    if (parsed.chatId && parsed.text) {
+      const sender = findAthleteByTelegramChat(parsed.chatId);
+      if (sender) {
+        sender.notes = Array.isArray(sender.notes) ? sender.notes : [];
+        sender.notes.push({
+          id: 'n_' + crypto.randomBytes(4).toString('hex'),
+          date: today(),
+          at: Date.now(),
+          text: parsed.text.slice(0, 2000),
+          author: 'atleta',
+          via: 'telegram',
+          vis: true
+        });
+        state.updatedAt = Date.now();
+        await persist();
+        void notifyCoachOfAthlete(sender, 'messaggio', parsed.text.slice(0, 200));
+      }
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* WhatsApp Cloud API: verifica dell'indirizzo e messaggi in ingresso. */
+  if (pathname === '/api/channels/whatsapp/webhook' && req.method === 'GET') {
+    const conf = channels.config().whatsapp;
+    const mode = String(searchParams.get('hub.mode') || '');
+    const token = String(searchParams.get('hub.verify_token') || '');
+    if (conf.verify && mode === 'subscribe' && token === conf.verify) {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end(String(searchParams.get('hub.challenge') || ''));
+    }
+    return sendJson(res, 403, { ok: false });
+  }
+
+  if (pathname === '/api/channels/whatsapp/webhook' && req.method === 'POST') {
+    const conf = channels.config().whatsapp;
+    if (!conf.verify) return sendJson(res, 503, { ok: false });
+    const payload = await bodyJson(req);
+    const entries = (payload && Array.isArray(payload.entry)) ? payload.entry : [];
+    entries.forEach(function (entry) {
+      (entry.changes || []).forEach(function (change) {
+        const messages = (change.value && change.value.messages) || [];
+        messages.forEach(function (message) {
+          if (!message || message.type !== 'text') return;
+          const from = channels.normalizePhone(message.from);
+          const text = String((message.text && message.text.body) || '').trim();
+          if (!from || !text) return;
+          const sender = state.athletes.find(function (a) {
+            return a.contact && a.contact.whatsapp === from;
+          });
+          if (!sender) return;
+          sender.notes = Array.isArray(sender.notes) ? sender.notes : [];
+          sender.notes.push({
+            id: 'n_' + crypto.randomBytes(4).toString('hex'),
+            date: today(),
+            at: Date.now(),
+            text: text.slice(0, 2000),
+            author: 'atleta',
+            via: 'whatsapp',
+            vis: true
+          });
+          state.updatedAt = Date.now();
+          void notifyCoachOfAthlete(sender, 'messaggio', text.slice(0, 200));
+        });
+      });
+    });
+    if (entries.length) await persist();
+    return sendJson(res, 200, { ok: true });
+  }
+
   if (pathname === '/api/admin-claim' && req.method === 'POST') {
     const retryAfter = loginBlockedFor(req);
     if (retryAfter) {
@@ -970,6 +1336,7 @@ async function api(req, res, pathname, searchParams) {
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */
       version: APP_VERSION,
+      theme: access.normalizeTheme(settings().theme),
       ready: storageReady,
       canWrite: !storageBlocker(),
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
@@ -979,6 +1346,93 @@ async function api(req, res, pathname, searchParams) {
       supabaseError: lastRemoteError || '',
       storageError: storageError || ''
     });
+  }
+
+  /* ==================== Diario da servizi esterni ==================== */
+  /* Endpoint pensato per le automazioni (Health Auto Export, script, IFTTT):
+     l'atleta genera un token personale e lo usa come Bearer. Non usa la sessione
+     del browser, così un'app sul telefono può inviare senza login. */
+  if (pathname === '/api/ingest' && req.method === 'POST') {
+    const header = String(req.headers.authorization || '');
+    const match = /^Bearer\s+(.+)$/i.exec(header);
+    const presented = match ? match[1].trim() : '';
+    if (!presented) return sendJson(res, 401, { error: 'serve il token personale nell’header Authorization' });
+    const digest = crypto.createHash('sha256').update(presented).digest('hex');
+    const athlete = state.athletes.find(function (a) {
+      return a.integrations && a.integrations.ingest && a.integrations.ingest.tokenHash === digest;
+    });
+    if (!athlete) return sendJson(res, 401, { error: 'token non valido: generane uno nuovo dall’app' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+
+    const entries = Array.isArray(body.entries) ? body.entries.slice(0, 200) : [];
+    athlete.foodLog = Array.isArray(athlete.foodLog) ? athlete.foodLog : [];
+    let added = 0;
+    entries.forEach(function (entry) {
+      if (!entry) return;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || '')) ? String(entry.date) : today();
+      const kcal = Number(entry.kcal);
+      if (!Number.isFinite(kcal) || kcal < 0) return;
+      const name = String(entry.foodName || entry.name || 'Voce esterna').slice(0, 120);
+      athlete.foodLog.push({
+        id: 'ext_' + crypto.randomBytes(5).toString('hex'),
+        date: date,
+        meal: String(entry.meal || 'Pasto').slice(0, 40),
+        foodName: name,
+        grams: Number.isFinite(Number(entry.grams)) ? Number(entry.grams) : null,
+        kcal: Math.round(kcal),
+        p: Math.round((Number(entry.p) || 0) * 10) / 10,
+        c: Math.round((Number(entry.c) || 0) * 10) / 10,
+        fat: Math.round((Number(entry.fat) || 0) * 10) / 10,
+        source: String(entry.source || 'ingest').slice(0, 30),
+        loggedAt: Date.now()
+      });
+      added += 1;
+    });
+    if (athlete.foodLog.length > 2000) athlete.foodLog = athlete.foodLog.slice(-2000);
+
+    const water = Array.isArray(body.water) ? body.water.slice(0, 60) : [];
+    athlete.hydration = Array.isArray(athlete.hydration) ? athlete.hydration : [];
+    let waterAdded = 0;
+    water.forEach(function (row) {
+      const amount = Number(row && row.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) ? String(row.date) : today();
+      athlete.hydration.push({
+        id: 'h_' + crypto.randomBytes(4).toString('hex'),
+        date: date,
+        amount: Math.round(amount),
+        source: String(row.source || 'ingest').slice(0, 30),
+        loggedAt: Date.now()
+      });
+      waterAdded += 1;
+    });
+    if (athlete.hydration.length > 800) athlete.hydration = athlete.hydration.slice(-800);
+
+    const activities = Array.isArray(body.activities) ? body.activities.slice(0, 50) : [];
+    let activityCount = 0;
+    if (activities.length) {
+      const prepared = activities.map(function (a) {
+        if (!a) return null;
+        const id = a.id != null ? String(a.id) : '';
+        if (!id) return null;
+        return Object.assign({}, a, {
+          id: id,
+          source: String(a.source || 'ingest').slice(0, 30),
+          sport: a.sport || integrations.normalizeSport(a.type || a.sport)
+        });
+      }).filter(Boolean);
+      if (prepared.length) {
+        const merged = await saveSyncedActivities(athlete, 'ingest', prepared);
+        activityCount = merged.added;
+      }
+    }
+
+    athlete.integrations.ingest.lastUsedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'dati ricevuti ma salvataggio non riuscito' });
+    audit({ role: 'atleta', user: athlete.id, action: 'ingest', target: athlete.id, ok: true, ip: clientIp(req), meta: { entries: added, water: waterAdded, activities: activityCount } });
+    return sendJson(res, 200, { ok: true, entries: added, water: waterAdded, activities: activityCount });
   }
 
   /* Cambia la password del coach: serve essere collegati come coach o
@@ -1012,14 +1466,28 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/food-search' && req.method === 'GET') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il nutrizionista può cercare nel database alimentare' });
+    /* Atleti e coach cercano nello stesso modo: anche l'atleta deve poter
+       registrare un alimento confezionato nel proprio diario. */
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
     if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
     try {
-      const foods = await integrations.searchOpenFoodFacts(query);
-      return sendJson(res, 200, { foods: foods, source: 'Open Food Facts (Italia)' });
+      const found = await integrations.searchFoods(query, { localFoods: state.foods });
+      /* Un alimento già in libreria si importa con il suo id, senza duplicarlo. */
+      const byName = {};
+      state.foods.forEach(function (food) { byName[String(food.name).toLowerCase()] = food.id; });
+      const foods = found.foods.map(function (food) {
+        const hit = byName[String(food.name || '').toLowerCase()];
+        return hit ? Object.assign({}, food, { libraryId: hit }) : food;
+      });
+      const labels = { off: 'Open Food Facts', usda: 'USDA FoodData Central', locale: 'Libreria Fuel Coach' };
+      return sendJson(res, 200, {
+        foods: foods,
+        source: labels[found.source] || found.source || '',
+        notice: found.notice || '',
+        attempts: found.attempts || []
+      });
     } catch (e) {
-      return sendJson(res, 502, { error: e.message });
+      return sendJson(res, 502, { error: 'ricerca non disponibile: ' + e.message });
     }
   }
 
@@ -1080,7 +1548,10 @@ async function api(req, res, pathname, searchParams) {
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
         savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
-        recipes: state.recipes || [], racePlans: state.racePlans || []
+        recipes: state.recipes || [], racePlans: state.racePlans || [],
+        /* Il tema serve al pannello e alla barra laterale; il resto delle
+           impostazioni si legge solo da /api/admin/settings. */
+        settings: { theme: access.normalizeTheme(settings().theme) }
       });
       return sendJson(res, 200, sanitized);
     }
@@ -1126,6 +1597,13 @@ async function api(req, res, pathname, searchParams) {
       if (p.streak) a.streak = p.streak;
       if (p.weightGoal) a.weightGoal = p.weightGoal;
       if (p.carbPeriodization) a.carbPeriodization = p.carbPeriodization;
+      /* Valutazioni, benessere, ricette dell'atleta e canali di contatto hanno
+         endpoint propri: la copia del server è quella attendibile. */
+      if (Array.isArray(p.tests)) a.tests = p.tests;
+      if (Array.isArray(p.wellness)) a.wellness = p.wellness;
+      if (Array.isArray(p.assignedRecipes)) a.assignedRecipes = p.assignedRecipes;
+      if (Array.isArray(p.recipes)) a.recipes = p.recipes;
+      if (p.contact && typeof p.contact === 'object') a.contact = p.contact;
       /* I token OAuth non viaggiano verso il browser (sanitizeStateForClient):
          senza questo il primo salvataggio del coach cancellerebbe i
          collegamenti Strava/Intervals/Garmin/Wahoo/TrainingPeaks. */
@@ -1180,7 +1658,16 @@ async function api(req, res, pathname, searchParams) {
     const energy = Number.isInteger(energyValue) && energyValue >= 1 && energyValue <= 5 ? energyValue : null;
     const sleepHours = isFinite(sleepValue) && sleepValue >= 0 && sleepValue <= 24 ? Math.round(sleepValue * 2) / 2 : null;
     const adherence = ['low', 'medium', 'high'].includes(adherenceValue) ? adherenceValue : '';
-    if (!hasWeight && energy == null && sleepHours == null && !adherence && !note) {
+    /* Dati facoltativi di benessere: FC a riposo e HRV dalla fascia o dall'orologio. */
+    const restingHrRaw = body && body.restingHr;
+    const restingHrValue = restingHrRaw == null || restingHrRaw === '' ? NaN : Number(restingHrRaw);
+    const restingHr = Number.isFinite(restingHrValue) && restingHrValue >= 25 && restingHrValue <= 120 ? Math.round(restingHrValue) : null;
+    const hrvRaw = body && body.hrv;
+    const hrvValue = hrvRaw == null || hrvRaw === '' ? NaN : Number(hrvRaw);
+    const hrv = Number.isFinite(hrvValue) && hrvValue >= 0 && hrvValue <= 400 ? Math.round(hrvValue) : null;
+    const sorenessValue = Number(body && body.soreness);
+    const soreness = Number.isInteger(sorenessValue) && sorenessValue >= 1 && sorenessValue <= 5 ? sorenessValue : null;
+    if (!hasWeight && energy == null && sleepHours == null && !adherence && !note && restingHr == null && hrv == null && soreness == null) {
       return sendJson(res, 400, { error: 'inserisci almeno un dato nel check-in' });
     }
 
@@ -1188,16 +1675,27 @@ async function api(req, res, pathname, searchParams) {
     a.log.push({
       id: crypto.randomBytes(4).toString('hex'),
       date: today(),
+      at: Date.now(),
       weight: hasWeight ? Math.round(weight * 10) / 10 : null,
       energy: energy,
       sleepHours: sleepHours,
       adherence: adherence,
+      restingHr: restingHr,
+      hrv: hrv,
+      soreness: soreness,
       note: note,
       author: 'atleta'
     });
     if (hasWeight) a.weight = Math.round(weight * 10) / 10;
 
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    const summary = [
+      hasWeight ? a.weight + ' kg' : '',
+      energy ? 'energia ' + energy + '/5' : '',
+      sleepHours != null ? 'sonno ' + sleepHours + ' h' : '',
+      restingHr ? 'FC riposo ' + restingHr : ''
+    ].filter(Boolean).join(' · ');
+    void notifyCoachOfAthlete(a, 'check-in', summary || note || 'nuovo check-in');
     return sendJson(res, 200, { ok: true, log: a.log, weight: a.weight });
   }
 
@@ -1210,9 +1708,340 @@ async function api(req, res, pathname, searchParams) {
     const a = state.athletes.find((x) => x.id === sess.athleteId);
     if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
     a.notes = a.notes || [];
-    a.notes.push({ id: crypto.randomBytes(4).toString('hex'), date: today(), text, author: 'atleta', vis: true });
+    a.notes.push({ id: crypto.randomBytes(4).toString('hex'), date: today(), at: Date.now(), text, author: 'atleta', vis: true });
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    void notifyCoachOfAthlete(a, 'messaggio', text.slice(0, 300));
     return sendJson(res, 200, { ok: true, notes: a.notes });
+  }
+
+  /* ==================== Messaggi e notifiche (coach e atleta) ==================== */
+
+  /* Conversazione: il coach la vede per ogni atleta, l'atleta la propria. */
+  if (pathname === '/api/messages' && req.method === 'GET') {
+    const wanted = String(searchParams.get('athleteId') || sess.athleteId || '');
+    const target = access.isStaff(sess.role)
+      ? state.athletes.find(function (x) { return x.id === wanted; })
+      : state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const thread = (target.notes || []).filter(function (n) { return n && n.vis !== false && !n._deleted; });
+    const unseen = thread.filter(function (n) { return n.author === 'atleta' && !n.readAt; }).length;
+    return sendJson(res, 200, {
+      athleteId: target.id,
+      athleteName: target.name,
+      messages: thread.slice(-200),
+      unread: unseen,
+      contact: access.isStaff(sess.role) ? sanitizeStateForClient({ athletes: [{ id: target.id, contact: target.contact || null }] }).athletes[0].contact : undefined
+    });
+  }
+
+  /* Invio: il coach scrive a un atleta, l'atleta al proprio coach. Il testo
+     finisce sempre nel thread dell'app; i canali scelti portano una copia. */
+  if (pathname === '/api/messages' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const text = String(body.text || '').trim().slice(0, 4000);
+    if (!text) return sendJson(res, 400, { error: 'scrivi un messaggio' });
+    const requested = Array.isArray(body.channels)
+      ? body.channels.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
+      : [];
+
+    if (access.isStaff(sess.role)) {
+      const target = state.athletes.find(function (x) { return x.id === String(body.athleteId || ''); });
+      if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+      target.notes = Array.isArray(target.notes) ? target.notes : [];
+      const note = {
+        id: 'n_' + crypto.randomBytes(4).toString('hex'),
+        date: today(),
+        at: Date.now(),
+        text: text,
+        author: 'coach',
+        vis: true,
+        channels: requested
+      };
+      target.notes.push(note);
+      state.updatedAt = Date.now();
+      const delivery = requested.length && target.contact
+        ? await deliverToContact(target.contact, text, requested, 'Fuel Coach · messaggio del coach')
+        : {};
+      note.delivery = delivery;
+      if (!(await persist())) return sendJson(res, 503, { error: 'messaggio non salvato, riprova' });
+      audit(auditFrom(req, sess, 'message.send', target.id, { channels: requested.length }));
+      return sendJson(res, 200, { ok: true, message: note, delivery: delivery });
+    }
+
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'accesso non riconosciuto' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    athlete.notes = Array.isArray(athlete.notes) ? athlete.notes : [];
+    const message = {
+      id: 'n_' + crypto.randomBytes(4).toString('hex'),
+      date: today(),
+      at: Date.now(),
+      text: text,
+      author: 'atleta',
+      vis: true,
+      channels: requested
+    };
+    athlete.notes.push(message);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'messaggio non salvato, riprova' });
+    void notifyCoachOfAthlete(athlete, 'messaggio', text.slice(0, 300));
+    return sendJson(res, 200, { ok: true, message: message, delivery: {} });
+  }
+
+  /* Lettura: il lato che riceve marca i messaggi come letti. */
+  if (pathname === '/api/messages/read' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const athleteId = access.isStaff(sess.role) ? String(body.athleteId || '') : sess.athleteId;
+    const athlete = state.athletes.find(function (x) { return x.id === athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const wantedId = body.id ? String(body.id) : '';
+    let changed = 0;
+    (athlete.notes || []).forEach(function (n) {
+      if (!n || n._deleted) return;
+      if (wantedId && n.id !== wantedId) return;
+      /* il coach marca i messaggi dell'atleta, l'atleta quelli del coach */
+      const incoming = access.isStaff(sess.role) ? n.author === 'atleta' : n.author === 'coach';
+      if (!incoming || n.readAt) return;
+      n.readAt = today();
+      changed += 1;
+    });
+    if (changed) {
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    return sendJson(res, 200, { ok: true, changed: changed });
+  }
+
+  /* Segnale leggero per l'aggiornamento in tempo reale: conteggi e ultima attività. */
+  if (pathname === '/api/pulse' && req.method === 'GET') {
+    if (access.isStaff(sess.role)) {
+      let unread = 0;
+      let last = 0;
+      state.athletes.forEach(function (a) {
+        (a.notes || []).forEach(function (n) {
+          if (!n || n._deleted || n.author !== 'atleta' || n.readAt) return;
+          unread += 1;
+          const at = Number(n.at) || (Date.parse(n.date || '') || 0);
+          if (at > last) last = at;
+        });
+      });
+      return sendJson(res, 200, { role: sess.role, unreadMessages: unread, lastActivity: last, at: Date.now() });
+    }
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    let unreadAthlete = 0;
+    let latest = 0;
+    (athlete.notes || []).forEach(function (n) {
+      if (!n || n._deleted || n.author !== 'coach') return;
+      const at = Number(n.at) || (Date.parse(n.date || '') || 0);
+      if (at > latest) latest = at;
+      if (!n.readAt) unreadAthlete += 1;
+    });
+    const assignments = (athlete.assignedRecipes || []).length;
+    return sendJson(res, 200, {
+      role: 'atleta',
+      unreadMessages: unreadAthlete,
+      unreadNotifications: (state.notifications || []).filter(function (n) { return n.to === athlete.id && !n.read; }).length,
+      assignedRecipes: assignments,
+      lastActivity: latest,
+      at: Date.now()
+    });
+  }
+
+  /* Opzioni e contatti personali: ogni lato configura i propri canali. */
+  if (pathname === '/api/channels' && req.method === 'GET') {
+    const owner = contactOwner(sess.role, sess.athleteId);
+    if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const clean = channels.normalizeContact(owner.contact, owner.contact);
+    delete clean.linkCode;
+    delete clean.linkCodeExpiresAt;
+    return sendJson(res, 200, {
+      contact: clean,
+      status: channels.status(),
+      botUsername: channels.config().telegram.username
+    });
+  }
+
+  if (pathname === '/api/channels/contact' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const owner = contactOwner(sess.role, sess.athleteId);
+    if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const body = (await bodyJson(req)) || {};
+    const previous = Object.assign({}, owner.contact);
+    const next = channels.normalizeContact({
+      email: body.email,
+      whatsapp: body.whatsapp,
+      telegramChatId: body.telegramChatId,
+      pref: body.pref
+    }, previous);
+    /* Una notifica solo-telegram senza chat collegata non riceverebbe nulla. */
+    if (next.pref.telegram && !next.telegramChatId) {
+      return sendJson(res, 400, { error: 'collega prima Telegram con un codice, poi attiva il canale' });
+    }
+    if (next.pref.email && !next.email) {
+      return sendJson(res, 400, { error: 'inserisci un indirizzo email valido per attivare le email' });
+    }
+    if (next.pref.whatsapp && !next.whatsapp) {
+      return sendJson(res, 400, { error: 'inserisci un numero WhatsApp valido (con prefisso internazionale)' });
+    }
+    Object.assign(owner.contact, next);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      Object.assign(owner.contact, previous);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'channels.contact', owner.id, { channels: Object.keys(next.pref).filter(function (k) { return next.pref[k]; }) }));
+    const clean = channels.normalizeContact(owner.contact, owner.contact);
+    delete clean.linkCode;
+    delete clean.linkCodeExpiresAt;
+    return sendJson(res, 200, { ok: true, contact: clean });
+  }
+
+  /* Telegram: genera un codice monouso e restituisce il collegamento al bot. */
+  if (pathname === '/api/channels/telegram-link' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const owner = contactOwner(sess.role, sess.athleteId);
+    if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const conf = channels.config().telegram;
+    if (!conf.token) return sendJson(res, 503, { error: 'Telegram non configurato: imposta TELEGRAM_BOT_TOKEN nelle chiavi del progetto' });
+    const code = crypto.randomBytes(4).toString('hex').toUpperCase();
+    owner.contact.linkCode = code;
+    owner.contact.linkCodeExpiresAt = Date.now() + 15 * 60 * 1000;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    let username = conf.username;
+    if (!username) {
+      try {
+        const me = await channels.telegramMe();
+        username = String(me.username || '');
+      } catch (e) { username = ''; }
+    }
+    const deepLink = username ? 'https://t.me/' + username + '?start=' + code : '';
+    return sendJson(res, 200, {
+      ok: true,
+      code: code,
+      deepLink: deepLink,
+      botUsername: username,
+      expiresInMinutes: 15
+    });
+  }
+
+  /* Telegram: verifica del collegamento leggendo gli aggiornamenti del bot
+     (ripiego quando il webhook non può essere registrato). */
+  if (pathname === '/api/channels/telegram-verify' && req.method === 'POST') {
+    const owner = contactOwner(sess.role, sess.athleteId);
+    if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });
+    if (!owner.contact.linkCode || Number(owner.contact.linkCodeExpiresAt || 0) < Date.now()) {
+      return sendJson(res, 409, { error: 'codice scaduto: generane uno nuovo' });
+    }
+    let updates;
+    try {
+      updates = await channels.telegramUpdates(30);
+    } catch (e) {
+      return sendJson(res, 502, { error: e.message });
+    }
+    const wanted = owner.contact.linkCode;
+    let linked = null;
+    updates.forEach(function (update) {
+      const parsed = channels.parseTelegramUpdate(update);
+      if (!linked && parsed && parsed.code === wanted) linked = parsed;
+    });
+    if (!linked) {
+      return sendJson(res, 404, { error: 'nessun messaggio con questo codice: apri il bot, premi Start e riprova' });
+    }
+    owner.contact.telegramChatId = linked.chatId;
+    owner.contact.telegramName = linked.name;
+    owner.contact.pref = Object.assign({}, owner.contact.pref, { telegram: true });
+    owner.contact.linkCode = '';
+    owner.contact.linkCodeExpiresAt = 0;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    try { await channels.deliver(owner.contact, 'Telegram collegato a Fuel Coach.', { channels: ['telegram'] }); }
+    catch (e) { /* il collegamento vale anche se il saluto non parte */ }
+    return sendJson(res, 200, { ok: true, telegramChatId: owner.contact.telegramChatId, telegramName: linked.name });
+  }
+
+  /* Prova di consegna sui propri canali: dice subito se la chiave funziona. */
+  if (pathname === '/api/channels/test' && req.method === 'POST') {
+    const owner = contactOwner(sess.role, sess.athleteId);
+    if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const body = (await bodyJson(req)) || {};
+    const requested = Array.isArray(body.channels) && body.channels.length
+      ? body.channels.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
+      : ['email', 'telegram', 'whatsapp'].filter(function (c) { return owner.contact.pref && owner.contact.pref[c]; });
+    if (!requested.length) return sendJson(res, 400, { error: 'attiva almeno un canale prima di inviare la prova' });
+    const results = await deliverToContact(owner.contact, 'Prova di consegna da Fuel Coach: se leggi questo messaggio il canale funziona.', requested, 'Fuel Coach · prova');
+    return sendJson(res, 200, { ok: true, results: results });
+  }
+
+  /* Token personale per far arrivare diario e attività da servizi esterni
+     (automazioni, Health Auto Export, script personali). */
+  if (pathname === '/api/ingest-token' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const revoke = String((await bodyJson(req) || {}).action || '') === 'revoke';
+    athlete.integrations = athlete.integrations || {};
+    if (revoke) {
+      delete athlete.integrations.ingest;
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      return sendJson(res, 200, { ok: true, revoked: true });
+    }
+    const token = 'fc_' + crypto.randomBytes(18).toString('hex');
+    athlete.integrations.ingest = {
+      tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
+      createdAt: Date.now(),
+      lastUsedAt: 0
+    };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'ingest-token', athlete.id));
+    return sendJson(res, 200, {
+      ok: true,
+      token: token,
+      endpoint: '/api/ingest',
+      hint: 'Invia POST /api/ingest con header Authorization: Bearer <token> e JSON { "entries": [{ "date": "2026-03-05", "meal": "Pranzo", "foodName": "…", "kcal": 650, "p": 30, "c": 80, "fat": 20 }], "water": [{ "date": "2026-03-05", "amount": 500 }] }'
+    });
+  }
+
+  if (pathname === '/api/diary-import' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const body = (await bodyJson(req)) || {};
+    const text = String(body.csv || '');
+    if (text.length < 20) return sendJson(res, 400, { error: 'incolla il contenuto di un export CSV (intestazione compresa)' });
+    const source = String(body.source || 'mfp').slice(0, 40);
+    const parsed = integrations.diaryParse(text, { source: source, defaultDate: today() });
+    if (!parsed.entries.length && !parsed.water.length) {
+      return sendJson(res, 400, { error: 'nessuna voce riconosciuta: servono le colonne data, nome e calorie' });
+    }
+    athlete.foodLog = Array.isArray(athlete.foodLog) ? athlete.foodLog : [];
+    const known = {};
+    athlete.foodLog.forEach(function (entry) { if (entry && entry.id) known[entry.id] = true; });
+    let added = 0;
+    parsed.entries.forEach(function (entry) {
+      if (known[entry.id]) return;
+      known[entry.id] = true;
+      athlete.foodLog.push(entry);
+      added += 1;
+    });
+    athlete.hydration = Array.isArray(athlete.hydration) ? athlete.hydration : [];
+    let waterAdded = 0;
+    parsed.water.forEach(function (day) {
+      const existing = athlete.hydration.find(function (h) { return h.date === day.date && h.source === source + '-import'; });
+      if (existing) { existing.amount = day.amount; return; }
+      athlete.hydration.push({ id: 'h_' + crypto.randomBytes(4).toString('hex'), date: day.date, amount: day.amount, source: source + '-import', loggedAt: Date.now() });
+      waterAdded += 1;
+    });
+    if (athlete.foodLog.length > 1500) athlete.foodLog = athlete.foodLog.slice(-1500);
+    if (athlete.hydration.length > 600) athlete.hydration = athlete.hydration.slice(-600);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, added: added, water: waterAdded, skipped: parsed.entries.length - added, warnings: parsed.warnings });
   }
 
   if (pathname === '/api/code' && req.method === 'POST') {
@@ -1368,9 +2197,27 @@ async function api(req, res, pathname, searchParams) {
     var nEntry = (state.groups || []).find(function (g) { return g.id === nGid; });
     if (!nEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
     var created = sendNotification(nKind, nEntry.ids || [], nText, { group: nEntry.id, from: 'coach' });
+    var requestedChannels = Array.isArray(nBody && nBody.channels)
+      ? nBody.channels.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
+      : (nKind === 'email' ? ['email'] : []);
+    var delivered = {};
+    if (requestedChannels.length) {
+      var targets = (nEntry.ids || []).map(function (id) {
+        var athlete = state.athletes.find(function (x) { return x.id === id; });
+        return athlete ? { id: id, contact: athlete.contact } : null;
+      }).filter(Boolean);
+      var results = await channels.deliverMany(targets, nText, { channels: requestedChannels, subject: 'Fuel Coach · ' + nEntry.name });
+      results.forEach(function (row) {
+        Object.keys(row.results || {}).forEach(function (channel) {
+          var slot = delivered[channel] || (delivered[channel] = { ok: 0, failed: 0 });
+          if (row.results[channel] && row.results[channel].ok) slot.ok += 1;
+          else slot.failed += 1;
+        });
+      });
+    }
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, sent: created.length, notifications: created });
+    return sendJson(res, 200, { ok: true, sent: created.length, notifications: created, delivered: delivered });
   }
 
   /* Notifiche per l'atleta loggato */
@@ -1587,7 +2434,27 @@ async function api(req, res, pathname, searchParams) {
         syncIntervalsAthlete.integrations.intervals.apiKey, syncIntervalsAthlete.integrations.intervals.athleteId
       );
       var intervalsSyncResult = await saveSyncedActivities(syncIntervalsAthlete, 'intervals', intervalsActivities);
-      return sendJson(res, 200, Object.assign({ ok: true, syncedAt: syncIntervalsAthlete.integrations.intervals.lastSyncedAt }, intervalsSyncResult));
+      /* Benessere quotidiano (riposo, HRV, sonno, peso, fitness): arricchisce
+         il check-in senza chiedere nulla all'atleta. Un errore qui non deve far
+         fallire la sincronizzazione delle attività. */
+      var wellnessCount = 0;
+      try {
+        var since = new Date(Date.now() - 120 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+        var wellness = await integrations.fetchIntervalsWellness(
+          syncIntervalsAthlete.integrations.intervals.apiKey,
+          syncIntervalsAthlete.integrations.intervals.athleteId,
+          since, today()
+        );
+        if (wellness.length) {
+          syncIntervalsAthlete.wellness = integrations.mergeWellness(syncIntervalsAthlete.wellness, wellness);
+          if (syncIntervalsAthlete.wellness.length > 800) syncIntervalsAthlete.wellness = syncIntervalsAthlete.wellness.slice(-800);
+          wellnessCount = wellness.length;
+          if (!(await persist())) throw integrationError('benessere ricevuto ma salvataggio non riuscito', 503);
+        }
+      } catch (wellnessError) {
+        console.warn('Intervals benessere: ' + (wellnessError && wellnessError.message));
+      }
+      return sendJson(res, 200, Object.assign({ ok: true, wellness: wellnessCount, syncedAt: syncIntervalsAthlete.integrations.intervals.lastSyncedAt }, intervalsSyncResult));
     } catch (e) {
       return sendJson(res, e.status || 502, { error: 'Intervals.icu: ' + e.message });
     }
@@ -1705,27 +2572,37 @@ async function api(req, res, pathname, searchParams) {
     var grams = Number(flBody && flBody.grams);
     var meal = String((flBody && flBody.meal) || '').trim();
     var date = String((flBody && flBody.date) || today()).trim();
-    if (!foodId) return sendJson(res, 400, { error: 'alimento obbligatorio' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return sendJson(res, 400, { error: 'data non valida' });
     if (!Number.isFinite(grams) || grams <= 0) return sendJson(res, 400, { error: 'grammatura non valida' });
-    var food = state.foods.find(function (f) { return f.id === foodId; });
-    if (!food) return sendJson(res, 404, { error: 'alimento non trovato' });
+    var food = foodId ? state.foods.find(function (f) { return f.id === foodId; }) : null;
+    /* Una voce scelta da un database esterno (o inserita a mano) porta con sé i
+       propri valori: così l'atleta non deve prima importarla in libreria. */
+    var external = flBody && flBody.external ? flBody.external : null;
+    if (!food && !external) return sendJson(res, foodId ? 404 : 400, { error: foodId ? 'alimento non trovato' : 'alimento obbligatorio' });
+    var basis = food ? { kcal: food.kcal, p: food.p, c: food.c, fat: food.fat } : {
+      kcal: Number(external.kcal) || 0,
+      p: Number(external.p) || 0,
+      c: Number(external.c) || 0,
+      fat: Number(external.fat) || 0
+    };
     var entry = {
       id: 'fl_' + crypto.randomBytes(4).toString('hex'),
-      foodId: foodId,
-      foodName: food.name,
+      foodId: foodId || '',
+      foodName: String(food ? food.name : (external.name || 'Alimento')).slice(0, 120),
       grams: Math.round(grams * 10) / 10,
       meal: meal || 'Pasto',
       date: date,
       time: new Date().toISOString().slice(11, 16),
-      kcal: Math.round((food.kcal || 0) * grams / 100),
-      p: Math.round((food.p || 0) * grams / 100 * 10) / 10,
-      c: Math.round((food.c || 0) * grams / 100 * 10) / 10,
-      fat: Math.round((food.fat || 0) * grams / 100 * 10) / 10,
+      kcal: Math.round(basis.kcal * grams / 100),
+      p: Math.round(basis.p * grams / 100 * 10) / 10,
+      c: Math.round(basis.c * grams / 100 * 10) / 10,
+      fat: Math.round(basis.fat * grams / 100 * 10) / 10,
+      source: food ? '' : String((external && external.source) || 'esterno'),
       loggedAt: Date.now()
     };
     fla.foodLog = fla.foodLog || [];
     fla.foodLog.push(entry);
-    if (fla.foodLog.length > 500) fla.foodLog = fla.foodLog.slice(-500);
+    if (fla.foodLog.length > 1500) fla.foodLog = fla.foodLog.slice(-1500);
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true, entry: entry });
@@ -1744,98 +2621,225 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
-  /* ==================== Ricette (coach) ==================== */
+  /* ==================== Ricette (catalogo, coach e atleta) ==================== */
+  /* `visibility: 'shared'` è il catalogo visibile a tutti gli atleti;
+     `'private'` è una ricetta del singolo atleta, visibile solo a lui e al coach. */
+  function visibleRecipesFor(session) {
+    const all = state.recipes || [];
+    if (access.isStaff(session.role)) return all;
+    const mine = session.athleteId;
+    return all.filter(function (r) {
+      if (!r) return false;
+      if (r.visibility === 'private') return r.ownerId === mine;
+      return true;
+    });
+  }
+
   if (pathname === '/api/recipes' && req.method === 'GET') {
     ensureGroups();
-    return sendJson(res, 200, { recipes: state.recipes || [] });
+    return sendJson(res, 200, { recipes: visibleRecipesFor(sess) });
   }
 
   if (pathname === '/api/recipes' && req.method === 'POST') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    var rb = await bodyJson(req);
-    var rName = String((rb && rb.name) || '').trim();
-    if (!rName || rName.length < 2) return sendJson(res, 400, { error: 'nome ricetta non valido' });
-    var rIngredients = Array.isArray(rb && rb.ingredients) ? rb.ingredients : [];
-    var rRecipe = {
+    const rb = await bodyJson(req);
+    const athleteOwn = sess.role === 'atleta';
+    const cleaned = cleanRecipeInput(rb, state.foods);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    const recipe = Object.assign({
       id: 'r_' + crypto.randomBytes(4).toString('hex'),
-      name: rName,
-      description: String((rb && rb.description) || '').trim(),
-      ingredients: rIngredients.map(function (ing) {
-        return { foodId: ing.foodId, grams: Number(ing.grams) || 100 };
-      }),
-      instructions: String((rb && rb.instructions) || '').trim(),
-      servings: Number(rb && rb.servings) || 1,
-      tags: Array.isArray(rb && rb.tags) ? rb.tags : [],
-      created: Date.now()
-    };
-    // Calcola macros totali
-    var totalKcal = 0, totalP = 0, totalC = 0, totalFat = 0;
-    rRecipe.ingredients.forEach(function (ing) {
-      var f = state.foods.find(function (x) { return x.id === ing.foodId; });
-      if (f) {
-        totalKcal += (f.kcal || 0) * ing.grams / 100;
-        totalP += (f.p || 0) * ing.grams / 100;
-        totalC += (f.c || 0) * ing.grams / 100;
-        totalFat += (f.fat || 0) * ing.grams / 100;
-      }
+      created: Date.now(),
+      ownerId: athleteOwn ? sess.athleteId : '',
+      visibility: athleteOwn ? 'private' : (rb && rb.visibility === 'private' ? 'private' : 'shared')
+    }, cleaned.recipe, {
+      macros: recipeBook.computeMacros(cleaned.recipe, state.foods)
     });
-    rRecipe.macros = {
-      kcal: Math.round(totalKcal),
-      p: Math.round(totalP * 10) / 10,
-      c: Math.round(totalC * 10) / 10,
-      fat: Math.round(totalFat * 10) / 10
-    };
     state.recipes = state.recipes || [];
-    state.recipes.push(rRecipe);
+    state.recipes.push(recipe);
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, recipe: rRecipe, recipes: state.recipes });
+    return sendJson(res, 200, { ok: true, recipe: recipe, recipes: visibleRecipesFor(sess) });
   }
 
   if (pathname === '/api/recipes' && req.method === 'PUT') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    var rub = await bodyJson(req);
-    var ruId = rub && rub.id;
-    var ruEntry = (state.recipes || []).find(function (r) { return r.id === ruId; });
-    if (!ruEntry) return sendJson(res, 404, { error: 'ricetta non trovata' });
-    if (rub.name != null) ruEntry.name = String(rub.name).trim();
-    if (rub.description != null) ruEntry.description = String(rub.description).trim();
-    if (Array.isArray(rub.ingredients)) ruEntry.ingredients = rub.ingredients.map(function (ing) {
-      return { foodId: ing.foodId, grams: Number(ing.grams) || 100 };
+    const body = await bodyJson(req);
+    const entry = (state.recipes || []).find(function (r) { return r.id === (body && body.id); });
+    if (!entry) return sendJson(res, 404, { error: 'ricetta non trovata' });
+    if (sess.role === 'atleta' && entry.ownerId !== sess.athleteId) {
+      return sendJson(res, 403, { error: 'puoi modificare solo le tue ricette' });
+    }
+    const cleaned = cleanRecipeInput(Object.assign({}, entry, body), state.foods);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    Object.assign(entry, cleaned.recipe, {
+      macros: recipeBook.computeMacros(cleaned.recipe, state.foods),
+      updated: Date.now()
     });
-    if (rub.instructions != null) ruEntry.instructions = String(rub.instructions).trim();
-    if (rub.servings != null) ruEntry.servings = Number(rub.servings) || 1;
-    if (Array.isArray(rub.tags)) ruEntry.tags = rub.tags;
-    // Ricalcola macros
-    var rKcal = 0, rP = 0, rC = 0, rFat = 0;
-    ruEntry.ingredients.forEach(function (ing) {
-      var f = state.foods.find(function (x) { return x.id === ing.foodId; });
-      if (f) {
-        rKcal += (f.kcal || 0) * ing.grams / 100;
-        rP += (f.p || 0) * ing.grams / 100;
-        rC += (f.c || 0) * ing.grams / 100;
-        rFat += (f.fat || 0) * ing.grams / 100;
-      }
-    });
-    ruEntry.macros = { kcal: Math.round(rKcal), p: Math.round(rP * 10) / 10, c: Math.round(rC * 10) / 10, fat: Math.round(rFat * 10) / 10 };
-    ruEntry.updated = Date.now();
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, recipe: ruEntry, recipes: state.recipes });
+    return sendJson(res, 200, { ok: true, recipe: entry, recipes: visibleRecipesFor(sess) });
   }
 
   if (pathname === '/api/recipes' && req.method === 'DELETE') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    var rdb = await bodyJson(req);
-    var rdId = rdb && rdb.id;
-    state.recipes = (state.recipes || []).filter(function (r) { return r.id !== rdId; });
+    const body = await bodyJson(req);
+    const id = body && body.id;
+    const entry = (state.recipes || []).find(function (r) { return r.id === id; });
+    if (!entry) return sendJson(res, 404, { error: 'ricetta non trovata' });
+    if (sess.role === 'atleta' && entry.ownerId !== sess.athleteId) {
+      return sendJson(res, 403, { error: 'puoi eliminare solo le tue ricette' });
+    }
+    /* Le ricette del catalogo vengono nascoste, non ricreate al riavvio. */
+    if (entry.source && entry.source.type === 'catalogo') {
+      if (!Array.isArray(state.removedRecipeSeeds)) state.removedRecipeSeeds = [];
+      state.removedRecipeSeeds.push(entry.id);
+    }
+    state.recipes = (state.recipes || []).filter(function (r) { return r.id !== id; });
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, recipes: state.recipes });
+    return sendJson(res, 200, { ok: true, recipes: visibleRecipesFor(sess) });
   }
+
+  /* Ricette pronte da un catalogo esterno gratuito (TheMealDB). */
+  if (pathname === '/api/recipes/search' && req.method === 'GET') {
+    const query = String(searchParams.get('q') || '').trim().slice(0, 60);
+    try {
+      const meals = await integrations.searchRecipes(query);
+      const recipes = meals.map(function (meal) { return recipeBook.normalizeExternal(meal, state.foods); }).filter(Boolean);
+      return sendJson(res, 200, {
+        recipes: recipes,
+        source: 'TheMealDB',
+        notice: query ? '' : 'Catalogo italiano: nomina un piatto per cercare tra tutte le cucine.'
+      });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'catalogo online non raggiungibile: ' + e.message });
+    }
+  }
+
+  if (pathname === '/api/recipes/import' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach può importare nel catalogo' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const cleaned = cleanRecipeInput(body, state.foods);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    const recipe = Object.assign({
+      id: 'r_' + crypto.randomBytes(4).toString('hex'),
+      created: Date.now(),
+      ownerId: '',
+      visibility: 'shared'
+    }, cleaned.recipe, { macros: recipeBook.computeMacros(cleaned.recipe, state.foods) });
+    state.recipes = state.recipes || [];
+    state.recipes.push(recipe);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, recipe: recipe, recipes: state.recipes });
+  }
+
+  /* Il coach assegna una ricetta a un atleta, adattata ai suoi fabbisogni:
+     una copia con le grammature scalate resta nello storico dell'atleta. */
+  if (pathname === '/api/recipes/assign' && req.method === 'POST') {
+    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'solo il coach assegna le ricette' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const recipe = (state.recipes || []).find(function (r) { return r.id === String(body.recipeId || ''); });
+    if (!recipe) return sendJson(res, 404, { error: 'ricetta non trovata' });
+    const targets = Array.isArray(body.athleteIds) && body.athleteIds.length
+      ? body.athleteIds
+      : (body.athleteId ? [body.athleteId] : (state.groups || []).filter(function (g) { return g.id === body.groupId; }).reduce(function (ids, g) { return ids.concat(g.ids || []); }, []));
+    if (!targets.length) return sendJson(res, 400, { error: 'scegli almeno un atleta' });
+    const factor = Number(body.factor) > 0 ? Math.max(0.2, Math.min(6, Number(body.factor))) : 1;
+    const note = String(body.note || '').slice(0, 300);
+    const created = [];
+    targets.forEach(function (id) {
+      const athlete = state.athletes.find(function (x) { return x.id === id; });
+      if (!athlete) return;
+      athlete.assignedRecipes = Array.isArray(athlete.assignedRecipes) ? athlete.assignedRecipes : [];
+      const entry = {
+        id: 'ar_' + crypto.randomBytes(4).toString('hex'),
+        recipeId: recipe.id,
+        name: recipe.name,
+        meal: recipe.meal || 'Pranzo',
+        ingredients: recipeBook.scaledIngredients(recipe, factor),
+        instructions: recipe.instructions || '',
+        servings: 1,
+        factor: Math.round(factor * 100) / 100,
+        macros: recipeBook.computeMacros(recipeBook.scale(recipe, factor), state.foods),
+        note: note,
+        assignedAt: Date.now(),
+        assignedBy: sess.role
+      };
+      athlete.assignedRecipes.push(entry);
+      if (athlete.assignedRecipes.length > 60) athlete.assignedRecipes = athlete.assignedRecipes.slice(-60);
+      athlete.notes = Array.isArray(athlete.notes) ? athlete.notes : [];
+      athlete.notes.push({
+        id: 'n_' + crypto.randomBytes(4).toString('hex'),
+        date: today(),
+        at: Date.now(),
+        text: 'Ricetta assegnata: ' + recipe.name + ' (' + entry.macros.perServing.kcal + ' kcal)' + (note ? ' — ' + note : ''),
+        author: 'coach',
+        vis: true,
+        kind: 'recipe'
+      });
+      sendNotification('recipe', [athlete.id], 'Nuova ricetta: ' + recipe.name, { recipeId: recipe.id });
+      created.push({ athleteId: athlete.id, assignment: entry });
+    });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, assigned: created.length, created: created });
+  }
+
+  if (pathname === '/api/recipes/assign' && req.method === 'DELETE') {
+    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'solo il coach' });
+    const body = (await bodyJson(req)) || {};
+    let removed = 0;
+    const athletes = body.athleteId
+      ? state.athletes.filter(function (a) { return a.id === body.athleteId; })
+      : state.athletes;
+    athletes.forEach(function (athlete) {
+      const before = (athlete.assignedRecipes || []).length;
+      athlete.assignedRecipes = (athlete.assignedRecipes || []).filter(function (x) { return x.id !== body.id; });
+      removed += before - athlete.assignedRecipes.length;
+    });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, removed: removed });
+  }
+
+  /* ==================== Valutazioni del coach ==================== */
+  /* BIA (bioimpedenziometria) e test di endurance: li inserisce il coach,
+     l'atleta li vede nella propria scheda. */
+  if (pathname === '/api/athlete-tests' && req.method === 'POST') {
+    if (!access.can(sess.role, 'tests:write')) return sendJson(res, 403, { error: 'solo il coach inserisce le valutazioni' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova dopo' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = state.athletes.find(function (x) { return x.id === String(body.athleteId || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const built = buildAssessment(body);
+    if (built.error) return sendJson(res, 400, { error: built.error });
+    athlete.tests = Array.isArray(athlete.tests) ? athlete.tests : [];
+    const entry = Object.assign({ id: 't_' + crypto.randomBytes(4).toString('hex'), createdAt: Date.now(), createdBy: sess.role }, built.test);
+    athlete.tests.push(entry);
+    if (athlete.tests.length > 200) athlete.tests = athlete.tests.slice(-200);
+    /* La BIA più recente aggiorna i dati del profilo usati dai piani. */
+    if (built.test.kind === 'bia' && built.test.weight) athlete.weight = built.test.weight;
+    if (built.test.kind === 'bia' && built.test.fatPct) athlete.bodyFat = built.test.fatPct;
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'athlete-test', athlete.id, { kind: built.test.kind }));
+    return sendJson(res, 200, { ok: true, test: entry, tests: athlete.tests });
+  }
+
+  if (pathname === '/api/athlete-tests' && req.method === 'DELETE') {
+    if (!access.can(sess.role, 'tests:write')) return sendJson(res, 403, { error: 'solo il coach' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = state.athletes.find(function (x) { return x.id === String(body.athleteId || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    athlete.tests = (athlete.tests || []).filter(function (t) { return t.id !== body.id; });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, tests: athlete.tests });
+  }
+
 
   /* ==================== Race fueling calculator (coach/atleta) ==================== */
   if (pathname === '/api/race-fuel' && req.method === 'POST') {
@@ -1978,55 +2982,73 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { logs: hLogs, total: hTotal });
   }
 
-  /* ==================== Weight management (atleta) ==================== */
+  /* ==================== Obiettivo peso (solo coach) ==================== */
+  /* L'obiettivo lo fissa il coach: l'atleta lo vede e lo segue, non lo cambia. */
   if (pathname === '/api/weight-goal' && req.method === 'POST') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!access.can(sess.role, 'plans:write')) return sendJson(res, 403, { error: 'solo il coach può fissare l’obiettivo peso' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    var wa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!wa) return sendJson(res, 404, { error: 'atleta non trovato' });
     var wb = await bodyJson(req);
+    var wa = state.athletes.find(function (x) { return x.id === String((wb && wb.athleteId) || ''); });
+    if (!wa) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (wb && wb.clear) {
+      wa.weightGoal = null;
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      audit(auditFrom(req, sess, 'weight-goal', wa.id, { cleared: true }));
+      return sendJson(res, 200, { ok: true, weightGoal: null });
+    }
     var target = Number(wb && wb.target);
     var deadline = String((wb && wb.deadline) || '').trim();
     if (!Number.isFinite(target) || target < 30 || target > 150) return sendJson(res, 400, { error: 'peso target non valido (30-150 kg)' });
-    wa.weightGoal = { target: target, deadline: deadline, setAt: Date.now() };
-    // Calcola deficit calorico giornaliero per raggiungere il target
+    if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return sendJson(res, 400, { error: 'scadenza non valida (AAAA-MM-GG)' });
+    wa.weightGoal = {
+      target: target,
+      deadline: deadline,
+      note: String((wb && wb.note) || '').slice(0, 300),
+      setAt: Date.now(),
+      setBy: sess.role
+    };
+    /* Il deficit giornaliero è una stima: 7700 kcal per kg di massa grassa. */
     var currentWeight = wa.weight || target;
     var diff = currentWeight - target;
     var weeks = deadline ? Math.max(1, Math.ceil((new Date(deadline) - Date.now()) / (7 * 24 * 3600 * 1000))) : 8;
     var weeklyRate = diff / weeks;
-    var dailyDeficit = Math.round(weeklyRate * 7700 / 7); // 7700 kcal per kg
-    wa.weightGoal.dailyDeficit = dailyDeficit;
+    wa.weightGoal.dailyDeficit = Math.round(weeklyRate * 7700 / 7);
     wa.weightGoal.weeklyRate = Math.round(weeklyRate * 100) / 100;
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'weight-goal', wa.id, { target: target }));
     return sendJson(res, 200, { ok: true, weightGoal: wa.weightGoal });
   }
 
   if (pathname === '/api/weight-goal' && req.method === 'GET') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    var wg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    var wgId = access.isStaff(sess.role) ? String(searchParams.get('athleteId') || '') : sess.athleteId;
+    var wg = state.athletes.find(function (x) { return x.id === wgId; });
     if (!wg) return sendJson(res, 404, { error: 'atleta non trovato' });
     return sendJson(res, 200, { weightGoal: wg.weightGoal || null, currentWeight: wg.weight || null });
   }
 
-  /* ==================== Carb periodization (atleta) ==================== */
+  /* ==================== Periodizzazione carboidrati (solo coach) ==================== */
   if (pathname === '/api/carb-periodization' && req.method === 'POST') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!access.can(sess.role, 'plans:write')) return sendJson(res, 403, { error: 'solo il coach imposta la periodizzazione' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    var cpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
-    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
     var cpb = await bodyJson(req);
+    var cpa = state.athletes.find(function (x) { return x.id === String((cpb && cpb.athleteId) || ''); });
+    if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
     var enabled = !!(cpb && cpb.enabled);
-    var method = String((cpb && cpb.method) || 'moderate');
-    cpa.carbPeriodization = { enabled: enabled, method: method, updatedAt: Date.now() };
+    var method = ['conservative', 'moderate', 'aggressive'].indexOf(String((cpb && cpb.method) || '')) >= 0
+      ? String(cpb.method)
+      : 'moderate';
+    cpa.carbPeriodization = { enabled: enabled, method: method, updatedAt: Date.now(), setBy: sess.role };
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'carb-periodization', cpa.id, { enabled: enabled, method: method }));
     return sendJson(res, 200, { ok: true, carbPeriodization: cpa.carbPeriodization });
   }
 
   if (pathname === '/api/carb-periodization' && req.method === 'GET') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    var cpg = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    var cpId = access.isStaff(sess.role) ? String(searchParams.get('athleteId') || '') : sess.athleteId;
+    var cpg = state.athletes.find(function (x) { return x.id === cpId; });
     if (!cpg) return sendJson(res, 404, { error: 'atleta non trovato' });
     return sendJson(res, 200, { carbPeriodization: cpg.carbPeriodization || { enabled: false, method: 'moderate' } });
   }
@@ -2160,6 +3182,15 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 403, { error: 'riservato all\'amministratore del sito' });
   }
 
+  if (pathname === '/api/admin/channels' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      status: channels.status(),
+      telegramWebhookSecret: TELEGRAM_WEBHOOK_SECRET.slice(0, 6) + '…',
+      webhookPath: '/api/channels/telegram/webhook',
+      whatsappWebhookPath: '/api/channels/whatsapp/webhook'
+    });
+  }
+
   if (pathname === '/api/admin/overview' && req.method === 'GET') {
     const list = [];
     sessions.forEach(function (s, sid) { list.push(sessionPublic(sid, s)); });
@@ -2241,6 +3272,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, {
       settings: settings(),
       defaults: access.DEFAULT_SETTINGS,
+      themeDefaults: access.DEFAULT_THEME,
       bounds: access.SETTINGS_BOUNDS
     });
   }
@@ -2534,6 +3566,13 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
+  '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],
+  '/physio.js': ['physio.js', 'application/javascript; charset=utf-8'],
+  '/recipes.js': ['recipes.js', 'application/javascript; charset=utf-8'],
+  '/extras.js': ['extras.js', 'application/javascript; charset=utf-8'],
+  '/extras-health.js': ['extras-health.js', 'application/javascript; charset=utf-8'],
+  '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
+  '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
@@ -2630,15 +3669,11 @@ async function initStorage() {
     const loaded = loadState();
     if (loaded) {
       state = loaded.state;
-      const reset = resetAllPasswordsOnce();
-      const seeded = ensureCoachPass();
-      const adminSeeded = ensureAdminPass();
-      if ((loaded.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
+      const changed = ensureDefaults();
+      if ((loaded.migrated || changed) && !(await persist())) throw new Error('migrazione archivio locale non salvata');
     } else {
       state = seedState({});
-      resetAllPasswordsOnce();
-      ensureCoachPass();
-      ensureAdminPass();
+      ensureDefaults();
       if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
     }
     console.log('Archivio: file locale ' + STATE_FILE);
@@ -2650,16 +3685,12 @@ async function initStorage() {
       const remote = await loadRemote();
       if (remote) {
         state = remote.state;
-        const reset = resetAllPasswordsOnce();
-        const seeded = ensureCoachPass();
-        const adminSeeded = ensureAdminPass();
-        if ((remote.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+        const changed = ensureDefaults();
+        if ((remote.migrated || changed) && !(await persist())) throw new Error('migrazione archivio non salvata');
         console.log('Archivio: Supabase, ' + remote.state.athletes.length + ' atleti caricati.');
       } else {
         state = seedState({});
-        resetAllPasswordsOnce();
-        ensureCoachPass();
-        ensureAdminPass();
+        ensureDefaults();
         const ok = await persist();
         if (!ok) throw new Error('primo salvataggio Supabase non riuscito');
         console.log('Archivio: Supabase, primi dati di esempio creati.');
@@ -2700,16 +3731,12 @@ async function remoteRecovery() {
     if (remote) {
       state = remote.state;
       remoteOffline = false;
-      const reset = resetAllPasswordsOnce();
-      const seeded = ensureCoachPass();
-      const adminSeeded = ensureAdminPass();
-      if ((remote.migrated || reset || seeded || adminSeeded) && !(await persist())) throw new Error('migrazione archivio non salvata');
+      const changed = ensureDefaults();
+      if ((remote.migrated || changed) && !(await persist())) throw new Error('migrazione archivio non salvata');
     } else {
       state = seedState({});
       remoteOffline = false;
-      resetAllPasswordsOnce();
-      ensureCoachPass();
-      ensureAdminPass();
+      ensureDefaults();
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
     }
     storageReady = true;
@@ -2730,6 +3757,34 @@ async function checkRemoteNow() {
   if (!USE_SUPABASE || !remoteOffline || remoteCheckRunning) return;
   if (Date.now() - remoteLastCheck < 4000) return;
   await remoteRecovery();
+}
+
+/* ---------------- ricette del catalogo ---------------- */
+/* Al primo avvio, e dopo ogni aggiornamento che ne aggiunge di nuove, il
+   catalogo viene completato senza toccare le ricette già modificate. */
+function ensureRecipeCatalog() {
+  if (!state) return false;
+  if (recipeBook.ensureSeed(state, state.foods)) return true;
+  /* I macro del catalogo seguono la libreria alimentare: si ricalcolano solo
+     per le ricette non modificate dall'utente. */
+  let changed = false;
+  (state.recipes || []).forEach(function (recipe) {
+    if (!recipe || !recipe.source || recipe.source.type !== 'catalogo' || recipe.updated) return;
+    const macros = recipeBook.computeMacros(recipe, state.foods);
+    if (!recipe.macros || recipe.macros.kcal !== macros.kcal) {
+      recipe.macros = macros;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function ensureDefaults() {
+  const reset = resetAllPasswordsOnce();
+  const seeded = ensureCoachPass();
+  const adminSeeded = ensureAdminPass();
+  const recipes = ensureRecipeCatalog();
+  return reset || seeded || adminSeeded || recipes;
 }
 
 function scheduleRemoteRecovery() {

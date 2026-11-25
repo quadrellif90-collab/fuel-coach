@@ -1,9 +1,9 @@
 'use strict';
 
-/* State migrations are additive and preserve unknown fields so older clients
-   and newer server versions can coexist without dropping user data. */
+/* Le migrazioni sono additive e conservano i campi che non conoscono: client
+   vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 7;
+const CURRENT_SCHEMA_VERSION = 8;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -88,6 +88,21 @@ function migrateState(input) {
     state.schemaVersion = 7;
   }
 
+  if (version < 8) {
+    /* Schema v8: valutazioni (bioimpedenziometria e test di endurance), dati di
+       benessere dalle integrazioni, ricette assegnate e personali, canali di
+       contatto per i messaggi. */
+    state.athletes.forEach(function (a) {
+      if (!Array.isArray(a.tests)) a.tests = [];
+      if (!Array.isArray(a.wellness)) a.wellness = [];
+      if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
+      if (!Array.isArray(a.recipes)) a.recipes = [];
+      if (!a.contact || typeof a.contact !== 'object') a.contact = {};
+    });
+    if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
+    state.schemaVersion = 8;
+  }
+
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];
   if (!Array.isArray(state.groups)) state.groups = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
@@ -99,6 +114,10 @@ function migrateState(input) {
     if (!Array.isArray(a.hydration)) a.hydration = [];
     if (!Array.isArray(a.achievements)) a.achievements = [];
     if (!Array.isArray(a.activities)) a.activities = [];
+    if (!Array.isArray(a.tests)) a.tests = [];
+    if (!Array.isArray(a.wellness)) a.wellness = [];
+    if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
+    if (!a.contact || typeof a.contact !== 'object') a.contact = {};
     if (!['ciclismo', 'corsa', 'entrambi'].includes(a.primarySport)) a.primarySport = 'entrambi';
     if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
     if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
@@ -107,6 +126,7 @@ function migrateState(input) {
   state.settings = access.normalizeSettings(state.settings);
   if (!Array.isArray(state.audit)) state.audit = [];
   if (state.adminPass === undefined) state.adminPass = null;
+  if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
   return state;
 }
 

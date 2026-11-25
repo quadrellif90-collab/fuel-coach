@@ -20,12 +20,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Syntax check
         run: |
-          node --check server.js
-          node --check app.js
-          node --check data.js
-          node --check migrations.js
-          node --check integrations.js
-          node --check access.js
+          for file in server.js app.js data.js migrations.js integrations.js access.js \
+                      channels.js recipes.js physio.js theme.js \
+                      extras.js extras-health.js extras-channels.js extras-recipes.js; do
+            node --check "$file"
+          done
       - name: Run tests
         run: node --test test/*.test.js
   secrets:
@@ -45,7 +44,7 @@ jobs:
           # Assegnazione di un valore letterale a una variabile sensibile:
           # una costante che LEGGE una variabile d'ambiente non è un segreto.
           if grep -rInE --exclude-dir=.git --exclude=ci.yml --exclude='.env.example' \
-              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=-]{12,}['\"]" . ; then
+              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD|TELEGRAM_BOT_TOKEN|WHATSAPP_TOKEN)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=:-]{12,}['\"]" . ; then
             fail=1
           fi
           if [ "$fail" = "1" ]; then

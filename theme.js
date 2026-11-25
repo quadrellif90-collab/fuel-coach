@@ -1,0 +1,249 @@
+/* Fuel Coach — tavolozza del sito.
+   Tre colori di base (panna, rosso, grigio scuro) configurabili dall'amministratore:
+   da questi si ricavano tutte le variabili CSS del tema chiaro e di quello scuro,
+   garantendo un contrasto leggibile tra testo e sfondo. Lo stesso file serve al
+   browser (window.FCTheme) e ai test (require). */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.FCTheme = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var DEFAULT_PALETTE = { cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' };
+  var HEX = /^#[0-9a-f]{6}$/i;
+  var WHITE = '#FFFFFF';
+  var BLACK = '#000000';
+  var STORAGE_KEY = 'fc_palette';
+
+  function isHex(value) { return typeof value === 'string' && HEX.test(value.trim()); }
+
+  function normalizePalette(input) {
+    var out = {};
+    ['cream', 'red', 'charcoal'].forEach(function (key) {
+      var value = input && typeof input[key] === 'string' ? input[key].trim() : '';
+      out[key] = HEX.test(value) ? value.toUpperCase() : DEFAULT_PALETTE[key];
+    });
+    return out;
+  }
+
+  function rgb(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function toHex(channels) {
+    return '#' + channels.map(function (v) {
+      var c = Math.max(0, Math.min(255, Math.round(v)));
+      return (c < 16 ? '0' : '') + c.toString(16);
+    }).join('').toUpperCase();
+  }
+
+  /* mix(a, b, t): t = 0 restituisce a, t = 1 restituisce b */
+  function mix(a, b, t) {
+    var x = rgb(a);
+    var y = rgb(b);
+    return toHex([0, 1, 2].map(function (i) { return x[i] * (1 - t) + y[i] * t; }));
+  }
+
+  function luminance(hex) {
+    var c = rgb(hex).map(function (v) {
+      var s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  function contrast(a, b) {
+    var l1 = luminance(a);
+    var l2 = luminance(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  /* Sposta fg verso `target` finché il contrasto con bg raggiunge il minimo. */
+  function ensureContrast(fg, bg, min, target) {
+    var out = fg;
+    var t = 0;
+    while (contrast(out, bg) < min && t < 1) {
+      t += 0.05;
+      out = mix(fg, target, t);
+    }
+    return out;
+  }
+
+  function readableOn(bg) {
+    return contrast(bg, WHITE) >= contrast(bg, '#1B1C1D') ? WHITE : '#1B1C1D';
+  }
+
+  /* Variabili CSS (senza il prefisso --) per il tema richiesto. */
+  function tokens(base, mode) {
+    var p = normalizePalette(base);
+    var cream = p.cream;
+    var red = p.red;
+    var ch = p.charcoal;
+    var gold = '#9A6200';
+    var ok = '#2F6F4A';
+    var danger = '#9B1C1C';
+    var t = {};
+
+    if (mode === 'dark') {
+      var bg = mix(ch, BLACK, 0.5);
+      var card = mix(ch, BLACK, 0.2);
+      var ink = mix(cream, WHITE, 0.25);
+      var accent = ensureContrast(mix(red, WHITE, 0.3), bg, 4.5, WHITE);
+      t['bg'] = bg;
+      t['bg-deep'] = mix(ch, BLACK, 0.66);
+      t['card'] = card;
+      t['ink'] = ink;
+      t['muted'] = ensureContrast(mix(ink, bg, 0.42), bg, 4.5, WHITE);
+      t['line'] = mix(card, cream, 0.12);
+      t['line-strong'] = mix(card, cream, 0.22);
+      t['accent'] = accent;
+      t['accent-dark'] = mix(accent, WHITE, 0.22);
+      t['accent-lift'] = mix(accent, WHITE, 0.1);
+      t['accent-soft'] = mix(card, red, 0.34);
+      t['accent-ink'] = readableOn(accent);
+      t['hi'] = mix(red, WHITE, 0.38);
+      t['hover'] = mix(card, cream, 0.07);
+      t['strong'] = mix(card, cream, 0.22);
+      t['tag-bg'] = mix(card, cream, 0.1);
+      t['seg'] = mix(bg, cream, 0.07);
+      t['field'] = mix(card, cream, 0.06);
+      t['alt-bg'] = mix(card, red, 0.12);
+      t['alt-line'] = mix(card, red, 0.38);
+      t['notice-bg'] = mix(card, red, 0.14);
+      t['notice-line'] = mix(card, red, 0.34);
+      t['notice-ink'] = mix(cream, WHITE, 0.1);
+      t['notice-strong'] = mix(red, WHITE, 0.55);
+      t['panel'] = mix(ch, BLACK, 0.34);
+      t['panel-2'] = mix(ch, BLACK, 0.1);
+      t['panel-line'] = mix(ch, cream, 0.1);
+      t['panel-ink'] = mix(cream, WHITE, 0.35);
+      t['panel-muted'] = ensureContrast(mix(cream, ch, 0.45), mix(ch, BLACK, 0.34), 4.5, WHITE);
+      t['glass'] = 'rgba(' + rgb(card).join(',') + ',.92)';
+      t['avatar-bg'] = mix(card, red, 0.3);
+      t['glow'] = 'rgba(' + rgb(red).join(',') + ',.07)';
+      t['glow-2'] = 'rgba(' + rgb(red).join(',') + ',.1)';
+      t['gold'] = '#E0A75C';
+      t['gold-soft'] = mix(card, '#E0A75C', 0.16);
+      t['ok'] = '#6FCB97';
+      t['ok-soft'] = mix(card, '#6FCB97', 0.16);
+      t['danger'] = '#FF8E86';
+      t['danger-soft'] = mix(card, '#FF8E86', 0.16);
+    } else {
+      var card2 = mix(cream, WHITE, 0.6);
+      var inkColor = ensureContrast(ch, cream, 7, BLACK);
+      var accent2 = ensureContrast(red, cream, 4.5, BLACK);
+      t['bg'] = cream;
+      t['bg-deep'] = mix(cream, ch, 0.04);
+      t['card'] = card2;
+      t['ink'] = inkColor;
+      t['muted'] = ensureContrast(mix(inkColor, cream, 0.32), cream, 4.5, inkColor);
+      t['line'] = mix(cream, ch, 0.12);
+      t['line-strong'] = mix(cream, ch, 0.22);
+      t['accent'] = accent2;
+      t['accent-dark'] = mix(accent2, BLACK, 0.22);
+      t['accent-lift'] = mix(accent2, WHITE, 0.12);
+      t['accent-soft'] = mix(cream, red, 0.14);
+      t['accent-ink'] = readableOn(accent2);
+      t['hi'] = mix(red, WHITE, 0.4);
+      t['hover'] = mix(cream, ch, 0.05);
+      t['strong'] = mix(cream, ch, 0.22);
+      t['tag-bg'] = mix(cream, ch, 0.08);
+      t['seg'] = mix(cream, ch, 0.07);
+      t['field'] = mix(cream, WHITE, 0.5);
+      t['alt-bg'] = mix(cream, red, 0.06);
+      t['alt-line'] = mix(cream, red, 0.28);
+      t['notice-bg'] = mix(cream, red, 0.07);
+      t['notice-line'] = mix(cream, red, 0.22);
+      t['notice-ink'] = mix(inkColor, cream, 0.18);
+      t['notice-strong'] = mix(accent2, BLACK, 0.22);
+      t['panel'] = ch;
+      t['panel-2'] = mix(ch, WHITE, 0.09);
+      t['panel-line'] = mix(ch, WHITE, 0.14);
+      t['panel-ink'] = mix(cream, WHITE, 0.5);
+      t['panel-muted'] = ensureContrast(mix(ch, cream, 0.6), ch, 4.5, WHITE);
+      t['glass'] = 'rgba(' + rgb(card2).join(',') + ',.9)';
+      t['avatar-bg'] = mix(cream, red, 0.2);
+      t['glow'] = mix(cream, red, 0.1);
+      t['glow-2'] = mix(cream, red, 0.08);
+      t['gold'] = gold;
+      t['gold-soft'] = mix(cream, gold, 0.16);
+      t['ok'] = ok;
+      t['ok-soft'] = mix(cream, ok, 0.14);
+      t['danger'] = danger;
+      t['danger-soft'] = mix(cream, danger, 0.12);
+    }
+    /* alias usati dal foglio di stile storico */
+    t['lime'] = t['hi'];
+    t['lime-soft'] = t['accent-soft'];
+    return t;
+  }
+
+  /* Avvisi di leggibilità per chi sceglie i colori (non bloccanti). */
+  function warnings(base) {
+    var p = normalizePalette(base);
+    var out = [];
+    if (contrast(p.charcoal, p.cream) < 4.5) out.push('Il grigio scuro è poco leggibile sulla panna: il testo verrà scurito automaticamente.');
+    if (contrast(p.red, p.cream) < 3) out.push('Il rosso ha poco contrasto con la panna: i pulsanti verranno scuriti automaticamente.');
+    if (luminance(p.cream) < 0.5) out.push('La panna è molto scura: scegli una tinta più chiara per lo sfondo.');
+    if (luminance(p.charcoal) > 0.25) out.push('Il grigio scuro è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
+    return out;
+  }
+
+  function apply(base, mode, doc) {
+    var d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d) return null;
+    var el = d.documentElement;
+    var current = tokens(base, mode === 'dark' ? 'dark' : 'light');
+    Object.keys(current).forEach(function (key) { el.style.setProperty('--' + key, current[key]); });
+    var light = tokens(base, 'light');
+    var dark = tokens(base, 'dark');
+    var metas = d.querySelectorAll('meta[name="theme-color"]');
+    Array.prototype.forEach.call(metas, function (meta) {
+      var media = meta.getAttribute('media') || '';
+      meta.setAttribute('content', /dark/.test(media) ? dark['bg'] : light['bg']);
+    });
+    return current;
+  }
+
+  function stored() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? normalizePalette(JSON.parse(raw)) : normalizePalette(null);
+    } catch (e) { return normalizePalette(null); }
+  }
+
+  function currentMode() {
+    return (document.documentElement.getAttribute('data-theme') === 'dark') ? 'dark' : 'light';
+  }
+
+  function boot() {
+    try { apply(stored(), currentMode()); } catch (e) { /* si resta sui valori del foglio di stile */ }
+  }
+
+  /* Imposta e ricorda la tavolozza (salvata nell'archivio dall'amministratore). */
+  function setPalette(base) {
+    var p = normalizePalette(base);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e) { /* navigazione privata */ }
+    apply(p, currentMode());
+    return p;
+  }
+
+  function refreshMode() { apply(stored(), currentMode()); }
+
+  return {
+    DEFAULT_PALETTE: DEFAULT_PALETTE,
+    isHex: isHex,
+    normalizePalette: normalizePalette,
+    mix: mix,
+    contrast: contrast,
+    luminance: luminance,
+    tokens: tokens,
+    warnings: warnings,
+    apply: apply,
+    boot: boot,
+    setPalette: setPalette,
+    refreshMode: refreshMode,
+    stored: stored
+  };
+});

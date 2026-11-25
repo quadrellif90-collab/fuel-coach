@@ -1,12 +1,12 @@
 {
   "name": "fuel-coach",
-  "version": "3.4.2",
-  "description": "Piattaforma nutrizione per ciclismo e corsa — multi-coach, gruppi atleti, attività sincronizzate, integrazioni salute",
+  "version": "3.5.0",
+  "description": "Piattaforma nutrizione per ciclismo e corsa — multi-coach, gruppi atleti, attività sincronizzate, valutazioni fisiologiche, ricette, messaggistica",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check app.js && node --check data.js && node --check migrations.js && node --check integrations.js && node --check access.js"
+    "check": "node --check server.js && node --check app.js && node --check data.js && node --check migrations.js && node --check integrations.js && node --check access.js && node --check channels.js && node --check recipes.js && node --check physio.js && node --check theme.js && node --check extras.js && node --check extras-health.js && node --check extras-channels.js && node --check extras-recipes.js"
   },
   "engines": {
     "node": ">=20"

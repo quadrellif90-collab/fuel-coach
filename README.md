@@ -2,16 +2,24 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.4.2** (vedi `CHANGELOG.md`).
+Versione corrente: **3.5.0** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
-- `index.html` — struttura e stile dell'interfaccia
-- `app.js` — viste coach/atleta, diario alimentare, idratazione, ricette, analytics, pannello di amministrazione
+- `index.html` — struttura e stile dell'interfaccia (variabili CSS del tema)
+- `app.js` — nucleo dell'interfaccia: piani, schemi, alimenti, analytics, amministrazione
+- `extras.js` — dashboard atleta, diario, generatore di ricette, profilo, suoni
+- `extras-health.js` — bioimpedenziometria, test di endurance, grafici e temi
+- `extras-channels.js` — messaggeria, canali esterni, token per automazioni
+- `extras-recipes.js` — catalogo ricette, assegnazione e generazione
+- `theme.js` — i tre colori di base e tutte le varianti del tema
+- `physio.js` — fisiologia (lattato, tendenze, carichi) e grafici SVG
+- `recipes.js` — catalogo ricette, macro, scalatura e generatore
+- `channels.js` — invio su email, Telegram e WhatsApp, contatti e preferenze
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
-- `integrations.js` — connettori per Open Food Facts (anche barcode), PubMed/NCBI, Strava e Intervals.icu, più i parser FIT/TCX/CSV
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v7)
+- `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v8)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -25,32 +33,33 @@ Versione corrente: **3.4.2** (vedi `CHANGELOG.md`).
 
 ### Viste coach
 - **Archivio e versione**: stato archivio, versione in esecuzione, migrazioni
-- **Atleti**: gestione anagrafica, peso, composizione corporea, schede, modifica password
+- **Atleti**: anagrafica, peso, composizione corporea, accessi
+- **Check-in e test**: bioimpedenziometria, test del lattato con LT1/LT2/Dmax, VO2max, soglie, grafici con interpolazione, lettura automatica, obiettivo peso e periodizzazione dei carboidrati (solo coach)
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
-- **Ricette**: creazione ricette con ingredienti e calcolo macros automatico
+- **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
-- **Analytics**: dashboard aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: attività condivise Strava/Intervals.icu con sincronizzazione idempotente, decisione mantieni/adatta il piano, upload FIT/TCX/CSV (Garmin Connect, Wahoo e TrainingPeaks restano importabili solo via file)
-- **Messaggi**: comunicazione coach-atleta
+- **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
+- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV
+- **Messaggi e gruppi**: thread per atleta, invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
 ### Viste atleta
-- **Il mio piano**: schema giornaliero, macros, pasti
-- **Diario alimentare**: registrazione pasti, ricerca alimenti, codice a barre Open Food Facts, confronto piano vs consumato
-- **Idratazione**: tracking ml/giorno con barra progresso
-- **Obiettivo peso**: target, deficit calorico, ritmo settimanale, progress bar
-- **Periodizzazione carboidrati**: toggle attiva/disattiva, 3 metodi (conservativo/moderato/aggressivo), macros dinamici per carico
-- **Traguardi**: 10 achievement con badge e progress bar
-- **Streak**: tracciamento check-in consecutivi (current/best)
-- **Piano dinamico**: macros giornalieri basati su carico di allenamento
-- **Cambio password personale**
+- **Oggi**: box per calorie, idratazione, peso, recupero, allenamenti, messaggi e ricette
+- **Piano**: settimana e giornata con grammature calcolate
+- **Diario**: ricerca in tre fonti, registrazione pasti, idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
+- **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
+- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi
+- **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
+- **Messaggi**: thread con il coach, notifiche, canali e suoni
+- **Profilo**: dati, canali, password, uscita
 
 ### Sicurezza
 - XSS: sanitizzazione input, escaping output
 - CSRF: richieste riconosciute da `Origin`/`X-Forwarded-Host`, dall'header del client o da `Sec-Fetch-Site: same-origin`
 - Rate limiting: login (max 8 tentativi per 10 minuti per IP)
 - Password: timing-safe comparison, password atleta modificabile dall'atleta e dal coach
-- Token: filtraggio da risposte client, cookie Secure
+- Token: filtraggio da risposte client, cookie Secure; il token delle automazioni è salvato solo come impronta SHA-256
+- Webhook Telegram verificato con `X-Telegram-Bot-Api-Secret-Token`; WhatsApp con il token di verifica
 - Header di sicurezza: CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
 
 ### PWA
@@ -64,7 +73,7 @@ Versione corrente: **3.4.2** (vedi `CHANGELOG.md`).
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
-- Migrazioni schema v1→v7 automatiche
+- Migrazioni schema v1→v8 automatiche
 
 ## Avvio e configurazione
 
@@ -82,13 +91,56 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
+| `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API facoltativa | vuoto |
+| `USDA_API_KEY` | chiave gratuita FoodData Central; senza si usa `DEMO_KEY` | `DEMO_KEY` |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava facoltativo | vuoto |
 
-Le chiavi vanno registrate nelle impostazioni del servizio (Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca PubMed e Open Food Facts non richiedono chiavi.
+Le chiavi vanno registrate nelle impostazioni del servizio (Render), **mai** nel repository: `.env` è escluso da `.gitignore` e `.env.example` elenca solo i nomi delle variabili. La ricerca di PubMed, Open Food Facts, TheMealDB e Intervals.icu non richiede chiavi.
+
+### Ricerca degli alimenti
+
+La ricerca procede a cascata e dice sempre all'utente quale fonte sta vedendo:
+
+1. **Open Food Facts** — servizio `search.openfoodfacts.org`, solo i campi necessari (nome, marca, categoria, macro, allergeni), con User-Agent dedicato;
+2. **USDA FoodData Central** — usata quando Open Food Facts non risponde o non trova nulla;
+3. **libreria locale** — il dataset incluso nell'app, sempre disponibile anche offline.
+
+Un alimento trovato online può essere registrato nel diario senza importarlo nella libreria: i dati viaggiano con la voce del diario e restano tracciabili con la loro fonte.
+
+### Ricette
+
+Il catalogo contiene 26 ricette pronte con porzioni, grammature e procedimento. Le grammature si scalano per numero di porzioni o per calorie-obiettivo; il coach le assegna a un atleta o a un gruppo e l'app ne salva una copia adattata nello storico. L'atleta può creare una ricetta partendo dagli alimenti di un pasto del diario: il generatore compone nome, ingredienti e procedimento con le grammature reali. Le ricette del catalogo vengono completate all'avvio senza toccare quelle modificate o eliminate dal coach.
+
+### Messaggi e canali
+
+Il thread fra coach e atleta è unico e sempre presente nell'app. I canali esterni sono facoltativi e si configurano **da entrambi i lati**:
+
+- **Email** con Resend (piano gratuito: consegna solo all'indirizzo del titolare finché il dominio non è verificato);
+- **Telegram** con un bot creato su BotFather: l'app genera un codice monouso, l'utente apre il bot e preme Start. Funziona sia con webhook sia con verifica manuale;
+- **WhatsApp**: Cloud API con template approvato per i messaggi oltre le 24 ore; senza Cloud API resta il collegamento diretto `wa.me`.
+
+Suono e avvisi di sistema si scelgono per utente. Il suono è sintetizzato nel browser, quindi funziona anche offline e non richiede file da scaricare; su iOS parte solo dopo un gesto dell'utente, come imposto dal browser.
+
+### Diario da altre app
+
+MyFitnessPal, Cronometer e Yazio non hanno un'API pubblica per i dati personali: l'atleta importa l'export CSV (MyFitnessPal → Impostazioni → Esporta dati) e il server riconosce le colonne in italiano e in inglese. Per le automazioni c'è un **token personale** (salvato solo come impronta SHA-256) con l'endpoint `POST /api/ingest`, adatto a Health Auto Export, script o IFTTT:
+
+```bash
+curl -X POST https://tuo-sito/api/ingest \
+  -H "Authorization: Bearer fc_…" \
+  -H "Content-Type: application/json" \
+  -d '{"entries":[{"date":"2026-03-05","meal":"Pranzo","foodName":"Pasta al pomodoro","kcal":620,"p":20,"c":100,"fat":12}],"water":[{"amount":500}]}'
+```
+
+### Valutazioni fisiologiche
+
+Il coach inserisce bioimpedenziometrie (peso, massa grassa e magra, acqua totale, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance (passi del lattato con FC, VO2max, FTP, MAP, potenza critica, VAM, passo di soglia). L'app calcola LT1 (baseline + 0,5 mmol/L), LT2 (4,0 mmol/L) e Dmax, disegna la curva con le soglie, costruisce le zone, misura tendenze con proiezione e stima fitness e fatica dai carichi. La lettura automatica segnala variazioni di peso, massa magra, sonno, FC a riposo e volume di allenamento. L'atleta li consulta dalla scheda **Salute**; le valutazioni restano di sola competenza del coach.
 
 La password iniziale del coach è **`coach2026`** (utente `coach`). Compare nella pagina di accesso finché non la cambi dal pulsante **Password**: da quel momento vale solo quella scelta da te. Se `COACH_PASSWORD` è impostata, invece, quella vince a ogni avvio e riallinea la credenziale dell'archivio: è la via per recuperare un accesso perso.
 
-La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo.
+La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo. La 3.5.0 non ripete quel ripristino: la migrazione allo schema v8 è additiva e conserva credenziali e tema.
 
 Gli atleti possono cambiare la propria password dal profilo; il coach può reimpostare la password di un atleta dalla scheda atleta.
 
@@ -102,18 +154,26 @@ Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra
 - Se `ADMIN_PASSWORD` viene impostata in un secondo momento, vince lei: si riavvia il servizio e si entra con quella.
 - La password non viene mai restituita da nessuna API e non compare in nessuna pagina.
 
-Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, registro delle operazioni e controllo di integrità dei dati.
+Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, **colori del sito**, registro delle operazioni e controllo di integrità dei dati.
+
+I colori del sito sono tre (panna, rosso, grigio scuro) e si cambiano in **Impostazioni**: da quei tre si ricavano sfondi, bordi, testi secondari e tema scuro, con i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso.
 
 #### Chi può fare cosa
 
 | Azione | Amministratore | Coach | Atleta |
 |---|---|---|---|
 | Piani, atleti, gruppi, messaggi | sì | sì | no |
-| Ricerca alimenti e letteratura | sì | sì | no |
+| Ricerca alimenti e letteratura | sì | sì | sola ricerca alimenti |
 | Propria settimana, check-in, diario, idratazione | — | — | sì |
+| Valutazioni (BIA, test di endurance) | sì | sì | sola lettura |
+| Ricette del catalogo | sì | crea e assegna | crea le proprie e genera |
+| Obiettivo peso e periodizzazione carboidrati | sì | sì | no, solo lettura |
+| Canali di notifica personali | sì | sì | sì |
+| Token per automazioni (diario) | — | — | sì |
 | Password degli atleti | sì | sì | solo la propria |
 | Password del coach | sì | solo la propria | no |
 | Password dell'amministratore | sì (se non da ambiente) | no | no |
+| Colori del sito | sì | no | no |
 | Sessioni, revoca accessi | sì | no | no |
 | Backup e ripristino da storico | sì | esportazione manuale | no |
 | Impostazioni, manutenzione | sì | no | no |

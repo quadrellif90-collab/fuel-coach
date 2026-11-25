@@ -1,0 +1,298 @@
+/* Fuel Coach — canali esterni di messaggistica (email, Telegram, WhatsApp).
+   Le chiavi vivono solo nelle variabili d'ambiente del server: il browser vede
+   soltanto quali canali sono attivi. Nessuna funzione lancia eccezioni verso
+   l'API: ogni invio riporta esito e motivo. */
+'use strict';
+
+const TIMEOUT_MS = 12000;
+const WHATSAPP_GRAPH = 'https://graph.facebook.com/v21.0';
+const TELEGRAM_API = 'https://api.telegram.org';
+
+function env(name) { return String(process.env[name] || '').trim(); }
+
+/* ---------------- contatti ---------------- */
+
+const DEFAULT_CONTACT = Object.freeze({
+  email: '',
+  whatsapp: '',
+  telegramChatId: '',
+  pref: { email: false, telegram: false, whatsapp: false, app: true },
+  linkCode: '',
+  linkCodeExpiresAt: 0
+});
+
+function isEmail(value) {
+  const text = String(value || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(text) ? text.slice(0, 120) : '';
+}
+
+/* Numero in formato internazionale senza "+": 39 + 10 cifre per l'Italia,
+   8-15 cifre negli altri casi. Restituisce '' se non è utilizzabile. */
+function normalizePhone(value) {
+  let text = String(value || '').replace(/[\s().-]/g, '');
+  if (!text) return '';
+  if (text.indexOf('00') === 0) text = text.slice(2);
+  if (text.charAt(0) === '+') text = text.slice(1);
+  if (/^0\d{6,11}$/.test(text)) text = '39' + text.slice(1);
+  if (!/^[1-9]\d{7,14}$/.test(text)) return '';
+  return text;
+}
+
+function normalizePref(raw, fallback) {
+  const base = fallback || DEFAULT_CONTACT.pref;
+  const out = {};
+  ['email', 'telegram', 'whatsapp', 'app'].forEach(function (key) {
+    out[key] = raw && typeof raw[key] === 'boolean' ? raw[key] : !!base[key];
+  });
+  return out;
+}
+
+/* Copia valida di un contatto: conserva codice di collegamento e preferenze
+   già presenti, ignora qualsiasi campo sconosciuto. */
+function normalizeContact(raw, prev) {
+  const incoming = raw && typeof raw === 'object' ? raw : {};
+  const previous = prev && typeof prev === 'object' ? prev : {};
+  const email = incoming.email !== undefined ? isEmail(incoming.email) : String(previous.email || '');
+  const whatsapp = incoming.whatsapp !== undefined ? normalizePhone(incoming.whatsapp) : String(previous.whatsapp || '');
+  const telegramChatId = incoming.telegramChatId !== undefined
+    ? String(incoming.telegramChatId || '').replace(/[^0-9-]/g, '').slice(0, 24)
+    : String(previous.telegramChatId || '');
+  return {
+    email: email,
+    whatsapp: whatsapp,
+    telegramChatId: telegramChatId,
+    pref: normalizePref(incoming.pref, previous.pref),
+    linkCode: String(previous.linkCode || ''),
+    linkCodeExpiresAt: Number(previous.linkCodeExpiresAt) || 0
+  };
+}
+
+/* ---------------- stato dei canali ---------------- */
+
+function config() {
+  return {
+    email: { key: env('RESEND_API_KEY'), from: env('EMAIL_FROM') || 'noreply@fuelcoach.app' },
+    telegram: { token: env('TELEGRAM_BOT_TOKEN'), username: env('TELEGRAM_BOT_USERNAME').replace(/^@/, '') },
+    whatsapp: { token: env('WHATSAPP_TOKEN'), phoneId: env('WHATSAPP_PHONE_NUMBER_ID'), verify: env('WHATSAPP_VERIFY_TOKEN') }
+  };
+}
+
+function status() {
+  const c = config();
+  return {
+    email: { configured: !!c.email.key, from: c.email.from },
+    telegram: { configured: !!c.telegram.token, username: c.telegram.username },
+    whatsapp: { configured: !!(c.whatsapp.token && c.whatsapp.phoneId) },
+    /* Crescita e-league dal 2024: il piano gratuito di Resend consegna solo
+       all'indirizzo del titolare dell'account finché il dominio non è verificato. */
+    notes: {
+      email: 'Con Resend il piano gratuito consegna solo all’indirizzo del titolare finché il dominio non è verificato.',
+      whatsapp: 'WhatsApp Cloud API invia messaggi liberi solo entro 24 ore dall’ultimo messaggio dell’utente; fuori da quella finestra serve un template approvato.',
+      telegram: 'Telegram richiede solo un bot creato con BotFather: nessun costo.'
+    }
+  };
+}
+
+async function post(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+  try {
+    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function responseDetail(response) {
+  try {
+    if (typeof response.text === 'function') {
+      const text = await response.text();
+      return text.slice(0, 200);
+    }
+  } catch (e) { /* corpo non leggibile */ }
+  return '';
+}
+
+/* ---------------- invio ---------------- */
+
+async function sendEmail(to, text, subject) {
+  const c = config().email;
+  if (!c.key) return { ok: false, error: 'email non configurata (RESEND_API_KEY)' };
+  const response = await post('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: c.from, to: to, subject: subject || 'Fuel Coach', text: text })
+  });
+  if (!response.ok) return { ok: false, error: 'email HTTP ' + response.status + ' ' + (await responseDetail(response)) };
+  return { ok: true };
+}
+
+async function sendTelegram(chatId, text) {
+  const c = config().telegram;
+  if (!c.token) return { ok: false, error: 'Telegram non configurato (TELEGRAM_BOT_TOKEN)' };
+  const response = await post(TELEGRAM_API + '/bot' + c.token + '/sendMessage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), disable_web_page_preview: true })
+  });
+  if (!response.ok) return { ok: false, error: 'Telegram HTTP ' + response.status };
+  return { ok: true };
+}
+
+async function sendWhatsApp(to, text) {
+  const c = config().whatsapp;
+  if (!c.token || !c.phoneId) return { ok: false, error: 'WhatsApp non configurato (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID)' };
+  const response = await post(WHATSAPP_GRAPH + '/' + encodeURIComponent(c.phoneId) + '/messages', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: to, type: 'text', text: { body: text.slice(0, 4000) } })
+  });
+  if (!response.ok) return { ok: false, error: 'WhatsApp HTTP ' + response.status + ' ' + (await responseDetail(response)) };
+  return { ok: true };
+}
+
+/* Collegamento "clicca e scrivi": funziona sempre, anche senza Cloud API,
+   e apre WhatsApp con il testo già pronto. */
+function whatsappLink(phone, text) {
+  const number = normalizePhone(phone);
+  if (!number) return '';
+  return 'https://wa.me/' + number + (text ? '?text=' + encodeURIComponent(String(text).slice(0, 900)) : '');
+}
+
+/* Invia il testo sui canali richiesti e disponibili per il contatto.
+   Non lancia: restituisce { channel: { ok, error } }. */
+async function deliver(contact, text, options) {
+  const opts = options || {};
+  const body = String(text || '').trim();
+  const results = {};
+  if (!body) return results;
+  const wanted = Array.isArray(opts.channels) ? opts.channels : null;
+  const target = normalizeContact(contact, contact);
+  const pref = target.pref || DEFAULT_CONTACT.pref;
+  const conf = config();
+
+  function wantedChannel(name) {
+    return (wanted ? wanted.indexOf(name) >= 0 : !!pref[name]);
+  }
+
+  if (wantedChannel('email')) {
+    if (!conf.email.key) results.email = { ok: false, error: 'canale non configurato sul server' };
+    else if (!target.email) results.email = { ok: false, error: 'indirizzo email assente' };
+    else {
+      try { results.email = await sendEmail(target.email, body, opts.subject); }
+      catch (e) { results.email = { ok: false, error: e.message }; }
+    }
+  }
+  if (wantedChannel('telegram')) {
+    if (!conf.telegram.token) results.telegram = { ok: false, error: 'canale non configurato sul server' };
+    else if (!target.telegramChatId) results.telegram = { ok: false, error: 'Telegram non collegato' };
+    else {
+      try { results.telegram = await sendTelegram(target.telegramChatId, body); }
+      catch (e) { results.telegram = { ok: false, error: e.message }; }
+    }
+  }
+  if (wantedChannel('whatsapp')) {
+    if (!conf.whatsapp.token || !conf.whatsapp.phoneId) results.whatsapp = { ok: false, error: 'canale non configurato sul server' };
+    else if (!target.whatsapp) results.whatsapp = { ok: false, error: 'numero WhatsApp assente' };
+    else {
+      try { results.whatsapp = await sendWhatsApp(target.whatsapp, body); }
+      catch (e) { results.whatsapp = { ok: false, error: e.message }; }
+    }
+  }
+  return results;
+}
+
+/* Invia a più destinatari con concorrenza limitata: resend/telegram non devono
+   rallentare una notifica a un gruppo numeroso. */
+async function deliverMany(targets, text, options) {
+  const list = Array.isArray(targets) ? targets : [];
+  const out = [];
+  const size = 4;
+  for (let i = 0; i < list.length; i += size) {
+    const chunk = list.slice(i, i + size);
+    const done = await Promise.all(chunk.map(function (item) {
+      if (!item || !item.contact) return Promise.resolve({ id: item && item.id, results: {} });
+      return deliver(item.contact, text, options).then(function (results) {
+        return { id: item.id, results: results };
+      }).catch(function (e) {
+        return { id: item.id, results: { errore: { ok: false, error: e.message } } };
+      });
+    }));
+    out.push.apply(out, done);
+  }
+  return out;
+}
+
+/* ---------------- Telegram: collegamento dell'account ---------------- */
+
+/* Legge gli aggiornamenti del bot e cerca un messaggio "/start CODICE". */
+async function telegramUpdates(limit) {
+  const c = config().telegram;
+  if (!c.token) throw new Error('Telegram non configurato: imposta TELEGRAM_BOT_TOKEN');
+  const url = TELEGRAM_API + '/bot' + c.token + '/getUpdates?timeout=0&allowed_updates=' +
+    encodeURIComponent(JSON.stringify(['message'])) + '&limit=' + (Number(limit) || 50);
+  const response = await post(url, { method: 'GET' });
+  if (!response.ok) throw new Error('Telegram HTTP ' + response.status);
+  const data = await response.json();
+  return Array.isArray(data && data.result) ? data.result : [];
+}
+
+async function telegramMe() {
+  const c = config().telegram;
+  if (!c.token) throw new Error('Telegram non configurato: imposta TELEGRAM_BOT_TOKEN');
+  const response = await post(TELEGRAM_API + '/bot' + c.token + '/getMe', { method: 'GET' });
+  if (!response.ok) throw new Error('Telegram HTTP ' + response.status);
+  const data = await response.json();
+  return (data && data.result) || {};
+}
+
+/* Registra il webhook: con un servizio che dorme quando è inattivo il polling
+   non riceve nulla, mentre Telegram consegna ogni messaggio al nostro indirizzo. */
+async function setTelegramWebhook(url, secret) {
+  const c = config().telegram;
+  if (!c.token) throw new Error('Telegram non configurato: imposta TELEGRAM_BOT_TOKEN');
+  const body = { url: url, allowed_updates: ['message'] };
+  if (secret) body.secret_token = secret;
+  const response = await post(TELEGRAM_API + '/bot' + c.token + '/setWebhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(function () { return {}; });
+  if (!response.ok || !data.ok) throw new Error('Telegram setWebhook: ' + (data.description || ('HTTP ' + response.status)));
+  return true;
+}
+
+/* Estrae codice di collegamento e testo da un aggiornamento Telegram. */
+function parseTelegramUpdate(update) {
+  const message = update && update.message;
+  if (!message || !message.chat) return null;
+  const text = String(message.text || '').trim();
+  const chatId = String(message.chat.id || '');
+  const from = message.from || {};
+  const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || '';
+  const match = text.match(/^\/start(?:@\w+)?\s+([A-Za-z0-9]{4,16})/);
+  return {
+    chatId: chatId,
+    text: text,
+    code: match ? match[1].toUpperCase() : '',
+    name: name.slice(0, 80),
+    isPrivate: message.chat.type === 'private'
+  };
+}
+
+module.exports = {
+  DEFAULT_CONTACT,
+  isEmail,
+  normalizePhone,
+  normalizeContact,
+  config,
+  status,
+  deliver,
+  deliverMany,
+  whatsappLink,
+  telegramUpdates,
+  telegramMe,
+  setTelegramWebhook,
+  parseTelegramUpdate
+};

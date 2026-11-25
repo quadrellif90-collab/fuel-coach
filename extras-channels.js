@@ -1,0 +1,429 @@
+/* Fuel Coach — messaggeria e canali esterni.
+   Thread condiviso fra coach e atleta (con lo stesso registro di messaggi),
+   consegna su email, Telegram e WhatsApp, preferenze di suono e avvisi di
+   sistema, token per far arrivare diario e attività da automazioni esterne. */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  var X = window.FCX;
+  if (!FC || !X) return;
+
+  var esc = X.esc;
+  var api = FC.util.api;
+  var statusCache = null;
+  var statusLoading = false;
+  /* Il thread viene marcato letto una volta per atleta: senza questo, ogni
+     ridisegno della scheda invierebbe una nuova richiesta. */
+  var readSent = {};
+
+  function state() { return X.state(); }
+
+  /* ---------------- thread ---------------- */
+
+  function threadOf(a) {
+    return (a.notes || []).filter(function (n) { return n && n.vis !== false && !n._deleted; })
+      .slice()
+      .sort(function (x, y) {
+        var ax = Number(x.at) || Date.parse(x.date || '') || 0;
+        var ay = Number(y.at) || Date.parse(y.date || '') || 0;
+        return ax - ay;
+      });
+  }
+
+  function bubbles(a, perspective) {
+    var list = threadOf(a);
+    if (!list.length) return '<div class="empty">Nessun messaggio: scrivi il primo.</div>';
+    return list.slice(-60).map(function (n) {
+      var mine = perspective === 'coach' ? n.author === 'coach' : n.author === 'atleta';
+      var who = n.author === 'coach' ? 'Coach' : (a.name || 'Atleta');
+      var via = n.via ? ' · ' + n.via : '';
+      var delivery = n.delivery && Object.keys(n.delivery).length
+        ? ' · ' + Object.keys(n.delivery).map(function (channel) {
+          return channel + (n.delivery[channel] && n.delivery[channel].ok ? ' ✓' : ' ✕');
+        }).join(' ')
+        : '';
+      return '<div class="bubble' + (mine ? ' me' : '') + '">' + esc(n.text) +
+        '<time>' + esc(who) + ' · ' + esc(X.when(n.at || n.date)) + esc(via) + esc(delivery) + '</time></div>';
+    }).join('');
+  }
+
+  function channelPills(contact) {
+    if (!statusCache) return '';
+    var pref = (contact && contact.pref) || {};
+    var rows = [
+      ['email', 'Email', statusCache.email.configured, contact && contact.email],
+      ['telegram', 'Telegram', statusCache.telegram.configured, contact && contact.telegramChatId],
+      ['whatsapp', 'WhatsApp', statusCache.whatsapp.configured, contact && contact.whatsapp]
+    ];
+    return '<div class="chan-pills">' + rows.map(function (row) {
+      var active = !!pref[row[0]] && row[3];
+      var label = row[1] + (row[2] ? '' : ' (da configurare)') + (row[3] ? '' : ' (senza recapito)');
+      return '<span class="chan-pill' + (active ? ' on' : '') + '"' + (row[2] ? '' : ' title="Chiave non impostata sul server"') + '>' +
+        esc(label) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function composer(athleteId, perspective) {
+    var action = perspective === 'coach' ? 'x-send-message' : 'x-send-message';
+    return '<div class="composer">' +
+        '<textarea class="input" id="xMsgText" rows="2" placeholder="' + (perspective === 'coach' ? 'Scrivi all’atleta…' : 'Scrivi al coach…') + '"></textarea>' +
+        '<button class="btn primary" data-act="' + action + '" data-id="' + esc(athleteId) + '">Invia</button>' +
+      '</div>' +
+      '<div class="chan-pills" style="margin-top:8px">' +
+        '<label class="chan-pill"><input type="checkbox" data-msg-channel="email"> Email</label>' +
+        '<label class="chan-pill"><input type="checkbox" data-msg-channel="telegram"> Telegram</label>' +
+        '<label class="chan-pill"><input type="checkbox" data-msg-channel="whatsapp"> WhatsApp</label>' +
+        '<button class="btn ghost sm" data-act="x-channels">Canali</button>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:6px">Il messaggio resta qui nell’app; i canali spuntati ricevono una copia, se attivi per il destinatario.</p>';
+  }
+
+  /* ---- lato coach ---- */
+  function staffPane(a) {
+    if (!a) return '';
+    loadStatus();
+    var contact = a.contact || {};
+    var unread = (a.notes || []).filter(function (n) { return n && n.author === 'atleta' && !n.readAt && !n._deleted; }).length;
+    var wa = contact.whatsapp && statusCache ? ('https://wa.me/' + contact.whatsapp) : '';
+    return '<div class="card"><div class="card-head"><div><h2>Conversazione</h2>' +
+        '<div class="hint">' + (unread ? unread + ' messaggi nuovi' : 'tutto letto') + '</div></div>' +
+        '<div class="row" style="gap:6px">' +
+          (unread ? '<button class="btn sm" data-act="x-mark-read" data-id="' + esc(a.id) + '">Segna letti</button>' : '') +
+          '<button class="btn sm ghost" data-act="x-channels">Canali</button>' +
+        '</div></div>' +
+      '<div class="thread">' + bubbles(a, 'coach') + '</div>' +
+      channelPills(contact) +
+      composer(a.id, 'coach') +
+      (wa ? '<p class="hint" style="margin-top:8px">Apri WhatsApp con <a href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">questo collegamento</a> se preferisci scrivere dal telefono.</p>' : '') +
+    '</div>';
+  }
+
+  /* ---- lato atleta ---- */
+  function athletePane(a) {
+    if (!a) return '';
+    loadStatus();
+    var messages = threadOf(a);
+    var unread = messages.filter(function (n) { return n.author === 'coach' && !n.readAt; }).length;
+    if (unread) {
+      markRead(a.id);
+      /* il thread è stato aperto: il contatore si azzera subito, non al
+         prossimo ridisegno */
+      unread = 0;
+    }
+    var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; }).slice(-8).reverse();
+    return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach</h2>' +
+        '<div class="hint">' + (unread ? unread + ' nuovi' : messages.length + ' messaggi') + '</div></div>' +
+        '<div class="row" style="gap:6px">' +
+          '<button class="btn sm ghost" data-act="x-notify-settings">Notifiche</button>' +
+          '<button class="btn sm ghost" data-act="x-channels">Canali</button>' +
+        '</div></div>' +
+      '<div class="thread">' + bubbles(a, 'atleta') + '</div>' +
+      composer(a.id, 'atleta') +
+      notesAboutNotifications(notifications) +
+    '</div>';
+  }
+
+  function notesAboutNotifications(list) {
+    if (!list.length) return '';
+    return '<div style="margin-top:14px"><h3>Avvisi</h3>' + list.map(function (n) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 120)) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(X.when(n.created)) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
+        (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Letto</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---- impostazioni dei canali nel profilo dell'atleta ---- */
+  function settingsCard(a) {
+    var contact = (a && a.contact) || {};
+    var pref = contact.pref || {};
+    return '<div class="card"><div class="card-head"><h2>Come ricevi i messaggi</h2>' +
+      '<button class="btn sm" data-act="x-channels">Configura</button></div>' +
+      '<div class="chan-pills">' +
+        '<span class="chan-pill on">App</span>' +
+        '<span class="chan-pill' + (pref.email && contact.email ? ' on' : '') + '">Email' + (contact.email ? ' · ' + esc(contact.email) : '') + '</span>' +
+        '<span class="chan-pill' + (pref.telegram && contact.telegramChatId ? ' on' : '') + '">Telegram</span>' +
+        '<span class="chan-pill' + (pref.whatsapp && contact.whatsapp ? ' on' : '') + '">WhatsApp</span>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:8px">L’app è sempre attiva. Gli altri canali ricevono una copia quando li attivi.</p></div>';
+  }
+
+  function loadStatus() {
+    if (statusCache || statusLoading) return;
+    statusLoading = true;
+    api('GET', '/api/channels').then(function (data) {
+      statusCache = data.status || null;
+      statusLoading = false;
+      X.render();
+    }).catch(function () {
+      statusLoading = false;
+    });
+  }
+
+  function markRead(athleteId) {
+    if (!athleteId || readSent[athleteId]) return;
+    readSent[athleteId] = true;
+    var a = X.athleteById(athleteId);
+    /* Segna subito in locale: la UI si aggiorna senza aspettare il server. */
+    (a && a.notes ? a.notes : []).forEach(function (note) {
+      if (note && note.author === 'coach' && !note.readAt) note.readAt = X.today();
+    });
+    api('POST', '/api/messages/read', { athleteId: athleteId }).catch(function () {
+      readSent[athleteId] = false;
+    });
+  }
+
+  function sendMessage(athleteId) {
+    var text = (X.byId('xMsgText') || {}).value || '';
+    if (!text.trim()) { X.toast('Scrivi un messaggio', true); return; }
+    var channels = Array.prototype.map.call(document.querySelectorAll('[data-msg-channel]:checked'), function (input) {
+      return input.getAttribute('data-msg-channel');
+    });
+    api('POST', '/api/messages', { athleteId: athleteId, text: text.trim(), channels: channels }).then(function (r) {
+      var target = X.athleteById(athleteId);
+      if (target && r.message) {
+        target.notes = target.notes || [];
+        target.notes.push(r.message);
+      }
+      var delivery = r.delivery || {};
+      var failed = Object.keys(delivery).filter(function (c) { return delivery[c] && !delivery[c].ok; });
+      X.render();
+      X.toast(failed.length ? 'Inviato nell’app · ' + failed.length + ' canale/i non raggiunto/i' : 'Messaggio inviato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Invio non riuscito', true); });
+  }
+
+  /* ---------------- riquadro canali ---------------- */
+
+  function modal() {
+    FC.util.openModal('<h2>Canali e notifiche</h2><p class="hint">Caricamento…</p>');
+    api('GET', '/api/channels').then(function (data) {
+      statusCache = data.status || null;
+      var contact = data.contact || {};
+      var pref = contact.pref || {};
+      var status = data.status || { email: {}, telegram: {}, whatsapp: {} };
+      var botUsername = data.botUsername || (status.telegram && status.telegram.username) || '';
+      FC.util.openModal(
+        '<div class="row between"><div><span class="chip">Notifiche</span><h2 style="margin-top:8px">Canali e notifiche</h2></div>' +
+        '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+        '<p class="hint">L’app è sempre attiva. Aggiungi i canali su cui ricevere una copia dei messaggi del coach (o, se sei il coach, di ciò che riguarda gli atleti).</p>' +
+
+        '<div class="grid" style="gap:10px">' +
+          '<label class="field"><span>Email</span><input class="input" id="chanEmail" type="email" value="' + esc(contact.email || '') + '" placeholder="nome@dominio.it" autocomplete="email">' +
+            (status.email && status.email.configured ? '<small class="hint">Invio da ' + esc(status.email.from || '') + '</small>' : '<small class="hint" style="color:var(--gold)">Invio non configurato sul server: serve RESEND_API_KEY</small>') + '</label>' +
+          '<label class="field"><span>WhatsApp</span><input class="input" id="chanWhatsapp" value="' + esc(contact.whatsapp || '') + '" placeholder="+39 333 1234567" inputmode="tel">' +
+            (status.whatsapp && status.whatsapp.configured ? '<small class="hint">WhatsApp Cloud API attiva</small>' : '<small class="hint" style="color:var(--gold)">Cloud API non configurata: resta il collegamento diretto wa.me</small>') + '</label>' +
+          '<div class="field"><span>Telegram</span>' +
+            (contact.telegramChatId
+              ? '<div class="input readonly"><b>Collegato</b>' + (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '</div>'
+              : '<div class="row wrap" style="gap:8px"><button class="btn" data-act="x-telegram-link">Genera codice</button>' +
+                (botUsername ? '<a class="btn ghost" href="https://t.me/' + esc(botUsername) + '" target="_blank" rel="noopener noreferrer">Apri il bot</a>' : '') + '</div>') +
+            (status.telegram && status.telegram.configured ? '<small class="hint">Bot pronto: nessun costo.</small>' : '<small class="hint" style="color:var(--gold)">Serve TELEGRAM_BOT_TOKEN nelle chiavi del progetto</small>') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="section-title">Attiva i canali</div>' +
+        '<div class="chan-pills">' +
+          '<label class="chan-pill on"><input type="checkbox" checked disabled> App</label>' +
+          '<label class="chan-pill"><input type="checkbox" id="prefEmail"' + (pref.email ? ' checked' : '') + '> Email</label>' +
+          '<label class="chan-pill"><input type="checkbox" id="prefTelegram"' + (pref.telegram ? ' checked' : '') + '> Telegram</label>' +
+          '<label class="chan-pill"><input type="checkbox" id="prefWhatsapp"' + (pref.whatsapp ? ' checked' : '') + '> WhatsApp</label>' +
+        '</div>' +
+
+        '<div class="section-title">Suono e avvisi</div>' +
+        soundFields() +
+
+        '<div id="chanResult" class="hint" style="margin-top:10px"></div>' +
+        '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:14px">' +
+          '<button class="btn" data-act="x-channels-test">Invia una prova</button>' +
+          '<button class="btn primary" data-act="x-channels-save">Salva</button>' +
+        '</div>'
+      );
+    }).catch(function (error) {
+      FC.util.openModal('<h2>Canali</h2><p class="hint">' + esc(error.message || 'Non disponibili') + '</p>' +
+        '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+    });
+  }
+
+  function soundFields() {
+    var prefs = X.prefs();
+    var options = [['chime', 'Campanella'], ['ping', 'Ping'], ['basso', 'Tonfo'], ['trillo', 'Trillo'], ['silenzio', 'Silenzioso']];
+    return '<div class="grid" style="gap:8px">' +
+      '<label class="field"><span>Suono</span><select class="input" id="prefSound">' + options.map(function (o) {
+        return '<option value="' + o[0] + '"' + (prefs.sound === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="prefSoundOn"' + (prefs.soundOn ? ' checked' : '') + '> Riproduci un suono quando arriva un messaggio</label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="prefVibrate"' + (prefs.vibrate ? ' checked' : '') + '> Vibra sul telefono</label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="prefDesktop"' + (prefs.desktop ? ' checked' : '') + '> Avviso di sistema del browser (con l’app aperta)</label>' +
+      '<div class="row wrap" style="gap:8px"><button class="btn sm" data-act="x-sound-test">Prova il suono</button>' +
+      '<button class="btn sm ghost" data-act="x-desktop-ask">Attiva gli avvisi di sistema</button></div>' +
+    '</div>';
+  }
+
+  function soundModal() {
+    FC.util.openModal('<div class="row between"><div><span class="chip">Audio</span><h2 style="margin-top:8px">Suono e avvisi</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      soundFields() +
+      '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" data-act="x-sound-save">Salva</button></div>');
+  }
+
+  function readSoundPrefs() {
+    return {
+      sound: (X.byId('prefSound') || {}).value || 'chime',
+      soundOn: !!(X.byId('prefSoundOn') || {}).checked,
+      vibrate: !!(X.byId('prefVibrate') || {}).checked,
+      desktop: !!(X.byId('prefDesktop') || {}).checked
+    };
+  }
+
+  function saveContact() {
+    var payload = {
+      email: (X.byId('chanEmail') || {}).value || '',
+      whatsapp: (X.byId('chanWhatsapp') || {}).value || '',
+      pref: {
+        email: !!(X.byId('prefEmail') || {}).checked,
+        telegram: !!(X.byId('prefTelegram') || {}).checked,
+        whatsapp: !!(X.byId('prefWhatsapp') || {}).checked,
+        app: true
+      }
+    };
+    X.savePrefs(readSoundPrefs());
+    var host = X.byId('chanResult');
+    api('POST', '/api/channels/contact', payload).then(function (r) {
+      var a = X.athleteById((FC.getMe() || {}).athleteId);
+      if (a && r.contact) a.contact = r.contact;
+      if (host) host.innerHTML = 'Canali salvati.';
+      X.toast('Canali aggiornati');
+      X.render();
+    }).catch(function (error) {
+      if (host) host.textContent = (error && error.message) || 'Salvataggio non riuscito';
+      X.toast((error && error.message) || 'Salvataggio non riuscito', true);
+    });
+  }
+
+  function testChannels() {
+    var host = X.byId('chanResult');
+    var wanted = [];
+    if ((X.byId('prefEmail') || {}).checked) wanted.push('email');
+    if ((X.byId('prefTelegram') || {}).checked) wanted.push('telegram');
+    if ((X.byId('prefWhatsapp') || {}).checked) wanted.push('whatsapp');
+    if (!wanted.length) { X.toast('Attiva almeno un canale', true); return; }
+    if (host) host.textContent = 'Invio della prova…';
+    api('POST', '/api/channels/test', { channels: wanted }).then(function (r) {
+      var results = r.results || {};
+      var lines = Object.keys(results).map(function (channel) {
+        var ok = results[channel] && results[channel].ok;
+        return channel + ': ' + (ok ? 'consegnato' : (results[channel].error || 'non riuscito'));
+      });
+      if (host) host.innerHTML = lines.map(esc).join('<br>');
+    }).catch(function (error) {
+      if (host) host.textContent = (error && error.message) || 'Prova non riuscita';
+    });
+  }
+
+  function telegramLink() {
+    api('POST', '/api/channels/telegram-link', {}).then(function (r) {
+      var html = '<div class="notice"><b>Collega Telegram</b><br>1. Apri il bot e premi Start.<br>2. Invia il codice <b>' + esc(r.code) + '</b>.' +
+        (r.deepLink ? '<br><a href="' + esc(r.deepLink) + '" target="_blank" rel="noopener noreferrer">Apri il bot con il codice già pronto</a>' : '') +
+        '<br>Il codice scade fra ' + esc(r.expiresInMinutes || 15) + ' minuti.</div>' +
+        '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="x-telegram-verify">Ho inviato il codice</button></div>';
+      FC.util.openModal(html);
+    }).catch(function (error) { X.toast((error && error.message) || 'Telegram non disponibile', true); });
+  }
+
+  function telegramVerify() {
+    api('POST', '/api/channels/telegram-verify', {}).then(function (r) {
+      var a = X.athleteById((FC.getMe() || {}).athleteId);
+      if (a && a.contact) { a.contact.telegramChatId = r.telegramChatId; a.contact.pref = Object.assign({}, a.contact.pref, { telegram: true }); }
+      FC.util.closeModal();
+      X.toast('Telegram collegato');
+      X.render();
+    }).catch(function (error) { X.toast((error && error.message) || 'Codice non ancora ricevuto', true); });
+  }
+
+  /* ---------------- token per le automazioni ---------------- */
+  function ingestModal() {
+    var a = X.athleteById((FC.getMe() || {}).athleteId) || X.state().athletes[0];
+    var hasToken = !!(a && a.integrations && a.integrations.ingest);
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Automazioni</span><h2 style="margin-top:8px">Token personale</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Con questo token un’automazione può inviare al tuo diario pasti, acqua e attività senza il login. Si usa una volta sola: il token completo si vede solo subito dopo averlo generato.</p>' +
+      (hasToken ? '<div class="notice">Esiste già un token attivo' + (a.integrations.ingest.lastUsedAt ? ' · ultimo uso ' + esc(X.when(a.integrations.ingest.lastUsedAt)) : '') + '.</div>' : '') +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn primary" data-act="x-ingest-generate">' + (hasToken ? 'Rigenera' : 'Genera') + '</button>' +
+        (hasToken ? '<button class="btn ghost danger" data-act="x-ingest-revoke">Revoca</button>' : '') +
+      '</div>' +
+      '<div id="xIngestResult" class="hint" style="margin-top:12px"></div>' +
+      '<p class="hint" style="margin-top:12px">Esempio di chiamata:<br>' +
+      '<code>POST /api/ingest</code> con header <code>Authorization: Bearer &lt;token&gt;</code> e corpo:<br>' +
+      '<code>{"entries":[{"date":"2026-03-05","meal":"Pranzo","foodName":"Pasta al pomodoro","kcal":620,"p":20,"c":100,"fat":12}],"water":[{"amount":500}],"activities":[{"id":"garmin_1","date":"2026-03-05","name":"Giro","duration":90,"distance":45}]}</code></p>'
+    );
+  }
+
+  function ingestGenerate() {
+    api('POST', '/api/ingest-token', { action: 'generate' }).then(function (r) {
+      var host = X.byId('xIngestResult');
+      if (host) {
+        host.innerHTML = '<div class="notice"><b>Copia ora il token</b><br><code style="word-break:break-all">' + esc(r.token) + '</code>' +
+          '<br>Indirizzo: <code>' + esc(location.origin + r.endpoint) + '</code></div>';
+      }
+      X.toast('Token generato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non generato', true); });
+  }
+
+  function ingestRevoke() {
+    api('POST', '/api/ingest-token', { action: 'revoke' }).then(function () {
+      FC.util.closeModal();
+      X.toast('Token revocato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non revocato', true); });
+  }
+
+  /* ---------------- eventi ---------------- */
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var el = t.closest('[data-act]');
+    if (!el) return;
+    var name = el.getAttribute('data-act');
+    if (String(name).indexOf('x-') !== 0) return;
+    var handled = true;
+    if (name === 'x-channels') modal();
+    else if (name === 'x-channels-save') saveContact();
+    else if (name === 'x-channels-test') testChannels();
+    else if (name === 'x-send-message') sendMessage(el.getAttribute('data-id'));
+    else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }
+    else if (name === 'x-telegram-link') telegramLink();
+    else if (name === 'x-telegram-verify') telegramVerify();
+    else if (name === 'x-notify-settings') soundModal();
+    else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
+    else if (name === 'x-sound-test') { X.savePrefs(readSoundPrefs()); X.playSound(); }
+    else if (name === 'x-desktop-ask') {
+      X.askDesktop().then(function (result) {
+        X.toast(result === 'granted' ? 'Avvisi di sistema attivi' : 'Avvisi di sistema non consentiti dal browser', result !== 'granted');
+      });
+    }
+    else if (name === 'x-ingest-token') ingestModal();
+    else if (name === 'x-ingest-generate') ingestGenerate();
+    else if (name === 'x-ingest-revoke') ingestRevoke();
+    else handled = false;
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  window.FCMessages = {
+    athletePane: athletePane,
+    staffPane: staffPane,
+    settingsCard: settingsCard,
+    threadOf: threadOf,
+    sendMessage: sendMessage,
+    modal: modal,
+    soundModal: soundModal,
+    ingestModal: ingestModal
+  };
+  window.FCChannels = {
+    modal: modal,
+    soundModal: soundModal,
+    ingestModal: ingestModal,
+    refreshStatus: function () { statusCache = null; loadStatus(); }
+  };
+})();

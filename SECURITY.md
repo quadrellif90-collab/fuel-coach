@@ -11,11 +11,16 @@ Tre ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
   impostazioni, manutenzione, registro. Unico ruolo che può ripristinare i dati
   dimostrativi e leggere il registro delle operazioni.
 - `coach` — gestisce piani, atleti, gruppi, messaggi, alimenti, ricerche,
-  l'esportazione manuale e registra la decisione sul piano per le attività
-  sincronizzate (`activities:review`). Non può accedere a `/api/admin/*` né
-  cambiare la password dell'amministratore.
+  l'esportazione manuale, registra la decisione sul piano per le attività
+  sincronizzate (`activities:review`), inserisce le valutazioni fisiologiche
+  (`tests:write`) e fissa obiettivo peso e periodizzazione dei carboidrati
+  (`plans:write`). Non può accedere a `/api/admin/*` né cambiare la password
+  dell'amministratore.
 - `atleta` — solo i propri dati: settimana, check-in, diario, idratazione,
-  messaggi e integrazioni personali.
+  messaggi, ricette personali, canali di notifica e integrazioni personali.
+  Può cercare nel database alimentare per registrare un pasto, ma non modificare
+  la libreria del coach né leggere le valutazioni inserite da lui (solo
+  consultarle).
 
 La verifica avviene sempre lato server. Il client riceve i permessi solo per
 nascondere ciò che non compete: non è una difesa.
@@ -69,6 +74,30 @@ Le richieste `GET`, `HEAD` e `OPTIONS` non sono soggette al controllo. Quando
 una richiesta viene rifiutata, il server scrive nei log l'origine ricevuta e
 gli host confrontati, senza dati personali.
 
+## Canali esterni e webhook
+
+- **Telegram**: l'endpoint `/api/channels/telegram/webhook` accetta solo richieste
+  con `X-Telegram-Bot-Api-Secret-Token` uguale al segreto del server; senza
+  corrispondenza risponde 403 e non tocca l'archivio. Il codice di collegamento
+  è casuale, scade in 15 minuti e viene cancellato al primo uso.
+- **WhatsApp**: la verifica dell'indirizzo richiede `WHATSAPP_VERIFY_TOKEN`; senza
+  quella variabile il webhook resta spento (503).
+- **Invio**: le chiavi vivono solo nelle variabili d'ambiente. Il browser vede
+  soltanto quali canali sono configurati, mai i valori.
+- **Dati dei contatti**: email, numero WhatsApp e identificativo della chat
+  Telegram sono trattati come dati personali (vedi `PRIVACY.md`) e non escono
+  dalle risposte destinate al legittimo proprietario.
+- **Token per automazioni**: `/api/ingest` autentica con un Bearer personale,
+  salvato come impronta SHA-256. Il token in chiaro non è recuperabile
+  dall'archivio; revocarlo è immediato dalla schermata dedicata.
+
+## Colori del sito
+
+La tavolozza è configurabile solo dall'amministratore e solo con colori
+esadecimali validi (`/^\s*#[0-9a-f]{6}\s*$/i`). Il tema viene ricalcolato lato
+client con contrasti verificati, quindi una scelta infelice non rende il testo
+illeggibile. Nessun valore del tema viene interpolato in HTML senza escaping.
+
 ## Come segnalare un problema
 
 Scrivi al titolare del progetto, senza aprire una issue pubblica con dettagli
@@ -78,7 +107,9 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 
 - Le chiavi non vanno mai nei file del repository, né nei messaggi, né nel sito.
 - `SUPABASE_SERVICE_KEY` esiste solo come variabile d'ambiente del server.
-- `RESEND_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
+- `RESEND_API_KEY`, `EMAIL_FROM`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
+  `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`,
+  `USDA_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
   `STRAVA_REDIRECT_URI` e le altre chiavi seguono la stessa regola.
 - I token delle integrazioni (Strava, Intervals.icu) sono conservati nello stato
   dell'atleta e filtrati da ogni risposta al client; i token dei provider senza
@@ -104,6 +135,12 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 10. Il rate limiting protegge sia il login sia la configurazione iniziale admin;
     su Render l'indirizzo si ricava da `CF-Connecting-IP`, non da X-Forwarded-For.
 11. Il service worker non conserva risposte API o dati sensibili in cache.
+12. Le rotte che scrivono dati sanitari (`/api/checkin`, `/api/athlete-tests`,
+    `/api/messages`, `/api/channels/*`, `/api/ingest`) verificano ruolo e
+    proprietà dell'atleta prima di toccare l'archivio.
+13. Le valutazioni fisiologiche si inseriscono solo con `tests:write` (coach o
+    amministratore); obiettivo peso e periodizzazione richiedono `plans:write`.
+14. I webhook verificano il segreto prima di leggere il corpo della richiesta.
 
 ## Registro delle operazioni
 

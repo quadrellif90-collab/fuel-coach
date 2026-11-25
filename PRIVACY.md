@@ -9,13 +9,16 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 |---|---|---|
 | Identificativi | nome, nome utente, password di accesso | tabella `fuel_state` (Supabase) o `data/state.json` |
 | Dati fisici | peso, altezza, anno di nascita, massa grassa | stesso archivio |
-| Dati di benessere | ore di sonno, energia percepita, aderenza al piano | stesso archivio |
-| Note e messaggi | testo libero scritto da atleta o coach | stesso archivio |
+| Dati di benessere | ore di sonno, energia percepita, aderenza al piano, FC a riposo, HRV, dolori muscolari | stesso archivio |
+| Valutazioni fisiologiche | bioimpedenziometria (massa magra e grassa, acqua, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance (lattato, VO2max, soglie, FTP) | stesso archivio |
+| Note e messaggi | testo libero scritto da atleta o coach, anche arrivato da Telegram o WhatsApp | stesso archivio |
 | Attività sportive | dati importati da Strava, Intervals.icu o file FIT/TCX/CSV; decisione del coach sul piano (mantieni/adatta) | stesso archivio |
-| Diario alimentare | pasti registrati, kcal/macros, confronto piano vs consumato | stesso archivio |
+| Diario alimentare | pasti registrati, kcal/macros, confronto piano vs consumato, voci importate da CSV o dal token personale | stesso archivio |
 | Idratazione | ml assunti al giorno con barra progresso | stesso archivio |
 | Obiettivo peso | target, deficit calorico, ritmo settimanale, progress bar | stesso archivio |
 | Periodizzazione carboidrati | metodo (conservativo/moderato/aggressivo), macros dinamici | stesso archivio |
+| Ricette | ricette personali dell'atleta e ricette assegnate dal coach | stesso archivio |
+| Contatti dei canali | email, numero WhatsApp, identificativo della chat Telegram e preferenze di notifica | stesso archivio |
 | Gamification | achievement ottenuti, streak consecutivi | stesso archivio |
 | Backup | esportazione JSON manuale, storico Supabase e artefatto del workflow GitHub Actions | file scaricato, tabella `fuel_state_history`, artefatto Actions |
 | Registro operazioni | chi ha fatto cosa e quando (accessi, password, ripristini, impostazioni) | stesso archivio, visibile solo all'amministratore |
@@ -26,14 +29,21 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 ## Dove non finiscono i dati
 
 - I dati degli atleti non vengono inviati a servizi terzi dall'app, salvo:
-  Strava e Intervals.icu (solo se l'atleta collega l'account), PubMed e Open
-  Food Facts (solo testo della ricerca, nessun dato personale), Resend (solo
-  se il coach invia una email). Garmin Connect, Wahoo e TrainingPeaks non hanno
-  connettore diretto: le attività si importano come file FIT/TCX/CSV.
+  Strava e Intervals.icu (solo se l'atleta collega l'account), PubMed, Open Food
+  Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
+  dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
+  WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
+  Connect, Wahoo e TrainingPeaks non hanno connettore diretto: le attività si
+  importano come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
 - Il token di ogni integrazione è conservato nello stato dell'atleta ma **non
   viene mai inviato al client**: viene filtrato da tutte le risposte del server.
   I token dei provider senza connettore (Garmin, Wahoo, TrainingPeaks) vengono
   rimossi dall'archivio dalla migrazione allo schema v7.
+- Il **token personale per le automazioni** viene mostrato una sola volta e
+  conservato solo come impronta SHA-256: chi legge l'archivio non può ricavarne
+  il valore.
+- Il codice monouso per collegare Telegram scade dopo 15 minuti e viene
+  cancellato appena usato.
 - Il dataset dimostrativo in `data.js` è fittizio e non contiene persone reali.
 - Le copie di sicurezza esportate dal pulsante Backup **non** contengono credenziali.
 - Il service worker PWA non cache dati sensibili: le richieste API passano sempre

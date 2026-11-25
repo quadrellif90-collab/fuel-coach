@@ -210,6 +210,10 @@ var DEFAULT_FOODS = [
 
   /* ==================== ALTRO ==================== */
   _f('f_salsa_pomodoro','Salsa di pomodoro',          'Altro',       60,  2,    10,   1,    true, 1.5, 5, 400),
+  _f('f_oliva',        'Olive verdi',                 'Altro',       115, 0.8,  0.5,  11,   false, 3.2, 0, 1500),
+  _f('f_funghi',       'Funghi champignon',           'Verdura',     22,  3.1,  3.3,  0.3,  true, 1, 2, 5),
+  _f('f_cannella',     'Cannella in polvere',         'Altro',       247, 4,    81,   1.2,  false, 53, 2, 10),
+  _f('f_rosmarino',    'Rosmarino secco',             'Altro',       131, 3.3,  21,   5.9,  false, 14, 0, 50),
   _f('f_pesto',        'Pesto alla genovese',         'Altro',       450, 5,    6,   46,   false, 1, 1, 700),
   _f('f_sugo_ragu',    'Sugo al ragù',                'Altro',       120, 8,    6,   7,    true, 1, 2, 300),
   _f('f_panna_cott',   'Panna cotta',                 'Altro',       200, 3,    20,   12,   false, 0, 15, 40),

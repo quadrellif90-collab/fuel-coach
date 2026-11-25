@@ -2,12 +2,19 @@
    Regola: le richieste di navigazione e i file dell'app passano prima dalla
    rete, così una nuova pubblicazione arriva subito. La cache serve solo come
    ripiego quando la rete non c'è. La versione nel nome svuota le cache vecchie. */
-const CACHE_NAME = 'fuel-coach-v3.4.2';
+const CACHE_NAME = 'fuel-coach-v3.5.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/app.js',
   '/data.js',
+  '/theme.js',
+  '/physio.js',
+  '/recipes.js',
+  '/extras.js',
+  '/extras-health.js',
+  '/extras-channels.js',
+  '/extras-recipes.js',
   '/manifest.json'
 ];
 
@@ -69,7 +76,8 @@ self.addEventListener('fetch', function (event) {
 
   /* Navigazione e file dell'app: rete prima, cache come ripiego. */
   if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html' ||
-      url.pathname === '/app.js' || url.pathname === '/data.js' || url.pathname === '/manifest.json' || url.pathname === '/sw.js') {
+      url.pathname === '/app.js' || url.pathname === '/data.js' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' ||
+      url.pathname.indexOf('/extras') === 0) {
     event.respondWith(networkFirst(request));
     return;
   }

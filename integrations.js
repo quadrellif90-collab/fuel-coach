@@ -68,6 +68,206 @@ function nutrient(food, id, name) {
     : null;
 }
 
+/* L'identificativo dell'app nelle chiamate a Open Food Facts: la loro guida
+   chiede uno User-Agent che dica chi chiama, e le richieste senza vengono
+   rallentate o rifiutate. */
+function appAgent() {
+  return 'FuelCoach/3.5 (https://github.com/quadrellif90-collab/fuel-coach; app di nutrizione sportiva)';
+}
+
+function numOrNull(value) {
+  return value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
+/* Gli allergeni di Open Food Facts arrivano in inglese: si riportano in italiano
+   perché l'atleta li legga subito. */
+const ALLERGENS_IT = {
+  gluten: 'glutine', milk: 'latte', eggs: 'uova', nuts: 'frutta a guscio', peanuts: 'arachidi',
+  soybeans: 'soia', fish: 'pesce', crustaceans: 'crostacei', molluscs: 'molluschi',
+  celery: 'sedano', mustard: 'senape', sesame: 'sesamo', sulphites: 'solfiti', lupin: 'lupini'
+};
+
+function allergensLabel(tags) {
+  var list = (Array.isArray(tags) ? tags : []).slice(0, 6).map(function (tag) {
+    var key = String(tag || '').replace(/^..:/, '').toLowerCase();
+    return ALLERGENS_IT[key] || key;
+  }).filter(Boolean);
+  return list.length ? list.join(', ') : '';
+}
+
+/* Voce alimento uniforme per il client, qualunque sia la fonte. */
+function offProductToFood(product) {
+  var n = (product && product.nutriments) || {};
+  var code = String((product && (product.code || product._id)) || '').trim();
+  var name = String((product && (product.product_name_it || product.product_name || product.generic_name)) || '').trim();
+  var brands = product && Array.isArray(product.brands) ? product.brands.filter(Boolean)[0] : '';
+  var label = brands && name.toLowerCase().indexOf(String(brands).toLowerCase()) < 0 ? name + ' (' + brands + ')' : name;
+  var sodiumG = numOrNull(n['sodium_100g']);
+  var kcal = numOrNull(n['energy-kcal_100g']);
+  if (kcal == null && numOrNull(n['energy_100g']) != null) kcal = Math.round(Number(n['energy_100g']) / 4.184);
+  return {
+    id: code,
+    source: 'off',
+    name: label || 'Alimento senza nome',
+    category: String((product && product.categories) || '').split(',')[0].trim(),
+    dataType: 'Open Food Facts',
+    kcal: kcal,
+    p: numOrNull(n['proteins_100g']),
+    c: numOrNull(n['carbohydrates_100g']),
+    fat: numOrNull(n['fat_100g']),
+    fiber: numOrNull(n['fiber_100g']),
+    sugar: numOrNull(n['sugars_100g']),
+    sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+    allergens: allergensLabel(product && product.allergens_tags),
+    sourceUrl: code ? 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code) : ''
+  };
+}
+
+/* Ricerca principale: il servizio di ricerca dedicato restituisce solo i campi
+   richiesti (risposte piccole e veloci), il vecchio endpoint resta come ripiego. */
+const OFF_SEARCH_V2 = 'https://search.openfoodfacts.org/search';
+
+async function openFoodFactsSearchOnce(query, extraParams) {
+  const url = new URL(extraParams && extraParams.legacy ? OFF_SEARCH_LEGACY : OFF_SEARCH_V2);
+  if (extraParams && extraParams.legacy) {
+    url.searchParams.set('search_terms', query);
+    url.searchParams.set('search_simple', '1');
+    url.searchParams.set('action', 'process');
+    url.searchParams.set('json', '1');
+    url.searchParams.set('page_size', '15');
+    url.searchParams.set('lc', 'it');
+  } else {
+    url.searchParams.set('q', query);
+    url.searchParams.set('langs', 'it,en');
+    url.searchParams.set('page_size', '15');
+  }
+  url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags');
+  const data = await requestJson(url.toString(), { headers: { 'User-Agent': appAgent(), 'Accept': 'application/json' } });
+  const rows = Array.isArray(data && data.products) ? data.products : (Array.isArray(data && data.hits) ? data.hits : []);
+  return rows.map(offProductToFood).filter(function (food) {
+    return food.name && food.name !== 'Alimento senza nome' && food.kcal != null;
+  });
+}
+
+/* ---------------- USDA FoodData Central (riserva gratuita, opzionale) ---------------- */
+
+const USDA_URL = 'https://api.nal.usda.gov/fdc/v1/foods/search';
+const USDA_NUTRIENTS = { kcal: 208, p: 203, fat: 204, c: 205, fiber: 291, sugar: 269, sodium: 307 };
+
+async function searchUsdaFoods(query) {
+  const key = String(process.env.USDA_API_KEY || '').trim() || 'DEMO_KEY';
+  const url = new URL(USDA_URL);
+  url.searchParams.set('api_key', key);
+  url.searchParams.set('query', query);
+  url.searchParams.set('pageSize', '15');
+  url.searchParams.set('dataType', 'Foundation,SR Legacy,Survey (FNDDS)');
+  const data = await requestJson(url.toString(), { headers: { 'Accept': 'application/json' } });
+  const rows = Array.isArray(data && data.foods) ? data.foods : [];
+  return rows.map(function (item) {
+    const nutrients = Array.isArray(item.foodNutrients) ? item.foodNutrients : [];
+    function pick(id) {
+      const found = nutrients.find(function (n) { return Number(n.nutrientId) === id; });
+      return found ? numOrNull(found.value) : null;
+    }
+    const per = String(item.servingSizeUnit || '').toLowerCase() === 'g' ? 100 : 100;
+    return {
+      id: String(item.fdcId),
+      source: 'usda',
+      name: String(item.description || 'Alimento senza nome').toLowerCase().replace(/\b\w/g, function (m) { return m.toUpperCase(); }),
+      category: String(item.foodCategory || ''),
+      dataType: 'USDA FoodData Central',
+      kcal: pick(USDA_NUTRIENTS.kcal),
+      p: pick(USDA_NUTRIENTS.p),
+      c: pick(USDA_NUTRIENTS.c),
+      fat: pick(USDA_NUTRIENTS.fat),
+      fiber: pick(USDA_NUTRIENTS.fiber),
+      sugar: pick(USDA_NUTRIENTS.sugar),
+      sodium: pick(USDA_NUTRIENTS.sodium),
+      sourceUrl: 'https://fdc.nal.usda.gov/food-details/' + encodeURIComponent(String(item.fdcId)) + '/nutrients',
+      per: per
+    };
+  }).filter(function (food) { return food.name && food.kcal != null; });
+}
+
+/* ---------------- ricerca a cascata ---------------- */
+
+/* Prova le fonti in ordine; la prima che risponde con risultati vince. Un
+   guasto di una fonte non deve far fallire la ricerca: si passa alla
+   successiva e si conserva il motivo per dirlo all'utente. */
+async function searchFoods(query, options) {
+  const opts = options || {};
+  const text = String(query || '').trim().slice(0, 120);
+  if (text.length < 2) return { foods: [], source: '', attempts: [], notice: '' };
+  const attempts = [];
+  const cacheKey = 'foods:' + text.toLowerCase();
+  if (!opts.skipCache) {
+    const hit = cache.get(cacheKey);
+    if (hit && hit.expires > Date.now()) return hit.value;
+  }
+
+  for (const source of ['off', 'usda']) {
+    if (opts.only && opts.only !== source) continue;
+    try {
+      let foods;
+      if (source === 'off') {
+        foods = await cached('off2:' + text.toLowerCase(), 300000, function () {
+          return openFoodFactsSearchOnce(text, {}).catch(function () {
+            return openFoodFactsSearchOnce(text, { legacy: true });
+          });
+        });
+      } else {
+        foods = await cached('usda:' + text.toLowerCase(), 600000, function () { return searchUsdaFoods(text); });
+      }
+      attempts.push({ source: source, ok: true, count: foods.length });
+      if (foods.length) {
+        const result = { foods: foods, source: source, attempts: attempts, notice: '' };
+        cache.set(cacheKey, { value: result, expires: Date.now() + 120000 });
+        return result;
+      }
+    } catch (e) {
+      attempts.push({ source: source, ok: false, error: String((e && e.message) || e).slice(0, 160) });
+    }
+  }
+
+  /* Ripiego locale: il dataset incluso nell'app risponde sempre, anche offline. */
+  const local = searchLocalFoods(text, opts.localFoods);
+  attempts.push({ source: 'locale', ok: true, count: local.length });
+  const failed = attempts.filter(function (a) { return a.source !== 'locale' && !a.ok; });
+  return {
+    foods: local,
+    source: 'locale',
+    attempts: attempts,
+    notice: failed.length
+      ? 'Le fonti online non hanno risposto (' + failed.map(function (a) { return a.source + ': ' + a.error; }).join('; ') + '): stai vedendo la libreria locale.'
+      : (local.length ? 'Nessun risultato online: stai vedendo la libreria locale.' : '')
+  };
+}
+
+/* Ricerca nel dataset dell'app: utile come ripiego e per i nomi italiani. */
+function searchLocalFoods(query, foods) {
+  const seed = require('./data.js');
+  const source = Array.isArray(foods) && foods.length ? foods : seed.DEFAULT_FOODS;
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; });
+  if (!words.length) return [];
+  return source.filter(function (food) {
+    if (!food || !food.name) return false;
+    const hay = String(food.name).toLowerCase();
+    return words.every(function (w) { return hay.indexOf(w) >= 0; });
+  }).slice(0, 15).map(function (food) {
+    return {
+      id: String(food.id),
+      libraryId: String(food.id),
+      source: 'local',
+      name: food.name,
+      category: food.cat || '',
+      dataType: 'Libreria Fuel Coach',
+      kcal: food.kcal, p: food.p, c: food.c, fat: food.fat,
+      fiber: food.fiber, sugar: food.sugar, sodium: food.sodium,
+      sourceUrl: ''
+    };
+  });
+}
+
 async function searchPubMed(query) {
   const normalized = query.trim().toLowerCase();
   return cached('pubmed:' + normalized, 600000, async () => {
@@ -107,6 +307,7 @@ async function searchPubMed(query) {
 }
 
 const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
+const OFF_SEARCH_LEGACY = OFF_SEARCH_URL;
 
 async function searchOpenFoodFacts(query) {
   const normalized = query.trim().toLowerCase();
@@ -119,7 +320,8 @@ async function searchOpenFoodFacts(query) {
     url.searchParams.set('json', '1');
     url.searchParams.set('page_size', '12');
     url.searchParams.set('lc', 'it');
-    const data = await requestJson(url.toString());
+    url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags');
+    const data = await requestJson(url.toString(), { headers: { 'User-Agent': appAgent(), 'Accept': 'application/json' } });
     const products = Array.isArray(data && data.products) ? data.products : [];
     return products.map((product) => {
       const n = (product && product.nutriments) || {};
@@ -146,7 +348,28 @@ async function searchOpenFoodFacts(query) {
   });
 }
 
-module.exports = { searchPubMed, searchOpenFoodFacts, stravaExchangeToken, stravaRefreshToken, stravaFetchActivities, intervalsFetchActivities, parseTcx, parseCsv, parseFitSummary, normalizeSport, mergeActivities };
+module.exports = {
+  searchPubMed,
+  searchOpenFoodFacts,
+  searchOpenFoodFactsByBarcode,
+  searchFoods,
+  searchLocalFoods,
+  searchUsdaFoods,
+  fetchIntervalsWellness,
+  mergeWellness,
+  searchRecipes,
+  fetchRecipe,
+  diaryParse,
+  stravaExchangeToken,
+  stravaRefreshToken,
+  stravaFetchActivities,
+  intervalsFetchActivities,
+  parseTcx,
+  parseCsv,
+  parseFitSummary,
+  normalizeSport,
+  mergeActivities
+};
 
 /* ==================== Strava OAuth2 ==================== */
 
@@ -253,9 +476,268 @@ async function intervalsFetchActivities(apiKey, athleteId) {
       calories: a.calories ? Math.round(a.calories) : null,
       avgSpeed: a.avg_speed ? Math.round(a.avg_speed * 3.6 * 10) / 10 : null,
       load: a.load || null,
+      intensity: a.intensity || null,
       url: 'https://intervals.icu/activities/' + a.id
     };
   });
+}
+
+/* Benessere quotidiano da Intervals.icu: riposo, HRV, sonno, peso, forma.
+   Utili al coach accanto alle attività sincronizzate. */
+async function fetchIntervalsWellness(apiKey, athleteId, oldest, newest) {
+  if (!apiKey) throw new Error('API key Intervals.icu mancante');
+  var auth = Buffer.from('API_KEY:' + apiKey).toString('base64');
+  var url = 'https://intervals.icu/api/v1/athlete/' + encodeURIComponent(athleteId || '0') + '/wellness';
+  var params = [];
+  if (oldest) params.push('oldest=' + encodeURIComponent(String(oldest).slice(0, 10)));
+  if (newest) params.push('newest=' + encodeURIComponent(String(newest).slice(0, 10)));
+  if (params.length) url += '?' + params.join('&');
+  var resp = await fetch(url, { headers: { Authorization: 'Basic ' + auth, Accept: 'application/json' } });
+  var data = await resp.json().catch(function () { return null; });
+  if (!resp.ok) throw new Error('Intervals.icu benessere: HTTP ' + resp.status);
+  var rows = Array.isArray(data) ? data : [];
+  return rows.map(function (w) {
+    var date = String((w && w.id) || (w && w.date) || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    var sleepSeconds = numOrNull(w.sleepSecs);
+    return {
+      date: date,
+      restingHr: numOrNull(w.restingHR),
+      hrv: numOrNull(w.hrv),
+      /* secondi → ore con un decimale */
+      sleepHours: sleepSeconds == null ? null : Math.round(sleepSeconds / 360) / 10,
+      sleepScore: numOrNull(w.sleepScore),
+      weight: numOrNull(w.weight),
+      ctl: numOrNull(w.ctl),
+      atl: numOrNull(w.atl),
+      vo2max: numOrNull(w.vo2max),
+      source: 'Intervals.icu'
+    };
+  }).filter(Boolean);
+}
+
+/* Unisce i giorni di benessere per data: i campi nuovi completano quelli noti,
+   quelli assenti restano (un giorno incompleto non cancella il precedente). */
+function mergeWellness(existing, incoming) {
+  var byDate = new Map();
+  (Array.isArray(existing) ? existing : []).forEach(function (row) {
+    if (row && row.date) byDate.set(String(row.date).slice(0, 10), Object.assign({}, row));
+  });
+  (Array.isArray(incoming) ? incoming : []).forEach(function (row) {
+    if (!row || !row.date) return;
+    var date = String(row.date).slice(0, 10);
+    var previous = byDate.get(date) || { date: date };
+    var merged = Object.assign({}, previous);
+    Object.keys(row).forEach(function (key) {
+      if (row[key] === null || row[key] === undefined || row[key] === '') return;
+      merged[key] = row[key];
+    });
+    byDate.set(date, merged);
+  });
+  return Array.from(byDate.values()).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+}
+
+/* ==================== Ricette (TheMealDB, gratuito) ==================== */
+/* Il catalogo Fuel Coach copre i pasti di tutti i giorni; TheMealDB aggiunge
+   ricette internazionali già pronte che il coach può importare. Gli ingredienti
+   arrivano come testo: chi importa li collega alla libreria degli alimenti. */
+
+const MEALDB_URL = 'https://www.themealdb.com/api/json/v1/1/';
+
+async function mealDbFetch(path) {
+  const data = await requestJson(MEALDB_URL + path, { headers: { Accept: 'application/json' } });
+  return Array.isArray(data && data.meals) ? data.meals : [];
+}
+
+async function searchRecipes(query) {
+  const text = String(query || '').trim().slice(0, 60);
+  if (!text) {
+    /* Il catalogo italiano ha una voce per ricetta: si leggono i dettagli
+       delle prime, così il risultato è già completo. */
+    return cached('mealdb:italia', 3600000, async function () {
+      const list = await mealDbFetch('filter.php?a=Italian');
+      const ids = list.slice(0, 18).map(function (m) { return m.idMeal; }).filter(Boolean);
+      const details = [];
+      for (const id of ids) {
+        try {
+          const found = await mealDbFetch('lookup.php?i=' + encodeURIComponent(id));
+          if (found[0]) details.push(found[0]);
+        } catch (e) { /* una ricetta mancante non blocca il resto */ }
+      }
+      return details;
+    });
+  }
+  return cached('mealdb:q:' + text.toLowerCase(), 1800000, function () {
+    return mealDbFetch('search.php?s=' + encodeURIComponent(text));
+  });
+}
+
+/* Una ricetta precisa, usata quando si importa una voce del catalogo. */
+async function fetchRecipe(id) {
+  const wanted = String(id || '').replace(/[^0-9]/g, '');
+  if (!wanted) return null;
+  const found = await mealDbFetch('lookup.php?i=' + encodeURIComponent(wanted));
+  return found[0] || null;
+}
+
+/* ==================== Diario alimentare: importazione da file ==================== */
+
+/* I nomi delle colonne cambiano da app ad app (MyFitnessPal, Cronometer,
+   Yazio, Lose It!): si riconoscono per sinonimi, in italiano e in inglese. */
+const DIARY_COLUMNS = {
+  date: ['date', 'data', 'day', 'giorno'],
+  meal: ['meal', 'pasto', 'category', 'categoria'],
+  name: ['name', 'food', 'food name', 'alimento', 'item', 'description', 'descrizione', 'product'],
+  grams: ['grams', 'g', 'quantity', 'quantita', 'peso', 'serving size'],
+  kcal: ['calories', 'calorie', 'kcal', 'energy', 'energia'],
+  p: ['protein', 'proteine', 'proteins'],
+  c: ['carbohydrates', 'carbs', 'carboidrati', 'carbohydrate'],
+  fat: ['fat', 'fats', 'grassi'],
+  fiber: ['fiber', 'fibre', 'fibra'],
+  water: ['water', 'acqua', 'hydration', 'idratazione']
+};
+
+function splitCsvLine(line, delimiter) {
+  const out = [];
+  let current = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line.charAt(i);
+    if (quoted) {
+      if (ch === '"') {
+        if (line.charAt(i + 1) === '"') { current += '"'; i += 1; }
+        else quoted = false;
+      } else current += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delimiter) { out.push(current); current = ''; }
+    else current += ch;
+  }
+  out.push(current);
+  return out.map(function (cell) { return cell.trim(); });
+}
+
+function parseCsvRows(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim(); });
+  if (lines.length < 2) return [];
+  const delimiter = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+  const headers = splitCsvLine(lines[0], delimiter).map(function (h) { return h.toLowerCase().replace(/^"|"$/g, '').trim(); });
+  const mapping = {};
+  Object.keys(DIARY_COLUMNS).forEach(function (key) {
+    const aliases = DIARY_COLUMNS[key];
+    for (let i = 0; i < headers.length; i += 1) {
+      const header = headers[i].replace(/\s*\([^)]*\)\s*$/, '');
+      if (aliases.indexOf(header) >= 0) { mapping[key] = i; return; }
+    }
+  });
+  const rows = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const cells = splitCsvLine(lines[i], delimiter);
+    const row = {};
+    Object.keys(mapping).forEach(function (key) { row[key] = cells[mapping[key]] || ''; });
+    rows.push(row);
+  }
+  return rows;
+}
+
+/* Numeri con virgola o punto, migliaia con il separatore opposto. */
+function parseDiaryNumber(value) {
+  const text = String(value == null ? '' : value).replace(/[^0-9.,-]/g, '');
+  if (!text) return null;
+  const lastComma = text.lastIndexOf(',');
+  const lastDot = text.lastIndexOf('.');
+  let normalized = text;
+  if (lastComma >= 0 && lastDot >= 0) {
+    const decimal = lastComma > lastDot ? ',' : '.';
+    const thousand = decimal === ',' ? '.' : ',';
+    normalized = text.split(thousand).join('').replace(decimal, '.');
+  } else if (lastComma >= 0) {
+    normalized = text.replace(',', '.');
+  }
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+const IT_MONTHS = { gen: 1, genn: 1, feb: 2, mar: 3, apr: 4, mag: 5, giu: 6, lug: 7, ago: 8, set: 9, sett: 9, ott: 10, nov: 11, dic: 12 };
+const EN_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+function pad2(value) { return (Number(value) < 10 ? '0' : '') + Number(value); }
+
+/* Le date arrivano come 2026-03-05, 05/03/2026, "5 marzo 2026" o "March 5, 2026". */
+function parseDiaryDate(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  let m = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+  m = text.match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/);
+  if (m) {
+    let year = Number(m[3]);
+    if (year < 100) year += 2000;
+    return year + '-' + pad2(m[2]) + '-' + pad2(m[1]);
+  }
+  const words = text.toLowerCase().split(/[\s.,-]+/).filter(Boolean);
+  const month = words.map(function (w) { return IT_MONTHS[w.slice(0, 4)] || IT_MONTHS[w.slice(0, 3)] || EN_MONTHS[w.slice(0, 3)]; }).filter(Boolean)[0];
+  const numbers = words.map(Number).filter(function (n) { return isFinite(n); });
+  const year = numbers.filter(function (n) { return n >= 2000 && n <= 2100; })[0];
+  const day = numbers.filter(function (n) { return n >= 1 && n <= 31; })[0];
+  if (month && day && year) return year + '-' + pad2(month) + '-' + pad2(day);
+  return '';
+}
+
+function hashString(value) {
+  let hash = 5381;
+  const text = String(value || '');
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  return hash;
+}
+
+/* Converte il testo di un export in voci del diario.
+   Restituisce { entries, water, warnings }: le voci hanno un id stabile,
+   così importare due volte lo stesso file non duplica nulla. */
+function diaryParse(text, options) {
+  const opts = options || {};
+  const rows = parseCsvRows(text).slice(0, 3000);
+  const entries = [];
+  const water = {};
+  const warnings = [];
+  if (!rows.length) return { entries: entries, water: [], warnings: ['Nessuna riga leggibile: serve un export CSV con intestazione.'] };
+
+  rows.forEach(function (row, index) {
+    const date = parseDiaryDate(row.date) || opts.defaultDate || '';
+    if (!date) {
+      if (warnings.length < 3) warnings.push('Riga ' + (index + 2) + ': data non riconosciuta, riga saltata.');
+      return;
+    }
+    const kcal = parseDiaryNumber(row.kcal);
+    const name = String(row.name || '').trim().slice(0, 120);
+    const p = parseDiaryNumber(row.p) || 0;
+    const c = parseDiaryNumber(row.c) || 0;
+    const fat = parseDiaryNumber(row.fat) || 0;
+    const waterValue = parseDiaryNumber(row.water);
+    if (waterValue != null && waterValue > 0) {
+      water[date] = Math.round(waterValue > 50 ? waterValue : waterValue * 1000);
+    }
+    if (!name && kcal == null) return;
+    const mealName = String(row.meal || 'Pasto').slice(0, 40);
+    entries.push({
+      id: 'ext_' + Math.abs(hashString((opts.source || 'import') + '|' + date + '|' + mealName + '|' + (name || kcal))).toString(36),
+      date: date,
+      meal: mealName,
+      foodName: name || ('Riepilogo esterno: ' + mealName),
+      grams: parseDiaryNumber(row.grams),
+      kcal: kcal == null ? 0 : Math.round(kcal),
+      p: Math.round(p * 10) / 10,
+      c: Math.round(c * 10) / 10,
+      fat: Math.round(fat * 10) / 10,
+      fiber: parseDiaryNumber(row.fiber),
+      source: opts.source || 'import'
+    });
+  });
+
+  return {
+    entries: entries,
+    water: Object.keys(water).map(function (date) { return { date: date, amount: water[date] }; }),
+    warnings: warnings
+  };
 }
 
 /* ==================== TCX / CSV / FIT parsing ==================== */
@@ -495,7 +977,7 @@ async function searchOpenFoodFactsByBarcode(barcode) {
   if (!code) return null;
   const url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json';
   try {
-    const data = await requestJson(url);
+    const data = await requestJson(url, { headers: { 'User-Agent': appAgent(), 'Accept': 'application/json' } });
     if (!data || data.status !== 1 || !data.product) return null;
     const p = data.product;
     const n = (p && p.nutriments) || {};
@@ -521,5 +1003,3 @@ async function searchOpenFoodFactsByBarcode(barcode) {
     return null;
   }
 }
-
-module.exports = Object.assign(module.exports, { searchOpenFoodFactsByBarcode });

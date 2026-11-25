@@ -1,0 +1,903 @@
+/* Fuel Coach — interfaccia estesa.
+   Contiene ciò che app.js non copriva: la nuova dashboard dell'atleta con schede
+   e box, il diario con importazione dai servizi esterni, le ricette da generare
+   o assegnare, la messaggistica con i canali esterni e le preferenze di suono.
+   Gira sopra la superficie pubblicata da app.js (window.FC). */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  if (!FC) return;
+
+  /* ---------------- utilità condivise ---------------- */
+  var X = (window.FCX = window.FCX || {});
+  var esc = FC.util.esc;
+  var api = FC.util.api;
+
+  X.toast = FC.util.toast;
+  X.esc = esc;
+  X.num = FC.util.num;
+  X.r0 = FC.util.r0;
+  X.today = FC.util.today;
+  X.save = FC.util.save;
+  X.render = FC.util.render;
+  X.uid = FC.util.uid;
+
+  function state() { return FC.getState(); }
+  function role() { return FC.getRole(); }
+  function me() { return FC.getMe(); }
+  function athleteById(id) { return FC.model.athleteById(id); }
+  function foodById(id) { return FC.model.foodById(id); }
+  X.athleteById = athleteById;
+  X.foodById = foodById;
+  X.state = state;
+
+  X.macros = function (list, foods) {
+    if (window.FCRecipes) return window.FCRecipes.computeMacros({ ingredients: list }, foods || (state() || {}).foods || []);
+    return { kcal: 0, p: 0, c: 0, fat: 0, perServing: { kcal: 0, p: 0, c: 0, fat: 0 } };
+  };
+
+  X.byId = function (id) { return document.getElementById(id); };
+  X.escAttr = function (value) { return esc(value); };
+
+  X.when = function (ts) {
+    if (!ts) return '—';
+    try { return new Date(ts).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return String(ts); }
+  };
+
+  X.dateLabel = function (value) {
+    var text = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+    var date = new Date(text + 'T12:00:00');
+    return date.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+
+  /* ---------------- suoni e notifiche di sistema ---------------- */
+  var PREFS_KEY = 'fuelcoach.notify';
+
+  X.prefs = function () {
+    var fallback = { sound: 'chime', soundOn: true, desktop: false, vibrate: true };
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      return Object.assign(fallback, parsed && typeof parsed === 'object' ? parsed : {});
+    } catch (e) { return fallback; }
+  };
+
+  X.savePrefs = function (patch) {
+    var next = Object.assign(X.prefs(), patch || {});
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch (e) { /* navigazione privata */ }
+    return next;
+  };
+
+  var TONES = {
+    chime: [{ f: 880, t: 0 }, { f: 1320, t: 0.12 }],
+    ping: [{ f: 1046, t: 0 }],
+    basso: [{ f: 320, t: 0 }, { f: 240, t: 0.1 }],
+    trillo: [{ f: 1180, t: 0 }, { f: 1180, t: 0.09 }, { f: 1180, t: 0.18 }],
+    silenzio: []
+  };
+
+  /* Il suono è sintetizzato: nessun file da scaricare, funziona anche offline.
+     Su iOS parte solo dopo un gesto dell'utente: le preferenze si aprono da un
+     tocco, quindi il contesto audio è già sbloccato. */
+  var audioCtx = null;
+  X.playSound = function (name) {
+    var prefs = X.prefs();
+    if (!prefs.soundOn) return;
+    var notes = TONES[name || prefs.sound] || TONES.chime;
+    if (!notes.length) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+      notes.forEach(function (note) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = note.f;
+        var start = audioCtx.currentTime + note.t;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.3);
+      });
+      if (prefs.vibrate && navigator.vibrate) navigator.vibrate(18);
+    } catch (e) { /* audio non disponibile */ }
+  };
+
+  X.notify = function (title, body) {
+    var prefs = X.prefs();
+    X.playSound();
+    if (!prefs.desktop || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try {
+      new Notification(title, { body: body, tag: 'fuel-coach', silent: true });
+    } catch (e) { /* alcuni browser richiedono il service worker */ }
+  };
+
+  X.askDesktop = function () {
+    if (typeof Notification === 'undefined') return Promise.resolve('unsupported');
+    if (Notification.permission === 'granted') return Promise.resolve('granted');
+    try { return Notification.requestPermission(); } catch (e) { return Promise.resolve('denied'); }
+  };
+
+  /* ---------------- componenti ---------------- */
+  X.ring = function (value, max, label, center) {
+    var pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+    var r = 44;
+    var circumference = 2 * Math.PI * r;
+    var dash = (pct * circumference).toFixed(1) + ' ' + circumference.toFixed(1);
+    return '<div class="ring"><svg viewBox="0 0 104 104" aria-hidden="true">' +
+      '<circle class="track" cx="52" cy="52" r="' + r + '"></circle>' +
+      '<circle class="value" cx="52" cy="52" r="' + r + '" stroke-dasharray="' + dash + '"></circle>' +
+      '</svg><span class="center"><span><b>' + esc(center == null ? Math.round(pct * 100) + '%' : center) + '</b><small>' + esc(label || '') + '</small></span></span></div>';
+  };
+
+  X.tile = function (options) {
+    var o = options || {};
+    return '<section class="tile' + (o.hero ? ' hero' : '') + '">' +
+      '<div class="tile-head"><span class="tile-label">' + esc(o.label || '') + '</span>' +
+      (o.chip || '') + '</div>' +
+      (o.body || '') +
+      (o.footer || '') +
+      '</section>';
+  };
+
+  X.progressBar = function (value, max, overOk) {
+    var pct = max > 0 ? Math.round(value / max * 100) : 0;
+    var over = !overOk && value > max * 1.03;
+    return '<div class="bar' + (over ? ' over' : '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>';
+  };
+
+  X.macroLine = function (m) {
+    return 'P ' + FC.util.num1(m.p) + ' g · C ' + FC.util.num1(m.c) + ' g · G ' + FC.util.num1(m.fat) + ' g';
+  };
+
+  /* Barra in basso per telefono e testata personale per ogni ruolo. */
+  X.athleteTabs = [
+    { id: 'oggi', label: 'Oggi', icon: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>' },
+    { id: 'piano', label: 'Piano', icon: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>' },
+    { id: 'diario', label: 'Diario', icon: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>' },
+    { id: 'allenamenti', label: 'Training', icon: '<path d="M4 12h4l3-7 4 14 3-7h2"/>' },
+    { id: 'salute', label: 'Salute', icon: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>' },
+    { id: 'ricette', label: 'Ricette', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
+    { id: 'messaggi', label: 'Messaggi', icon: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>' },
+    { id: 'profilo', label: 'Profilo', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' }
+  ];
+
+  /* ==================================================================== */
+  /*  Dashboard dell'atleta                                                */
+  /* ==================================================================== */
+  var view = { tab: 'oggi', day: 0 };
+  var pulse = { timer: null, last: 0 };
+
+  function currentAthlete() {
+    var s = state();
+    if (!s || !Array.isArray(s.athletes) || !s.athletes.length) return null;
+    var mine = me() && me().athleteId ? athleteById(me().athleteId) : null;
+    return mine || s.athletes[0];
+  }
+
+  function schemeById(id) { return FC.model.schemeById(id); }
+  function dayScheme(a, index) {
+    var id = a && a.week ? a.week[index] : null;
+    return id ? schemeById(id) : null;
+  }
+  function todayIndex() { return (new Date().getDay() + 6) % 7; }
+
+  function unreadFor(a) {
+    return (a.notes || []).filter(function (n) { return n && n.author === 'coach' && !n.readAt && !n._deleted; }).length;
+  }
+
+  function topbar(a) {
+    var unread = unreadFor(a);
+    return '<header class="topbar">' +
+      '<span class="brand" style="padding:0;font-size:15px;gap:9px">' +
+        '<span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>' +
+        '<span>Fuel <em>Coach</em></span>' +
+      '</span>' +
+      '<div class="actions">' +
+        '<button class="iconbtn" data-x-tab="messaggi" aria-label="Messaggi">' +
+          '<svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg>' +
+          (unread ? '<span class="count">' + unread + '</span>' : '') +
+        '</button>' +
+        '<button class="iconbtn" data-x-toggle-theme aria-label="Cambia tema">' +
+          '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
+        '</button>' +
+        '<button class="iconbtn" data-x-profile="1" aria-label="Profilo">' +
+          '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' +
+        '</button>' +
+      '</div>' +
+    '</header>';
+  }
+
+  function tabbar() {
+    return '<div class="tabs" style="margin-bottom:16px">' + X.athleteTabs.map(function (t) {
+      return '<button data-x-tab="' + t.id + '" class="' + (view.tab === t.id ? 'on' : '') + '">' +
+        '<svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px">' + t.icon + '</svg>' + t.label + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function render(meInfo, st) {
+    void meInfo; void st;
+    var host = X.byId('view-mio');
+    var a = currentAthlete();
+    if (!host) return;
+    if (!a) { host.innerHTML = '<div class="empty-box">Profilo non collegato a questa sessione.</div>'; return; }
+    if (FC.getDay) view.day = FC.getDay();
+
+    var body = '';
+    if (view.tab === 'piano') body = tabPiano(a);
+    else if (view.tab === 'diario') body = tabDiario(a);
+    else if (view.tab === 'allenamenti') body = tabAllenamenti(a);
+    else if (view.tab === 'salute') body = tabSalute(a);
+    else if (view.tab === 'ricette') body = tabRicette(a);
+    else if (view.tab === 'messaggi') body = tabMessaggi(a);
+    else if (view.tab === 'profilo') body = tabProfilo(a);
+    else body = tabOggi(a);
+
+    host.innerHTML = topbar(a) + tabbar() + body +
+      '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
+  }
+
+  /* ---- scheda: oggi ---- */
+  function tabOggi(a) {
+    var index = todayIndex();
+    var sc = dayScheme(a, index);
+    var plan = sc ? FC.model.computeDay(a, sc) : null;
+    var target = plan ? plan.target : (a.base || 0);
+    var eaten = (a.foodLog || []).filter(function (l) { return l.date === X.today(); });
+    var kcalEaten = eaten.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
+    var p = eaten.reduce(function (s, l) { return s + (Number(l.p) || 0); }, 0);
+    var c = eaten.reduce(function (s, l) { return s + (Number(l.c) || 0); }, 0);
+    var fat = eaten.reduce(function (s, l) { return s + (Number(l.fat) || 0); }, 0);
+    var hydration = (a.hydration || []).filter(function (h) { return h.date === X.today(); })
+      .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
+    var hydrationGoal = hydrationGoalFor(a, plan);
+    var mt = FC.model.macroTargets(a, target);
+    var days = FC.DAYS_FULL;
+
+    var hero = X.tile({
+      hero: true,
+      label: X.dateLabel(X.today()),
+      chip: sc ? '<span class="chip"><i class="dot" style="background:' + FC.LOADS[sc.load].color + '"></i>' + FC.LOADS[sc.load].label + '</span>' : '<span class="chip">giorno libero</span>',
+      body: '<div class="big">' + (sc ? esc(sc.name) : 'Nessun piano per oggi') + '</div>' +
+        '<div class="rings" style="margin-top:6px">' +
+          X.ring(kcalEaten, target || 1, 'kcal', X.r0(kcalEaten)) +
+          '<div class="grow" style="min-width:150px">' +
+            '<div class="hint" style="margin:0 0 6px">Obiettivo di oggi <b>' + X.r0(target) + ' kcal</b>' +
+              (target ? ' · restano ' + X.r0(Math.max(0, target - kcalEaten)) : '') + '</div>' +
+            X.progressBar(kcalEaten, target || 1) +
+            '<div class="hint" style="margin:8px 0 0">' + X.macroLine({ p: p, c: c, fat: fat }) +
+              ' <span class="hint">su ' + FC.util.num1(mt.p) + '/' + FC.util.num1(mt.c) + '/' + FC.util.num1(mt.fat) + ' g</span></div>' +
+          '</div>' +
+        '</div>',
+      footer: '<div class="row-tight" style="margin-top:4px">' +
+        '<button class="btn sm primary" data-x-tab="diario">Registra un pasto</button>' +
+        '<button class="btn sm" data-x-tab="piano">Vedi il piano</button></div>'
+    });
+
+    var hydro = X.tile({
+      label: 'Idratazione',
+      chip: '<span class="chip' + (hydration >= hydrationGoal ? ' ok' : '') + '">' + Math.round(hydration / hydrationGoal * 100) + '%</span>',
+      body: '<div class="big">' + (hydration / 1000).toFixed(1).replace('.', ',') + ' <small>/ ' + (hydrationGoal / 1000).toFixed(1).replace('.', ',') + ' L</small></div>' +
+        X.progressBar(hydration, hydrationGoal, true),
+      footer: '<div class="row-tight">' +
+        '<button class="btn sm" data-x-hydration="250">+250</button>' +
+        '<button class="btn sm" data-x-hydration="500">+500</button>' +
+        '<button class="btn sm" data-x-hydration="750">+750</button></div>'
+    });
+
+    var weightLog = (a.log || []).filter(function (l) { return l && l.weight; }).slice(-12);
+    var weightTile = X.tile({
+      label: 'Peso',
+      chip: a.weightGoal ? '<span class="chip">obiettivo ' + a.weightGoal.target + ' kg</span>' : '',
+      body: '<div class="big">' + (a.weight ? a.weight : '—') + ' <small>kg</small></div>' +
+        (weightLog.length >= 2 ? FC.util.sparkline(weightLog.map(function (l) { return { v: Number(l.weight), d: l.date }; })).replace('class="spark"', 'class="spark" style="height:46px"') : ''),
+      footer: '<button class="btn sm ghost" data-x-tab="salute">Check-in e test</button>'
+    });
+
+    var lastActivity = (a.activities || []).slice(0, 3);
+    var trainingTile = X.tile({
+      label: 'Ultimi allenamenti',
+      chip: '<span class="chip">' + (a.activities || []).length + '</span>',
+      body: lastActivity.length ? lastActivity.map(function (act) {
+        return '<div class="list-row" style="padding:5px 0"><span class="grow">' + esc(act.name || 'Attività') +
+          '<div class="hint" style="margin:0">' + X.dateLabel(act.date) + (act.distance ? ' · ' + FC.util.num1(act.distance) + ' km' : '') + '</div></span>' +
+          '<span class="kcal">' + (act.duration ? X.r0(act.duration) + '′' : '') + '</span></div>';
+      }).join('') : '<div class="empty">Nessuna attività: collega Strava in Allenamenti.</div>',
+      footer: '<button class="btn sm ghost" data-x-tab="allenamenti">Apri allenamenti</button>'
+    });
+
+    var unread = unreadFor(a);
+    var lastCoach = (a.notes || []).filter(function (n) { return n && n.author === 'coach' && !n._deleted; }).slice(-1)[0];
+    var messageTile = X.tile({
+      label: 'Dal coach',
+      chip: unread ? '<span class="chip bad">' + unread + ' nuovi</span>' : '',
+      body: lastCoach
+        ? '<div class="hint" style="margin:0">' + esc(lastCoach.text.slice(0, 140)) + (lastCoach.text.length > 140 ? '…' : '') +
+          '<div style="margin-top:4px">' + esc(X.when(lastCoach.at || lastCoach.date)) + '</div></div>'
+        : '<div class="empty">Nessun messaggio: scrivi tu al coach.</div>',
+      footer: '<button class="btn sm' + (unread ? ' primary' : '') + '" data-x-tab="messaggi">Apri i messaggi</button>'
+    });
+
+    var assigned = (a.assignedRecipes || []).slice(-1)[0];
+    var recipesTile = X.tile({
+      label: 'Ricette',
+      chip: '<span class="chip">' + (a.assignedRecipes || []).length + ' assegnate</span>',
+      body: assigned
+        ? '<div class="big" style="font-size:16px">' + esc(assigned.name) + '</div><div class="hint" style="margin:4px 0 0">' +
+          esc(assigned.meal || '') + ' · ' + (assigned.macros && assigned.macros.perServing ? assigned.macros.perServing.kcal : '—') + ' kcal</div>'
+        : '<div class="empty">Il coach non ha ancora assegnato ricette.</div>',
+      footer: '<button class="btn sm ghost" data-x-tab="ricette">Vedi le ricette</button>'
+    });
+
+    var freshness = wellnessTile(a);
+    var tiles = hero + hydro + weightTile + messageTile + trainingTile + recipesTile;
+    if (freshness) tiles += freshness;
+
+    return '<div class="page-head"><div><h1>Ciao' + (a.name ? ', ' + esc(String(a.name).split(' ')[0]) : '') + '</h1>' +
+        '<div class="sub">' + (sc ? esc(days[index]) + ' · ' + esc(sc.name) : esc(days[index]) + ' · nessun piano assegnato') +
+        ' · ' + X.r0(target) + ' kcal</div></div>' +
+        '<div class="head-tools"><button class="btn sm" data-x-tab="piano">Settimana</button>' +
+        '<button class="btn sm primary" data-x-tab="messaggi">Scrivi al coach</button></div></div>' +
+      '<div class="tiles">' + tiles + '</div>' +
+      '<div class="card"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
+        '<div class="week">' + FC.DAYS.map(function (d, i) {
+          var s = dayScheme(a, i);
+          return '<button class="day-btn' + (i === index ? ' on' : '') + (s ? '' : ' empty') + '" data-x-day="' + i + '">' +
+            '<span class="dow">' + d + '</span><span class="nm">' + (s ? esc(s.name) : '— libero —') + '</span>' +
+            '<span class="kc">' + (s ? X.r0(FC.model.dayTarget(a, s)) + ' kcal' : '&nbsp;') + '</span></button>';
+        }).join('') + '</div></div>';
+  }
+
+  function hydrationGoalFor(a, plan) {
+    var base = Number(a.weight) ? Math.round(Number(a.weight) * 33 / 50) * 50 : 2500;
+    var training = plan && plan.target && a.base ? Math.round((plan.target - a.base) / 100) * 100 : 0;
+    return Math.max(2000, Math.min(4500, base + Math.max(0, training)));
+  }
+
+  function wellnessTile(a) {
+    var series = (a.wellness || []).slice(-7).reverse();
+    if (!series.length) return '';
+    var latest = series[0];
+    var parts = [];
+    if (latest.restingHr) parts.push('FC riposo ' + latest.restingHr + ' bpm');
+    if (latest.hrv) parts.push('HRV ' + latest.hrv);
+    if (latest.sleepHours) parts.push('sonno ' + FC.util.num1(latest.sleepHours) + ' h');
+    return X.tile({
+      label: 'Recupero',
+      chip: '<span class="chip">' + esc(X.dateLabel(latest.date)) + '</span>',
+      body: '<div class="hint" style="margin:0;font-size:13px">' + (parts.join(' · ') || 'Dati dal tuo dispositivo') + '</div>' +
+        (latest.ctl != null ? '<div class="hint" style="margin:6px 0 0">Fitness ' + FC.util.num1(latest.ctl) + ' · fatica ' + FC.util.num1(latest.atl) + '</div>' : '')
+    });
+  }
+
+  /* ---- scheda: piano ---- */
+  function tabPiano(a) {
+    var index = view.day || 0;
+    var sc = dayScheme(a, index);
+    if (!sc) {
+      return '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
+        '<span class="chip">giorno libero</span></div>' +
+        '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div>' +
+        '<div class="week" style="margin-top:14px">' + FC.DAYS.map(function (d, i) {
+          return '<button class="day-btn' + (i === index ? ' on' : '') + '" data-x-day="' + i + '"><span class="dow">' + d + '</span><span class="nm">' + (dayScheme(a, i) ? esc(dayScheme(a, i).name) : '— libero —') + '</span></button>';
+        }).join('') + '</div></div>';
+    }
+    return '<div class="card"><div class="card-head"><h2>Settimana</h2>' +
+        '<button class="btn sm ghost" data-act="printWeek">Stampa</button></div>' + FC.render.weekStrip(a) + '</div>' +
+      FC.render.roDay(a, sc, index);
+  }
+
+  /* ---- scheda: diario ---- */
+  function tabDiario(a) {
+    var day = X.today();
+    var logs = (a.foodLog || []).filter(function (l) { return l.date === day; });
+    var byMeal = {};
+    logs.forEach(function (l) {
+      var key = l.meal || 'Pasto';
+      (byMeal[key] = byMeal[key] || []).push(l);
+    });
+    var total = logs.reduce(function (s, l) {
+      s.kcal += Number(l.kcal) || 0; s.p += Number(l.p) || 0; s.c += Number(l.c) || 0; s.fat += Number(l.fat) || 0; return s;
+    }, { kcal: 0, p: 0, c: 0, fat: 0 });
+    var sc = dayScheme(a, todayIndex());
+    var target = sc ? FC.model.dayTarget(a, sc) : (a.base || 0);
+    var hydration = (a.hydration || []).filter(function (h) { return h.date === day; })
+      .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
+
+    var mealsHtml = Object.keys(byMeal).map(function (meal) {
+      var items = byMeal[meal];
+      var kcal = items.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
+      return '<div class="meal"><div class="meal-head"><span class="meal-name">' + esc(meal) + '</span>' +
+          '<span class="meal-kcal">' + X.r0(kcal) + ' kcal</span></div>' +
+        items.map(function (l) {
+          return '<div class="list-row" style="padding:7px 0"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
+            '<div class="hint" style="margin:0">' + (l.grams ? l.grams + ' g · ' : '') + (Number(l.kcal) || 0) + ' kcal · P ' +
+            FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
+            (l.source ? ' · ' + esc(l.source) : '') + '</div></div>' +
+            '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div>';
+        }).join('') +
+        '<button class="btn ghost sm" data-x-recipe-from-meal="' + esc(meal) + '" style="margin-top:6px">Crea una ricetta da questo pasto</button>' +
+      '</div>';
+    }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
+
+    return '<div class="card"><div class="card-head"><div><h2>Diario di oggi</h2>' +
+        '<div class="hint">' + X.dateLabel(day) + ' · ' + X.r0(total.kcal) + ' kcal su ' + X.r0(target) + '</div></div>' +
+        '<span class="chip">' + X.macroLine(total) + '</span></div>' +
+      X.progressBar(total.kcal, target || 1) +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><h2>Aggiungi un alimento</h2>' +
+        '<span class="chip ok">libreria + database online</span></div>' +
+        '<div class="row wrap" style="gap:8px">' +
+          '<input class="input grow" id="xFoodQuery" placeholder="Cerca: pasta, banana, yogurt greco…" autocomplete="off" style="max-width:320px">' +
+          '<select class="input" id="xFoodMeal" style="max-width:140px"><option>Colazione</option><option>Spuntino</option><option>Pranzo</option><option>Merenda</option><option>Cena</option><option>Durante</option><option>Post attività</option></select>' +
+          '<input class="input num" id="xFoodGrams" type="number" min="1" value="100" style="max-width:90px" aria-label="grammi">' +
+          '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
+        '</div>' +
+        '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach, Open Food Facts e USDA; se nessuna fonte risponde resta la libreria locale.</div>' +
+        '<div id="xFoodResults" style="margin-top:10px"></div>' +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><h2>Pasti di oggi</h2><span class="hint" style="margin:0">' + logs.length + ' voci</span></div>' + mealsHtml + '</div>' +
+
+      '<div class="card"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + hydration + ' ml</span></div>' +
+        X.progressBar(hydration, hydrationGoalFor(a, sc), true) +
+        '<div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
+          '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
+          '<button class="btn sm" data-x-hydration="750">+750 ml</button>' +
+        '</div></div>' +
+
+      '<div class="card"><div class="card-head"><h2>Importa da un’altra app</h2>' +
+        '<span class="chip">MyFitnessPal, Cronometer, Yazio</span></div>' +
+        '<p class="hint">MyFitnessPal e gli altri diari non offrono un’API pubblica: si importa l’export CSV (MyFitnessPal → Impostazioni → Esporta dati) oppure si collega un’automazione con il token personale.</p>' +
+        '<div class="grid" style="gap:8px">' +
+          '<select class="input" id="xImportSource" style="max-width:220px">' +
+            '<option value="mfp">MyFitnessPal</option><option value="cronometer">Cronometer</option>' +
+            '<option value="yazio">Yazio</option><option value="altro">Altro CSV</option></select>' +
+          '<input type="file" id="xImportFile" accept=".csv,.txt" class="input">' +
+          '<button class="btn" data-x-diary-import="1">Importa file</button>' +
+          '<button class="btn ghost" data-x-ingest-token="1">Token per automazioni</button>' +
+        '</div>' +
+        '<div id="xImportResult" class="hint" style="margin-top:8px"></div>' +
+        '<div class="chan-pills" style="margin-top:10px">' +
+          '<span class="chan-pill">Health Auto Export → token</span>' +
+          '<span class="chan-pill">Garmin/Strava → allenamenti</span>' +
+        '</div></div>';
+  }
+
+  /* ---- scheda: allenamenti ---- */
+  function tabAllenamenti(a) {
+    var physio = window.FCPhysio;
+    var activities = (a.activities || []).slice().sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
+    var volume = physio ? physio.weeklyVolume(activities, 8) : [];
+    var chart = physio ? physio.barChart({ rows: volume, label: 'Volume settimanale per sport' }) : '';
+    var fitness = physio ? physio.fitnessFatigue(a.wellness, activities, 56) : [];
+    var loadChart = fitness.length
+      ? physio.lineChart({
+        label: 'Fitness e fatica',
+        height: 170,
+        series: [
+          { name: 'Fitness', color: 'var(--accent)', points: fitness.map(function (d) { return { x: d.x, y: d.ctl }; }), area: true },
+          { name: 'Fatica', color: 'var(--gold)', points: fitness.map(function (d) { return { x: d.x, y: d.atl }; }) }
+        ]
+      })
+      : '';
+
+    return '<div class="card"><div class="card-head"><h2>Volume di allenamento</h2>' +
+        '<span class="chip">' + (activities.length ? 'ultime 8 settimane' : 'nessun dato') + '</span></div>' +
+        chart +
+        '<div class="chart-legend"><span><i style="background:var(--accent)"></i>Ciclismo</span>' +
+        '<span><i style="background:var(--gold)"></i>Corsa</span><span><i style="background:var(--line-strong)"></i>Altro</span></div>' +
+      '</div>' +
+      (loadChart ? '<div class="card"><div class="card-head"><h2>Forma e fatica</h2><span class="hint" style="margin:0">calcolate dai carichi</span></div>' + loadChart + '</div>' : '') +
+      '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
+        '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
+        '<p class="hint">Garmin Connect, Wahoo, Polar, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui insieme a quelle di Strava. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
+        FC.render.integrations(a) +
+      '</div>' +
+      '<div class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="hint" style="margin:0">' + activities.length + '</span></div>' +
+        (activities.length ? activityTable(activities) : '<div class="empty">Nessuna attività sincronizzata.</div>') +
+      '</div>';
+  }
+
+  function activityTable(list) {
+    return '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Sport</th><th>Durata</th><th>Distanza</th><th>FC</th><th>Decisione coach</th></tr></thead><tbody>' +
+      list.slice(0, 60).map(function (act) {
+        var review = act.review && act.review.decision === 'keep' ? 'piano confermato' : (act.review && act.review.decision === 'adapt' ? 'da adattare' : '—');
+        return '<tr><td>' + esc(act.date || '') + '</td><td>' + esc(act.name || '') + '</td>' +
+          '<td>' + esc(act.sport || act.type || '') + '</td>' +
+          '<td>' + (act.duration ? X.r0(act.duration) + ' min' : '—') + '</td>' +
+          '<td>' + (act.distance ? FC.util.num1(act.distance) + ' km' : '—') + '</td>' +
+          '<td>' + (act.avgHr ? act.avgHr : '—') + '</td>' +
+          '<td>' + esc(review) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---- scheda: salute ---- */
+  function tabSalute(a) {
+    return checkinCard(a) +
+      (window.FCPhysio ? window.FCPhysio.athletePane(a) : '') +
+      achievementsCard(a);
+  }
+
+  function checkinCard(a) {
+    var last = (a.log || []).slice(-1)[0];
+    return '<div class="card"><div class="card-head"><h2>Check-in di oggi</h2>' +
+        (last ? '<span class="hint" style="margin:0">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Peso (kg)</span><input class="input num" id="mioWeight" type="number" min="30" max="150" step="0.1" value="' + (a.weight || '') + '"></label>' +
+        '<label class="field"><span>Energia percepita</span><select class="input" id="mioEnergy"><option value="">Non indicata</option><option value="1">1 · Molto bassa</option><option value="2">2 · Bassa</option><option value="3">3 · Nella norma</option><option value="4">4 · Buona</option><option value="5">5 · Ottima</option></select></label>' +
+        '<label class="field"><span>Sonno (ore)</span><input class="input num" id="mioSleep" type="number" min="0" max="24" step="0.5" placeholder="es. 8"></label>' +
+        '<label class="field"><span>Aderenza al piano</span><select class="input" id="mioAdherence"><option value="">Non indicata</option><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select></label>' +
+        '<label class="field"><span>FC a riposo (bpm)</span><input class="input num" id="mioRhr" type="number" min="30" max="110" placeholder="es. 48"></label>' +
+        '<label class="field"><span>HRV (ms)</span><input class="input num" id="mioHrv" type="number" min="0" max="250" placeholder="es. 72"></label>' +
+        '<label class="field"><span>Dolori muscolari</span><select class="input" id="mioSoreness"><option value="">Non indicati</option><option value="1">1 · Nessuno</option><option value="2">2 · Lieve</option><option value="3">3 · Moderato</option><option value="4">4 · Forte</option><option value="5">5 · Molto forte</option></select></label>' +
+        '<label class="field"><span>Note</span><input class="input" id="mioNote" placeholder="appetito, digestione…"></label>' +
+      '</div>' +
+      '<button class="btn primary" data-act="sendCheckin">Invia check-in</button>' +
+    '</div>';
+  }
+
+  function achievementsCard(a) {
+    var earned = (a.achievements || []).length;
+    var list = [
+      { id: 'checkin', label: 'Primo check-in', on: (a.log || []).some(function (l) { return l.author === 'atleta'; }) },
+      { id: 'week', label: 'Settimana di check-in', on: a.streak && a.streak.current >= 7 },
+      { id: 'food', label: '10 pasti registrati', on: (a.foodLog || []).length >= 10 },
+      { id: 'hydro', label: '2 litri in un giorno', on: (a.hydration || []).some(function (h) { return h.amount >= 2000; }) },
+      { id: 'activity', label: 'Prima attività importata', on: (a.activities || []).length > 0 },
+      { id: 'recipe', label: 'Prima ricetta salvata', on: (a.recipes || []).length > 0 }
+    ];
+    return '<div class="card"><div class="card-head"><h2>Traguardi</h2><span class="hint" style="margin:0">' +
+        list.filter(function (x) { return x.on; }).length + ' / ' + list.length + '</span></div>' +
+      '<div class="chan-pills">' + list.map(function (x) {
+        return '<span class="chan-pill' + (x.on ? ' on' : '') + '">' + (x.on ? '✓ ' : '') + esc(x.label) + '</span>';
+      }).join('') + '</div>' +
+      (earned ? '<p class="hint" style="margin-top:8px">' + earned + ' traguardi dal coach.</p>' : '') +
+    '</div>';
+  }
+
+  /* ---- scheda: ricette ---- */
+  function tabRicette(a) {
+    return (window.FCRecipesView ? window.FCRecipesView.athletePane(a) : '<div class="empty-box">Ricette non disponibili.</div>');
+  }
+
+  /* ---- scheda: messaggi ---- */
+  function tabMessaggi(a) {
+    return window.FCMessages ? window.FCMessages.athletePane(a) : '<div class="empty-box">Messaggi non disponibili.</div>';
+  }
+
+  /* ---- scheda: profilo ---- */
+  function tabProfilo(a) {
+    var wg = a.weightGoal;
+    var cp = a.carbPeriodization || { enabled: false, method: 'moderate' };
+    var contact = a.contact || {};
+    var channels = [];
+    if (contact.pref && contact.pref.email) channels.push('email ' + (contact.email || ''));
+    if (contact.pref && contact.pref.telegram) channels.push('Telegram');
+    if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
+    return '<div class="card"><div class="card-head"><h2>Il tuo profilo</h2>' +
+        '<span class="avatar lg">' + esc(FC.util.initials(a.name)) + '</span></div>' +
+      '<dl class="kv">' +
+        '<dt>Sport</dt><dd>' + esc(a.primarySport === 'corsa' ? 'Corsa' : (a.primarySport === 'ciclismo' ? 'Ciclismo' : 'Ciclismo e corsa')) + '</dd>' +
+        '<dt>Obiettivo</dt><dd>' + esc(FC.GOALS[a.goal] ? FC.GOALS[a.goal].label : '—') + '</dd>' +
+        '<dt>Fabbisogno base</dt><dd>' + X.r0(a.base) + ' kcal</dd>' +
+        '<dt>Peso</dt><dd>' + (a.weight ? a.weight + ' kg' : '—') + (wg ? ' · obiettivo ' + wg.target + ' kg fissato dal coach' : '') + '</dd>' +
+        '<dt>Periodizzazione carboidrati</dt><dd>' + (cp.enabled ? 'attiva (' + cp.method + '), impostata dal coach' : 'non attiva') + '</dd>' +
+        '<dt>Canali attivi</dt><dd>' + (channels.length ? esc(channels.join(' · ')) : 'solo app') + '</dd>' +
+      '</dl>' +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
+        '<button class="btn ghost" data-x-toggle-theme>Cambia tema</button>' +
+        '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
+      '</div></div>' +
+      (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
+      passwordCard(a) +
+      '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
+        '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
+        '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>';
+  }
+
+  function passwordCard(a) {
+    void a;
+    if (role() !== 'atleta') return '';
+    return '<div class="card"><div class="card-head"><h2>La tua password</h2></div>' +
+      '<p class="hint" style="margin:0 0 10px">Il coach resta l’unico a poterla reimpostare se la dimentichi.</p>' +
+      '<div class="grid" style="gap:8px">' +
+        '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
+        '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 4 caratteri)" autocomplete="new-password">' +
+        '<button class="btn primary" data-act="athleteChangePass">Cambia password</button>' +
+      '</div></div>';
+  }
+
+  /* ---------------- azioni dell'atleta ---------------- */
+  function searchFoods() {
+    var input = X.byId('xFoodQuery');
+    var host = X.byId('xFoodResults');
+    var query = input ? input.value.trim() : '';
+    if (!host) return;
+    if (query.length < 2) { host.innerHTML = '<div class="empty">Scrivi almeno due caratteri.</div>'; return; }
+    host.innerHTML = '<div class="empty">Ricerca in corso…</div>';
+    api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
+      var foods = Array.isArray(data.foods) ? data.foods : [];
+      var notice = data.notice ? '<div class="notice" style="margin:0 0 10px">' + esc(data.notice) + '</div>' : '';
+      if (!foods.length) {
+        host.innerHTML = notice + '<div class="empty">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
+          '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+          '<input class="input" id="xManualName" placeholder="Nome alimento" style="max-width:200px">' +
+          '<input class="input num" id="xManualKcal" type="number" placeholder="kcal/100 g" style="max-width:120px">' +
+          '<input class="input num" id="xManualP" type="number" placeholder="P" style="max-width:80px">' +
+          '<input class="input num" id="xManualC" type="number" placeholder="C" style="max-width:80px">' +
+          '<input class="input num" id="xManualFat" type="number" placeholder="G" style="max-width:80px">' +
+          '<button class="btn primary sm" data-x-food-manual="1">Aggiungi al diario</button></div>';
+        return;
+      }
+      host.innerHTML = notice + foods.map(function (food, index) {
+        return '<div class="list-row"><div class="grow"><b>' + esc(food.name) + '</b>' +
+          '<div class="hint" style="margin:0">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
+          ' · ' + (food.kcal == null ? 'kcal n/d' : X.r0(food.kcal) + ' kcal/100 g') + ' · P ' + FC.util.num1(food.p) + ' · C ' + FC.util.num1(food.c) + ' · G ' + FC.util.num1(food.fat) +
+          (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
+          '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button></div>';
+      }).join('');
+      X.lastFoodResults = foods;
+    }).catch(function (error) {
+      host.innerHTML = '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(error.message || 'Ricerca non disponibile') + '</div>';
+    });
+  }
+
+  X.addFoodToDiary = function (food, grams, meal) {
+    var gramsValue = Number(grams) > 0 ? Number(grams) : 100;
+    /* Un alimento già in libreria si registra per id; uno arrivato da un
+       database esterno porta i propri valori, così non sporca il catalogo. */
+    var inLibrary = food.libraryId || (food.source === 'local' ? food.id : '');
+    var payload = {
+      foodId: inLibrary || '',
+      grams: gramsValue,
+      meal: meal,
+      date: X.today()
+    };
+    if (!inLibrary) {
+      payload.external = {
+        name: food.name,
+        kcal: Number(food.kcal) || 0,
+        p: Number(food.p) || 0,
+        c: Number(food.c) || 0,
+        fat: Number(food.fat) || 0,
+        source: food.source || 'esterno'
+      };
+    }
+    api('POST', '/api/food-log', payload).then(function (r) {
+      if (r.ok) {
+        var a = currentAthlete();
+        if (a) { a.foodLog = a.foodLog || []; a.foodLog.push(r.entry); }
+        X.toast('Aggiunto: ' + r.entry.foodName);
+        X.render();
+      } else { X.toast(r.error || 'Non aggiunto', true); }
+    }).catch(function (error) { X.toast((error && error.message) || 'Non aggiunto', true); });
+  };
+
+  function addHydration(amount) {
+    api('POST', '/api/hydration', { amount: amount }).then(function () {
+      var a = currentAthlete();
+      if (a) {
+        a.hydration = a.hydration || [];
+        a.hydration.push({ id: 'h_' + Date.now(), amount: amount, date: X.today(), loggedAt: Date.now() });
+      }
+      X.toast('+' + amount + ' ml');
+      X.render();
+    }).catch(function (error) { X.toast((error && error.message) || 'Non registrato', true); });
+  }
+
+  /* ---------------- collegamento iniziale ---------------- */
+  function start() {
+    if (role() !== 'atleta') return;
+    if (pulse.timer) clearInterval(pulse.timer);
+    api('GET', '/api/pulse').then(function (data) { pulse.last = Number(data.lastActivity) || 0; }).catch(function () {});
+    pulse.timer = setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      api('GET', '/api/pulse').then(function (data) {
+        var at = Number(data.lastActivity) || 0;
+        if (pulse.last && at > pulse.last) {
+          X.notify('Fuel Coach', 'Hai un nuovo messaggio dal coach.');
+          FC.render();
+        }
+        pulse.last = at || pulse.last;
+      }).catch(function () {});
+    }, 20000);
+  }
+
+  /* ---------------- eventi della sola interfaccia atleta ---------------- */
+  function onClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var toggleTheme = t.closest('[data-x-toggle-theme]');
+    if (toggleTheme) {
+      var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', current);
+      try { localStorage.setItem('fc_theme', current); } catch (err) { /* nulla */ }
+      if (window.FCTheme) window.FCTheme.refreshMode();
+      X.render();
+      return;
+    }
+
+    var logout = t.closest('[data-x-logout]');
+    if (logout) { if (FC.render.doLogout) FC.render.doLogout(); return; }
+
+    var tab = t.closest('[data-x-tab]');
+    if (tab) { view.tab = tab.getAttribute('data-x-tab'); closePopover(); X.render(); return; }
+
+    var day = t.closest('[data-x-day]');
+    if (day) {
+      view.day = Number(day.getAttribute('data-x-day')) || 0;
+      if (FC.setDay) FC.setDay(view.day);
+      view.tab = 'piano';
+      X.render();
+      return;
+    }
+
+    var hydration = t.closest('[data-x-hydration]');
+    if (hydration) { addHydration(Number(hydration.getAttribute('data-x-hydration')) || 250); return; }
+
+    var searchBtn = t.closest('[data-x-food-search]');
+    if (searchBtn) { searchFoods(); return; }
+
+    var addBtn = t.closest('[data-x-food-add]');
+    if (addBtn) {
+      var food = (X.lastFoodResults || [])[Number(addBtn.getAttribute('data-x-food-add'))];
+      var gramsInput = X.byId('xFoodGrams');
+      var mealInput = X.byId('xFoodMeal');
+      if (food) X.addFoodToDiary(food, gramsInput ? gramsInput.value : 100, mealInput ? mealInput.value : 'Pasto');
+      return;
+    }
+
+    var manual = t.closest('[data-x-food-manual]');
+    if (manual) {
+      var name = (X.byId('xManualName') || {}).value || '';
+      var kcal = Number((X.byId('xManualKcal') || {}).value);
+      if (!name.trim() || !isFinite(kcal) || kcal <= 0) { X.toast('Nome e kcal sono obbligatori', true); return; }
+      X.addFoodToDiary({
+        name: name.trim(), kcal: kcal,
+        p: Number((X.byId('xManualP') || {}).value) || 0,
+        c: Number((X.byId('xManualC') || {}).value) || 0,
+        fat: Number((X.byId('xManualFat') || {}).value) || 0,
+        source: 'inserito a mano'
+      }, (X.byId('xFoodGrams') || {}).value || 100, (X.byId('xFoodMeal') || {}).value || 'Pasto');
+      return;
+    }
+
+    var del = t.closest('[data-x-foodlog-del]');
+    if (del) {
+      var id = del.getAttribute('data-x-foodlog-del');
+      api('DELETE', '/api/food-log', { id: id }).then(function () {
+        var a = currentAthlete();
+        if (a) a.foodLog = (a.foodLog || []).filter(function (l) { return l.id !== id; });
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+
+    var importBtn = t.closest('[data-x-diary-import]');
+    if (importBtn) { importDiary(); return; }
+
+    var tokenBtn = t.closest('[data-x-ingest-token]');
+    if (tokenBtn) { if (window.FCChannels) window.FCChannels.ingestModal(); return; }
+
+    var fromMeal = t.closest('[data-x-recipe-from-meal]');
+    if (fromMeal) {
+      if (window.FCRecipesView) window.FCRecipesView.generatorModal(fromMeal.getAttribute('data-x-recipe-from-meal'));
+      return;
+    }
+
+    var channels = t.closest('[data-x-channels]');
+    if (channels) { if (window.FCChannels) window.FCChannels.modal(); return; }
+
+    var notify = t.closest('[data-x-notify-settings]');
+    if (notify) { if (window.FCChannels) window.FCChannels.soundModal(); return; }
+
+    var profile = t.closest('[data-x-profile]');
+    if (profile) { openProfileMenu(); return; }
+
+    if (!t.closest('#profileMenu')) closePopover();
+  }
+
+  function importDiary() {
+    var input = X.byId('xImportFile');
+    var source = (X.byId('xImportSource') || {}).value || 'mfp';
+    var result = X.byId('xImportResult');
+    if (!input || !input.files || !input.files[0]) { X.toast('Scegli prima il file CSV', true); return; }
+    var file = input.files[0];
+    var reader = new FileReader();
+    if (result) result.textContent = 'Lettura del file…';
+    reader.onload = function (event) {
+      api('POST', '/api/diary-import', { csv: String(event.target.result || ''), source: source }).then(function (r) {
+        var a = currentAthlete();
+        if (a) {
+          /* il server restituisce i conteggi: una ricarica mostra le voci nuove */
+          FC.util.api('GET', '/api/state').then(function (st) {
+            if (st && Array.isArray(st.athletes) && st.athletes[0]) {
+              a.foodLog = st.athletes[0].foodLog || a.foodLog;
+              a.hydration = st.athletes[0].hydration || a.hydration;
+            }
+            X.render();
+          }).catch(function () { X.render(); });
+        }
+        if (result) {
+          result.innerHTML = 'Importate ' + (r.added || 0) + ' voci' + (r.water ? ' e ' + r.water + ' giornate di idratazione' : '') +
+            (r.skipped ? ' · ' + r.skipped + ' già presenti' : '') +
+            (Array.isArray(r.warnings) && r.warnings.length ? '<br>' + r.warnings.map(esc).join('<br>') : '');
+        }
+        X.toast('Diario importato');
+      }).catch(function (error) {
+        if (result) result.textContent = (error && error.message) || 'Importazione non riuscita';
+        X.toast((error && error.message) || 'Importazione non riuscita', true);
+      });
+    };
+    reader.readAsText(file);
+  }
+
+  function openProfileMenu() {
+    var menu = X.byId('profileMenu');
+    if (!menu) return;
+    /* Il coach ha le viste di app.js: il pulsante apre lo stesso menu "Altro"
+       che usa il telefono, invece di un profilo che non esiste. */
+    if (role() !== 'atleta') {
+      menu.innerHTML = '';
+      menu.classList.remove('on');
+      var more = document.createElement('button');
+      more.setAttribute('data-act', 'moreMenu');
+      more.setAttribute('data-x-profile', '1');
+      document.body.appendChild(more);
+      more.click();
+      more.remove();
+      return;
+    }
+    var items = [
+      ['x-tab-messaggi', 'Messaggi'],
+      ['x-tab-profilo', 'Profilo e impostazioni'],
+      ['x-channels', 'Canali e notifiche'],
+      ['x-toggle', 'Cambia tema'],
+      ['x-logout', 'Esci']
+    ];
+    menu.innerHTML = items.map(function (item) {
+      var attr = item[0] === 'x-channels' ? 'data-x-channels="1"' : (item[0] === 'x-toggle' ? 'data-x-toggle-theme' : (item[0] === 'x-logout' ? 'data-x-logout="1"' : 'data-x-tab="' + item[0].replace('x-tab-', '') + '"'));
+      return '<button ' + attr + ' class="' + (item[0] === 'x-logout' ? 'danger' : '') + '">' + esc(item[1]) + '</button>';
+    }).join('');
+    menu.classList.add('on');
+  }
+  function closePopover() {
+    var menu = X.byId('profileMenu');
+    if (menu) menu.classList.remove('on');
+  }
+
+  function onInput(e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'xFoodQuery' && t.value.trim().length >= 3) searchFoods();
+  }
+
+  document.addEventListener('click', onClick);
+  document.addEventListener('input', onInput);
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-x-profile]') || t.closest('#profileMenu')) return;
+    closePopover();
+  });
+
+  window.FCAthlete = {
+    render: render,
+    start: start,
+    current: currentAthlete,
+    resetDay: function (index) { view.day = index; }
+  };
+})();

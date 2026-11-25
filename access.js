@@ -33,6 +33,12 @@ const PERMISSIONS = {
     'backup:export',
     'activities:read',
     'activities:review',
+    'messages:read',
+    'messages:write',
+    'tests:write',
+    'athlete-targets',
+    'recipes:publish',
+    'channels:test',
     'password:coach'
   ],
   atleta: [
@@ -41,12 +47,14 @@ const PERMISSIONS = {
     'note:write',
     'food-log:write',
     'hydration:write',
-    'weight-goal:write',
-    'carb-periodization:write',
     'recipes:read',
+    'recipes:write',
     'integrations:self',
     'activities:upload',
     'achievements:read',
+    'messages:self',
+    'channels:self',
+    'diary:import',
     'password:self'
   ]
 };
@@ -122,6 +130,21 @@ function generatePassword(length) {
 }
 
 /* ---------------- impostazioni operative ---------------- */
+/* I tre colori di base del sito: panna, rosso e grigio scuro. Tutte le altre
+   tinte del tema si ricavano da questi (vedi theme.js). */
+const DEFAULT_THEME = Object.freeze({ cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' });
+const THEME_KEYS = ['cream', 'red', 'charcoal'];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+function normalizeTheme(raw) {
+  const out = {};
+  THEME_KEYS.forEach(function (key) {
+    const value = raw && typeof raw[key] === 'string' ? raw[key].trim() : '';
+    out[key] = HEX_COLOR.test(value) ? value.toUpperCase() : DEFAULT_THEME[key];
+  });
+  return out;
+}
+
 const DEFAULT_SETTINGS = Object.freeze({
   maintenance: false,
   loginMaxFailures: 8,
@@ -129,7 +152,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   snapshotIntervalMinutes: 60,
   snapshotRetentionDays: 14,
   allowAthleteSelfPassword: true,
-  sessionTtlDays: 30
+  sessionTtlDays: 30,
+  theme: DEFAULT_THEME
 });
 
 const SETTINGS_BOUNDS = {
@@ -141,7 +165,10 @@ const SETTINGS_BOUNDS = {
 };
 
 function normalizeSettings(raw) {
-  const out = Object.assign({}, DEFAULT_SETTINGS);
+  /* Il tema resta quello già salvato se la modifica non lo contiene: un
+     salvataggio parziale non deve riportare la tavolozza ai colori di fabbrica. */
+  const theme = raw && raw.theme && typeof raw.theme === 'object' ? raw.theme : DEFAULT_THEME;
+  const out = Object.assign({}, DEFAULT_SETTINGS, { theme: normalizeTheme(theme) });
   if (!raw || typeof raw !== 'object') return out;
   if (typeof raw.maintenance === 'boolean') out.maintenance = raw.maintenance;
   if (typeof raw.allowAthleteSelfPassword === 'boolean') out.allowAthleteSelfPassword = raw.allowAthleteSelfPassword;
@@ -169,6 +196,23 @@ function applySettingsPatch(current, patch) {
   if (patch.allowAthleteSelfPassword !== undefined) {
     if (typeof patch.allowAthleteSelfPassword !== 'boolean') errors.push('allowAthleteSelfPassword deve essere vero o falso');
     else next.allowAthleteSelfPassword = patch.allowAthleteSelfPassword;
+  }
+  if (patch.theme !== undefined) {
+    if (!patch.theme || typeof patch.theme !== 'object') {
+      errors.push('theme deve essere un oggetto con cream, red e charcoal');
+    } else {
+      const changed = {};
+      THEME_KEYS.forEach(function (key) {
+        if (patch.theme[key] === undefined) return;
+        const value = String(patch.theme[key] || '').trim();
+        if (!HEX_COLOR.test(value)) {
+          errors.push('theme.' + key + ' deve essere un colore esadecimale #RRGGBB');
+          return;
+        }
+        changed[key] = value.toUpperCase();
+      });
+      next.theme = normalizeTheme(Object.assign({}, next.theme, changed));
+    }
   }
   Object.keys(SETTINGS_BOUNDS).forEach(function (key) {
     if (patch[key] === undefined) return;
@@ -251,6 +295,9 @@ module.exports = {
   verifyPassword,
   generatePassword,
   DEFAULT_SETTINGS,
+  DEFAULT_THEME,
+  THEME_KEYS,
+  normalizeTheme,
   SETTINGS_BOUNDS,
   normalizeSettings,
   applySettingsPatch,

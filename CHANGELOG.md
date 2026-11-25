@@ -3,6 +3,69 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.5.0]
+
+### Aggiunto
+
+- **Ricerca alimenti riparata e con tre fonti**: il vecchio endpoint di Open
+  Food Facts restituiva risposte pesanti e veniva rallentato senza uno
+  User-Agent dedicato. Ora la ricerca usa il servizio `search.openfoodfacts.org`
+  con i soli campi necessari, passa a USDA FoodData Central se Open Food Facts
+  non risponde e infine alla libreria locale, dicendo all'utente quale fonte sta
+  vedendo. Allergeni riportati in italiano, energia ricavata dai kJ quando manca
+  in kcal, e l'atleta può registrare nel diario un alimento esterno senza prima
+  importarlo nel catalogo.
+- **Catalogo ricette** (`recipes.js`): 26 ricette pronte con porzioni, grammature
+  e procedimento. Le grammature si scalano per porzioni o per calorie-obiettivo,
+  il coach le assegna a un atleta (o a un gruppo) con una copia nello storico e
+  l'atleta può generare una ricetta dagli alimenti di un pasto. Importazione
+  facoltativa dal catalogo gratuito TheMealDB.
+- **Check-in atleta completo**: bioimpedenziometria (peso, massa grassa e magra,
+  acqua, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance
+  (lattato a passi, VO2max, FTP, MAP, potenza critica, VAM, passo di soglia).
+  Grafici con interpolazione (LT1 a baseline+0,5, LT2 a 4 mmol/L, Dmax),
+  tendenze con proiezione a 30 giorni, fitness/fatica dai carichi, zone derivate
+  e una lettura automatica dei dati. L'atleta li consulta, il coach li inserisce.
+- **Messaggistica completa sui due lati**: un thread unico per atleta, con
+  invio dal coach e dall'atleta, stato di lettura, indicatore in tempo reale
+  (`/api/pulse`) e suono sintetizzato con avviso di sistema facoltativo.
+- **Canali esterni configurabili da entrambi i lati** (`channels.js`): email con
+  Resend, Telegram con bot e collegamento a codice monouso (webhook o verifica
+  manuale) e WhatsApp Cloud API, più il collegamento diretto `wa.me` quando la
+  Cloud API non è configurata. Ogni lato attiva i propri canali e può inviare
+  una prova.
+- **Dashboard atleta rinnovata**: box e schede per calorie, idratazione, peso,
+  recupero, allenamenti, messaggi e ricette; navigazione a otto sezioni con
+  barra personale, menu del profilo e uscita sempre raggiungibile.
+- **Servizi di allenamento**: Intervals.icu porta anche il benessere quotidiano
+  (riposo, HRV, sonno, peso, fitness) accanto alle attività; la scheda spiega
+  come collegare Garmin, Wahoo, Polar, Suunto e Zwift tramite Intervals.icu.
+- **Diario collegabile a servizi esterni**: importazione dei file CSV di
+  MyFitnessPal, Cronometer e Yazio con riconoscimento delle colonne in italiano
+  e in inglese, e un token personale con endpoint `POST /api/ingest` per le
+  automazioni (Health Auto Export, script, IFTTT).
+- **Tema a tre colori configurabile dall'amministratore**: panna, rosso e grigio
+  scuro (`theme.js`). Da quei tre colori si ricavano tutte le variabili CSS del
+  tema chiaro e scuro, con i contrasti corretti automaticamente; l'anteprima
+  segnala le combinazioni poco leggibili.
+
+### Cambiato
+
+- **Obiettivo peso e periodizzazione dei carboidrati** sono impostati solo dal
+  coach: l'atleta li vede ma non li modifica. Le rotte rifiutano l'atleta.
+- **Interfaccia con i tre colori di base**: barra laterale in grigio scuro,
+  accento rosso, sfondo panna; marchio e icona dell'app ridisegnati.
+- Schema dell'archivio **v8**: aggiunge valutazioni, benessere, ricette
+  assegnate e contatti dei canali. La migrazione è additiva e conserva il tema.
+- Il check-in accetta FC a riposo, HRV e dolori muscolari.
+
+### Corretto
+
+- Le ricette non sono più vuote: il catalogo viene completato all'avvio senza
+  toccare quelle già modificate o eliminate dal coach.
+- La ricerca alimentare funziona anche quando Open Food Facts limita le
+  richieste, perché passa alla fonte successiva invece di dare errore.
+
 ## [3.4.2]
 
 ### Cambiato

@@ -15,7 +15,7 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 7;
+  var SCHEMA_VERSION = 8;
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -326,6 +326,13 @@
       if (!Array.isArray(a.hydration)) a.hydration = [];
       if (!Array.isArray(a.achievements)) a.achievements = [];
       if (!Array.isArray(a.activities)) a.activities = [];
+      if (!Array.isArray(a.tests)) a.tests = [];
+      if (!Array.isArray(a.wellness)) a.wellness = [];
+      if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
+      if (!Array.isArray(a.recipes)) a.recipes = [];
+      if (!a.contact || typeof a.contact !== 'object') {
+        a.contact = { email: '', whatsapp: '', telegramChatId: '', pref: { email: false, telegram: false, whatsapp: false, app: true } };
+      }
       if (!a.integrations) a.integrations = {};
       if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
       if (!a.carbPeriodization) a.carbPeriodization = { enabled: false, method: 'moderate' };
@@ -338,7 +345,7 @@
       if (a.bodyFat === undefined) a.bodyFat = '';
       if (a.restrictions === undefined) a.restrictions = '';
       if (a.supplements === undefined) a.supplements = '';
-      if (!a.integrations) a.integrations = {};
+      if (!['ciclismo', 'corsa', 'entrambi'].indexOf(a.primarySport) >= 0) a.primarySport = 'entrambi';
     });
 
     S.schemes.forEach(function (s) {
@@ -434,6 +441,54 @@
     var l = LOADS[sc.load] || LOADS.moderato;
     return Math.round(a.base * l.mult * (1 + ((sc.adj || 0) / 100)));
   }
+
+  /* ===================== superficie per le viste aggiuntive ===================== */
+  /* app.js espone qui ciò che extras.js deve usare: stato, ruoli, modelli e
+     funzioni già scritte. Uso `var FC` e assegno i getter, perché S cambia
+     quando lo stato viene ricaricato dal server. */
+  var FC = (window.FC = window.FC || {});
+  FC.getState = function () { return S; };
+  FC.getRole = function () { return ROLE; };
+  FC.getMe = function () { return ME; };
+  FC.SCHEMA_VERSION = SCHEMA_VERSION;
+  FC.CATS = CATS;
+  FC.LOADS = LOADS;
+  FC.DAYS = DAYS;
+  FC.DAYS_FULL = DAYS_FULL;
+  FC.GOALS = GOALS;
+  FC.util = {
+    esc: esc, num: num, num1: num1, r0: r0, clamp: clamp, today: today, todayStr: todayStr,
+    dateStr: dateStr, initials: initials, uid: uid, safeHref: safeHref, api: api, toast: toast,
+    openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog, field: field,
+    macroBox: macroBox, sparkline: sparkline, save: save, render: render, show: show
+  };
+  FC.model = {
+    athlete: athlete, athleteById: athleteById, schemeById: schemeById, foodById: foodById,
+    computeDay: computeDay, dayTarget: dayTarget, macroTargets: macroTargets, nutr: nutr,
+    zeroN: zeroN, schemeMacros: schemeMacros
+  };
+  FC.render = {
+    integrations: function (a) { return integrationsCard(a); },
+    checkinDetails: checkinDetails,
+    weekStrip: weekStrip,
+    roDay: roDay,
+    isStaff: isStaff,
+    isAdmin: isAdmin,
+    can: can,
+    doLogout: function () { doLogout(); },
+    refresh: function () { return refresh(); },
+    setDay: function (index) { UI.day = Number(index) || 0; }
+  };
+  FC.applyTheme = function () {
+    if (!window.FCTheme) return;
+    var current = S && S.settings && S.settings.theme ? S.settings.theme : null;
+    if (current) window.FCTheme.setPalette(current);
+    else window.FCTheme.refreshMode();
+  };
+  /* Il giorno scelto vive in app.js (ui del piano): le viste aggiuntive lo
+     leggono da qui, così un clic sulla settimana resta coerente ovunque. */
+  FC.getDay = function () { return Number(UI.day) || 0; };
+  FC.setDay = function (index) { UI.day = Math.max(0, Math.min(6, Number(index) || 0)); };
 
   function macroTargets(a, kcal) {
     var k = kcal || a.base || 0;
@@ -621,6 +676,7 @@
     if (side) side.style.display = staff ? '' : 'none';
     if (bn) bn.style.display = staff ? '' : 'none';
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
+    if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
     ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'analytics', 'admin', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
@@ -628,7 +684,18 @@
     });
 
     if (!ROLE) { show('login'); return; }
-    if (ROLE === 'atleta') { show('mio'); renderMio(); return; }
+    /* L'atleta ha una sua interfaccia, costruita in extras.js: schede, box e
+       navigazione propria. Se non è disponibile si resta sulla scheda storica. */
+    if (ROLE === 'atleta') {
+      if (window.FCAthlete && window.FCAthlete.render) {
+        show('mio');
+        window.FCAthlete.render(ME, S);
+      } else {
+        show('mio');
+        renderMio();
+      }
+      return;
+    }
 
     renderNav();
     if (UI.view === 'admin' && isAdmin()) {
@@ -638,7 +705,11 @@
     }
     else if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
     else if (UI.view === 'alimenti') { show('alimenti'); renderAlimenti(); }
-    else if (UI.view === 'ricette') { show('ricette'); renderRicette(); }
+    else if (UI.view === 'ricette') {
+      show('ricette');
+      if (window.FCStaffRecipes && window.FCStaffRecipes.render) window.FCStaffRecipes.render($('#view-ricette'));
+      else renderRicette();
+    }
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
     else if (UI.view === 'spesa') { show('spesa'); renderSpesa(); }
@@ -704,6 +775,9 @@
     if (includeWeight && item.weight) details.push(item.weight + ' kg');
     if (item.energy != null) details.push('energia ' + item.energy + '/5');
     if (item.sleepHours != null) details.push('sonno ' + num1(item.sleepHours) + ' h');
+    if (item.restingHr != null) details.push('FC riposo ' + item.restingHr);
+    if (item.hrv != null) details.push('HRV ' + item.hrv);
+    if (item.soreness != null) details.push('dolori ' + item.soreness + '/5');
     if (item.adherence) details.push('aderenza ' + ({ low: 'bassa', medium: 'media', high: 'alta' }[item.adherence] || item.adherence));
     return details.join(' · ');
   }
@@ -787,15 +861,16 @@
     if (!a) { UI.view = 'atleti'; render(); return; }
     var host = $('#view-atleta');
 
-    var tabs = [['piano', 'Piano'], ['profilo', 'Profilo'], ['note', 'Note'], ['progressi', 'Progressi']];
+    var tabs = [['piano', 'Piano'], ['fisiologia', 'Check-in e test'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
     var tabHtml = tabs.map(function (t) {
-      var noteCount = (a.notes || []).filter(function (n) { return !n._deleted; }).length;
+      var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
       var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
       return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '">' + t[1] + badge + '</button>';
     }).join('');
 
     var body = '';
-    if (UI.tab === 'profilo') body = profilePane(a);
+    if (UI.tab === 'fisiologia' && window.FCPhysiology) body = window.FCPhysiology.coachPane(a);
+    else if (UI.tab === 'profilo') body = profilePane(a);
     else if (UI.tab === 'note') body = notesPane(a);
     else if (UI.tab === 'progressi') body = progressPane(a);
     else body = planPane(a);
@@ -995,7 +1070,8 @@
         field('Intolleranze, allergie, alimenti da evitare', '<textarea class="input" data-ath="restrictions" placeholder="es. intolleranza al lattosio, niente frutta secca…">' + esc(a.restrictions) + '</textarea>') +
         field('Integratori e timing', '<textarea class="input" data-ath="supplements" placeholder="es. maltodestrine 60 g/h in gara…">' + esc(a.supplements) + '</textarea>') +
       '</div>' +
-      accessCard(a);
+      accessCard(a) +
+      (window.FCPhysiology ? window.FCPhysiology.coachControls(a) : '');
   }
 
   function accessCard(a) {
@@ -1017,6 +1093,13 @@
 
   /* ---- scheda: note ---- */
   function notesPane(a) {
+    if (window.FCMessages) {
+      return window.FCMessages.staffPane(a) + '<div class="card">' +
+        '<div class="card-head"><h2>Nota privata</h2><span class="hint" style="margin:0">non visibile all’atleta</span></div>' +
+        '<textarea class="input" id="noteInput" rows="3" placeholder="Osservazione, richiesta, promemoria…"></textarea>' +
+        '<button class="btn primary" data-act="addNote" style="margin-top:10px">Aggiungi nota</button>' +
+      '</div>';
+    }
     var list = (a.notes || []).filter(function (n) { return !n._deleted; }).slice().reverse().map(function (n) {
       var who = n.author === 'atleta' ? 'atleta' : 'coach';
       var priv = (n.author !== 'atleta' && n.vis === false) ? '<span class="tag">privata</span>' : '';
@@ -1096,7 +1179,8 @@
           '<button class="btn sm" data-act="addMeasure">+ Aggiungi misurazione</button></div>' +
         rows +
       '</div>' +
-      activitiesCard(a, true);
+      activitiesCard(a, true) +
+      (window.FCPhysiology ? window.FCPhysiology.coachPane(a) + window.FCPhysiology.coachControls(a) : '');
   }
 
   function activitySportLabel(activity) {
@@ -1286,12 +1370,13 @@
     var remoteResults = UI.foodRemoteLoading ? '<div class="empty">Ricerca ' + (UI.foodRemoteSource === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts') + ' in corso…</div>' :
       (UI.foodRemoteError ? '<div class="empty" style="color:var(--danger)">' + esc(UI.foodRemoteError) + '</div>' :
         UI.foodRemoteResults.map(function (food, index) {
-          var remoteId = food.source === 'off' ? food.id : food.fdcId;
-          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); });
+          var remoteId = food.id || food.fdcId;
+          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); }) || !!food.libraryId;
           var complete = food.kcal != null && food.p != null && food.c != null && food.fat != null;
-          return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || 'USDA') + ' · ' + esc(food.dataType || '') + '</div>' +
+          return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || food.source || '') + ' · ' + esc(food.dataType || '') + '</div>' +
             '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
-            (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') + '</div></div>' +
+            (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') +
+            (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
             '<div class="row wrap"><a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte</a>' +
             (imported ? '<span class="chip">Già importato</span>' : (complete ? '<button class="btn primary sm" data-food-import="' + index + '">Importa</button>' : '<span class="chip warn">Macro incompleti</span>')) + '</div></article>';
         }).join(''));
@@ -1388,7 +1473,11 @@
       toast('La fonte non contiene tutti i macro essenziali: non importato', true);
       return;
     }
-    var remoteId = data.source === 'off' ? data.id : data.fdcId;
+    var remoteId = data.id || data.fdcId;
+    if (data.source === 'local' || data.libraryId) {
+      toast('Questo alimento è già nella libreria');
+      return;
+    }
     if (S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); })) {
       toast('Questo alimento è già nella libreria');
       return;
@@ -1696,9 +1785,12 @@
       '<p class="hint">' + memberCount + ' atleti nel gruppo</p>' +
       '<div class="grid" style="gap:12px;margin-top:12px">' +
       '<textarea class="input" id="grpNotifText" rows="4" placeholder="Scrivi il messaggio da inviare al gruppo…" maxlength="2000"></textarea>' +
-      '<div class="row wrap" style="gap:8px">' +
-      '<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="grpNotifKind" value="email"> Invia anche via email (se configurata)</label>' +
+      '<div class="chan-pills">' +
+      '<label class="chan-pill"><input type="checkbox" data-grp-channel="email"> Email</label>' +
+      '<label class="chan-pill"><input type="checkbox" data-grp-channel="telegram"> Telegram</label>' +
+      '<label class="chan-pill"><input type="checkbox" data-grp-channel="whatsapp"> WhatsApp</label>' +
       '</div>' +
+      '<p class="hint" style="margin:0">Il messaggio compare sempre nell’app; i canali spuntati inviano una copia a chi li ha attivati.</p>' +
       '</div>' +
       '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
       '<button class="btn primary" data-act="sendGroupNotif" data-id="' + esc(gid) + '">Invia notifica</button></div>');
@@ -1737,18 +1829,27 @@
     var textInput = $('#grpNotifText');
     var text = textInput ? textInput.value.trim() : '';
     if (!text) { toast('Scrivi prima il messaggio', true); return; }
-    var emailChk = $('#grpNotifKind');
-    var kind = emailChk && emailChk.checked ? 'email' : 'message';
-    api('POST', '/api/notify-group', { groupId: gid, text: text, kind: kind }).then(function (r) {
+    var picked = Array.prototype.map.call(document.querySelectorAll('[data-grp-channel]:checked'), function (input) {
+      return input.getAttribute('data-grp-channel');
+    });
+    var kind = picked.indexOf('email') >= 0 ? 'email' : 'message';
+    api('POST', '/api/notify-group', { groupId: gid, text: text, kind: kind, channels: picked }).then(function (r) {
       if (r.ok) {
         /* il server restituisce le notifiche realmente create e le ha già
            salvate: non serve un altro salvataggio dello stato */
         if (Array.isArray(r.notifications)) {
           S.notifications = (S.notifications || []).concat(r.notifications);
         }
-        closeModal(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti');
+        var extra = '';
+        if (r.delivered) {
+          var parts = Object.keys(r.delivered).map(function (channel) {
+            return channel + ' ' + (r.delivered[channel].ok || 0) + ' ok';
+          });
+          if (parts.length) extra = ' · ' + parts.join(', ');
+        }
+        closeModal(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti' + extra);
       } else { toast(r.error || 'Errore invio notifica', true); }
-    });
+    }).catch(function (error) { toast((error && error.message) || 'Errore invio notifica', true); });
   }
 
 
@@ -2133,6 +2234,10 @@
   function onClick(e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    /* I comandi delle viste aggiuntive (extras.js) hanno il prefisso x- e li
+       gestisce quel file: qui si ignorano. */
+    var own = t.closest('[data-act^="x-"]');
+    if (own) return;
     /* Prima del login non c'è stato caricato, ma alcuni comandi della pagina
        di accesso devono funzionare lo stesso: configurazione iniziale
        dell'amministratore e creazione della password del coach. */
@@ -2933,27 +3038,31 @@
       case 'setWeightGoal': {
         var wgTarget = +$('#wgTarget').value || 0;
         var wgDeadline = $('#wgDeadline') ? $('#wgDeadline').value : '';
+        var wgAthlete = el.getAttribute('data-id') || (athlete() ? athlete().id : '');
+        if (!wgAthlete) { toast('Scegli prima l’atleta', true); return; }
         if (!wgTarget || wgTarget < 30 || wgTarget > 150) { toast('Peso target non valido (30-150 kg)', true); return; }
-        api('POST', '/api/weight-goal', { target: wgTarget, deadline: wgDeadline }).then(function (r) {
+        api('POST', '/api/weight-goal', { athleteId: wgAthlete, target: wgTarget, deadline: wgDeadline }).then(function (r) {
           if (r.ok) {
-            var ath = (S.athletes || [])[0];
-            if (ath) ath.weightGoal = r.weightGoal;
-            save(); render(); toast('Obiettivo peso impostato: ' + wgTarget + ' kg');
+            var target = athleteById(wgAthlete);
+            if (target) target.weightGoal = r.weightGoal;
+            render(); toast('Obiettivo peso impostato: ' + wgTarget + ' kg');
           } else { toast(r.error || 'Errore', true); }
-        });
+        }).catch(function (error) { toast((error && error.message) || 'Errore', true); });
         break;
       }
 
       case 'setCarbPeriodization': {
         var cpEnabled = $('#cpEnabled') ? $('#cpEnabled').checked : false;
         var cpMethod = $('#cpMethod') ? $('#cpMethod').value : 'moderate';
-        api('POST', '/api/carb-periodization', { enabled: cpEnabled, method: cpMethod }).then(function (r) {
+        var cpAthlete = el.getAttribute('data-id') || (athlete() ? athlete().id : '');
+        if (!cpAthlete) { toast('Scegli prima l’atleta', true); return; }
+        api('POST', '/api/carb-periodization', { athleteId: cpAthlete, enabled: cpEnabled, method: cpMethod }).then(function (r) {
           if (r.ok) {
-            var ath = (S.athletes || [])[0];
-            if (ath) ath.carbPeriodization = r.carbPeriodization;
-            save(); render(); toast('Periodizzazione ' + (cpEnabled ? 'attivata' : 'disattivata'));
+            var target = athleteById(cpAthlete);
+            if (target) target.carbPeriodization = r.carbPeriodization;
+            render(); toast('Periodizzazione ' + (cpEnabled ? 'attivata' : 'disattivata'));
           } else { toast(r.error || 'Errore', true); }
-        });
+        }).catch(function (error) { toast((error && error.message) || 'Errore', true); });
         break;
       }
 
@@ -3194,6 +3303,7 @@
        var next = cur === 'dark' ? 'light' : 'dark';
        document.documentElement.setAttribute('data-theme', next);
        try { localStorage.setItem('fc_theme', next); } catch (e) {}
+       if (window.FCTheme) window.FCTheme.refreshMode();
        toast(next === 'dark' ? 'Tema scuro attivo' : 'Tema chiaro attivo');
        render();
        break;
@@ -3308,6 +3418,9 @@
           energy: ($('#mioEnergy') || {}).value || null,
           sleepHours: ($('#mioSleep') || {}).value || null,
           adherence: ($('#mioAdherence') || {}).value || '',
+          restingHr: ($('#mioRhr') || {}).value || null,
+          hrv: ($('#mioHrv') || {}).value || null,
+          soreness: ($('#mioSoreness') || {}).value || null,
           note: note.trim()
         }).then(function (d) {
           var ath = (S.athletes || [])[0];
@@ -3352,6 +3465,8 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (!S) return;
+    if (t.getAttribute && String(t.getAttribute('data-act') || '').indexOf('x-') === 0) return;
+    if (t.hasAttribute && t.hasAttribute('data-xchange')) return;
     var a = athlete();
     var sc = schemeById(UI.schemeId);
 
@@ -3853,7 +3968,8 @@
       field('setSessionTtl', 'Durata sessione (giorni)', s.sessionTtlDays, d.bounds.sessionTtlDays[0], d.bounds.sessionTtlDays[1]) +
       '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span style="margin:0">L\'atleta può cambiare la propria password</span></label>' +
       '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
-    '</div>';
+    '</div>' +
+    (window.FCThemeAdmin ? window.FCThemeAdmin.panel(s.theme, d.themeDefaults) : '');
   }
 
   function adminAudit() {
@@ -4022,6 +4138,8 @@
   function loginInfo() {
     api('GET', '/api/login-info').then(function (i) {
       LOGIN_INFO = i || null;
+      /* I colori del sito valgono anche per la pagina di accesso. */
+      if (i && i.theme && window.FCTheme) window.FCTheme.setPalette(i.theme);
       var el = document.getElementById('loginInfo');
       if (!el || !i) return;
       var text = '';
@@ -4153,6 +4271,7 @@
 
   function boot() {
     bindChrome();
+    if (window.FCTheme) window.FCTheme.boot();
     /* Il testo di aiuto non deve aspettare il controllo della sessione:
        su un servizio gratuito il primo avvio può richiedere secondi. */
     loginInfo();
@@ -4163,10 +4282,12 @@
       return api('GET', '/api/state').then(function (st) {
         S = st;
         normalize();
+        FC.applyTheme();
         UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
         UI.day = 0;
         UI.view = isAdmin() ? 'admin' : 'atleti';
         render();
+        if (window.FCAthlete && window.FCAthlete.start) window.FCAthlete.start();
         window.addEventListener('focus', autoRefresh);
         document.addEventListener('visibilitychange', autoRefresh);
         setInterval(autoRefresh, 120000);

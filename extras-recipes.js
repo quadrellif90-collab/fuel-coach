@@ -1,0 +1,568 @@
+/* Fuel Coach — ricette.
+   Catalogo di ricette pronte che il coach adatta ai fabbisogni dell'atleta,
+   ricette personali dell'atleta e generatore che compone una ricetta partendo
+   dagli alimenti di un pasto. */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  var X = window.FCX;
+  var R = window.FCRecipes;
+  if (!FC || !X || !R) return;
+
+  var esc = X.esc;
+  var api = FC.util.api;
+
+  var ui = {
+    tab: 'assegnate',
+    scale: {},
+    coachTab: 'catalogo',
+    search: '',
+    searchResults: [],
+    searchLoading: false,
+    searchError: '',
+    generator: { meal: 'Pranzo', items: [], preview: null, name: '' }
+  };
+
+  function state() { return X.state(); }
+  function foods() { return (state() || {}).foods || []; }
+  function foodById(id) { return X.foodById(id); }
+  function recipes() { return (state() || {}).recipes || []; }
+
+  /* ---------------- scheda ricetta ---------------- */
+
+  function ingredientName(ing) {
+    var food = ing.foodId ? foodById(ing.foodId) : null;
+    return food ? food.name : (ing.name || '—');
+  }
+
+  function scaleFor(recipe) {
+    if (!recipe) return { servings: 1, target: '' };
+    var current = ui.scale[recipe.id];
+    if (current && typeof current === 'object') return current;
+    return { servings: Number(recipe.servings) || 1, target: '' };
+  }
+
+  function factorOf(recipe) {
+    var value = scaleFor(recipe);
+    var servings = Number(recipe.servings) || 1;
+    if (value.target && Number(value.target) > 0) {
+      return R.factorFor(recipe, foods(), Number(value.target), 'kcal');
+    }
+    var wanted = Number(value.servings) || servings;
+    return Math.max(0.2, Math.min(6, wanted / servings));
+  }
+
+  function recipeCard(recipe, options) {
+    var o = options || {};
+    var factor = factorOf(recipe);
+    var scaled = R.scale(recipe, factor);
+    var macros = R.computeMacros(scaled, foods());
+    var per = macros.perServing;
+    var value = scaleFor(recipe);
+    var ingredients = scaled.ingredients.map(function (ing) {
+      return '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
+    }).join('');
+    var actions = o.athlete
+      ? '<div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm primary" data-act="x-recipe-log" data-id="' + esc(recipe.id) + '" data-kind="' + (o.assigned ? 'assigned' : 'catalog') + '">Aggiungi al diario</button>' +
+          (o.assigned ? '<button class="btn sm ghost" data-act="x-assign-remove" data-id="' + esc(recipe.id) + '">Togli</button>' : '') +
+        '</div>'
+      : '<div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm primary" data-act="x-assign" data-id="' + esc(recipe.id) + '">Assegna</button>' +
+          '<button class="btn sm ghost" data-act="x-recipe-edit" data-id="' + esc(recipe.id) + '">Modifica</button>' +
+          '<button class="btn sm ghost danger" data-act="x-recipe-del" data-id="' + esc(recipe.id) + '">Elimina</button>' +
+        '</div>';
+    return '<article class="card recipe-card">' +
+      '<div class="card-head"><div><h2>' + esc(recipe.name) + '</h2>' +
+        '<div class="hint">' + esc(recipe.meal || '') + ' · ' + esc(recipe.description || '') +
+        (recipe.source && recipe.source.label ? ' · ' + esc(recipe.source.label) : '') + '</div></div>' +
+        '<span class="chip">' + per.kcal + ' kcal/porzione</span></div>' +
+      '<div class="scale-row">' +
+        '<span class="hint" style="margin:0">Porzioni</span>' +
+        '<input class="input num" type="number" min="1" max="8" step="0.5" value="' + esc(value.servings) + '" data-recipe-servings="' + esc(recipe.id) + '" aria-label="porzioni">' +
+        '<span class="hint" style="margin:0">oppure kcal per porzione</span>' +
+        '<input class="input num" type="number" min="100" max="1500" step="10" value="' + esc(value.target) + '" placeholder="auto" data-recipe-target="' + esc(recipe.id) + '" aria-label="kcal per porzione">' +
+      '</div>' +
+      '<div class="hint" style="margin:0 0 4px"><b>' + per.kcal + ' kcal</b> · P ' + FC.util.num1(per.p) + ' · C ' + FC.util.num1(per.c) + ' · G ' + FC.util.num1(per.fat) +
+        (factor !== 1 ? ' · grammature ×' + String(Math.round(factor * 100) / 100).replace('.', ',') : '') + '</div>' +
+      '<div class="ing-list">' + ingredients + '</div>' +
+      (recipe.instructions ? '<details><summary class="hint" style="cursor:pointer">Procedimento</summary><p class="steps">' + esc(recipe.instructions) + '</p></details>' : '') +
+      '<div style="margin-top:10px">' + actions + '</div>' +
+    '</article>';
+  }
+
+  /* ---------------- vista atleta ---------------- */
+
+  function athletePane(a) {
+    var assigned = (a.assignedRecipes || []).slice().reverse();
+    var personal = ((state() || {}).recipes || []).filter(function (r) { return r.visibility === 'private' && r.ownerId === a.id; });
+    var catalog = ((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; });
+    var tab = ui.tab;
+
+    var header = '<div class="card"><div class="card-head"><div><h2>Ricette</h2>' +
+        '<div class="hint">Il coach ne assegna alcune adattate ai tuoi fabbisogni; puoi anche crearne una dai tuoi pasti.</div></div>' +
+        '<button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div>' +
+      '<div class="tabs">' +
+        ['assegnate', 'catalogo', 'mie'].map(function (id) {
+          var labels = { assegnate: 'Assegnate (' + assigned.length + ')', catalogo: 'Catalogo (' + catalog.length + ')', mie: 'Mie (' + personal.length + ')' };
+          return '<button data-act="x-recipes-tab" data-tab="' + id + '" class="' + (tab === id ? 'on' : '') + '">' + labels[id] + '</button>';
+        }).join('') +
+      '</div></div>';
+
+    var body = '';
+    if (tab === 'assegnate') {
+      body = assigned.length ? assigned.map(function (entry) {
+        var pseudo = {
+          id: entry.id, name: entry.name, meal: entry.meal, description: entry.note || 'Assegnata dal coach',
+          servings: 1, ingredients: entry.ingredients, instructions: entry.instructions,
+          source: { label: 'Assegnata dal coach · ' + X.dateLabel(String(entry.assignedAt ? new Date(entry.assignedAt).toISOString().slice(0, 10) : '')) }
+        };
+        return recipeCard(pseudo, { athlete: true, assigned: true });
+      }).join('') : '<div class="empty-box">Il coach non ha ancora assegnato ricette.</div>';
+    } else if (tab === 'mie') {
+      body = personal.length ? personal.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
+        : '<div class="empty-box">Non hai ancora ricette tue. Creane una dai pasti del diario o dagli alimenti.</div>';
+    } else {
+      body = catalog.length ? catalog.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
+        : '<div class="empty-box">Nessuna ricetta nel catalogo.</div>';
+    }
+
+    return header + body;
+  }
+
+  function logRecipe(recipeId, kind) {
+    var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+    if (!a) return;
+    var recipe = kind === 'assigned'
+      ? (a.assignedRecipes || []).filter(function (x) { return x.id === recipeId; })[0]
+      : recipes().filter(function (x) { return x.id === recipeId; })[0];
+    if (!recipe) { X.toast('Ricetta non trovata', true); return; }
+    var factor = kind === 'assigned' ? 1 : factorOf(recipe);
+    var scaled = kind === 'assigned' ? recipe : R.scale(recipe, factor);
+    var meal = R.MEALS.indexOf(scaled.meal) >= 0 ? scaled.meal : 'Pranzo';
+    var items = (scaled.ingredients || []).filter(function (ing) {
+      return ing.foodId && foodById(ing.foodId);
+    });
+    if (!items.length) { X.toast('Questa ricetta non ha alimenti collegati alla libreria', true); return; }
+    var index = 0;
+    function next() {
+      if (index >= items.length) {
+        X.toast('Ricetta aggiunta al diario (' + items.length + ' voci)');
+        X.render();
+        return;
+      }
+      var ing = items[index];
+      index += 1;
+      api('POST', '/api/food-log', { foodId: ing.foodId, grams: ing.grams, meal: meal, date: X.today() }).then(function (r) {
+        if (r.ok && r.entry) {
+          a.foodLog = a.foodLog || [];
+          a.foodLog.push(r.entry);
+        }
+        next();
+      }).catch(function () { next(); });
+    }
+    next();
+  }
+
+  /* ---------------- generatore ---------------- */
+
+  function generatorModal(prefillMeal) {
+    var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+    ui.generator = { meal: prefillMeal || 'Pranzo', items: [], preview: null, name: '' };
+    if (prefillMeal && a) {
+      /* Se il pasto esiste già nel diario, si parte dai suoi alimenti. */
+      (a.foodLog || []).filter(function (l) { return l.date === X.today() && l.meal === prefillMeal && l.foodId; })
+        .forEach(function (l) {
+          ui.generator.items.push({ foodId: l.foodId, grams: Number(l.grams) || 100 });
+        });
+    }
+    openGenerator();
+  }
+
+  function openGenerator() {
+    var mealOptions = R.MEALS.map(function (meal) {
+      return '<option value="' + esc(meal) + '"' + (ui.generator.meal === meal ? ' selected' : '') + '>' + esc(meal) + '</option>';
+    }).join('');
+    var itemsHtml = ui.generator.items.map(function (item, index) {
+      var food = foodById(item.foodId);
+      return '<div class="item-row" data-gen-item="' + index + '">' +
+        '<span class="fname">' + esc(food ? food.name : 'alimento') + '</span>' +
+        '<input class="input num" type="number" min="1" step="5" value="' + item.grams + '" data-gen-grams="' + index + '" style="width:90px">' +
+        '<span class="unit">g</span>' +
+        '<button class="btn ghost sm" data-act="x-gen-remove" data-index="' + index + '">×</button></div>';
+    }).join('') || '<div class="empty">Nessun alimento: aggiungine almeno uno.</div>';
+
+    var preview = '';
+    if (ui.generator.preview) {
+      var p = ui.generator.preview;
+      var macros = R.computeMacros(p, foods());
+      preview = '<div class="notice"><b>' + esc(p.name) + '</b><br>' +
+        'Porzione: ' + macros.kcal + ' kcal · P ' + FC.util.num1(macros.p) + ' · C ' + FC.util.num1(macros.c) + ' · G ' + FC.util.num1(macros.fat) +
+        '<div class="ing-list" style="margin-top:8px">' + p.ingredients.map(function (ing) {
+          return '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
+        }).join('') + '</div>' +
+        '<p class="steps">' + esc(p.instructions) + '</p></div>' +
+        '<label class="field"><span>Nome della ricetta</span><input class="input" id="xGenName" value="' + esc(ui.generator.name || p.name) + '"></label>';
+    }
+
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Generatore</span><h2 style="margin-top:8px">Crea una ricetta</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Componi la ricetta dagli alimenti che usi davvero: le grammature restano modificabili e i macro si calcolano da soli.</p>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Pasto</span><select class="input" id="xGenMeal" data-xchange>' + mealOptions + '</select></label>' +
+        '<label class="field"><span>Aggiungi alimento</span>' +
+          '<input class="input" id="xGenSearch" list="xGenFoods" placeholder="Scrivi per cercare…" data-xchange>' +
+          '<datalist id="xGenFoods">' + foods().slice(0, 400).map(function (f) {
+            return '<option value="' + esc(f.name) + '"></option>';
+          }).join('') + '</datalist>' +
+        '</label>' +
+      '</div>' +
+      '<div class="chan-pills">' +
+        '<button class="btn sm" data-act="x-gen-from-diary">Da un pasto del diario</button>' +
+        '<button class="btn sm ghost" data-act="x-gen-add">Aggiungi alimento</button>' +
+      '</div>' +
+      '<div style="margin-top:10px">' + itemsHtml + '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn" data-act="x-gen-preview">Genera la ricetta</button>' +
+        (ui.generator.preview ? '<button class="btn primary" data-act="x-gen-save">Salva ricetta</button>' : '') +
+      '</div>' +
+      preview
+    );
+  }
+
+  function genFromDiary() {
+    var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+    if (!a) return;
+    var days = ['oggi', 'ieri'];
+    var found = 0;
+    [0, 1].forEach(function (offset) {
+      if (found) return;
+      var date = new Date();
+      date.setDate(date.getDate() - offset);
+      var key = FC.util.dateStr(date);
+      var logs = (a.foodLog || []).filter(function (l) { return l.date === key && l.foodId; });
+      if (!logs.length) return;
+      ui.generator.items = logs.map(function (l) { return { foodId: l.foodId, grams: Number(l.grams) || 100 }; });
+      ui.generator.meal = (state().schemes && logs[0].meal) || ui.generator.meal;
+      found = 1;
+      X.toast('Alimenti presi dal diario di ' + days[offset]);
+    });
+    if (!found) X.toast('Nessun alimento con id nel diario: aggiungine uno a mano', true);
+    openGenerator();
+  }
+
+  function genAdd(name) {
+    var query = String(name || '').trim().toLowerCase();
+    if (!query) { X.toast('Scrivi il nome dell’alimento', true); return; }
+    var list = foods();
+    var match = list.filter(function (f) { return String(f.name).toLowerCase().indexOf(query) >= 0; })[0];
+    if (!match) { X.toast('Alimento non trovato nella libreria', true); return; }
+    ui.generator.items.push({ foodId: match.id, grams: 100 });
+    openGenerator();
+  }
+
+  function genPreview() {
+    var built = R.generateFromMeal(ui.generator.meal, ui.generator.items, foods());
+    if (!built) { X.toast('Aggiungi almeno un alimento con grammatura', true); return; }
+    ui.generator.preview = built;
+    ui.generator.name = built.name;
+    openGenerator();
+  }
+
+  function genSave() {
+    var p = ui.generator.preview;
+    if (!p) return;
+    var nameInput = X.byId('xGenName');
+    var name = (nameInput ? nameInput.value : (ui.generator.name || p.name)).trim();
+    if (name.length < 2) { X.toast('Serve un nome', true); return; }
+    api('POST', '/api/recipes', {
+      name: name,
+      meal: p.meal,
+      description: p.description,
+      ingredients: p.ingredients,
+      instructions: p.instructions,
+      servings: 1,
+      tags: ['generata']
+    }).then(function (r) {
+      var s = state();
+      if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+      else if (s && r.recipe) { s.recipes = s.recipes || []; s.recipes.push(r.recipe); }
+      FC.util.closeModal();
+      ui.tab = 'mie';
+      X.render();
+      X.toast('Ricetta salvata');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
+  /* ---------------- vista coach ---------------- */
+
+  function coachView(host) {
+    if (!host) return;
+    var list = recipes();
+    var tab = ui.coachTab;
+    var catalog = list.filter(function (r) { return r.visibility !== 'private'; });
+    var personal = list.filter(function (r) { return r.visibility === 'private'; });
+    var header = '<div class="page-head"><div><h1>Ricette</h1>' +
+      '<div class="sub">Catalogo pronto con porzioni e procedimento, ricette dei tuoi atleti e importazione da TheMealDB. Le grammature si adattano ai fabbisogni.</div></div>' +
+      '<div class="head-tools"><button class="btn" data-act="x-recipe-new">+ Nuova ricetta</button>' +
+      '<button class="btn ghost" data-act="x-catalog-online">Cerca online</button></div></div>' +
+      '<div class="tabs">' +
+        '<button data-act="x-coach-tab" data-tab="catalogo" class="' + (tab === 'catalogo' ? 'on' : '') + '">Catalogo (' + catalog.length + ')</button>' +
+        '<button data-act="x-coach-tab" data-tab="atleti" class="' + (tab === 'atleti' ? 'on' : '') + '">Degli atleti (' + personal.length + ')</button>' +
+        '<button data-act="x-coach-tab" data-tab="online" class="' + (tab === 'online' ? 'on' : '') + '">Online</button>' +
+      '</div>';
+
+    var body = '';
+    if (tab === 'online') {
+      body = '<div class="card"><div class="card-head"><h2>Catalogo internazionale</h2><span class="chip">TheMealDB · gratuito</span></div>' +
+        '<div class="row wrap" style="gap:8px">' +
+          '<input class="input grow" id="xRecipeQuery" placeholder="Cerca: pasta, chicken, risotto…" style="max-width:320px" value="' + esc(ui.search) + '">' +
+          '<button class="btn primary" data-act="x-recipe-search">Cerca</button>' +
+          '<button class="btn ghost" data-act="x-recipe-search-italian">Cucina italiana</button>' +
+        '</div>' +
+        (ui.searchLoading ? '<div class="empty" style="margin-top:10px">Ricerca in corso…</div>' : '') +
+        (ui.searchError ? '<div class="notice" style="margin-top:10px;border-color:var(--danger);color:var(--danger)">' + esc(ui.searchError) + '</div>' : '') +
+        '<div style="margin-top:12px">' + (ui.searchResults.length ? ui.searchResults.map(function (recipe, index) {
+          return '<article class="card flat"><div class="card-head"><div><h2>' + esc(recipe.name) + '</h2>' +
+            '<div class="hint">' + esc(recipe.description || '') + ' · ' + recipe.ingredients.length + ' ingredienti</div></div>' +
+            '<button class="btn primary sm" data-act="x-recipe-import" data-index="' + index + '">Importa</button></div>' +
+            '<details><summary class="hint" style="cursor:pointer">Ingredienti</summary>' +
+            recipe.ingredients.map(function (ing) {
+              return '<div class="ing-line"><span>' + esc(ing.name) + (ing.foodId ? ' ✓' : ' · da collegare') + '</span><b>' + ing.grams + ' g</b></div>';
+            }).join('') + '</details></article>';
+        }).join('') : '<div class="empty">Apri la ricerca per vedere le ricette pronte.</div>') + '</div></div>';
+    } else {
+      var rows = tab === 'atleti' ? personal : catalog;
+      body = rows.length ? rows.map(function (recipe) { return recipeCard(recipe); }).join('')
+        : '<div class="empty-box">Nessuna ricetta in questa sezione.</div>';
+    }
+    host.innerHTML = header + body;
+  }
+
+  function assignModal(recipeId) {
+    var recipe = recipes().filter(function (r) { return r.id === recipeId; })[0];
+    if (!recipe) return;
+    var athletes = (state().athletes || []);
+    var macros = R.computeMacros(recipe, foods());
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Assegnazione</span><h2 style="margin-top:8px">' + esc(recipe.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">La ricetta viene copiata nello storico dell’atleta con le grammature adattate: resta identica anche se il catalogo cambia.</p>' +
+      '<label class="field"><span>Atleta</span><select class="input" id="xAssignAthlete">' +
+        athletes.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + ' · base ' + a.base + ' kcal</option>'; }).join('') +
+      '</select></label>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Fattore porzione</span><input class="input num" id="xAssignFactor" type="number" min="0.4" max="3" step="0.05" value="1">' +
+          '<small class="hint">1 = porzione della ricetta (' + macros.perServing.kcal + ' kcal)</small></label>' +
+        '<label class="field"><span>Nota per l’atleta</span><input class="input" id="xAssignNote" placeholder="es. da mangiare 3 ore prima della gara"></label>' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-assign-save" data-id="' + esc(recipeId) + '">Assegna</button></div>'
+    );
+  }
+
+  function saveAssignment(recipeId) {
+    var athleteId = (X.byId('xAssignAthlete') || {}).value || '';
+    var factor = Number((X.byId('xAssignFactor') || {}).value) || 1;
+    var note = (X.byId('xAssignNote') || {}).value || '';
+    api('POST', '/api/recipes/assign', { recipeId: recipeId, athleteId: athleteId, factor: factor, note: note }).then(function (r) {
+      var target = X.athleteById(athleteId);
+      var created = (r.created || [])[0];
+      if (target && created && created.assignment) {
+        target.assignedRecipes = target.assignedRecipes || [];
+        target.assignedRecipes.push(created.assignment);
+      }
+      FC.util.closeModal();
+      X.render();
+      X.toast('Ricetta assegnata');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non assegnata', true); });
+  }
+
+  function searchOnline(italian) {
+    ui.searchLoading = true;
+    ui.searchError = '';
+    ui.searchResults = [];
+    if (italian) ui.search = '';
+    coachView(X.byId('view-ricette'));
+    var query = italian ? '' : ((X.byId('xRecipeQuery') || {}).value || ui.search || '');
+    ui.search = query;
+    api('GET', '/api/recipes/search?q=' + encodeURIComponent(query)).then(function (r) {
+      ui.searchLoading = false;
+      ui.searchResults = Array.isArray(r.recipes) ? r.recipes : [];
+      coachView(X.byId('view-ricette'));
+    }).catch(function (error) {
+      ui.searchLoading = false;
+      ui.searchError = (error && error.message) || 'Ricerca non disponibile';
+      coachView(X.byId('view-ricette'));
+    });
+  }
+
+  function importRecipe(index) {
+    var recipe = ui.searchResults[index];
+    if (!recipe) return;
+    api('POST', '/api/recipes/import', recipe).then(function (r) {
+      var s = state();
+      if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+      ui.coachTab = 'catalogo';
+      X.render();
+      X.toast('Ricetta importata: collega gli ingredienti con "Modifica"');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non importata', true); });
+  }
+
+  function editorModal(recipeId) {
+    var recipe = recipeId ? recipes().filter(function (r) { return r.id === recipeId; })[0] : null;
+    var data = recipe || { name: '', meal: 'Pranzo', description: '', servings: 1, instructions: '', ingredients: [], tags: [] };
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Ricetta</span><h2 style="margin-top:8px">' + (recipe ? 'Modifica' : 'Nuova ricetta') + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Nome</span><input class="input" id="xRecName" value="' + esc(data.name) + '"></label>' +
+        '<label class="field"><span>Pasto</span><select class="input" id="xRecMeal">' + R.MEALS.map(function (m) {
+          return '<option value="' + esc(m) + '"' + (data.meal === m ? ' selected' : '') + '>' + esc(m) + '</option>';
+        }).join('') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Descrizione</span><input class="input" id="xRecDesc" value="' + esc(data.description || '') + '"></label>' +
+      '<label class="field"><span>Ingredienti (uno per riga: nome e grammi)</span>' +
+        '<textarea class="input" id="xRecIngredients" rows="6" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">' +
+        esc((data.ingredients || []).map(function (ing) { return (ing.foodId ? (foodById(ing.foodId) || {}).name : ing.name) + ' ' + ing.grams; }).join('\n')) +
+        '</textarea><small class="hint">I nomi che corrispondono alla libreria vengono collegati; gli altri restano ingredienti liberi.</small></label>' +
+      '<label class="field"><span>Procedimento</span><textarea class="input" id="xRecInstructions" rows="4">' + esc(data.instructions || '') + '</textarea></label>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-recipe-save" data-id="' + esc(recipeId || '') + '">Salva</button></div>'
+    );
+  }
+
+  function parseIngredientLines(text) {
+    var list = foods();
+    return String(text || '').split('\n').map(function (line) {
+      var match = line.trim().match(/^(.*?)[\s:]+(\d+(?:[.,]\d+)?)\s*(?:g|gr|grammi)?$/i);
+      if (!match) return null;
+      var name = match[1].trim().toLowerCase();
+      var grams = Number(String(match[2]).replace(',', '.'));
+      if (!name || !isFinite(grams) || grams <= 0) return null;
+      var food = list.filter(function (f) { return String(f.name).toLowerCase() === name; })[0] ||
+        list.filter(function (f) { return String(f.name).toLowerCase().indexOf(name) >= 0; })[0];
+      return food ? { foodId: food.id, grams: grams } : { foodId: '', name: match[1].trim(), grams: grams };
+    }).filter(Boolean);
+  }
+
+  function saveRecipeEditor(recipeId) {
+    var payload = {
+      name: (X.byId('xRecName') || {}).value || '',
+      meal: (X.byId('xRecMeal') || {}).value || 'Pranzo',
+      description: (X.byId('xRecDesc') || {}).value || '',
+      ingredients: parseIngredientLines((X.byId('xRecIngredients') || {}).value || ''),
+      instructions: (X.byId('xRecInstructions') || {}).value || ''
+    };
+    if (payload.name.trim().length < 2) { X.toast('Serve un nome', true); return; }
+    if (!payload.ingredients.length) { X.toast('Serve almeno un ingrediente con i grammi', true); return; }
+    var request = recipeId
+      ? api('PUT', '/api/recipes', Object.assign({ id: recipeId }, payload))
+      : api('POST', '/api/recipes', payload);
+    request.then(function (r) {
+      var s = state();
+      if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+      FC.util.closeModal();
+      X.render();
+      X.toast('Ricetta salvata');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
+  function deleteRecipe(recipeId) {
+    FC.util.confirmDialog('Eliminare la ricetta?', 'Le assegnazioni già fatte restano nello storico degli atleti.', 'Elimina', function () {
+      api('DELETE', '/api/recipes', { id: recipeId }).then(function (r) {
+        var s = state();
+        if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+        X.render();
+        X.toast('Ricetta eliminata');
+      }).catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
+    });
+  }
+
+  function removeAssignment(assignmentId) {
+    api('DELETE', '/api/recipes/assign', { id: assignmentId }).then(function () {
+      var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+      if (a) a.assignedRecipes = (a.assignedRecipes || []).filter(function (x) { return x.id !== assignmentId; });
+      X.render();
+      X.toast('Ricetta rimossa');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non rimossa', true); });
+  }
+
+  /* ---------------- eventi ---------------- */
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var el = t.closest('[data-act]');
+    if (!el) return;
+    var name = el.getAttribute('data-act');
+    if (String(name).indexOf('x-') !== 0) return;
+    var handled = true;
+    if (name === 'x-recipes-tab') { ui.tab = el.getAttribute('data-tab'); X.render(); }
+    else if (name === 'x-coach-tab') { ui.coachTab = el.getAttribute('data-tab'); coachView(X.byId('view-ricette')); }
+    else if (name === 'x-recipe-generator') generatorModal();
+    else if (name === 'x-gen-from-diary') genFromDiary();
+    else if (name === 'x-gen-add') genAdd((X.byId('xGenSearch') || {}).value);
+    else if (name === 'x-gen-preview') genPreview();
+    else if (name === 'x-gen-save') genSave();
+    else if (name === 'x-gen-remove') {
+      ui.generator.items.splice(Number(el.getAttribute('data-index')), 1);
+      openGenerator();
+    }
+    else if (name === 'x-recipe-log') logRecipe(el.getAttribute('data-id'), el.getAttribute('data-kind'));
+    else if (name === 'x-assign') assignModal(el.getAttribute('data-id'));
+    else if (name === 'x-assign-save') saveAssignment(el.getAttribute('data-id'));
+    else if (name === 'x-assign-remove') removeAssignment(el.getAttribute('data-id'));
+    else if (name === 'x-recipe-search') searchOnline(false);
+    else if (name === 'x-recipe-search-italian' || name === 'x-catalog-online') {
+      ui.coachTab = 'online';
+      searchOnline(name === 'x-recipe-search-italian');
+    }
+    else if (name === 'x-recipe-import') importRecipe(Number(el.getAttribute('data-index')));
+    else if (name === 'x-recipe-new') editorModal('');
+    else if (name === 'x-recipe-edit') editorModal(el.getAttribute('data-id'));
+    else if (name === 'x-recipe-save') saveRecipeEditor(el.getAttribute('data-id') || '');
+    else if (name === 'x-recipe-del') deleteRecipe(el.getAttribute('data-id'));
+    else handled = false;
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.hasAttribute) return;
+    if (t.hasAttribute('data-recipe-servings') || t.hasAttribute('data-recipe-target')) {
+      var id = t.getAttribute('data-recipe-servings') || t.getAttribute('data-recipe-target');
+      var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+      var source = recipes().filter(function (r) { return r.id === id; })[0] ||
+        (((a && a.assignedRecipes) || []).filter(function (x) { return x.id === id; })[0]) ||
+        { id: id, servings: 1 };
+      var current = scaleFor(source);
+      if (t.hasAttribute('data-recipe-servings')) current.servings = Number(t.value) || 1;
+      else current.target = t.value;
+      ui.scale[id] = current;
+      X.render();
+      return;
+    }
+    if (t.id === 'xGenMeal') {
+      ui.generator.meal = t.value;
+      return;
+    }
+    if (t.hasAttribute('data-gen-grams')) {
+      var index = Number(t.getAttribute('data-gen-grams'));
+      if (ui.generator.items[index]) ui.generator.items[index].grams = Number(t.value) || 1;
+    }
+  });
+
+  window.FCRecipesView = {
+    athletePane: athletePane,
+    render: coachView,
+    generatorModal: generatorModal
+  };
+  window.FCStaffRecipes = {
+    render: coachView
+  };
+})();
