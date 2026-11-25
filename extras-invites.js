@@ -135,6 +135,10 @@
     } catch (e) { return ''; }
   }
 
+  /* Token del link aperto: appena possibile sparisce dalla barra degli
+     indirizzi, così non resta nella cronologia del browser. */
+  var currentToken = '';
+
   function showPublic() {
     var token = inviteToken();
     if (!token) return;
@@ -144,6 +148,9 @@
        sostituiamo nulla. */
     var loginView = document.getElementById('view-login');
     if (!loginView) return;
+
+    currentToken = token;
+    try { history.replaceState(null, '', '/'); } catch (e) { /* nulla */ }
 
     var lead = loginView.querySelector('.lead');
     [X.byId('loginForm'), X.byId('setupForm'), lead].forEach(function (el) {
@@ -182,6 +189,8 @@
   }
 
   function submitPublic(token) {
+    token = token || currentToken;
+    if (!token) return;
     var err = X.byId('inviteErr');
     var first = (X.byId('invitePass1') || {}).value || '';
     var second = (X.byId('invitePass2') || {}).value || '';
