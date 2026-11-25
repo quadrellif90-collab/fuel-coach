@@ -26,3 +26,16 @@ alter table fuel_state_history enable row level security;
 
 create index if not exists fuel_state_history_created_at_idx
   on fuel_state_history (created_at desc);
+
+-- Tabella dello stato delle migrazioni che la dashboard e la CLI di Supabase
+-- interrogano: senza, i log Postgres si riempiono di
+-- 'relation "supabase_migrations.schema_migrations" does not exist'.
+create schema if not exists supabase_migrations;
+
+create table if not exists supabase_migrations.schema_migrations (
+  version text primary key,
+  statements text[],
+  name text,
+  created_by text,
+  idempotent boolean default false
+);

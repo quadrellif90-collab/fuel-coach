@@ -424,6 +424,7 @@ a ogni riavvio si torna ai dati dimostrativi.
 | Ricette con ingredienti "non in libreria" | archivio vecchio (risolto dalla 3.5.2 all'avvio) | riavvia il servizio; se resta, guarda **Integrità** |
 | "troppe richieste: riprova tra poco" | rate limit API | alza il valore in **Impostazioni** |
 | Errore 404 su `fuel_state` | tabella mai creata | esegui `supabase/schema.sql` |
+| Molti errori Postgres `relation "supabase_migrations.schema_migrations" does not exist` | la dashboard interroga la tabella delle migrazioni della CLI, che il progetto non aveva | risolto: lo schema è stato creato e `supabase/schema.sql` ora lo include, così un nuovo progetto non lo ripete |
 
 ---
 
