@@ -14,10 +14,11 @@ const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
 const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
+const inviteBook = require('./invites.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.5.3';
+let APP_VERSION = '3.6.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -243,6 +244,21 @@ function mergeList(client, server) {
   return out;
 }
 
+/* Chiude gli inviti ancora aperti di un atleta: serve quando la password viene
+   cambiata dal coach, così un link vecchio non può sovrascriverla. */
+function revokeInvitesFor(athleteId, now) {
+  if (!state || !Array.isArray(state.invites)) return 0;
+  const at = Number(now) || Date.now();
+  let n = 0;
+  state.invites.forEach(function (invite) {
+    if (invite && invite.athleteId === athleteId && !invite.usedAt && !invite.revokedAt) {
+      invite.revokedAt = at;
+      n += 1;
+    }
+  });
+  return n;
+}
+
 function seedState(prevAuth) {
   const athletes = seed.buildDefaultAthletes();
   const foods = SEED_FOODS.map((f) => Object.assign({}, f));
@@ -266,6 +282,8 @@ function seedState(prevAuth) {
     racePlans: [],
     /* Alimenti eliminati dall'amministratore: il catalogo non li rimette. */
     removedFoodIds: [],
+    /* Inviti per gli atleti: nell'archivio resta solo l'impronta del token. */
+    invites: [],
     /* Sessioni attive (solo impronte dei token): sopravvivono ai riavvii. */
     sessions: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
@@ -874,6 +892,8 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   delete out.sessions;
+  /* Gli inviti si leggono dall'endpoint dedicato, senza impronte. */
+  delete out.invites;
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
       /* Il codice di collegamento Telegram e l'impronta del token per i servizi
@@ -1565,11 +1585,133 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
+  /* ==================== inviti agli atleti (pubblici) ==================== */
+  /* L'atleta apre il link ricevuto dal coach e sceglie la password. Il token è
+     monouso, scade e nell'archivio ne resta solo l'impronta. */
+  if (pathname.indexOf('/api/invite/') === 0 && !/^\/api\/invites/.test(pathname)) {
+    let token = '';
+    try { token = decodeURIComponent(pathname.slice('/api/invite/'.length)); }
+    catch (e) { return sendJson(res, 404, { error: 'invito non valido, scaduto o già usato' }); }
+    token = token.slice(0, 200);
+    const invite = inviteBook.findByToken(state.invites, token);
+    if (!invite) return sendJson(res, 404, { error: 'invito non valido, scaduto o già usato' });
+    const athlete = state.athletes.find(function (x) { return x.id === invite.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non disponibile' });
+
+    if (req.method === 'GET') {
+      const cred = (state.auth || {})[invite.athleteId];
+      return sendJson(res, 200, {
+        athleteName: athlete.name,
+        user: cred ? cred.user : '',
+        expiresAt: invite.expiresAt
+      });
+    }
+
+    if (req.method === 'POST') {
+      if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+      const blocked = storageBlocker();
+      if (blocked) return sendJson(res, 503, { error: blocked });
+      const body = (await bodyJson(req)) || {};
+      const pass = String(body.password || '');
+      invite.attempts = (Number(invite.attempts) || 0) + 1;
+      if (invite.attempts > inviteBook.MAX_ATTEMPTS) {
+        invite.revokedAt = Date.now();
+        await persist();
+        return sendJson(res, 429, { error: 'troppi tentativi: chiedi un nuovo invito al coach' });
+      }
+      if (pass.length < 8 || pass.length > 64) {
+        return sendJson(res, 400, { error: 'la password deve avere tra 8 e 64 caratteri' });
+      }
+      const entry = state.auth && state.auth[invite.athleteId];
+      if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi al coach' });
+      entry.code = pass;
+      invite.usedAt = Date.now();
+      invite.usedByIp = clientIp(req);
+      state.invites = Array.isArray(state.invites) ? state.invites : [];
+      state.invites.forEach(function (other) {
+        if (other && other.id !== invite.id && other.athleteId === invite.athleteId && !other.revokedAt && !other.usedAt) {
+          other.revokedAt = Date.now();
+        }
+      });
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'password non salvata, riprova' });
+      audit({ role: 'atleta', user: entry.user, action: 'invite-password', target: invite.athleteId, ok: true, ip: clientIp(req), meta: {} });
+      return sendJson(res, 200, { ok: true, user: entry.user });
+    }
+
+    return sendJson(res, 405, { error: 'metodo non consentito' });
+  }
+
   if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
 
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {
     return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
+  }
+
+  /* ==================== inviti: gestione dal coach ==================== */
+  if (pathname === '/api/invites' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = state.athletes.find(function (x) { return x.id === body.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (!state.auth || !state.auth[athlete.id]) {
+      return sendJson(res, 409, { error: 'questo atleta non ha ancora un accesso: crealo da Utenti' });
+    }
+    const made = inviteBook.createInvite({ athleteId: athlete.id, createdBy: sess.role, hours: body.hours });
+    state.invites = inviteBook.prune(state.invites);
+    state.invites.push(made.invite);
+    state.updatedAt = Date.now();
+    const origin = publicOriginOf(req);
+    const url = (origin || '') + '/?invito=' + encodeURIComponent(made.token);
+    const wanted = Array.isArray(body.channels)
+      ? body.channels.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
+      : [];
+    let delivery = null;
+    if (wanted.length) {
+      try {
+        delivery = await channels.deliver(
+          athlete.contact || {},
+          'Il tuo coach ti ha invitato su Fuel Coach. Imposta la password da qui: ' + url +
+            ' (scade il ' + new Date(made.invite.expiresAt).toLocaleDateString('it-IT') + ').',
+          { channels: wanted }
+        );
+      } catch (e) {
+        delivery = { errore: { ok: false, error: e.message } };
+      }
+    }
+    if (!(await persist())) return sendJson(res, 503, { error: 'invito non salvato' });
+    audit(auditFrom(req, sess, 'invite-create', athlete.id, { channels: wanted }));
+    return sendJson(res, 200, {
+      id: made.invite.id,
+      url: url,
+      expiresAt: made.invite.expiresAt,
+      athleteName: athlete.name,
+      delivery: delivery
+    });
+  }
+
+  if (pathname === '/api/invites' && req.method === 'GET') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    const athleteId = String((searchParams && searchParams.get('athleteId')) || '');
+    const now = Date.now();
+    const list = (state.invites || [])
+      .filter(function (invite) { return !athleteId || invite.athleteId === athleteId; })
+      .map(function (invite) { return inviteBook.publicView(invite, now); });
+    return sendJson(res, 200, { invites: list });
+  }
+
+  if (pathname === '/api/invites/revoke' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    const body = (await bodyJson(req)) || {};
+    const invite = (state.invites || []).find(function (x) { return x.id === body.id; });
+    if (!invite) return sendJson(res, 404, { error: 'invito non trovato' });
+    invite.revokedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'non salvato' });
+    audit(auditFrom(req, sess, 'invite-revoke', invite.athleteId, {}));
+    return sendJson(res, 200, { ok: true });
   }
 
   if (pathname === '/api/food-search' && req.method === 'GET') {
@@ -1740,6 +1882,10 @@ async function api(req, res, pathname, searchParams) {
     ensureFoodCatalog();
     state.schemes = incoming.schemes;
     state.athletes = incoming.athletes;
+    /* Gli inviti di atleti eliminati non servono più. */
+    state.invites = (state.invites || []).filter(function (invite) {
+      return invite && state.athletes.some(function (a) { return a.id === invite.athleteId; });
+    });
     if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
@@ -2189,6 +2335,7 @@ async function api(req, res, pathname, searchParams) {
       entry.code = randomCode();
     }
 
+    revokeInvitesFor(body.id);
     if (!(await persist())) {
       entry.code = previousCode;
       return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
@@ -2210,6 +2357,7 @@ async function api(req, res, pathname, searchParams) {
     if (!entry || entry.code !== oldPass) return sendJson(res, 403, { error: 'password attuale non valida' });
     if (newPass.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
     entry.code = newPass;
+    revokeInvitesFor(sess.athleteId);
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true, code: entry.code });
   }
@@ -3522,6 +3670,7 @@ async function api(req, res, pathname, searchParams) {
     const wanted = body.code != null ? String(body.code).trim() : '';
     if (wanted && wanted.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
     entry.code = wanted || randomCode();
+    revokeInvitesFor(String(body.id || ''));
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'athlete-password', body.id));
@@ -3600,8 +3749,9 @@ async function api(req, res, pathname, searchParams) {
     restored.updatedAt = Date.now();
     state = restored;
     /* Lo stato ripristinato non deve resuscitare sessioni vecchie: restano
-       quelle aperte adesso. */
+       quelle aperte adesso. Lo stesso vale per i link di invito. */
     syncSessionsToState();
+    state.invites = [];
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato')));
     return sendJson(res, 200, { ok: true, athletes: state.athletes.length, schemaVersion: state.schemaVersion });
@@ -3611,6 +3761,7 @@ async function api(req, res, pathname, searchParams) {
     const includeCredentials = String(searchParams && searchParams.get('credentials')) === '1';
     const copy = JSON.parse(JSON.stringify(state));
     delete copy.sessions;
+    delete copy.invites;
     if (!includeCredentials) {
       delete copy.auth;
       delete copy.coachPass;
@@ -3733,6 +3884,7 @@ const STATIC = {
   '/extras-health.js': ['extras-health.js', 'application/javascript; charset=utf-8'],
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
+  '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };

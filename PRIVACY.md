@@ -44,6 +44,9 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   il valore.
 - Il codice monouso per collegare Telegram scade dopo 15 minuti e viene
   cancellato appena usato.
+- Il **link di invito** per scegliere la password vale 72 ore, si usa una sola
+  volta e nell'archivio ne resta solo l'impronta SHA-256: un backup non permette
+  di ricostruirlo.
 - Il dataset dimostrativo in `data.js` è fittizio e non contiene persone reali.
 - Le copie di sicurezza esportate dal pulsante Backup **non** contengono credenziali.
 - Il service worker PWA non cache dati sensibili: le richieste API passano sempre

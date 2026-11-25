@@ -116,6 +116,23 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
+### Inviti per gli atleti
+
+Invece di consegnare una password già scelta, il coach può far scegliere
+all'atleta la propria:
+
+1. apri l'atleta e premi **Invito** in alto a destra;
+2. scegli se inviarlo per email, Telegram o WhatsApp (facoltativo) e premi
+   **Genera il link**;
+3. copia il link e consegnalo come preferisci. Il link vale **72 ore** e una
+   sola volta.
+
+Quando l'atleta apre il link sceglie nome utente (già assegnato) e password; da
+quel momento la password è quella che ha scelto, e resta visibile al coach in
+**Utenti** come tutte le altre. Il link si invalida da solo se il coach cambia
+la password, se l'atleta viene eliminato o se ne viene generato un altro per lo
+stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
+
 ### Valori consigliati per le impostazioni
 
 | Impostazione | Predefinito | Quando cambiarlo |
@@ -420,6 +437,7 @@ a ogni riavvio si torna ai dati dimostrativi.
 | Accesso bloccato, "archivio Supabase non pronto" | credenziali errate o tabella assente | **Panoramica** e pagina di accesso mostrano la causa; il pulsante apre il SQL Editor |
 | "richiesta non autorizzata (CSRF)" | proxy con host diverso o cookies di terze parti | accedi dall'indirizzo pubblico, non da IP |
 | Canali in ambra | mancano le variabili d'ambiente | vedi capitolo 6 |
+| Il link di invito dice "non valido" | è scaduto, già usato o revocato (anche da un cambio password) | generane uno nuovo dalla scheda dell'atleta |
 | Webhook Telegram "non registrato" | token assente o indirizzo pubblico sconosciuto | imposta `PUBLIC_BASE_URL` e premi *Registra il webhook* |
 | Ricette con ingredienti "non in libreria" | archivio vecchio (risolto dalla 3.5.2 all'avvio) | riavvia il servizio; se resta, guarda **Integrità** |
 | "troppe richieste: riprova tra poco" | rate limit API | alza il valore in **Impostazioni** |

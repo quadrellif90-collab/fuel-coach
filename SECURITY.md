@@ -94,6 +94,12 @@ gli host confrontati, senza dati personali.
 - **Token per automazioni**: `/api/ingest` autentica con un Bearer personale,
   salvato come impronta SHA-256. Il token in chiaro non è recuperabile
   dall'archivio; revocarlo è immediato dalla schermata dedicata.
+- **Inviti agli atleti**: il link contiene un token casuale di 32 byte; nello
+  stato è conservata solo l'impronta SHA-256, quindi un archivio o un backup
+  rubato non permette di risalire al link. Il token scade dopo 72 ore, si usa
+  una sola volta, tollera al massimo 10 tentativi di password e viene revocato
+  dal coach, da un cambio password o dall'eliminazione dell'atleta. Il link è
+  restituito solo a chi lo ha generato, mai all'atleta nella pagina pubblica.
 
 ## Colori del sito
 

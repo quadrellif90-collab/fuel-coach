@@ -891,6 +891,7 @@
           '</div>' +
         '</div>' +
         '<div class="head-tools">' +
+          '<button class="btn" data-act="x-invite" data-id="' + esc(a.id) + '">Invito</button>' +
           '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
           '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' +
         '</div>' +

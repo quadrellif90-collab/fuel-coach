@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
     branches: [main]
 
@@ -21,8 +21,8 @@ jobs:
       - name: Syntax check
         run: |
           for file in server.js app.js data.js migrations.js integrations.js access.js \
-                      channels.js recipes.js physio.js theme.js \
-                      extras.js extras-health.js extras-channels.js extras-recipes.js; do
+                      channels.js recipes.js physio.js theme.js invites.js \
+                      extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js; do
             node --check "$file"
           done
       - name: Run tests

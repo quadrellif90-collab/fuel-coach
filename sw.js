@@ -2,7 +2,7 @@
    Regola: le richieste di navigazione e i file dell'app passano prima dalla
    rete, così una nuova pubblicazione arriva subito. La cache serve solo come
    ripiego quando la rete non c'è. La versione nel nome svuota le cache vecchie. */
-const CACHE_NAME = 'fuel-coach-v3.5.3';
+const CACHE_NAME = 'fuel-coach-v3.6.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -15,6 +15,7 @@ const STATIC_ASSETS = [
   '/extras-health.js',
   '/extras-channels.js',
   '/extras-recipes.js',
+  '/extras-invites.js',
   '/manifest.json'
 ];
 

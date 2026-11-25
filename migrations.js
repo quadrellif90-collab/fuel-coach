@@ -108,6 +108,8 @@ function migrateState(input) {
   if (!Array.isArray(state.notifications)) state.notifications = [];
   if (!Array.isArray(state.recipes)) state.recipes = [];
   if (!Array.isArray(state.racePlans)) state.racePlans = [];
+  /* Inviti agli atleti (link monouso per scegliere la password). */
+  if (!Array.isArray(state.invites)) state.invites = [];
   state.athletes.forEach(function (a) {
     if (!Array.isArray(a.foodLog)) a.foodLog = [];
     if (!Array.isArray(a.recipes)) a.recipes = [];

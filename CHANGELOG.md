@@ -3,6 +3,18 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.6.0]
+
+### Aggiunto
+
+- **Inviti per gli atleti**: il coach genera dalla scheda dell'atleta un link
+  monouso valido 72 ore (regolabile), lo copia o lo invia per email, Telegram o
+  WhatsApp. L'atleta apre il link e sceglie la propria password, senza che
+  nessuno debba comunicargliela a voce. Nell'archivio resta solo l'impronta
+  SHA-256 del token; il link è a uso singolo, scade, si revoca dal pannello e
+  viene invalidato in automatico quando il coach cambia la password o elimina
+  l'atleta. La password resta visibile al coach in **Utenti**, come prima.
+
 ## [3.5.3]
 
 ### Cambiato
