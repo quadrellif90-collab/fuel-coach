@@ -3,6 +3,27 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.5.2]
+
+### Corretto
+
+- **Catalogo alimentare completo anche negli archivi già esistenti**: la
+  libreria di un archivio creato da una versione precedente restava ferma agli
+  alimenti di allora, e le 26 ricette del catalogo citavano ingredienti assenti
+  (`f_avena`, `f_caffe`, `f_fagioli`, `f_acqua`…). All'avvio gli alimenti nuovi
+  vengono aggiunti senza toccare quelli presenti; le eliminazioni fatte
+  dall'amministratore restano registrate e non vengono annullate.
+- **Pannello di amministrazione leggibile sul telefono**: i valori lunghi
+  (host Supabase, conteggi) non allargano più la pagina oltre lo schermo e le
+  etichette non finiscono più tagliate; la finestra **Archivio dei dati** ha i
+  pulsanti che vanno a capo invece di uscire dal riquadro.
+- **Copie di sicurezza**: la riga "ultima" legge la data reale dallo storico
+  invece di mostrare un trattino a ogni riavvio del servizio.
+- **Plurali**: "1 sessione attiva", "1 gruppo", "1 notifica" invece di "1
+  sessioni", "1 gruppi", "1 notifiche".
+- **Colori dei controlli**: caselle di spunta, pulsanti radio e barre di
+  avanzamento seguono il rosso del tema invece del blu del browser.
+
 ## [3.5.1]
 
 ### Aggiunto

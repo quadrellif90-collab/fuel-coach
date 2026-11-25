@@ -64,6 +64,7 @@ a{color:var(--accent-dark);text-underline-offset:2px;text-decoration-thickness:1
 a:hover{text-decoration-color:currentColor}
 button{font:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
+input[type="checkbox"],input[type="radio"],input[type="range"],progress{accent-color:var(--accent)}
 ::selection{background:var(--accent-soft);color:var(--ink)}
 *{scrollbar-width:thin;scrollbar-color:var(--strong) transparent}
 ::-webkit-scrollbar{width:9px;height:9px}
@@ -190,9 +191,16 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .list-row:first-of-type{border-top:0}
 
 /* ---------- amministrazione ---------- */
-.kv{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:8px 16px;font-size:13.5px;margin:0}
+.kv{display:grid;grid-template-columns:minmax(110px,200px) 1fr;gap:8px 14px;font-size:13.5px;margin:0}
 .kv dt{color:var(--muted);font-weight:600}
-.kv dd{margin:0;line-height:1.45}
+.kv dd{margin:0;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+@media (max-width:520px){
+  /* Sul telefono una colonna sola: i valori lunghi (host Supabase, conteggi)
+     non devono allargare la pagina oltre lo schermo. */
+  .kv{grid-template-columns:1fr;gap:0}
+  .kv dt{margin-top:9px}
+  .kv dt:first-child{margin-top:0}
+}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .table{width:100%;border-collapse:collapse;font-size:13px}
 .table th,.table td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}

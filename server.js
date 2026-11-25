@@ -17,7 +17,7 @@ const channels = require('./channels.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.5.1';
+let APP_VERSION = '3.5.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -204,6 +204,8 @@ function seedState(prevAuth) {
       return Object.assign({}, recipe, { macros: recipeBook.computeMacros(recipe, foods) });
     }),
     racePlans: [],
+    /* Alimenti eliminati dall'amministratore: il catalogo non li rimette. */
+    removedFoodIds: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
 }
@@ -420,6 +422,19 @@ async function sbHistoryList(limit) {
   if (!r.ok) throw new Error('lettura storico HTTP ' + r.status + sbHttpHint(r.status));
   historyReady = true;
   return r.json();
+}
+
+/* Data dell'ultima copia già presente nell'archivio: senza leggerla, il
+   pannello mostra "ultima —" a ogni riavvio anche quando le copie ci sono. */
+async function loadLastSnapshot() {
+  if (!USE_SUPABASE) return;
+  try {
+    const rows = await sbHistoryList(1);
+    const at = rows && rows[0] ? Date.parse(rows[0].created_at) : 0;
+    if (at) lastSnapshotAt = at;
+  } catch (e) {
+    /* la tabella può mancare: il pannello lo segnala già */
+  }
 }
 
 async function sbHistoryGet(id) {
@@ -1642,6 +1657,16 @@ async function api(req, res, pathname, searchParams) {
     });
 
     state.foods = incoming.foods;
+    /* Gli alimenti nuovi del catalogo raggiungono anche gli archivi creati da
+       una versione precedente (era il motivo delle ricette con ingredienti
+       "non più in libreria"); quelli eliminati dall'amministratore restano
+       eliminati. */
+    const removedIds = Array.from(new Set(
+      (Array.isArray(state.removedFoodIds) ? state.removedFoodIds : [])
+        .concat(Array.isArray(incoming.removedFoodIds) ? incoming.removedFoodIds : [])
+    )).slice(0, 5000);
+    state.removedFoodIds = removedIds;
+    ensureFoodCatalog();
     state.schemes = incoming.schemes;
     state.athletes = incoming.athletes;
     if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
@@ -1659,6 +1684,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, {
       ok: true,
       auth: state.auth,
+      foods: state.foods,
       athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
     });
   }
@@ -3751,6 +3777,7 @@ async function initStorage() {
         if (!ok) throw new Error('primo salvataggio Supabase non riuscito');
         console.log('Archivio: Supabase, primi dati di esempio creati.');
       }
+      await loadLastSnapshot();
       lastRemoteError = '';
       return;
     } catch (e) {
@@ -3795,6 +3822,7 @@ async function remoteRecovery() {
       ensureDefaults();
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
     }
+    await loadLastSnapshot();
     storageReady = true;
     storageError = '';
     lastRemoteError = '';
@@ -3815,7 +3843,26 @@ async function checkRemoteNow() {
   await remoteRecovery();
 }
 
-/* ---------------- ricette del catalogo ---------------- */
+/* ---------------- cataloghi (alimenti, ricette) ---------------- */
+/* Un archivio creato da una versione precedente ha una libreria più vecchia:
+   senza questo, le ricette del catalogo citano alimenti che non esistono più e
+   restano con ingredienti "non in libreria". L'aggiunta è solo additiva e non
+   tocca gli alimenti già presenti né quelli eliminati dall'amministratore. */
+function ensureFoodCatalog() {
+  if (!state || !Array.isArray(state.foods)) return false;
+  const removed = new Set(Array.isArray(state.removedFoodIds) ? state.removedFoodIds : []);
+  const known = new Set(state.foods.map(function (f) { return f && f.id; }));
+  let changed = false;
+  SEED_FOODS.forEach(function (food) {
+    if (!food || !food.id) return;
+    if (known.has(food.id) || removed.has(food.id)) return;
+    state.foods.push(Object.assign({}, food));
+    known.add(food.id);
+    changed = true;
+  });
+  return changed;
+}
+
 /* Al primo avvio, e dopo ogni aggiornamento che ne aggiunge di nuove, il
    catalogo viene completato senza toccare le ricette già modificate. */
 function ensureRecipeCatalog() {
@@ -3840,7 +3887,8 @@ function ensureDefaults() {
   const seeded = ensureCoachPass();
   const adminSeeded = ensureAdminPass();
   const recipes = ensureRecipeCatalog();
-  return reset || seeded || adminSeeded || recipes;
+  const foods = ensureFoodCatalog();
+  return reset || seeded || adminSeeded || recipes || foods;
 }
 
 function scheduleRemoteRecovery() {

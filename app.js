@@ -186,13 +186,14 @@
   function pushState() {
     if (!S || pushing) return;
     pushing = true;
-    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] })
+    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [], removedFoodIds: S.removedFoodIds || [] })
       .then(function (d) {
         if (d && d.auth) {
           var had = Object.keys(S.auth || {}).length;
           S.auth = d.auth;
           if (Object.keys(d.auth).length !== had) render();
         }
+        if (d && Array.isArray(d.foods)) S.foods = d.foods;
         if (d && Array.isArray(d.athletes)) adoptServerData(d.athletes);
         setSync('ok');
         cacheState();
@@ -304,6 +305,7 @@
     if (!Array.isArray(S.notifications)) S.notifications = [];
     if (!Array.isArray(S.recipes)) S.recipes = [];
     if (!Array.isArray(S.racePlans)) S.racePlans = [];
+    if (!Array.isArray(S.removedFoodIds)) S.removedFoodIds = [];
     var version = Number(S.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
     if (version > SCHEMA_VERSION) {
@@ -2427,6 +2429,8 @@
       if (foodUsed(fid)) { toast('Alimento usato in uno schema: toglilo prima dai pasti', true); return; }
       confirmDialog('Eliminare alimento?', 'Verrà rimosso dalla banca dati.', 'Elimina', function () {
         S.foods = S.foods.filter(function (f) { return f.id !== fid; });
+        /* Segna l'eliminazione: il catalogo del server non deve rimetterlo. */
+        S.removedFoodIds = (S.removedFoodIds || []).concat([fid]);
         save(); render();
       });
       return;
@@ -3331,15 +3335,11 @@
             '<li>Registra SUPABASE_URL e SUPABASE_SERVICE_KEY nelle chiavi del progetto FreeMilk; non incollare la service_role qui nel sito. Poi esegui Run per applicarle.</li>' +
           '</ol>' +
           '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
-          '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
-            '<div class="row" style="gap:8px">' +
-              (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
-              '<button class="btn" id="sqlCopy">Copia SQL</button>' +
-            '</div>' +
-            '<div class="row" style="gap:8px">' +
-              '<button class="btn" data-act="changePass">Cambia password</button>' +
-              '<button class="btn primary" data-close>Chiudi</button>' +
-            '</div>' +
+          '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+            (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
+            '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+            '<button class="btn" data-act="changePass">Cambia password</button>' +
+            '<button class="btn primary" data-close>Chiudi</button>' +
           '</div>'
         );
         $('#sqlCopy').addEventListener('click', function () {
@@ -3838,6 +3838,11 @@
     return '';
   }
 
+  /* "1 sessione" invece di "1 sessioni": i numeri del pannello sono contati a mano. */
+  function plur(n, one, many) {
+    return Number(n) === 1 ? one : many;
+  }
+
   function kv(rows) {
     return '<dl class="kv">' + rows.map(function (r) {
       return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>';
@@ -3857,9 +3862,9 @@
       ['Archivio', storageBadge + ' ' + writeBadge + (d.supabaseHost ? ' <span class="hint">' + esc(d.supabaseHost) + '</span>' : '')],
       ['Copie di sicurezza', d.historyReady ? '<span class="badge ok">attive</span> ultima ' + esc(when(d.lastSnapshotAt)) : '<span class="badge warn">non attive</span>'],
       ['Server', esc(d.node) + ' · ' + Math.round((d.uptimeSeconds || 0) / 60) + ' min · ' + esc(d.memoryMb) + ' MB'],
-      ['Utenti', esc(c.athletes) + ' atleti · ' + esc(c.auths) + ' accessi · ' + esc(c.sessions) + ' sessioni attive'],
-      ['Dati', esc(c.foods) + ' alimenti · ' + esc(c.schemes) + ' schemi · ' + esc(c.recipes) + ' ricette · ' + esc(c.groups) + ' gruppi'],
-      ['Attività', esc(c.checkins) + ' check-in · ' + esc(c.foodLogEntries) + ' pasti registrati · ' + esc(c.notifications) + ' notifiche'],
+      ['Utenti', esc(c.athletes) + ' ' + plur(c.athletes, 'atleta', 'atleti') + ' · ' + esc(c.auths) + ' ' + plur(c.auths, 'accesso', 'accessi') + ' · ' + esc(c.sessions) + ' ' + plur(c.sessions, 'sessione', 'sessioni') + ' ' + plur(c.sessions, 'attiva', 'attive')],
+      ['Dati', esc(c.foods) + ' ' + plur(c.foods, 'alimento', 'alimenti') + ' · ' + esc(c.schemes) + ' ' + plur(c.schemes, 'schema', 'schemi') + ' · ' + esc(c.recipes) + ' ' + plur(c.recipes, 'ricetta', 'ricette') + ' · ' + esc(c.groups) + ' ' + plur(c.groups, 'gruppo', 'gruppi')],
+      ['Attività', esc(c.checkins) + ' check-in · ' + esc(c.foodLogEntries) + ' ' + plur(c.foodLogEntries, 'pasto registrato', 'pasti registrati') + ' · ' + esc(c.notifications) + ' ' + plur(c.notifications, 'notifica', 'notifiche')],
       ['Ultima modifica', esc(when(d.updatedAt))],
       ['Manutenzione', d.settings && d.settings.maintenance ? '<span class="badge bad">attiva: solo tu puoi entrare</span>' : '<span class="badge ok">spenta</span>'],
       ['Password amministratore', d.adminPasswordFromEnv ? 'gestita da ADMIN_PASSWORD su Render' : 'salvata nell\'archivio (modificabile qui)'],
@@ -3913,7 +3918,7 @@
         '</td><td class="hint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.agent || '') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="empty">Nessuna sessione attiva.</td></tr>';
     return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
-      '<div class="hint">' + esc(d.total) + ' sessioni attive. Il token non è mai mostrato.</div>' +
+      '<div class="hint">' + esc(d.total) + ' ' + plur(d.total, 'sessione attiva', 'sessioni attive') + '. Il token non è mai mostrato.</div>' +
       '<button class="btn sm danger" data-act="adminRevokeAll">Chiudi tutte le altre sessioni</button></div>' +
       '<div class="table-wrap"><table class="table"><thead><tr><th>Ruolo</th><th>Chi</th><th>Indirizzo</th><th>Inizio</th><th>Ultima attività</th><th>Dispositivo</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
