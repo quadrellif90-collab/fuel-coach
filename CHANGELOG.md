@@ -3,6 +3,16 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.5.3]
+
+### Cambiato
+
+- **Sessioni persistenti**: un riavvio del servizio (deploy, risveglio di Render)
+  non chiude più tutti gli accessi. Nell'archivio finisce solo l'impronta
+  SHA-256 del token, mai il token: chi legge l'archivio o una copia di sicurezza
+  non può usarla per entrare. Restano validi la scadenza, la revoca dal pannello
+  e l'uscita; un ripristino di una copia non riattiva sessioni vecchie.
+
 ## [3.5.2]
 
 ### Corretto

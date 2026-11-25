@@ -17,7 +17,7 @@ const channels = require('./channels.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.5.2';
+let APP_VERSION = '3.5.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -43,7 +43,7 @@ const SEED_FOODS = seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
   source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
 }));
 
-const sessions = new Map(); /* sid -> { role, athleteId, created, seen, ip, agent } */
+const sessions = new Map(); /* impronta del token -> { role, athleteId, created, ts, seen, ip, agent } */
 const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
 let state = null;
 
@@ -53,6 +53,66 @@ function settings() {
   return access.normalizeSettings(state && state.settings);
 }
 function sessionTtlMs() { return settings().sessionTtlDays * 24 * 3600 * 1000; }
+
+/* ---------------- sessioni che sopravvivono ai riavvii ---------------- */
+/* Il token di sessione non finisce mai nell'archivio: si conserva solo la sua
+   impronta SHA-256. Così un riavvio del servizio (deploy o risveglio di Render)
+   non chiude più tutti gli accessi, e chi legge l'archivio non può usarla. */
+const SESSION_STORE_MAX = 2000;
+
+function sessionHash(sid) {
+  return crypto.createHash('sha256').update('fuel-session:' + String(sid || '')).digest('hex');
+}
+
+function syncSessionsToState() {
+  if (!state) return;
+  const rows = [];
+  sessions.forEach(function (s) {
+    rows.push({
+      hash: s.hash || '',
+      role: s.role || 'atleta',
+      athleteId: s.athleteId || '',
+      created: s.created || s.ts || 0,
+      ts: s.ts || 0,
+      ip: s.ip || '',
+      agent: s.agent || ''
+    });
+  });
+  state.sessions = rows.slice(0, SESSION_STORE_MAX);
+}
+
+function loadSessionsFromState() {
+  sessions.clear();
+  const rows = state && Array.isArray(state.sessions) ? state.sessions : [];
+  const cutoff = Date.now() - sessionTtlMs();
+  rows.forEach(function (row) {
+    if (!row || !row.hash || !row.ts || row.ts < cutoff) return;
+    if (sessions.size >= SESSION_STORE_MAX) return;
+    sessions.set(row.hash, {
+      hash: row.hash,
+      role: row.role,
+      athleteId: row.athleteId || null,
+      created: row.created || row.ts,
+      ts: row.ts,
+      seen: row.ts,
+      ip: row.ip || '',
+      agent: row.agent || ''
+    });
+  });
+}
+
+/* Chiude una sessione per token: toglie anche la copia nell'archivio. */
+function dropSession(sid) {
+  if (!sid) return false;
+  const had = sessions.delete(sessionHash(sid));
+  if (had) {
+    syncSessionsToState();
+    /* Prima che l'archivio sia pronto non si scrive: si sovrascriverebbe
+       lo stato remoto con i dati di esempio. */
+    if (storageReady) void persist();
+  }
+  return had;
+}
 
 /* Registro delle operazioni: solo azioni e bersagli, mai password o contenuti. */
 function audit(entry) {
@@ -206,6 +266,8 @@ function seedState(prevAuth) {
     racePlans: [],
     /* Alimenti eliminati dall'amministratore: il catalogo non li rimette. */
     removedFoodIds: [],
+    /* Sessioni attive (solo impronte dei token): sopravvivono ai riavvii. */
+    sessions: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
 }
@@ -554,6 +616,7 @@ function resetAllPasswordsOnce() {
   }
 
   sessions.clear();
+  if (state) state.sessions = [];
   state.passwordsReset = PASSWORD_RESET_MARKER;
   return true;
 }
@@ -727,11 +790,11 @@ function sessionOf(req) {
   const m = /^Bearer\s+(.+)$/i.exec(auth);
   const sid = m ? m[1].trim() : parseCookies(req).fc_sid;
   if (!sid) return null;
-  const session = sessions.get(sid);
+  const session = sessions.get(sessionHash(sid));
   if (!session) return null;
   /* la scadenza si controlla a ogni richiesta, non solo al login */
   if (!session.ts || Date.now() - session.ts > sessionTtlMs()) {
-    sessions.delete(sid);
+    sessions.delete(sessionHash(sid));
     return null;
   }
   session.seen = Date.now();
@@ -790,6 +853,7 @@ function pruneExpiredSessions() {
   sessions.forEach(function (value, key) {
     if (!value.ts || value.ts < cutoff) { sessions.delete(key); removed += 1; }
   });
+  if (removed) syncSessionsToState();
   return removed;
 }
 
@@ -807,6 +871,9 @@ function lastLoginFromAudit(role, target) {
 function sanitizeStateForClient(stateObj) {
   if (!stateObj) return stateObj;
   const out = JSON.parse(JSON.stringify(stateObj));
+  /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
+     impronte di token sono attive. */
+  delete out.sessions;
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
       /* Il codice di collegamento Telegram e l'impronta del token per i servizi
@@ -1194,7 +1261,11 @@ async function api(req, res, pathname, searchParams) {
       ip: clientIp(req),
       agent: String(req.headers['user-agent'] || '').slice(0, 120)
     }, found);
-    sessions.set(sid, session);
+    session.hash = sessionHash(sid);
+    sessions.set(session.hash, session);
+    /* La sessione sopravvive al riavvio: nell'archivio va solo l'impronta. */
+    syncSessionsToState();
+    if (storageReady) void persist();
     const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
     const cookieSecure = isProduction ? '; Secure' : '';
     const maxAge = Math.round(sessionTtlMs() / 1000);
@@ -1342,10 +1413,10 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/logout') {
     const sid = parseCookies(req).fc_sid;
-    if (sid) sessions.delete(sid);
+    if (sid) dropSession(sid);
     const auth = req.headers.authorization || '';
     const m = /^Bearer\s+(.+)$/i.exec(auth);
-    if (m) sessions.delete(m[1].trim());
+    if (m) dropSession(m[1].trim());
     res.setHeader('Set-Cookie', 'fc_sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
     return sendJson(res, 200, { ok: true });
   }
@@ -2337,12 +2408,12 @@ async function api(req, res, pathname, searchParams) {
     var clientId = process.env.STRAVA_CLIENT_ID || '';
     if (!clientId) return sendJson(res, 503, { error: 'Strava non configurato: imposta STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET' });
     var sessionId = parseCookies(req).fc_sid;
-    if (!sessionId || sessions.get(sessionId) !== sess) {
+    if (!sessionId || sessions.get(sessionHash(sessionId)) !== sess) {
       return sendJson(res, 401, { error: 'collega Strava da una sessione browser attiva' });
     }
     var now = Date.now();
     stravaOAuthStates.forEach(function (pending, nonce) {
-      if (pending.expiresAt <= now || !sessions.has(pending.sessionId)) stravaOAuthStates.delete(nonce);
+      if (pending.expiresAt <= now || !sessions.has(sessionHash(pending.sessionId))) stravaOAuthStates.delete(nonce);
     });
     if (stravaOAuthStates.size >= 500) {
       var oldestNonce = stravaOAuthStates.keys().next().value;
@@ -3334,12 +3405,15 @@ async function api(req, res, pathname, searchParams) {
       const m = /^Bearer\s+(.+)$/i.exec(auth);
       return m ? m[1].trim() : parseCookies(req).fc_sid;
     })();
-    sessions.forEach(function (s, sid) {
-      if (scope === 'all') { sessions.delete(sid); removed += 1; return; }
-      if (scope === 'role' && s.role === body.role && sid !== currentSid) { sessions.delete(sid); removed += 1; return; }
-      if (scope === 'athlete' && s.athleteId === body.athleteId) { sessions.delete(sid); removed += 1; return; }
-      if (scope === 'others' && sid !== currentSid) { sessions.delete(sid); removed += 1; }
+    const currentKey = currentSid ? sessionHash(currentSid) : '';
+    sessions.forEach(function (s, key) {
+      if (scope === 'all') { sessions.delete(key); removed += 1; return; }
+      if (scope === 'role' && s.role === body.role && key !== currentKey) { sessions.delete(key); removed += 1; return; }
+      if (scope === 'athlete' && s.athleteId === body.athleteId) { sessions.delete(key); removed += 1; return; }
+      if (scope === 'others' && key !== currentKey) { sessions.delete(key); removed += 1; }
     });
+    syncSessionsToState();
+    if (storageReady) void persist();
     audit(auditFrom(req, sess, 'sessions-revoke', scope, { removed: removed }));
     return sendJson(res, 200, { ok: true, removed: removed, remaining: sessions.size });
   }
@@ -3525,6 +3599,9 @@ async function api(req, res, pathname, searchParams) {
     restored.auth = rebuildAuth(restored.auth || {}, restored.athletes);
     restored.updatedAt = Date.now();
     state = restored;
+    /* Lo stato ripristinato non deve resuscitare sessioni vecchie: restano
+       quelle aperte adesso. */
+    syncSessionsToState();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato')));
     return sendJson(res, 200, { ok: true, athletes: state.athletes.length, schemaVersion: state.schemaVersion });
@@ -3533,6 +3610,7 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/export' && req.method === 'GET') {
     const includeCredentials = String(searchParams && searchParams.get('credentials')) === '1';
     const copy = JSON.parse(JSON.stringify(state));
+    delete copy.sessions;
     if (!includeCredentials) {
       delete copy.auth;
       delete copy.coachPass;
@@ -3759,6 +3837,8 @@ async function initStorage() {
       if (!(await persist())) throw new Error('creazione archivio locale non riuscita');
     }
     console.log('Archivio: file locale ' + STATE_FILE);
+    loadSessionsFromState();
+    syncSessionsToState();
     return;
   }
 
@@ -3778,6 +3858,8 @@ async function initStorage() {
         console.log('Archivio: Supabase, primi dati di esempio creati.');
       }
       await loadLastSnapshot();
+      loadSessionsFromState();
+      syncSessionsToState();
       lastRemoteError = '';
       return;
     } catch (e) {
@@ -3823,6 +3905,8 @@ async function remoteRecovery() {
       if (!(await persist())) throw new Error('primo salvataggio Supabase non riuscito');
     }
     await loadLastSnapshot();
+    loadSessionsFromState();
+    syncSessionsToState();
     storageReady = true;
     storageError = '';
     lastRemoteError = '';

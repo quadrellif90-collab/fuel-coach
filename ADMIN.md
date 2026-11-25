@@ -231,6 +231,10 @@ Per decifrare:
 gpg --decrypt --output stato.json backup.json.gpg
 ```
 
+Le copie contengono anche le impronte delle sessioni attive (dalla 3.5.3): non
+sono token e non permettono di entrare, ma se preferisci non conservarle,
+disconnetti tutti gli utenti prima di un export.
+
 ### Snapshot manuale e ripristino
 
 - **Backup → Crea copia adesso**: snapshot immediato con etichetta manuale.
@@ -376,7 +380,10 @@ a ogni riavvio si torna ai dati dimostrativi.
 - I token OAuth (Strava, Intervals.icu) e il token delle automazioni non
   arrivano mai al browser; il token delle automazioni è salvato come impronta
   SHA-256.
-- Sessioni: cookie `HttpOnly`, `SameSite=Lax`, `Secure` in produzione.
+1. **Sessioni**: il token viaggia nel cookie `HttpOnly` e, per i browser che li
+   bloccano, in un header `Authorization: Bearer`. Nell'archivio se ne conserva
+   solo l'impronta SHA-256 (dalla 3.5.3), così i riavvii non chiudono gli
+   accessi e le copie di sicurezza non contengono nulla di riutilizzabile.
 - CSRF: controllo su `Origin`/`X-Forwarded-Host`/`Sec-Fetch-Site`.
 - Rate limit: login (8 tentativi per 10 minuti per IP) e API (180 richieste al
   minuto).
@@ -384,7 +391,9 @@ a ogni riavvio si torna ai dati dimostrativi.
 
 ### Cosa fare su Supabase (facoltativo ma consigliato)
 
-1. Database → Policies: attiva **"Automatically enable RLS on new tables"**.
+1. Il trigger **"Automatically enable RLS on new tables"** è già attivo
+   (`ensure_rls`, verificato): ogni nuova tabella nasce con RLS. Se un giorno
+   ricrei il progetto, attivalo di nuovo da Database → Tables.
 2. Settings → Network: valuta la restrizione degli indirizzi IP al server.
 3. Valuta l'aggiornamento a **Postgres 17.12** proposto dalla dashboard (fermo
    il sito per qualche minuto: fallo in una finestra tranquilla).
@@ -407,7 +416,7 @@ a ogni riavvio si torna ai dati dimostrativi.
 | Sintomo | Causa probabile | Rimedio |
 |---|---|---|
 | Pagina bianca o "Application loading" per 30–60 s | il servizio Render dorme | attendere; per evitarlo serve un piano a pagamento o un ping periodico |
-| Tutti gli utenti sloggati dopo un deploy o una pausa | le sessioni vivono in memoria | rientrare; è il comportamento attuale (vedi "Limiti noti") |
+| Tutti gli utenti sloggati dopo un deploy o una pausa | dalla 3.5.3 non accade più: le sessioni sono conservate come impronte nell'archivio | se capita, controlla che l'archivio sia scrivibile: con Supabase in errore le sessioni nuove non si salvano |
 | Accesso bloccato, "archivio Supabase non pronto" | credenziali errate o tabella assente | **Panoramica** e pagina di accesso mostrano la causa; il pulsante apre il SQL Editor |
 | "richiesta non autorizzata (CSRF)" | proxy con host diverso o cookies di terze parti | accedi dall'indirizzo pubblico, non da IP |
 | Canali in ambra | mancano le variabili d'ambiente | vedi capitolo 6 |
@@ -420,9 +429,10 @@ a ogni riavvio si torna ai dati dimostrativi.
 
 ## 13. Limiti noti (da sapere, non sono guasti)
 
-1. **Le sessioni vivono in memoria**: un riavvio del processo (deploy o risveglio
-   dopo la pausa di Render Free) chiude tutti gli accessi. La durata sessione di
-   30 giorni vale solo finché il processo resta vivo.
+1. **Le sessioni sopravvivono ai riavvii** (dalla 3.5.3): nell'archivio c'è
+   soltanto l'impronta SHA-256 del token, quindi un deploy o il risveglio di
+   Render non chiudono più gli accessi e chi legge l'archivio non può usarle per
+   entrare. Un ripristino di una copia di sicurezza non riattiva sessioni vecchie.
 2. **Notifiche a app chiusa**: non c'è un server push; arrivano per email,
    Telegram o WhatsApp, se il destinatario li ha attivati.
 3. **Render Free**: 15 minuti di inattività → sospensione; primo accesso lento.
