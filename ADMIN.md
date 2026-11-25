@@ -1,0 +1,446 @@
+# Fuel Coach — guida dell'amministratore
+
+Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
+come si sposta su un altro host o su un altro database, e cosa controllare
+quando qualcosa non va.
+
+Versione dell'app descritta: **3.5.2** — schema dell'archivio **v8**.
+
+---
+
+## 1. Com'è fatto il sistema
+
+| Pezzo | Cosa fa | Dove vive |
+|---|---|---|
+| `server.js` | unico processo Node, nessuna dipendenza esterna: API, pagine, sessioni, accessi | container Docker |
+| `app.js` + `extras*.js` | interfaccia (coach, atleta, amministratore) | servita dal server |
+| `data.js` | catalogo alimentare di partenza (oltre 200 voci) e dati dimostrativi | nel repository |
+| `recipes.js`, `physio.js`, `theme.js`, `channels.js` | ricette, fisiologia, colori, canali esterni | nel repository |
+| `access.js` | ruoli, permessi e impostazioni operative | nel repository |
+| `integrations.js` | ricerca alimenti (Open Food Facts, USDA), PubMed, TheMealDB, Strava, Intervals.icu | nel repository |
+| Supabase (Postgres + PostgREST) | archivio condiviso: un'unica riga JSON con tutto lo stato | progetto Supabase |
+| GitHub | codice, CI, backup cifrato | repository `quadrellif90-collab/fuel-coach` |
+
+Lo stato dell'applicazione è **un solo documento JSON** dentro `fuel_state`
+(`id = 1`, colonna `data`). Non ci sono tabelle per atleta, pasto o ricetta: la
+migrazione dello schema (`migrations.js`) lavora su quel documento. Lo storico
+delle copie è in `fuel_state_history` (uno snapshot per riga).
+
+### I ruoli
+
+| Ruolo | Utente | Cosa può fare |
+|---|---|---|
+| **Amministratore** | `admin` | tutto: utenti, sessioni, backup, manutenzione, impostazioni, colori, canali |
+| **Coach / nutrizionista** | `coach` | atleti, schemi, alimenti, ricette, valutazioni, messaggi, obiettivi |
+| **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate |
+
+L'atleta **non** può modificare obiettivo peso né periodizzazione dei
+carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
+
+---
+
+## 2. La produzione di oggi
+
+### Render
+
+| Voce | Valore |
+|---|---|
+| Servizio | `https://fuel-coach.onrender.com` |
+| Piano | Free (si sospende dopo circa 15 minuti di inattività: la prima richiesta dopo la pausa impiega 10–60 secondi) |
+| Runtime | Docker, `Dockerfile` alla radice del repository |
+| Deploy | automatico a ogni push su `main` |
+| Porta | `8080`, in ascolto su `0.0.0.0` |
+
+### Supabase
+
+| Voce | Valore |
+|---|---|
+| Progetto | `yfevncleekmwuxxfvjja` |
+| URL | `https://yfevncleekmwuxxfvjja.supabase.co` |
+| Regione e piano | West Europe (London) `eu-west-2`, piano Free, compute Nano |
+| Tabelle | `fuel_state` (1 riga), `fuel_state_history` (copie orarie) |
+| RLS | **attiva** su entrambe, nessuna policy: l'accesso passa solo dalla chiave `service_role` del server |
+| Advisor | 0 errori, 0 avvisi, 2 suggerimenti informativi (tabelle con RLS e senza policy) |
+| Backup | il piano Free non ne prevede: il backup lo fanno l'app e GitHub Actions |
+
+### GitHub
+
+| Voce | Valore |
+|---|---|
+| Repository | `quadrellif90-collab/fuel-coach` (privato) |
+| CI | `.github/workflows/ci.yml`: sintassi, test, segreti, file di dati tracciati, anteprima Supabase |
+| Backup | `.github/workflows/backup.yml`: ogni giorno alle 02:00 scarica lo stato da Supabase, lo cifra con AES-256 e lo conserva come artefatto per 7 giorni |
+
+### Anteprima FreeMilk
+
+`https://fuel-coach-cm1j--preview.freemilk.app` — privata, ricostruita dal
+pulsante **Run**. Utile per provare una modifica prima del deploy, non è la
+produzione.
+
+---
+
+## 3. Credenziali e accessi
+
+- **Amministratore**: utente `admin`. La password è quella scelta dall'utente ed
+  è salvata nell'archivio (`adminPass`, con salt e hash). Se impostata la
+  variabile `ADMIN_PASSWORD`, quella vince e il pannello non permette di
+  cambiarla.
+- **Coach**: utente `coach`. Password iniziale `coach2026` (mostrata nella
+  pagina di accesso finché non viene cambiata). Se `COACH_PASSWORD` è impostata,
+  vince a ogni avvio.
+- **Atleti**: un codice personale per atleta. Il coach lo vede in
+  **Amministrazione → Utenti** e può rigenerarlo con "Nuova password".
+
+> Le password degli atleti sono visibili al coach perché deve poterle
+> consegnare: è una scelta di prodotto documentata in `SECURITY.md`. Chi ha
+> accesso al pannello amministratore vede quindi tutti i codici: proteggi
+> l'account `admin` con una password lunga e diversa da tutte le altre.
+
+Ogni azione amministrativa (accessi, password, ripristini, impostazioni,
+pulizie) finisce nel **Registro** (ultime 500 voci).
+
+---
+
+## 4. Il pannello di amministrazione
+
+Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazione**.
+
+| Scheda | A cosa serve |
+|---|---|
+| **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori |
+| **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
+| **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
+| **Backup** | elenco degli snapshot, creazione manuale, ripristino |
+| **Manutenzione** | attiva l'accesso riservato al solo amministratore |
+| **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **colori del sito** |
+| **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
+| **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
+
+### Valori consigliati per le impostazioni
+
+| Impostazione | Predefinito | Quando cambiarlo |
+|---|---|---|
+| Tentativi prima del blocco | 8 | abbassare a 5 su un sito pubblico molto esposto |
+| Richieste API al minuto | 180 | alzare se molti atleti usano l'app insieme |
+| Copia di sicurezza ogni (minuti) | 60 | 30 se i dati cambiano molto |
+| Conservazione copie (giorni) | 14 | 30 se vuoi più storia (occupa poco: ~180 kB per copia) |
+| Durata sessione (giorni) | 30 | 7 su computer condivisi |
+| Atleta può cambiare la password | attiva | disattivare se consegni codici che non devono cambiare |
+
+### Colori del sito
+
+Tre soli colori di base — **panna** (sfondo), **rosso** (accento), **grigio
+scuro** (testo e menu). Tutte le altre tinte (bordi, testi secondari, tema
+scuro) si ricavano da questi e i contrasti vengono corretti in automatico. Si
+cambiano in **Impostazioni → Colori del sito**; "Ripristina" torna ai valori di
+fabbrica `#F4ECDD`, `#B42A24`, `#2A2C2E`.
+
+---
+
+## 5. Variabili d'ambiente
+
+Tutte si impostano **solo** nel pannello dell'host (Render → Environment) o nel
+file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
+
+| Variabile | A cosa serve | Obbligatoria |
+|---|---|---|
+| `PORT` | porta di ascolto | no (8080) |
+| `COACH_USER`, `COACH_PASSWORD` | accesso coach; se la password è qui, vince a ogni avvio | no |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | accesso amministratore; senza, la password si sceglie al primo avvio | no |
+| `SUPABASE_URL` | indirizzo del progetto (o solo il riferimento) | **sì** per l'archivio condiviso |
+| `SUPABASE_SERVICE_KEY` | chiave `service_role`, solo lato server | **sì** per l'archivio condiviso |
+| `DATA_DIR` | cartella dell'archivio a file quando Supabase non c'è | no (`./data`) |
+| `TZ` | fuso orario delle date | consigliata `Europe/Rome` |
+| `RESEND_API_KEY`, `EMAIL_FROM` | invio email | no |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram | no |
+| `TELEGRAM_WEBHOOK_SECRET` | segreto del webhook (se manca, è derivato) | no |
+| `PUBLIC_BASE_URL` | indirizzo pubblico per la registrazione automatica del webhook; su Render vale `RENDER_EXTERNAL_URL` | no |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API | no |
+| `USDA_API_KEY` | chiave gratuita FoodData Central | no (`DEMO_KEY`) |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava | no |
+
+Stato al momento del controllo in produzione: **email, Telegram e WhatsApp non
+configurati** (il pannello Canali lo segnala in ambra). La messaggistica
+funziona comunque dentro l'app.
+
+---
+
+## 6. Canali di notifica
+
+Si configurano da entrambi i lati, in **Canali**. Ognuno sceglie su quali canali
+ricevere una copia dei messaggi.
+
+### Email (Resend)
+
+1. Crea l'account su resend.com e la API key.
+2. Su Render: `RESEND_API_KEY` e `EMAIL_FROM` (mittente del dominio verificato;
+   senza dominio verificato il piano gratuito consegna solo all'indirizzo del
+   titolare dell'account).
+3. Salva e riavvia il servizio.
+
+### Telegram
+
+1. Crea il bot con **@BotFather** → `/newbot` → ottieni il token.
+2. Su Render: `TELEGRAM_BOT_TOKEN` e `TELEGRAM_BOT_USERNAME` (es. `FuelCoachBot`).
+3. Al riavvio il server **registra da solo** il webhook usando
+   `RENDER_EXTERNAL_URL`; con un dominio personalizzato imposta
+   `PUBLIC_BASE_URL=https://tuo-dominio`.
+4. In **Canali** compare lo stato del webhook. Se dice "non registrato", premi
+   *Registra il webhook* (rotta `POST /api/admin/channels/telegram-webhook`).
+5. Ogni utente collega il proprio Telegram con **Genera codice** e `/start CODICE`.
+
+### WhatsApp
+
+Cloud API di Meta: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
+`WHATSAPP_VERIFY_TOKEN`; nell'app di Meta punta il webhook a
+`https://tuo-sito/api/channels/whatsapp/webhook` con lo stesso verify token.
+Senza Cloud API resta il collegamento diretto `wa.me`.
+
+### Suoni e avvisi
+
+Per utente: suono sintetizzato (nessun file da scaricare), vibrazione e avviso
+di sistema del browser. L'avviso di sistema funziona **solo con l'app aperta**:
+a app chiusa le notifiche arrivano per email, Telegram o WhatsApp.
+
+---
+
+## 7. Archivio, backup e ripristino
+
+### Come funziona il salvataggio
+
+1. Il browser del coach/atleta invia `PUT /api/state`.
+2. Il server fonde i dati scritti dagli endpoint dedicati (diario, valutazioni,
+   messaggi, contatti, attività sincronizzate) con la copia del browser, così un
+   browser con dati vecchi non cancella nulla.
+3. Lo stato viene scritto in `fuel_state` (riga unica) e, al massimo ogni ora,
+   copiato in `fuel_state_history`.
+
+### Le tre copie di sicurezza
+
+| Copia | Dove | Frequenza | Come si ripristina |
+|---|---|---|---|
+| Snapshot in `fuel_state_history` | Supabase | ogni ora, tenuti 14 giorni | **Backup** nel pannello → *Ripristina* |
+| Backup cifrato GitHub | artefatti Actions | ogni notte | scarica l'artefatto e decifra con `gpg` |
+| Export JSON | il tuo computer | quando vuoi | **Amministrazione → Esporta** |
+
+Per il backup GitHub serve il secret **`SUPABASE_BACKUP_PASSPHRASE`**; senza,
+il workflow si ferma prima di scaricare dati in chiaro (comportamento voluto).
+Per decifrare:
+
+```bash
+gpg --decrypt --output stato.json backup.json.gpg
+```
+
+### Snapshot manuale e ripristino
+
+- **Backup → Crea copia adesso**: snapshot immediato con etichetta manuale.
+- **Backup → Ripristina**: richiede la conferma `RIPRISTINA`; dopo il ripristino
+  controlla sempre **Integrità** e la data in **Panoramica**.
+
+---
+
+## 8. Portare il progetto su un altro host
+
+L'app è un container Docker che ascolta su `0.0.0.0:8080` e non ha dipendenze:
+funziona identica su qualunque host che esegua un'immagine.
+
+### Requisiti di qualunque host
+
+- Container Docker con almeno **512 MB** di RAM (bastano ~80 MB in uso).
+- HTTPS pubblico (serve per cookie `Secure`, webhook e service worker).
+- Le variabili d'ambiente del capitolo 5.
+- **Disco persistente** se non usi Supabase (`DATA_DIR`), altrimenti i dati
+  spariscono a ogni riavvio.
+
+### Docker su un VPS (Hetzner, Aruba, DigitalOcean…)
+
+```bash
+git clone https://github.com/quadrellif90-collab/fuel-coach.git
+cd fuel-coach
+cp .env.example .env      # compila le variabili
+docker build -t fuel-coach .
+docker run -d --name fuel-coach --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 --env-file .env fuel-coach
+```
+
+Davanti al container metti un reverse proxy con HTTPS (Caddy è il più breve):
+
+```
+fuel.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Imposta `PUBLIC_BASE_URL=https://fuel.example.com` perché il webhook Telegram
+si registri da solo.
+
+### Fly.io
+
+```bash
+fly launch --no-deploy --dockerfile Dockerfile   # crea fly.toml
+fly secrets set SUPABASE_URL=... SUPABASE_SERVICE_KEY=... TZ=Europe/Rome
+fly deploy
+```
+
+Nel `fly.toml` lascia la porta interna `8080` e aggiungi
+`[env] PUBLIC_BASE_URL = "https://tuo-nome.fly.dev"`.
+
+### Railway, Koyeb, Coolify
+
+Collega il repository GitHub: riconoscono il `Dockerfile`, chiedi loro la porta
+`8080` e inserisci le variabili d'ambiente. Su Railway aggiungi un **volume**
+montato su `/app/data` se vuoi l'archivio a file.
+
+### Render (quello di oggi), passo per passo
+
+1. New → Web Service → repository GitHub → runtime **Docker**.
+2. Porta `8080`, piano Free.
+3. Environment: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `TZ=Europe/Rome`, più i
+   canali che vuoi usare.
+4. Deploy: a ogni push su `main` Render ricostruisce.
+5. Dominio personalizzato: Settings → Custom Domain, poi imposta
+   `PUBLIC_BASE_URL` con quell'indirizzo.
+
+---
+
+## 9. Cambiare database
+
+Il codice parla con **PostgREST**, l'API REST che Supabase mette davanti a
+Postgres. Ci sono tre strade, in ordine di semplicità.
+
+### 1. Restare su Supabase (anche self-hosted)
+
+Se cambi progetto Supabase basta sostituire `SUPABASE_URL` e
+`SUPABASE_SERVICE_KEY` ed eseguire `supabase/schema.sql` nel nuovo progetto:
+l'app crea da sola la riga iniziale con i dati dimostrativi. Nessuna modifica al
+codice. Anche Supabase self-hosted (Docker Compose ufficiale) espone lo stesso
+PostgREST: funziona identico, con `SUPABASE_URL` che punta al tuo Kong.
+
+### 2. Postgres qualsiasi dietro PostgREST
+
+Se hai già Postgres e vuoi tenerti l'app così com'è, metti davanti al database
+un'istanza di PostgREST con la stessa struttura di due tabelle. Servono:
+
+```sql
+create table fuel_state (
+  id integer primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create table fuel_state_history (
+  id bigserial primary key,
+  snapshot jsonb not null,
+  schema_version integer not null default 1,
+  created_at timestamptz not null default now()
+);
+create index fuel_state_history_created_at_idx on fuel_state_history (created_at desc);
+```
+
+e un ruolo con permessi di lettura/scrittura sulle due tabelle. Poi
+`SUPABASE_URL` diventa l'indirizzo di PostgREST e `SUPABASE_SERVICE_KEY` il suo
+token. RLS non serve più (PostgREST non è esposto al browser), ma tieni la
+porta chiusa: solo il server deve raggiungerla.
+
+### 3. Postgres diretto (richiede una modifica al codice)
+
+Se non vuoi PostgREST si sostituiscono le quattro funzioni che parlano con
+Supabase, in `server.js`:
+
+| Funzione | Cosa fa | Da riscrivere con |
+|---|---|---|
+| `sbLoad()` | legge la riga `id = 1` | `select data from fuel_state where id = 1` |
+| `sbSave()` | scrive lo stato (upsert) | `insert ... on conflict (id) do update` |
+| `sbSnapshot()` | inserisce e pota le copie | `insert` + `delete where created_at < ...` |
+| `sbHistoryList()`, `sbHistoryGet()`, `sbHistoryInsert()` | storico dal pannello | query equivalenti |
+
+In questo caso va aggiunta la dipendenza `pg` a `package.json` (oggi il
+progetto non ne ha nessuna) e `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` diventano
+`DATABASE_URL`. È l'unica modifica che tocca il codice: il resto è invariato.
+
+### Archivio a file (solo prove)
+
+Senza le due variabili Supabase lo stato vive in `DATA_DIR/state.json`. Va bene
+in locale o su un host con disco persistente, **mai** su un container effimero:
+a ogni riavvio si torna ai dati dimostrativi.
+
+---
+
+## 10. Sicurezza e dati personali
+
+- Dati trattati: nomi, contatti, peso, composizione corporea, diario alimentare,
+  idratazione, allenamenti, valutazioni fisiologiche, messaggi. Sono **dati
+  sanitari**: trattali come tali (vedi `PRIVACY.md`).
+- Le tabelle Supabase hanno RLS attiva e **nessuna policy**: nessuno può leggere
+  via Data API con la chiave anon (che il progetto non usa). L'unica chiave che
+  circola è la `service_role`, solo nelle variabili del server.
+- I token OAuth (Strava, Intervals.icu) e il token delle automazioni non
+  arrivano mai al browser; il token delle automazioni è salvato come impronta
+  SHA-256.
+- Sessioni: cookie `HttpOnly`, `SameSite=Lax`, `Secure` in produzione.
+- CSRF: controllo su `Origin`/`X-Forwarded-Host`/`Sec-Fetch-Site`.
+- Rate limit: login (8 tentativi per 10 minuti per IP) e API (180 richieste al
+  minuto).
+- Webhook Telegram: firma `X-Telegram-Bot-Api-Secret-Token` obbligatoria.
+
+### Cosa fare su Supabase (facoltativo ma consigliato)
+
+1. Database → Policies: attiva **"Automatically enable RLS on new tables"**.
+2. Settings → Network: valuta la restrizione degli indirizzi IP al server.
+3. Valuta l'aggiornamento a **Postgres 17.12** proposto dalla dashboard (fermo
+   il sito per qualche minuto: fallo in una finestra tranquilla).
+
+---
+
+## 11. Manutenzione periodica
+
+| Quando | Cosa |
+|---|---|
+| A ogni deploy | apri **Panoramica**: versione attesa, archivio Supabase, errori "nessuno"; poi **Integrità** |
+| Ogni settimana | controlla **Sessioni** (chi è collegato), **Registro** (azioni strane) |
+| Ogni mese | esporta un JSON da **Amministrazione → Esporta**, verifica che il backup GitHub produca artefatti, svuota le sessioni vecchie |
+| Ogni 3 mesi | cambia la password amministratore, verifica i secret su GitHub, controlla lo spazio Supabase (25 MB su 500 MB disponibili) |
+
+---
+
+## 12. Quando qualcosa non va
+
+| Sintomo | Causa probabile | Rimedio |
+|---|---|---|
+| Pagina bianca o "Application loading" per 30–60 s | il servizio Render dorme | attendere; per evitarlo serve un piano a pagamento o un ping periodico |
+| Tutti gli utenti sloggati dopo un deploy o una pausa | le sessioni vivono in memoria | rientrare; è il comportamento attuale (vedi "Limiti noti") |
+| Accesso bloccato, "archivio Supabase non pronto" | credenziali errate o tabella assente | **Panoramica** e pagina di accesso mostrano la causa; il pulsante apre il SQL Editor |
+| "richiesta non autorizzata (CSRF)" | proxy con host diverso o cookies di terze parti | accedi dall'indirizzo pubblico, non da IP |
+| Canali in ambra | mancano le variabili d'ambiente | vedi capitolo 6 |
+| Webhook Telegram "non registrato" | token assente o indirizzo pubblico sconosciuto | imposta `PUBLIC_BASE_URL` e premi *Registra il webhook* |
+| Ricette con ingredienti "non in libreria" | archivio vecchio (risolto dalla 3.5.2 all'avvio) | riavvia il servizio; se resta, guarda **Integrità** |
+| "troppe richieste: riprova tra poco" | rate limit API | alza il valore in **Impostazioni** |
+| Errore 404 su `fuel_state` | tabella mai creata | esegui `supabase/schema.sql` |
+
+---
+
+## 13. Limiti noti (da sapere, non sono guasti)
+
+1. **Le sessioni vivono in memoria**: un riavvio del processo (deploy o risveglio
+   dopo la pausa di Render Free) chiude tutti gli accessi. La durata sessione di
+   30 giorni vale solo finché il processo resta vivo.
+2. **Notifiche a app chiusa**: non c'è un server push; arrivano per email,
+   Telegram o WhatsApp, se il destinatario li ha attivati.
+3. **Render Free**: 15 minuti di inattività → sospensione; primo accesso lento.
+4. **Piano Supabase Free**: nessun backup automatico e progetto sospeso dopo
+   lunghi periodi di inattività; i dati però sono anche nei backup dell'app.
+5. **Strava**: richiede chiavi proprie e un dominio HTTPS; senza chiavi si
+   importano file FIT/TCX/CSV.
+6. **Garmin, Wahoo, Polar, Suunto, Zwift**: si collegano tramite Intervals.icu;
+   non c'è un'integrazione diretta con Garmin Connect.
+7. **MyFitnessPal, Cronometer, Yazio**: nessuna API pubblica per i dati
+   personali; si importa il CSV o si usa il token `POST /api/ingest`.
+
+---
+
+## 14. Riferimenti
+
+- `README.md` — struttura, funzioni, API
+- `SECURITY.md` — ruoli, permessi, segreti, checklist
+- `PRIVACY.md` — dati trattati e servizi esterni
+- `CHANGELOG.md` — cosa è cambiato in ogni versione
+- `supabase/schema.sql` — le due tabelle e l'indice dello storico

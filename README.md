@@ -4,6 +4,9 @@ Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo 
 
 Versione corrente: **3.5.2** (vedi `CHANGELOG.md`).
 
+Per amministrare il sito (credenziali, backup, canali, colori, altri host e
+database) vedi la guida [ADMIN.md](ADMIN.md).
+
 ## Struttura
 
 - `index.html` — struttura e stile dell'interfaccia (variabili CSS del tema)

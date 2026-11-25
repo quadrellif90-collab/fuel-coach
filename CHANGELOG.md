@@ -24,6 +24,13 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 - **Colori dei controlli**: caselle di spunta, pulsanti radio e barre di
   avanzamento seguono il rosso del tema invece del blu del browser.
 
+### Documentazione
+
+- **ADMIN.md**: guida operativa con la configurazione di oggi (Render, Supabase,
+  GitHub), credenziali e ruoli, pannello di amministrazione, variabili
+  d'ambiente, canali, backup e ripristino, come spostare il progetto su un altro
+  host o database, manutenzione e risoluzione dei problemi.
+
 ## [3.5.1]
 
 ### Aggiunto
