@@ -93,7 +93,9 @@
   /* ---------------- lattato ---------------- */
 
   /* Interpola il carico a cui il lattato raggiunge `level`.
-     `step` vale 1 se il carico cresce con l'indice, -1 se decresce. */
+     I passi arrivano già ordinati per carico crescente: se il lattato scende
+     invece di salire (dati inseriti al contrario) si percorre l'altra
+     direzione. */
   function lactateAt(steps, level) {
     if (!steps.length) return null;
     var i;
@@ -138,8 +140,9 @@
     }).filter(function (s) { return s.load > 0; });
 
     if (!steps.length) return { steps: [], baseline: null, lt1: null, lt2: null, dmax: null };
-    var step = steps.length > 1 && steps[1].load < steps[0].load ? -1 : 1;
-    steps.sort(function (a, b) { return step * (a.load - b.load); });
+    /* I passi si ordinano sempre per carico crescente, qualunque sia l'ordine
+       in cui sono stati inseriti. */
+    steps.sort(function (a, b) { return a.load - b.load; });
 
     var baseSlice = steps.slice(0, Math.min(2, steps.length));
     var baseline = round(baseSlice.reduce(function (sum, s) { return sum + s.lactate; }, 0) / baseSlice.length, 2);
