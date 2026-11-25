@@ -26,7 +26,18 @@ jobs:
             node --check "$file"
           done
       - name: Run tests
-        run: node --test test/*.test.js
+        run: |
+          set +e
+          node --test test/*.test.js > test-results.txt 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "--- test falliti ---"
+            grep -A 16 '^not ok' test-results.txt || true
+            echo "--- riepilogo ---"
+            grep -E '^# (tests|pass|fail)' test-results.txt || tail -20 test-results.txt
+            exit 1
+          fi
+          grep -E '^# (tests|pass|fail)' test-results.txt || tail -5 test-results.txt
   secrets:
     runs-on: ubuntu-latest
     steps:
