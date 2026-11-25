@@ -33,7 +33,10 @@ function normalizePhone(value) {
   if (!text) return '';
   if (text.indexOf('00') === 0) text = text.slice(2);
   if (text.charAt(0) === '+') text = text.slice(1);
+  /* Numeri italiani scritti senza prefisso: 0 + numero fisso, oppure
+     cellulare di 10 cifre che comincia per 3. */
   if (/^0\d{6,11}$/.test(text)) text = '39' + text.slice(1);
+  if (/^3\d{9}$/.test(text)) text = '39' + text;
   if (!/^[1-9]\d{7,14}$/.test(text)) return '';
   return text;
 }

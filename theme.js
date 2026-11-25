@@ -70,8 +70,15 @@
     return out;
   }
 
+  /* Testo sopra un colore pieno: si sceglie la tinta più leggibile e, se
+     nessuna delle due raggiunge il contrasto minimo, quella migliore. */
   function readableOn(bg) {
-    return contrast(bg, WHITE) >= contrast(bg, '#1B1C1D') ? WHITE : '#1B1C1D';
+    var dark = '#121212';
+    var onDark = contrast(bg, dark);
+    var onWhite = contrast(bg, WHITE);
+    if (onDark >= 4.5) return dark;
+    if (onWhite >= 4.5) return WHITE;
+    return onDark >= onWhite ? dark : WHITE;
   }
 
   /* Variabili CSS (senza il prefisso --) per il tema richiesto. */

@@ -2234,7 +2234,7 @@
   function onClick(e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    /* I comandi delle viste aggiuntive (extras.js) hanno il prefisso x- e li
+    /* I comandi delle viste aggiuntive (extras.js) hanno data-act "x-" e li
        gestisce quel file: qui si ignorano. */
     var own = t.closest('[data-act^="x-"]');
     if (own) return;
