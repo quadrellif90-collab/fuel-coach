@@ -244,8 +244,12 @@
       var key = FC.util.dateStr(date);
       var logs = (a.foodLog || []).filter(function (l) { return l.date === key && l.foodId; });
       if (!logs.length) return;
-      ui.generator.items = logs.map(function (l) { return { foodId: l.foodId, grams: Number(l.grams) || 100 }; });
-      ui.generator.meal = (state().schemes && logs[0].meal) || ui.generator.meal;
+      /* Gli alimenti di un solo pasto: prendere tutto il giorno mescolerebbe
+         colazione e cena in un'unica ricetta. */
+      var meal = R.MEALS.indexOf(logs[0].meal) >= 0 ? logs[0].meal : '';
+      var picked = meal ? logs.filter(function (l) { return l.meal === meal; }) : logs;
+      ui.generator.items = picked.map(function (l) { return { foodId: l.foodId, grams: Number(l.grams) || 100 }; });
+      if (meal) ui.generator.meal = meal;
       found = 1;
       X.toast('Alimenti presi dal diario di ' + days[offset]);
     });

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.5.0** (vedi `CHANGELOG.md`).
+Versione corrente: **3.5.1** (vedi `CHANGELOG.md`).
 
 ## Struttura
 
@@ -93,6 +93,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
+| `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API facoltativa | vuoto |
 | `USDA_API_KEY` | chiave gratuita FoodData Central; senza si usa `DEMO_KEY` | `DEMO_KEY` |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava facoltativo | vuoto |
@@ -118,7 +119,7 @@ Il catalogo contiene 26 ricette pronte con porzioni, grammature e procedimento. 
 Il thread fra coach e atleta è unico e sempre presente nell'app. I canali esterni sono facoltativi e si configurano **da entrambi i lati**:
 
 - **Email** con Resend (piano gratuito: consegna solo all'indirizzo del titolare finché il dominio non è verificato);
-- **Telegram** con un bot creato su BotFather: l'app genera un codice monouso, l'utente apre il bot e preme Start. Funziona sia con webhook sia con verifica manuale;
+- **Telegram** con un bot creato su BotFather: l'app genera un codice monouso, l'utente apre il bot e preme Start. Funziona sia con webhook sia con verifica manuale; all'avvio il server registra da solo il webhook usando `RENDER_EXTERNAL_URL` (o `PUBLIC_BASE_URL`) e lo stato si vede in **Canali**, dove l'amministratore può registrarlo di nuovo;
 - **WhatsApp**: Cloud API con template approvato per i messaggi oltre le 24 ore; senza Cloud API resta il collegamento diretto `wa.me`.
 
 Suono e avvisi di sistema si scelgono per utente. Il suono è sintetizzato nel browser, quindi funziona anche offline e non richiede file da scaricare; su iOS parte solo dopo un gesto dell'utente, come imposto dal browser.
@@ -204,7 +205,7 @@ Se Supabase è configurato ma non utilizzabile (tabella assente, chiave rifiutat
 Per Supabase:
 
 1. Crea un progetto sul piano Free.
-2. Esegui `supabase/schema.sql` nel SQL Editor (crea `fuel_state` e `fuel_state_history`).
+2. Esegui `supabase/schema.sql` nel SQL Editor (crea `fuel_state` e `fuel_state_history`); quando manca la tabella, la pagina di accesso e il pannello **Archivio** mostrano il codice e il pulsante che apre direttamente l'editor del progetto.
 3. Registra `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` nelle variabili del servizio, quindi pubblica di nuovo.
 4. Conserva la service key esclusivamente sul server; lascia RLS attiva sulle tabelle.
 

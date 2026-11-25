@@ -17,7 +17,7 @@ const channels = require('./channels.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.5.0';
+let APP_VERSION = '3.5.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -87,6 +87,15 @@ function clientIp(req) {
     : '';
   if (net.isIP(proxyIp)) return proxyIp;
   return (req.socket && req.socket.remoteAddress) || 'sconosciuto';
+}
+
+/* Indirizzo pubblico del servizio, ricavato dal proxy (Render, Cloud Run):
+   serve a registrare il webhook di Telegram senza chiederlo all'utente. */
+function publicOriginOf(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() ||
+    ((req.socket && req.socket.encrypted) ? 'https' : 'http');
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  return host ? proto + '://' + host : '';
 }
 
 function loginBlockedFor(req) {
@@ -246,6 +255,17 @@ const SB_CONFIG_ERROR = (function () {
 
 const USE_SUPABASE = !!(SB_URL && SB_KEY && !SB_CONFIG_ERROR);
 const SB_HOST = USE_SUPABASE ? SB_URL.replace(/^https?:\/\//i, '') : '';
+/* Riferimento del progetto Supabase: serve solo a portare l'utente dritto al
+   SQL Editor quando manca la tabella. È l'host del progetto, non un segreto. */
+const SB_PROJECT_REF = (function () {
+  try {
+    const m = /^([a-z0-9-]+)\.supabase\.co$/i.exec(new URL(SB_URL).hostname);
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+})();
+const SB_SQL_EDITOR_URL = SB_PROJECT_REF
+  ? 'https://supabase.com/dashboard/project/' + SB_PROJECT_REF + '/sql/new'
+  : '';
 let remoteOffline = false;
 let storageReady = false;
 let storageError = '';
@@ -1343,6 +1363,7 @@ async function api(req, res, pathname, searchParams) {
       schemaMissing: schemaMissing,
       supabaseHost: SB_HOST,
       supabaseConfigError: SB_CONFIG_ERROR,
+      supabaseSqlEditorUrl: SB_SQL_EDITOR_URL,
       supabaseError: lastRemoteError || '',
       storageError: storageError || ''
     });
@@ -1533,6 +1554,7 @@ async function api(req, res, pathname, searchParams) {
         storageError: storageError || '',
         supabaseHost: SB_HOST,
         supabaseConfigError: SB_CONFIG_ERROR,
+        supabaseSqlEditorUrl: SB_SQL_EDITOR_URL,
         authEntries: Object.keys(state.auth || {}).length,
         recipes: (state.recipes || []).length,
         groups: (state.groups || []).length,
@@ -3183,12 +3205,45 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin/channels' && req.method === 'GET') {
+    const conf = channels.config().telegram;
+    const origin = publicOriginOf(req);
+    let webhook = null;
+    if (conf.token) {
+      try { webhook = await channels.telegramWebhookInfo(); }
+      catch (e) { webhook = { url: '', pending: 0, lastError: e.message, lastErrorAt: 0 }; }
+    }
     return sendJson(res, 200, {
       status: channels.status(),
       telegramWebhookSecret: TELEGRAM_WEBHOOK_SECRET.slice(0, 6) + '…',
       webhookPath: '/api/channels/telegram/webhook',
-      whatsappWebhookPath: '/api/channels/whatsapp/webhook'
+      whatsappWebhookPath: '/api/channels/whatsapp/webhook',
+      expectedWebhookUrl: origin ? origin + '/api/channels/telegram/webhook' : '',
+      webhook: webhook
     });
+  }
+
+  /* Registra il webhook del bot: senza di questo Telegram consegna i messaggi
+     solo se qualcuno interroga getUpdates, e un servizio che dorme non lo fa. */
+  if (pathname === '/api/admin/channels/telegram-webhook' && req.method === 'POST') {
+    const conf = channels.config().telegram;
+    if (!conf.token) {
+      return sendJson(res, 503, { error: 'Telegram non configurato: imposta TELEGRAM_BOT_TOKEN nelle chiavi del progetto' });
+    }
+    const body = (await bodyJson(req)) || {};
+    const origin = publicOriginOf(req);
+    const url = String(body.url || '').trim() || (origin ? origin + '/api/channels/telegram/webhook' : '');
+    if (!/^https:\/\//i.test(url)) {
+      return sendJson(res, 400, {
+        error: 'Serve un indirizzo pubblico https: avvia il servizio su Render o Cloud Run, oppure indica l’URL completo del webhook'
+      });
+    }
+    try {
+      await channels.setTelegramWebhook(url, TELEGRAM_WEBHOOK_SECRET);
+    } catch (e) {
+      return sendJson(res, 502, { error: e.message });
+    }
+    audit(auditFrom(req, sess, 'channels.telegram-webhook', url, {}));
+    return sendJson(res, 200, { ok: true, url: url });
   }
 
   if (pathname === '/api/admin/overview' && req.method === 'GET') {
@@ -3205,6 +3260,7 @@ async function api(req, res, pathname, searchParams) {
       schemaMissing: schemaMissing,
       supabaseHost: SB_HOST,
       supabaseConfigError: SB_CONFIG_ERROR,
+      supabaseSqlEditorUrl: SB_SQL_EDITOR_URL,
       historyReady: USE_SUPABASE && historyReady !== false,
       lastSnapshotAt: lastSnapshotAt,
       uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
@@ -3795,11 +3851,48 @@ function scheduleRemoteRecovery() {
   if (t.unref) t.unref();
 }
 
+/* Indirizzo pubblico del servizio: Render lo espone in RENDER_EXTERNAL_URL,
+   che è la stessa origine da cui il browser chiama l'app. */
+function publicBaseUrl() {
+  const raw = String(process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' ? u.origin : '';
+  } catch (e) { return ''; }
+}
+
+/* Il webhook di Telegram si registra da solo all'avvio quando l'indirizzo
+   pubblico è noto: un servizio inattivo non risponde a getUpdates, mentre
+   Telegram riconsegna al webhook appena il container riparte. Un webhook già
+   attivo non viene sovrascritto, perché può essere un dominio personalizzato. */
+async function autoRegisterTelegramWebhook() {
+  if (!channels.config().telegram.token) return;
+  const base = publicBaseUrl();
+  if (!base) {
+    console.log('Telegram: nessun indirizzo pubblico noto (PUBLIC_BASE_URL): webhook da registrare a mano in Canali');
+    return;
+  }
+  const wanted = base + '/api/channels/telegram/webhook';
+  try {
+    const info = await channels.telegramWebhookInfo();
+    if (info.url) {
+      if (info.url !== wanted) console.log('Telegram: webhook già attivo su ' + info.url + ' (atteso ' + wanted + ')');
+      return;
+    }
+    await channels.setTelegramWebhook(wanted, TELEGRAM_WEBHOOK_SECRET);
+    console.log('Telegram: webhook registrato su ' + wanted);
+  } catch (e) {
+    console.error('Telegram: registrazione del webhook non riuscita (' + ((e && e.message) || e) + ')');
+  }
+}
+
 /* I dati di esempio esistono da subito, così una richiesta non trova mai
    l'archivio vuoto: finché storageReady è falso le scritture sono bloccate. */
 if (!state) state = seedState({});
 
 server.listen(PORT, '0.0.0.0', serverReadyMsg);
+void autoRegisterTelegramWebhook();
 initStorage()
   .then(function () { storageReady = true; })
   .catch(function (e) {

@@ -266,6 +266,23 @@ async function setTelegramWebhook(url, secret) {
   return true;
 }
 
+/* Legge lo stato del webhook: se è registrato Telegram consegna i messaggi
+   anche quando il servizio dorme, senza dipendere dal polling. */
+async function telegramWebhookInfo() {
+  const c = config().telegram;
+  if (!c.token) throw new Error('Telegram non configurato: imposta TELEGRAM_BOT_TOKEN');
+  const response = await post(TELEGRAM_API + '/bot' + c.token + '/getWebhookInfo', { method: 'GET' });
+  if (!response.ok) throw new Error('Telegram HTTP ' + response.status);
+  const data = await response.json().catch(function () { return {}; });
+  const info = (data && data.result) || {};
+  return {
+    url: String(info.url || ''),
+    pending: Number(info.pending_update_count) || 0,
+    lastError: String(info.last_error_message || ''),
+    lastErrorAt: Number(info.last_error_date) ? Number(info.last_error_date) * 1000 : 0
+  };
+}
+
 /* Estrae codice di collegamento e testo da un aggiornamento Telegram. */
 function parseTelegramUpdate(update) {
   const message = update && update.message;
@@ -297,5 +314,6 @@ module.exports = {
   telegramUpdates,
   telegramMe,
   setTelegramWebhook,
+  telegramWebhookInfo,
   parseTelegramUpdate
 };

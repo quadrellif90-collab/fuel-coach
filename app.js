@@ -3332,7 +3332,10 @@
           '</ol>' +
           '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
           '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
-            '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+            '<div class="row" style="gap:8px">' +
+              (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
+              '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+            '</div>' +
             '<div class="row" style="gap:8px">' +
               '<button class="btn" data-act="changePass">Cambia password</button>' +
               '<button class="btn primary" data-close>Chiudi</button>' +
@@ -4154,7 +4157,8 @@
         text += 'Supabase è collegato, ma manca la tabella <b>fuel_state</b>. ' +
           'Apri il SQL Editor del progetto Supabase, incolla questo codice e premi Run, poi ricarica la pagina:' +
           '<textarea class="input" readonly rows="6" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;margin-top:6px" id="loginSql">' + esc(SQL_SETUP) + '</textarea>' +
-          '<button class="btn sm" type="button" id="loginSqlCopy" style="margin-top:6px">Copia SQL</button>';
+          '<button class="btn sm" type="button" id="loginSqlCopy" style="margin-top:6px">Copia SQL</button>' +
+          (i.supabaseSqlEditorUrl ? ' <a class="btn sm ghost" href="' + esc(i.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer" style="margin-top:6px">Apri SQL Editor</a>' : '');
       } else if (!i.canWrite) {
         text += 'Archivio non pronto, accesso sospeso per proteggere i dati. ' +
           (i.supabaseError ? red('Errore Supabase: ' + esc(i.supabaseError)) : '') +

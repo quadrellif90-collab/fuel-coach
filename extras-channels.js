@@ -196,7 +196,15 @@
 
   function modal() {
     FC.util.openModal('<h2>Canali e notifiche</h2><p class="hint">Caricamento…</p>');
-    api('GET', '/api/channels').then(function (data) {
+    /* Lo stato del webhook del bot è una informazione di servizio: la vede
+       solo l'amministratore, che è l'unico a poter chiamare /api/admin. */
+    var isAdmin = FC.getRole && FC.getRole() === 'admin';
+    var webhookData = isAdmin
+      ? api('GET', '/api/admin/channels').catch(function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([api('GET', '/api/channels'), webhookData]).then(function (out) {
+      var data = out[0] || {};
+      var adminData = out[1];
       statusCache = data.status || null;
       var contact = data.contact || {};
       var pref = contact.pref || {};
@@ -232,6 +240,8 @@
         '<div class="section-title">Suono e avvisi</div>' +
         soundFields() +
 
+        (isAdmin ? webhookBox(adminData) : '') +
+
         '<div id="chanResult" class="hint" style="margin-top:10px"></div>' +
         '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:14px">' +
           '<button class="btn" data-act="x-channels-test">Invia una prova</button>' +
@@ -257,6 +267,50 @@
       '<div class="row wrap" style="gap:8px"><button class="btn sm" data-act="x-sound-test">Prova il suono</button>' +
       '<button class="btn sm ghost" data-act="x-desktop-ask">Attiva gli avvisi di sistema</button></div>' +
     '</div>';
+  }
+
+  /* Webhook del bot: senza registrazione Telegram consegna solo a chi interroga
+     getUpdates, e un servizio che dorme non lo fa mai. */
+  function webhookBox(data) {
+    var expected = (data && data.expectedWebhookUrl) || (location.origin + '/api/channels/telegram/webhook');
+    var info = (data && data.webhook) || null;
+    var ready = !!(data && data.status && data.status.telegram && data.status.telegram.configured);
+    var registered = !!(info && info.url);
+    var parts = [];
+    parts.push('<div class="section-title">Bot Telegram del sito</div>');
+    parts.push('<div class="field"><span>Webhook</span>');
+    if (!ready) {
+      parts.push('<div class="input readonly">Bot non configurato</div>' +
+        '<small class="hint" style="color:var(--gold)">Serve TELEGRAM_BOT_TOKEN nelle chiavi del progetto</small>');
+    } else if (registered) {
+      parts.push('<div class="input readonly"><b>Webhook attivo</b>' +
+        (info.url === expected ? '' : ' · indirizzo diverso da quello atteso') + '</div>' +
+        '<small class="hint">' + esc(info.url) + '</small>');
+    } else {
+      parts.push('<div class="input readonly">Webhook non registrato</div>');
+    }
+    if (info && info.lastError) {
+      parts.push('<small class="hint" style="color:var(--gold)">Ultimo errore: ' + esc(info.lastError) + '</small>');
+    }
+    if (ready) {
+      parts.push('<small class="hint">Indirizzo: ' + esc(expected) + '</small>');
+      parts.push('<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<button class="btn" data-act="x-telegram-webhook">' + (registered ? 'Registra di nuovo' : 'Registra il webhook') + '</button>' +
+        '</div>');
+    }
+    parts.push('<p class="hint">Con il webhook registrato il bot riceve i messaggi anche quando il servizio è fermo o inattivo.</p>');
+    parts.push('</div>');
+    return parts.join('');
+  }
+
+  function registerWebhook() {
+    api('POST', '/api/admin/channels/telegram-webhook', {}).then(function () {
+      X.toast('Webhook registrato');
+      statusCache = null;
+      modal();
+    }).catch(function (error) {
+      X.toast((error && error.message) || 'Webhook non registrato', true);
+    });
   }
 
   function soundModal() {
@@ -391,6 +445,7 @@
     if (name === 'x-channels') modal();
     else if (name === 'x-channels-save') saveContact();
     else if (name === 'x-channels-test') testChannels();
+    else if (name === 'x-telegram-webhook') registerWebhook();
     else if (name === 'x-send-message') sendMessage(el.getAttribute('data-id'));
     else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }
     else if (name === 'x-telegram-link') telegramLink();

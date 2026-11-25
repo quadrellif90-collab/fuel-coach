@@ -79,7 +79,11 @@ gli host confrontati, senza dati personali.
 - **Telegram**: l'endpoint `/api/channels/telegram/webhook` accetta solo richieste
   con `X-Telegram-Bot-Api-Secret-Token` uguale al segreto del server; senza
   corrispondenza risponde 403 e non tocca l'archivio. Il codice di collegamento
-  è casuale, scade in 15 minuti e viene cancellato al primo uso.
+  è casuale, scade in 15 minuti e viene cancellato al primo uso. La
+  registrazione del webhook (`POST /api/admin/channels/telegram-webhook`) è
+  riservata all'amministratore, accetta solo indirizzi `https` e ricava
+  l'indirizzo pubblico dalle intestazioni del proxy, non da un valore inviato
+  dall'utente.
 - **WhatsApp**: la verifica dell'indirizzo richiede `WHATSAPP_VERIFY_TOKEN`; senza
   quella variabile il webhook resta spento (503).
 - **Invio**: le chiavi vivono solo nelle variabili d'ambiente. Il browser vede

@@ -3,6 +3,25 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.5.1]
+
+### Aggiunto
+
+- **Webhook del bot Telegram automatico**: all'avvio il server lo registra da
+  solo leggendo `RENDER_EXTERNAL_URL` (o `PUBLIC_BASE_URL` per un dominio
+  personalizzato) e non sovrascrive un webhook già attivo. In **Canali**,
+  l'amministratore vede se è attivo e l'ultimo errore riportato da Telegram, e
+  può registrarlo di nuovo con un tocco.
+- **Legame diretto al SQL Editor di Supabase**: se manca la tabella `fuel_state`,
+  la pagina di accesso e il pannello **Archivio** mostrano il codice da eseguire
+  e un pulsante che apre l'editor del progetto, ricavato da `SUPABASE_URL`.
+
+### Corretto
+
+- **Generatore di ricette**: prendeva gli alimenti di tutta la giornata e
+  sceglieva il pasto con un controllo sbagliato, mescolando colazione e cena.
+  Ora usa solo gli alimenti del pasto giusto e la loro grammatura.
+
 ## [3.5.0]
 
 ### Aggiunto
