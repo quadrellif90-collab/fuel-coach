@@ -157,6 +157,12 @@
     var axes = list[0].points;
     var count = axes.length;
     if (count < 3) return '<div class="chart-empty">Il radar ha bisogno di almeno tre assi.</div>';
+    /* Se nessuna serie ha almeno un valore, un radar vuoto sarebbe una bugia
+       visiva: meglio dirlo. */
+    var hasData = list.some(function (series) {
+      return series.points.some(function (point) { return point.score !== null; });
+    });
+    if (!hasData) return '<div class="chart-empty">Nessun dato per questo profilo: registra almeno una misurazione.</div>';
     var size = Math.max(260, Math.min(420, Number(o.size) || SIZE));
     var scaleFactor = RADIUS / CENTER;
     var parts = [];
