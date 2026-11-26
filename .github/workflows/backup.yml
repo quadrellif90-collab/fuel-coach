@@ -41,16 +41,22 @@ jobs:
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
           test "$code" = "200"
+          # Una risposta vuota cifrata sarebbe un finto backup: meglio fermarsi.
+          grep -q '"data"' backup.json || { echo "::error::Lo snapshot Supabase è vuoto: backup non eseguito."; exit 1; }
           gpg --quiet --batch --yes --pinentry-mode loopback --symmetric \
             --cipher-algo AES256 --passphrase-fd 3 \
             --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
           rm -f backup.json
-          echo "Backup cifrato — $(wc -c < backup.json.gpg) bytes"
+          size=$(wc -c < backup.json.gpg)
+          echo "Backup cifrato — $size bytes"
+          echo "### Backup cifrato: $size bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "Conservato come artefatto per 90 giorni (AES-256, passphrase nei secret)." >> "$GITHUB_STEP_SUMMARY"
       - name: Conserva la copia cifrata
         if: hashFiles('backup.json.gpg') != ''
         uses: actions/upload-artifact@v4
         with:
           name: fuel-state-${{ github.run_id }}
           path: backup.json.gpg
-          retention-days: 7
+          # Tre mesi di copie: circa 25 MB per un archivio da 256 kB al giorno.
+          retention-days: 90
           if-no-files-found: error
