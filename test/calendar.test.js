@@ -98,5 +98,8 @@ test('monthMatrix produce sei settimane da sette giorni', function () {
   const weeks = calendar.monthMatrix('2026-05-10');
   assert.strictEqual(weeks.length, 6);
   weeks.forEach(function (week) { assert.strictEqual(week.length, 7); });
-  assert.strictEqual(calendar.startOfWeek('2026-05-10'), weeks[0][0], 'la matrice parte dal lunedì della prima settimana');
+  assert.strictEqual(weeks[0][0], calendar.startOfWeek('2026-05-01'), 'la matrice parte dal lunedì della prima settimana del mese');
+  weeks.forEach(function (week) {
+    assert.strictEqual(calendar.weekday(week[0]), 0, 'ogni riga deve cominciare di lunedì');
+  });
 });

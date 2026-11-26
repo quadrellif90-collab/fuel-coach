@@ -954,6 +954,13 @@ function athleteState(athleteId) {
   /* Le ricette visibili all'atleta: il catalogo, quelle assegnate dal coach e le
      sue personali. */
   const shared = (state.recipes || []).filter(function (r) { return r && r.visibility !== 'private'; });
+  /* L'atleta vede solo i propri eventi: quelli senza destinatari sono per tutti. */
+  const myEvents = (state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [])
+    .filter(function (event) {
+      if (!event) return false;
+      if (!Array.isArray(event.athleteIds) || !event.athleteIds.length) return true;
+      return event.athleteIds.indexOf(a.id) >= 0;
+    });
   return {
     v: state.v,
     foods: state.foods,
@@ -961,6 +968,7 @@ function athleteState(athleteId) {
     athletes: [a],
     notifications: myNotifs,
     recipes: shared,
+    calendar: { events: myEvents },
     settings: { theme: access.normalizeTheme(settings().theme) },
     coachName: 'Coach'
   };

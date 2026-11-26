@@ -63,7 +63,7 @@
 
   function dayNumber(date) {
     if (!isDate(date)) return null;
-    var ms = Date.parse(String(date) + 'T12:00:00Z');
+    var ms = Date.parse(String(date) + 'T00:00:00Z');
     return isFinite(ms) ? Math.round(ms / 86400000) : null;
   }
   function dateFromDay(day) {

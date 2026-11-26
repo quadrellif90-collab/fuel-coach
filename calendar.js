@@ -28,9 +28,11 @@
   function isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); }
   function isTime(value) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
 
+  /* Giorni dall'epoca a mezzanotte UTC: il numero è intero e la conversione
+     inversa restituisce la stessa data, senza scarti di fuso. */
   function dayNumber(date) {
     if (!isDate(date)) return null;
-    var ms = Date.parse(String(date) + 'T12:00:00Z');
+    var ms = Date.parse(String(date) + 'T00:00:00Z');
     return isFinite(ms) ? Math.round(ms / 86400000) : null;
   }
 
