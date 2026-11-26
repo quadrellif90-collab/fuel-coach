@@ -193,3 +193,17 @@ test('l’elenco dei provider copre allenamento, nutrizione e messaggistica', fu
   assert.deepStrictEqual(oauth.TRAINING, ['strava', 'garmin', 'polar', 'coros']);
   assert.ok(oauth.randomState().length === 32);
 });
+
+
+test('i servizi nutrizionali dichiarano se sono gratuiti o a pagamento', function () {
+  const list = oauth.providerList();
+  oauth.NUTRITION.forEach(function (key) {
+    const provider = list.filter(function (p) { return p.key === key; })[0];
+    assert.ok(provider, 'manca ' + key + ' nell’elenco');
+    assert.ok(provider.cost && provider.cost.length > 5, key + ' deve dichiarare il costo');
+  });
+  const edamam = list.filter(function (p) { return p.key === 'edamam'; })[0];
+  assert.ok(/pagamento/.test(edamam.cost), 'Edamam non ha più un piano gratuito');
+  const fatsecret = list.filter(function (p) { return p.key === 'fatsecret'; })[0];
+  assert.ok(/gratuito/.test(fatsecret.cost), 'FatSecret Basic è gratuito');
+});

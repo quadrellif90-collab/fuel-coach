@@ -93,6 +93,7 @@
     return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
       (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
       '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
+      (provider.cost ? '<div class="hint" style="margin:0">' + esc(provider.cost) + '</div>' : '') +
       (provider.account ? '<div class="hint" style="margin:0">account ' + esc(provider.account) + '</div>' : '') +
       (when ? '<div class="hint" style="margin:0">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
       (provider.lastError ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
@@ -177,7 +178,9 @@
         : '') +
     '</div>' +
 
-    '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2></div>' +
+    '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2>' +
+        '<span class="hint" style="margin:0">la ricerca di base non richiede chiavi</span></div>' +
+      '<p class="hint">Il diario cerca già in Open Food Facts, nella libreria italiana e in USDA (chiave gratuita): nessuna chiave da inserire. Qui si aggiungono solo i servizi in più, con il costo accanto a ciascuno.</p>' +
       nutrition.map(providerRow).join('') +
       '<div class="grid g2" style="margin-top:10px">' +
         '<label class="field"><span>Servizio</span><select class="input" id="nutritionProvider">' +

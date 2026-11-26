@@ -6,23 +6,22 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.1)
+## Stato attuale (4.2.2)
 
-- **Pubblicato**: 4.2.0 su `main` (`97a7b80`) — sincronizzazione delle attività
-  dai servizi collegati, manuale e ogni mezz'ora.
-- **In lavorazione ora**: 4.2.1 — Intervals.icu portato in primo piano come
-  collegamento semplice a un solo campo (un account gratuito copre Garmin,
-  Polar, COROS, Wahoo e Zwift), collegamenti diretti spostati sotto un
-  discloser, testo su Strava corretto (Intervals non inoltra le sue attività) e
-  token Strava cifrati a riposo.
-- **Pubblicato prima**: 4.1.1 (cifratura dei segreti attiva dal primo avvio,
-  bucket `fuel-attachments`), 4.1.0 (radar), 4.0.0 (salute, calendario,
-  comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti), 3.6.0 (inviti).
-  Dettagli in `CHANGELOG.md`.
+- **Pubblicato**: 4.2.1 su `main` (`4670f59`) — Intervals.icu come collegamento
+  semplice a un solo campo, collegamenti diretti sotto un discloser, testo su
+  Strava corretto, token Strava cifrati a riposo.
+- **In lavorazione ora**: 4.2.2 — diagnosi dell'archivio più recente del codice
+  (codice `archive-too-new`, due versioni in `/api/login-info`, messaggio
+  azionabile nella pagina di accesso) e costi veri dei servizi nutrizionali.
+- **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
+  (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
+  calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
+  3.6.0 (inviti). Dettagli in `CHANGELOG.md`.
 - **Restano** (in ordine): provare i pannelli nuovi in un browser vero; sprint B
-  (scelta della fonte alimentare nel diario, chiavi FatSecret, pulizia di
-  `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI); le variabili
-  d'ambiente su Render elencate in fondo a questo file.
+  (scelta della fonte alimentare nel diario, pulizia di `renderSpesa`); sprint C
+  (test HTTP delle rotte, copertura in CI); le variabili d'ambiente su Render
+  elencate in fondo a questo file.
 
 ---
 
@@ -31,9 +30,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `97a7b80` (4.2.0) |
-| Versione in sviluppo | **4.2.1** |
-| Stato | modifiche non committate: Intervals.icu in primo piano, token Strava cifrati |
+| Ultimo commit pubblicato | `4670f59` (4.2.1) |
+| Versione in sviluppo | **4.2.2** |
+| Stato | modifiche non committate: diagnosi versione archivio e costi nutrizione |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.
@@ -283,6 +282,48 @@ La domanda era: si può usare un servizio che fa OAuth al posto nostro?
   server (HTTPS), poi il sanitizzatore la toglie da ogni risposta.
 - Se il provider cambia condizioni d'uso (Garmin ci ha provato a ottobre 2026),
   il collegamento via Intervals può smettere di funzionare per quel servizio.
+
+---
+
+## 4.2.2 — Archivio più nuovo del codice e costi della nutrizione
+
+**Stato**: implementato, CI verde attesa sul commit.
+
+### Perché
+
+- Un accesso reale ha mostrato: «Accesso riuscito ma l'archivio non risponde».
+  La causa è lo schema dell'archivio più recente del codice che lo serve
+  (`migrateState` lo rifiuta). Il messaggio non diceva cosa fare e non lasciava
+  capire che i dati sono intatti.
+- La domanda dell'utente su OAuth e nutrizione ha fatto emergere che Edamam non
+  ha più un piano gratuito e Nutritionix solo una business trial: il pannello
+  li presentava come se bastasse una chiave.
+
+### Cosa è cambiato
+
+1. `migrations.js`: l'errore di versione ha `code = 'archive-too-new'` e porta
+   `archiveVersion` / `serverVersion`.
+2. `server.js`: `archiveTooNew` in memoria se il caricamento fallisce per quel
+   motivo; `/api/login-info` espone `schemaVersion`, `serverSchemaVersion` e
+   `archiveTooNew`.
+3. `app.js`: `archiveErrorText` distingue tre casi (archivio più nuovo → serve
+   un Deploy su Render, i dati sono salvi; servizio in avvio → riprova; guasto
+   vero).
+4. `oauth.js`, `routes/connections.js`, `extras-connections.js`: ogni servizio
+   nutrizionale dichiara il costo, mostrato nel pannello; la ricerca di base
+   (Open Food Facts + libreria + USDA) è presentata come quella che non chiede
+   chiavi.
+
+### Da sapere
+
+- Un archivio più nuovo del codice **non** viene mai aperto in scrittura: il
+  servizio resta in sola lettura finché non si pubblica una build con schema
+  pari o superiore. È voluto: meglio un blocco che una scrittura che cancella
+  campi sconosciuti.
+- Se succede su Render: nuovo Deploy della build corrente, oppure ripristino di
+  una copia precedente. Nessun dato è andato perso.
+- La API key di Intervals.icu è personale; per un'app multi-utente Intervals
+  chiede OAuth con revisione dell'applicazione.
 
 ---
 

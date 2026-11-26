@@ -78,6 +78,7 @@ const PROVIDERS = {
     apiBase: 'https://platform.fatsecret.com/rest/server.api',
     envKeys: ['FATSECRET_CONSUMER_KEY', 'FATSECRET_CONSUMER_SECRET'],
     console: 'https://platform.fatsecret.com/',
+    cost: 'gratuito (Basic, 5.000 chiamate al giorno, dati USA)',
     note: 'Richiede l’approvazione del caso d’uso da parte di FatSecret.'
   },
   edamam: {
@@ -88,7 +89,8 @@ const PROVIDERS = {
     searchUrl: 'https://api.edamam.com/api/food-database/v2/parser',
     envKeys: ['EDAMAM_APP_ID', 'EDAMAM_APP_KEY'],
     console: 'https://developer.edamam.com/food-database-api',
-    note: 'Chiavi personali dell’atleta. Il piano gratuito ha un limite di richieste al minuto.'
+    cost: 'a pagamento (nessun piano gratuito: 14 $/mese dopo la prova)',
+    note: 'Chiavi personali dell’atleta. La prova dura 30 giorni.'
   },
   nutritionix: {
     key: 'nutritionix',
@@ -98,7 +100,8 @@ const PROVIDERS = {
     searchUrl: 'https://trackapi.nutritionix.com/v2/natural/nutrients',
     envKeys: ['NUTRITIONIX_APP_ID', 'NUTRITIONIX_APP_KEY'],
     console: 'https://developer.nutritionix.com/',
-    note: 'Le chiavi di produzione sono a pagamento; in prova esiste la sandbox.'
+    cost: 'a pagamento (prova fino a 2 utenti, poi 499 $/mese)',
+    note: 'Le chiavi di produzione sono a pagamento; in prova esiste la business trial.'
   },
   slack: {
     key: 'slack',
@@ -205,6 +208,7 @@ function providerList() {
       scope: provider.scope || '',
       envKeys: provider.envKeys || [],
       console: provider.console || '',
+      cost: provider.cost || '',
       note: provider.note || ''
     };
   });

@@ -3,6 +3,41 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.2]
+
+### Corretto
+
+- **Archivio più recente del codice: il messaggio ora dice cosa fare.**
+  Quando lo stato salvato ha uno schema più nuovo di quello che il server
+  conosce (tipico di un ritorno indietro a una build precedente), l'app diceva
+  solo «l'archivio non risponde». Ora `migrateState` segnala l'errore con un
+  codice (`archive-too-new`) e le due versioni, `/api/login-info` le espone
+  (`schemaVersion`, `serverSchemaVersion`, `archiveTooNew`) e la pagina di
+  accesso scrive «l'archivio è stato aggiornato da una versione più recente
+  dell'app: serve un nuovo Deploy su Render, i dati non sono andati persi».
+- **Servizio in avvio distinto dal guasto**: «il servizio si sta avviando,
+  riprova tra qualche secondo» invece del messaggio generico.
+
+### Cambiato
+
+- **Costi veri dei servizi nutrizionali**: ogni provider dichiara se è gratuito
+  o a pagamento, e il pannello Connessioni lo mostra accanto al nome. Edamam
+  non ha più un piano gratuito (14 $/mese dopo 30 giorni di prova) e Nutritionix
+  offre solo una business trial fino a 2 utenti (poi 499 $/mese): il pannello
+  non li presenta più come se fossero gratuiti. FatSecret Basic resta gratuito
+  (5.000 chiamate al giorno, dati USA).
+- **La ricerca di base non richiede chiavi**: Open Food Facts, libreria italiana
+  e USDA (chiave gratuita) funzionano da sole; il pannello lo dice prima di
+  chiedere qualsiasi cosa.
+
+### Aggiunto
+
+- **`cost` nei provider** (`oauth.js`, `providerList`, `statusOf`): il costo è
+  un dato del provider, non una frase sparsa nell'interfaccia.
+- **Test**: il codice dell'errore di versione con i due numeri
+  (`test/migrations.test.js`) e il costo dichiarato da ogni servizio
+  nutrizionale (`test/oauth.test.js`).
+
 ## [4.2.1]
 
 ### Cambiato

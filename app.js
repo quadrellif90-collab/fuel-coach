@@ -4301,6 +4301,20 @@
     });
   }
 
+  /* Il messaggio che l'utente legge quando l'archivio non si apre. Tre casi
+     diversi meritano tre risposte diverse: servizio in avvio, archivio più
+     recente del codice (serve un Deploy, i dati sono salvi), guasto vero. */
+  function archiveErrorText(message) {
+    var text = String(message || '');
+    if (/più nuova del server/i.test(text)) {
+      return 'L’archivio è stato aggiornato da una versione più recente dell’app: sul servizio (Render) serve un nuovo Deploy. I dati non sono andati persi.';
+    }
+    if (/non inizializzato/i.test(text)) {
+      return 'Il servizio si sta avviando: riprova tra qualche secondo.';
+    }
+    return 'Accesso riuscito ma l’archivio non risponde (' + (text || 'errore') + '). Riprova tra qualche secondo.';
+  }
+
   function boot() {
     bindChrome();
     if (window.FCTheme) window.FCTheme.boot();
@@ -4346,7 +4360,7 @@
         ROLE = null;
         render();
         var err = $('#loginErr');
-        if (err) err.textContent = 'Accesso riuscito ma l’archivio non risponde (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova tra qualche secondo.';
+        if (err) err.textContent = archiveErrorText(e && (e.message || e.status));
       });
     }).catch(function () {
       ROLE = null;

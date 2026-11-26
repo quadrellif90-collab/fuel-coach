@@ -167,10 +167,16 @@ test('migrateState: il tema salvato dall’amministratore sopravvive', function 
   assert.strictEqual(result.settings.theme.red, '#AA1122');
 });
 
-test('migrateState: rifiuta versione futura', function () {
+test('migrateState: rifiuta versione futura e dice al server cosa fare', function () {
   var state = makeState_v2();
   state.schemaVersion = 99;
-  assert.throws(function () { migrations.migrateState(state); }, /più nuova del server/);
+  var error = null;
+  try { migrations.migrateState(state); } catch (e) { error = e; }
+  assert.ok(error, 'la migrazione deve rifiutare un archivio più nuovo');
+  assert.match(error.message, /più nuova del server/);
+  assert.strictEqual(error.code, 'archive-too-new');
+  assert.strictEqual(error.archiveVersion, 99);
+  assert.strictEqual(error.serverVersion, migrations.CURRENT_SCHEMA_VERSION);
 });
 
 test('migrateState: rifiuta stato senza foods/schemes/athletes', function () {

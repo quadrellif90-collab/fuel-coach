@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.2.1';
+let APP_VERSION = '4.2.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -367,6 +367,7 @@ const SB_SQL_EDITOR_URL = SB_PROJECT_REF
 let remoteOffline = false;
 let storageReady = false;
 let storageError = '';
+let archiveTooNew = null; /* { archive, server } quando l'archivio è più recente del codice */
 let lastRemoteError = '';
 let schemaMissing = false; /* Supabase risponde ma la tabella fuel_state non esiste */
 
@@ -2026,6 +2027,11 @@ async function api(req, res, pathname, searchParams) {
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */
       version: APP_VERSION,
+      /* Diagnosi a colpo d'occhio: se l'archivio è più nuovo del codice che lo
+         serve, qui si leggono i due numeri e cosa fare. */
+      schemaVersion: state ? (Number(state.schemaVersion) || 0) : 0,
+      serverSchemaVersion: CURRENT_SCHEMA_VERSION,
+      archiveTooNew: archiveTooNew,
       theme: access.normalizeTheme(settings().theme),
       ready: storageReady,
       canWrite: !storageBlocker(),
@@ -4855,5 +4861,11 @@ initStorage()
   .then(function () { storageReady = true; })
   .catch(function (e) {
     storageError = e.message;
+    /* Un archivio più nuovo del codice non è un guasto: è un servizio da
+       aggiornare (o un ritorno indietro da annullare). Il pannello di accesso
+       lo dice con queste due cifre. */
+    archiveTooNew = (e && e.code === 'archive-too-new')
+      ? { archive: Number(e.archiveVersion) || 0, server: Number(e.serverVersion) || CURRENT_SCHEMA_VERSION }
+      : null;
     console.error('Archivio non inizializzato: ' + e.message + '. Avvio in sola lettura per proteggere i dati.');
   });

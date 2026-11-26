@@ -14,7 +14,13 @@ function migrateState(input) {
   const version = Number(state.schemaVersion || 1);
   if (!Number.isInteger(version) || version < 1) throw new Error('versione archivio non valida');
   if (version > CURRENT_SCHEMA_VERSION) {
-    throw new Error('archivio versione ' + version + ' più nuova del server (' + CURRENT_SCHEMA_VERSION + '); aggiornare il server, nessun dato è stato sovrascritto');
+    /* Errore tipizzato: il server lo traduce in una spiegazione utile
+       ("aggiorna il servizio") invece di un guasto generico. */
+    const error = new Error('archivio versione ' + version + ' più nuova del server (' + CURRENT_SCHEMA_VERSION + '); aggiornare il server, nessun dato è stato sovrascritto');
+    error.code = 'archive-too-new';
+    error.archiveVersion = version;
+    error.serverVersion = CURRENT_SCHEMA_VERSION;
+    throw error;
   }
 
   if (version < 2) {

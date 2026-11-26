@@ -587,9 +587,13 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 4. **Garmin Connect** e **COROS** — programmi partner con approvazione; i flussi
    sono pronti nel codice e si attivano con le credenziali. Dal 2026 Garmin ha
    riaperto il programma con un percorso più semplice per i singoli.
-5. **Nutrizione online** — facoltativa: la ricerca locale (Open Food Facts e
-   libreria italiana) funziona senza chiavi. Edamam e Nutritionix richiedono
-   chiavi personali; FatSecret richiede l'approvazione del caso d'uso.
+5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
+   USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
+   Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al
+   giorno, dati USA, richiede l'approvazione del caso d'uso), mentre **Edamam**
+   (14 $/mese dopo 30 giorni) e **Nutritionix** (prova fino a 2 utenti, poi
+   499 $/mese) sono a pagamento: il pannello Connessioni lo dichiara accanto a
+   ciascuno.
 
 **Perché non un servizio che fa OAuth al posto nostro**: gli aggregatori
 commerciali (Terra, Rook, Junction, Spike) tolgono le registrazioni per-provider,

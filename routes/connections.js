@@ -87,6 +87,7 @@ function statusOf(ctx, athlete, provider) {
     flow: providerInfo.flow,
     scope: providerInfo.scope || '',
     console: providerInfo.console || '',
+    cost: providerInfo.cost || '',
     note: providerInfo.note || '',
     configured: providerInfo.flow === 'webhook' || providerInfo.flow === 'key' ? true : credentials.ok,
     missing: credentials.missing || [],
