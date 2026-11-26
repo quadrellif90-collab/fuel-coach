@@ -205,3 +205,20 @@ test('la password iniziale del coach è nota e ripristinata una sola volta', fun
   assert.match(server, /state\.passwordsReset = PASSWORD_RESET_MARKER/, 'il ripristino non deve ripetersi a ogni avvio');
   assert.match(server, /sessions\.clear\(\)/, 'il ripristino deve chiudere le sessioni');
 });
+
+
+test('le date usano il fuso italiano e non quello del container', function () {
+  const server = read('server.js');
+  assert.match(server, /Europe\/Rome/, 'il fuso del prodotto deve essere Europe/Rome');
+  const helper = server.slice(server.indexOf('function romeParts'), server.indexOf('function weekDayIndex'));
+  assert.match(helper, /timeZone: PRODUCT_TIMEZONE/, 'Intl deve ricevere il fuso del prodotto');
+  assert.doesNotMatch(helper, /toLocaleDateString\('sv-SE'\)\s*;/, 'niente date dal fuso del sistema');
+});
+
+test('la sonda di salute /healthz risponde senza sessione', function () {
+  const server = read('server.js');
+  const posHealth = server.indexOf("pathname === '/healthz'");
+  const posGate = server.indexOf('if (!sess) return sendJson(res, 401');
+  assert.ok(posHealth > 0, 'manca la rotta /healthz usata dal proxy');
+  assert.ok(posGate > 0 && posHealth < posGate, '/healthz deve stare prima del controllo di sessione');
+});

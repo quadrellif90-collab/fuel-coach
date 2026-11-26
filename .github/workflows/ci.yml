@@ -19,15 +19,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Syntax check
-        run: |
-          for file in server.js app.js data.js migrations.js integrations.js access.js \
-                      channels.js recipes.js physio.js theme.js invites.js diary.js \
-                      mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js radar.js \
-                      routes/health.js routes/planning.js routes/connections.js \
-                      extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js \
-                      extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js; do
-            node --check "$file"
-          done
+        run: npm run check
       - name: Run tests
         run: |
           set +e
@@ -41,6 +33,19 @@ jobs:
             exit 1
           fi
           grep -E '^# (tests|pass|fail)' test-results.txt || tail -5 test-results.txt
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Solo informativo: stampa la copertura dei test senza bloccare il
+      # rilascio. Serve a vedere quali aree crescono e quali restano scoperte.
+      - name: Copertura dei test
+        run: |
+          node --test --experimental-test-coverage test/*.test.js 2>&1 | tail -45
   secrets:
     runs-on: ubuntu-latest
     steps:

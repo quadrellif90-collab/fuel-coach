@@ -2,6 +2,9 @@ FROM node:22-slim
 
 WORKDIR /app
 ENV NODE_ENV=production
+# Fuso del prodotto: le date dell'app sono comunque calcolate con Intl su
+# Europe/Rome, ma TZ allinea anche ciò che usa l'orologio di sistema.
+ENV TZ=Europe/Rome
 
 # L'app non ha dipendenze esterne: bastano i file sorgente.
 # package.json viene incluso perché il server ne legge la versione per /api/health.
@@ -11,13 +14,11 @@ COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js e
 COPY radar.js ./
 COPY routes ./routes
 
-# La sintassi dei moduli si controlla durante la build: un errore di battitura
-# emerge qui con file e riga, invece di far morire il container senza spiegazione.
-RUN for f in server.js access.js data.js migrations.js integrations.js recipes.js channels.js invites.js diary.js \
-             theme.js physio.js app.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js \
-             mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js radar.js \
-             routes/health.js routes/planning.js routes/connections.js \
-             extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js; do node --check "$f" || exit 1; done
+# La sintassi si controlla durante la build: un errore di battitura emerge qui
+# con file e riga, invece di far morire il container senza spiegazione.
+# L'elenco dei file vive in package.json ("npm run check"), così non va
+# aggiornato in tre posti diversi.
+RUN npm run check
 
 # I dati vengono scritti in /app/data (vedi DATA_DIR in server.js).
 EXPOSE 8080

@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.2.2';
+let APP_VERSION = '4.2.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -197,14 +197,35 @@ function noteLoginFailure(req) {
 function clearLoginFailures(req) { loginFailures.delete(clientIp(req)); }
 
 /* ---------------- utilità ---------------- */
-/* Data locale del server (TZ=Europe/Rome): toISOString sarebbe UTC e un
-   check-in inviato dopo mezzanotte finirebbe nel giorno precedente. */
-function today() {
+/* Il fuso del prodotto è Roma; il container (Render) parte in UTC. Le date si
+   calcolano con Intl sul fuso italiano, così non dipendono da TZ né da tzdata:
+   un check-in inviato dopo mezzanotte resta nel giorno giusto. */
+const PRODUCT_TIMEZONE = 'Europe/Rome';
+
+function romeParts(date) {
+  var at = (date instanceof Date) ? date : new Date(date || Date.now());
   try {
-    var local = new Date().toLocaleDateString('sv-SE');
-    if (/^\d{4}-\d{2}-\d{2}$/.test(local)) return local;
-  } catch (e) { /* ambiente senza Intl completo */ }
-  return new Date().toISOString().slice(0, 10);
+    /* sv-SE produce "AAAA-MM-GG HH:MM", ordine già corretto. */
+    var formatted = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: PRODUCT_TIMEZONE,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(at);
+    var match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(formatted);
+    if (match) return { date: match[1], hour: Number(match[2]), minute: Number(match[3]) };
+  } catch (e) { /* Intl senza dati: si ripiega su UTC */ }
+  var iso = at.toISOString();
+  return { date: iso.slice(0, 10), hour: Number(iso.slice(11, 13)), minute: Number(iso.slice(14, 16)) };
+}
+
+function today() {
+  return romeParts().date;
+}
+
+/* Giorno della settimana con lunedì = 0, calcolato sulla data italiana. */
+function weekDayIndex(date) {
+  var day = new Date(romeParts(date).date + 'T00:00:00Z').getUTCDay();
+  return (day + 6) % 7;
 }
 function randomCode() { return crypto.randomBytes(4).toString('hex'); }
 
@@ -1316,7 +1337,7 @@ function channelsAvailable() {
 
 function todayVariables(athlete, extra) {
   const schemeId = athlete && Array.isArray(athlete.week) && athlete.week.length
-    ? athlete.week[(new Date().getDay() + 6) % 7]
+    ? athlete.week[weekDayIndex()]
     : '';
   const scheme = schemeId ? (state.schemes || []).find(function (s) { return s.id === schemeId; }) : null;
   const lastCheckin = (athlete && Array.isArray(athlete.log) ? athlete.log : []).slice(-1)[0] || {};
@@ -1623,7 +1644,7 @@ function runCoachDigest(now) {
   const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
   const wanted = commsBook.isTime(notify.digestTime) ? notify.digestTime : '07:30';
   const hour = Number(wanted.slice(0, 2));
-  if (at.getHours() !== hour) return 0;
+  if (romeParts(at).hour !== hour) return 0;
   const date = today();
   profile.digest = profile.digest && typeof profile.digest === 'object' ? profile.digest : {};
   if (profile.digest.lastDate === date) return 0;
@@ -1850,6 +1871,13 @@ async function api(req, res, pathname, searchParams) {
     res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
     audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : found.role, { ok: true }));
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+  }
+
+  /* Sonda di salute per il proxy (Render interroga /healthz): deve rispondere
+     200 con il processo vivo, anche mentre l'archivio sta caricando,
+     altrimenti il proxy considera fallito il nuovo container. */
+  if (pathname === '/healthz' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, version: APP_VERSION, ready: storageReady });
   }
 
   /* Stato pubblico del servizio: nessun dato, solo se è vivo e che versione
@@ -4054,7 +4082,7 @@ async function api(req, res, pathname, searchParams) {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     var dpa = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!dpa) return sendJson(res, 404, { error: 'atleta non trovato' });
-    var todayIdx = (new Date().getDay() + 6) % 7;
+    var todayIdx = weekDayIndex();
     var dayNames = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
     var schemeId = dpa.week ? dpa.week[todayIdx] : null;
     var scheme = schemeId ? state.schemes.find(function (s) { return s.id === schemeId; }) : null;

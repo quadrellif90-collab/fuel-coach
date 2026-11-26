@@ -6,14 +6,14 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.2)
+## Stato attuale (4.2.3)
 
-- **Pubblicato**: 4.2.1 su `main` (`4670f59`) — Intervals.icu come collegamento
-  semplice a un solo campo, collegamenti diretti sotto un discloser, testo su
-  Strava corretto, token Strava cifrati a riposo.
-- **In lavorazione ora**: 4.2.2 — diagnosi dell'archivio più recente del codice
-  (codice `archive-too-new`, due versioni in `/api/login-info`, messaggio
-  azionabile nella pagina di accesso) e costi veri dei servizi nutrizionali.
+- **Pubblicato**: 4.2.2 su `main` (`a5f6982`, `29ed77e`) — diagnosi
+  dell'archivio più recente del codice, costi veri dei servizi nutrizionali,
+  Polar self-service.
+- **In lavorazione ora**: 4.2.3 — verifica di Render/Supabase/GitHub, fuso
+  orario italiano indipendente dal container, rotta `/healthz`, elenco file
+  unico per Dockerfile e CI, backup che non finge di funzionare, copertura in CI.
 - **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
@@ -30,9 +30,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `4670f59` (4.2.1) |
-| Versione in sviluppo | **4.2.2** |
-| Stato | modifiche non committate: diagnosi versione archivio e costi nutrizione |
+| Ultimo commit pubblicato | `29ed77e` (4.2.2) |
+| Versione in sviluppo | **4.2.3** |
+| Stato | modifiche non committate: fuso orario, /healthz, CI e backup |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.
@@ -282,6 +282,50 @@ La domanda era: si può usare un servizio che fa OAuth al posto nostro?
   server (HTTPS), poi il sanitizzatore la toglie da ogni risposta.
 - Se il provider cambia condizioni d'uso (Garmin ci ha provato a ottobre 2026),
   il collegamento via Intervals può smettere di funzionare per quel servizio.
+
+---
+
+## 4.2.3 — Verifica completa e correzioni di piattaforma
+
+**Stato**: implementato; verifica dei tre servizi fatta dal browser (Render,
+Supabase, GitHub) e dal sito live.
+
+### Cosa diceva la verifica
+
+- **Sito**: live, versione 4.2.2, `schemaVersion` 12 = `serverSchemaVersion` 12,
+  `storage: supabase`, `canWrite: true`, 21 atleti caricati, log senza errori.
+- **Render**: servizio Docker Free, branch `main`, auto-deploy attivo, ultimo
+  deploy verde. Health check configurato su **`/healthz`** — una rotta che nel
+  codice non esisteva (rispondeva 401): il controllo era inutile. Environment
+  variables: solo `PORT`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
+- **Supabase**: `fuel_state`, `fuel_state_history` (15 copie) e
+  `supabase_migrations.schema_migrations` presenti, RLS attiva con 0 policy
+  (scelta voluta: il server usa la service key), bucket `fuel-attachments`
+  privato, 6 MB, pdf/jpeg/png. 0 errori Postgres.
+- **GitHub**: CI verde su `main`; nessun secret configurato; il workflow
+  «Backup dati» gira verde ogni notte ma **salta tutto** («Supabase non
+  configurato»), quindi non esistono backup; «Keepalive» non è mai stato
+  eseguito.
+
+### Cosa è stato corretto nel codice
+
+1. **Fuso orario**: `today()`, `weekDayIndex()` e l'ora del riepilogo del coach
+   usano `Intl` su `Europe/Rome`. Il container gira in UTC: prima un check-in
+   dopo mezzanotte finiva nel giorno precedente.
+2. **`/healthz`**: aggiunta la rotta pubblica che Render interroga.
+3. **`TZ=Europe/Rome`** nell'immagine (non più indispensabile, ma coerente).
+4. **Un solo elenco di file**: `npm run check` usato da Dockerfile e CI.
+5. **Backup che non finge**: se mancano i secret il job fallisce dicendo quali.
+6. **CI**: nuovo job `coverage` con il rapporto dei test (informativo).
+
+### Cosa resta da configurare (serve il titolare)
+
+| Dove | Cosa | Perché |
+|---|---|---|
+| GitHub → Secrets | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BACKUP_PASSPHRASE` | senza, il backup notturno non esiste |
+| GitHub → Secrets | `SITE_URL`, `CRON_SECRET` (facoltativi) | keepalive + promemoria da sveglia esterna |
+| Render → Environment | `CRON_SECRET` (facoltativo), `FC_SECRET_KEY` (facoltativo), chiavi email/Telegram/Strava | canali e collegamenti facoltativi |
+| GitHub → Actions | primo **Run workflow** di «Keepalive» | risulta senza esecuzioni |
 
 ---
 

@@ -3,6 +3,37 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.3]
+
+### Corretto
+
+- **Le date non dipendono più dal fuso del container**: `today()`, il giorno
+  della settimana del piano e l'ora del riepilogo del coach si calcolano con
+  `Intl` su `Europe/Rome`. Su Render il container parte in UTC: un check-in
+  inviato dopo mezzanotte finiva nel giorno precedente e il riepilogo poteva
+  partire due ore prima. `TZ=Europe/Rome` è comunque impostato nell'immagine,
+  ma ora non è più indispensabile.
+- **La sonda di salute del proxy ora esiste**: Render interroga `/healthz`, che
+  non era definito (rispondeva 401) — il controllo di salute era quindi
+  inutile. `/healthz` risponde 200 con versione e stato dell'archivio.
+
+### Cambiato
+
+- **Un solo elenco di file da controllare**: `npm run check` (in `package.json`)
+  è ora l'unica fonte, usata dal Dockerfile e dalla CI. Prima lo stesso elenco
+  era copiato in tre punti e poteva divergere.
+- **La CI misura la copertura**: nuovo job `coverage` che stampa il rapporto di
+  `node --test --experimental-test-coverage` (solo informativo, non blocca).
+- **Il backup non finge più di funzionare**: se mancano `SUPABASE_URL`,
+  `SUPABASE_SERVICE_KEY` o `SUPABASE_BACKUP_PASSPHRASE` il workflow fallisce con
+  un messaggio che dice quali secret aggiungere. Prima usciva verde con «backup
+  saltato», quindi non c'erano copie e nessuno lo sapeva.
+
+### Documentato
+
+- `.env.example`: `FC_SECRET_KEY` spiega il ripiego derivato da
+  `SUPABASE_SERVICE_KEY`, `TZ` spiega perché non è più obbligatorio.
+
 ## [4.2.2]
 
 ### Corretto

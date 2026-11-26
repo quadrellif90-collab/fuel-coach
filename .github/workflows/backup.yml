@@ -24,12 +24,15 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
-            echo "Supabase non configurato: backup saltato."
-            exit 0
-          fi
-          if [ -z "$SUPABASE_BACKUP_PASSPHRASE" ]; then
-            echo "Secret SUPABASE_BACKUP_PASSPHRASE mancante: rifiuto di scaricare dati non cifrati." >&2
+          # Un backup che "salta" in verde è peggio di un backup mancante: qui
+          # si fallisce e si dice quali secret mancano, così il problema si
+          # vede subito invece di scoprirlo il giorno del ripristino.
+          missing=""
+          [ -n "$SUPABASE_URL" ] || missing="$missing SUPABASE_URL"
+          [ -n "$SUPABASE_SERVICE_KEY" ] || missing="$missing SUPABASE_SERVICE_KEY"
+          [ -n "$SUPABASE_BACKUP_PASSPHRASE" ] || missing="$missing SUPABASE_BACKUP_PASSPHRASE"
+          if [ -n "$missing" ]; then
+            echo "::error::Backup non eseguito: mancano i secret GitHub:$missing. Aggiungili in Settings → Secrets and variables → Actions."
             exit 1
           fi
           trap 'rm -f backup.json' EXIT
