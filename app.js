@@ -883,7 +883,7 @@
     if (!a) { UI.view = 'atleti'; render(); return; }
     var host = $('#view-atleta');
 
-    var tabs = [['piano', 'Piano'], ['fisiologia', 'Check-in e test'], ['clinica', 'Salute'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
+    var tabs = [['piano', 'Piano'], ['fisiologia', 'Check-in e test'], ['radar', 'Radar'], ['clinica', 'Salute'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
     var tabHtml = tabs.map(function (t) {
       var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
       var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
@@ -892,6 +892,7 @@
 
     var body = '';
     if (UI.tab === 'fisiologia' && window.FCPhysiology) body = window.FCPhysiology.coachPane(a);
+    else if (UI.tab === 'radar') body = window.FCRadarView ? window.FCRadarView.coachPane(a) : '<div class="empty-box">Radar non disponibile.</div>';
     else if (UI.tab === 'clinica') body = window.FCClinic ? window.FCClinic.coachPane(a) : '<div class="empty-box">Scheda salute non disponibile.</div>';
     else if (UI.tab === 'profilo') body = profilePane(a);
     else if (UI.tab === 'note') body = notesPane(a);

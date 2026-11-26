@@ -510,6 +510,13 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
 .chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle}
 
+/* Radar dei profili: griglia e aree trasparenti, così due serie restano leggibili. */
+.radar-wrap{display:flex;justify-content:center}
+.radar{max-width:420px}
+.radar .radar-grid{fill:none;stroke:var(--line);stroke-width:1}
+.radar .radar-axis{stroke:var(--line-strong);stroke-width:1;stroke-dasharray:3 3;opacity:.7}
+.radar .radar-area{fill-opacity:.16;stroke-width:2.2;stroke-linejoin:round}
+
 .kpipanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
 .kpi span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
@@ -680,6 +687,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 <script src="data.js"></script>
 <script src="physio.js"></script>
+<script src="radar.js"></script>
 <script src="health.js"></script>
 <script src="blood.js"></script>
 <script src="calendar.js"></script>
@@ -695,5 +703,6 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 <script src="extras-calendar.js"></script>
 <script src="extras-comms.js"></script>
 <script src="extras-connections.js"></script>
+<script src="extras-radar.js"></script>
 </body>
 </html>

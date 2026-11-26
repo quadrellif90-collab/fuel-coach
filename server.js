@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.0.0';
+let APP_VERSION = '4.1.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -4436,6 +4436,7 @@ const STATIC = {
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
+  '/radar.js': ['radar.js', 'application/javascript; charset=utf-8'],
   '/blood.js': ['blood.js', 'application/javascript; charset=utf-8'],
   '/calendar.js': ['calendar.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
@@ -4443,6 +4444,7 @@ const STATIC = {
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],
   '/extras-comms.js': ['extras-comms.js', 'application/javascript; charset=utf-8'],
   '/extras-connections.js': ['extras-connections.js', 'application/javascript; charset=utf-8'],
+  '/extras-radar.js': ['extras-radar.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };

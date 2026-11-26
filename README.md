@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **3.7.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.1.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -409,3 +409,17 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
    premi *Esegui ora*; **Canali** → *Controlla i canali*.
 3. Senza `FC_SECRET_KEY` i collegamenti restano spenti, per scelta: è il
    comportamento corretto, non un errore.
+
+
+### Radar dei profili (4.1.0)
+
+`radar.js` disegna un profilo a radar con quattro preset (Endurance,
+Composizione, Salute, Nutrizione). Ogni asse è normalizzato 0–100 su un
+intervallo di riferimento e gli assi "invertiti" (FC a riposo, massa grassa)
+premiano il valore più basso; due serie si sovrappongono per il confronto
+(misurazione precedente, oppure un altro atleta per il coach) e la tabella
+sotto il grafico mostra valori grezzi, punteggi e differenza.
+
+`extras-radar.js` raccoglie i dati dell'atleta da misure, test, attività,
+diario, check-in, benessere e referti, e offre la vista in **Radar** (coach) e in
+**Salute** (atleta). Gli assi senza dati restano dichiarati, non inventati.

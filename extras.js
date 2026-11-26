@@ -556,6 +556,7 @@
   function tabSalute(a) {
     return (window.FCClinic ? window.FCClinic.athletePane(a) : '') +
       checkinCard(a) +
+      (window.FCRadarView ? window.FCRadarView.athleteCard(a) : '') +
       (window.FCPhysio ? window.FCPhysio.athletePane(a) : '') +
       achievementsCard(a);
   }

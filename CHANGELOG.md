@@ -3,6 +3,24 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.1.0]
+
+### Aggiunto
+
+- **Grafici a radar per il profilo dell'atleta** (`radar.js`,
+  `extras-radar.js`): quattro preset — Endurance, Composizione, Salute,
+  Nutrizione — con assi normalizzati 0–100 rispetto a un riferimento, così si
+  confrontano valori con unità diverse senza falsare i numeri.
+- **Confronto**: la serie corrente si sovrappone alla misurazione precedente
+  (tratteggiata) oppure, per il coach, al profilo di un altro atleta. La tabella
+  sotto il grafico riporta valori grezzi, punteggi e differenza per asse.
+- **Lettura automatica**: due righe indicano il punto di forza, quello da
+  lavorare e gli assi senza dati; il profilo parziale lo dice, non lo nasconde.
+- **Dove si trova**: linguetta **Radar** nella scheda atleta lato coach, e
+  scheda **Profilo a radar** dentro **Salute** per l'atleta.
+- **Test** (`test/radar.test.js`, 11 casi): normalizzazione, assi invertiti,
+  dati mancanti, confronto, forma dell'SVG e lettura automatica.
+
 ## [4.0.0]
 
 Rilascio ampio: salute completa, calendario condiviso, comunicazioni programmate,

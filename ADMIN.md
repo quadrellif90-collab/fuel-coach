@@ -592,3 +592,28 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 - `PRIVACY.md` — dati trattati e servizi esterni
 - `CHANGELOG.md` — cosa è cambiato in ogni versione
 - `supabase/schema.sql` — le due tabelle e l'indice dello storico
+
+
+### 14.5 Radar dei profili
+
+Nella scheda atleta del coach c'è la linguetta **Radar**; l'atleta lo trova in
+**Salute**. Quattro viste:
+
+| Preset | Assi | Da dove arrivano i dati |
+|---|---|---|
+| Endurance | VO2max, soglia W/kg, efficienza, recupero, carico settimanale, costanza | test di endurance, FC a riposo, attività sincronizzate |
+| Composizione | peso, massa grassa, massa magra, idratazione, FFMI, angolo di fase | misurazioni e bioimpedenziometria |
+| Salute | saturazione, FC a riposo, HRV, sonno, ferritina, vitamina D | parametri, benessere dalle integrazioni, esami del sangue |
+| Nutrizione | aderenza, proteine e carboidrati per kg, acqua, energia | diario degli ultimi 7 giorni e check-in |
+
+Ogni asse è normalizzato 0–100 su un intervallo di riferimento: un VO2max di 65
+e una ferritina di 45 stanno sullo stesso disegno senza mentire. Gli assi
+"invertiti" (FC a riposo, massa grassa) premiano il valore più basso.
+
+**Confronto**: con *Misurazione precedente* si sovrappone l'ultima rilevazione
+precedente; il coach può scegliere anche *Un altro atleta*. La tabella riporta i
+valori grezzi, il punteggio e la differenza per asse.
+
+**Assi senza dati**: il radar non inventa. L'asse resta al centro, il profilo è
+dichiarato parziale e il suggerimento dice quale dato manca (per esempio "servono
+un test di endurance e la FC a riposo").
