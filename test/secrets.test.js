@@ -15,7 +15,7 @@ test('senza chiave i segreti non si salvano affatto', function () {
 });
 
 test('una chiave non valida viene rifiutata con un messaggio chiaro', function () {
-  const status = secrets.status({ FC_SECRET_KEY: 'troppo-corta' });
+  const status = secrets.status({ FC_SECRET_KEY: 'corta' });
   assert.strictEqual(status.configured, false);
   assert.ok(/32 byte/.test(status.error));
 });

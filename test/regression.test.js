@@ -37,7 +37,8 @@ test('server.js conserva diario e idratazione scritti dagli atleti', function ()
 
 test('server.js conserva i token delle integrazioni rimossi dalla risposta', function () {
   const server = read('server.js');
-  assert.match(server, /delete a\.integrations\.strava\.accessToken/, 'la risposta deve filtrare i token');
+  assert.match(server, /\/\^sealed\/i\.test\(field\) \|\| \/token\|secret\|hash\|key\|password\/i\.test\(field\)/,
+    'la risposta deve filtrare token, segreti e chiavi');
   assert.match(server, /Object\.keys\(prevInt\)\.forEach/, 'i campi filtrati devono essere ripristinati al salvataggio');
 });
 

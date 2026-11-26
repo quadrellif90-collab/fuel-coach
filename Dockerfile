@@ -7,6 +7,7 @@ ENV NODE_ENV=production
 # package.json viene incluso perché il server ne legge la versione per /api/health.
 COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js ./
 COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
+COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js ./
 COPY routes ./routes
 
 # La sintassi dei moduli si controlla durante la build: un errore di battitura
