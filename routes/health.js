@@ -55,7 +55,7 @@ function publicAttachments(athlete) {
   }).filter(Boolean);
 }
 
-function summaryFor(athlete) {
+function summaryFor(athlete, today) {
   const metrics = healthBook.sorted(athlete.metrics);
   const visits = athlete.visits || [];
   const injuries = athlete.injuries || [];
@@ -71,7 +71,7 @@ function summaryFor(athlete) {
     injuries: injuries,
     panels: panels,
     attachments: publicAttachments(athlete),
-    summary: healthBook.summary(metrics, injuries, visits, healthBook.dateFromDay(healthBook.dayNumber(new Date().toISOString().slice(0, 10)))),
+    summary: healthBook.summary(metrics, injuries, visits, today),
     latestPanel: lastPanel ? { id: lastPanel.id, date: lastPanel.date, lab: lastPanel.lab, rows: evaluated.rows, alerts: evaluated.alerts } : null,
     ranges: healthBook.METRICS.map(function (m) {
       return { key: m.key, label: m.label, unit: m.unit, low: m.low, high: m.high };
@@ -89,7 +89,7 @@ async function handle(ctx) {
     if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi vedere solo i tuoi dati' });
     ensureArrays(athlete);
     ctx.audit('health.read', athlete.id, { panels: (athlete.bloodPanels || []).length });
-    return ctx.json(ctx.res, 200, summaryFor(athlete));
+    return ctx.json(ctx.res, 200, summaryFor(athlete, ctx.today));
   }
 
   /* ---- parametri biometrici ---- */
@@ -106,8 +106,9 @@ async function handle(ctx) {
     athlete.metrics = trim(athlete.metrics.concat([metric]), CAPS.metrics);
     /* Il peso più recente resta il peso dell'atleta: è il dato che serve al
        fabbisogno, senza doverlo copiare a mano. */
-    if (metric.weight && (!athlete.weight || metric.date >= (healthBook.latest(athlete.metrics.slice(0, -1), 'weight') || {}).date)) {
-      athlete.weight = metric.weight;
+    if (metric.weight) {
+      const latestWeight = healthBook.latest(athlete.metrics, 'weight');
+      if (latestWeight) athlete.weight = latestWeight.y;
     }
     ctx.state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
