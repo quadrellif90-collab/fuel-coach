@@ -14,13 +14,25 @@ const KEY_BYTES = 32;
 function keyFromEnv(env) {
   const source = env || process.env || {};
   const raw = String(source.FC_SECRET_KEY || '').trim();
-  if (!raw) return { key: null, error: 'FC_SECRET_KEY non impostata' };
-  if (/^[0-9a-f]{64}$/i.test(raw)) {
-    return { key: Buffer.from(raw, 'hex'), source: 'hex' };
+  if (raw) {
+    if (/^[0-9a-f]{64}$/i.test(raw)) {
+      return { key: Buffer.from(raw, 'hex'), source: 'hex' };
+    }
+    const buffer = Buffer.from(raw, 'base64');
+    if (buffer.length === KEY_BYTES) return { key: buffer, source: 'base64' };
+    return { key: null, error: 'FC_SECRET_KEY non valida: servono 32 byte (64 caratteri esadecimali oppure base64)' };
   }
-  const buffer = Buffer.from(raw, 'base64');
-  if (buffer.length === KEY_BYTES) return { key: buffer, source: 'base64' };
-  return { key: null, error: 'FC_SECRET_KEY non valida: servono 32 byte (64 caratteri esadecimali oppure base64)' };
+  /* Ripiego: la chiave si deriva dalla chiave di servizio Supabase, che il
+     server già possiede e che non esce mai dall'ambiente. Così la cifratura è
+     attiva dal primo avvio senza un passo manuale; impostare FC_SECRET_KEY
+     esplicita resta la scelta migliore (ruotabile senza toccare Supabase). */
+  const seed = String(source.SUPABASE_SERVICE_KEY || '').trim();
+  if (seed.length >= 24) {
+    const derived = crypto.hkdfSync('sha256', Buffer.from(seed, 'utf8'),
+      Buffer.from('fuel-coach', 'utf8'), Buffer.from('fc-secrets-v1', 'utf8'), KEY_BYTES);
+    return { key: Buffer.from(derived), source: 'derived' };
+  }
+  return { key: null, error: 'FC_SECRET_KEY non impostata e nessuna chiave di servizio da cui derivarla' };
 }
 
 function available(env) {
@@ -95,6 +107,7 @@ function status(env) {
   return {
     configured: !!parsed.key,
     source: parsed.source || '',
+    derived: parsed.source === 'derived',
     error: parsed.error || '',
     algorithm: 'AES-256-GCM'
   };

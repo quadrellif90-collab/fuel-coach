@@ -547,6 +547,13 @@ server rifiuta di salvare token in chiaro. La chiave sta fuori dal database,
 quindi un backup non basta a leggere le credenziali. Cambiarla invalida i token
 esistenti: gli atleti devono ricollegare i servizi.
 
+**Ripiego automatico**: se `FC_SECRET_KEY` manca ma `SUPABASE_SERVICE_KEY` è
+presente, la chiave viene derivata da quella (HKDF-SHA256, salt `fuel-coach`,
+info `fc-secrets-v1`). La cifratura è quindi attiva dal primo avvio, senza un
+passo manuale; `GET /api/connections` riporta `encryption.source = "derived"`.
+Attenzione: ruotare la chiave di servizio Supabase invalida i token salvati.
+Impostare `FC_SECRET_KEY` esplicita resta la scelta consigliata.
+
 ### 15.2 Chi configura cosa
 
 | Operazione | Chi | Dove |

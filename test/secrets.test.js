@@ -8,16 +8,39 @@ const HEX_KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9
 const ENV = { FC_SECRET_KEY: HEX_KEY };
 const OTHER = { FC_SECRET_KEY: '0'.repeat(64) };
 
-test('senza chiave i segreti non si salvano affatto', function () {
-  assert.strictEqual(secrets.available({}), false);
-  assert.throws(function () { secrets.seal('token', {}); }, /FC_SECRET_KEY/);
-  assert.strictEqual(secrets.status({}).configured, false);
+test('senza chiave esplicita si deriva dalla chiave di servizio Supabase', function () {
+  const env = { SUPABASE_SERVICE_KEY: 'service-key-lunga-abbastanza-per-derivare-32-byte' };
+  const status = secrets.status(env);
+  assert.strictEqual(status.configured, true);
+  assert.strictEqual(status.source, 'derived');
+  const blob = secrets.seal('token', env);
+  assert.strictEqual(secrets.open(blob, env), 'token');
+  /* La derivazione è stabile: lo stesso segreto riapre lo stesso valore. */
+  assert.strictEqual(secrets.open(blob, { SUPABASE_SERVICE_KEY: env.SUPABASE_SERVICE_KEY }), 'token');
+  /* Una chiave di servizio diversa non deve leggere il valore. */
+  assert.strictEqual(secrets.open(blob, { SUPABASE_SERVICE_KEY: 'un-altra-chiave-di-servizio-lunga-24' }), '');
+});
+
+test('senza nessun segreto disponibile non si salva nulla', function () {
+  const status = secrets.status({});
+  assert.strictEqual(status.configured, false);
+  assert.ok(/FC_SECRET_KEY/.test(status.error));
+});
+
+test('una chiave esplicita vince sulla derivazione', function () {
+  const status = secrets.status({ SUPABASE_SERVICE_KEY: 'service-key-lunga-abbastanza-per-derivare-32-byte', FC_SECRET_KEY: HEX_KEY });
+  assert.strictEqual(status.source, 'hex');
+  assert.strictEqual(status.derived, false);
 });
 
 test('una chiave non valida viene rifiutata con un messaggio chiaro', function () {
   const status = secrets.status({ FC_SECRET_KEY: 'corta' });
   assert.strictEqual(status.configured, false);
   assert.ok(/32 byte/.test(status.error));
+});
+
+test('seal lancia un errore chiaro se non c’è alcuna chiave', function () {
+  assert.throws(function () { secrets.seal('token', {}); }, /FC_SECRET_KEY/);
 });
 
 test('cifra e decifra un valore', function () {

@@ -3,6 +3,15 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.1.1]
+
+### Cambiato
+
+- **Cifratura attiva dal primo avvio**: se `FC_SECRET_KEY` non è impostata, la
+  chiave dei segreti viene derivata da `SUPABASE_SERVICE_KEY` con HKDF-SHA256.
+  Il pannello Integrazioni indica la provenienza (`hex`, `base64`, `derived`) e
+  resta consigliata una chiave esplicita, ruotabile senza toccare Supabase.
+
 ## [4.1.0]
 
 ### Aggiunto
