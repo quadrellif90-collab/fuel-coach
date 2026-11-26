@@ -51,8 +51,8 @@ const PROVIDERS = {
     scope: 'accesslink.read_all',
     basicAuth: true,
     envKeys: ['POLAR_CLIENT_ID', 'POLAR_CLIENT_SECRET'],
-    console: 'https://admin.polar.fi/',
-    note: 'Serve un’organizzazione registrata su Polar Admin; l’autorizzazione è per singolo atleta.'
+    console: 'https://admin.polaraccesslink.com/',
+    note: 'Gratuita e self-service: qualunque utente Polar Flow può creare il client API. L’autorizzazione è per singolo atleta.'
   },
   coros: {
     key: 'coros',

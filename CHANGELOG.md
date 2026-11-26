@@ -29,6 +29,10 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 - **La ricerca di base non richiede chiavi**: Open Food Facts, libreria italiana
   e USDA (chiave gratuita) funzionano da sole; il pannello lo dice prima di
   chiedere qualsiasi cosa.
+- **Polar è gratuito e self-service**: la nota diceva che serviva
+  un'organizzazione. Qualunque utente Polar Flow può creare il client API su
+  `admin.polaraccesslink.com`; il flusso OAuth era già nel codice e si attiva
+  senza approvazioni.
 
 ### Aggiunto
 

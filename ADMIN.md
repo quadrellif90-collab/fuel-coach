@@ -582,11 +582,15 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    un abbonamento Strava attivo**: il livello Standard serve fino a 10 atleti,
    oltre serve la revisione (Extended Access). Chi non ha l'abbonamento può
    importare i file FIT/TCX/CSV.
-3. **Polar AccessLink** — registrazione self-service su `admin.polar.fi`, ma
-   serve un'organizzazione.
+3. **Polar AccessLink** — gratuita e self-service: qualunque utente Polar Flow
+   può creare il client API su `admin.polaraccesslink.com`; l'autorizzazione è
+   per singolo atleta e i flussi sono già nel codice.
 4. **Garmin Connect** e **COROS** — programmi partner con approvazione; i flussi
    sono pronti nel codice e si attivano con le credenziali. Dal 2026 Garmin ha
-   riaperto il programma con un percorso più semplice per i singoli.
+   riaperto il programma: il livello «Personal» è gratuito ma legge solo i dati
+   del proprio account, mentre per gli altri utenti serve un'applicazione
+   presentata da un'organizzazione (livello Starter, gratuito fino a circa 1.000
+   utenti).
 5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al

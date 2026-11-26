@@ -171,7 +171,7 @@
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
-          '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per Garmin, Polar e COROS, l’approvazione del servizio: senza di esse Intervals.icu basta.</p>' +
+          '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per Garmin e COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Senza credenziali, Intervals.icu basta.</p>' +
           (canSyncAll ? '<div class="row" style="justify-content:flex-end"><button class="btn sm ghost" data-conn-sync="all">Sincronizza tutti</button></div>' : '') +
           direct.map(providerRow).join('') +
           '</details>'
