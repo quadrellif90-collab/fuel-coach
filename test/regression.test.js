@@ -215,10 +215,10 @@ test('le date usano il fuso italiano e non quello del container', function () {
   assert.doesNotMatch(helper, /toLocaleDateString\('sv-SE'\)\s*;/, 'niente date dal fuso del sistema');
 });
 
-test('la sonda di salute /healthz risponde senza sessione', function () {
+test('la sonda di salute /healthz risponde prima dei file statici', function () {
   const server = read('server.js');
   const posHealth = server.indexOf("pathname === '/healthz'");
-  const posGate = server.indexOf('if (!sess) return sendJson(res, 401');
+  const posStatic = server.indexOf('serveStatic(req, res, pathname)');
   assert.ok(posHealth > 0, 'manca la rotta /healthz usata dal proxy');
-  assert.ok(posGate > 0 && posHealth < posGate, '/healthz deve stare prima del controllo di sessione');
+  assert.ok(posStatic > 0 && posHealth < posStatic, '/healthz deve essere gestita prima del ripiego su index.html');
 });

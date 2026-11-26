@@ -1873,16 +1873,10 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
   }
 
-  /* Sonda di salute per il proxy (Render interroga /healthz): deve rispondere
-     200 con il processo vivo, anche mentre l'archivio sta caricando,
-     altrimenti il proxy considera fallito il nuovo container. */
-  if (pathname === '/healthz' && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, version: APP_VERSION, ready: storageReady });
-  }
-
   /* Stato pubblico del servizio: nessun dato, solo se è vivo e che versione
      gira. Serve ai monitoraggi esterni (UptimeRobot, cron-job.org) e tiene
-     sveglio il servizio quando il piano lo sospende per inattività. */
+     sveglio il servizio quando il piano lo sospende per inattività. La sonda
+     per il proxy è /healthz, gestita prima dei file statici. */
   if (pathname === '/api/ping' && req.method === 'GET') {
     return sendJson(res, 200, { ok: true, version: APP_VERSION, time: Date.now() });
   }
@@ -4630,6 +4624,17 @@ const server = http.createServer((req, res) => {
   catch (e) { parsedUrl = new URL('/', 'http://localhost'); }
   const pathname = parsedUrl.pathname;
   const isApi = pathname.indexOf('/api/') === 0;
+
+  /* Sonda di salute per il proxy (Render interroga /healthz): 200 con il
+     processo vivo, anche mentre l'archivio carica. Deve stare prima dei file
+     statici, che per ogni altro percorso ripiegano su index.html. */
+  if (pathname === '/healthz') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    return res.end(JSON.stringify({ ok: true, version: APP_VERSION, ready: storageReady }));
+  }
 
   /* rate limiting: solo le API, per non contare i file statici */
   if (isApi && rateLimited(req)) {
