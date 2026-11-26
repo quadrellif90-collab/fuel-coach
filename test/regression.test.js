@@ -218,7 +218,8 @@ test('le date usano il fuso italiano e non quello del container', function () {
 test('la sonda di salute /healthz risponde prima dei file statici', function () {
   const server = read('server.js');
   const posHealth = server.indexOf("pathname === '/healthz'");
-  const posStatic = server.indexOf('serveStatic(req, res, pathname)');
+  /* La chiamata, non la definizione della funzione (che sta più sopra). */
+  const posStatic = server.indexOf('serveStatic(req, res, pathname);');
   assert.ok(posHealth > 0, 'manca la rotta /healthz usata dal proxy');
   assert.ok(posStatic > 0 && posHealth < posStatic, '/healthz deve essere gestita prima del ripiego su index.html');
 });
