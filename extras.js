@@ -396,14 +396,38 @@
   }
 
   /* ---- scheda: diario ---- */
+  /* Sei pasti canonici: non si salva una voce senza sceglierne uno. */
+  var DIARY_MEALS = ['Colazione', 'Spuntino mattina', 'Pranzo', 'Spuntino pomeriggio', 'Cena', 'Spuntino sera'];
+  var DIARY_LEGACY = {
+    'colazione': 'Colazione', 'spuntino': 'Spuntino mattina', 'pranzo': 'Pranzo',
+    'merenda': 'Spuntino pomeriggio', 'cena': 'Cena', 'durante': 'Spuntino pomeriggio',
+    'post attività': 'Spuntino pomeriggio', 'altro': 'Spuntino pomeriggio', 'pasto': 'Spuntino pomeriggio'
+  };
+
+  function mealOf(value) {
+    var raw = String(value || '').trim();
+    if (!raw) return '';
+    for (var i = 0; i < DIARY_MEALS.length; i += 1) {
+      if (DIARY_MEALS[i].toLowerCase() === raw.toLowerCase()) return DIARY_MEALS[i];
+    }
+    return DIARY_LEGACY[raw.toLowerCase()] || '';
+  }
+
+  function diaryEntryRow(l) {
+    return '<div class="list-row" style="padding:7px 0"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
+        '<div class="hint" style="margin:0">' + (Number(l.kcal) || 0) + ' kcal · P ' +
+        FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
+        (l.review ? ' · da rivedere' : '') +
+        (l.source ? ' · ' + esc(l.source) : '') + '</div></div>' +
+        '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi" style="max-width:78px">' +
+        '<span class="hint" style="margin:0 4px">g</span>' +
+        '<button class="btn ghost sm" data-x-foodlog-save="' + esc(l.id) + '">Salva</button>' +
+        '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div>';
+  }
+
   function tabDiario(a) {
     var day = X.today();
     var logs = (a.foodLog || []).filter(function (l) { return l.date === day; });
-    var byMeal = {};
-    logs.forEach(function (l) {
-      var key = l.meal || 'Pasto';
-      (byMeal[key] = byMeal[key] || []).push(l);
-    });
     var total = logs.reduce(function (s, l) {
       s.kcal += Number(l.kcal) || 0; s.p += Number(l.p) || 0; s.c += Number(l.c) || 0; s.fat += Number(l.fat) || 0; return s;
     }, { kcal: 0, p: 0, c: 0, fat: 0 });
@@ -412,18 +436,16 @@
     var hydration = (a.hydration || []).filter(function (h) { return h.date === day; })
       .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
 
-    var mealsHtml = Object.keys(byMeal).map(function (meal) {
-      var items = byMeal[meal];
-      var kcal = items.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
+    var mealsHtml = DIARY_MEALS.map(function (meal) {
+      var items = logs.filter(function (l) { return mealOf(l.meal) === meal; });
+      if (!items.length) return '';
+      var sub = items.reduce(function (s, l) {
+        s.kcal += Number(l.kcal) || 0; s.p += Number(l.p) || 0; s.c += Number(l.c) || 0; s.fat += Number(l.fat) || 0; return s;
+      }, { kcal: 0, p: 0, c: 0, fat: 0 });
       return '<div class="meal"><div class="meal-head"><span class="meal-name">' + esc(meal) + '</span>' +
-          '<span class="meal-kcal">' + X.r0(kcal) + ' kcal</span></div>' +
-        items.map(function (l) {
-          return '<div class="list-row" style="padding:7px 0"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
-            '<div class="hint" style="margin:0">' + (l.grams ? l.grams + ' g · ' : '') + (Number(l.kcal) || 0) + ' kcal · P ' +
-            FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
-            (l.source ? ' · ' + esc(l.source) : '') + '</div></div>' +
-            '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div>';
-        }).join('') +
+          '<span class="meal-kcal">' + X.r0(sub.kcal) + ' kcal · P ' + FC.util.num1(sub.p) +
+          ' · C ' + FC.util.num1(sub.c) + ' · G ' + FC.util.num1(sub.fat) + '</span></div>' +
+        items.map(diaryEntryRow).join('') +
         '<button class="btn ghost sm" data-x-recipe-from-meal="' + esc(meal) + '" style="margin-top:6px">Crea una ricetta da questo pasto</button>' +
       '</div>';
     }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
@@ -438,11 +460,14 @@
         '<span class="chip ok">libreria + database online</span></div>' +
         '<div class="row wrap" style="gap:8px">' +
           '<input class="input grow" id="xFoodQuery" placeholder="Cerca: pasta, banana, yogurt greco…" autocomplete="off" style="max-width:320px">' +
-          '<select class="input" id="xFoodMeal" style="max-width:140px"><option>Colazione</option><option>Spuntino</option><option>Pranzo</option><option>Merenda</option><option>Cena</option><option>Durante</option><option>Post attività</option></select>' +
+          '<select class="input" id="xFoodMeal" required style="max-width:190px" aria-label="Tipo pasto">' +
+            '<option value="">Pasto…</option>' +
+            DIARY_MEALS.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') +
+          '</select>' +
           '<input class="input num" id="xFoodGrams" type="number" min="1" value="100" style="max-width:90px" aria-label="grammi">' +
           '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
         '</div>' +
-        '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach, Open Food Facts e USDA; se nessuna fonte risponde resta la libreria locale.</div>' +
+        '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div>' +
         '<div id="xFoodResults" style="margin-top:10px"></div>' +
       '</div>' +
 
@@ -655,6 +680,8 @@
   }
 
   X.addFoodToDiary = function (food, grams, meal) {
+    var chosen = mealOf(meal);
+    if (!chosen) { X.toast('Scegli il tipo di pasto', true); return; }
     var gramsValue = Number(grams) > 0 ? Number(grams) : 100;
     /* Un alimento già in libreria si registra per id; uno arrivato da un
        database esterno porta i propri valori, così non sporca il catalogo. */
@@ -662,7 +689,7 @@
     var payload = {
       foodId: inLibrary || '',
       grams: gramsValue,
-      meal: meal,
+      meal: chosen,
       date: X.today()
     };
     if (!inLibrary) {
@@ -756,7 +783,9 @@
       var food = (X.lastFoodResults || [])[Number(addBtn.getAttribute('data-x-food-add'))];
       var gramsInput = X.byId('xFoodGrams');
       var mealInput = X.byId('xFoodMeal');
-      if (food) X.addFoodToDiary(food, gramsInput ? gramsInput.value : 100, mealInput ? mealInput.value : 'Pasto');
+      var chosenMeal = mealInput ? mealOf(mealInput.value) : '';
+      if (!chosenMeal) { X.toast('Scegli il tipo di pasto', true); return; }
+      if (food) X.addFoodToDiary(food, gramsInput ? gramsInput.value : 100, chosenMeal);
       return;
     }
 
@@ -771,7 +800,7 @@
         c: Number((X.byId('xManualC') || {}).value) || 0,
         fat: Number((X.byId('xManualFat') || {}).value) || 0,
         source: 'inserito a mano'
-      }, (X.byId('xFoodGrams') || {}).value || 100, (X.byId('xFoodMeal') || {}).value || 'Pasto');
+      }, (X.byId('xFoodGrams') || {}).value || 100, mealOf((X.byId('xFoodMeal') || {}).value));
       return;
     }
 
@@ -783,6 +812,24 @@
         if (a) a.foodLog = (a.foodLog || []).filter(function (l) { return l.id !== id; });
         X.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+
+    /* Modifica della dose con ricalcolo: il server restituisce la voce aggiornata. */
+    var saveGrams = t.closest('[data-x-foodlog-save]');
+    if (saveGrams) {
+      var entryId = saveGrams.getAttribute('data-x-foodlog-save');
+      var gramsField = document.querySelector('[data-x-foodlog-grams="' + entryId + '"]');
+      var grams = Number(gramsField ? gramsField.value : 0);
+      if (!(grams > 0)) { X.toast('Grammatura non valida', true); return; }
+      api('PATCH', '/api/food-log', { id: entryId, grams: grams }).then(function (r) {
+        var a = currentAthlete();
+        if (a && r && r.entry) {
+          a.foodLog = (a.foodLog || []).map(function (l) { return l.id === r.entry.id ? r.entry : l; });
+        }
+        X.toast('Dose aggiornata');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non aggiornato', true); });
       return;
     }
 

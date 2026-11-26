@@ -604,7 +604,6 @@
     { id: 'alimenti', label: 'Alimenti' },
     { id: 'ricette', label: 'Ricette' },
     { id: 'evidenze', label: 'Evidenze' },
-    { id: 'spesa', label: 'Spesa' },
     { id: 'analytics', label: 'Analytics' }
   ];
 

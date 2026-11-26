@@ -3,6 +3,33 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [3.7.0]
+
+### Aggiunto
+
+- **Diario a sei pasti**: colazione, spuntino mattina, pranzo, spuntino
+  pomeriggio, cena, spuntino sera. Il tipo di pasto è obbligatorio sia nel form
+  sia sul server, i nomi storici (Merenda, Durante, Post attività, Altro) vengono
+  ricondotti al pasto giusto e la vista raggruppa per pasto con i subtotali di
+  kcal, proteine, carboidrati e grassi più il totale del giorno.
+- **Dose modificabile**: su ogni voce si cambia la grammatura e si ricalcolano
+  kcal, macro, fibre e micronutrienti; ogni modifica finisce in
+  `foodLogRevisions` con i valori prima e dopo.
+
+### Cambiato
+
+- **Fonti alimentari**: la ricerca non interroga più USDA FoodData Central; usa
+  Open Food Facts e la libreria italiana. USDA resta esclusa per impostazione
+  predefinita anche nelle chiamate programmatiche.
+- **Lista spesa**: rimossa dal menu del coach (in questa app era solo lì).
+
+### Aggiunto (amministrazione)
+
+- **Migrazione USDA reversibile** (`POST /api/admin/migrate-usda`): prova a
+  mappare le voci di diario importate da USDA sugli alimenti italiani più simili,
+  conserva la copia originale in `previous` e marca come "da rivedere" quelle
+  ambigue; con `{"reverse": true}` ripristina esattamente i valori originali.
+
 ## [3.6.0]
 
 ### Aggiunto

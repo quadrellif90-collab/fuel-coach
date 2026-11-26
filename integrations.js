@@ -205,7 +205,10 @@ async function searchFoods(query, options) {
     if (hit && hit.expires > Date.now()) return hit.value;
   }
 
-  for (const source of ['off', 'usda']) {
+  /* Fonti online: solo Open Food Facts. USDA è esclusa (fonti italiane al
+     centro); un chiamante può comunque chiederla esplicitamente. */
+  const sources = Array.isArray(opts.sources) && opts.sources.length ? opts.sources : ['off'];
+  for (const source of sources) {
     if (opts.only && opts.only !== source) continue;
     try {
       let foods;

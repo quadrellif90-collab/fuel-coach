@@ -15,10 +15,11 @@ const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
+const diary = require('./diary.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '3.6.0';
+let APP_VERSION = '3.7.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1720,7 +1721,7 @@ async function api(req, res, pathname, searchParams) {
     const query = String(searchParams && searchParams.get('q') || '').trim().slice(0, 120);
     if (query.length < 2) return sendJson(res, 400, { error: 'inserisci almeno due caratteri' });
     try {
-      const found = await integrations.searchFoods(query, { localFoods: state.foods });
+      const found = await integrations.searchFoods(query, { localFoods: state.foods, sources: ['off'] });
       /* Un alimento già in libreria si importa con il suo id, senza duplicarlo. */
       const byName = {};
       state.foods.forEach(function (food) { byName[String(food.name).toLowerCase()] = food.id; });
@@ -1728,7 +1729,7 @@ async function api(req, res, pathname, searchParams) {
         const hit = byName[String(food.name || '').toLowerCase()];
         return hit ? Object.assign({}, food, { libraryId: hit }) : food;
       });
-      const labels = { off: 'Open Food Facts', usda: 'USDA FoodData Central', locale: 'Libreria Fuel Coach' };
+      const labels = { off: 'Open Food Facts', locale: 'Libreria Fuel Coach' };
       return sendJson(res, 200, {
         foods: foods,
         source: labels[found.source] || found.source || '',
@@ -2837,39 +2838,72 @@ async function api(req, res, pathname, searchParams) {
     var flBody = await bodyJson(req);
     var foodId = String((flBody && flBody.foodId) || '').trim();
     var grams = Number(flBody && flBody.grams);
-    var meal = String((flBody && flBody.meal) || '').trim();
+    var meal = diary.normalizeMeal(flBody && flBody.meal, '');
     var date = String((flBody && flBody.date) || today()).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return sendJson(res, 400, { error: 'data non valida' });
+    if (!meal) {
+      return sendJson(res, 400, { error: 'tipo pasto obbligatorio: ' + diary.MEALS.join(', ') });
+    }
     if (!Number.isFinite(grams) || grams <= 0) return sendJson(res, 400, { error: 'grammatura non valida' });
     var food = foodId ? state.foods.find(function (f) { return f.id === foodId; }) : null;
     /* Una voce scelta da un database esterno (o inserita a mano) porta con sé i
        propri valori: così l'atleta non deve prima importarla in libreria. */
     var external = flBody && flBody.external ? flBody.external : null;
     if (!food && !external) return sendJson(res, foodId ? 404 : 400, { error: foodId ? 'alimento non trovato' : 'alimento obbligatorio' });
-    var basis = food ? { kcal: food.kcal, p: food.p, c: food.c, fat: food.fat } : {
+    var basis = food ? { kcal: food.kcal, p: food.p, c: food.c, fat: food.fat, fiber: food.fiber, sugar: food.sugar, sodium: food.sodium } : {
       kcal: Number(external.kcal) || 0,
       p: Number(external.p) || 0,
       c: Number(external.c) || 0,
-      fat: Number(external.fat) || 0
+      fat: Number(external.fat) || 0,
+      fiber: external.fiber == null ? null : Number(external.fiber),
+      sugar: external.sugar == null ? null : Number(external.sugar),
+      sodium: external.sodium == null ? null : Number(external.sodium)
     };
-    var entry = {
-      id: 'fl_' + crypto.randomBytes(4).toString('hex'),
-      foodId: foodId || '',
-      foodName: String(food ? food.name : (external.name || 'Alimento')).slice(0, 120),
-      grams: Math.round(grams * 10) / 10,
-      meal: meal || 'Pasto',
-      date: date,
-      time: new Date().toISOString().slice(11, 16),
-      kcal: Math.round(basis.kcal * grams / 100),
-      p: Math.round(basis.p * grams / 100 * 10) / 10,
-      c: Math.round(basis.c * grams / 100 * 10) / 10,
-      fat: Math.round(basis.fat * grams / 100 * 10) / 10,
-      source: food ? '' : String((external && external.source) || 'esterno'),
-      loggedAt: Date.now()
-    };
+    var entry = diary.recompute({ grams: grams }, basis, grams);
+    if (!entry) return sendJson(res, 400, { error: 'grammatura non valida' });
+    entry.id = 'fl_' + crypto.randomBytes(4).toString('hex');
+    entry.foodId = foodId || '';
+    entry.foodName = String(food ? food.name : (external.name || 'Alimento')).slice(0, 120);
+    entry.unit = 'g';
+    entry.meal = meal;
+    entry.date = date;
+    entry.time = new Date().toISOString().slice(11, 16);
+    entry.source = food ? '' : String((external && external.source) || 'esterno');
+    entry.loggedAt = Date.now();
     fla.foodLog = fla.foodLog || [];
     fla.foodLog.push(entry);
     if (fla.foodLog.length > 1500) fla.foodLog = fla.foodLog.slice(-1500);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    return sendJson(res, 200, { ok: true, entry: entry });
+  }
+
+  /* Modifica della dose di una voce del diario: ricalcola i valori e conserva
+     la revisione, così resta tracciato chi ha cambiato cosa. */
+  if (pathname === '/api/food-log' && req.method === 'PATCH') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const ath = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!ath) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const body = await bodyJson(req);
+    const id = String((body && body.id) || '');
+    const grams = Number(body && body.grams);
+    if (!id || !Number.isFinite(grams) || grams <= 0) return sendJson(res, 400, { error: 'grammatura non valida' });
+    const entry = (ath.foodLog || []).find(function (l) { return l.id === id; });
+    if (!entry) return sendJson(res, 404, { error: 'voce non trovata' });
+    const food = entry.foodId ? state.foods.find(function (f) { return f.id === entry.foodId; }) : null;
+    const next = diary.recompute(entry, food, grams);
+    if (!next) return sendJson(res, 400, { error: 'grammatura non valida' });
+    ath.foodLogRevisions = Array.isArray(ath.foodLogRevisions) ? ath.foodLogRevisions : [];
+    ath.foodLogRevisions.push({
+      id: entry.id,
+      at: Date.now(),
+      by: 'atleta',
+      from: { grams: entry.grams, kcal: entry.kcal, p: entry.p, c: entry.c, fat: entry.fat },
+      to: { grams: next.grams, kcal: next.kcal, p: next.p, c: next.c, fat: next.fat }
+    });
+    if (ath.foodLogRevisions.length > 200) ath.foodLogRevisions = ath.foodLogRevisions.slice(-200);
+    Object.assign(entry, next);
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true, entry: entry });
@@ -3564,6 +3598,18 @@ async function api(req, res, pathname, searchParams) {
     if (storageReady) void persist();
     audit(auditFrom(req, sess, 'sessions-revoke', scope, { removed: removed }));
     return sendJson(res, 200, { ok: true, removed: removed, remaining: sessions.size });
+  }
+
+  /* Migrazione reversibile delle voci di diario importate da USDA verso gli
+     alimenti italiani in libreria. Le ambigue restano visibili come "da rivedere". */
+  if (pathname === '/api/admin/migrate-usda' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const report = diary.migrateUsdaEntries(state, state.foods, { reverse: !!body.reverse });
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, body.reverse ? 'migrate-usda-reverse' : 'migrate-usda', 'diary', report));
+    return sendJson(res, 200, { ok: true, report: report });
   }
 
   if (pathname === '/api/admin/audit' && req.method === 'GET') {

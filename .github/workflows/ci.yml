@@ -21,7 +21,7 @@ jobs:
       - name: Syntax check
         run: |
           for file in server.js app.js data.js migrations.js integrations.js access.js \
-                      channels.js recipes.js physio.js theme.js invites.js \
+                      channels.js recipes.js physio.js theme.js invites.js diary.js \
                       extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js; do
             node --check "$file"
           done

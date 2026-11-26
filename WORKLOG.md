@@ -6,6 +6,19 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
+## Stato attuale (3.7.0)
+
+- `feature/inviti-atleti` è stato unito in `main` e pubblicato: gli inviti sono
+  in produzione (3.6.0).
+- Su `main` è partito il primo sprint della revisione del diario (3.7.0):
+  sei pasti canonici, dose modificabile con revisione, USDA fuori dalla ricerca,
+  migrazione reversibile delle voci USDA, lista spesa fuori dal menu coach.
+- Il resto del programma (training OAuth, salute, comunicazioni, calendario,
+  PWA offline, push) **non è ancora iniziato**: richiede credenziali dei
+  provider, un backend push e una revisione del modello dati.
+
+---
+
 ## Dove siamo
 
 | Voce | Valore |
