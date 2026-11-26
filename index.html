@@ -542,6 +542,39 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
 .swatch{width:46px;height:46px;border-radius:13px;border:1px solid var(--line-strong);display:grid;place-items:center;font-size:10px;font-weight:700}
 
+/* ---------- calendario, clinica e comunicazioni ---------- */
+.tab-mini{
+  border:1px solid var(--line-strong);background:var(--card);color:var(--muted);
+  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;min-height:34px;
+}
+.tab-mini.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chan-pill.flag-low,.chan-pill.flag-high{background:var(--gold-soft);border-color:var(--gold);color:var(--notice-strong)}
+.chan-pill.flag-critical{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.cal-head,.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-head span{
+  font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  font-weight:700;text-align:center;padding-bottom:6px;
+}
+.cal-week{margin-bottom:6px}
+.cal-day{
+  min-height:88px;border:1px solid var(--line);border-radius:10px;padding:5px;background:var(--card);
+  display:flex;flex-direction:column;gap:4px;overflow:hidden;
+}
+.cal-day.off{opacity:.45}
+.cal-day.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cal-num{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.cal-chip{
+  display:block;text-align:left;border:0;border-left:3px solid var(--accent);background:var(--hover);
+  border-radius:6px;padding:3px 6px;font-size:10.5px;line-height:1.3;color:var(--ink);
+  overflow:hidden;cursor:grab;
+}
+.cal-chip b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-chip small{display:block;color:var(--muted);font-size:9.5px}
+@media (max-width:700px){
+  .cal-day{min-height:64px}
+  .cal-chip small{display:none}
+}
+
 /* ---------- stampa ---------- */
 #printArea{display:none}
 @media print{
@@ -630,6 +663,9 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
     <section class="view" id="view-spesa"></section>
     <section class="view" id="view-gruppi"></section>
     <section class="view" id="view-ricette"></section>
+    <section class="view" id="view-calendario"></section>
+    <section class="view" id="view-comunicazioni"></section>
+    <section class="view" id="view-integrazioni"></section>
     <section class="view" id="view-analytics"></section>
     <section class="view" id="view-admin"></section>
     <section class="view" id="view-mio"></section>
@@ -644,6 +680,10 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 <script src="data.js"></script>
 <script src="physio.js"></script>
+<script src="health.js"></script>
+<script src="blood.js"></script>
+<script src="calendar.js"></script>
+<script src="comms.js"></script>
 <script src="recipes.js"></script>
 <script src="app.js"></script>
 <script src="extras.js"></script>
@@ -651,5 +691,9 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 <script src="extras-channels.js"></script>
 <script src="extras-recipes.js"></script>
 <script src="extras-invites.js"></script>
+<script src="extras-clinic.js"></script>
+<script src="extras-calendar.js"></script>
+<script src="extras-comms.js"></script>
+<script src="extras-connections.js"></script>
 </body>
 </html>

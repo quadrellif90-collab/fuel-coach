@@ -1,0 +1,314 @@
+/* Fuel Coach — connessioni ai servizi esterni.
+   L'atleta collega i servizi di allenamento (OAuth) e, se vuole, le proprie
+   chiavi dei servizi nutrizionali; l'amministratore inserisce le credenziali
+   dell'applicazione. Le chiavi restano sul server, cifrate: qui si vede solo
+   lo stato e la maschera. */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  var X = window.FCX;
+  if (!FC || !X) return;
+
+  var esc = X.esc;
+  var api = FC.util.api;
+  var cache = { athleteId: '', data: null, at: 0, loading: false, error: '' };
+  var adminCache = { data: null, at: 0, loading: false };
+
+  function loadAthlete(athleteId, rerender) {
+    if (!athleteId || cache.loading) return;
+    if (cache.athleteId === athleteId && cache.data && Date.now() - cache.at < 30000) return;
+    cache.loading = true;
+    api('GET', '/api/connections?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
+      cache.athleteId = athleteId;
+      cache.data = data;
+      cache.at = Date.now();
+      cache.loading = false;
+      if (rerender) rerender();
+    }).catch(function (error) {
+      cache.loading = false;
+      cache.error = (error && error.message) || 'connessioni non disponibili';
+      if (rerender) rerender();
+    });
+  }
+
+  function loadAdmin(rerender) {
+    if (adminCache.loading) return;
+    adminCache.loading = true;
+    api('GET', '/api/admin/providers').then(function (data) {
+      adminCache.data = data;
+      adminCache.at = Date.now();
+      adminCache.loading = false;
+      if (rerender) rerender();
+    }).catch(function (error) {
+      adminCache.loading = false;
+      adminCache.error = (error && error.message) || 'credenziali non disponibili';
+      if (rerender) rerender();
+    });
+  }
+
+  function statusPill(provider) {
+    if (provider.connected) return '<span class="chan-pill on">collegato</span>';
+    if (!provider.configured) return '<span class="chan-pill flag-high">da configurare sul server</span>';
+    return '<span class="chan-pill">non collegato</span>';
+  }
+
+  function providerRow(provider) {
+    var when = provider.lastSync ? new Date(provider.lastSync).toLocaleString('it-IT') : '';
+    return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
+      '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
+      (provider.account ? '<div class="hint" style="margin:0">account ' + esc(provider.account) + '</div>' : '') +
+      (when ? '<div class="hint" style="margin:0">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
+      (provider.lastError ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
+      (!provider.configured && provider.missing && provider.missing.length
+        ? '<div class="hint" style="margin:0">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
+      '</div><div class="row wrap" style="gap:6px">' +
+        (provider.connected
+          ? '<button class="btn sm ghost danger" data-conn-revoke="' + esc(provider.key) + '">Revoca</button>'
+          : '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '"' + (provider.configured ? '' : ' disabled') + '>Autorizza</button>') +
+        (provider.console ? '<a class="btn sm ghost" href="' + esc(provider.console) + '" target="_blank" rel="noopener noreferrer">Istruzioni</a>' : '') +
+      '</div></div>';
+  }
+
+  function athleteCard(athlete) {
+    if (!athlete) return '';
+    loadAthlete(athlete.id, X.render);
+    var data = cache.athleteId === athlete.id ? cache.data : null;
+    if (!data) {
+      return '<div class="card"><div class="card-head"><h2>Connessioni</h2></div>' +
+        '<div class="empty">' + esc(cache.error || 'Caricamento…') + '</div></div>';
+    }
+    var providers = data.providers || [];
+    var training = providers.filter(function (p) { return p.kind === 'training'; });
+    var nutrition = providers.filter(function (p) { return p.kind === 'nutrition'; });
+    var messaging = providers.filter(function (p) { return p.kind === 'messaging'; });
+    var encryption = data.encryption || {};
+    return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
+        '<span class="hint" style="margin:0">attività e dati di benessere</span></div>' +
+      (encryption.configured ? '' : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
+      training.map(providerRow).join('') +
+      '<p class="hint">Se non hai le credenziali dirette, usa Intervals.icu: raccoglie Garmin, Polar, COROS e Strava in un’unica connessione.</p>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2></div>' +
+      nutrition.map(providerRow).join('') +
+      '<div class="grid g2" style="margin-top:10px">' +
+        '<label class="field"><span>Servizio</span><select class="input" id="nutritionProvider">' +
+          nutrition.map(function (p) { return '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label class="field"><span>Identificativo (app id)</span><input class="input" id="nutritionAppId" autocomplete="off"></label>' +
+        '<label class="field"><span>Chiave (app key)</span><input class="input" id="nutritionAppKey" type="password" autocomplete="off"></label>' +
+      '</div>' +
+      '<button class="btn primary" data-conn-nutrition="1" data-athlete="' + esc(athlete.id) + '" style="margin-top:8px">Salva chiavi</button>' +
+      '<p class="hint">Le chiavi sono personali e vengono salvate cifrate: la ricerca le usa solo sul server e non le rimanda mai al browser.</p>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Messaggistica</h2></div>' +
+      messaging.map(providerRow).join('') +
+      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<input class="input" id="slackWebhook" placeholder="https://hooks.slack.com/services/…" style="flex:1 1 260px">' +
+        '<button class="btn" data-conn-slack="1" data-athlete="' + esc(athlete.id) + '">Collega Slack</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>I tuoi dati</h2></div>' +
+      '<p class="hint">Puoi scaricare tutto ciò che riguarda il tuo profilo oppure chiedere la cancellazione: vengono revocati i collegamenti, rimossi gli allegati e chiusa la sessione.</p>' +
+      '<div class="row wrap" style="gap:8px">' +
+        '<button class="btn" data-conn-export="1" data-athlete="' + esc(athlete.id) + '">Scarica i miei dati</button>' +
+        '<button class="btn ghost danger" data-conn-erasure="1">Cancella il mio account</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ---------------- consenso e autorizzazione ---------------- */
+  function consentModal(provider, athleteId) {
+    api('GET', '/api/connections/consent?provider=' + encodeURIComponent(provider)).then(function (info) {
+      FC.util.openModal(
+        '<div class="row between"><div><span class="chip">Consenso</span><h2 style="margin-top:8px">Collega ' + esc(info.label) + '</h2></div>' +
+        '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+        '<p class="hint">Dati condivisi: ' + esc(info.scope || 'attività e dati di allenamento') + '.</p>' +
+        '<p>' + esc(info.text) + '</p>' +
+        '<p class="hint">Versione dell’informativa: ' + esc(info.version) + '</p>' +
+        '<div class="row wrap" style="justify-content:flex-end;gap:8px">' +
+          '<button class="btn ghost" data-close>Annulla</button>' +
+          '<button class="btn primary" data-conn-consent="' + esc(provider) + '" data-athlete="' + esc(athleteId) + '">Acconsento e continuo</button>' +
+        '</div>'
+      );
+    }).catch(function (error) { X.toast((error && error.message) || 'Informativa non disponibile', true); });
+  }
+
+  function authorize(provider, athleteId) {
+    api('POST', '/api/connections/authorize', { provider: provider, athleteId: athleteId, consent: true }).then(function (r) {
+      if (r && r.url) {
+        X.toast('Ti porto al servizio per autorizzare l’accesso…');
+        window.location.href = r.url;
+        return;
+      }
+      X.toast('Collegamento completato');
+      cache.at = 0;
+      X.render();
+    }).catch(function (error) {
+      X.toast((error && error.message) || 'Collegamento non riuscito', true);
+    });
+  }
+
+  function exportData(athleteId) {
+    api('GET', '/api/me/export?athleteId=' + encodeURIComponent(athleteId)).then(function (payload) {
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'fuel-coach-' + athleteId + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }).catch(function (error) { X.toast((error && error.message) || 'Esportazione non riuscita', true); });
+  }
+
+  function erasureModal() {
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Cancellazione</span><h2 style="margin-top:8px">Cancellare il tuo account</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p>Verranno cancellati profilo, diario, misure, esami, visite, infortuni, allegati e messaggi; i collegamenti ai servizi esterni saranno revocati. L’operazione non si può annullare.</p>' +
+      '<label class="field"><span>Scrivi CANCELLA per confermare</span><input class="input" id="erasureConfirm" placeholder="CANCELLA"></label>' +
+      '<div class="row" style="justify-content:flex-end"><button class="btn primary danger" data-conn-erasure-confirm="1">Cancella definitivamente</button></div>'
+    );
+  }
+
+  /* ---------------- pannello per coach e amministratore ---------------- */
+  function adminBlock() {
+    var isAdmin = FC.getRole && FC.getRole() === 'admin';
+    if (!isAdmin) return '';
+    loadAdmin(FC.render);
+    var data = adminCache.data;
+    if (!data) return '<div class="card"><div class="card-head"><h2>Credenziali delle applicazioni</h2></div>' +
+      '<div class="empty">' + esc(adminCache.error || 'Caricamento…') + '</div></div>';
+    var encryption = data.encryption || {};
+    return '<div class="card"><div class="card-head"><h2>Credenziali delle applicazioni</h2>' +
+        (encryption.configured ? '<span class="chan-pill on">cifratura attiva</span>' : '<span class="chan-pill flag-high">FC_SECRET_KEY mancante</span>') +
+      '</div>' +
+      '<p class="hint">Sono le credenziali che tu registri presso il servizio (client id e secret). Restano cifrate nell’archivio; le variabili d’ambiente, se presenti, hanno la precedenza.</p>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Servizio</th><th>Tipo</th><th>Stato</th><th>Variabili</th></tr></thead><tbody>' +
+      (data.providers || []).map(function (p) {
+        return '<tr><td>' + esc(p.label) + '</td><td>' + esc(p.flow) + '</td>' +
+          '<td>' + (p.fromEnv ? 'da ambiente' : (p.fromAdmin ? 'salvate qui' : 'assenti')) + '</td>' +
+          '<td><code>' + esc((p.envKeys || []).join(' · ') || '—') + '</code></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="grid g2" style="margin-top:10px">' +
+        '<label class="field"><span>Servizio</span><select class="input" id="adminProvider">' +
+          (data.providers || []).filter(function (p) { return p.flow !== 'webhook'; }).map(function (p) {
+            return '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="field"><span>Client id / consumer key</span><input class="input" id="adminProviderId" autocomplete="off"></label>' +
+        '<label class="field"><span>Client secret / consumer secret</span><input class="input" id="adminProviderSecret" type="password" autocomplete="off"></label>' +
+      '</div>' +
+      '<button class="btn primary" data-conn-admin-save="1" style="margin-top:8px">Salva credenziali</button>' +
+    '</div>';
+  }
+
+  function staffPane(host) {
+    if (!host) return;
+    var s = X.state();
+    var rows = (s && s.athletes) || [];
+    host.innerHTML =
+      '<div class="page-head"><div><h1>Integrazioni</h1>' +
+        '<div class="sub">Chi è collegato a cosa, con quale esito. Le credenziali delle applicazioni si inseriscono una volta sola; ogni atleta autorizza il proprio account.</div>' +
+      '</div></div>' +
+      adminBlock() +
+      '<div class="card"><div class="card-head"><h2>Stato degli atleti</h2><span class="chip">' + rows.length + '</span></div>' +
+        (rows.map(function (a) {
+          var integrations = a.integrations || {};
+          var linked = Object.keys(integrations).filter(function (key) {
+            return integrations[key] && integrations[key].connected;
+          });
+          return '<div class="list-row"><div><b>' + esc(a.name) + '</b>' +
+            '<div class="hint" style="margin:0">' + (linked.length ? esc(linked.join(', ')) : 'nessun servizio collegato') + '</div></div>' +
+            '<button class="btn sm ghost" data-nav="atleta" data-id="' + esc(a.id) + '">Apri</button></div>';
+        }).join('') || '<div class="empty">Nessun atleta.</div>') +
+      '</div>';
+  }
+
+  /* ---------------- azioni ---------------- */
+  document.addEventListener('click', function (event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+
+    var authorizeBtn = t.closest('[data-conn-authorize]');
+    if (authorizeBtn) { consentModal(authorizeBtn.getAttribute('data-conn-authorize'), cache.athleteId); return; }
+
+    var consent = t.closest('[data-conn-consent]');
+    if (consent) { authorize(consent.getAttribute('data-conn-consent'), consent.getAttribute('data-athlete')); return; }
+
+    var revoke = t.closest('[data-conn-revoke]');
+    if (revoke) {
+      api('POST', '/api/connections/revoke', { provider: revoke.getAttribute('data-conn-revoke'), athleteId: cache.athleteId })
+        .then(function () { X.toast('Collegamento revocato'); cache.at = 0; X.render(); })
+        .catch(function (error) { X.toast((error && error.message) || 'Revoca non riuscita', true); });
+      return;
+    }
+
+    var nutrition = t.closest('[data-conn-nutrition]');
+    if (nutrition) {
+      api('POST', '/api/nutrition/keys', {
+        provider: (X.byId('nutritionProvider') || {}).value || '',
+        appId: (X.byId('nutritionAppId') || {}).value || '',
+        appKey: (X.byId('nutritionAppKey') || {}).value || ''
+      }).then(function (r) {
+        X.toast('Chiavi salvate (' + (r.hint || '••••') + ')');
+        cache.at = 0;
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non salvate', true); });
+      return;
+    }
+
+    var slack = t.closest('[data-conn-slack]');
+    if (slack) {
+      api('POST', '/api/connections/authorize', {
+        provider: 'slack',
+        athleteId: slack.getAttribute('data-athlete'),
+        consent: true,
+        webhookUrl: (X.byId('slackWebhook') || {}).value || ''
+      }).then(function () { X.toast('Slack collegato'); cache.at = 0; X.render(); })
+        .catch(function (error) { X.toast((error && error.message) || 'Collegamento non riuscito', true); });
+      return;
+    }
+
+    var exportBtn = t.closest('[data-conn-export]');
+    if (exportBtn) { exportData(exportBtn.getAttribute('data-athlete')); return; }
+
+    var erasure = t.closest('[data-conn-erasure]');
+    if (erasure) { erasureModal(); return; }
+
+    var erasureConfirm = t.closest('[data-conn-erasure-confirm]');
+    if (erasureConfirm) {
+      var confirmField = X.byId('erasureConfirm');
+      api('POST', '/api/me/erasure', { confirm: confirmField ? confirmField.value : '' }).then(function (r) {
+        X.toast('Account cancellato · ' + (r.removed ? r.removed.providers : 0) + ' collegamenti revocati');
+        if (FC.render && FC.render.doLogout) FC.render.doLogout();
+      }).catch(function (error) { X.toast((error && error.message) || 'Cancellazione non riuscita', true); });
+      return;
+    }
+
+    var adminSave = t.closest('[data-conn-admin-save]');
+    if (adminSave) {
+      api('POST', '/api/admin/providers', {
+        provider: (X.byId('adminProvider') || {}).value || '',
+        clientId: (X.byId('adminProviderId') || {}).value || '',
+        clientSecret: (X.byId('adminProviderSecret') || {}).value || ''
+      }).then(function () {
+        X.toast('Credenziali salvate');
+        adminCache.at = 0;
+        adminCache.data = null;
+        FC.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non salvate', true); });
+    }
+  });
+
+  window.FCConnections = {
+    athleteCard: athleteCard,
+    staffPane: staffPane,
+    adminBlock: adminBlock,
+    reset: function () { cache.data = null; cache.at = 0; cache.athleteId = ''; }
+  };
+})();

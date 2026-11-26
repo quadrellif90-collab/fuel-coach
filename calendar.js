@@ -1,0 +1,306 @@
+/* Fuel Coach — calendario: eventi degli atleti, ricorrenze semplici,
+   promemoria e riepilogo giornaliero del coach. Logica pura e condivisa fra
+   server e browser. */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.FCCalendar = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var TYPES = [
+    { key: 'allenamento', label: 'Allenamento', color: 'var(--accent)' },
+    { key: 'gara', label: 'Gara', color: 'var(--gold)' },
+    { key: 'visita', label: 'Visita medica', color: 'var(--ok)' },
+    { key: 'scadenza', label: 'Scadenza', color: 'var(--danger)' },
+    { key: 'riabilitazione', label: 'Riabilitazione', color: 'var(--hi)' },
+    { key: 'altro', label: 'Altro', color: 'var(--muted)' }
+  ];
+
+  var BY_TYPE = {};
+  TYPES.forEach(function (t) { BY_TYPE[t.key] = t; });
+
+  var FREQUENCIES = ['nessuna', 'giornaliera', 'settimanale', 'mensile'];
+  var WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+
+  var OCCURRENCE_CAP = 1200;
+  var REMINDER_BEFORE_MIN = 60;
+
+  function isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); }
+  function isTime(value) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
+
+  function dayNumber(date) {
+    if (!isDate(date)) return null;
+    var ms = Date.parse(String(date) + 'T12:00:00Z');
+    return isFinite(ms) ? Math.round(ms / 86400000) : null;
+  }
+
+  function dateFromDay(day) {
+    var d = new Date(Number(day) * 86400000);
+    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  }
+
+  function addDays(date, days) {
+    var day = dayNumber(date);
+    if (day === null) return '';
+    return dateFromDay(day + Number(days || 0));
+  }
+
+  /* 0 = lunedì … 6 = domenica, come il resto dell'app. */
+  function weekday(date) {
+    var day = dayNumber(date);
+    if (day === null) return null;
+    return ((day + 3) % 7 + 7) % 7;
+  }
+
+  function startOfWeek(date) {
+    var wd = weekday(date);
+    if (wd === null) return '';
+    return addDays(date, -wd);
+  }
+
+  function monthMatrix(date) {
+    if (!isDate(date)) return [];
+    var first = String(date).slice(0, 8) + '01';
+    var start = startOfWeek(first);
+    var weeks = [];
+    var cursor = start;
+    for (var w = 0; w < 6; w += 1) {
+      var row = [];
+      for (var d = 0; d < 7; d += 1) {
+        row.push(cursor);
+        cursor = addDays(cursor, 1);
+      }
+      weeks.push(row);
+    }
+    return weeks;
+  }
+
+  function minutesOf(time) {
+    var match = /^(\d{2}):(\d{2})$/.exec(String(time || ''));
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  /* Istante locale (millisecondi) di una data + ora. */
+  function stamp(date, time) {
+    if (!isDate(date)) return 0;
+    var t = isTime(time) ? String(time) : '08:00';
+    var d = new Date(String(date) + 'T' + t + ':00');
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+
+  /* ---------------- validazione ---------------- */
+  function cleanEvent(input, defaultDate) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var startDate = isDate(raw.startDate) ? String(raw.startDate) : (isDate(raw.date) ? String(raw.date) : (isDate(defaultDate) ? defaultDate : ''));
+    if (!startDate) return { error: 'data di inizio non valida' };
+    var type = String(raw.type || 'allenamento').toLowerCase();
+    if (!BY_TYPE[type]) type = 'altro';
+    var athleteIds = Array.isArray(raw.athleteIds)
+      ? raw.athleteIds.map(function (id) { return String(id).slice(0, 40); }).filter(Boolean).slice(0, 200)
+      : (raw.athleteId ? [String(raw.athleteId).slice(0, 40)] : []);
+    var recurrence = raw.recurrence && typeof raw.recurrence === 'object' ? raw.recurrence : {};
+    var freq = String(recurrence.freq || 'nessuna').toLowerCase();
+    if (FREQUENCIES.indexOf(freq) < 0) freq = 'nessuna';
+    var days = Array.isArray(recurrence.days)
+      ? recurrence.days.map(function (d) { return Number(d); }).filter(function (d) { return d >= 0 && d <= 6; }).slice(0, 7)
+      : [];
+    if (freq === 'settimanale' && !days.length) days = [weekday(startDate)];
+    var dayOfMonth = Math.max(1, Math.min(31, Number(recurrence.dayOfMonth) || Number(startDate.slice(8, 10)) || 1));
+    return {
+      event: {
+        title: String(raw.title || 'Evento').slice(0, 120),
+        type: type,
+        startDate: startDate,
+        endDate: isDate(raw.endDate) && String(raw.endDate) >= startDate ? String(raw.endDate) : startDate,
+        time: isTime(raw.time) ? String(raw.time) : '08:00',
+        endTime: isTime(raw.endTime) ? String(raw.endTime) : '',
+        allDay: !!raw.allDay,
+        athleteIds: athleteIds,
+        notes: String(raw.notes || '').slice(0, 1000),
+        place: String(raw.place || '').slice(0, 120),
+        reminder: raw.reminder === false ? false : true,
+        recurrence: {
+          freq: freq,
+          days: days,
+          dayOfMonth: dayOfMonth,
+          until: isDate(recurrence.until) ? String(recurrence.until) : ''
+        }
+      }
+    };
+  }
+
+  /* ---------------- ricorrenze ---------------- */
+  function occursOn(event, date) {
+    if (!event || !isDate(date) || !isDate(event.startDate)) return false;
+    if (date < event.startDate) return false;
+    var until = event.recurrence && isDate(event.recurrence.until) ? event.recurrence.until : '';
+    if (until && date > until) return false;
+    var freq = (event.recurrence && event.recurrence.freq) || 'nessuna';
+    if (freq === 'nessuna') return date >= event.startDate && date <= (event.endDate || event.startDate);
+    if (freq === 'giornaliera') return true;
+    if (freq === 'settimanale') {
+      var days = (event.recurrence && event.recurrence.days) || [];
+      return days.indexOf(weekday(date)) >= 0;
+    }
+    if (freq === 'mensile') {
+      var wanted = Number((event.recurrence && event.recurrence.dayOfMonth) || Number(event.startDate.slice(8, 10)));
+      return Number(date.slice(8, 10)) === wanted;
+    }
+    return false;
+  }
+
+  /* Occorrenze in una finestra [from, to]: ogni voce porta la data effettiva,
+     così il calendario disegna anche le ricorrenze. */
+  function occurrencesIn(events, from, to, filters) {
+    var opts = filters || {};
+    var list = Array.isArray(events) ? events : [];
+    var start = dayNumber(from);
+    var end = dayNumber(to);
+    if (start === null || end === null || end < start) return [];
+    if (end - start > 400) end = start + 400;
+    var out = [];
+    for (var day = start; day <= end && out.length < OCCURRENCE_CAP; day += 1) {
+      var date = dateFromDay(day);
+      for (var i = 0; i < list.length; i += 1) {
+        var event = list[i];
+        if (!event || event.cancelled) continue;
+        if (opts.type && event.type !== opts.type) continue;
+        if (opts.athleteId && Array.isArray(event.athleteIds) && event.athleteIds.length &&
+            event.athleteIds.indexOf(String(opts.athleteId)) < 0) continue;
+        if (opts.groupIds && Array.isArray(event.groupIds) && event.groupIds.length && opts.groupIds.length) {
+          var shared = event.groupIds.some(function (g) { return opts.groupIds.indexOf(g) >= 0; });
+          if (!shared) continue;
+        }
+        if (!occursOn(event, date)) continue;
+        out.push({
+          id: event.id,
+          occurrenceDate: date,
+          title: event.title,
+          type: event.type,
+          time: event.time,
+          endTime: event.endTime,
+          allDay: event.allDay,
+          athleteIds: event.athleteIds || [],
+          place: event.place || '',
+          notes: event.notes || '',
+          recurrence: event.recurrence || { freq: 'nessuna' },
+          startDate: event.startDate,
+          endDate: event.endDate
+        });
+      }
+    }
+    out.sort(function (a, b) {
+      if (a.occurrenceDate !== b.occurrenceDate) return a.occurrenceDate < b.occurrenceDate ? -1 : 1;
+      return String(a.time || '').localeCompare(String(b.time || ''));
+    });
+    return out;
+  }
+
+  /* Sovrapposizioni per lo stesso atleta nello stesso giorno e fascia. */
+  function conflicts(candidate, events, ignoreId) {
+    if (!candidate || !isDate(candidate.startDate)) return [];
+    var list = Array.isArray(events) ? events : [];
+    var start = minutesOf(candidate.time);
+    if (start === null) return [];
+    var end = minutesOf(candidate.endTime);
+    if (end === null || end <= start) end = start + 60;
+    var mine = candidate.athleteIds || [];
+    return list.filter(function (event) {
+      if (!event || event.id === ignoreId) return false;
+      if (event.startDate !== candidate.startDate) return false;
+      var theirs = event.athleteIds || [];
+      if (mine.length && theirs.length) {
+        var shared = mine.some(function (id) { return theirs.indexOf(id) >= 0; });
+        if (!shared) return false;
+      }
+      var s = minutesOf(event.time);
+      if (s === null) return false;
+      var e = minutesOf(event.endTime);
+      if (e === null || e <= s) e = s + 60;
+      return s < end && start < e;
+    });
+  }
+
+  /* Promemoria: un'ora prima di allenamenti e gare, 30 giorni prima di una
+     scadenza. Restituisce le voci da inviare nella finestra richiesta. */
+  function remindersBetween(events, fromDate, toDate) {
+    var out = [];
+    var occurrences = occurrencesIn(events, fromDate, toDate);
+    occurrences.forEach(function (occ) {
+      var event = events.find(function (e) { return e.id === occ.id; }) || occ;
+      if (event.reminder === false || occ.allDay) return;
+      var lead = occ.type === 'scadenza' ? 0 : REMINDER_BEFORE_MIN;
+      var at = stamp(occ.occurrenceDate, occ.time) - lead * 60000;
+      if (!at) return;
+      out.push({
+        eventId: occ.id,
+        athleteIds: occ.athleteIds || [],
+        at: at,
+        date: occ.occurrenceDate,
+        type: occ.type,
+        title: occ.title,
+        text: reminderText(occ)
+      });
+    });
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
+
+  function reminderText(occ) {
+    var label = BY_TYPE[occ.type] ? BY_TYPE[occ.type].label.toLowerCase() : 'evento';
+    var when = occ.time ? ' alle ' + occ.time : '';
+    return 'Promemoria: ' + (occ.title || label) + ' oggi' + when + '.';
+  }
+
+  function coachDigest(events, date, updates) {
+    var day = occurrencesIn(events, date, date);
+    var lines = [];
+    lines.push('Impegni di oggi (' + date + '): ' + (day.length ? day.length : 'nessuno'));
+    day.forEach(function (occ) {
+      lines.push('· ' + (occ.time || '') + ' ' + occ.title + ' · ' + (BY_TYPE[occ.type] ? BY_TYPE[occ.type].label : occ.type) +
+        (occ.athleteIds.length ? ' (' + occ.athleteIds.length + ' atleti)' : ''));
+    });
+    var news = Array.isArray(updates) ? updates.slice(0, 10) : [];
+    if (news.length) {
+      lines.push('Novità degli atleti:');
+      news.forEach(function (row) { lines.push('· ' + row); });
+    }
+    return lines.join('\n');
+  }
+
+  function typeLabel(key) {
+    return BY_TYPE[key] ? BY_TYPE[key].label : 'Evento';
+  }
+
+  function typeColor(key) {
+    return BY_TYPE[key] ? BY_TYPE[key].color : 'var(--muted)';
+  }
+
+  return {
+    TYPES: TYPES,
+    BY_TYPE: BY_TYPE,
+    FREQUENCIES: FREQUENCIES,
+    WEEKDAYS: WEEKDAYS,
+    OCCURRENCE_CAP: OCCURRENCE_CAP,
+    REMINDER_BEFORE_MIN: REMINDER_BEFORE_MIN,
+    isDate: isDate,
+    isTime: isTime,
+    dayNumber: dayNumber,
+    dateFromDay: dateFromDay,
+    addDays: addDays,
+    weekday: weekday,
+    startOfWeek: startOfWeek,
+    monthMatrix: monthMatrix,
+    minutesOf: minutesOf,
+    stamp: stamp,
+    cleanEvent: cleanEvent,
+    occursOn: occursOn,
+    occurrencesIn: occurrencesIn,
+    conflicts: conflicts,
+    remindersBetween: remindersBetween,
+    reminderText: reminderText,
+    coachDigest: coachDigest,
+    typeLabel: typeLabel,
+    typeColor: typeColor
+  };
+});

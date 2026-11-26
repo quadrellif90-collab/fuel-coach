@@ -39,7 +39,14 @@ const PERMISSIONS = {
     'athlete-targets',
     'recipes:publish',
     'channels:test',
-    'password:coach'
+    'channels:self',
+    'password:coach',
+    'health:read',
+    'health:write',
+    'calendar:write',
+    'comms:read',
+    'comms:write',
+    'connections:read'
   ],
   atleta: [
     'state:self',
@@ -55,7 +62,11 @@ const PERMISSIONS = {
     'messages:self',
     'channels:self',
     'diary:import',
-    'password:self'
+    'password:self',
+    'health:self',
+    'calendar:self',
+    'comms:self',
+    'connections:self'
   ]
 };
 

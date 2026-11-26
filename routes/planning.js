@@ -1,0 +1,368 @@
+'use strict';
+
+/* Rotte del calendario e delle comunicazioni: eventi degli atleti, novità per
+   il coach, modelli e comunicazioni schedulate, preferenze di notifica.
+   L'invio vero e proprio avviene nella coda gestita dal server (che conosce i
+   canali): qui si prepara e si controlla tutto il resto. */
+
+const crypto = require('crypto');
+const calendarBook = require('../calendar.js');
+const commsBook = require('../comms.js');
+
+const CAPS = {
+  events: 5000,
+  templates: 100,
+  items: 500,
+  queue: 2000,
+  log: 2000
+};
+
+function id(prefix) {
+  return prefix + '_' + crypto.randomBytes(6).toString('hex');
+}
+
+function trim(list, cap) {
+  return Array.isArray(list) && list.length > cap ? list.slice(-cap) : (Array.isArray(list) ? list : []);
+}
+
+function ensureState(state) {
+  if (!state.calendar || typeof state.calendar !== 'object') state.calendar = { events: [] };
+  if (!Array.isArray(state.calendar.events)) state.calendar.events = [];
+  if (!state.comms || typeof state.comms !== 'object') state.comms = {};
+  ['templates', 'items', 'queue', 'log'].forEach(function (key) {
+    if (!Array.isArray(state.comms[key])) state.comms[key] = [];
+  });
+  if (!state.notifications) state.notifications = [];
+  return state;
+}
+
+function athleteIdsOf(state, athlete) {
+  if (!athlete) return [];
+  return [athlete.id];
+}
+
+function visibleTo(state, event, athleteId) {
+  if (!event) return false;
+  if (!athleteId) return true;
+  if (!Array.isArray(event.athleteIds) || !event.athleteIds.length) return true;
+  return event.athleteIds.indexOf(athleteId) >= 0;
+}
+
+function coachNews(state, since) {
+  const rows = (state.notifications || []).filter(function (n) {
+    return n && n.to === 'coach';
+  });
+  const filtered = since ? rows.filter(function (n) { return Number(n.created || 0) > Number(since); }) : rows;
+  return filtered.slice(-80).reverse();
+}
+
+/* I destinatari di una comunicazione, già filtrati sugli atleti del coach. */
+function recipientsOf(state, item) {
+  const targets = item && item.targets ? item.targets : {};
+  const all = state.athletes || [];
+  if (targets.mode === 'atleta') {
+    return all.filter(function (a) { return targets.ids && targets.ids.indexOf(a.id) >= 0; });
+  }
+  if (targets.mode === 'gruppo') {
+    const group = (state.groups || []).find(function (g) { return g.id === targets.groupId; });
+    if (!group) return [];
+    return all.filter(function (a) { return (group.ids || []).indexOf(a.id) >= 0; });
+  }
+  return all.slice();
+}
+
+async function handle(ctx) {
+  const state = ctx.state;
+  const path = ctx.pathname;
+  ensureState(state);
+
+  /* ==================== calendario ==================== */
+  if (path === '/api/calendar' && ctx.req.method === 'GET') {
+    const from = String(ctx.params.get('from') || '');
+    const to = String(ctx.params.get('to') || '');
+    if (!calendarBook.isDate(from) || !calendarBook.isDate(to)) {
+      return ctx.json(ctx.res, 400, { error: 'servono due date valide (from e to, formato AAAA-MM-GG)' });
+    }
+    const filters = {
+      type: String(ctx.params.get('type') || ''),
+      athleteId: ctx.role === 'atleta' ? ctx.selfId : String(ctx.params.get('athleteId') || '')
+    };
+    const events = (state.calendar.events || []).filter(function (event) {
+      return visibleTo(state, event, ctx.role === 'atleta' ? ctx.selfId : '');
+    });
+    const occurrences = calendarBook.occurrencesIn(events, from, to, filters);
+    return ctx.json(ctx.res, 200, {
+      from: from,
+      to: to,
+      types: calendarBook.TYPES,
+      occurrences: occurrences,
+      events: events.length
+    });
+  }
+
+  if (path === '/api/calendar/events' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach crea gli eventi' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const cleaned = calendarBook.cleanEvent(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const event = Object.assign({ id: id('ev'), createdAt: Date.now(), createdBy: ctx.role }, cleaned.event);
+    const clashes = calendarBook.conflicts(event, state.calendar.events);
+    state.calendar.events = trim(state.calendar.events.concat([event]), CAPS.events);
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('calendar.create', event.id, { type: event.type });
+    if (event.athleteIds.length) {
+      event.athleteIds.forEach(function (athleteId) {
+        ctx.notify(athleteId, 'Nuovo evento in calendario: ' + event.title + ' il ' + event.startDate + (event.time ? ' alle ' + event.time : ''), { kind: 'calendar', eventId: event.id });
+      });
+    }
+    return ctx.json(ctx.res, 200, { ok: true, event: event, conflicts: clashes.map(function (c) { return { id: c.id, title: c.title, time: c.time }; }) });
+  }
+
+  if (path === '/api/calendar/events' && (ctx.req.method === 'PUT' || ctx.req.method === 'PATCH')) {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach modifica gli eventi' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const event = state.calendar.events.find(function (e) { return e.id === String(body.id || ''); });
+    if (!event) return ctx.json(ctx.res, 404, { error: 'evento non trovato' });
+    const merged = Object.assign({}, event, body);
+    const cleaned = calendarBook.cleanEvent(merged, event.startDate);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    Object.assign(event, cleaned.event, { updatedAt: Date.now() });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('calendar.update', event.id, {});
+    return ctx.json(ctx.res, 200, { ok: true, event: event });
+  }
+
+  if (path === '/api/calendar/events/move' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach sposta gli eventi' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const event = state.calendar.events.find(function (e) { return e.id === String(body.id || ''); });
+    if (!event) return ctx.json(ctx.res, 404, { error: 'evento non trovato' });
+    if (!calendarBook.isDate(body.startDate)) return ctx.json(ctx.res, 400, { error: 'nuova data non valida' });
+    event.startDate = String(body.startDate);
+    event.endDate = event.endDate && event.endDate < event.startDate ? event.startDate : (event.endDate || event.startDate);
+    if (calendarBook.isTime(body.time)) event.time = String(body.time);
+    event.updatedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('calendar.move', event.id, { startDate: event.startDate });
+    return ctx.json(ctx.res, 200, { ok: true, event: event });
+  }
+
+  if (path === '/api/calendar/events' && ctx.req.method === 'DELETE') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach elimina gli eventi' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const before = state.calendar.events.length;
+    state.calendar.events = state.calendar.events.filter(function (e) { return e.id !== String(body.id || ''); });
+    if (state.calendar.events.length === before) return ctx.json(ctx.res, 404, { error: 'evento non trovato' });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('calendar.delete', String(body.id || ''), {});
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* Novità per il coach: notifiche raggruppabili e segnabili come lette. */
+  if (path === '/api/coach/news' && ctx.req.method === 'GET') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    const since = Number(ctx.params.get('since') || 0);
+    const rows = coachNews(state, since);
+    return ctx.json(ctx.res, 200, {
+      news: rows,
+      unread: rows.filter(function (n) { return !n.read; }).length
+    });
+  }
+
+  if (path === '/api/coach/news' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    let changed = 0;
+    (state.notifications || []).forEach(function (n) {
+      if (!n || n.to !== 'coach') return;
+      if (ids.length && ids.indexOf(String(n.id)) < 0) return;
+      if (n.read) return;
+      n.read = true;
+      n.readAt = Date.now();
+      changed += 1;
+    });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    return ctx.json(ctx.res, 200, { ok: true, changed: changed });
+  }
+
+  /* ==================== comunicazioni ==================== */
+  if (path === '/api/comms' && ctx.req.method === 'GET') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    return ctx.json(ctx.res, 200, {
+      templates: state.comms.templates,
+      items: state.comms.items,
+      queue: state.comms.queue.slice(-200).reverse(),
+      log: state.comms.log.slice(-200).reverse(),
+      kinds: commsBook.KINDS,
+      schedules: commsBook.SCHEDULES,
+      triggers: commsBook.TRIGGERS,
+      recapPeriods: commsBook.RECAP_PERIODS,
+      placeholders: commsBook.PLACEHOLDERS,
+      status: commsBook.STATUS,
+      channels: commsBook.CHANNELS,
+      groups: state.groups || []
+    });
+  }
+
+  if (path === '/api/comms/templates' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const cleaned = commsBook.cleanTemplate(body);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const existing = body.id ? state.comms.templates.find(function (t) { return t.id === body.id; }) : null;
+    if (existing) {
+      Object.assign(existing, cleaned.template, { updatedAt: Date.now() });
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      return ctx.json(ctx.res, 200, { ok: true, template: existing });
+    }
+    const template = Object.assign({ id: id('tp'), createdAt: Date.now(), by: ctx.role }, cleaned.template);
+    state.comms.templates = trim(state.comms.templates.concat([template]), CAPS.templates);
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('comms.template', template.id, {});
+    return ctx.json(ctx.res, 200, { ok: true, template: template });
+  }
+
+  if (path === '/api/comms/templates' && ctx.req.method === 'DELETE') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    state.comms.templates = state.comms.templates.filter(function (t) { return t.id !== String(body.id || ''); });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  if (path === '/api/comms/items' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const cleaned = commsBook.cleanItem(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const recipients = recipientsOf(state, cleaned.item);
+    if (!recipients.length) return ctx.json(ctx.res, 400, { error: 'nessun atleta tra i destinatari scelti' });
+    const item = Object.assign({
+      id: id('cm'),
+      status: 'queued',
+      attempts: 0,
+      created: Date.now(),
+      by: ctx.role
+    }, cleaned.item);
+    item.nextRunAt = item.schedule.kind === 'evento' ? 0 : commsBook.nextRun(item, Date.now());
+    if (item.schedule.kind === 'una-tantum' && item.schedule.at && item.schedule.at <= Date.now()) item.nextRunAt = Date.now();
+    state.comms.items = trim(state.comms.items.concat([item]), CAPS.items);
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('comms.schedule', item.id, { kind: item.kind, recipients: recipients.length });
+    return ctx.json(ctx.res, 200, { ok: true, item: item, recipients: recipients.map(function (a) { return { id: a.id, name: a.name }; }) });
+  }
+
+  if (path === '/api/comms/items' && (ctx.req.method === 'PUT' || ctx.req.method === 'PATCH')) {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const item = state.comms.items.find(function (i) { return i.id === String(body.id || ''); });
+    if (!item) return ctx.json(ctx.res, 404, { error: 'comunicazione non trovata' });
+    if (body.paused !== undefined) item.paused = !!body.paused;
+    if (body.text !== undefined) {
+      const merged = Object.assign({}, item, body);
+      const cleaned = commsBook.cleanItem(merged, ctx.today);
+      if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+      Object.assign(item, cleaned.item);
+      item.nextRunAt = item.schedule.kind === 'evento' ? 0 : commsBook.nextRun(item, Date.now());
+    }
+    item.updatedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('comms.update', item.id, {});
+    return ctx.json(ctx.res, 200, { ok: true, item: item });
+  }
+
+  if (path === '/api/comms/items' && ctx.req.method === 'DELETE') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    state.comms.items = state.comms.items.filter(function (i) { return i.id !== String(body.id || ''); });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* Esecuzione manuale: utile per provare subito una comunicazione. */
+  if (path === '/api/comms/run' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova troppo presto' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const report = await ctx.runComms({ only: String(body.id || '') });
+    return ctx.json(ctx.res, 200, { ok: true, report: report });
+  }
+
+  /* Preferenze di notifica dell'atleta (o del coach): canali per evento e
+     fasce di silenzio. */
+  if (path === '/api/notify-prefs') {
+    const owner = ctx.role === 'atleta' ? ctx.athlete(ctx.selfId) : null;
+    if (ctx.req.method === 'GET') {
+      const current = ctx.role === 'atleta'
+        ? (owner && owner.notify) || {}
+        : ((ctx.state.coachProfile && ctx.state.coachProfile.notify) || {});
+      return ctx.json(ctx.res, 200, {
+        notify: current,
+        events: commsBook.TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }).concat([{ key: 'recap', label: 'Recap periodico' }]),
+        channels: commsBook.CHANNELS
+      });
+    }
+    if (ctx.req.method === 'POST') {
+      if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+      const body = (await ctx.body(ctx.req)) || {};
+      const incoming = body.notify && typeof body.notify === 'object' ? body.notify : {};
+      const channels = Array.isArray(incoming.channels)
+        ? incoming.channels.filter(function (c) { return commsBook.CHANNELS.indexOf(c) >= 0; })
+        : [];
+      if (channels.indexOf('app') < 0) channels.unshift('app');
+      const events = {};
+      if (incoming.events && typeof incoming.events === 'object') {
+        Object.keys(incoming.events).slice(0, 12).forEach(function (key) {
+          const list = Array.isArray(incoming.events[key])
+            ? incoming.events[key].filter(function (c) { return commsBook.CHANNELS.indexOf(c) >= 0; })
+            : [];
+          events[key.slice(0, 30)] = list;
+        });
+      }
+      const notify = {
+        channels: channels,
+        events: events,
+        quiet: {
+          from: commsBook.isTime(incoming.quiet && incoming.quiet.from) ? incoming.quiet.from : '',
+          to: commsBook.isTime(incoming.quiet && incoming.quiet.to) ? incoming.quiet.to : ''
+        }
+      };
+      if (ctx.role === 'atleta') {
+        if (!owner) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+        owner.notify = notify;
+      } else {
+        if (!state.coachProfile) state.coachProfile = {};
+        state.coachProfile.notify = notify;
+      }
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      return ctx.json(ctx.res, 200, { ok: true, notify: notify });
+    }
+  }
+
+  return false;
+}
+
+module.exports = { handle, CAPS, ensureState, recipientsOf, coachNews };

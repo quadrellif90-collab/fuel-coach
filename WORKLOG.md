@@ -148,3 +148,58 @@ npm run check                              # sintassi di tutti i file
 node --test test/invites.test.js           # solo gli inviti
 git push -u origin feature/inviti-atleti   # se il branch non è ancora sul remoto
 ```
+
+
+---
+
+## 4.0.0 — Salute, calendario, comunicazioni, connessioni
+
+**Stato**: implementato e testato in CI; non provato in esecuzione reale (l'ambiente
+di sviluppo non ha un browser né un database). Branch di lavoro: `feature/piattaforma-4`.
+
+### Cosa è entrato
+
+1. **Canali accesi** (`mailer.js`, diagnostica): quattro fornitori email,
+   verifica reale di chiave e dominio, bot Telegram e WhatsApp interrogati,
+   pannello con i passi da fare. `GET /api/ping` per i monitoraggi.
+2. **Salute** (`health.js`, `blood.js`, `attachments.js`, `routes/health.js`,
+   `extras-clinic.js`): parametri con grafici, esami con 25 analiti e soglie per
+   sesso/età, visite con allegati e scadenze, infortuni con stato, import da
+   Apple Health (XML) e Health Connect (CSV), allegati su Supabase Storage o su
+   disco.
+3. **Calendario** (`calendar.js`, `routes/planning.js`, `extras-calendar.js`):
+   viste giorno/settimana/mese, ricorrenze, conflitti, trascinamento con
+   alternativa per il tocco, promemoria un'ora prima, scadenze, riepilogo
+   giornaliero.
+4. **Comunicazioni** (`comms.js`, `routes/comms.js`, `extras-comms.js`):
+   modelli con segnaposto, programmazione una tantum / ricorrente / a evento,
+   coda con retry esponenziale e registro errori, preferenze per evento e fasce
+   di silenzio.
+5. **Connessioni** (`secrets.js`, `oauth.js`, `routes/connections.js`,
+   `extras-connections.js`): OAuth 2.0 e 1.0a per Strava/Garmin/Polar/COROS/
+   FatSecret, chiavi per Edamam/Nutritionix, Slack; cifratura AES-256-GCM con
+   `FC_SECRET_KEY`; consenso registrato; esportazione e cancellazione.
+6. **PWA**: service worker `v4.0.0`, offline in sola lettura su `/api/state`.
+7. **Schema**: v8 → v12 con blocchi additivi in `migrations.js`.
+
+### Da verificare a mano (non verificabile qui)
+
+- Salute: inserimento di una misurazione, un referto incollato, un PDF allegato.
+- Calendario: creazione di un evento ricorrente e promemoria a un'ora.
+- Comunicazioni: una programmazione con canali spenti → deve finire in coda e
+  restare in app con il motivo nel registro.
+- Connessioni: senza `FC_SECRET_KEY` il collegamento resta disabilitato; con la
+  chiave, Strava deve tornare al callback con `?connessione=ok`.
+- Allegati: con Supabase deve comparire il bucket `fuel-attachments`; il link
+  firmato scade dopo 60 secondi.
+
+### Trappole note
+
+- `/api/health` è lo stato del servizio storico: i dati sanitari stanno su
+  `/api/health/summary`. Non rinominare.
+- Il salvataggio dello stato (`PUT /api/state`) preserva esplicitamente misure,
+  esami, visite, infortuni, allegati, consensi, preferenze e credenziali: se si
+  aggiunge una collezione nuova, va aggiunta anche lì.
+- Senza `FC_SECRET_KEY` i token non si salvano: è voluto.
+- `nextRun` delle comunicazioni ricorrenti usa il fuso orario del server
+  (`TZ=Europe/Rome` su Render): cambiando `TZ` cambia l'ora di invio.

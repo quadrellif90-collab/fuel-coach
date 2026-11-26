@@ -1,0 +1,85 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const secrets = require('../secrets.js');
+
+const HEX_KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+const ENV = { FC_SECRET_KEY: HEX_KEY };
+const OTHER = { FC_SECRET_KEY: '0'.repeat(64) };
+
+test('senza chiave i segreti non si salvano affatto', function () {
+  assert.strictEqual(secrets.available({}), false);
+  assert.throws(function () { secrets.seal('token', {}); }, /FC_SECRET_KEY/);
+  assert.strictEqual(secrets.status({}).configured, false);
+});
+
+test('una chiave non valida viene rifiutata con un messaggio chiaro', function () {
+  const status = secrets.status({ FC_SECRET_KEY: 'troppo-corta' });
+  assert.strictEqual(status.configured, false);
+  assert.ok(/32 byte/.test(status.error));
+});
+
+test('cifra e decifra un valore', function () {
+  const blob = secrets.seal('access-token-segreto', ENV);
+  assert.ok(blob.indexOf('fc1:') === 0);
+  assert.strictEqual(secrets.open(blob, ENV), 'access-token-segreto');
+  assert.strictEqual(secrets.isSealed(blob), true);
+});
+
+test('lo stesso valore produce cifrati diversi (IV casuale)', function () {
+  const first = secrets.seal('uguale', ENV);
+  const second = secrets.seal('uguale', ENV);
+  assert.notStrictEqual(first, second);
+  assert.strictEqual(secrets.open(first, ENV), 'uguale');
+  assert.strictEqual(secrets.open(second, ENV), 'uguale');
+});
+
+test('con una chiave diversa il valore non si legge', function () {
+  const blob = secrets.seal('token', ENV);
+  assert.strictEqual(secrets.open(blob, OTHER), '');
+});
+
+test('un valore manomesso non si legge', function () {
+  const blob = secrets.seal('token', ENV);
+  const parts = blob.split(':');
+  const data = Buffer.from(parts[3], 'base64');
+  data[0] = data[0] ^ 0xff;
+  parts[3] = data.toString('base64');
+  assert.strictEqual(secrets.open(parts.join(':'), ENV), '');
+});
+
+test('un valore che non è un cifrato viene ignorato', function () {
+  assert.strictEqual(secrets.open('testo-in-chiaro', ENV), '');
+  assert.strictEqual(secrets.open('', ENV), '');
+  assert.strictEqual(secrets.seal('', ENV), '');
+});
+
+test('la chiave si può dare in base64', function () {
+  const base64 = Buffer.alloc(32, 7).toString('base64');
+  const env = { FC_SECRET_KEY: base64 };
+  assert.strictEqual(secrets.available(env), true);
+  const blob = secrets.seal('valore', env);
+  assert.strictEqual(secrets.open(blob, env), 'valore');
+});
+
+test('mask mostra solo le ultime quattro lettere', function () {
+  assert.strictEqual(secrets.mask('abcdefghij'), '••••ghij');
+  assert.strictEqual(secrets.mask('abc'), '••••');
+  assert.strictEqual(secrets.mask(''), '');
+});
+
+test('fingerprint è stabile e distingue valori diversi', function () {
+  const a = secrets.fingerprint('token-uno', ENV);
+  const b = secrets.fingerprint('token-uno', ENV);
+  const c = secrets.fingerprint('token-due', ENV);
+  assert.strictEqual(a, b);
+  assert.notStrictEqual(a, c);
+  assert.strictEqual(a.length, 16);
+});
+
+test('generateKey produce una chiave esadecimale utilizzabile', function () {
+  const key = secrets.generateKey();
+  assert.strictEqual(key.length, 64);
+  assert.strictEqual(secrets.available({ FC_SECRET_KEY: key }), true);
+});

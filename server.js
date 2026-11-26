@@ -16,6 +16,17 @@ const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
 const diary = require('./diary.js');
+const mailer = require('./mailer.js');
+const healthBook = require('./health.js');
+const bloodBook = require('./blood.js');
+const attachmentsBook = require('./attachments.js');
+const calendarBook = require('./calendar.js');
+const commsBook = require('./comms.js');
+const secretsBook = require('./secrets.js');
+const oauthBook = require('./oauth.js');
+const healthRoutes = require('./routes/health.js');
+const planningRoutes = require('./routes/planning.js');
+const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
@@ -263,9 +274,12 @@ function revokeInvitesFor(athleteId, now) {
 function seedState(prevAuth) {
   const athletes = seed.buildDefaultAthletes();
   const foods = SEED_FOODS.map((f) => Object.assign({}, f));
-  return {
+  /* Lo stato nuovo nasce come v8 e attraversa le migrazioni: così ogni
+     collezione aggiunta dopo (salute, calendario, comunicazioni, connessioni)
+     esiste da subito anche per chi parte da zero. */
+  const base = {
     v: 1,
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: 8,
     coachPass: null,
     adminPass: null,
     coachProfile: { contact: channels.normalizeContact({}, channels.DEFAULT_CONTACT) },
@@ -289,6 +303,7 @@ function seedState(prevAuth) {
     sessions: [],
     auth: rebuildAuth(prevAuth || {}, athletes)
   };
+  return migrateState(base);
 }
 
 function loadState() {
@@ -895,6 +910,9 @@ function sanitizeStateForClient(stateObj) {
   delete out.sessions;
   /* Gli inviti si leggono dall'endpoint dedicato, senza impronte. */
   delete out.invites;
+  /* Le credenziali dei provider inserite dall'amministratore sono cifrate e
+     restano sul server: il browser vede solo lo stato in /api/admin/providers. */
+  delete out.providers;
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
       /* Il codice di collegamento Telegram e l'impronta del token per i servizi
@@ -904,27 +922,23 @@ function sanitizeStateForClient(stateObj) {
         delete a.contact.linkCodeExpiresAt;
       }
       if (a.integrations) {
-        if (a.integrations.strava) {
-          delete a.integrations.strava.accessToken;
-          delete a.integrations.strava.refreshToken;
-        }
-        if (a.integrations.intervals) {
-          delete a.integrations.intervals.apiKey;
-        }
-        if (a.integrations.ingest) {
-          delete a.integrations.ingest.tokenHash;
-          delete a.integrations.ingest.createdAt;
-        }
-        if (a.integrations.garmin) {
-          delete a.integrations.garmin.token;
-        }
-        if (a.integrations.wahoo) {
-          delete a.integrations.wahoo.token;
-        }
-        if (a.integrations.trainingpeaks) {
-          delete a.integrations.trainingpeaks.token;
-        }
+        Object.keys(a.integrations).forEach(function (provider) {
+          const slot = a.integrations[provider];
+          if (!slot || typeof slot !== 'object') return;
+          Object.keys(slot).forEach(function (field) {
+            if (/^sealed/i.test(field) || /token|secret|hash|key|password/i.test(field)) delete slot[field];
+          });
+        });
       }
+      /* Le credenziali dei servizi nutrizionali restano sul server: al browser
+         arriva solo la maschera della chiave. */
+      if (a.nutrition) {
+        Object.keys(a.nutrition).forEach(function (provider) {
+          if (a.nutrition[provider] && typeof a.nutrition[provider] === 'object') delete a.nutrition[provider].sealed;
+        });
+      }
+      /* Il segreto OAuth 1.0a dei token di richiesta non serve al browser. */
+      delete a.oauth1;
     });
   }
   if (out.coachProfile && out.coachProfile.contact) {
@@ -1216,6 +1230,442 @@ async function saveSyncedActivities(athlete, provider, incoming) {
   return { activities: athlete.activities, added: added, total: athlete.activities.length };
 }
 
+/* ---------------- notifiche, comunicazioni e calendario ---------------- */
+/* Le rotte nuove vivono in routes/: qui si costruisce il contesto che serve
+   loro e si tengono le due cose che devono restare nel processo principale:
+   l'invio sui canali e il salvataggio dell'archivio. */
+
+function pushNotificationTo(kind, targetId, text, meta) {
+  if (!state) return null;
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  const item = {
+    id: 'n_' + crypto.randomBytes(4).toString('hex'),
+    kind: kind || 'message',
+    to: String(targetId || ''),
+    text: String(text || '').slice(0, 600),
+    meta: meta && typeof meta === 'object' ? meta : {},
+    created: Date.now(),
+    read: false
+  };
+  state.notifications.push(item);
+  if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
+  return item;
+}
+
+function contactOfAthlete(athlete) {
+  if (!athlete) return null;
+  if (!athlete.contact || typeof athlete.contact !== 'object') {
+    athlete.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+  }
+  return athlete.contact;
+}
+
+function athleteNotifyPrefs(athlete) {
+  const fallback = { channels: ['app'], events: {}, quiet: { from: '', to: '' } };
+  if (!athlete || !athlete.notify || typeof athlete.notify !== 'object') return fallback;
+  const channelsList = Array.isArray(athlete.notify.channels) ? athlete.notify.channels.filter(function (c) {
+    return commsBook.CHANNELS.indexOf(c) >= 0;
+  }) : ['app'];
+  if (channelsList.indexOf('app') < 0) channelsList.unshift('app');
+  return {
+    channels: channelsList,
+    events: athlete.notify.events && typeof athlete.notify.events === 'object' ? athlete.notify.events : {},
+    quiet: athlete.notify.quiet && typeof athlete.notify.quiet === 'object' ? athlete.notify.quiet : { from: '', to: '' }
+  };
+}
+
+function channelsAvailable() {
+  const status = channels.status();
+  return {
+    app: true,
+    email: !!status.email.configured,
+    telegram: !!status.telegram.configured,
+    whatsapp: !!status.whatsapp.configured,
+    slack: true
+  };
+}
+
+function todayVariables(athlete, extra) {
+  const schemeId = athlete && Array.isArray(athlete.week) && athlete.week.length
+    ? athlete.week[(new Date().getDay() + 6) % 7]
+    : '';
+  const scheme = schemeId ? (state.schemes || []).find(function (s) { return s.id === schemeId; }) : null;
+  const lastCheckin = (athlete && Array.isArray(athlete.log) ? athlete.log : []).slice(-1)[0] || {};
+  const full = String((athlete && athlete.name) || '').trim().split(/\s+/);
+  const todayText = new Date().toLocaleDateString('it-IT');
+  return Object.assign({
+    nome: full[0] || 'atleta',
+    cognome: full.slice(1).join(' '),
+    data: todayText,
+    allenamento: scheme ? scheme.name : '',
+    aderenza: lastCheckin.adherence || '',
+    kcal: athlete && athlete.base ? String(athlete.base) : '',
+    peso: athlete && athlete.weight ? String(athlete.weight).replace('.', ',') : '',
+    coach: 'Coach'
+  }, extra || {});
+}
+
+function digestData(athlete, period) {
+  const date = today();
+  const logs = (athlete.foodLog || []).filter(function (l) { return l && l.date === date; });
+  const kcal = logs.reduce(function (sum, l) { return sum + (Number(l.kcal) || 0); }, 0);
+  const protein = logs.reduce(function (sum, l) { return sum + (Number(l.p) || 0); }, 0);
+  const water = (athlete.hydration || []).filter(function (h) { return h && h.date === date; })
+    .reduce(function (sum, h) { return sum + (Number(h.amount) || 0); }, 0);
+  const activities = (athlete.activities || []).filter(function (a) { return a && String(a.date || '').slice(0, 10) === date; });
+  const metrics = healthBook.sorted(athlete.metrics || []);
+  const weight = healthBook.latest(metrics, 'weight');
+  const rhr = healthBook.latest(metrics, 'rhr');
+  const hrv = healthBook.latest(metrics, 'hrv');
+  return {
+    name: athlete.name,
+    date: date,
+    period: period,
+    kcal: kcal,
+    target: athlete.base || 0,
+    protein: protein,
+    hydration: water,
+    activities: activities.length,
+    training: activities.length ? activities.map(function (a) { return a.name || a.sport || 'attività'; }).join(', ') : '',
+    weight: weight ? weight.y : athlete.weight,
+    rhr: rhr ? rhr.y : null,
+    hrv: hrv ? hrv.y : null,
+    coach: 'Coach'
+  };
+}
+
+/* Mette in coda una comunicazione per un atleta, con il testo già compilato. */
+function enqueueCommunication(item, athlete, options) {
+  const opts = options || {};
+  if (!state.comms || !Array.isArray(state.comms.queue)) return null;
+  const vars = todayVariables(athlete);
+  let text = commsBook.render(item.text, vars).text;
+  if (item.kind === 'recap') {
+    text = commsBook.digestText(opts.period || item.schedule.recapPeriod || 'giornaliero', digestData(athlete, opts.period));
+  }
+  const prefs = athleteNotifyPrefs(athlete);
+  const wanted = prefs.events[item.kind] && prefs.events[item.kind].length ? prefs.events[item.kind] : item.channels;
+  const resolved = commsBook.resolveChannels(
+    { email: !(athlete.contact && athlete.contact.pref && athlete.contact.pref.email === false), telegram: true, whatsapp: true, slack: true },
+    (Array.isArray(wanted) && wanted.length ? wanted : prefs.channels),
+    channelsAvailable()
+  );
+  const entry = {
+    id: 'q_' + crypto.randomBytes(5).toString('hex'),
+    itemId: item.id || '',
+    athleteId: athlete.id,
+    text: text,
+    subject: item.subject || 'Fuel Coach',
+    channels: resolved,
+    status: 'queued',
+    attempts: 0,
+    nextAttemptAt: Date.now() + Math.max(0, Number(opts.delayMinutes) || 0) * 60000,
+    quiet: opts.quiet || prefs.quiet || null,
+    created: Date.now(),
+    error: ''
+  };
+  state.comms.queue.push(entry);
+  if (state.comms.queue.length > 2000) state.comms.queue = state.comms.queue.slice(-2000);
+  return entry;
+}
+
+/* Conseguena una voce della coda sui canali disponibili. L'app registra
+   sempre: nessun messaggio sparisce se un canale è spento. */
+async function deliverQueueEntry(entry) {
+  const athlete = state.athletes.find(function (a) { return a.id === entry.athleteId; });
+  if (!athlete) {
+    entry.status = 'failed';
+    entry.error = 'atleta non più presente';
+    return entry;
+  }
+  entry.attempts = Number(entry.attempts || 0) + 1;
+  const contact = contactOfAthlete(athlete);
+  const external = (entry.channels || []).filter(function (c) { return c !== 'app' && c !== 'slack'; });
+  const results = external.length ? await channels.deliver(contact, entry.text, { channels: external, subject: entry.subject }) : {};
+  const slackSlot = athlete.integrations && athlete.integrations.slack;
+  if ((entry.channels || []).indexOf('slack') >= 0 && slackSlot && slackSlot.sealedWebhook) {
+    const hook = secretsBook.open(slackSlot.sealedWebhook, process.env);
+    if (hook) {
+      try {
+        const response = await fetch(hook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: entry.text })
+        });
+        results.slack = { ok: response.ok, error: response.ok ? '' : 'Slack HTTP ' + response.status };
+      } catch (e) {
+        results.slack = { ok: false, error: (e && e.message) || 'Slack non raggiungibile' };
+      }
+    }
+  }
+
+  pushNotificationTo('message', athlete.id, entry.text, { from: 'coach', itemId: entry.itemId });
+
+  /* Se non c'è nessun canale esterno, la consegna è l'avviso in app: la voce è
+     conclusa e non deve restare in coda a ritentare. */
+  if (!Object.keys(results).length) {
+    entry.status = 'sent';
+    entry.sentAt = Date.now();
+    entry.error = '';
+    return entry;
+  }
+
+  const successful = Object.keys(results).filter(function (c) { return results[c] && results[c].ok; });
+  const failures = Object.keys(results).filter(function (c) { return results[c] && !results[c].ok; });
+  failures.forEach(function (channel) {
+    state.comms.log.push({
+      id: 'lg_' + crypto.randomBytes(4).toString('hex'),
+      itemId: entry.itemId,
+      athleteId: entry.athleteId,
+      channel: channel,
+      ok: false,
+      error: String(results[channel].error || '').slice(0, 200),
+      at: Date.now()
+    });
+  });
+  if (state.comms.log.length > 2000) state.comms.log = state.comms.log.slice(-2000);
+
+  if (successful.length) {
+    entry.status = 'sent';
+    entry.sentAt = Date.now();
+    entry.error = '';
+  } else if (entry.attempts >= commsBook.MAX_ATTEMPTS) {
+    entry.status = 'failed';
+    entry.error = failures.map(function (channel) { return channel + ': ' + (results[channel].error || ''); }).join('; ').slice(0, 300) || 'nessun canale disponibile';
+  } else {
+    entry.status = 'queued';
+    entry.nextAttemptAt = commsBook.retryAt(entry.attempts, Date.now());
+    entry.error = failures.map(function (channel) { return channel + ': ' + (results[channel].error || ''); }).join('; ').slice(0, 300);
+  }
+  return entry;
+}
+
+async function processCommsQueue() {
+  if (!state || !state.comms) return { sent: 0, failed: 0 };
+  const now = Date.now();
+  const report = { sent: 0, failed: 0 };
+  const pendingRows = (state.comms.queue || []).filter(function (entry) {
+    return entry && entry.status === 'queued' && Number(entry.nextAttemptAt || 0) <= now;
+  }).slice(0, 40);
+  for (let i = 0; i < pendingRows.length; i += 1) {
+    const entry = pendingRows[i];
+    const quiet = entry.quiet && commsBook.inQuietHours(entry.quiet, now);
+    if (quiet) {
+      entry.nextAttemptAt = commsBook.afterQuietHours(entry.quiet, now);
+      continue;
+    }
+    await deliverQueueEntry(entry);
+    if (entry.status === 'sent') report.sent += 1;
+    if (entry.status === 'failed') report.failed += 1;
+  }
+  return report;
+}
+
+/* Esegue le comunicazioni scadute: una per atleta destinatario. */
+async function runComms(options) {
+  const opts = options || {};
+  if (!state || !state.comms) return { items: 0, queued: 0, sent: 0, failed: 0 };
+  const report = { items: 0, queued: 0, sent: 0, failed: 0 };
+  const now = Date.now();
+  const due = commsBook.dueItems((state.comms.items || []).filter(function (item) {
+    return !opts.only || item.id === opts.only;
+  }), now);
+  due.forEach(function (item) {
+    if (item.schedule.kind === 'evento') return;
+    const recipients = planningRoutes.recipientsOf(state, item);
+    report.items += 1;
+    recipients.forEach(function (athlete) {
+      if (enqueueCommunication(item, athlete, { period: item.schedule.recapPeriod, quiet: item.quiet })) report.queued += 1;
+    });
+    item.lastRunAt = now;
+    item.status = item.schedule.kind === 'una-tantum' ? 'sent' : 'scheduled';
+    item.nextRunAt = item.schedule.kind === 'ricorrente' ? commsBook.nextRun(item, now) : 0;
+  });
+  const processed = await processCommsQueue();
+  report.sent = processed.sent;
+  report.failed = processed.failed;
+  if (report.items || report.sent || report.failed) {
+    state.updatedAt = Date.now();
+    if (storageReady) await persist();
+  }
+  return report;
+}
+
+/* Comunicazione a evento: parte quando l'atleta fa qualcosa. */
+function fireTrigger(trigger, athlete) {
+  if (!state || !state.comms || !athlete) return 0;
+  let fired = 0;
+  (state.comms.items || []).forEach(function (item) {
+    if (!item || item.paused || item.schedule.kind !== 'evento' || item.schedule.trigger !== trigger) return;
+    const targets = item.targets || {};
+    if (Array.isArray(targets.ids) && targets.ids.length && targets.ids.indexOf(athlete.id) < 0) return;
+    if (targets.mode === 'gruppo') {
+      const group = (state.groups || []).find(function (g) { return g.id === targets.groupId; });
+      if (!group || (group.ids || []).indexOf(athlete.id) < 0) return;
+    }
+    if (enqueueCommunication(item, athlete, { delayMinutes: item.schedule.delayMinutes, quiet: item.quiet })) fired += 1;
+  });
+  if (fired) {
+    state.updatedAt = Date.now();
+    if (storageReady) void processCommsQueue();
+  }
+  return fired;
+}
+
+/* Promemoria del calendario: un'ora prima di allenamenti e gare. */
+function runCalendarReminders(now) {
+  if (!state || !state.calendar || !Array.isArray(state.calendar.events)) return 0;
+  const at = Number(now) || Date.now();
+  const date = today();
+  const tomorrow = calendarBook.addDays(date, 1);
+  if (!Array.isArray(state.calendar.sent)) state.calendar.sent = [];
+  const sent = state.calendar.sent;
+  let count = 0;
+  const occurrences = calendarBook.occurrencesIn(state.calendar.events, date, tomorrow);
+  occurrences.forEach(function (occ) {
+    if (!occ.time) return;
+    const reminderAt = calendarBook.stamp(occ.occurrenceDate, occ.time) - calendarBook.REMINDER_BEFORE_MIN * 60000;
+    if (at < reminderAt || at > reminderAt + 45 * 60000) return;
+    const key = occ.id + '@' + occ.occurrenceDate;
+    if (sent.indexOf(key) >= 0) return;
+    sent.push(key);
+    (occ.athleteIds || []).forEach(function (athleteId) {
+      const athlete = state.athletes.find(function (a) { return a.id === athleteId; });
+      if (!athlete) return;
+      const text = calendarBook.reminderText(occ);
+      pushNotificationTo('calendar', athlete.id, text, { eventId: occ.id });
+      const prefs = athleteNotifyPrefs(athlete);
+      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true, slack: true }, prefs.channels, channelsAvailable());
+      const external = resolved.filter(function (c) { return c !== 'app' && c !== 'slack'; });
+      if (external.length && !commsBook.inQuietHours(prefs.quiet, at)) {
+        void channels.deliver(contactOfAthlete(athlete), text, { channels: external, subject: 'Fuel Coach · promemoria' }).catch(function () {});
+      }
+    });
+    count += 1;
+  });
+  if (sent.length > 3000) state.calendar.sent = sent.slice(-3000);
+  return count;
+}
+
+/* Scadenze: visite di controllo e certificati entro 30 giorni. */
+function runExpiryReminders(now) {
+  if (!state) return 0;
+  const date = today();
+  const profile = coachProfile();
+  let count = 0;
+  state.athletes.forEach(function (athlete) {
+    const upcoming = healthBook.expiringVisits(athlete.visits || [], date, 30);
+    if (!upcoming.length) return;
+    athlete.reminderSent = athlete.reminderSent && typeof athlete.reminderSent === 'object' ? athlete.reminderSent : {};
+    upcoming.forEach(function (row) {
+      const key = 'visit:' + row.visit.id + ':' + row.visit.nextDue + ':' + date;
+      if (athlete.reminderSent[key]) return;
+      if (row.days < 0) return;
+      athlete.reminderSent[key] = true;
+      const text = 'Scadenza vicina per ' + (athlete.name || 'atleta') + ': ' + row.visit.type +
+        ' prevista il ' + row.visit.nextDue + (row.days === 0 ? ' (oggi)' : ' (tra ' + row.days + ' giorni)');
+      pushNotificationTo('expiry', 'coach', text, { athleteId: athlete.id });
+      /* Le scadenze riguardano il coach: si usano i suoi canali, non quelli
+         dell'atleta. */
+      const coach = contactOwner('coach');
+      const coachPrefs = profile.notify && Array.isArray(profile.notify.channels) ? profile.notify.channels : ['app'];
+      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, coachPrefs, channelsAvailable());
+      const external = resolved.filter(function (c) { return c !== 'app'; });
+      if (external.length && coach) {
+        void channels.deliver(coach.contact, text, { channels: external, subject: 'Fuel Coach · scadenze' }).catch(function () {});
+      }
+      count += 1;
+    });
+    /* Le chiavi vecchie non servono: si tengono solo le ultime 60. */
+    const keys = Object.keys(athlete.reminderSent);
+    if (keys.length > 60) {
+      keys.slice(0, keys.length - 60).forEach(function (key) { delete athlete.reminderSent[key]; });
+    }
+  });
+  void now;
+  return count;
+}
+
+/* Riepilogo giornaliero al coach: impegni di oggi e novità degli atleti. */
+function runCoachDigest(now) {
+  if (!state) return 0;
+  const at = new Date(Number(now) || Date.now());
+  const profile = coachProfile();
+  const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
+  const wanted = commsBook.isTime(notify.digestTime) ? notify.digestTime : '07:30';
+  const hour = Number(wanted.slice(0, 2));
+  if (at.getHours() !== hour) return 0;
+  const date = today();
+  profile.digest = profile.digest && typeof profile.digest === 'object' ? profile.digest : {};
+  if (profile.digest.lastDate === date) return 0;
+  profile.digest.lastDate = date;
+  const news = (state.notifications || []).filter(function (n) {
+    return n && n.to === 'coach' && !n.read && Date.now() - Number(n.created || 0) < 24 * 3600 * 1000;
+  }).slice(0, 8).map(function (n) { return n.text; });
+  const text = calendarBook.coachDigest(state.calendar ? state.calendar.events : [], date, news);
+  pushNotificationTo('digest', 'coach', text, { date: date });
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const external = resolved.filter(function (c) { return c !== 'app'; });
+  if (external.length) {
+    void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · impegni di oggi' }).catch(function () {});
+  }
+  state.updatedAt = Date.now();
+  return 1;
+}
+
+async function runScheduledWork() {
+  if (!state) return { skipped: true };
+  const now = Date.now();
+  const comms = await runComms({});
+  const reminders = runCalendarReminders(now);
+  const expiries = runExpiryReminders(now);
+  const digest = runCoachDigest(now);
+  if (reminders || expiries || digest) {
+    state.updatedAt = Date.now();
+    if (storageReady) await persist();
+  }
+  return Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest });
+}
+
+function routeContext(req, res, sess, pathname, searchParams) {
+  const role = sess ? sess.role : '';
+  return {
+    req: req,
+    res: res,
+    sess: sess,
+    pathname: pathname,
+    params: searchParams,
+    state: state,
+    role: role,
+    selfId: sess && sess.athleteId ? sess.athleteId : '',
+    isStaff: !!(sess && access.isStaff(role)),
+    ready: storageReady,
+    today: today(),
+    origin: publicOriginOf(req),
+    /* `json` risponde e dice alla rotta che ha finito: così il dispatcher
+       riconosce la richiesta gestita senza controllare di nuovo il percorso. */
+    json: function (target, code, payload) { sendJson(target, code, payload); return true; },
+    body: bodyJson,
+    save: persist,
+    audit: function (action, target, extra) { audit(auditFrom(req, sess, action, target, extra)); },
+    notify: function (to, text, meta) { return pushNotificationTo((meta && meta.kind) || 'message', to, text, meta); },
+    athlete: function (id) {
+      return (state.athletes || []).find(function (a) { return a.id === String(id || ''); }) || null;
+    },
+    fire: function (trigger, athlete) { return fireTrigger(trigger, athlete); },
+    runComms: function (options) { return runComms(options); },
+    revokeSessions: function (athleteId) {
+      const removed = [];
+      sessions.forEach(function (row, hash) {
+        if (row.role === 'atleta' && row.athleteId === athleteId) removed.push(hash);
+      });
+      removed.forEach(function (hash) { sessions.delete(hash); });
+      syncSessionsToState();
+      return removed.length;
+    }
+  };
+}
+
 /* ---------------- API ---------------- */
 async function api(req, res, pathname, searchParams) {
   const sess = sessionOf(req);
@@ -1293,6 +1743,13 @@ async function api(req, res, pathname, searchParams) {
     res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
     audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : found.role, { ok: true }));
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+  }
+
+  /* Stato pubblico del servizio: nessun dato, solo se è vivo e che versione
+     gira. Serve ai monitoraggi esterni (UptimeRobot, cron-job.org) e tiene
+     sveglio il servizio quando il piano lo sospende per inattività. */
+  if (pathname === '/api/ping' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, version: APP_VERSION, time: Date.now() });
   }
 
   /* Colori del sito: pubblici, servono alla pagina di accesso prima del login. */
@@ -1643,12 +2100,40 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 405, { error: 'metodo non consentito' });
   }
 
+  /* Ritorno dai servizi esterni: la richiesta arriva dal browser con un
+     rimando, quindi è pubblica, ma lo `state` monouso la lega all'atleta. */
+  if (pathname === '/api/connections/callback') {
+    const handledByConnections = await connectionRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
+    if (handledByConnections) return true;
+  }
+
+  /* Sveglia periodica dall'esterno (GitHub Actions, cron-job.org): prende il
+     posto del timer quando il servizio è stato sospeso per inattività. */
+  if (pathname === '/api/cron/tick' && req.method === 'POST') {
+    const expected = String(process.env.CRON_SECRET || '').trim();
+    if (!expected) {
+      return sendJson(res, 503, { error: 'CRON_SECRET non impostata: la sveglia periodica dall’esterno è disattivata' });
+    }
+    const presented = String(req.headers['x-cron-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || '').trim();
+    if (presented !== expected) return sendJson(res, 403, { error: 'segreto non valido' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const scheduled = await runScheduledWork();
+    return sendJson(res, 200, { ok: true, report: scheduled });
+  }
+
   if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
 
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {
     return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
   }
+
+  /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
+     Ogni file risponde `true` se ha gestito la richiesta. */
+  const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
+  if (await healthRoutes.handle(moduleCtx)) return true;
+  if (await planningRoutes.handle(moduleCtx)) return true;
+  if (await connectionRoutes.handle(moduleCtx)) return true;
 
   /* ==================== inviti: gestione dal coach ==================== */
   if (pathname === '/api/invites' && req.method === 'POST') {
@@ -1855,6 +2340,14 @@ async function api(req, res, pathname, searchParams) {
       if (Array.isArray(p.assignedRecipes)) a.assignedRecipes = p.assignedRecipes;
       if (Array.isArray(p.recipes)) a.recipes = p.recipes;
       if (p.contact && typeof p.contact === 'object') a.contact = p.contact;
+      /* Salute, consensi e credenziali personali nascono dalle rotte dedicate:
+         il salvataggio del coach non deve azzerarle. */
+      ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'consents'].forEach(function (key) {
+        if (Array.isArray(p[key])) a[key] = p[key];
+      });
+      if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
+      if (p.nutrition && typeof p.nutrition === 'object') a.nutrition = p.nutrition;
+      if (p.oauth1 && typeof p.oauth1 === 'object') a.oauth1 = p.oauth1;
       /* I token OAuth non viaggiano verso il browser (sanitizeStateForClient):
          senza questo il primo salvataggio del coach cancellerebbe i
          collegamenti Strava/Intervals/Garmin/Wahoo/TrainingPeaks. */
@@ -2507,12 +3000,19 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
-  /* ==================== Email (coach) — Resend ==================== */
+  /* ==================== Email transazionali ==================== */
   if (pathname === '/api/email-config' && req.method === 'GET') {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    const mail = mailer.config(process.env);
     return sendJson(res, 200, {
-      configured: !!process.env.RESEND_API_KEY,
-      emailFrom: process.env.EMAIL_FROM || ''
+      configured: mail.ready,
+      provider: mail.name,
+      providerLabel: mail.label,
+      emailFrom: mail.from,
+      missing: mail.missing,
+      dashboard: mail.dashboard,
+      note: mail.note,
+      providers: mailer.providers()
     });
   }
 
@@ -2524,29 +3024,25 @@ async function api(req, res, pathname, searchParams) {
     var eSubject = String((eBody && eBody.subject) || 'Fuel Coach');
     var eText = String((eBody && eBody.text) || '').trim();
     if (!eTo || !eText) return sendJson(res, 400, { error: 'destinatario e messaggio obbligatori' });
-    try {
-      var resendKey = process.env.RESEND_API_KEY || '';
-      var emailFrom = process.env.EMAIL_FROM || 'noreply@fuelcoach.local';
-      if (!resendKey) {
-        return sendJson(res, 503, { error: 'Email non configurata: imposta RESEND_API_KEY e EMAIL_FROM nelle variabili del server (gratuito su resend.com)' });
-      }
-      var r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + resendKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: emailFrom, to: eTo, subject: eSubject, text: eText })
-      });
-      if (!r.ok) {
-        var errText = await r.text().catch(function () { return ''; });
-        return sendJson(res, 502, { error: 'email non inviata (HTTP ' + r.status + '): ' + errText.slice(0, 200) });
-      }
-      ensureGroups();
-      sendNotification('email', [sess.athleteId || 'coach'], 'Email inviata: ' + eSubject, { to: eTo });
-      state.updatedAt = Date.now();
-      if (!(await persist())) return sendJson(res, 503, { error: 'email inviata ma salvataggio stato non riuscito' });
-      return sendJson(res, 200, { ok: true });
-    } catch (e) {
-      return sendJson(res, 502, { error: 'email non inviata: ' + e.message });
+    const delivered = await channels.deliver({ email: eTo }, eText, { channels: ['email'], subject: eSubject });
+    const outcome = delivered.email || { ok: false, error: 'invio non eseguito' };
+    if (!outcome.ok) {
+      return sendJson(res, 502, { error: 'email non inviata: ' + (outcome.error || 'errore sconosciuto') });
     }
+    ensureGroups();
+    sendNotification('email', [sess.athleteId || 'coach'], 'Email inviata: ' + eSubject, { to: eTo });
+    state.updatedAt = Date.now();
+    audit(auditFrom(req, sess, 'email', eTo, { provider: outcome.provider || '' }));
+    if (!(await persist())) return sendJson(res, 503, { error: 'email inviata ma salvataggio stato non riuscito' });
+    return sendJson(res, 200, { ok: true, provider: outcome.provider || '' });
+  }
+
+  /* Diagnostica dei canali: interroga i fornitori e dice cosa manca davvero. */
+  if (pathname === '/api/channels/diagnostics' && req.method === 'GET') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    const result = await channels.diagnose();
+    audit(auditFrom(req, sess, 'channels.diagnostics', 'state', {}));
+    return sendJson(res, 200, { diagnostics: result, status: channels.status() });
   }
 
   /* ==================== Integrazioni salute ==================== */
@@ -3931,6 +4427,14 @@ const STATIC = {
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
+  '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
+  '/blood.js': ['blood.js', 'application/javascript; charset=utf-8'],
+  '/calendar.js': ['calendar.js', 'application/javascript; charset=utf-8'],
+  '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
+  '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
+  '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],
+  '/extras-comms.js': ['extras-comms.js', 'application/javascript; charset=utf-8'],
+  '/extras-connections.js': ['extras-connections.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
@@ -4220,6 +4724,19 @@ async function autoRegisterTelegramWebhook() {
 /* I dati di esempio esistono da subito, così una richiesta non trova mai
    l'archivio vuoto: finché storageReady è falso le scritture sono bloccate. */
 if (!state) state = seedState({});
+
+/* Lavoro periodico: comunicazioni scadute, promemoria del calendario,
+   scadenze delle visite e riepilogo del coach. Il servizio è un processo solo,
+   quindi un timer basta; /api/cron/tick copre il caso in cui Render sospenda
+   il servizio per inattività. */
+const WORK_TICK_MS = 60 * 1000;
+const workTimer = setInterval(function () {
+  if (!state || !storageReady) return;
+  runScheduledWork().catch(function (e) {
+    console.error('Lavoro periodico: ' + ((e && e.message) || e));
+  });
+}, WORK_TICK_MS);
+if (workTimer.unref) workTimer.unref();
 
 server.listen(PORT, '0.0.0.0', serverReadyMsg);
 void autoRegisterTelegramWebhook();

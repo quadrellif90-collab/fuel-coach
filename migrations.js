@@ -3,7 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 8;
+const CURRENT_SCHEMA_VERSION = 12;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -101,6 +101,55 @@ function migrateState(input) {
     });
     if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
     state.schemaVersion = 8;
+  }
+
+  if (version < 9) {
+    /* Schema v9: salute completa — parametri biometrici, esami, visite,
+       infortuni e metadati degli allegati (i byte stanno fuori dall'archivio). */
+    state.athletes.forEach(function (a) {
+      ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments'].forEach(function (key) {
+        if (!Array.isArray(a[key])) a[key] = [];
+      });
+    });
+    state.schemaVersion = 9;
+  }
+
+  if (version < 10) {
+    /* Schema v10: calendario degli eventi e promemoria già inviati. */
+    if (!state.calendar || typeof state.calendar !== 'object') state.calendar = {};
+    if (!Array.isArray(state.calendar.events)) state.calendar.events = [];
+    if (!Array.isArray(state.calendar.sent)) state.calendar.sent = [];
+    state.schemaVersion = 10;
+  }
+
+  if (version < 11) {
+    /* Schema v11: comunicazioni del coach (modelli, comunicazioni, coda, log)
+       e preferenze di notifica per atleta. */
+    if (!state.comms || typeof state.comms !== 'object') state.comms = {};
+    ['templates', 'items', 'queue', 'log'].forEach(function (key) {
+      if (!Array.isArray(state.comms[key])) state.comms[key] = [];
+    });
+    state.athletes.forEach(function (a) {
+      if (!a.notify || typeof a.notify !== 'object') {
+        a.notify = { channels: ['app'], events: {}, quiet: { from: '', to: '' } };
+      }
+    });
+    if (!state.coachProfile) state.coachProfile = {};
+    if (state.coachProfile.notify === undefined) state.coachProfile.notify = { channels: ['app'], digestTime: '07:30' };
+    state.schemaVersion = 11;
+  }
+
+  if (version < 12) {
+    /* Schema v12: connessioni ai servizi esterni — consensi, chiavi personali
+       dei servizi nutrizionali e credenziali dei provider (cifrate). */
+    state.athletes.forEach(function (a) {
+      if (!Array.isArray(a.consents)) a.consents = [];
+      if (!a.nutrition || typeof a.nutrition !== 'object') a.nutrition = {};
+      if (!a.integrations || typeof a.integrations !== 'object') a.integrations = {};
+      if (!a.oauth1 || typeof a.oauth1 !== 'object') a.oauth1 = {};
+    });
+    if (!state.providers || typeof state.providers !== 'object') state.providers = {};
+    state.schemaVersion = 12;
   }
 
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];

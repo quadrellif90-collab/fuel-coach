@@ -229,6 +229,15 @@
           '</div>' +
         '</div>' +
 
+        setupBox(status) +
+
+        '<div class="section-title">Verifica</div>' +
+        '<div class="row wrap" style="gap:8px">' +
+          '<button class="btn sm" data-act="x-channels-diagnose">Controlla i canali</button>' +
+          '<span class="hint" style="margin:0">Interroga i fornitori e dice cosa manca davvero</span>' +
+        '</div>' +
+        '<div id="chanDiagnostics" class="hint" style="margin-top:8px"></div>' +
+
         '<div class="section-title">Attiva i canali</div>' +
         '<div class="chan-pills">' +
           '<label class="chan-pill on"><input type="checkbox" checked disabled> App</label>' +
@@ -310,6 +319,66 @@
       modal();
     }).catch(function (error) {
       X.toast((error && error.message) || 'Webhook non registrato', true);
+    });
+  }
+
+  /* Passi di configurazione: compaiono solo per i canali che il server non ha
+     ancora attivato, con l'ordine di difficoltà reale (Telegram è il più rapido). */
+  function setupBox(status) {
+    var email = status.email || {};
+    var telegram = status.telegram || {};
+    var whatsapp = status.whatsapp || {};
+    var steps = [];
+    if (!telegram.configured) {
+      steps.push('<div class="list-row"><div><b>Telegram · 5 minuti, gratis</b>' +
+        '<div class="hint" style="margin:0">1. Su Telegram apri <b>@BotFather</b>, invia <code>/newbot</code> e scegli un nome.</div>' +
+        '<div class="hint" style="margin:0">2. Copia il token che ti dà.</div>' +
+        '<div class="hint" style="margin:0">3. Su Render → Environment aggiungi <code>TELEGRAM_BOT_TOKEN</code> e <code>TELEGRAM_BOT_USERNAME</code>, poi salva.</div>' +
+        '<div class="hint" style="margin:0">4. Torna qui e premi “Genera codice”: al riavvio il webhook si registra da solo.</div></div>' +
+        '<a class="btn sm ghost" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Apri BotFather</a></div>');
+    }
+    if (!email.configured) {
+      steps.push('<div class="list-row"><div><b>Email · 15 minuti</b>' +
+        '<div class="hint" style="margin:0">Crea una API key su <code>resend.com</code> (o SendGrid, Mailgun, Brevo), poi imposta su Render <code>' +
+        esc(email.provider === 'sendgrid' ? 'SENDGRID_API_KEY' : (email.provider === 'mailgun' ? 'MAILGUN_API_KEY' : (email.provider === 'brevo' ? 'BREVO_API_KEY' : 'RESEND_API_KEY'))) +
+        '</code> e <code>EMAIL_FROM</code>.</div>' +
+        '<div class="hint" style="margin:0">Finché il dominio non è verificato il piano gratuito consegna solo al tuo indirizzo.</div>' +
+        (email.missing && email.missing.length ? '<div class="hint" style="margin:0">Mancano: ' + esc(email.missing.join(', ')) + '</div>' : '') +
+        '</div><a class="btn sm ghost" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">Crea la chiave</a></div>');
+    }
+    if (!whatsapp.configured) {
+      steps.push('<div class="list-row"><div><b>WhatsApp · facoltativo</b>' +
+        '<div class="hint" style="margin:0">Richiede Meta Business e un numero dedicato: 1-2 ore e approvazione. Nel frattempo il collegamento diretto wa.me funziona sempre.</div></div>' +
+        '<a class="btn sm ghost" href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer">Guida</a></div>');
+    }
+    if (!steps.length) return '';
+    return '<div class="section-title">Da configurare</div>' +
+      '<p class="hint" style="margin:0 0 6px">In ordine di difficoltà: Telegram è il più rapido e non ha costi.</p>' +
+      steps.join('');
+  }
+
+  function diagnose() {
+    var host = X.byId('chanDiagnostics');
+    if (host) host.textContent = 'Controllo in corso…';
+    api('GET', '/api/channels/diagnostics').then(function (data) {
+      var diag = data.diagnostics || {};
+      var lines = [];
+      var email = diag.email || {};
+      lines.push(email.ok
+        ? 'Email (' + esc(email.label || '') + '): chiave valida' + (email.detail ? ' · ' + esc(email.detail) : '')
+        : 'Email: ' + esc(email.error || 'non configurata'));
+      var telegram = diag.telegram || {};
+      lines.push(telegram.ok
+        ? 'Telegram: bot @' + esc(telegram.bot || '') + (telegram.webhook ? ' · webhook attivo' : ' · webhook non registrato') +
+          (telegram.lastError ? ' · ultimo errore: ' + esc(telegram.lastError) : '')
+        : 'Telegram: ' + esc(telegram.error || 'non configurato'));
+      var whatsapp = diag.whatsapp || {};
+      lines.push(whatsapp.ok
+        ? 'WhatsApp: ' + esc(whatsapp.number || '') + (whatsapp.quality ? ' · qualità ' + esc(whatsapp.quality) : '')
+        : 'WhatsApp: ' + esc(whatsapp.error || 'non configurato') + (whatsapp.fallback ? ' · ' + esc(whatsapp.fallback) : ''));
+      if (host) host.innerHTML = lines.map(function (line) { return '<div>' + line + '</div>'; }).join('');
+    }).catch(function (error) {
+      if (host) host.textContent = (error && error.message) || 'Controllo non riuscito';
     });
   }
 
@@ -445,6 +514,7 @@
     if (name === 'x-channels') modal();
     else if (name === 'x-channels-save') saveContact();
     else if (name === 'x-channels-test') testChannels();
+    else if (name === 'x-channels-diagnose') diagnose();
     else if (name === 'x-telegram-webhook') registerWebhook();
     else if (name === 'x-send-message') sendMessage(el.getAttribute('data-id'));
     else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }

@@ -1,0 +1,651 @@
+'use strict';
+
+/* Connessioni ai servizi esterni: OAuth 2.0 e OAuth 1.0a, più i connettori a
+   chiave (Edamam, Nutritionix) e il webhook Slack.
+   Qui si costruiscono soltanto le richieste: chi le esegue è il server, che
+   salva i token cifrati con secrets.js. Nessuna funzione fa rete, così le
+   firme e gli indirizzi si provano senza credenziali e senza connessione. */
+
+const crypto = require('crypto');
+
+const TRAINING = ['strava', 'garmin', 'polar', 'coros'];
+const NUTRITION = ['fatsecret', 'edamam', 'nutritionix'];
+const MESSAGING = ['slack'];
+
+const PROVIDERS = {
+  strava: {
+    key: 'strava',
+    kind: 'training',
+    label: 'Strava',
+    flow: 'oauth2',
+    authorizeUrl: 'https://www.strava.com/oauth/authorize',
+    tokenUrl: 'https://www.strava.com/oauth/token',
+    revokeUrl: 'https://www.strava.com/oauth/deauthorize',
+    apiBase: 'https://www.strava.com/api/v3',
+    scope: 'activity:read',
+    envKeys: ['STRAVA_CLIENT_ID', 'STRAVA_CLIENT_SECRET'],
+    console: 'https://www.strava.com/settings/api',
+    note: 'Autorizzazione immediata e gratuita. Scope minimo: sola lettura delle attività.'
+  },
+  garmin: {
+    key: 'garmin',
+    kind: 'training',
+    label: 'Garmin Connect',
+    flow: 'oauth1',
+    requestTokenUrl: 'https://connectapi.garmin.com/oauth-service/oauth/request_token',
+    authorizeUrl: 'https://connect.garmin.com/oauthConfirm',
+    accessTokenUrl: 'https://connectapi.garmin.com/oauth-service/oauth/access_token',
+    apiBase: 'https://apis.garmin.com/wellness-api/rest',
+    envKeys: ['GARMIN_CONSUMER_KEY', 'GARMIN_CONSUMER_SECRET'],
+    console: 'https://developer.garmin.com/gc-developer-program/overview/',
+    note: 'Richiede l’iscrizione al Garmin Connect Developer Program, con approvazione: finché non arriva, usa Intervals.icu come ponte.'
+  },
+  polar: {
+    key: 'polar',
+    kind: 'training',
+    label: 'Polar AccessLink',
+    flow: 'oauth2',
+    authorizeUrl: 'https://flow.polar.com/oauth2/authorization',
+    tokenUrl: 'https://polarremote.com/v2/oauth2/token',
+    apiBase: 'https://www.polaraccesslink.com/v3',
+    scope: 'accesslink.read_all',
+    basicAuth: true,
+    envKeys: ['POLAR_CLIENT_ID', 'POLAR_CLIENT_SECRET'],
+    console: 'https://admin.polar.fi/',
+    note: 'Serve un’organizzazione registrata su Polar Admin; l’autorizzazione è per singolo atleta.'
+  },
+  coros: {
+    key: 'coros',
+    kind: 'training',
+    label: 'COROS',
+    flow: 'oauth2',
+    authorizeUrl: 'https://open.coros.com/oauth/authorize',
+    tokenUrl: 'https://open.coros.com/oauth/token',
+    apiBase: 'https://open.coros.com',
+    scope: 'read',
+    envKeys: ['COROS_CLIENT_ID', 'COROS_CLIENT_SECRET'],
+    console: 'https://open.coros.com/',
+    note: 'Accesso riservato ai partner COROS: il flusso è pronto, si attiva con le credenziali.'
+  },
+  fatsecret: {
+    key: 'fatsecret',
+    kind: 'nutrition',
+    label: 'FatSecret',
+    flow: 'oauth1',
+    requestTokenUrl: 'https://www.fatsecret.com/oauth/request_token',
+    authorizeUrl: 'https://www.fatsecret.com/oauth/authorize',
+    accessTokenUrl: 'https://www.fatsecret.com/oauth/access_token',
+    apiBase: 'https://platform.fatsecret.com/rest/server.api',
+    envKeys: ['FATSECRET_CONSUMER_KEY', 'FATSECRET_CONSUMER_SECRET'],
+    console: 'https://platform.fatsecret.com/',
+    note: 'Richiede l’approvazione del caso d’uso da parte di FatSecret.'
+  },
+  edamam: {
+    key: 'edamam',
+    kind: 'nutrition',
+    label: 'Edamam',
+    flow: 'key',
+    searchUrl: 'https://api.edamam.com/api/food-database/v2/parser',
+    envKeys: ['EDAMAM_APP_ID', 'EDAMAM_APP_KEY'],
+    console: 'https://developer.edamam.com/food-database-api',
+    note: 'Chiavi personali dell’atleta. Il piano gratuito ha un limite di richieste al minuto.'
+  },
+  nutritionix: {
+    key: 'nutritionix',
+    kind: 'nutrition',
+    label: 'Nutritionix',
+    flow: 'key',
+    searchUrl: 'https://trackapi.nutritionix.com/v2/natural/nutrients',
+    envKeys: ['NUTRITIONIX_APP_ID', 'NUTRITIONIX_APP_KEY'],
+    console: 'https://developer.nutritionix.com/',
+    note: 'Le chiavi di produzione sono a pagamento; in prova esiste la sandbox.'
+  },
+  slack: {
+    key: 'slack',
+    kind: 'messaging',
+    label: 'Slack',
+    flow: 'webhook',
+    envKeys: [],
+    console: 'https://api.slack.com/messaging/webhooks',
+    note: 'Ogni atleta o il coach incolla l’indirizzo del proprio webhook Slack.'
+  }
+};
+
+/* ---------------- codifica OAuth ---------------- */
+function percentEncode(value) {
+  return encodeURIComponent(String(value === null || value === undefined ? '' : value))
+    .replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); });
+}
+
+function nonce() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+/* RFC 5849 §3.4: base string e firma HMAC-SHA1. */
+function signOAuth1(options) {
+  const opts = options || {};
+  const method = String(opts.method || 'POST').toUpperCase();
+  const url = String(opts.url || '');
+  const params = Object.assign({}, opts.params || {});
+  const parsed = new URL(url);
+  const baseUrl = parsed.origin + parsed.pathname;
+  const queryParams = {};
+  parsed.searchParams.forEach(function (value, key) {
+    queryParams[key] = value;
+  });
+  const all = Object.assign({}, queryParams, params, {
+    oauth_consumer_key: String(opts.consumerKey || ''),
+    oauth_nonce: String(opts.nonce || nonce()),
+    oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: String(opts.timestamp || Math.floor(Date.now() / 1000)),
+    oauth_version: '1.0'
+  });
+  if (opts.token) all.oauth_token = String(opts.token);
+  delete all.oauth_signature;
+
+  const normalized = Object.keys(all)
+    .sort()
+    .map(function (key) { return percentEncode(key) + '=' + percentEncode(all[key]); })
+    .join('&');
+  const baseString = method + '&' + percentEncode(baseUrl) + '&' + percentEncode(normalized);
+  const signingKey = percentEncode(opts.consumerSecret || '') + '&' + percentEncode(opts.tokenSecret || '');
+  const signature = crypto.createHmac('sha1', signingKey).update(baseString).digest('base64');
+
+  const headerParams = {};
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf('oauth_') === 0) headerParams[key] = all[key];
+  });
+  headerParams.oauth_signature = signature;
+  const header = 'OAuth ' + Object.keys(headerParams).sort()
+    .map(function (key) { return percentEncode(key) + '="' + percentEncode(headerParams[key]) + '"'; })
+    .join(', ');
+
+  return {
+    header: header,
+    signature: signature,
+    baseString: baseString,
+    oauthToken: all.oauth_token || '',
+    params: all
+  };
+}
+
+/* ---------------- credenziali dell'applicazione ---------------- */
+function credentials(providerKey, env) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider) return { ok: false, error: 'servizio sconosciuto' };
+  const source = env || process.env || {};
+  const values = {};
+  const missing = [];
+  (provider.envKeys || []).forEach(function (key) {
+    const value = String(source[key] || '').trim();
+    values[key] = value;
+    if (!value) missing.push(key);
+  });
+  const isOAuth1 = provider.flow === 'oauth1';
+  return {
+    ok: missing.length === 0,
+    missing: missing,
+    clientId: values[provider.envKeys[0]] || '',
+    clientSecret: values[provider.envKeys[1]] || '',
+    consumerKey: values[provider.envKeys[0]] || '',
+    consumerSecret: values[provider.envKeys[1]] || '',
+    flow: provider.flow,
+    label: provider.label
+  };
+}
+
+function providerList() {
+  return Object.keys(PROVIDERS).map(function (key) {
+    const provider = PROVIDERS[key];
+    return {
+      key: provider.key,
+      kind: provider.kind,
+      label: provider.label,
+      flow: provider.flow,
+      scope: provider.scope || '',
+      envKeys: provider.envKeys || [],
+      console: provider.console || '',
+      note: provider.note || ''
+    };
+  });
+}
+
+/* ---------------- OAuth 2.0 ---------------- */
+function authorizeUrl(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider || provider.flow !== 'oauth2') return { ok: false, error: 'servizio senza OAuth 2.0' };
+  const opts = options || {};
+  if (!opts.clientId) return { ok: false, error: 'client id non configurato' };
+  if (!opts.redirectUri) return { ok: false, error: 'indirizzo di ritorno mancante' };
+  const url = new URL(provider.authorizeUrl);
+  url.searchParams.set('client_id', opts.clientId);
+  url.searchParams.set('redirect_uri', opts.redirectUri);
+  url.searchParams.set('response_type', 'code');
+  if (provider.scope) url.searchParams.set('scope', opts.scope || provider.scope);
+  if (opts.state) url.searchParams.set('state', opts.state);
+  if (providerKey === 'strava') url.searchParams.set('approval_prompt', 'auto');
+  return { ok: true, url: url.toString(), state: opts.state || '' };
+}
+
+/* Richiesta di scambio del codice. `basicAuth` vale per Polar, che vuole le
+   credenziali nell'header e non nel corpo. */
+function tokenRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider || provider.flow !== 'oauth2') return { ok: false, error: 'servizio senza OAuth 2.0' };
+  const opts = options || {};
+  if (!opts.code) return { ok: false, error: 'codice di autorizzazione mancante' };
+  if (!opts.clientId || !opts.clientSecret) return { ok: false, error: 'credenziali dell’applicazione mancanti' };
+  const form = new URLSearchParams();
+  form.set('grant_type', 'authorization_code');
+  form.set('code', opts.code);
+  if (opts.redirectUri) form.set('redirect_uri', opts.redirectUri);
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+  if (provider.basicAuth) {
+    headers.Authorization = 'Basic ' + Buffer.from(opts.clientId + ':' + opts.clientSecret).toString('base64');
+  } else {
+    form.set('client_id', opts.clientId);
+    form.set('client_secret', opts.clientSecret);
+  }
+  return { ok: true, url: provider.tokenUrl, method: 'POST', headers: headers, body: form.toString() };
+}
+
+function refreshRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider || provider.flow !== 'oauth2') return { ok: false, error: 'rinnovo non previsto per questo servizio' };
+  const opts = options || {};
+  if (!opts.refreshToken) return { ok: false, error: 'refresh token assente: serve riautorizzare il servizio' };
+  if (!opts.clientId || !opts.clientSecret) return { ok: false, error: 'credenziali dell’applicazione mancanti' };
+  const form = new URLSearchParams();
+  form.set('grant_type', 'refresh_token');
+  form.set('refresh_token', opts.refreshToken);
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+  if (provider.basicAuth) {
+    headers.Authorization = 'Basic ' + Buffer.from(opts.clientId + ':' + opts.clientSecret).toString('base64');
+  } else {
+    form.set('client_id', opts.clientId);
+    form.set('client_secret', opts.clientSecret);
+  }
+  return { ok: true, url: provider.tokenUrl, method: 'POST', headers: headers, body: form.toString() };
+}
+
+function revokeRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  const opts = options || {};
+  if (!provider) return { ok: false, error: 'servizio sconosciuto' };
+  if (providerKey === 'strava') {
+    const form = new URLSearchParams();
+    form.set('access_token', String(opts.accessToken || ''));
+    return { ok: true, url: provider.revokeUrl, method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() };
+  }
+  if (provider.flow === 'oauth1') {
+    const signed = signOAuth1({
+      method: 'POST',
+      url: provider.apiBase + '?method=foods.search&search_expression=&format=json',
+      params: {},
+      consumerKey: opts.consumerKey,
+      consumerSecret: opts.consumerSecret,
+      token: opts.accessToken,
+      tokenSecret: opts.tokenSecret
+    });
+    void signed;
+  }
+  /* Gli altri servizi non espongono una revoca pubblica: si cancella il token
+     dal nostro archivio, che è quanto possiamo garantire. */
+  return { ok: true, local: true, url: '', method: 'POST', headers: {}, body: '' };
+}
+
+/* Normalizza la risposta del fornitore. */
+function normalizeToken(providerKey, payload) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const accessToken = String(data.access_token || data.accessToken || data.oauth_token || '');
+  const refreshToken = String(data.refresh_token || data.refreshToken || '');
+  const expiresIn = Number(data.expires_in || 0);
+  const expiresAt = Number(data.expires_at || 0) || (expiresIn ? Math.floor(Date.now() / 1000) + expiresIn : 0);
+  return {
+    ok: !!accessToken,
+    accessToken: accessToken,
+    refreshToken: refreshToken,
+    expiresAt: expiresAt,
+    scope: String(data.scope || ''),
+    tokenSecret: String(data.oauth_token_secret || ''),
+    raw: {
+      athleteId: data.athlete && data.athlete.id ? String(data.athlete.id) : '',
+      athleteName: data.athlete ? [data.athlete.firstname, data.athlete.lastname].filter(Boolean).join(' ') : '',
+      userId: data.user_id || data.userId || ''
+    }
+  };
+}
+
+function needsRefresh(token, skewSeconds) {
+  const expiresAt = Number(token && token.expiresAt);
+  if (!expiresAt) return false;
+  return expiresAt <= Math.floor(Date.now() / 1000) + (Number(skewSeconds) || 120);
+}
+
+/* ---------------- OAuth 1.0a (Garmin, FatSecret) ---------------- */
+function requestTokenRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider || provider.flow !== 'oauth1') return { ok: false, error: 'servizio senza OAuth 1.0a' };
+  const opts = options || {};
+  if (!opts.consumerKey || !opts.consumerSecret) return { ok: false, error: 'credenziali dell’applicazione mancanti' };
+  const signed = signOAuth1({
+    method: 'POST',
+    url: provider.requestTokenUrl,
+    params: { oauth_callback: opts.callbackUrl || '' },
+    consumerKey: opts.consumerKey,
+    consumerSecret: opts.consumerSecret
+  });
+  return {
+    ok: true,
+    url: provider.requestTokenUrl,
+    method: 'POST',
+    headers: { Authorization: signed.header, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: ''
+  };
+}
+
+function accessTokenRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider || provider.flow !== 'oauth1') return { ok: false, error: 'servizio senza OAuth 1.0a' };
+  const opts = options || {};
+  if (!opts.token || !opts.tokenSecret) return { ok: false, error: 'token di richiesta mancante' };
+  const signed = signOAuth1({
+    method: 'POST',
+    url: provider.accessTokenUrl,
+    params: { oauth_verifier: opts.verifier || '' },
+    consumerKey: opts.consumerKey,
+    consumerSecret: opts.consumerSecret,
+    token: opts.token,
+    tokenSecret: opts.tokenSecret
+  });
+  return {
+    ok: true,
+    url: provider.accessTokenUrl,
+    method: 'POST',
+    headers: { Authorization: signed.header },
+    body: ''
+  };
+}
+
+function oauth1AuthorizeUrl(providerKey, token) {
+  const provider = PROVIDERS[providerKey];
+  if (!provider) return '';
+  return provider.authorizeUrl + '?oauth_token=' + encodeURIComponent(String(token || ''));
+}
+
+/* ---------------- attività ---------------- */
+/* Durata ISO 8601 ("PT1H2M3S") in minuti. */
+function parseIsoDuration(value) {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(value || ''));
+  if (!match) return 0;
+  const days = Number(match[1] || 0);
+  const hours = Number(match[2] || 0);
+  const minutes = Number(match[3] || 0);
+  const seconds = Number(match[4] || 0);
+  return Math.round(days * 1440 + hours * 60 + minutes + seconds / 60);
+}
+
+function sportOf(raw) {
+  const text = String(raw || '').toLowerCase();
+  if (/run|corsa|trail|jog/.test(text)) return 'corsa';
+  if (/ride|cycl|bike|biking|ciclismo|virtualride/.test(text)) return 'ciclismo';
+  if (/swim|nuoto/.test(text)) return 'nuoto';
+  if (/strength|weight|palestra/.test(text)) return 'palestra';
+  return 'altro';
+}
+
+/* Modello unico di attività: data, durata, distanza, sport, FC, potenza,
+   dislivello e note. */
+function normalizeActivity(providerKey, raw) {
+  const item = raw && typeof raw === 'object' ? raw : {};
+  const id = item.id != null ? String(item.id) : (item.summaryId || item.activityId || '');
+  if (!id) return null;
+  if (providerKey === 'strava') {
+    return {
+      id: 'strava_' + id,
+      source: 'strava',
+      date: String(item.start_date_local || item.start_date || '').slice(0, 10),
+      name: String(item.name || 'Attività Strava').slice(0, 120),
+      sport: sportOf(item.sport_type || item.type),
+      duration: Math.round(Number(item.moving_time || item.elapsed_time || 0) / 60),
+      distance: Math.round(Number(item.distance || 0) / 100) / 10,
+      avgHr: item.average_heartrate ? Math.round(Number(item.average_heartrate)) : null,
+      maxHr: item.max_heartrate ? Math.round(Number(item.max_heartrate)) : null,
+      avgPower: item.average_watts ? Math.round(Number(item.average_watts)) : null,
+      elevation: item.total_elevation_gain ? Math.round(Number(item.total_elevation_gain)) : null,
+      notes: String(item.description || '').slice(0, 300)
+    };
+  }
+  if (providerKey === 'polar') {
+    return {
+      id: 'polar_' + id,
+      source: 'polar',
+      date: String(item.startTime || item['start-time'] || '').slice(0, 10),
+      name: String(item.detailedSport || item.sport || 'Attività Polar').slice(0, 120),
+      sport: sportOf(item.sport || item.detailedSport),
+      duration: parseIsoDuration(item.duration),
+      distance: Math.round(Number(item.distance || 0) / 100) / 10,
+      avgHr: item.heartRate && item.heartRate.average ? Math.round(Number(item.heartRate.average)) : null,
+      maxHr: item.heartRate && item.heartRate.maximum ? Math.round(Number(item.heartRate.maximum)) : null,
+      avgPower: null,
+      elevation: null,
+      notes: ''
+    };
+  }
+  if (providerKey === 'coros') {
+    return {
+      id: 'coros_' + id,
+      source: 'coros',
+      date: String(item.startTime || item.start_time || '').slice(0, 10),
+      name: String(item.name || item.sportType || 'Attività COROS').slice(0, 120),
+      sport: sportOf(item.sportType || item.mode),
+      duration: Math.round(Number(item.duration || item.totalTime || 0) / 60),
+      distance: Math.round(Number(item.distance || 0) / 100) / 10,
+      avgHr: item.avgHr ? Math.round(Number(item.avgHr)) : null,
+      maxHr: item.maxHr ? Math.round(Number(item.maxHr)) : null,
+      avgPower: item.avgPower ? Math.round(Number(item.avgPower)) : null,
+      elevation: item.totalAscent ? Math.round(Number(item.totalAscent)) : null,
+      notes: ''
+    };
+  }
+  if (providerKey === 'garmin') {
+    return {
+      id: 'garmin_' + id,
+      source: 'garmin',
+      date: String(item.startTimeInSeconds ? new Date(Number(item.startTimeInSeconds) * 1000).toISOString().slice(0, 10) : item.startTimeGmt || '').slice(0, 10),
+      name: String(item.activityType || 'Attività Garmin').slice(0, 120),
+      sport: sportOf(item.activityType),
+      duration: Math.round(Number(item.durationInSeconds || 0) / 60),
+      distance: Math.round(Number(item.distanceInMeters || 0) / 100) / 10,
+      avgHr: item.averageHeartRateInBeatsPerMinute ? Math.round(Number(item.averageHeartRateInBeatsPerMinute)) : null,
+      maxHr: item.maxHeartRateInBeatsPerMinute ? Math.round(Number(item.maxHeartRateInBeatsPerMinute)) : null,
+      avgPower: item.avgPowerInWatts ? Math.round(Number(item.avgPowerInWatts)) : null,
+      elevation: item.totalElevationGainInMeters ? Math.round(Number(item.totalElevationGainInMeters)) : null,
+      notes: ''
+    };
+  }
+  return null;
+}
+
+/* Richiesta delle attività più recenti, per fornitore. */
+function activityRequest(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  const opts = options || {};
+  if (!provider) return { ok: false, error: 'servizio sconosciuto' };
+  if (providerKey === 'strava') {
+    if (!opts.accessToken) return { ok: false, error: 'token assente' };
+    const after = Math.floor((Number(opts.since) || (Date.now() - 30 * 86400000)) / 1000);
+    return {
+      ok: true,
+      url: provider.apiBase + '/athlete/activities?after=' + after + '&per_page=' + Math.min(100, Number(opts.limit) || 30),
+      headers: { Authorization: 'Bearer ' + opts.accessToken }
+    };
+  }
+  if (providerKey === 'polar') {
+    if (!opts.accessToken) return { ok: false, error: 'token assente' };
+    if (!opts.userId) return { ok: false, error: 'identificativo Polar dell’atleta assente: ripeti il collegamento' };
+    return {
+      ok: true,
+      url: provider.apiBase + '/users/' + encodeURIComponent(opts.userId) + '/exercise-transactions',
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + opts.accessToken, Accept: 'application/json' }
+    };
+  }
+  if (providerKey === 'coros') {
+    if (!opts.accessToken) return { ok: false, error: 'token assente' };
+    const since = String(opts.sinceDate || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+    const until = String(opts.untilDate || new Date().toISOString().slice(0, 10));
+    return {
+      ok: true,
+      url: provider.apiBase + '/v1/coros/activity?startDate=' + encodeURIComponent(since) + '&endDate=' + encodeURIComponent(until) + '&size=30',
+      headers: { Authorization: 'Bearer ' + opts.accessToken, accessToken: opts.accessToken }
+    };
+  }
+  if (providerKey === 'garmin') {
+    return {
+      ok: false,
+      error: 'Garmin consegna le attività tramite il programma partner (push o backfill firmato): finché l’accesso non è approvato usa Intervals.icu come ponte.'
+    };
+  }
+  return { ok: false, error: 'attività non previste per questo servizio' };
+}
+
+/* ---------------- nutrizione ---------------- */
+function nutritionSearch(providerKey, options) {
+  const provider = PROVIDERS[providerKey];
+  const opts = options || {};
+  if (!provider || provider.kind !== 'nutrition') return { ok: false, error: 'servizio di nutrizione sconosciuto' };
+  const query = String(opts.query || '').trim();
+  if (query.length < 2) return { ok: false, error: 'scrivi almeno due caratteri' };
+  if (providerKey === 'edamam') {
+    if (!opts.appId || !opts.appKey) return { ok: false, error: 'chiavi Edamam mancanti' };
+    const url = new URL(provider.searchUrl);
+    url.searchParams.set('ingr', query);
+    url.searchParams.set('app_id', opts.appId);
+    url.searchParams.set('app_key', opts.appKey);
+    url.searchParams.set('nutrition-type', 'logging');
+    return { ok: true, url: url.toString(), method: 'GET', headers: {} };
+  }
+  if (providerKey === 'nutritionix') {
+    if (!opts.appId || !opts.appKey) return { ok: false, error: 'chiavi Nutritionix mancanti' };
+    return {
+      ok: true,
+      url: provider.searchUrl,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-app-id': opts.appId, 'x-app-key': opts.appKey },
+      body: JSON.stringify({ query: query })
+    };
+  }
+  if (providerKey === 'fatsecret') {
+    if (!opts.consumerKey || !opts.consumerSecret || !opts.accessToken) {
+      return { ok: false, error: 'FatSecret richiede il collegamento dell’account (OAuth)' };
+    }
+    const target = new URL(provider.apiBase);
+    target.searchParams.set('method', 'foods.search');
+    target.searchParams.set('search_expression', query);
+    target.searchParams.set('format', 'json');
+    const signed = signOAuth1({
+      method: 'GET',
+      url: target.toString(),
+      params: {},
+      consumerKey: opts.consumerKey,
+      consumerSecret: opts.consumerSecret,
+      token: opts.accessToken,
+      tokenSecret: opts.tokenSecret
+    });
+    return { ok: true, url: target.toString(), method: 'GET', headers: { Authorization: signed.header } };
+  }
+  return { ok: false, error: 'ricerca non prevista' };
+}
+
+/* Risultati normalizzati in alimenti compatibili con la libreria. */
+function normalizeFoods(providerKey, payload) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const out = [];
+  if (providerKey === 'edamam') {
+    const hints = Array.isArray(data.hints) ? data.hints : [];
+    hints.forEach(function (hint) {
+      const food = hint && hint.food ? hint.food : null;
+      if (!food) return;
+      const nutrients = food.nutrients || {};
+      out.push({
+        name: String(food.label || 'Alimento').slice(0, 120),
+        kcal: Math.round(Number(nutrients.ENERC_KCAL) || 0),
+        p: Math.round(Number(nutrients.PROCNT) || 0),
+        c: Math.round(Number(nutrients.CHOCDF) || 0),
+        fat: Math.round(Number(nutrients.FAT) || 0),
+        fiber: Math.round(Number(nutrients.FIBTG) || 0),
+        source: 'edamam'
+      });
+    });
+    return out.slice(0, 12);
+  }
+  if (providerKey === 'nutritionix') {
+    const foods = Array.isArray(data.foods) ? data.foods : [];
+    foods.forEach(function (food) {
+      const grams = Number(food.serving_weight_grams) || 0;
+      if (!grams) return;
+      const factor = 100 / grams;
+      out.push({
+        name: String(food.food_name || 'Alimento').slice(0, 120),
+        kcal: Math.round((Number(food.nf_calories) || 0) * factor),
+        p: Math.round((Number(food.nf_protein) || 0) * factor),
+        c: Math.round((Number(food.nf_total_carbohydrate) || 0) * factor),
+        fat: Math.round((Number(food.nf_total_fat) || 0) * factor),
+        fiber: Math.round((Number(food.nf_dietary_fiber) || 0) * factor),
+        source: 'nutritionix'
+      });
+    });
+    return out.slice(0, 12);
+  }
+  if (providerKey === 'fatsecret') {
+    const foods = data.foods && data.foods.food ? data.foods.food : [];
+    (Array.isArray(foods) ? foods : [foods]).forEach(function (food) {
+      if (!food) return;
+      const description = String(food.food_description || 'per 100 g');
+      const kcalMatch = /Calories:\s*(\d+)/i.exec(description);
+      out.push({
+        name: String(food.food_name || 'Alimento').slice(0, 120),
+        kcal: kcalMatch ? Number(kcalMatch[1]) : 0,
+        p: 0,
+        c: 0,
+        fat: 0,
+        fiber: 0,
+        source: 'fatsecret'
+      });
+    });
+    return out.slice(0, 12);
+  }
+  return out;
+}
+
+function randomState() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+module.exports = {
+  TRAINING,
+  NUTRITION,
+  MESSAGING,
+  PROVIDERS,
+  percentEncode,
+  signOAuth1,
+  nonce,
+  credentials,
+  providerList,
+  authorizeUrl,
+  tokenRequest,
+  refreshRequest,
+  revokeRequest,
+  normalizeToken,
+  needsRefresh,
+  requestTokenRequest,
+  accessTokenRequest,
+  oauth1AuthorizeUrl,
+  parseIsoDuration,
+  normalizeActivity,
+  activityRequest,
+  nutritionSearch,
+  normalizeFoods,
+  randomState
+};

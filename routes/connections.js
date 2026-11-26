@@ -1,0 +1,552 @@
+'use strict';
+
+/* Rotte delle connessioni: autorizzazione OAuth dei servizi di allenamento,
+   chiavi personali dei servizi nutrizionali, consensi, esportazione e
+   cancellazione dei dati.
+   I token si salvano solo cifrati (secrets.js): senza chiave configurata il
+   collegamento viene rifiutato con un messaggio chiaro, mai salvato in chiaro. */
+
+const crypto = require('crypto');
+const oauthBook = require('../oauth.js');
+const secrets = require('../secrets.js');
+const attachments = require('../attachments.js');
+
+const STATE_TTL_MS = 10 * 60 * 1000;
+const pending = new Map(); /* state -> { provider, athleteId, createdAt } */
+
+const CONSENT_VERSION = '2026-05';
+
+const CONSENT_TEXT = {
+  training: 'Collegando questo servizio Fuel Coach riceve le tue attività allenanti (data, durata, distanza, battito, potenza, dislivello) e, dove previsto, i dati di benessere (FC a riposo, HRV, sonno). I token restano cifrati sul server; puoi revocare il collegamento quando vuoi e i dati già importati restano nel tuo storico finché non li cancelli.',
+  nutrition: 'Collegando questo servizio Fuel Coach userà le tue chiavi personali per cercare alimenti e valori nutrizionali. Le chiavi sono cifrate sul server e non vengono mai inviate al browser; la ricerca invia al servizio solo il testo che digiti.',
+  messaging: 'Collegando questo servizio Fuel Coach invierà i promemoria e i messaggi del coach all’indirizzo che indichi. Puoi revocare il collegamento quando vuoi.'
+};
+
+function id(prefix) {
+  return prefix + '_' + crypto.randomBytes(6).toString('hex');
+}
+
+function athleteOf(ctx, wanted) {
+  if (ctx.role === 'atleta') return ctx.athlete(ctx.selfId);
+  return ctx.athlete(String(wanted || '')) || null;
+}
+
+function integrationOf(athlete, provider) {
+  if (!athlete) return null;
+  if (!athlete.integrations || typeof athlete.integrations !== 'object') athlete.integrations = {};
+  const slot = athlete.integrations[provider];
+  return slot && typeof slot === 'object' ? slot : null;
+}
+
+function ensureIntegration(athlete, provider) {
+  if (!athlete.integrations || typeof athlete.integrations !== 'object') athlete.integrations = {};
+  if (!athlete.integrations[provider] || typeof athlete.integrations[provider] !== 'object') athlete.integrations[provider] = {};
+  return athlete.integrations[provider];
+}
+
+/* Credenziali dell'applicazione: prima le variabili d'ambiente, poi quelle
+   inserite dall'amministratore (cifrate nell'archivio). */
+function appCredentials(state, providerKey) {
+  const fromEnv = oauthBook.credentials(providerKey, process.env);
+  if (fromEnv.ok) return fromEnv;
+  const stored = state.providers && state.providers[providerKey];
+  if (stored && stored.sealed) {
+    const raw = secrets.open(stored.sealed, process.env);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        return {
+          ok: !!parsed.clientId && !!parsed.clientSecret,
+          missing: [],
+          clientId: String(parsed.clientId || ''),
+          clientSecret: String(parsed.clientSecret || ''),
+          consumerKey: String(parsed.clientId || ''),
+          consumerSecret: String(parsed.clientSecret || ''),
+          flow: oauthBook.PROVIDERS[providerKey].flow,
+          label: oauthBook.PROVIDERS[providerKey].label,
+          fromAdmin: true
+        };
+      } catch (e) { /* valore illeggibile: si tratta come assente */ }
+    }
+  }
+  return fromEnv;
+}
+
+function statusOf(ctx, athlete, provider) {
+  const providerInfo = oauthBook.PROVIDERS[provider];
+  const credentials = appCredentials(ctx.state, provider);
+  const slot = integrationOf(athlete, provider) || {};
+  const consent = (athlete.consents || []).find(function (c) { return c && c.provider === provider; });
+  return {
+    key: provider,
+    label: providerInfo.label,
+    kind: providerInfo.kind,
+    flow: providerInfo.flow,
+    scope: providerInfo.scope || '',
+    console: providerInfo.console || '',
+    note: providerInfo.note || '',
+    configured: providerInfo.flow === 'webhook' || providerInfo.flow === 'key' ? true : credentials.ok,
+    missing: credentials.missing || [],
+    connected: !!slot.connected,
+    connectedAt: Number(slot.connectedAt) || 0,
+    lastSync: Number(slot.lastSync || slot.lastSyncedAt) || 0,
+    lastError: String(slot.error || ''),
+    needsReauth: !!slot.needsReauth,
+    account: String(slot.accountName || slot.athleteName || ''),
+    consent: consent ? { at: consent.at, version: consent.version } : null
+  };
+}
+
+function listFor(ctx, athlete) {
+  const rows = [];
+  oauthBook.TRAINING.concat(oauthBook.NUTRITION, oauthBook.MESSAGING).forEach(function (provider) {
+    rows.push(statusOf(ctx, athlete, provider));
+  });
+  return rows;
+}
+
+async function postForm(url, headers, body) {
+  const response = await fetch(url, { method: 'POST', headers: headers, body: body });
+  const text = await response.text().catch(function () { return ''; });
+  return { ok: response.ok, status: response.status, text: text };
+}
+
+/* ---------------- callback pubblico ---------------- */
+async function publicHandle(ctx) {
+  const path = ctx.pathname;
+  if (path !== '/api/connections/callback' || ctx.req.method !== 'GET') return false;
+
+  const provider = String(ctx.params.get('provider') || '').slice(0, 20);
+  const state = String(ctx.params.get('state') || '').slice(0, 80);
+  const code = String(ctx.params.get('code') || '');
+  const oauthToken = String(ctx.params.get('oauth_token') || '');
+  const verifier = String(ctx.params.get('oauth_verifier') || '');
+  const denied = String(ctx.params.get('error') || '');
+
+  const entry = pending.get(state);
+  pending.delete(state);
+  const origin = ctx.origin || ('/' === path ? '' : '');
+
+  function back(result, detail) {
+    const target = (origin || '') + '/?connessione=' + encodeURIComponent(result) + (provider ? '&provider=' + encodeURIComponent(provider) : '') +
+      (detail ? '&messaggio=' + encodeURIComponent(String(detail).slice(0, 160)) : '');
+    ctx.res.writeHead(302, { Location: target || '/' });
+    ctx.res.end();
+    return true;
+  }
+
+  if (denied) return back('annullata', denied);
+  if (!entry || entry.provider !== provider || Date.now() - entry.createdAt > STATE_TTL_MS) {
+    return back('scaduta', 'Il collegamento è scaduto o non è più valido: riprova dall’app.');
+  }
+  const athlete = ctx.athlete(entry.athleteId);
+  if (!athlete) return back('errore', 'Atleta non trovato.');
+  if (!secrets.available()) return back('errore', 'FC_SECRET_KEY non impostata: i token non possono essere salvati in modo sicuro.');
+
+  const credentials = appCredentials(ctx.state, provider);
+  const providerInfo = oauthBook.PROVIDERS[provider];
+  if (!providerInfo) return back('errore', 'Servizio sconosciuto.');
+
+  try {
+    if (providerInfo.flow === 'oauth2') {
+      if (!code) return back('errore', 'Il servizio non ha restituito il codice di autorizzazione.');
+      const request = oauthBook.tokenRequest(provider, {
+        code: code,
+        clientId: credentials.clientId,
+        clientSecret: credentials.clientSecret,
+        redirectUri: (origin || '') + '/api/connections/callback?provider=' + provider
+      });
+      if (!request.ok) return back('errore', request.error);
+      const response = await postForm(request.url, request.headers, request.body);
+      if (!response.ok) return back('errore', 'Scambio del codice non riuscito (HTTP ' + response.status + ')');
+      let payload = {};
+      try { payload = JSON.parse(response.text || '{}'); } catch (e) { payload = {}; }
+      const token = oauthBook.normalizeToken(provider, payload);
+      if (!token.ok) return back('errore', 'Il servizio non ha restituito un token valido.');
+      const slot = ensureIntegration(athlete, provider);
+      slot.connected = true;
+      slot.connectedAt = Date.now();
+      slot.lastSync = 0;
+      slot.error = '';
+      slot.needsReauth = false;
+      slot.sealedAccess = secrets.seal(token.accessToken, process.env);
+      slot.sealedRefresh = token.refreshToken ? secrets.seal(token.refreshToken, process.env) : '';
+      slot.expiresAt = token.expiresAt;
+      slot.scope = token.scope || providerInfo.scope || '';
+      slot.accountName = token.raw.athleteName || '';
+      slot.userId = token.raw.userId || '';
+      if (entry.verifier) slot.oauthVerifier = secrets.seal(entry.verifier, process.env);
+      const oauth1 = athlete.oauth1 || (athlete.oauth1 = {});
+      if (entry.tokenSecret) oauth1[provider] = secrets.seal(entry.tokenSecret, process.env);
+      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION, scopes: slot.scope });
+      ctx.state.updatedAt = Date.now();
+      await ctx.save();
+      ctx.audit('connections.connected', athlete.id, { provider: provider });
+      return back('ok');
+    }
+
+    if (providerInfo.flow === 'oauth1') {
+      if (!oauthToken || !verifier) return back('errore', 'Il servizio non ha restituito il token di autorizzazione.');
+      const tokenSecret = secrets.open((athlete.oauth1 && athlete.oauth1[provider]) || '', process.env);
+      const request = oauthBook.accessTokenRequest(provider, {
+        token: oauthToken,
+        tokenSecret: tokenSecret,
+        verifier: verifier,
+        consumerKey: credentials.consumerKey,
+        consumerSecret: credentials.consumerSecret
+      });
+      if (!request.ok) return back('errore', request.error);
+      const response = await postForm(request.url, request.headers, request.body);
+      if (!response.ok) return back('errore', 'Scambio del token non riuscito (HTTP ' + response.status + ')');
+      const params = new URLSearchParams(response.text || '');
+      const accessToken = params.get('oauth_token') || '';
+      const accessSecret = params.get('oauth_token_secret') || '';
+      if (!accessToken) return back('errore', 'Il servizio non ha restituito un token valido.');
+      const slot = ensureIntegration(athlete, provider);
+      slot.connected = true;
+      slot.connectedAt = Date.now();
+      slot.sealedAccess = secrets.seal(accessToken, process.env);
+      slot.sealedSecret = secrets.seal(accessSecret, process.env);
+      slot.error = '';
+      slot.needsReauth = false;
+      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      ctx.state.updatedAt = Date.now();
+      await ctx.save();
+      ctx.audit('connections.connected', athlete.id, { provider: provider });
+      return back('ok');
+    }
+  } catch (e) {
+    return back('errore', (e && e.message) || 'collegamento non riuscito');
+  }
+  return back('errore', 'Flusso non previsto');
+}
+
+/* ---------------- rotte autenticate ---------------- */
+async function handle(ctx) {
+  const state = ctx.state;
+  const path = ctx.pathname;
+  if (path.indexOf('/api/connections') !== 0 && path.indexOf('/api/nutrition') !== 0 &&
+      path !== '/api/me/export' && path !== '/api/me/erasure' && path !== '/api/admin/providers') {
+    return false;
+  }
+
+  const athlete = athleteOf(ctx, ctx.params.get('athleteId'));
+
+  if (path === '/api/connections' && ctx.req.method === 'GET') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    return ctx.json(ctx.res, 200, {
+      providers: listFor(ctx, athlete),
+      encryption: secrets.status(process.env),
+      consentText: CONSENT_TEXT,
+      consentVersion: CONSENT_VERSION
+    });
+  }
+
+  if (path === '/api/connections/consent' && ctx.req.method === 'GET') {
+    const provider = String(ctx.params.get('provider') || '');
+    const info = oauthBook.PROVIDERS[provider];
+    if (!info) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
+    return ctx.json(ctx.res, 200, {
+      provider: provider,
+      label: info.label,
+      kind: info.kind,
+      scope: info.scope || '',
+      text: CONSENT_TEXT[info.kind] || '',
+      version: CONSENT_VERSION
+    });
+  }
+
+  if (path === '/api/connections/authorize' && ctx.req.method === 'POST') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const provider = String(body.provider || '');
+    const info = oauthBook.PROVIDERS[provider];
+    if (!info) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
+    if (body.consent !== true) {
+      return ctx.json(ctx.res, 400, { error: 'serve il consenso esplicito prima di collegare il servizio', consentText: CONSENT_TEXT[info.kind] || '' });
+    }
+    if (!secrets.available()) {
+      return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: senza chiave i token non si possono salvare in modo sicuro. Chiedi all’amministratore di configurarla.' });
+    }
+    const credentials = appCredentials(state, provider);
+    if (!credentials.ok && info.flow !== 'webhook') {
+      return ctx.json(ctx.res, 503, {
+        error: 'Servizio non configurato: ' + (info.note || '') ,
+        missing: credentials.missing || info.envKeys,
+        console: info.console
+      });
+    }
+    const redirectBase = (ctx.origin || '') + '/api/connections/callback';
+    pending.forEach(function (row, key) {
+      if (Date.now() - row.createdAt > STATE_TTL_MS) pending.delete(key);
+    });
+    if (pending.size > 500) pending.clear();
+    const oauthState = oauthBook.randomState();
+    pending.set(oauthState, { provider: provider, athleteId: athlete.id, createdAt: Date.now() });
+
+    if (info.flow === 'oauth2') {
+      const built = oauthBook.authorizeUrl(provider, {
+        clientId: credentials.clientId,
+        redirectUri: redirectBase + '?provider=' + provider,
+        state: oauthState
+      });
+      if (!built.ok) return ctx.json(ctx.res, 400, { error: built.error });
+      ctx.audit('connections.authorize', athlete.id, { provider: provider });
+      return ctx.json(ctx.res, 200, { ok: true, url: built.url });
+    }
+
+    if (info.flow === 'oauth1') {
+      const request = oauthBook.requestTokenRequest(provider, {
+        consumerKey: credentials.consumerKey,
+        consumerSecret: credentials.consumerSecret,
+        callbackUrl: redirectBase + '?provider=' + provider
+      });
+      if (!request.ok) return ctx.json(ctx.res, 400, { error: request.error });
+      const response = await postForm(request.url, request.headers, request.body);
+      if (!response.ok) return ctx.json(ctx.res, 502, { error: 'richiesta del token non riuscita (HTTP ' + response.status + ')' });
+      const params = new URLSearchParams(response.text || '');
+      const token = params.get('oauth_token') || '';
+      const tokenSecret = params.get('oauth_token_secret') || '';
+      if (!token) return ctx.json(ctx.res, 502, { error: 'il servizio non ha restituito un token di richiesta' });
+      athlete.oauth1 = athlete.oauth1 || {};
+      athlete.oauth1[provider] = secrets.seal(tokenSecret, process.env);
+      state.updatedAt = Date.now();
+      await ctx.save();
+      return ctx.json(ctx.res, 200, { ok: true, url: oauthBook.oauth1AuthorizeUrl(provider, token) });
+    }
+
+    if (info.flow === 'webhook') {
+      const url = String(body.webhookUrl || '').trim();
+      if (!/^https:\/\/hooks\.slack\.com\//.test(url)) {
+        return ctx.json(ctx.res, 400, { error: 'incolla l’indirizzo del webhook di Slack (comincia con https://hooks.slack.com/)' });
+      }
+      const slot = ensureIntegration(athlete, provider);
+      slot.connected = true;
+      slot.connectedAt = Date.now();
+      slot.sealedWebhook = secrets.seal(url, process.env);
+      slot.error = '';
+      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('connections.connected', athlete.id, { provider: provider });
+      return ctx.json(ctx.res, 200, { ok: true, connected: true });
+    }
+
+    return ctx.json(ctx.res, 400, { error: 'flusso non previsto' });
+  }
+
+  if (path === '/api/connections/revoke' && ctx.req.method === 'POST') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova poco dopo' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const provider = String(body.provider || '');
+    const slot = integrationOf(athlete, provider);
+    if (!slot) return ctx.json(ctx.res, 404, { error: 'servizio non collegato' });
+    const credentials = appCredentials(state, provider);
+    const accessToken = secrets.open(slot.sealedAccess || slot.accessToken || '', process.env);
+    try {
+      const revoke = oauthBook.revokeRequest(provider, {
+        accessToken: accessToken,
+        consumerKey: credentials.consumerKey,
+        consumerSecret: credentials.consumerSecret,
+        tokenSecret: secrets.open(slot.sealedSecret || '', process.env)
+      });
+      if (revoke.ok && revoke.url) {
+        if (provider === 'strava') await postForm(revoke.url, revoke.headers, revoke.body);
+      }
+    } catch (e) { /* la revoca lato fornitore è un di più: il token si cancella comunque */ }
+    delete athlete.integrations[provider];
+    if (athlete.oauth1) delete athlete.oauth1[provider];
+    athlete.consents = (athlete.consents || []).filter(function (c) { return c.provider !== provider; });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('connections.revoked', athlete.id, { provider: provider });
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* Chiavi personali dei servizi nutrizionali: mai restituite al browser. */
+  if (path === '/api/nutrition/keys' && ctx.req.method === 'POST') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const provider = String(body.provider || '');
+    const info = oauthBook.PROVIDERS[provider];
+    if (!info || info.kind !== 'nutrition') return ctx.json(ctx.res, 404, { error: 'servizio nutrizionale sconosciuto' });
+    if (!secrets.available()) return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: le chiavi non possono essere salvate in modo sicuro' });
+    const appId = String(body.appId || '').trim();
+    const appKey = String(body.appKey || '').trim();
+    if (!appId || !appKey) return ctx.json(ctx.res, 400, { error: 'servono sia l’identificativo sia la chiave del servizio' });
+    athlete.nutrition = athlete.nutrition || {};
+    athlete.nutrition[provider] = {
+      sealed: secrets.seal(JSON.stringify({ appId: appId, appKey: appKey }), process.env),
+      hint: secrets.mask(appKey),
+      updatedAt: Date.now()
+    };
+    athlete.consents = athlete.consents || [];
+    if (!athlete.consents.some(function (c) { return c.provider === provider; })) {
+      athlete.consents.push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+    }
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('nutrition.keys', athlete.id, { provider: provider });
+    return ctx.json(ctx.res, 200, { ok: true, hint: secrets.mask(appKey) });
+  }
+
+  if (path === '/api/nutrition/keys' && ctx.req.method === 'DELETE') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const provider = String(body.provider || '');
+    if (athlete.nutrition) delete athlete.nutrition[provider];
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* Ricerca online con le chiavi dell'atleta: la chiave non lascia il server. */
+  if (path === '/api/nutrition/search' && ctx.req.method === 'GET') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const provider = String(ctx.params.get('provider') || '');
+    const query = String(ctx.params.get('q') || '').trim();
+    const stored = athlete.nutrition && athlete.nutrition[provider];
+    if (!stored || !stored.sealed) return ctx.json(ctx.res, 400, { error: 'collega prima il servizio dal profilo' });
+    const raw = secrets.open(stored.sealed, process.env);
+    if (!raw) return ctx.json(ctx.res, 503, { error: 'chiave non leggibile: reinseriscila dal profilo' });
+    let keys = {};
+    try { keys = JSON.parse(raw); } catch (e) { keys = {}; }
+    const request = oauthBook.nutritionSearch(provider, { query: query, appId: keys.appId, appKey: keys.appKey });
+    if (!request.ok) return ctx.json(ctx.res, 400, { error: request.error });
+    try {
+      const response = await fetch(request.url, { method: request.method, headers: request.headers, body: request.body });
+      const text = await response.text().catch(function () { return ''; });
+      if (!response.ok) return ctx.json(ctx.res, 502, { error: 'ricerca non riuscita (HTTP ' + response.status + ')' });
+      let payload = {};
+      try { payload = JSON.parse(text || '{}'); } catch (e) { payload = {}; }
+      return ctx.json(ctx.res, 200, { provider: provider, foods: oauthBook.normalizeFoods(provider, payload) });
+    } catch (e) {
+      return ctx.json(ctx.res, 502, { error: (e && e.message) || 'servizio non raggiungibile' });
+    }
+  }
+
+  /* Credenziali dei provider inserite dall'amministratore (cifrate). */
+  if (path === '/api/admin/providers' && ctx.req.method === 'POST') {
+    if (ctx.role !== 'admin') return ctx.json(ctx.res, 403, { error: 'riservato all’amministratore' });
+    if (!secrets.available()) return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: imposta la chiave prima di salvare credenziali' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const provider = String(body.provider || '');
+    if (!oauthBook.PROVIDERS[provider]) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
+    const clientId = String(body.clientId || '').trim();
+    const clientSecret = String(body.clientSecret || '').trim();
+    if (!clientId || !clientSecret) return ctx.json(ctx.res, 400, { error: 'servono identificativo e segreto dell’applicazione' });
+    state.providers = state.providers || {};
+    state.providers[provider] = {
+      sealed: secrets.seal(JSON.stringify({ clientId: clientId, clientSecret: clientSecret }), process.env),
+      updatedAt: Date.now(),
+      hint: secrets.mask(clientSecret)
+    };
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('providers.credentials', provider, {});
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  if (path === '/api/admin/providers' && ctx.req.method === 'GET') {
+    if (ctx.role !== 'admin') return ctx.json(ctx.res, 403, { error: 'riservato all’amministratore' });
+    return ctx.json(ctx.res, 200, {
+      providers: oauthBook.providerList().map(function (p) {
+        const fromEnv = oauthBook.credentials(p.key, process.env);
+        const stored = state.providers && state.providers[p.key];
+        return Object.assign({}, p, {
+          fromEnv: fromEnv.ok,
+          fromAdmin: !!(stored && stored.sealed),
+          hint: stored ? stored.hint : '',
+          missing: fromEnv.missing || []
+        });
+      }),
+      encryption: secrets.status(process.env)
+    });
+  }
+
+  /* ---------------- portabilità e oblio ---------------- */
+  if (path === '/api/me/export' && ctx.req.method === 'GET') {
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi esportare solo i tuoi dati' });
+    ctx.audit('me.export', athlete.id, {});
+    const copy = JSON.parse(JSON.stringify(athlete));
+    ['integrations', 'oauth1', 'nutrition'].forEach(function (key) {
+      if (copy[key]) {
+        Object.keys(copy[key]).forEach(function (provider) {
+          const slot = copy[key][provider];
+          if (slot && typeof slot === 'object') {
+            Object.keys(slot).forEach(function (field) {
+              if (/sealed|token|secret|hash/i.test(field)) delete slot[field];
+            });
+          }
+        });
+      }
+    });
+    return ctx.json(ctx.res, 200, {
+      exportedAt: new Date().toISOString(),
+      format: 'fuel-coach-v1',
+      athlete: copy
+    });
+  }
+
+  if (path === '/api/me/erasure' && ctx.req.method === 'POST') {
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'la cancellazione la richiede l’atleta dal proprio profilo' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    if (String(body.confirm || '') !== 'CANCELLA') {
+      return ctx.json(ctx.res, 400, { error: 'per confermare scrivi CANCELLA nel campo di conferma' });
+    }
+    const target = athleteOf(ctx, ctx.selfId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const attachmentsList = Array.isArray(target.attachments) ? target.attachments.slice() : [];
+    for (let i = 0; i < attachmentsList.length; i += 1) {
+      await attachments.remove(attachmentsList[i], { env: process.env });
+    }
+    const providers = Object.keys(target.integrations || {});
+    providers.forEach(function (provider) {
+      const slot = target.integrations[provider];
+      if (slot && slot.sealedAccess) {
+        try {
+          const revoke = oauthBook.revokeRequest(provider, {
+            accessToken: secrets.open(slot.sealedAccess, process.env)
+          });
+          if (revoke.ok && revoke.url) void postForm(revoke.url, revoke.headers, revoke.body).catch(function () {});
+        } catch (e) { /* niente da fare: si cancella comunque */ }
+      }
+    });
+    state.athletes = state.athletes.filter(function (a) { return a.id !== target.id; });
+    if (state.auth) delete state.auth[target.id];
+    state.invites = (state.invites || []).filter(function (inv) { return inv.athleteId !== target.id; });
+    if (state.calendar && Array.isArray(state.calendar.events)) {
+      state.calendar.events = state.calendar.events.filter(function (event) {
+        if (!Array.isArray(event.athleteIds) || !event.athleteIds.length) return true;
+        return event.athleteIds.indexOf(target.id) < 0;
+      });
+    }
+    state.notifications = (state.notifications || []).filter(function (n) { return n.to !== target.id; });
+    ctx.revokeSessions(target.id);
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'cancellazione non completata: riprova' });
+    ctx.audit('me.erasure', target.id, { providers: providers.length });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      removed: { providers: providers.length, attachments: attachmentsList.length },
+      note: 'Per i servizi esterni la revoca è stata chiesta dove il fornitore la espone; i dati già consegnati a Garmin o Strava restano nel loro account, che l’atleta può gestire dai loro siti.'
+    });
+  }
+
+  return false;
+}
+
+module.exports = {
+  handle,
+  publicHandle,
+  CONSENT_TEXT,
+  CONSENT_VERSION,
+  appCredentials,
+  statusOf,
+  listFor
+};

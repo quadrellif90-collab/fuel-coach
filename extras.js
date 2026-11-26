@@ -241,6 +241,11 @@
     else if (view.tab === 'profilo') body = tabProfilo(a);
     else body = tabOggi(a);
 
+    /* I prossimi impegni del coach compaiono dove l'atleta guarda il piano. */
+    if ((view.tab === 'oggi' || view.tab === 'piano') && window.FCCalendarView && window.FCCalendarView.athleteUpcoming) {
+      body += window.FCCalendarView.athleteUpcoming(a);
+    }
+
     host.innerHTML = topbar(a) + tabbar() + body +
       '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
   }
@@ -549,7 +554,8 @@
 
   /* ---- scheda: salute ---- */
   function tabSalute(a) {
-    return checkinCard(a) +
+    return (window.FCClinic ? window.FCClinic.athletePane(a) : '') +
+      checkinCard(a) +
       (window.FCPhysio ? window.FCPhysio.athletePane(a) : '') +
       achievementsCard(a);
   }
@@ -627,6 +633,8 @@
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       passwordCard(a) +
+      (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
+      (window.FCCommsView ? window.FCCommsView.prefsCard(a) : '') +
       '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
         '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>';

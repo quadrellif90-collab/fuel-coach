@@ -3,6 +3,105 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.0.0]
+
+Rilascio ampio: salute completa, calendario condiviso, comunicazioni programmate,
+connessioni ai servizi esterni con cifratura a riposo, canali diagnosticabili e
+PWA offline-first. Schema dell'archivio da v8 a v12, con migrazioni additive
+(nessun campo viene rimosso).
+
+### Aggiunto — Canali accesi (3.7.1)
+
+- **Fornitore email selezionabile**: `EMAIL_PROVIDER` sceglie fra Resend,
+  SendGrid, Mailgun e Brevo; ogni fornitore ha il proprio costruttore di
+  richiesta in `mailer.js`, provato senza rete.
+- **Diagnostica dei canali**: `GET /api/channels/diagnostics` interroga davvero i
+  fornitori (chiave email, dominio verificato, bot Telegram e webhook, numero
+  WhatsApp) e il pannello Canali mostra cosa manca con i passi numerati.
+- **`GET /api/ping` pubblico**: solo versione e stato, per monitoraggi esterni.
+- **Fallback garantito**: una comunicazione senza canale esterno disponibile
+  finisce comunque in app e resta nel registro consegne.
+
+### Aggiunto — Salute (3.8.0)
+
+- **Parametri biometrici** con storico e grafici: peso, FC a riposo, pressione
+  sistolica e diastolica, HRV, saturazione, temperatura basale. Intervalli
+  fisiologici, valori fuori range evidenziati, media mobile a cinque valori.
+- **Esami del sangue**: catalogo di 25 analiti con intervalli per sesso ed età,
+  segnalazione `basso/alto/molto fuori`, lettura di un referto incollato come
+  testo e allegato PDF.
+- **Visite mediche** con esito, allegato, prossima scadenza e promemoria;
+  **infortuni** con distretto, diagnosi, trattamento, stato e ritorno
+  all'attività.
+- **Import** dall'export XML di Apple Health e dal CSV di Health Connect: la
+  fusione avviene per data e non sovrascrive un valore già presente.
+- **Allegati fuori dall'archivio**: bucket Supabase privato `fuel-attachments`
+  con link firmati a 60 secondi, oppure `DATA_DIR/attachments` in modalità file;
+  limite 6 MB, solo PDF e immagini.
+
+### Aggiunto — Calendario e notifiche (3.9.0)
+
+- **Viste giorno, settimana e mese** con filtri per atleta e per tipo; eventi
+  ricorrenti (giornalieri, settimanali con giorni, mensili), conflitti segnalati
+  al salvataggio, trascinamento con alternativa "Sposta" per il tocco.
+- **Promemoria automatici** un'ora prima di allenamenti e gare, scadenze delle
+  visite a 30 giorni, riepilogo giornaliero al coach con gli impegni e le novità.
+- **Novità per il coach** raggruppate e segnabili come lette
+  (`GET/POST /api/coach/news`).
+
+### Aggiunto — Comunicazioni (3.10.0)
+
+- **Pannello del coach** per messaggi, promemoria e recap, con destinatari
+  singoli, gruppi o tutti gli atleti, programmazione una tantum, ricorrente o a
+  evento (diario, attività, infortunio, visita, check-in).
+- **Modelli riutilizzabili** con segnaposto (`{{nome}}`, `{{data}}`,
+  `{{allenamento}}`, `{{aderenza}}`, `{{kcal}}`, `{{peso}}`).
+- **Coda con tentativi esponenziali** (1, 5, 15, 60, 240 minuti, massimo cinque),
+  stato per destinatario, registro errori e rispetto delle fasce di silenzio.
+- **Preferenze per evento** lato atleta (`POST /api/notify-prefs`): canale
+  preferito per tipo di comunicazione e fasce in cui non essere disturbato.
+
+### Aggiunto — Connessioni (4.0.0)
+
+- **Motore OAuth** completo: OAuth 2.0 con `state` monouso e OAuth 1.0a firmato
+  HMAC-SHA1, con scambio del codice, rinnovo e revoca. Provider pronti: Strava,
+  Garmin Connect, Polar AccessLink, COROS, FatSecret; Edamam e Nutritionix a
+  chiave; Slack via webhook.
+- **Segreti cifrati a riposo** (`secrets.js`, AES-256-GCM con `FC_SECRET_KEY`
+  fuori dal database). Senza chiave i collegamenti sono rifiutati con un
+  messaggio esplicito: meglio nessun segreto che un segreto in chiaro.
+- **Credenziali delle applicazioni** inseribili dall'amministratore in
+  Integrazioni, cifrate nell'archivio; le variabili d'ambiente hanno la
+  precedenza.
+- **Consenso registrato** prima di ogni collegamento, con informativa breve su
+  quali dati vengono condivisi.
+- **Portabilità e oblio**: `GET /api/me/export` e `POST /api/me/erasure` con
+  revoca dei servizi, cancellazione degli allegati e chiusura delle sessioni.
+
+### Cambiato
+
+- **Service worker** `v4.0.0`: precompila anche i moduli nuovi e conserva
+  l'ultima risposta di `/api/state`, così diario, training e calendario si
+  aprono senza rete in sola lettura.
+- **Salvataggio dello stato** (`PUT /api/state`): il coach non può più
+  sovrascrivere misure, esami, visite, infortuni, allegati, consensi, preferenze
+  di notifica e credenziali personali, che hanno rotte dedicate.
+- **Legenda dei limiti** aggiornata in admin: Garmin e COROS richiedono il
+  programma partner, Polar un'organizzazione registrata.
+
+### Tecnico
+
+- Nuovi moduli verificabili senza rete: `mailer.js`, `health.js`, `blood.js`,
+  `attachments.js`, `calendar.js`, `comms.js`, `secrets.js`, `oauth.js`.
+- Nuove rotte in `routes/health.js`, `routes/planning.js`,
+  `routes/connections.js`, agganciate al server con un dispatcher: il monolite
+  non cresce di un ramo per ogni endpoint.
+- Lavoro periodico ogni minuto (comunicazioni scadute, promemoria, scadenze,
+  riepilogo) più `POST /api/cron/tick` protetto da `CRON_SECRET` per quando il
+  servizio è sospeso; workflow `keepalive.yml` incluso.
+- 9 nuove suite di test (mailer, salute, esami, allegati, calendario,
+  comunicazioni, segreti, OAuth) oltre alle esistenti.
+
 ## [3.7.0]
 
 ### Aggiunto

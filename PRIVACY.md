@@ -84,3 +84,47 @@ esiste ancora un flusso automatico di autoservizio.
 5. Conservare copie di sicurezza verificate: le migrazioni non sostituiscono i backup.
 6. Verificare che le variabili d'ambiente (SUPABASE_URL, SUPABASE_SERVICE_KEY)
    siano impostate solo sul server di hosting (Render), mai nel repository.
+
+---
+
+## Dati sanitari e comunicazioni (4.0.0)
+
+### Nuove categorie di dati
+
+| Dato | Base | Dove sta | Per quanto |
+|---|---|---|---|
+| Misure biometriche (peso, FC, pressione, HRV, saturazione, temperatura) | consenso dell'atleta, finalità di coaching | archivio dell'atleta | fino alla cancellazione o alla potatura del tetto (3000 misure) |
+| Esami del sangue (valori e referto PDF) | consenso, finalità sanitaria | archivio + bucket privato | referto finché l'atleta non lo elimina |
+| Visite mediche e allegati | consenso | archivio + bucket privato | come sopra |
+| Infortuni | consenso | archivio | come sopra |
+| Messaggi e comunicazioni programmate | esecuzione del rapporto di coaching | archivio | ultime 2000 righe di coda e 2000 di registro |
+| Preferenze di notifica e fasce di silenzio | consenso | archivio | fino a modifica |
+| Token OAuth e chiavi personali | consenso esplicito registrato | archivio **cifrato**, chiave fuori dal database | fino alla revoca |
+
+### Consensi
+
+Prima di ogni collegamento l'atleta vede quali dati saranno condivisi e la
+versione dell'informativa; il consenso viene registrato con data e versione
+(`consents`). La revoca cancella token e consenso e interrompe la
+sincronizzazione.
+
+### Servizi esterni aggiunti
+
+| Servizio | Dati inviati | Dati ricevuti |
+|---|---|---|
+| Strava / Polar / COROS / Garmin (via Intervals.icu) | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno |
+| Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
+| Slack | il testo della comunicazione scelta | nessuno |
+| Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
+
+### Conservazione e cancellazione
+
+- Gli allegati non entrano né nell'archivio JSON né nei backup: si conservano nel
+  bucket privato (o su disco) e si eliminano con il referto o con la
+  cancellazione dell'account.
+- L'esportazione (`GET /api/me/export`) non contiene token né chiavi.
+- La cancellazione dell'account rimuove tutti i dati dell'atleta e revoca i
+  collegamenti; i dati già consegnati ai fornitori di attività vanno gestiti nei
+  loro account.
+- Le comunicazioni già inviate restano nel registro del coach senza contenuto
+  sanitario: solo testo, canale ed esito.

@@ -1,0 +1,355 @@
+/* Fuel Coach — comunicazioni del coach: modelli, pianificazione, coda con
+   retry, scelta dei canali e riepiloghi. Logica pura e condivisa fra server e
+   browser: il server esegue, l'interfaccia mostra lo stesso stato. */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.FCComms = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var KINDS = [
+    { key: 'messaggio', label: 'Messaggio', hint: 'Testo libero, con eventuale link o allegato' },
+    { key: 'promemoria', label: 'Promemoria', hint: 'Prima o dopo un allenamento, oppure follow-up' },
+    { key: 'recap', label: 'Recap', hint: 'Riepilogo dei dati dell’atleta' }
+  ];
+
+  var SCHEDULES = [
+    { key: 'una-tantum', label: 'Una volta', hint: 'Data e ora scelte' },
+    { key: 'ricorrente', label: 'Ricorrente', hint: 'Ogni giorno, ogni settimana o ogni mese' },
+    { key: 'evento', label: 'A evento', hint: 'Quando l’atleta fa qualcosa' }
+  ];
+
+  var TRIGGERS = [
+    { key: 'diario', label: 'Diario alimentare aggiornato' },
+    { key: 'attivita', label: 'Attività importata' },
+    { key: 'infortunio', label: 'Infortunio segnalato' },
+    { key: 'visita', label: 'Visita medica caricata' },
+    { key: 'checkin', label: 'Check-in compilato' }
+  ];
+
+  var STATUS = {
+    queued: 'in coda',
+    sent: 'inviata',
+    delivered: 'consegnata',
+    failed: 'fallita',
+    read: 'letta'
+  };
+
+  var CHANNELS = ['app', 'email', 'telegram', 'whatsapp', 'slack'];
+  var CHANNEL_LABELS = { app: 'App', email: 'Email', telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
+
+  var MAX_ATTEMPTS = 5;
+  var BACKOFF_MINUTES = [1, 5, 15, 60, 240];
+
+  var RECAP_PERIODS = [
+    { key: 'giornaliero', label: 'Giornaliero' },
+    { key: 'settimanale', label: 'Settimanale' },
+    { key: 'mensile', label: 'Mensile' }
+  ];
+
+  var PLACEHOLDERS = [
+    { key: 'nome', label: 'Nome atleta', sample: 'Giulia' },
+    { key: 'cognome', label: 'Cognome', sample: 'Rossi' },
+    { key: 'data', label: 'Data di oggi', sample: '12/05/2026' },
+    { key: 'allenamento', label: 'Allenamento di oggi', sample: '2h in bici, medio' },
+    { key: 'aderenza', label: 'Aderenza al piano', sample: 'alta' },
+    { key: 'kcal', label: 'Calorie target', sample: '2800' },
+    { key: 'peso', label: 'Peso attuale', sample: '68,4' },
+    { key: 'coach', label: 'Nome del coach', sample: 'Luca' }
+  ];
+
+  function isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); }
+  function isTime(value) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
+
+  function dayNumber(date) {
+    if (!isDate(date)) return null;
+    var ms = Date.parse(String(date) + 'T12:00:00Z');
+    return isFinite(ms) ? Math.round(ms / 86400000) : null;
+  }
+  function dateFromDay(day) {
+    var d = new Date(Number(day) * 86400000);
+    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  }
+  function addDays(date, days) {
+    var day = dayNumber(date);
+    return day === null ? '' : dateFromDay(day + Number(days || 0));
+  }
+  function weekday(date) {
+    var day = dayNumber(date);
+    return day === null ? null : (((day + 3) % 7) + 7) % 7;
+  }
+  function stamp(date, time) {
+    if (!isDate(date)) return 0;
+    var at = new Date(String(date) + 'T' + (isTime(time) ? time : '08:00') + ':00');
+    return isNaN(at.getTime()) ? 0 : at.getTime();
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function todayStamp(now) {
+    var d = new Date(Number(now) || Date.now());
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /* ---------------- modelli ---------------- */
+  function render(text, vars) {
+    var source = String(text || '');
+    var values = vars && typeof vars === 'object' ? vars : {};
+    var missing = [];
+    var out = source.replace(/\{\{\s*([a-z]+)\s*\}\}|\[\s*([a-z]+)\s*\]/gi, function (all, a, b) {
+      var key = String(a || b || '').toLowerCase();
+      if (values[key] === undefined || values[key] === null || values[key] === '') {
+        if (missing.indexOf(key) < 0) missing.push(key);
+        return all;
+      }
+      return String(values[key]);
+    });
+    return { text: out, missing: missing };
+  }
+
+  function cleanTemplate(input) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var name = String(raw.name || '').trim().slice(0, 120);
+    var text = String(raw.text || '').trim().slice(0, 4000);
+    if (name.length < 2) return { error: 'nome del modello troppo corto' };
+    if (text.length < 2) return { error: 'testo del modello vuoto' };
+    return {
+      template: {
+        name: name,
+        kind: KINDS.some(function (k) { return k.key === raw.kind; }) ? raw.kind : 'messaggio',
+        subject: String(raw.subject || '').slice(0, 160),
+        text: text,
+        placeholders: detectPlaceholders(text)
+      }
+    };
+  }
+
+  function detectPlaceholders(text) {
+    var found = [];
+    String(text || '').replace(/\{\{\s*([a-z]+)\s*\}\}|\[\s*([a-z]+)\s*\]/gi, function (all, a, b) {
+      var key = String(a || b || '').toLowerCase();
+      if (found.indexOf(key) < 0) found.push(key);
+      return all;
+    });
+    return found;
+  }
+
+  function cleanItem(input, today) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var text = String(raw.text || '').trim().slice(0, 4000);
+    if (text.length < 2) return { error: 'scrivi il testo della comunicazione' };
+    var kind = KINDS.some(function (k) { return k.key === raw.kind; }) ? raw.kind : 'messaggio';
+    var schedule = raw.schedule && typeof raw.schedule === 'object' ? raw.schedule : {};
+    var kindOfSchedule = SCHEDULES.some(function (s) { return s.key === schedule.kind; }) ? schedule.kind : 'una-tantum';
+    var targets = raw.targets && typeof raw.targets === 'object' ? raw.targets : {};
+    var mode = ['atleta', 'gruppo', 'tutti'].indexOf(String(targets.mode || '')) >= 0 ? targets.mode : 'tutti';
+    var recipients = Array.isArray(targets.ids) ? targets.ids.map(function (id) { return String(id).slice(0, 40); }).filter(Boolean).slice(0, 500) : [];
+    if (mode === 'atleta' && !recipients.length) return { error: 'scegli l’atleta destinatario' };
+    if (mode === 'gruppo' && !targets.groupId) return { error: 'scegli il gruppo destinatario' };
+    var channels = Array.isArray(raw.channels)
+      ? raw.channels.filter(function (c) { return CHANNELS.indexOf(c) >= 0; })
+      : ['app'];
+    if (channels.indexOf('app') < 0) channels.unshift('app');
+    var base = {
+      kind: kind,
+      text: text,
+      subject: String(raw.subject || '').slice(0, 160),
+      channels: channels,
+      targets: { mode: mode, ids: recipients, groupId: String(targets.groupId || '').slice(0, 40) },
+      quiet: raw.quiet && typeof raw.quiet === 'object' ? {
+        from: isTime(raw.quiet.from) ? raw.quiet.from : '',
+        to: isTime(raw.quiet.to) ? raw.quiet.to : ''
+      } : null
+    };
+    base.schedule = { kind: kindOfSchedule, at: 0, date: '', time: '', freq: 'giornaliero', days: [], dayOfMonth: 1, until: '', trigger: '' };
+    if (kindOfSchedule === 'una-tantum') {
+      var date = isDate(schedule.date) ? String(schedule.date) : (isDate(today) ? today : '');
+      if (!date) return { error: 'data di invio non valida' };
+      var time = isTime(schedule.time) ? String(schedule.time) : '09:00';
+      base.schedule.date = date;
+      base.schedule.time = time;
+      base.schedule.at = stamp(date, time);
+    } else if (kindOfSchedule === 'ricorrente') {
+      var freq = ['giornaliero', 'settimanale', 'mensile'].indexOf(schedule.freq) >= 0 ? schedule.freq : 'giornaliero';
+      base.schedule.freq = freq;
+      base.schedule.time = isTime(schedule.time) ? String(schedule.time) : '09:00';
+      base.schedule.days = Array.isArray(schedule.days)
+        ? schedule.days.map(Number).filter(function (d) { return d >= 0 && d <= 6; }).slice(0, 7)
+        : [];
+      if (freq === 'settimanale' && !base.schedule.days.length) base.schedule.days = [weekday(today || todayStamp())];
+      base.schedule.dayOfMonth = Math.max(1, Math.min(28, Number(schedule.dayOfMonth) || 1));
+      base.schedule.until = isDate(schedule.until) ? String(schedule.until) : '';
+    } else {
+      var trigger = TRIGGERS.some(function (t) { return t.key === schedule.trigger; }) ? schedule.trigger : 'diario';
+      base.schedule.trigger = trigger;
+      base.schedule.delayMinutes = Math.max(0, Math.min(1440, Number(schedule.delayMinutes) || 0));
+    }
+    return { item: base };
+  }
+
+  /* ---------------- pianificazione ---------------- */
+  /* Prossimo invio dopo `from` (ms). 0 = nessun invio futuro. */
+  function nextRun(item, from) {
+    if (!item || !item.schedule) return 0;
+    var schedule = item.schedule;
+    var now = Number(from) || Date.now();
+    if (schedule.kind === 'evento') return 0;
+    if (schedule.kind === 'una-tantum') {
+      if (item.sentAt) return 0;
+      var at = Number(schedule.at) || stamp(schedule.date, schedule.time);
+      return at > now ? at : (item.createdAt && now - Number(item.createdAt) < 300000 ? at : 0);
+    }
+    var time = isTime(schedule.time) ? schedule.time : '09:00';
+    var minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    var cursor = new Date(now);
+    var today = todayStamp(now);
+    for (var i = 0; i < 400; i += 1) {
+      var date = addDays(today, i);
+      if (schedule.until && date > schedule.until) return 0;
+      if (schedule.freq === 'settimanale' && (schedule.days || []).indexOf(weekday(date)) < 0) continue;
+      if (schedule.freq === 'mensile' && Number(date.slice(8, 10)) !== Number(schedule.dayOfMonth || 1)) continue;
+      var candidate = new Date(date + 'T' + time + ':00');
+      if (isNaN(candidate.getTime())) continue;
+      var startOfDay = new Date(date + 'T00:00:00').getTime();
+      var atMs = startOfDay + minutes * 60000;
+      if (atMs <= now) continue;
+      return atMs;
+    }
+    return 0;
+  }
+
+  /* Le comunicazioni che devono partire adesso: una per esecuzione dovuta. */
+  function dueItems(items, now) {
+    var at = Number(now) || Date.now();
+    return (Array.isArray(items) ? items : []).filter(function (item) {
+      if (!item || item.paused) return false;
+      var next = Number(item.nextRunAt) || nextRun(item, at - 1000);
+      return next && next <= at;
+    });
+  }
+
+  function backoffMinutes(attempt) {
+    var index = Math.max(0, Math.min(BACKOFF_MINUTES.length - 1, Number(attempt || 1) - 1));
+    return BACKOFF_MINUTES[index];
+  }
+
+  function retryAt(attempt, now) {
+    return (Number(now) || Date.now()) + backoffMinutes(attempt) * 60000;
+  }
+
+  /* ---------------- canali ---------------- */
+  /* Ordine di consegna: prima i canali chiesti e attivi sul contatto, poi il
+     ripiego. L'app c'è sempre, così nulla si perde in silenzio. */
+  function resolveChannels(prefs, requested, available) {
+    var pref = prefs && typeof prefs === 'object' ? prefs : {};
+    var conf = available && typeof available === 'object' ? available : {};
+    var wanted = (Array.isArray(requested) ? requested : []).filter(function (c) { return CHANNELS.indexOf(c) >= 0; });
+    var out = [];
+    wanted.forEach(function (channel) {
+      if (channel === 'app') { if (out.indexOf('app') < 0) out.push('app'); return; }
+      if (conf[channel] === false) return;
+      if (pref[channel] === false) return;
+      if (out.indexOf(channel) < 0) out.push(channel);
+    });
+    if (out.indexOf('app') < 0) out.push('app');
+    return out;
+  }
+
+  /* Fascia di silenzio: da `from` a `to`, anche a cavallo della mezzanotte. */
+  function inQuietHours(quiet, now) {
+    if (!quiet || !isTime(quiet.from) || !isTime(quiet.to)) return false;
+    var d = new Date(Number(now) || Date.now());
+    var minutes = d.getHours() * 60 + d.getMinutes();
+    var from = Number(quiet.from.slice(0, 2)) * 60 + Number(quiet.from.slice(3, 5));
+    var to = Number(quiet.to.slice(0, 2)) * 60 + Number(quiet.to.slice(3, 5));
+    if (from === to) return false;
+    if (from < to) return minutes >= from && minutes < to;
+    return minutes >= from || minutes < to;
+  }
+
+  /* Sposta l'invio alla fine della fascia di silenzio. */
+  function afterQuietHours(quiet, now) {
+    if (!inQuietHours(quiet, now)) return Number(now) || Date.now();
+    var d = new Date(Number(now) || Date.now());
+    var to = Number(quiet.to.slice(0, 2));
+    var target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), to, Number(quiet.to.slice(3, 5)), 0, 0);
+    if (target.getTime() <= d.getTime()) target.setDate(target.getDate() + 1);
+    return target.getTime();
+  }
+
+  /* ---------------- riepiloghi ---------------- */
+  function formatNumber(value, digits) {
+    var n = Number(value);
+    if (!isFinite(n)) return '—';
+    var rounded = Math.round(n * Math.pow(10, digits || 0)) / Math.pow(10, digits || 0);
+    return String(rounded).replace('.', ',');
+  }
+
+  /* Riepilogo leggibile dei dati dell'atleta per il periodo richiesto. */
+  function digestText(kind, data) {
+    var info = data && typeof data === 'object' ? data : {};
+    var period = RECAP_PERIODS.some(function (p) { return p.key === kind; }) ? kind : 'giornaliero';
+    var name = String(info.name || 'atleta').split(' ')[0];
+    var lines = [];
+    lines.push('Riepilogo ' + period + ' · ' + name + (info.date ? ' · ' + info.date : ''));
+    if (info.training) lines.push('Allenamenti: ' + info.training);
+    else if (info.activities !== undefined) lines.push('Allenamenti registrati: ' + formatNumber(info.activities, 0));
+    if (info.kcal !== undefined) lines.push('Calorie registrate: ' + formatNumber(info.kcal, 0) + ' kcal' + (info.target ? ' su ' + formatNumber(info.target, 0) : ''));
+    if (info.protein !== undefined) lines.push('Proteine: ' + formatNumber(info.protein, 0) + ' g');
+    if (info.hydration !== undefined) lines.push('Acqua: ' + formatNumber(info.hydration / 1000, 1) + ' L');
+    if (info.weight !== undefined) lines.push('Peso: ' + formatNumber(info.weight, 1) + ' kg');
+    if (info.rhr !== undefined) lines.push('FC a riposo: ' + formatNumber(info.rhr, 0) + ' bpm');
+    if (info.hrv !== undefined) lines.push('HRV: ' + formatNumber(info.hrv, 0) + ' ms');
+    if (info.note) lines.push('Note: ' + String(info.note).slice(0, 300));
+    if (info.adherence) lines.push('Aderenza al piano: ' + info.adherence);
+    if (info.coach) lines.push('— ' + info.coach);
+    return lines.join('\n');
+  }
+
+  function statusLabel(status) {
+    return STATUS[status] || 'in coda';
+  }
+
+  function channelLabel(channel) {
+    return CHANNEL_LABELS[channel] || channel;
+  }
+
+  function triggerLabel(key) {
+    var found = TRIGGERS.find(function (t) { return t.key === key; });
+    return found ? found.label : key;
+  }
+
+  return {
+    KINDS: KINDS,
+    SCHEDULES: SCHEDULES,
+    TRIGGERS: TRIGGERS,
+    STATUS: STATUS,
+    CHANNELS: CHANNELS,
+    CHANNEL_LABELS: CHANNEL_LABELS,
+    MAX_ATTEMPTS: MAX_ATTEMPTS,
+    BACKOFF_MINUTES: BACKOFF_MINUTES,
+    RECAP_PERIODS: RECAP_PERIODS,
+    PLACEHOLDERS: PLACEHOLDERS,
+    isDate: isDate,
+    isTime: isTime,
+    dayNumber: dayNumber,
+    addDays: addDays,
+    weekday: weekday,
+    stamp: stamp,
+    todayStamp: todayStamp,
+    render: render,
+    detectPlaceholders: detectPlaceholders,
+    cleanTemplate: cleanTemplate,
+    cleanItem: cleanItem,
+    nextRun: nextRun,
+    dueItems: dueItems,
+    backoffMinutes: backoffMinutes,
+    retryAt: retryAt,
+    resolveChannels: resolveChannels,
+    inQuietHours: inQuietHours,
+    afterQuietHours: afterQuietHours,
+    digestText: digestText,
+    statusLabel: statusLabel,
+    channelLabel: channelLabel,
+    triggerLabel: triggerLabel
+  };
+});

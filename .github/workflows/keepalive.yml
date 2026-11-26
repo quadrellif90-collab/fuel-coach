@@ -1,0 +1,28 @@
+name: Keepalive
+
+# Tiene sveglio il servizio e fa partire i promemoria quando Render sospende
+# il container per inattività. Ogni esecuzione costa pochi secondi: con una
+# corsa ogni 14 minuti si resta sotto i minuti gratuiti dei repository privati.
+# In alternativa usa un pinger esterno (cron-job.org, UptimeRobot) su /api/ping.
+
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sveglia il servizio
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          site="${SITE_URL:-https://fuel-coach.onrender.com}"
+          echo "Controllo $site/api/ping"
+          curl -fsS --max-time 25 "$site/api/ping" || echo "ping non riuscito (il servizio potrebbe essere in avvio)"
+          if [ -n "$CRON_SECRET" ]; then
+            echo "Esecuzione dei promemoria in coda"
+            curl -fsS --max-time 30 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick" || echo "sveglia non riuscita"
+          fi

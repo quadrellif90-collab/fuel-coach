@@ -4,6 +4,8 @@
    l'API: ogni invio riporta esito e motivo. */
 'use strict';
 
+const mailer = require('./mailer.js');
+
 const TIMEOUT_MS = 12000;
 const WHATSAPP_GRAPH = 'https://graph.facebook.com/v21.0';
 const TELEGRAM_API = 'https://api.telegram.org';
@@ -73,8 +75,9 @@ function normalizeContact(raw, prev) {
 /* ---------------- stato dei canali ---------------- */
 
 function config() {
+  const email = mailer.config(process.env);
   return {
-    email: { key: env('RESEND_API_KEY'), from: env('EMAIL_FROM') || 'noreply@fuelcoach.app' },
+    email: { key: email.ready ? email.key : '', from: email.from, provider: email.name, label: email.label, ready: email.ready, missing: email.missing },
     telegram: { token: env('TELEGRAM_BOT_TOKEN'), username: env('TELEGRAM_BOT_USERNAME').replace(/^@/, '') },
     whatsapp: { token: env('WHATSAPP_TOKEN'), phoneId: env('WHATSAPP_PHONE_NUMBER_ID'), verify: env('WHATSAPP_VERIFY_TOKEN') }
   };
@@ -83,17 +86,86 @@ function config() {
 function status() {
   const c = config();
   return {
-    email: { configured: !!c.email.key, from: c.email.from },
+    email: {
+      configured: c.email.ready,
+      from: c.email.from,
+      provider: c.email.provider,
+      providerLabel: c.email.label,
+      missing: c.email.missing
+    },
     telegram: { configured: !!c.telegram.token, username: c.telegram.username },
     whatsapp: { configured: !!(c.whatsapp.token && c.whatsapp.phoneId) },
-    /* Crescita e-league dal 2024: il piano gratuito di Resend consegna solo
-       all'indirizzo del titolare dell'account finché il dominio non è verificato. */
+    /* Il piano gratuito di Resend consegna solo all'indirizzo del titolare
+       dell'account finché il dominio non è verificato. */
     notes: {
       email: 'Con Resend il piano gratuito consegna solo all’indirizzo del titolare finché il dominio non è verificato.',
       whatsapp: 'WhatsApp Cloud API invia messaggi liberi solo entro 24 ore dall’ultimo messaggio dell’utente; fuori da quella finestra serve un template approvato.',
       telegram: 'Telegram richiede solo un bot creato con BotFather: nessun costo.'
-    }
+    },
+    providers: mailer.providers()
   };
+}
+
+/* Diagnostica: dice cosa manca davvero, interrogando i fornitori. Serve al
+   pannello Canali per non far indovinare all'amministratore. */
+async function diagnose() {
+  const c = config();
+  const out = { checkedAt: Date.now(), email: null, telegram: null, whatsapp: null };
+
+  out.email = await mailer.verify({ config: mailer.config(process.env) });
+
+  if (!c.telegram.token) {
+    out.telegram = { configured: false, ok: false, error: 'manca TELEGRAM_BOT_TOKEN' };
+  } else {
+    try {
+      const me = await telegramMe();
+      const info = await telegramWebhookInfo();
+      out.telegram = {
+        configured: true,
+        ok: true,
+        bot: String(me.username || ''),
+        name: String(me.first_name || ''),
+        webhook: info.url,
+        pending: info.pending,
+        lastError: info.lastError,
+        lastErrorAt: info.lastErrorAt
+      };
+    } catch (e) {
+      out.telegram = { configured: true, ok: false, error: (e && e.message) || 'bot non raggiungibile' };
+    }
+  }
+
+  if (!(c.whatsapp.token && c.whatsapp.phoneId)) {
+    out.whatsapp = {
+      configured: false,
+      ok: false,
+      error: 'mancano WHATSAPP_TOKEN e WHATSAPP_PHONE_NUMBER_ID',
+      fallback: 'Il collegamento diretto wa.me funziona comunque: il messaggio si apre in WhatsApp con il testo già pronto.'
+    };
+  } else {
+    try {
+      const response = await post(WHATSAPP_GRAPH + '/' + encodeURIComponent(c.whatsapp.phoneId) +
+        '?fields=display_phone_number,verified_name,quality_rating', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + c.whatsapp.token }
+      });
+      const text = await response.text().catch(function () { return ''; });
+      if (!response.ok) throw new Error('WhatsApp HTTP ' + response.status + ' ' + text.slice(0, 120));
+      let data = {};
+      try { data = JSON.parse(text || '{}'); } catch (e) { data = {}; }
+      out.whatsapp = {
+        configured: true,
+        ok: true,
+        number: String(data.display_phone_number || ''),
+        name: String(data.verified_name || ''),
+        quality: String(data.quality_rating || '')
+      };
+    } catch (e) {
+      out.whatsapp = { configured: true, ok: false, error: (e && e.message) || 'numero non raggiungibile' };
+    }
+  }
+
+  return out;
 }
 
 async function post(url, options) {
@@ -119,15 +191,9 @@ async function responseDetail(response) {
 /* ---------------- invio ---------------- */
 
 async function sendEmail(to, text, subject) {
-  const c = config().email;
-  if (!c.key) return { ok: false, error: 'email non configurata (RESEND_API_KEY)' };
-  const response = await post('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: c.from, to: to, subject: subject || 'Fuel Coach', text: text })
-  });
-  if (!response.ok) return { ok: false, error: 'email HTTP ' + response.status + ' ' + (await responseDetail(response)) };
-  return { ok: true };
+  const sent = await mailer.send({ to: to, text: text, subject: subject || 'Fuel Coach' });
+  if (!sent.ok) return { ok: false, error: sent.error };
+  return { ok: true, provider: sent.provider };
 }
 
 async function sendTelegram(chatId, text) {
@@ -308,6 +374,7 @@ module.exports = {
   normalizeContact,
   config,
   status,
+  diagnose,
   deliver,
   deliverMany,
   whatsappLink,

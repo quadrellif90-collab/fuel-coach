@@ -466,7 +466,126 @@ a ogni riavvio si torna ai dati dimostrativi.
 
 ---
 
-## 14. Riferimenti
+## 14. Salute, calendario e comunicazioni
+
+### 14.1 Scheda Salute
+
+L'atleta trova in **Salute** quattro sezioni; il coach le vede e le modifica
+nella scheda atleta, linguetta **Salute**.
+
+| Sezione | Chi scrive | Cosa contiene |
+|---|---|---|
+| Parametri | atleta e coach | peso, FC a riposo, pressione, HRV, saturazione, temperatura: storico, grafico, intervalli di riferimento |
+| Esami | atleta e coach | referti con 25 analiti, intervalli per sesso ed età, segnalazione dei valori fuori range, PDF allegato |
+| Visite | atleta e coach | data, tipo, medico, esito, allegato, prossimo controllo con promemoria |
+| Infortuni | atleta e coach | distretto, diagnosi, trattamento, stato (attivo / in recupero / risolto), ritorno all'attività |
+
+**Allegati**: vanno in un bucket Supabase privato (`fuel-attachments`, creato dal
+server la prima volta che serve) e si leggono con un link firmato che scade dopo
+60 secondi. Senza Supabase restano in `DATA_DIR/attachments` sul server. Limite
+6 MB, solo PDF, JPG o PNG. I file **non** entrano nell'archivio JSON né
+nell'esportazione dei dati: di loro si conservano solo i metadati.
+
+**Import**: da Apple Health si esporta il file (Salute → profilo → *Esporta tutti
+i dati sanitari*) e si sceglie `export.xml`; da Android si usa un CSV di Health
+Connect con colonne tipo, data, valore. I valori importati si fondono per data e
+non sovrascrivono quelli già inseriti a mano.
+
+### 14.2 Calendario
+
+Il coach crea eventi (allenamento, gara, visita, scadenza, riabilitazione) per
+uno, più atleti o tutti. Le ricorrenze sono giornaliera, settimanale con scelta
+dei giorni e mensile con giorno del mese. Gli eventi compaiono all'atleta in
+**Oggi** e **Piano** con il promemoria sul canale preferito.
+
+| Promemoria | Quando parte | A chi |
+|---|---|---|
+| Allenamento o gara | un'ora prima | atleti dell'evento |
+| Scadenza visita o certificato | 30 giorni prima, poi ogni giorno fino alla data | coach |
+| Riepilogo giornaliero | all'ora impostata (predefinito 07:30) | canali del coach |
+
+### 14.3 Comunicazioni
+
+Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,
+ricorrente, a evento. I recap usano i dati reali dell'atleta (allenamenti,
+calorie, acqua, peso, FC a riposo, HRV).
+
+- **Coda**: ogni destinatario è una riga con stato (in coda, inviata, fallita),
+  numero di tentativi ed errore. I tentativi distanziati sono 1, 5, 15, 60 e 240
+  minuti, al massimo cinque.
+- **Fasce di silenzio**: se l'invio cade nella fascia indicata dall'atleta, slitta
+  alla fine della fascia.
+- **Fallback**: l'app riceve sempre; se un canale esterno non è collegato, il
+  messaggio resta in app e il motivo compare nel registro.
+- **Trigger**: dopo un aggiornamento del diario, un'attività importata, un
+  infortunio, una visita o un check-in.
+
+### 14.4 Lavoro periodico e sveglia
+
+Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia
+sveglio. Con Render Free il servizio dorme dopo 15 minuti di inattività:
+
+- **consigliato**: un pinger esterno gratuito (cron-job.org, UptimeRobot) su
+  `https://tuo-sito/api/ping` ogni 10 minuti;
+- **in alternativa**: il workflow `keepalive.yml` incluso, che usa i minuti di
+  GitHub Actions (una corsa ogni 14 minuti, ~770 minuti al mese);
+- con `CRON_SECRET` impostato su Render e come secret del repository, lo stesso
+  workflow chiama anche `POST /api/cron/tick` per far partire subito la coda.
+
+## 15. Integrazioni e cifratura
+
+### 15.1 La chiave dei segreti
+
+Imposta `FC_SECRET_KEY` su Render (una volta sola):
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Senza questa chiave i collegamenti ai servizi esterni sono **disattivati**: il
+server rifiuta di salvare token in chiaro. La chiave sta fuori dal database,
+quindi un backup non basta a leggere le credenziali. Cambiarla invalida i token
+esistenti: gli atleti devono ricollegare i servizi.
+
+### 15.2 Chi configura cosa
+
+| Operazione | Chi | Dove |
+|---|---|---|
+| Credenziali dell'applicazione (client id e secret) | amministratore | Integrazioni, oppure variabili d'ambiente |
+| Autorizzazione del proprio account | atleta | Profilo → Connessioni |
+| Chiavi personali Edamam / Nutritionix | atleta | Profilo → Connessioni |
+| Webhook Slack | atleta | Profilo → Connessioni |
+
+Le variabili d'ambiente vincono sui valori salvati nell'archivio. I token non
+lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
+
+### 15.3 Percorsi più semplici, in ordine
+
+1. **Intervals.icu** — nessuna registrazione di app: l'atleta copia la propria API
+   key e collega una volta sola; Intervals aggrega Garmin, Polar, COROS, Wahoo e
+   Strava e restituisce anche HRV, FC a riposo e sonno.
+2. **Strava diretto** — `<https://www.strava.com/settings/api>`, autorizzazione
+   immediata, scope minimo `activity:read`.
+3. **Polar AccessLink** — registrazione self-service su `admin.polar.fi`, ma
+   serve un'organizzazione.
+4. **Garmin Connect** e **COROS** — programmi partner con approvazione; i flussi
+   sono pronti nel codice e si attivano con le credenziali.
+5. **Nutrizione online** — facoltativa: la ricerca locale (Open Food Facts e
+   libreria italiana) funziona senza chiavi. Edamam e Nutritionix richiedono
+   chiavi personali; FatSecret richiede l'approvazione del caso d'uso.
+
+### 15.4 Cosa non è possibile, e perché
+
+- **HealthKit** nativo: una PWA non può chiamarlo. Si usa l'export XML.
+- **Google Fit / Health Connect** diretti: si usa un export CSV.
+- **Garmin ufficiale senza programma partner**: le librerie non ufficiali non
+  vanno usate in produzione.
+- **Push notification a app chiusa**: richiedono un server push (VAPID). Qui le
+  notifiche sono in-app; per l'app chiusa si usano email, Telegram e WhatsApp.
+
+---
+
+## 16. Riferimenti
 
 - `README.md` — struttura, funzioni, API
 - `SECURITY.md` — ruoli, permessi, segreti, checklist

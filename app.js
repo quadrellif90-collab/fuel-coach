@@ -598,13 +598,16 @@
   /* ===================== navigazione ===================== */
   var NAV = [
     { id: 'atleti', label: 'Atleti' },
+    { id: 'calendario', label: 'Calendario' },
+    { id: 'comunicazioni', label: 'Comunicazioni' },
     { id: 'gruppi', label: 'Gruppi' },
     { id: 'inbox', label: 'Inbox' },
     { id: 'schemi', label: 'Schemi' },
     { id: 'alimenti', label: 'Alimenti' },
     { id: 'ricette', label: 'Ricette' },
     { id: 'evidenze', label: 'Evidenze' },
-    { id: 'analytics', label: 'Analytics' }
+    { id: 'analytics', label: 'Analytics' },
+    { id: 'integrazioni', label: 'Integrazioni' }
   ];
 
   function navForRole() {
@@ -624,6 +627,9 @@
     evidenze: '<circle cx="11" cy="11" r="6"/><path d="m21 21-4.5-4.5"/>',
     spesa: '<path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
     analytics: '<path d="M3 20h18"/><path d="M7 20v-6M12 20V9M17 20v-9"/>',
+    calendario: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/><path d="M8 15h3v3H8z"/>',
+    comunicazioni: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>',
+    integrazioni: '<path d="M9 3v6M15 3v6"/><rect x="6" y="9" width="12" height="6" rx="2"/><path d="M9 15v6M15 15v6"/>',
     admin: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/>',
     more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
   };
@@ -649,6 +655,9 @@
       schemi: S ? S.schemes.length : 0,
       alimenti: S ? S.foods.length : 0,
       evidenze: S ? (S.savedStudies || []).length : 0,
+      calendario: S && S.calendar && Array.isArray(S.calendar.events) ? S.calendar.events.length : 0,
+      comunicazioni: S && S.comms && Array.isArray(S.comms.items) ? S.comms.items.length : 0,
+      integrazioni: '',
       spesa: ''
     };
     $('#nav').innerHTML = items.map(function (n) {
@@ -679,7 +688,7 @@
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'analytics', 'admin', 'mio'].forEach(function (v) {
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -710,6 +719,18 @@
       show('ricette');
       if (window.FCStaffRecipes && window.FCStaffRecipes.render) window.FCStaffRecipes.render($('#view-ricette'));
       else renderRicette();
+    }
+    else if (UI.view === 'calendario') {
+      show('calendario');
+      if (window.FCCalendarView) window.FCCalendarView.render($('#view-calendario'));
+    }
+    else if (UI.view === 'comunicazioni') {
+      show('comunicazioni');
+      if (window.FCCommsView) window.FCCommsView.render($('#view-comunicazioni'));
+    }
+    else if (UI.view === 'integrazioni') {
+      show('integrazioni');
+      if (window.FCConnections) window.FCConnections.staffPane($('#view-integrazioni'));
     }
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
@@ -862,7 +883,7 @@
     if (!a) { UI.view = 'atleti'; render(); return; }
     var host = $('#view-atleta');
 
-    var tabs = [['piano', 'Piano'], ['fisiologia', 'Check-in e test'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
+    var tabs = [['piano', 'Piano'], ['fisiologia', 'Check-in e test'], ['clinica', 'Salute'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
     var tabHtml = tabs.map(function (t) {
       var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
       var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
@@ -871,6 +892,7 @@
 
     var body = '';
     if (UI.tab === 'fisiologia' && window.FCPhysiology) body = window.FCPhysiology.coachPane(a);
+    else if (UI.tab === 'clinica') body = window.FCClinic ? window.FCClinic.coachPane(a) : '<div class="empty-box">Scheda salute non disponibile.</div>';
     else if (UI.tab === 'profilo') body = profilePane(a);
     else if (UI.tab === 'note') body = notesPane(a);
     else if (UI.tab === 'progressi') body = progressPane(a);

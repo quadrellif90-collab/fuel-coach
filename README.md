@@ -343,3 +343,69 @@ Su telefono la barra laterale è sostituita dalla navigazione in basso e dal men
 ## Limiti e responsabilità
 
 Questo progetto è un gestionale, non un dispositivo medico né un sistema di diagnosi o prescrizione automatica. Le stime e i valori demo devono essere verificati dal professionista. Il trattamento di dati relativi alla salute richiede una valutazione privacy e basi giuridiche adeguate (inclusi informativa, consenso quando richiesto, accessi e conservazione); questo repository da solo non costituisce una certificazione GDPR.
+
+---
+
+## Novità 4.0.0
+
+La piattaforma cresce in quattro direzioni, senza cambiare impianto: un processo
+Node, un archivio JSON su Supabase, nessuna dipendenza npm.
+
+| Area | Cosa c'è |
+|---|---|
+| **Salute** | parametri biometrici con grafici e intervalli, esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
+| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, riepilogo giornaliero al coach |
+| **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
+| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, FatSecret; chiavi per Edamam e Nutritionix; Slack; segreti cifrati AES-256-GCM |
+
+### File nuovi
+
+| File | Ruolo |
+|---|---|
+| `health.js` | parametri, infortuni, visite, import |
+| `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
+| `attachments.js` | allegati su Supabase Storage o su disco |
+| `calendar.js` | eventi, ricorrenze, conflitti, promemoria |
+| `comms.js` | modelli, programmazione, coda, riepiloghi |
+| `mailer.js` | Resend, SendGrid, Mailgun, Brevo |
+| `secrets.js` | cifratura a riposo delle credenziali |
+| `oauth.js` | flussi OAuth e normalizzazione delle attività |
+| `routes/health.js`, `routes/planning.js`, `routes/connections.js` | rotte raggruppate per area |
+| `extras-clinic.js`, `extras-calendar.js`, `extras-comms.js`, `extras-connections.js` | interfacce corrispondenti |
+
+### Rotte principali aggiunte
+
+| Metodo e percorso | A cosa serve |
+|---|---|
+| `GET /api/ping` | stato pubblico per i monitoraggi |
+| `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
+| `GET /api/health/summary` | misure, esami, visite, infortuni dell'atleta |
+| `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
+| `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
+| `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
+| `GET /api/coach/news` | novità degli atleti per il coach |
+| `GET/POST /api/comms`, `/comms/templates`, `/comms/items`, `/comms/run` | comunicazioni e coda |
+| `GET/POST /api/notify-prefs` | canali per evento e fasce di silenzio |
+| `GET /api/connections`, `POST /api/connections/authorize` | stato e avvio dei collegamenti |
+| `POST /api/nutrition/keys`, `GET /api/nutrition/search` | chiavi personali e ricerca online |
+| `GET /api/me/export`, `POST /api/me/erasure` | portabilità e cancellazione |
+
+### Variabili d'ambiente nuove
+
+`EMAIL_PROVIDER`, `SENDGRID_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`,
+`BREVO_API_KEY`, `FC_SECRET_KEY`, `CRON_SECRET`, `STRAVA_CLIENT_ID` e
+`STRAVA_CLIENT_SECRET` (già presenti), `GARMIN_CONSUMER_KEY`,
+`GARMIN_CONSUMER_SECRET`, `POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
+`COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
+`FATSECRET_CONSUMER_SECRET`, `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`,
+`NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `ADMIN.md`.
+
+### Come provarlo
+
+1. `npm run check` e `npm test` (le suite nuove coprono salute, esami, allegati,
+   calendario, comunicazioni, segreti, OAuth e i quattro fornitori email).
+2. Nell'app: **Salute** → inserisci una misurazione e un referto; **Calendario**
+   → crea un evento per un atleta; **Comunicazioni** → programma un messaggio e
+   premi *Esegui ora*; **Canali** → *Controlla i canali*.
+3. Senza `FC_SECRET_KEY` i collegamenti restano spenti, per scelta: è il
+   comportamento corretto, non un errore.

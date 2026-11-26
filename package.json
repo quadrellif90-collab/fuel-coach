@@ -1,12 +1,12 @@
 {
   "name": "fuel-coach",
-  "version": "3.7.0",
-  "description": "Piattaforma nutrizione per ciclismo e corsa — multi-coach, gruppi atleti, attività sincronizzate, valutazioni fisiologiche, ricette, messaggistica",
+  "version": "4.0.0",
+  "description": "Piattaforma nutrizione per ciclismo e corsa — multi-coach, gruppi atleti, attività sincronizzate, valutazioni fisiologiche, ricette, messaggistica, salute, calendario e comunicazioni",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check app.js && node --check data.js && node --check migrations.js && node --check integrations.js && node --check access.js && node --check channels.js && node --check invites.js && node --check diary.js && node --check recipes.js && node --check physio.js && node --check theme.js && node --check extras.js && node --check extras-health.js && node --check extras-channels.js && node --check extras-recipes.js && node --check extras-invites.js"
+    "check": "for f in server.js app.js data.js migrations.js integrations.js access.js channels.js invites.js diary.js recipes.js physio.js theme.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js routes/health.js routes/planning.js routes/connections.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js; do node --check \"$f\" || exit 1; done"
   },
   "engines": {
     "node": ">=20"

@@ -170,3 +170,77 @@ recuperabili da quel branch.
 Non è una certificazione GDPR né una valutazione d'impatto. Titolare del
 trattamento, basi giuridiche, informativa e consenso restano a carico di chi
 gestisce i dati degli atleti.
+
+---
+
+## Credenziali dei servizi esterni (4.0.0)
+
+### Cifratura a riposo
+
+Token OAuth, chiavi personali dei servizi nutrizionali, webhook Slack e
+credenziali delle applicazioni si salvano **solo cifrati**: AES-256-GCM, IV
+casuale per ogni valore, tag di autenticazione incluso (`secrets.js`). Il
+formato è autodescrittivo (`fc1:iv:tag:dati`), quindi i valori vecchi restano
+leggibili durante una rotazione.
+
+- La chiave sta in `FC_SECRET_KEY`, **fuori dal database**: chi legge un backup
+  non può leggere i segreti.
+- Se la chiave manca, il collegamento viene **rifiutato** con un messaggio
+  esplicito. Non esiste un percorso che salvi un token in chiaro.
+- Cambiare la chiave invalida i token esistenti: gli atleti devono ricollegare i
+  servizi. `secrets.status()` dice sempre se la chiave è configurata.
+
+### Cosa non lascia mai il server
+
+| Dato | Nel browser |
+|---|---|
+| token di accesso e refresh OAuth | assenti |
+| segreto dei token OAuth 1.0a | assenti |
+| chiavi Edamam, Nutritionix, FatSecret | solo maschera (`••••abcd`) |
+| credenziali delle applicazioni | assenti (`providers` rimosso dallo stato) |
+| imprinting dei token personali (`ingest`) | assenti |
+| byte degli allegati | solo link firmati a 60 secondi |
+
+`sanitizeStateForClient()` rimuove ogni campo che comincia per `sealed` o che
+contiene `token`, `secret`, `hash`, `key`, `password`; l'esportazione
+dell'atleta fa la stessa pulizia.
+
+### Scope OAuth e minimo privilegio
+
+| Provider | Scope richiesto | Note |
+|---|---|---|
+| Strava | `activity:read` | sola lettura delle attività |
+| Polar AccessLink | `accesslink.read_all` | unica opzione prevista dall'API |
+| COROS | `read` | accesso partner |
+| Garmin Connect | OAuth 1.0a | richiede programma partner |
+| FatSecret | OAuth 1.0a | accesso al proprio account |
+
+Nessun servizio riceve scope di scrittura. La revoca cancella il token
+dall'archivio e, dove il fornitore lo espone (Strava), chiama anche l'endpoint di
+revoca.
+
+### Registro degli accessi sanitari
+
+Ogni lettura o scrittura di dati sanitari passa da `appendAudit` con azione
+`health.*` (lettura del riepilogo, misurazione, referto, visita, infortunio,
+allegato, esportazione). Il registro contiene azione, ruolo, bersaglio, IP e un
+riassunto: **mai** i valori clinici.
+
+### Diritto all'oblio
+
+`POST /api/me/erasure` (con conferma scritta `CANCELLA`) cancella profilo,
+diario, misure, esami, visite, infortuni, allegati e notifiche, revoca i
+collegamenti dove tecnicamente possibile, chiude le sessioni dell'atleta e
+rimuove i suoi eventi dal calendario. Per i dati già consegnati a Garmin o
+Strava la cancellazione va chiesta nei loro account: è indicato nella risposta.
+
+### Superficie di attacco aggiunta
+
+- Il callback OAuth (`GET /api/connections/callback`) è pubblico per necessità:
+  è protetto da uno `state` monouso di 10 minuti legato all'atleta, e non accetta
+  altro che codici e token del fornitore.
+- `/api/attachments/:id` verifica ruolo e appartenenza prima di firmare il link.
+- `/api/cron/tick` richiede `CRON_SECRET` nell'header `x-cron-secret`.
+- I formati degli allegati sono un elenco chiuso (PDF, JPG, PNG) con limite 6 MB.
+- Il rate limit globale (180 richieste al minuto per IP) copre anche le rotte
+  nuove.

@@ -22,7 +22,10 @@ jobs:
         run: |
           for file in server.js app.js data.js migrations.js integrations.js access.js \
                       channels.js recipes.js physio.js theme.js invites.js diary.js \
-                      extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js; do
+                      mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js \
+                      routes/health.js routes/planning.js routes/connections.js \
+                      extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js \
+                      extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js; do
             node --check "$file"
           done
       - name: Run tests
@@ -55,7 +58,7 @@ jobs:
           # Assegnazione di un valore letterale a una variabile sensibile:
           # una costante che LEGGE una variabile d'ambiente non è un segreto.
           if grep -rInE --exclude-dir=.git --exclude=ci.yml --exclude='.env.example' \
-              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|COACH_PASSWORD|TELEGRAM_BOT_TOKEN|WHATSAPP_TOKEN)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=:-]{12,}['\"]" . ; then
+              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|SENDGRID_API_KEY|MAILGUN_API_KEY|BREVO_API_KEY|FC_SECRET_KEY|CRON_SECRET|COACH_PASSWORD|TELEGRAM_BOT_TOKEN|WHATSAPP_TOKEN|GARMIN_CONSUMER_SECRET|POLAR_CLIENT_SECRET|COROS_CLIENT_SECRET|FATSECRET_CONSUMER_SECRET|EDAMAM_APP_KEY|NUTRITIONIX_APP_KEY)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=:-]{12,}['\"]" . ; then
             fail=1
           fi
           if [ "$fail" = "1" ]; then

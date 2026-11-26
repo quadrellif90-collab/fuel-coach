@@ -1,0 +1,620 @@
+/* Fuel Coach — scheda Salute: parametri biometrici con grafici, esami del
+   sangue con intervalli di riferimento, visite mediche con allegati e
+   infortuni. La stessa vista serve all'atleta (i suoi dati) e al coach (quelli
+   dell'atleta aperto). */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  var X = window.FCX;
+  var H = window.FCHealth;
+  var B = window.FCBlood;
+  var P = window.FCPhysio;
+  if (!FC || !X || !H) return;
+
+  var esc = X.esc;
+  var api = FC.util.api;
+  var view = { tab: 'parametri', metric: 'weight' };
+  var cache = { athleteId: '', data: null, at: 0, loading: false };
+  var staff = { athleteId: '', data: null, at: 0, loading: false };
+
+  function currentAthlete() {
+    var me = FC.getMe ? FC.getMe() : null;
+    if (FC.getRole && FC.getRole() === 'atleta') {
+      var mine = FC.model.athleteById(me && me.athleteId);
+      return mine || null;
+    }
+    return null;
+  }
+
+  function bucket(forStaff) { return forStaff ? staff : cache; }
+
+  /* Carica una volta ogni mezzo minuto: le schede si ridisegnano spesso. */
+  function ensureLoad(athleteId, forStaff, rerender) {
+    var slot = bucket(forStaff);
+    if (!athleteId) return;
+    if (slot.loading) return;
+    if (slot.athleteId === athleteId && slot.data && Date.now() - slot.at < 30000) return;
+    slot.loading = true;
+    api('GET', '/api/health/summary?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
+      slot.athleteId = athleteId;
+      slot.data = data;
+      slot.at = Date.now();
+      slot.loading = false;
+      if (rerender) rerender();
+    }).catch(function (error) {
+      slot.loading = false;
+      slot.error = (error && error.message) || 'dati non disponibili';
+      if (rerender) rerender();
+    });
+  }
+
+  function dataOf(athleteId, forStaff) {
+    var slot = bucket(forStaff);
+    return slot.athleteId === athleteId ? slot.data : null;
+  }
+
+  function flagChip(flag) {
+    if (!flag || flag === 'ok') return '<span class="chan-pill on">nella norma</span>';
+    var label = flag === 'critical' ? 'molto fuori' : (flag === 'high' ? 'alto' : 'basso');
+    return '<span class="chan-pill flag-' + esc(flag) + '">' + esc(label) + '</span>';
+  }
+
+  /* ---------------- parametri ---------------- */
+  function metricTile(key, row) {
+    var metric = H.BY_KEY[key];
+    if (!metric) return '';
+    if (!row) {
+      return '<div class="kpi"><span>' + esc(metric.label) + '</span><b>—</b><em>nessun dato</em></div>';
+    }
+    return '<div class="kpi"><span>' + esc(metric.label) + '</span><b>' +
+      esc(String(row.value).replace('.', ',')) + ' <em>' + esc(metric.unit) + '</em></b>' +
+      '<em>' + esc(row.date) + (row.flag !== 'ok' ? ' · ' + esc(row.flag === 'critical' ? 'da controllare' : (row.flag === 'high' ? 'sopra il range' : 'sotto il range')) : '') + '</em></div>';
+  }
+
+  function metricChart(metrics) {
+    var metric = H.BY_KEY[view.metric] || H.BY_KEY.weight;
+    if (!P) return '<div class="chart-empty">Grafici non disponibili in questa versione.</div>';
+    var points = H.series(metrics, metric.key);
+    if (points.length < 2) {
+      return '<div class="chart-empty">Servono almeno due misurazioni di ' + esc(metric.label.toLowerCase()) + ' per disegnare l\'andamento.</div>';
+    }
+    var average = H.movingAverage(points, 5);
+    var series = [{ name: metric.label, color: 'var(--accent)', points: points, area: true, trend: true }];
+    if (points.length >= 5) series.push({ name: 'Media 5', color: 'var(--gold)', points: average });
+    return P.lineChart({ series: series, height: 220, label: 'Andamento di ' + metric.label }) +
+      '<div class="chart-legend">' +
+        '<span><i style="background:var(--accent)"></i>' + esc(metric.label) + ' (' + esc(metric.unit) + ')</span>' +
+        (points.length >= 5 ? '<span><i style="background:var(--gold)"></i>media mobile a 5 valori</span>' : '') +
+        (metric.low !== null ? '<span>range ' + metric.low + '–' + metric.high + ' ' + esc(metric.unit) + '</span>' : '') +
+      '</div>';
+  }
+
+  function fieldRow(label, name, options) {
+    var opts = options || {};
+    return '<label class="field"><span>' + esc(label) + '</span>' +
+      '<input class="input' + (opts.num ? ' num' : '') + '" id="' + name + '" type="' + (opts.type || (opts.num ? 'number' : 'text')) + '"' +
+      (opts.step ? ' step="' + opts.step + '"' : '') + (opts.value !== undefined ? ' value="' + esc(opts.value) + '"' : '') +
+      (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '></label>';
+  }
+
+  function parametriSection(a, data, forStaff) {
+    var summary = data.summary || {};
+    var latest = summary.latest || {};
+    var metrics = data.metrics || [];
+    var metricOptions = H.METRICS.map(function (m) {
+      return '<option value="' + m.key + '"' + (view.metric === m.key ? ' selected' : '') + '>' + esc(m.label) + '</option>';
+    }).join('');
+    var rows = metrics.slice().reverse().slice(0, 12).map(function (m) {
+      var values = H.METRICS.map(function (metric) {
+        var value = m[metric.key];
+        if (value === undefined || value === null) return '';
+        return esc(metric.label.split(' ')[0]) + ' ' + String(value).replace('.', ',');
+      }).filter(Boolean).join(' · ');
+      return '<div class="list-row"><div><b>' + esc(m.date) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(values || '—') + '</div>' +
+        (m.source && m.source !== 'manuale' ? '<div class="hint" style="margin:0">importato da ' + esc(m.source) + '</div>' : '') +
+        '</div><button class="btn ghost sm danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button></div>';
+    }).join('') || '<div class="empty">Nessuna misurazione registrata.</div>';
+
+    return '<div class="card"><div class="card-head"><h2>Panoramica</h2>' +
+        ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">tutto nella norma</span>') +
+      '</div>' +
+      '<div class="tiles">' + H.METRICS.map(function (m) { return metricTile(m.key, latest[m.key]); }).join('') + '</div>' +
+      ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {
+        return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
+      }).join(' · ') + '</p>' : '') +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Andamento</h2>' +
+      '<select class="input" id="clinicMetric" data-clinic-metric="1" style="max-width:220px">' + metricOptions + '</select>' +
+    '</div>' + metricChart(metrics) + '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Nuova misurazione</h2></div>' +
+      '<div class="grid g2">' +
+        fieldRow('Data', 'clinicDate', { type: 'date', value: X.today() }) +
+        fieldRow('Peso (kg)', 'clinicWeight', { num: true, step: '0.1', placeholder: 'es. 68,4' }) +
+        fieldRow('FC a riposo (bpm)', 'clinicRhr', { num: true, placeholder: 'es. 48' }) +
+        fieldRow('HRV (ms)', 'clinicHrv', { num: true, placeholder: 'es. 72' }) +
+        fieldRow('Saturazione (%)', 'clinicSpo2', { num: true, placeholder: 'es. 98' }) +
+        fieldRow('Temperatura (°C)', 'clinicTemp', { num: true, step: '0.1', placeholder: 'es. 36,4' }) +
+        fieldRow('Pressione sistolica', 'clinicBpSys', { num: true, placeholder: 'es. 120' }) +
+        fieldRow('Pressione diastolica', 'clinicBpDia', { num: true, placeholder: 'es. 80' }) +
+      '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<button class="btn primary" data-clinic-metric-save="1" data-athlete="' + esc(a.id) + '">Salva misurazione</button>' +
+        '<label class="btn ghost" style="cursor:pointer">Importa da Apple Health / Health Connect' +
+          '<input type="file" id="clinicImport" accept=".xml,.csv,.txt" style="display:none" data-clinic-import="' + esc(a.id) + '">' +
+        '</label>' +
+      '</div>' +
+      '<p class="hint">Apple Health: Salute → icona profilo → Esporta tutti i dati sanitari, poi scegli il file <code>export.xml</code>. Health Connect / Google Fit: esporta in CSV con colonne tipo, data, valore. La PWA non può leggere HealthKit direttamente: è iOS a non consentirlo.</p>' +
+      '<div id="clinicImportResult" class="hint"></div>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Ultime misurazioni</h2><span class="hint" style="margin:0">' + metrics.length + ' in archivio</span></div>' + rows + '</div>';
+  }
+
+  /* ---------------- esami ---------------- */
+  function esamiSection(a, data) {
+    var panels = (data.panels || []).slice().reverse();
+    var latest = data.latestPanel;
+    var selectedId = view.panelId || (latest && latest.id);
+    var selected = panels.find(function (p) { return p.id === selectedId; }) || latest;
+    var table = '';
+    if (selected) {
+      var evaluated = B.evaluate(selected, a.sex, a.age);
+      table = '<div class="table-wrap"><table class="table"><thead><tr><th>Esame</th><th>Valore</th><th>Intervallo</th><th>Esito</th></tr></thead><tbody>' +
+        evaluated.rows.map(function (row) {
+          return '<tr><td>' + esc(row.label) + '</td><td>' + esc(String(row.value).replace('.', ',')) + ' ' + esc(row.unit) + '</td>' +
+            '<td>' + (row.low !== null ? esc(row.low + ' – ' + row.high) : '—') + '</td>' +
+            '<td>' + flagChip(row.flag) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (selected.attachmentId ? '<p class="hint">Referto allegato: <button class="btn sm ghost" data-clinic-attachment="' + esc(selected.attachmentId) + '">Apri il PDF</button></p>' : '');
+    } else {
+      table = '<div class="empty">Nessun esame registrato: incolla i valori del referto qui sotto.</div>';
+    }
+    var history = panels.slice(0, 12).map(function (p) {
+      return '<div class="list-row"><div><b>' + esc(p.date) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc((p.values || []).length + ' esami') + (p.lab ? ' · ' + esc(p.lab) : '') + '</div></div>' +
+        '<div class="row" style="gap:6px">' +
+          '<button class="btn sm ghost" data-clinic-panel="' + esc(p.id) + '">Apri</button>' +
+          '<label class="btn sm ghost" style="cursor:pointer">PDF<input type="file" accept="application/pdf" style="display:none" data-clinic-upload="' + esc(p.id) + '" data-athlete="' + esc(a.id) + '"></label>' +
+          '<button class="btn sm ghost danger" data-clinic-panel-del="' + esc(p.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
+        '</div></div>';
+    }).join('') || '<div class="empty">Nessun referto.</div>';
+
+    return '<div class="card"><div class="card-head"><h2>Esami del sangue</h2>' +
+        (selected ? '<span class="chip">' + esc(selected.date) + '</span>' : '') + '</div>' +
+      table + '</div>' +
+      '<div class="card"><div class="card-head"><h2>Nuovo referto</h2></div>' +
+        '<div class="grid g2">' +
+          fieldRow('Data del prelievo', 'clinicPanelDate', { type: 'date', value: X.today() }) +
+          fieldRow('Laboratorio', 'clinicPanelLab', { placeholder: 'facoltativo' }) +
+        '</div>' +
+        '<label class="field" style="margin-top:8px"><span>Incolla il referto (una riga per esame)</span>' +
+          '<textarea class="input" id="clinicPanelText" rows="6" placeholder="Emoglobina 14,2 g/dL&#10;Ferritina 45 ng/mL"></textarea></label>' +
+        '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+          '<button class="btn" data-clinic-parse="1">Leggi e mostra</button>' +
+          '<button class="btn primary" data-clinic-panel-save="1" data-athlete="' + esc(a.id) + '">Salva referto</button>' +
+        '</div>' +
+        '<div id="clinicParsed" class="hint"></div>' +
+        '<p class="hint">Gli intervalli sono indicativi per un adulto che si allena; il referto del laboratorio resta il riferimento.</p>' +
+      '</div>' +
+      '<div class="card"><div class="card-head"><h2>Storico referti</h2></div>' + history + '</div>';
+  }
+
+  /* ---------------- visite ---------------- */
+  function visiteSection(a, data) {
+    var visits = (data.visits || []).slice().sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); });
+    var upcoming = H.upcomingVisits(visits, X.today());
+    var rows = visits.map(function (v) {
+      var days = v.nextDue ? H.daysUntil(v.nextDue, X.today()) : null;
+      return '<div class="list-row"><div><b>' + esc(v.date) + ' · ' + esc(v.type) + '</b>' +
+        (v.doctor || v.place ? '<div class="hint" style="margin:0">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (v.outcome ? '<div class="hint" style="margin:0">' + esc(v.outcome.slice(0, 200)) + '</div>' : '') +
+        (v.nextDue ? '<div class="hint" style="margin:0">controllo entro ' + esc(v.nextDue) +
+          (days !== null ? ' (' + (days >= 0 ? 'tra ' + days + ' giorni' : 'scaduto da ' + Math.abs(days) + ' giorni') + ')' : '') + '</div>' : '') +
+        '</div><div class="row" style="gap:6px">' +
+          (v.attachmentId ? '<button class="btn sm ghost" data-clinic-attachment="' + esc(v.attachmentId) + '">Allegato</button>' : '<label class="btn sm ghost" style="cursor:pointer">Allega<input type="file" accept="application/pdf,image/*" style="display:none" data-clinic-upload="' + esc(v.id) + '" data-athlete="' + esc(a.id) + '"></label>') +
+          '<button class="btn sm ghost danger" data-clinic-visit-del="' + esc(v.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
+        '</div></div>';
+    }).join('') || '<div class="empty">Nessuna visita registrata.</div>';
+
+    return '<div class="card"><div class="card-head"><h2>Visite mediche</h2>' +
+        (upcoming.length ? '<span class="chan-pill ' + (upcoming[0].days <= 30 ? 'flag-high' : 'on') + '">prossimo controllo tra ' + upcoming[0].days + ' giorni</span>' : '') +
+      '</div>' + rows + '</div>' +
+      '<div class="card"><div class="card-head"><h2>Registra una visita</h2></div>' +
+        '<div class="grid g2">' +
+          fieldRow('Data', 'clinicVisitDate', { type: 'date', value: X.today() }) +
+          fieldRow('Tipo di visita', 'clinicVisitType', { placeholder: 'es. Visita medico-sportiva' }) +
+          fieldRow('Medico o struttura', 'clinicVisitDoctor', { placeholder: 'facoltativo' }) +
+          fieldRow('Prossimo controllo', 'clinicVisitNext', { type: 'date' }) +
+        '</div>' +
+        '<label class="field" style="margin-top:8px"><span>Esito</span><textarea class="input" id="clinicVisitOutcome" rows="3"></textarea></label>' +
+        '<button class="btn primary" data-clinic-visit-save="1" data-athlete="' + esc(a.id) + '">Salva visita</button>' +
+      '</div>';
+  }
+
+  /* ---------------- infortuni ---------------- */
+  function infortuniSection(a, data) {
+    var injuries = (data.injuries || []).slice().reverse();
+    var rows = injuries.map(function (inj) {
+      var days = H.injuryDays(inj, X.today());
+      return '<div class="list-row"><div><b>' + esc(inj.region) + ' · ' + esc(inj.diagnosis || 'infortunio') + '</b>' +
+        '<div class="hint" style="margin:0">dal ' + esc(inj.startDate) + (days !== null ? ' · ' + days + ' giorni' : '') +
+        (inj.returnDate ? ' · ritorno ' + esc(inj.returnDate) : '') + '</div>' +
+        (inj.treatment ? '<div class="hint" style="margin:0">' + esc(inj.treatment.slice(0, 200)) + '</div>' : '') +
+        '</div><div class="row" style="gap:6px">' +
+          '<select class="input" style="width:auto" data-clinic-injury-status="' + esc(inj.id) + '" data-athlete="' + esc(a.id) + '">' +
+            H.INJURY_STATUS.map(function (s) { return '<option value="' + s + '"' + (inj.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
+          '</select>' +
+          '<button class="btn sm ghost danger" data-clinic-injury-del="' + esc(inj.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
+        '</div></div>';
+    }).join('') || '<div class="empty">Nessun infortunio registrato.</div>';
+
+    return '<div class="card"><div class="card-head"><h2>Infortuni e riabilitazione</h2>' +
+        '<span class="chip">' + H.activeInjuries(injuries).length + ' attivi</span></div>' + rows + '</div>' +
+      '<div class="card"><div class="card-head"><h2>Segnala un infortunio</h2></div>' +
+        '<div class="grid g2">' +
+          fieldRow('Data di insorgenza', 'clinicInjDate', { type: 'date', value: X.today() }) +
+          '<label class="field"><span>Distretto</span><select class="input" id="clinicInjRegion">' +
+            H.REGIONS.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
+          fieldRow('Diagnosi', 'clinicInjDiagnosis', { placeholder: 'es. tendinopatia rotulea' }) +
+          fieldRow('Ritorno all’attività', 'clinicInjReturn', { type: 'date' }) +
+        '</div>' +
+        '<label class="field" style="margin-top:8px"><span>Trattamento</span><textarea class="input" id="clinicInjTreatment" rows="3"></textarea></label>' +
+        '<button class="btn primary" data-clinic-injury-save="1" data-athlete="' + esc(a.id) + '">Salva infortunio</button>' +
+      '</div>';
+  }
+
+  function pane(a, forStaff) {
+    if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
+    ensureLoad(a.id, forStaff, forStaff ? FC.render : X.render);
+    var data = dataOf(a.id, forStaff);
+    if (!data) {
+      var slot = bucket(forStaff);
+      return '<div class="card"><div class="card-head"><h2>Salute</h2></div><div class="empty">' +
+        esc(slot.error || 'Caricamento dei dati sanitari…') + '</div></div>';
+    }
+    var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni']];
+    var body = '';
+    if (view.tab === 'esami') body = esamiSection(a, data);
+    else if (view.tab === 'visite') body = visiteSection(a, data);
+    else if (view.tab === 'infortuni') body = infortuniSection(a, data);
+    else body = parametriSection(a, data, forStaff);
+    return '<div class="tabs" style="margin-bottom:14px">' + tabs.map(function (t) {
+      return '<button data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('') + '</div>' + body;
+  }
+
+  /* ---------------- import ---------------- */
+
+  function parseAppleHealth(text) {
+    var rows = [];
+    var types = {
+      HKQuantityTypeIdentifierBodyMass: { key: 'weight', factor: 1, digits: 1 },
+      HKQuantityTypeIdentifierRestingHeartRate: { key: 'rhr', factor: 1, digits: 0 },
+      HKQuantityTypeIdentifierHeartRateVariabilitySDNN: { key: 'hrv', factor: 1, digits: 0 },
+      HKQuantityTypeIdentifierOxygenSaturation: { key: 'spo2', factor: 100, digits: 0 },
+      HKQuantityTypeIdentifierBodyTemperature: { key: 'temp', factor: 1, digits: 1 }
+    };
+    var byDate = {};
+    try {
+      var doc = new DOMParser().parseFromString(text, 'text/xml');
+      var records = doc.getElementsByTagName('Record');
+      var count = Math.min(records.length, 20000);
+      for (var i = 0; i < count; i += 1) {
+        var record = records[i];
+        var type = record.getAttribute('type');
+        var rule = types[type];
+        if (!rule) continue;
+        var date = String(record.getAttribute('startDate') || '').slice(0, 10);
+        var value = Number(String(record.getAttribute('value') || '').replace(',', '.'));
+        if (!H.isDate(date) || !isFinite(value)) continue;
+        var slot = byDate[date] || (byDate[date] = { date: date, samples: {} });
+        var bucket = slot.samples[rule.key] || (slot.samples[rule.key] = []);
+        bucket.push(value * rule.factor);
+      }
+    } catch (e) {
+      return { error: 'File non leggibile: serve l’export XML di Apple Health' };
+    }
+    Object.keys(byDate).forEach(function (date) {
+      var row = { date: date };
+      var samples = byDate[date].samples;
+      Object.keys(samples).forEach(function (key) {
+        var values = samples[key];
+        if (!values.length) return;
+        var sum = values.reduce(function (s, v) { return s + v; }, 0);
+        row[key] = Math.round((sum / values.length) * 10) / 10;
+      });
+      if (Object.keys(row).length > 1) rows.push(row);
+    });
+    return { rows: rows.slice(-1200) };
+  }
+
+  function parseHealthConnectCsv(text) {
+    var labels = {
+      'peso': 'weight', 'weight': 'weight', 'body mass': 'weight',
+      'fc a riposo': 'rhr', 'resting heart rate': 'rhr', 'rhr': 'rhr',
+      'hrv': 'hrv', 'saturazione': 'spo2', 'spo2': 'spo2', 'oxygen saturation': 'spo2',
+      'temperatura': 'temp', 'temperature': 'temp', 'body temperature': 'temp'
+    };
+    var rows = [];
+    var byDate = {};
+    String(text || '').split(/[\r\n]+/).slice(0, 6000).forEach(function (line) {
+      var parts = line.split(/[;,\t]/).map(function (p) { return p.trim(); });
+      if (parts.length < 3) return;
+      var key = labels[parts[0].toLowerCase()];
+      if (!key) return;
+      var date = /^\d{4}-\d{2}-\d{2}/.test(parts[1]) ? parts[1].slice(0, 10) : '';
+      if (!date && /^\d{4}-\d{2}-\d{2}/.test(parts[2])) date = parts[2].slice(0, 10);
+      var value = Number(String(parts[2]).replace(',', '.'));
+      if (!date || !isFinite(value)) return;
+      var row = byDate[date] || (byDate[date] = { date: date });
+      if (row[key] === undefined) row[key] = value;
+    });
+    Object.keys(byDate).forEach(function (date) { rows.push(byDate[date]); });
+    return { rows: rows.slice(-1200) };
+  }
+
+  /* ---------------- azioni ---------------- */
+  function readNumber(id) {
+    var field = X.byId(id);
+    if (!field || field.value === '') return null;
+    var value = Number(String(field.value).replace(',', '.'));
+    return isFinite(value) ? value : null;
+  }
+  function readValue(id) { var field = X.byId(id); return field ? field.value : ''; }
+
+  function targetAthlete(element) {
+    var id = element && element.getAttribute ? element.getAttribute('data-athlete') : '';
+    return id || (currentAthlete() && currentAthlete().id) || '';
+  }
+
+  function afterChange(forStaff) {
+    bucket(forStaff).at = 0;
+    if (forStaff) FC.render(); else X.render();
+  }
+
+  function saveMetric(element) {
+    var body = {
+      athleteId: targetAthlete(element),
+      date: readValue('clinicDate'),
+      weight: readNumber('clinicWeight'),
+      rhr: readNumber('clinicRhr'),
+      hrv: readNumber('clinicHrv'),
+      spo2: readNumber('clinicSpo2'),
+      temp: readNumber('clinicTemp'),
+      bpSys: readNumber('clinicBpSys'),
+      bpDia: readNumber('clinicBpDia')
+    };
+    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia'].some(function (key) { return body[key] !== null; });
+    if (!filled) { X.toast('Inserisci almeno un valore', true); return; }
+    api('POST', '/api/health/metrics', body).then(function () {
+      X.toast('Misurazione salvata');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
+  function parsePanel() {
+    var host = X.byId('clinicParsed');
+    var parsed = B.parseReport(readValue('clinicPanelText'));
+    window.__clinicParsed = parsed.values;
+    if (!host) return;
+    if (!parsed.values.length) {
+      host.innerHTML = '<div class="notice">Nessun esame riconosciuto. Controlla i nomi: ' +
+        esc(B.ANALYTES.slice(0, 8).map(function (a) { return a.label; }).join(', ')) + '…</div>';
+      return;
+    }
+    host.innerHTML = '<div class="notice"><b>' + parsed.values.length + ' esami letti</b></div>' +
+      '<div class="table-wrap"><table class="table"><tbody>' +
+      parsed.values.map(function (v) {
+        return '<tr><td>' + esc(v.label) + '</td><td>' + esc(String(v.value).replace('.', ',')) + ' ' + esc(v.unit) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      (parsed.unknown.length ? '<p class="hint">Righe non riconosciute: ' + esc(parsed.unknown.slice(0, 6).join(' · ')) + '</p>' : '');
+  }
+
+  function savePanel(element) {
+    var values = window.__clinicParsed || [];
+    if (!values.length) { X.toast('Prima leggi il referto con “Leggi e mostra”', true); return; }
+    api('POST', '/api/health/blood', {
+      athleteId: targetAthlete(element),
+      date: readValue('clinicPanelDate'),
+      lab: readValue('clinicPanelLab'),
+      values: values
+    }).then(function (r) {
+      X.toast('Referto salvato');
+      if (r && r.panel) view.panelId = r.panel.id;
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
+  }
+
+  function saveVisit(element) {
+    api('POST', '/api/health/visits', {
+      athleteId: targetAthlete(element),
+      date: readValue('clinicVisitDate'),
+      type: readValue('clinicVisitType'),
+      doctor: readValue('clinicVisitDoctor'),
+      nextDue: readValue('clinicVisitNext'),
+      outcome: readValue('clinicVisitOutcome')
+    }).then(function () {
+      X.toast('Visita salvata');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
+  function saveInjury(element) {
+    api('POST', '/api/health/injuries', {
+      athleteId: targetAthlete(element),
+      startDate: readValue('clinicInjDate'),
+      region: readValue('clinicInjRegion'),
+      diagnosis: readValue('clinicInjDiagnosis'),
+      treatment: readValue('clinicInjTreatment'),
+      returnDate: readValue('clinicInjReturn'),
+      status: 'attivo'
+    }).then(function () {
+      X.toast('Infortunio registrato');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
+  }
+
+  function upload(element, id, panelOrVisit) {
+    var file = element.files && element.files[0];
+    var athleteId = element.getAttribute('data-athlete') || '';
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024) { X.toast('File troppo grande: il limite è 6 MB', true); return; }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var payload = {
+        athleteId: athleteId,
+        name: file.name,
+        mime: file.type || 'application/pdf',
+        data: String(event.target.result || ''),
+        kind: 'referto'
+      };
+      if (panelOrVisit === 'panel') payload.panelId = id;
+      if (panelOrVisit === 'visit') payload.visitId = id;
+      api('POST', '/api/health/attachment', payload).then(function () {
+        X.toast('Allegato caricato');
+        afterChange(true);
+        afterChange(false);
+      }).catch(function (error) { X.toast((error && error.message) || 'Caricamento non riuscito', true); });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function importFile(element) {
+    var file = element.files && element.files[0];
+    var athleteId = element.getAttribute('data-clinic-import') || '';
+    var host = X.byId('clinicImportResult');
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var text = String(event.target.result || '');
+      var parsed = /\.xml$/i.test(file.name) || text.indexOf('<HealthData') >= 0 ? parseAppleHealth(text) : parseHealthConnectCsv(text);
+      if (parsed.error) { if (host) host.textContent = parsed.error; return; }
+      if (!parsed.rows.length) { if (host) host.textContent = 'Nessun dato riconosciuto nel file.'; return; }
+      api('POST', '/api/health/import', {
+        athleteId: athleteId,
+        source: /\.xml$/i.test(file.name) ? 'apple-health' : 'health-connect',
+        rows: parsed.rows
+      }).then(function (r) {
+        if (host) {
+          host.innerHTML = 'Importate <b>' + (r.report.imported || 0) + '</b> giornate' +
+            (r.report.merged ? ' · ' + r.report.merged + ' già presenti' : '') +
+            (r.report.skipped ? ' · ' + r.report.skipped + ' righe non valide' : '');
+        }
+        afterChange(true);
+        afterChange(false);
+      }).catch(function (error) { if (host) host.textContent = (error && error.message) || 'Importazione non riuscita'; });
+    };
+    reader.readAsText(file);
+  }
+
+  function onClick(event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+
+    var tab = t.closest('[data-clinic-tab]');
+    if (tab) { view.tab = tab.getAttribute('data-clinic-tab'); X.render(); FC.render(); return; }
+
+    var panelOpen = t.closest('[data-clinic-panel]');
+    if (panelOpen) { view.panelId = panelOpen.getAttribute('data-clinic-panel'); view.tab = 'esami'; X.render(); FC.render(); return; }
+
+    var save = t.closest('[data-clinic-metric-save]');
+    if (save) { saveMetric(save); return; }
+
+    var metricDel = t.closest('[data-clinic-metric-del]');
+    if (metricDel) {
+      api('DELETE', '/api/health/metrics', { id: metricDel.getAttribute('data-clinic-metric-del'), athleteId: targetAthlete(metricDel) })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
+      return;
+    }
+
+    var parse = t.closest('[data-clinic-parse]');
+    if (parse) { parsePanel(); return; }
+
+    var panelSave = t.closest('[data-clinic-panel-save]');
+    if (panelSave) { savePanel(panelSave); return; }
+
+    var panelDel = t.closest('[data-clinic-panel-del]');
+    if (panelDel) {
+      api('DELETE', '/api/health/blood', { id: panelDel.getAttribute('data-clinic-panel-del'), athleteId: targetAthlete(panelDel) })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+
+    var visitSave = t.closest('[data-clinic-visit-save]');
+    if (visitSave) { saveVisit(visitSave); return; }
+
+    var visitDel = t.closest('[data-clinic-visit-del]');
+    if (visitDel) {
+      api('DELETE', '/api/health/visits', { id: visitDel.getAttribute('data-clinic-visit-del'), athleteId: targetAthlete(visitDel) })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
+      return;
+    }
+
+    var injurySave = t.closest('[data-clinic-injury-save]');
+    if (injurySave) { saveInjury(injurySave); return; }
+
+    var injuryDel = t.closest('[data-clinic-injury-del]');
+    if (injuryDel) {
+      api('DELETE', '/api/health/injuries', { id: injuryDel.getAttribute('data-clinic-injury-del'), athleteId: targetAthlete(injuryDel) })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+
+    var attachment = t.closest('[data-clinic-attachment]');
+    if (attachment) {
+      api('GET', '/api/attachments/' + encodeURIComponent(attachment.getAttribute('data-clinic-attachment')))
+        .then(function (r) { if (r && r.url) window.open(r.url, '_blank', 'noopener'); })
+        .catch(function (error) { X.toast((error && error.message) || 'Allegato non disponibile', true); });
+      return;
+    }
+  }
+
+  function onChange(event) {
+    var t = event.target;
+    if (!t) return;
+    if (t.getAttribute && t.getAttribute('data-clinic-metric') === '1') {
+      view.metric = t.value;
+      X.render();
+      FC.render();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-clinic-import')) { importFile(t); return; }
+    if (t.getAttribute && t.getAttribute('data-clinic-upload')) {
+      var id = t.getAttribute('data-clinic-upload');
+      var isPanel = !!(X.byId('clinicPanelText') && (cache.data || staff.data) && ((cache.data || staff.data).panels || []).some(function (p) { return p.id === id; }));
+      upload(t, id, isPanel ? 'panel' : 'visit');
+      return;
+    }
+    var status = t.getAttribute && t.getAttribute('data-clinic-injury-status');
+    if (status) {
+      api('PATCH', '/api/health/injuries', { id: status, athleteId: t.getAttribute('data-athlete') || '', status: t.value })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non aggiornato', true); });
+    }
+  }
+
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', onChange);
+
+  window.FCClinic = {
+    athletePane: function (a) { return pane(a, false); },
+    coachPane: function (a) { return pane(a, true); },
+    reset: function (athleteId) {
+      staff.athleteId = athleteId || '';
+      staff.data = null;
+      staff.at = 0;
+    }
+  };
+})();

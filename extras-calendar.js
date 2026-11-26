@@ -1,0 +1,370 @@
+/* Fuel Coach — calendario del coach (giorno, settimana, mese) e prossimi
+   impegni per l'atleta. Gli eventi arrivano con lo stato dell'archivio, quindi
+   la vista si disegna senza chiamate aggiuntive. */
+(function () {
+  'use strict';
+
+  var FC = window.FC;
+  var X = window.FCX;
+  var C = window.FCCalendar;
+  if (!FC || !X || !C) return;
+
+  var esc = X.esc;
+  var api = FC.util.api;
+  var view = { mode: 'mese', anchor: X.today(), athleteId: '', type: '', editing: '' };
+
+  function events() {
+    var s = X.state();
+    return s && s.calendar && Array.isArray(s.calendar.events) ? s.calendar.events : [];
+  }
+
+  function athletes() {
+    var s = X.state();
+    return s && Array.isArray(s.athletes) ? s.athletes : [];
+  }
+
+  function nameOf(id) {
+    var found = athletes().find(function (a) { return a.id === id; });
+    return found ? found.name.split(' ')[0] : '';
+  }
+
+  function range() {
+    if (view.mode === 'giorno') return { from: view.anchor, to: view.anchor };
+    if (view.mode === 'settimana') {
+      var start = C.startOfWeek(view.anchor);
+      return { from: start, to: C.addDays(start, 6) };
+    }
+    var weeks = C.monthMatrix(view.anchor);
+    return { from: weeks[0][0], to: weeks[5][6] };
+  }
+
+  function filters() {
+    return { athleteId: view.athleteId, type: view.type };
+  }
+
+  function visible(occ) {
+    if (!view.athleteId) return true;
+    return !occ.athleteIds.length || occ.athleteIds.indexOf(view.athleteId) >= 0;
+  }
+
+  function toolbar() {
+    var modes = [['giorno', 'Giorno'], ['settimana', 'Settimana'], ['mese', 'Mese']];
+    var athleteOptions = '<option value="">Tutti gli atleti</option>' + athletes().map(function (a) {
+      return '<option value="' + esc(a.id) + '"' + (view.athleteId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>';
+    }).join('');
+    var typeOptions = '<option value="">Tutti i tipi</option>' + C.TYPES.map(function (t) {
+      return '<option value="' + t.key + '"' + (view.type === t.key ? ' selected' : '') + '>' + esc(t.label) + '</option>';
+    }).join('');
+    return '<div class="card"><div class="card-head">' +
+        '<div class="tabs" style="margin:0">' + modes.map(function (m) {
+          return '<button data-cal-mode="' + m[0] + '" class="' + (view.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm ghost" data-cal-shift="-1">‹</button>' +
+          '<button class="btn sm ghost" data-cal-today="1">Oggi</button>' +
+          '<button class="btn sm ghost" data-cal-shift="1">›</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="row wrap" style="gap:8px">' +
+        '<select class="input" style="max-width:220px" data-cal-filter="athlete">' + athleteOptions + '</select>' +
+        '<select class="input" style="max-width:200px" data-cal-filter="type">' + typeOptions + '</select>' +
+        '<button class="btn primary" data-cal-new="1" style="margin-left:auto">Nuovo evento</button>' +
+      '</div>' +
+      '<p class="hint" style="margin:8px 0 0">Periodo in vista: ' + esc(range().from) + ' → ' + esc(range().to) + '</p>' +
+    '</div>';
+  }
+
+  function chip(occ) {
+    var color = C.typeColor(occ.type);
+    var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
+    return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true" ' +
+      'style="border-left-color:' + color + '">' +
+      '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
+      (names ? '<small>' + esc(names) + (occ.athleteIds.length > 2 ? ' +' + (occ.athleteIds.length - 2) : '') + '</small>' : '') +
+    '</button>';
+  }
+
+  function monthView() {
+    var weeks = C.monthMatrix(view.anchor);
+    var from = weeks[0][0];
+    var to = weeks[5][6];
+    var occurrences = C.occurrencesIn(events(), from, to, filters()).filter(visible);
+    var byDate = {};
+    occurrences.forEach(function (occ) {
+      (byDate[occ.occurrenceDate] = byDate[occ.occurrenceDate] || []).push(occ);
+    });
+    var month = Number(view.anchor.slice(5, 7));
+    return '<div class="card" style="padding:12px">' +
+      '<div class="cal-head">' + C.WEEKDAYS.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
+      weeks.map(function (week) {
+        return '<div class="cal-week">' + week.map(function (date) {
+          var inMonth = Number(date.slice(5, 7)) === month;
+          var isToday = date === X.today();
+          return '<div class="cal-day' + (inMonth ? '' : ' off') + (isToday ? ' today' : '') + '" data-cal-drop="' + esc(date) + '">' +
+            '<span class="cal-num">' + Number(date.slice(8, 10)) + '</span>' +
+            (byDate[date] || []).slice(0, 4).map(chip).join('') +
+            ((byDate[date] || []).length > 4 ? '<small class="hint">+' + (byDate[date].length - 4) + '</small>' : '') +
+          '</div>';
+        }).join('') + '</div>';
+      }).join('') +
+    '</div>';
+  }
+
+  function listView() {
+    var bounds = range();
+    var occurrences = C.occurrencesIn(events(), bounds.from, bounds.to, filters()).filter(visible);
+    if (!occurrences.length) return '<div class="card"><div class="empty">Nessun evento nel periodo scelto.</div></div>';
+    var grouped = {};
+    occurrences.forEach(function (occ) {
+      (grouped[occ.occurrenceDate] = grouped[occ.occurrenceDate] || []).push(occ);
+    });
+    return Object.keys(grouped).sort().map(function (date) {
+      return '<div class="card"><div class="card-head"><h2>' + esc(X.dateLabel ? X.dateLabel(date) : date) + '</h2>' +
+          '<span class="chip">' + grouped[date].length + '</span></div>' +
+        grouped[date].map(function (occ) {
+          return '<div class="list-row"><div><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
+            '<div class="hint" style="margin:0">' + esc(C.typeLabel(occ.type)) +
+            (occ.athleteIds.length ? ' · ' + esc(occ.athleteIds.map(nameOf).filter(Boolean).join(', ')) : ' · tutti') +
+            (occ.place ? ' · ' + esc(occ.place) : '') + '</div></div>' +
+            '<div class="row" style="gap:6px">' +
+              '<button class="btn sm ghost" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Apri</button>' +
+              '<button class="btn sm ghost" data-cal-move="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Sposta</button>' +
+            '</div></div>';
+        }).join('') +
+      '</div>';
+    }).join('');
+  }
+
+  function render(host) {
+    if (!host) return;
+    host.innerHTML =
+      '<div class="page-head"><div><h1>Calendario</h1>' +
+        '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
+      '</div></div>' +
+      toolbar() +
+      (view.mode === 'mese' ? monthView() : listView());
+  }
+
+  /* ---------------- finestra evento ---------------- */
+  function eventForm(occ) {
+    var selected = occ ? occ.athleteIds || [] : (view.athleteId ? [view.athleteId] : []);
+    var days = C.WEEKDAYS.map(function (label, index) {
+      return '<label class="chan-pill"><input type="checkbox" id="calDay' + index + '"' +
+        (occ && occ.recurrence && (occ.recurrence.days || []).indexOf(index) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
+    }).join('');
+    return '<div class="row between"><div><span class="chip">' + (occ ? 'Modifica' : 'Nuovo') + ' evento</span>' +
+        '<h2 style="margin-top:8px">' + esc(occ ? occ.title : 'Evento in calendario') + '</h2></div>' +
+        '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid g2" style="margin-top:12px">' +
+        '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
+        '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
+          return '<option value="' + t.key + '"' + (occ && occ.type === t.key ? ' selected' : '') + '>' + esc(t.label) + '</option>';
+        }).join('') + '</select></label>' +
+        '<label class="field"><span>Data</span><input class="input" id="calStart" type="date" value="' + esc(occ ? occ.startDate : (view.anchor || X.today())) + '"></label>' +
+        '<label class="field"><span>Ora</span><input class="input" id="calTime" type="time" value="' + esc(occ ? (occ.time || '08:00') : '08:00') + '"></label>' +
+        '<label class="field"><span>Luogo</span><input class="input" id="calPlace" value="' + esc(occ ? occ.place || '' : '') + '"></label>' +
+        '<label class="field"><span>Ricorrenza</span><select class="input" id="calFreq">' + C.FREQUENCIES.map(function (f) {
+          return '<option value="' + f + '"' + (occ && occ.recurrence && occ.recurrence.freq === f ? ' selected' : '') + '>' + f + '</option>';
+        }).join('') + '</select></label>' +
+      '</div>' +
+      '<div class="section-title">Atleti</div>' +
+      '<div class="chan-pills">' + athletes().map(function (a) {
+        return '<label class="chan-pill"><input type="checkbox" class="calAthlete" value="' + esc(a.id) + '"' +
+          (selected.indexOf(a.id) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label>';
+      }).join('') + '</div>' +
+      '<div class="section-title">Giorni della ricorrenza settimanale</div>' +
+      '<div class="chan-pills">' + days + '</div>' +
+      '<label class="field" style="margin-top:10px"><span>Note</span><textarea class="input" id="calNotes" rows="3">' + esc(occ ? occ.notes || '' : '') + '</textarea></label>' +
+      '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:12px">' +
+        (occ ? '<button class="btn ghost danger" data-cal-delete="' + esc(occ.id) + '">Elimina</button>' : '') +
+        '<button class="btn primary" data-cal-save="' + (occ ? esc(occ.id) : '') + '">' + (occ ? 'Salva' : 'Crea evento') + '</button>' +
+      '</div>';
+  }
+
+  function openEvent(id) {
+    var occ = events().find(function (e) { return e.id === id; });
+    FC.util.openModal(eventForm(occ || null));
+  }
+
+  function saveEvent(id) {
+    var athleteIds = [];
+    document.querySelectorAll('.calAthlete').forEach(function (input) {
+      if (input.checked) athleteIds.push(input.value);
+    });
+    var days = [];
+    C.WEEKDAYS.forEach(function (label, index) {
+      var box = X.byId('calDay' + index);
+      if (box && box.checked) days.push(index);
+    });
+    var payload = {
+      title: (X.byId('calTitle') || {}).value || 'Evento',
+      type: (X.byId('calType') || {}).value || 'allenamento',
+      startDate: (X.byId('calStart') || {}).value || X.today(),
+      time: (X.byId('calTime') || {}).value || '08:00',
+      place: (X.byId('calPlace') || {}).value || '',
+      notes: (X.byId('calNotes') || {}).value || '',
+      athleteIds: athleteIds,
+      recurrence: {
+        freq: (X.byId('calFreq') || {}).value || 'nessuna',
+        days: days
+      }
+    };
+    if (id) payload.id = id;
+    api(id ? 'PUT' : 'POST', '/api/calendar/events', payload).then(function (r) {
+      var s = X.state();
+      if (s && s.calendar) {
+        s.calendar.events = s.calendar.events || [];
+        if (id) {
+          s.calendar.events = s.calendar.events.map(function (e) { return e.id === id ? r.event : e; });
+        } else {
+          s.calendar.events.push(r.event);
+        }
+      }
+      if (r.conflicts && r.conflicts.length) {
+        X.toast('Evento salvato · ' + r.conflicts.length + ' sovrapposizioni con altri impegni');
+      } else {
+        X.toast(id ? 'Evento aggiornato' : 'Evento creato');
+      }
+      FC.render();
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
+  }
+
+  function moveEvent(element) {
+    var id = element.getAttribute('data-cal-move') || element.getAttribute('data-cal-open');
+    var date = element.getAttribute('data-cal-date');
+    FC.util.openModal(
+      '<div class="row between"><h2>Sposta evento</h2><button class="btn ghost" data-close>×</button></div>' +
+      '<label class="field" style="margin-top:12px"><span>Nuova data</span><input class="input" id="calMoveDate" type="date" value="' + esc(date || X.today()) + '"></label>' +
+      '<label class="field"><span>Ora</span><input class="input" id="calMoveTime" type="time" value=""></label>' +
+      '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-cal-move-save="' + esc(id) + '">Sposta</button></div>'
+    );
+  }
+
+  function applyMove(id) {
+    api('POST', '/api/calendar/events/move', {
+      id: id,
+      startDate: (X.byId('calMoveDate') || {}).value || X.today(),
+      time: (X.byId('calMoveTime') || {}).value || ''
+    }).then(function (r) {
+      var s = X.state();
+      if (s && s.calendar) {
+        s.calendar.events = (s.calendar.events || []).map(function (e) { return e.id === id ? r.event : e; });
+      }
+      X.toast('Evento spostato');
+      FC.render();
+    }).catch(function (error) { X.toast((error && error.message) || 'Non spostato', true); });
+  }
+
+  function shift(direction) {
+    var step = direction > 0 ? 1 : -1;
+    if (view.mode === 'giorno') view.anchor = C.addDays(view.anchor, step);
+    else if (view.mode === 'settimana') view.anchor = C.addDays(view.anchor, step * 7);
+    else {
+      var parts = view.anchor.split('-');
+      var d = new Date(Number(parts[0]), Number(parts[1]) - 1 + step, 1);
+      view.anchor = d.toISOString().slice(0, 10);
+    }
+    FC.render();
+  }
+
+  /* ---------------- eventi del calendario ---------------- */
+  document.addEventListener('click', function (event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+
+    var mode = t.closest('[data-cal-mode]');
+    if (mode) { view.mode = mode.getAttribute('data-cal-mode'); FC.render(); return; }
+    var today = t.closest('[data-cal-today]');
+    if (today) { view.anchor = X.today(); FC.render(); return; }
+    var shiftBtn = t.closest('[data-cal-shift]');
+    if (shiftBtn) { shift(Number(shiftBtn.getAttribute('data-cal-shift')) || 1); return; }
+    var open = t.closest('[data-cal-open]');
+    if (open) { openEvent(open.getAttribute('data-cal-open')); return; }
+    var move = t.closest('[data-cal-move]');
+    if (move) { moveEvent(move); return; }
+    var moveSave = t.closest('[data-cal-move-save]');
+    if (moveSave) { applyMove(moveSave.getAttribute('data-cal-move-save')); return; }
+    var create = t.closest('[data-cal-new]');
+    if (create) { openEvent(''); return; }
+    var save = t.closest('[data-cal-save]');
+    if (save) { saveEvent(save.getAttribute('data-cal-save') || ''); return; }
+    var del = t.closest('[data-cal-delete]');
+    if (del) {
+      var id = del.getAttribute('data-cal-delete');
+      api('DELETE', '/api/calendar/events', { id: id }).then(function () {
+        var s = X.state();
+        if (s && s.calendar) s.calendar.events = (s.calendar.events || []).filter(function (e) { return e.id !== id; });
+        X.toast('Evento eliminato');
+        FC.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+  });
+
+  document.addEventListener('change', function (event) {
+    var t = event.target;
+    if (!t || !t.getAttribute) return;
+    var filter = t.getAttribute('data-cal-filter');
+    if (filter === 'athlete') { view.athleteId = t.value; FC.render(); }
+    if (filter === 'type') { view.type = t.value; FC.render(); }
+  });
+
+  /* Trascinamento con il mouse: sul telefono resta il pulsante “Sposta”. */
+  document.addEventListener('dragstart', function (event) {
+    var chipEl = event.target && event.target.closest ? event.target.closest('[data-cal-open]') : null;
+    if (!chipEl) return;
+    try {
+      event.dataTransfer.setData('text/plain', chipEl.getAttribute('data-cal-open'));
+      event.dataTransfer.effectAllowed = 'move';
+    } catch (e) { /* trascinamento non disponibile */ }
+  });
+
+  document.addEventListener('dragover', function (event) {
+    var cell = event.target && event.target.closest ? event.target.closest('[data-cal-drop]') : null;
+    if (!cell) return;
+    event.preventDefault();
+  });
+
+  document.addEventListener('drop', function (event) {
+    var cell = event.target && event.target.closest ? event.target.closest('[data-cal-drop]') : null;
+    if (!cell) return;
+    event.preventDefault();
+    var id = '';
+    try { id = event.dataTransfer.getData('text/plain'); } catch (e) { id = ''; }
+    if (!id) return;
+    api('POST', '/api/calendar/events/move', { id: id, startDate: cell.getAttribute('data-cal-drop') })
+      .then(function (r) {
+        var s = X.state();
+        if (s && s.calendar) s.calendar.events = (s.calendar.events || []).map(function (e) { return e.id === id ? r.event : e; });
+        X.toast('Evento spostato al ' + cell.getAttribute('data-cal-drop'));
+        FC.render();
+      })
+      .catch(function (error) { X.toast((error && error.message) || 'Non spostato', true); });
+  });
+
+  /* Prossimi impegni per l'atleta: la stessa vista, in sola lettura. */
+  function athleteUpcoming(athlete) {
+    if (!athlete) return '';
+    var from = X.today();
+    var to = C.addDays(from, 14);
+    var occurrences = C.occurrencesIn(events(), from, to).filter(function (occ) {
+      return !occ.athleteIds.length || occ.athleteIds.indexOf(athlete.id) >= 0;
+    }).slice(0, 6);
+    if (!occurrences.length) return '';
+    return '<div class="card"><div class="card-head"><h2>Prossimi impegni</h2>' +
+        '<span class="hint" style="margin:0">prossimi 14 giorni</span></div>' +
+      occurrences.map(function (occ) {
+        return '<div class="list-row"><div><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
+          (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
+          '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) + '</div></div>' +
+          (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
+        '</div>';
+      }).join('') +
+    '</div>';
+  }
+
+  window.FCCalendarView = {
+    render: render,
+    athleteUpcoming: athleteUpcoming
+  };
+})();
