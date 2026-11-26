@@ -86,17 +86,22 @@
     return { low: range[0], high: range[1], unit: analyte.unit, note: note };
   }
 
-  /* 'ok' · 'low' · 'high' · 'critical' (molto distante dall'intervallo). */
+  /* 'ok' · 'low' · 'high' · 'critical' (molto distante dall'intervallo).
+     La distanza è relativa al limite, non all'ampiezza: un intervallo molto
+     largo (ferritina) non deve rendere invisibile un valore dimezzato. */
   function flag(key, value, sex, age) {
     var ref = referenceFor(key, sex, age);
     var n = num(value);
     if (!ref || n === null) return 'ok';
-    var span = Math.max(0.0001, Number(ref.high) - Number(ref.low));
-    if (n < ref.low) {
-      return n < ref.low - span * 0.25 ? 'critical' : 'low';
+    var low = Number(ref.low);
+    var high = Number(ref.high);
+    if (n < low) {
+      if (low > 0 && n < low * 0.6) return 'critical';
+      return 'low';
     }
-    if (n > ref.high) {
-      return n > ref.high + span * 0.25 ? 'critical' : 'high';
+    if (n > high) {
+      if (high > 0 && n > high * 1.5) return 'critical';
+      return 'high';
     }
     return 'ok';
   }
