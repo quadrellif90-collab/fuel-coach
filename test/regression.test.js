@@ -123,7 +123,7 @@ test('Strava OAuth lega lo state monouso alla stessa sessione atleta', function 
   assert.match(server, /stravaOAuthStates\.set\(oauthState/, 'il nonce deve essere conservato lato server');
   assert.match(server, /stravaOAuthStates\.delete\(oauthStateValue\)/, 'il nonce deve essere monouso');
   assert.match(server, /callbackSessionId !== pendingOAuth\.sessionId/, 'il callback deve tornare alla stessa sessione');
-  assert.match(server, /refreshToken = refreshed\.refreshToken/, 'il refresh token ruotato deve essere conservato');
+  assert.match(server, /storeStravaTokens\(integration, refreshed\.accessToken, refreshed\.refreshToken \|\| refreshToken\)/, 'il refresh token ruotato deve essere conservato');
 });
 
 test('il ripristino dei dati dimostrativi richiede la conferma RESET', function () {
