@@ -3,6 +3,43 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.0]
+
+### Aggiunto
+
+- **Le attività si scaricano da sole** (`routes/connections.js`, `server.js`):
+  `syncProvider` rinnova il token scaduto, chiede al servizio le attività
+  dall'ultima sincronizzazione (meno un giorno di margine) e le unisce allo
+  storico con `saveSyncedActivities`. Il timer di `server.js` lo fa ogni
+  mezz'ora per ogni atleta collegato (`runActivitySync`), con un tetto di sei
+  servizi per giro: la sveglia esterna `/api/cron/tick` resta veloce.
+- **Rotta `POST /api/connections/sync`**: con `{provider}` sincronizza un solo
+  servizio, senza sincronizza tutti quelli collegati. Risponde per servizio con
+  `ok`, `added`, `total` e, se qualcosa è andato storto, `error`,
+  `needsReauth` e `rateLimited`.
+- **Pannello Integrazioni**: pulsanti **Sincronizza ora** per servizio e
+  **Sincronizza tutti**, esito con il numero di allenamenti arrivati, data
+  dell'ultima sincronizzazione, ultimo errore e pastiglia **da riautorizzare**
+  con il pulsante **Riautorizza** quando il token è stato revocato.
+- **Test** (`test/sync.test.js`, 11 casi): normalizzazione Strava, Polar e
+  COROS, rinnovo del token scaduto, 401 contro 429, servizio non collegato,
+  Garmin senza programma partner, rete assente. La rete è finta: nessuna
+  richiesta reale.
+
+### Corretto
+
+- **Revoca e chiavi nutrizionali per il coach**: il pannello manda l'atleta nel
+  corpo della richiesta, ma le rotte leggevano solo la query e rispondevano
+  «atleta non trovato». Ora leggono anche il corpo.
+- **Un problema di configurazione non chiede più di riautorizzare**: se Polar
+  non ha l'identificativo dell'atleta, il pannello lo dice senza mandare
+  l'atleta a rifare un collegamento inutile.
+- **Nessuna richiesta può restare appesa**: le chiamate ai fornitori hanno un
+  tempo massimo di 20 secondi (`AbortSignal.timeout`), così un servizio lento
+  non blocca il ciclo periodico né una risposta HTTP.
+- **COROS riceve il periodo in chiaro** (`AAAA-MM-GG`) invece dell'istante
+  dell'ultima sincronizzazione.
+
 ## [4.1.1]
 
 ### Cambiato

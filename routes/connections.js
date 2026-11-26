@@ -12,6 +12,9 @@ const secrets = require('../secrets.js');
 const attachments = require('../attachments.js');
 
 const STATE_TTL_MS = 10 * 60 * 1000;
+/* Nessuna richiesta verso un fornitore deve poter bloccare il ciclo periodico
+   o una risposta HTTP: oltre questo tempo si considera irraggiungibile. */
+const REQUEST_TIMEOUT_MS = 20 * 1000;
 const pending = new Map(); /* state -> { provider, athleteId, createdAt } */
 
 const CONSENT_VERSION = '2026-05';
@@ -221,6 +224,141 @@ async function publicHandle(ctx) {
   return back('errore', 'Flusso non previsto');
 }
 
+/* ---------------- sincronizzazione delle attività ---------------- */
+
+/* Rinnova il token di accesso quando è scaduto, salvando i nuovi valori cifrati.
+   Un errore qui significa che l'atleta deve ripetere l'autorizzazione. */
+async function refreshAccessToken(ctx, athlete, provider, slot, credentials) {
+  const refreshToken = secrets.open(slot.sealedRefresh || '', process.env);
+  if (!refreshToken) return { error: 'token scaduto: ripeti il collegamento', needsReauth: true };
+  const request = oauthBook.refreshRequest(provider, {
+    refreshToken: refreshToken,
+    clientId: credentials.clientId,
+    clientSecret: credentials.clientSecret
+  });
+  if (!request.ok) return { error: request.error, needsReauth: true };
+  try {
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: request.body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    const text = await response.text().catch(function () { return ''; });
+    if (!response.ok) {
+      return { error: 'rinnovo del token non riuscito (HTTP ' + response.status + ')', needsReauth: true };
+    }
+    let payload = {};
+    try { payload = JSON.parse(text || '{}'); } catch (e) { payload = {}; }
+    const token = oauthBook.normalizeToken(provider, payload);
+    if (!token.ok) return { error: 'il servizio non ha restituito un token valido', needsReauth: true };
+    slot.sealedAccess = secrets.seal(token.accessToken, process.env);
+    if (token.refreshToken) slot.sealedRefresh = secrets.seal(token.refreshToken, process.env);
+    slot.expiresAt = token.expiresAt;
+    await ctx.save();
+    return { accessToken: token.accessToken };
+  } catch (e) {
+    return { error: (e && e.message) || 'fornitore non raggiungibile', needsReauth: false };
+  }
+}
+
+/* Scarica le nuove attività di un servizio e le unisce allo storico. Non lancia:
+   ogni esito è descritto nel risultato, così il pannello può dire cosa è andato
+   storto canale per canale. */
+async function syncProvider(ctx, athlete, provider) {
+  const info = oauthBook.PROVIDERS[provider];
+  const slot = integrationOf(athlete, provider);
+  if (!info) return { provider: provider, ok: false, error: 'servizio sconosciuto' };
+  if (!slot || !slot.connected) return { provider: provider, ok: false, error: 'servizio non collegato' };
+  if (info.flow === 'oauth1' && provider === 'garmin') {
+    return { provider: provider, ok: false, error: info.note };
+  }
+  const credentials = appCredentials(ctx.state, provider);
+  let accessToken = secrets.open(slot.sealedAccess || '', process.env);
+  if (!accessToken) {
+    slot.needsReauth = true;
+    slot.error = 'token non leggibile: ripeti il collegamento';
+    await ctx.save();
+    return { provider: provider, ok: false, error: slot.error, needsReauth: true };
+  }
+  if (oauthBook.needsRefresh({ expiresAt: slot.expiresAt }) && slot.sealedRefresh) {
+    const refreshed = await refreshAccessToken(ctx, athlete, provider, slot, credentials);
+    if (refreshed.error) {
+      slot.needsReauth = true;
+      slot.error = refreshed.error;
+      await ctx.save();
+      return { provider: provider, ok: false, error: refreshed.error, needsReauth: true };
+    }
+    accessToken = refreshed.accessToken;
+  }
+  /* Si riprendono gli ultimi 30 giorni la prima volta, poi dall'ultima
+     sincronizzazione meno un giorno di margine per i fusi. */
+  const since = Number(slot.lastSync) ? Number(slot.lastSync) - 86400000 : (Date.now() - 30 * 86400000);
+  const request = oauthBook.activityRequest(provider, {
+    accessToken: accessToken,
+    since: since,
+    /* COROS vuole le date in chiaro (AAAA-MM-GG), non un istante. */
+    sinceDate: new Date(since).toISOString().slice(0, 10),
+    userId: slot.userId
+  });
+  if (!request.ok) {
+    /* Un problema di configurazione (per esempio l'identificativo Polar
+       mancante) non è un'autorizzazione scaduta: segnalarlo come tale
+       porterebbe l'atleta a ripetere un collegamento inutile. */
+    const reauth = /token/i.test(String(request.error));
+    slot.error = request.error;
+    slot.needsReauth = reauth;
+    await ctx.save();
+    return { provider: provider, ok: false, error: request.error, needsReauth: reauth };
+  }
+  try {
+    const response = await fetch(request.url, {
+      method: request.method || 'GET',
+      headers: request.headers || {},
+      body: request.body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    const text = await response.text().catch(function () { return ''; });
+    if (!response.ok) {
+      const expired = response.status === 401 || response.status === 403;
+      const limited = response.status === 429;
+      slot.needsReauth = expired;
+      slot.error = 'HTTP ' + response.status +
+        (expired ? ': autorizzazione scaduta o revocata' : (limited ? ': troppe richieste, riprova tra qualche minuto' : ''));
+      await ctx.save();
+      return { provider: provider, ok: false, error: slot.error, needsReauth: expired, rateLimited: limited };
+    }
+    let payload = {};
+    try { payload = JSON.parse(text || '{}'); } catch (e) { payload = {}; }
+    const list = provider === 'polar'
+      ? (Array.isArray(payload) ? payload : (Array.isArray(payload.exercises) ? payload.exercises : []))
+      : (provider === 'coros'
+        ? (Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : (Array.isArray(payload.activities) ? payload.activities : [])))
+        : payload);
+    const raw = Array.isArray(list) ? list : [];
+    const prepared = raw.map(function (item) { return oauthBook.normalizeActivity(provider, item); }).filter(Boolean);
+    const saved = prepared.length
+      ? await ctx.saveActivities(athlete, 'oauth-' + provider, prepared)
+      : { added: 0, total: (athlete.activities || []).length };
+    slot.lastSync = Date.now();
+    slot.error = '';
+    slot.needsReauth = false;
+    await ctx.save();
+    ctx.audit('connections.sync', athlete.id, { provider: provider, added: saved.added || 0 });
+    return {
+      provider: provider,
+      ok: true,
+      added: saved.added || 0,
+      total: saved.total || 0,
+      received: prepared.length
+    };
+  } catch (e) {
+    slot.error = (e && e.message) || 'servizio non raggiungibile';
+    await ctx.save();
+    return { provider: provider, ok: false, error: slot.error };
+  }
+}
+
 /* ---------------- rotte autenticate ---------------- */
 async function handle(ctx) {
   const state = ctx.state;
@@ -336,12 +474,56 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 400, { error: 'flusso non previsto' });
   }
 
+  if (path === '/api/connections/sync' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const target = athlete || athleteOf(ctx, body.athleteId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    /* Senza un servizio indicato si sincronizzano tutti quelli collegati: i
+       servizi non collegati non sono un errore, si saltano. */
+    const wanted = body.provider
+      ? [String(body.provider)]
+      : oauthBook.TRAINING.filter(function (key) {
+        const slot = target.integrations && target.integrations[key];
+        return !!(slot && slot.connected);
+      });
+    if (!wanted.length) {
+      return ctx.json(ctx.res, 200, {
+        ok: true,
+        results: [],
+        syncedAt: Date.now(),
+        updated: 0,
+        message: 'nessun servizio di allenamento collegato'
+      });
+    }
+    const results = [];
+    for (let i = 0; i < wanted.length; i += 1) {
+      const provider = wanted[i];
+      const info = oauthBook.PROVIDERS[provider];
+      if (!info || info.kind !== 'training') {
+        results.push({ provider: provider, ok: false, error: 'non è un servizio di allenamento' });
+        continue;
+      }
+      results.push(await syncProvider(ctx, target, provider));
+    }
+    const touched = results.filter(function (row) { return row.ok && row.added; }).length;
+    return ctx.json(ctx.res, 200, {
+      ok: results.every(function (row) { return row.ok; }),
+      results: results,
+      syncedAt: Date.now(),
+      updated: touched
+    });
+  }
+
   if (path === '/api/connections/revoke' && ctx.req.method === 'POST') {
-    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova poco dopo' });
     const body = (await ctx.body(ctx.req)) || {};
+    /* Il pannello manda l'atleta nel corpo: senza questo ripiego il coach non
+       potrebbe revocare il collegamento di un atleta. */
+    const target = athlete || athleteOf(ctx, body.athleteId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     const provider = String(body.provider || '');
-    const slot = integrationOf(athlete, provider);
+    const slot = integrationOf(target, provider);
     if (!slot) return ctx.json(ctx.res, 404, { error: 'servizio non collegato' });
     const credentials = appCredentials(state, provider);
     const accessToken = secrets.open(slot.sealedAccess || slot.accessToken || '', process.env);
@@ -356,20 +538,21 @@ async function handle(ctx) {
         if (provider === 'strava') await postForm(revoke.url, revoke.headers, revoke.body);
       }
     } catch (e) { /* la revoca lato fornitore è un di più: il token si cancella comunque */ }
-    delete athlete.integrations[provider];
-    if (athlete.oauth1) delete athlete.oauth1[provider];
-    athlete.consents = (athlete.consents || []).filter(function (c) { return c.provider !== provider; });
+    delete target.integrations[provider];
+    if (target.oauth1) delete target.oauth1[provider];
+    target.consents = (target.consents || []).filter(function (c) { return c.provider !== provider; });
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
-    ctx.audit('connections.revoked', athlete.id, { provider: provider });
+    ctx.audit('connections.revoked', target.id, { provider: provider });
     return ctx.json(ctx.res, 200, { ok: true });
   }
 
   /* Chiavi personali dei servizi nutrizionali: mai restituite al browser. */
   if (path === '/api/nutrition/keys' && ctx.req.method === 'POST') {
-    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await ctx.body(ctx.req)) || {};
+    const target = athlete || athleteOf(ctx, body.athleteId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     const provider = String(body.provider || '');
     const info = oauthBook.PROVIDERS[provider];
     if (!info || info.kind !== 'nutrition') return ctx.json(ctx.res, 404, { error: 'servizio nutrizionale sconosciuto' });
@@ -377,27 +560,28 @@ async function handle(ctx) {
     const appId = String(body.appId || '').trim();
     const appKey = String(body.appKey || '').trim();
     if (!appId || !appKey) return ctx.json(ctx.res, 400, { error: 'servono sia l’identificativo sia la chiave del servizio' });
-    athlete.nutrition = athlete.nutrition || {};
-    athlete.nutrition[provider] = {
+    target.nutrition = target.nutrition || {};
+    target.nutrition[provider] = {
       sealed: secrets.seal(JSON.stringify({ appId: appId, appKey: appKey }), process.env),
       hint: secrets.mask(appKey),
       updatedAt: Date.now()
     };
-    athlete.consents = athlete.consents || [];
-    if (!athlete.consents.some(function (c) { return c.provider === provider; })) {
-      athlete.consents.push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+    target.consents = target.consents || [];
+    if (!target.consents.some(function (c) { return c.provider === provider; })) {
+      target.consents.push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
     }
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
-    ctx.audit('nutrition.keys', athlete.id, { provider: provider });
+    ctx.audit('nutrition.keys', target.id, { provider: provider });
     return ctx.json(ctx.res, 200, { ok: true, hint: secrets.mask(appKey) });
   }
 
   if (path === '/api/nutrition/keys' && ctx.req.method === 'DELETE') {
-    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     const body = (await ctx.body(ctx.req)) || {};
+    const target = athlete || athleteOf(ctx, body.athleteId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     const provider = String(body.provider || '');
-    if (athlete.nutrition) delete athlete.nutrition[provider];
+    if (target.nutrition) delete target.nutrition[provider];
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
     return ctx.json(ctx.res, 200, { ok: true });
@@ -417,7 +601,12 @@ async function handle(ctx) {
     const request = oauthBook.nutritionSearch(provider, { query: query, appId: keys.appId, appKey: keys.appKey });
     if (!request.ok) return ctx.json(ctx.res, 400, { error: request.error });
     try {
-      const response = await fetch(request.url, { method: request.method, headers: request.headers, body: request.body });
+      const response = await fetch(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: request.body,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
       const text = await response.text().catch(function () { return ''; });
       if (!response.ok) return ctx.json(ctx.res, 502, { error: 'ricerca non riuscita (HTTP ' + response.status + ')' });
       let payload = {};
@@ -548,5 +737,7 @@ module.exports = {
   CONSENT_VERSION,
   appCredentials,
   statusOf,
-  listFor
+  listFor,
+  syncProvider,
+  refreshAccessToken
 };

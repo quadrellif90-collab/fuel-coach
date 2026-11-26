@@ -53,18 +53,61 @@
     return '<span class="chan-pill">non collegato</span>';
   }
 
+  /* Sincronizzazione manuale: una o tutte le connessioni di allenamento.
+     Il pannello dice quanti allenamenti sono arrivati e, se qualcosa è andato
+     storto, il motivo servizio per servizio. */
+  function syncNow(provider, button) {
+    var athleteId = cache.athleteId;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Sincronizzo…';
+    }
+    var body = { athleteId: athleteId };
+    if (provider && provider !== 'all') body.provider = provider;
+    api('POST', '/api/connections/sync?athleteId=' + encodeURIComponent(athleteId), body).then(function (r) {
+      var rows = (r && r.results) || [];
+      var added = rows.reduce(function (sum, row) { return sum + (Number(row.added) || 0); }, 0);
+      var failed = rows.filter(function (row) { return !row.ok; });
+      var parts = [];
+      if (added) parts.push('Nuove attività: ' + added);
+      failed.forEach(function (row) {
+        parts.push(row.provider + ': ' + (row.error || 'non riuscito'));
+      });
+      if (!parts.length) parts.push('Nessuna nuova attività');
+      X.toast(parts.join(' · ').slice(0, 220), failed.length > 0);
+      cache.at = 0;
+      X.render();
+    }).catch(function (error) {
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Sincronizza ora';
+      }
+      X.toast((error && error.message) || 'Sincronizzazione non riuscita', true);
+    });
+  }
+
   function providerRow(provider) {
     var when = provider.lastSync ? new Date(provider.lastSync).toLocaleString('it-IT') : '';
+    var isTraining = provider.kind === 'training';
+    var canSync = isTraining && provider.connected && !provider.needsReauth;
     return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
+      (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
       '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
       (provider.account ? '<div class="hint" style="margin:0">account ' + esc(provider.account) + '</div>' : '') +
       (when ? '<div class="hint" style="margin:0">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
       (provider.lastError ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
+      (provider.needsReauth
+        ? '<div class="hint" style="margin:0">L’autorizzazione è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>'
+        : '') +
       (!provider.configured && provider.missing && provider.missing.length
         ? '<div class="hint" style="margin:0">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
       '</div><div class="row wrap" style="gap:6px">' +
+        (canSync ? '<button class="btn sm" data-conn-sync="' + esc(provider.key) + '">Sincronizza ora</button>' : '') +
         (provider.connected
-          ? '<button class="btn sm ghost danger" data-conn-revoke="' + esc(provider.key) + '">Revoca</button>'
+          ? (provider.needsReauth
+            ? '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '">Riautorizza</button>'
+            : '') +
+            '<button class="btn sm ghost danger" data-conn-revoke="' + esc(provider.key) + '">Revoca</button>'
           : '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '"' + (provider.configured ? '' : ' disabled') + '>Autorizza</button>') +
         (provider.console ? '<a class="btn sm ghost" href="' + esc(provider.console) + '" target="_blank" rel="noopener noreferrer">Istruzioni</a>' : '') +
       '</div></div>';
@@ -83,11 +126,17 @@
     var nutrition = providers.filter(function (p) { return p.kind === 'nutrition'; });
     var messaging = providers.filter(function (p) { return p.kind === 'messaging'; });
     var encryption = data.encryption || {};
+    var canSyncAll = training.some(function (p) { return p.connected && !p.needsReauth; });
     return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
+        (canSyncAll ? '<button class="btn sm" data-conn-sync="all">Sincronizza tutti</button>' : '') +
         '<span class="hint" style="margin:0">attività e dati di benessere</span></div>' +
-      (encryption.configured ? '' : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
+      (encryption.configured
+        ? (encryption.derived
+          ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
+          : '')
+        : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
       training.map(providerRow).join('') +
-      '<p class="hint">Se non hai le credenziali dirette, usa Intervals.icu: raccoglie Garmin, Polar, COROS e Strava in un’unica connessione.</p>' +
+      '<p class="hint">Se non hai le credenziali dirette, usa Intervals.icu: raccoglie Garmin, Polar, COROS e Strava in un’unica connessione. I servizi collegati si sincronizzano da soli ogni mezz’ora.</p>' +
     '</div>' +
 
     '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2></div>' +
@@ -234,6 +283,9 @@
     var t = event.target;
     if (!t || !t.closest) return;
 
+    var syncBtn = t.closest('[data-conn-sync]');
+    if (syncBtn) { syncNow(syncBtn.getAttribute('data-conn-sync'), syncBtn); return; }
+
     var authorizeBtn = t.closest('[data-conn-authorize]');
     if (authorizeBtn) { consentModal(authorizeBtn.getAttribute('data-conn-authorize'), cache.athleteId); return; }
 
@@ -251,6 +303,7 @@
     var nutrition = t.closest('[data-conn-nutrition]');
     if (nutrition) {
       api('POST', '/api/nutrition/keys', {
+        athleteId: nutrition.getAttribute('data-athlete') || cache.athleteId,
         provider: (X.byId('nutritionProvider') || {}).value || '',
         appId: (X.byId('nutritionAppId') || {}).value || '',
         appKey: (X.byId('nutritionAppKey') || {}).value || ''

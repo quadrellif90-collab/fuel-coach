@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.1.1';
+let APP_VERSION = '4.2.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1621,8 +1621,79 @@ function runCoachDigest(now) {
   return 1;
 }
 
-async function runScheduledWork() {
+/* ---------------- sincronizzazione periodica delle attività ---------------- */
+/* I servizi collegati si scaricano da soli ogni mezz'ora: l'atleta non deve
+   premere nulla. Le prove si contano in memoria e non nell'archivio, così un
+   servizio che continua a fallire (Garmin senza accordo, Polar senza
+   identificativo, rete assente) non viene ritentato a ogni giro. */
+const ACTIVITY_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+const ACTIVITY_SYNC_MAX_PER_TICK = 6;
+const activitySyncAttempts = new Map();
+
+function activitySyncKey(athleteId, provider) {
+  return String(athleteId || '') + ':' + String(provider || '');
+}
+
+function activitySyncDue(key, now) {
+  const last = Number(activitySyncAttempts.get(key)) || 0;
+  return now - last >= ACTIVITY_SYNC_INTERVAL_MS;
+}
+
+async function runActivitySync(now) {
+  if (!state) return { synced: 0, skipped: 0, failed: 0 };
+  const at = Number(now) || Date.now();
+  const due = [];
+  (state.athletes || []).forEach(function (athlete) {
+    if (!athlete || !athlete.integrations || typeof athlete.integrations !== 'object') return;
+    Object.keys(athlete.integrations).forEach(function (provider) {
+      const info = oauthBook.PROVIDERS[provider];
+      const slot = athlete.integrations[provider];
+      if (!info || info.kind !== 'training' || !slot || !slot.connected) return;
+      /* Garmin consegna le attività dal programma partner: senza l'accordo non
+         c'è nulla da scaricare e non ha senso ritentarlo. */
+      if (provider === 'garmin') return;
+      if (slot.needsReauth) return;
+      const key = activitySyncKey(athlete.id, provider);
+      if (!activitySyncDue(key, at)) return;
+      /* Si annota il tentativo subito: una sincronizzazione che va male non
+         deve pesare sul giro successivo. */
+      activitySyncAttempts.set(key, at);
+      due.push({ athlete: athlete, provider: provider });
+    });
+  });
+  if (!due.length) return { synced: 0, skipped: 0, failed: 0 };
+
+  /* Il contesto minimo che `syncProvider` si aspetta: niente richiesta HTTP,
+     nessuna sessione, ma lo stesso salvataggio e lo stesso registro. */
+  const ctx = {
+    state: state,
+    save: persist,
+    saveActivities: function (athlete, provider, activities) {
+      return saveSyncedActivities(athlete, provider, activities);
+    },
+    audit: function (action, target, extra) {
+      audit({ role: 'system', user: 'system', action: action, target: target || '', ip: '', meta: extra || {} });
+    }
+  };
+
+  const batch = due.slice(0, ACTIVITY_SYNC_MAX_PER_TICK);
+  let synced = 0;
+  for (let i = 0; i < batch.length; i += 1) {
+    const result = await connectionRoutes.syncProvider(ctx, batch[i].athlete, batch[i].provider);
+    if (result && result.ok) synced += 1;
+  }
+  /* La mappa cresce con atleti e servizi: le voci vecchie non servono. */
+  if (activitySyncAttempts.size > 500) {
+    activitySyncAttempts.forEach(function (when, key) {
+      if (at - when > 24 * 3600 * 1000) activitySyncAttempts.delete(key);
+    });
+  }
+  return { synced: synced, skipped: due.length - batch.length, failed: batch.length - synced };
+}
+
+async function runScheduledWork(options) {
   if (!state) return { skipped: true };
+  const opts = options || {};
   const now = Date.now();
   const comms = await runComms({});
   const reminders = runCalendarReminders(now);
@@ -1632,7 +1703,11 @@ async function runScheduledWork() {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  return Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest });
+  /* Le attività si scaricano solo dal timer: la sveglia esterna deve
+     rispondere in fretta, senza restare appesa a un fornitore lento. */
+  if (opts.withSync) work.syncs = await runActivitySync(now);
+  return work;
 }
 
 function routeContext(req, res, sess, pathname, searchParams) {
@@ -1662,6 +1737,9 @@ function routeContext(req, res, sess, pathname, searchParams) {
     },
     fire: function (trigger, athlete) { return fireTrigger(trigger, athlete); },
     runComms: function (options) { return runComms(options); },
+    saveActivities: function (athlete, provider, activities) {
+      return saveSyncedActivities(athlete, provider, activities);
+    },
     revokeSessions: function (athleteId) {
       const removed = [];
       sessions.forEach(function (row, hash) {
@@ -2125,7 +2203,10 @@ async function api(req, res, pathname, searchParams) {
     const presented = String(req.headers['x-cron-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || '').trim();
     if (presented !== expected) return sendJson(res, 403, { error: 'segreto non valido' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    const scheduled = await runScheduledWork();
+    /* `?sync=1` fa scaricare anche le attività: serve a chi usa la sveglia
+       esterna al posto del timer. */
+    const withSync = String(searchParams.get('sync') || '') === '1';
+    const scheduled = await runScheduledWork({ withSync: withSync });
     return sendJson(res, 200, { ok: true, report: scheduled });
   }
 
@@ -4736,13 +4817,14 @@ async function autoRegisterTelegramWebhook() {
 if (!state) state = seedState({});
 
 /* Lavoro periodico: comunicazioni scadute, promemoria del calendario,
-   scadenze delle visite e riepilogo del coach. Il servizio è un processo solo,
-   quindi un timer basta; /api/cron/tick copre il caso in cui Render sospenda
-   il servizio per inattività. */
+   scadenze delle visite e riepilogo del coach, più la sincronizzazione delle
+   attività dei servizi collegati. Il servizio è un processo solo, quindi un
+   timer basta; /api/cron/tick copre il caso in cui Render sospenda il servizio
+   per inattività. */
 const WORK_TICK_MS = 60 * 1000;
 const workTimer = setInterval(function () {
   if (!state || !storageReady) return;
-  runScheduledWork().catch(function (e) {
+  runScheduledWork({ withSync: true }).catch(function (e) {
     console.error('Lavoro periodico: ' + ((e && e.message) || e));
   });
 }, WORK_TICK_MS);

@@ -1,0 +1,288 @@
+'use strict';
+
+/* Sincronizzazione delle attività dai servizi collegati (routes/connections.js).
+   La rete è finta: si controlla la richiesta costruita, la gestione degli
+   errori e cosa finisce nell'archivio. */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const crypto = require('crypto');
+const secrets = require('../secrets.js');
+const connections = require('../routes/connections.js');
+
+process.env.FC_SECRET_KEY = crypto.randomBytes(32).toString('hex');
+
+function sealed(value) {
+  return secrets.seal(value, process.env);
+}
+
+function context(saved) {
+  const rows = saved || { activities: [], audits: [], saves: 0 };
+  return {
+    rows: rows,
+    state: { providers: {} },
+    save: async function () { rows.saves += 1; return true; },
+    saveActivities: async function (athlete, provider, activities) {
+      rows.activities = rows.activities.concat(activities);
+      rows.provider = provider;
+      return { added: activities.length, total: rows.activities.length };
+    },
+    audit: function (action, target, extra) { rows.audits.push({ action: action, target: target, extra: extra }); }
+  };
+}
+
+/* Sostituisce fetch per la durata di un test e restituisce le chiamate fatte. */
+async function withFetch(handler, body) {
+  const original = global.fetch;
+  const calls = [];
+  global.fetch = async function (url, init) {
+    calls.push({ url: String(url), init: init || {} });
+    return handler(String(url), init || {}, calls.length);
+  };
+  try {
+    await body(calls);
+  } finally {
+    global.fetch = original;
+  }
+}
+
+function jsonResponse(payload, status) {
+  return {
+    ok: (status || 200) >= 200 && (status || 200) < 300,
+    status: status || 200,
+    text: async function () { return JSON.stringify(payload); }
+  };
+}
+
+function stravaAthlete(overrides) {
+  return Object.assign({
+    id: 'a1',
+    name: 'Prova',
+    activities: [],
+    integrations: {
+      strava: {
+        connected: true,
+        sealedAccess: sealed('token-strava'),
+        sealedRefresh: '',
+        expiresAt: 0,
+        lastSync: 0,
+        error: ''
+      }
+    }
+  }, overrides || {});
+}
+
+const STRAVA_RUN = {
+  id: 42,
+  name: 'Corsa del mattino',
+  sport_type: 'Run',
+  start_date_local: '2026-05-01T07:00:00Z',
+  moving_time: 3600,
+  distance: 10000,
+  average_heartrate: 152
+};
+
+test('Strava: le attività arrivano normalizzate e la sincronizzazione è registrata', async function () {
+  const ctx = context();
+  const athlete = stravaAthlete();
+  await withFetch(function (url, init) {
+    assert.ok(url.indexOf('/athlete/activities?after=') >= 0, 'indirizzo delle attività: ' + url);
+    assert.strictEqual(init.headers.Authorization, 'Bearer token-strava');
+    assert.ok(init.signal, 'la richiesta deve avere un tempo massimo');
+    return jsonResponse([STRAVA_RUN]);
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'strava');
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.added, 1);
+    assert.strictEqual(result.received, 1);
+  });
+  assert.strictEqual(ctx.rows.activities.length, 1);
+  assert.strictEqual(ctx.rows.activities[0].id, 'strava_42');
+  assert.strictEqual(ctx.rows.activities[0].sport, 'corsa');
+  assert.strictEqual(ctx.rows.provider, 'oauth-strava');
+  const slot = athlete.integrations.strava;
+  assert.ok(slot.lastSync > 0);
+  assert.strictEqual(slot.error, '');
+  assert.strictEqual(slot.needsReauth, false);
+  assert.strictEqual(ctx.rows.audits[0].action, 'connections.sync');
+  assert.strictEqual(ctx.rows.audits[0].extra.added, 1);
+});
+
+test('Strava: un 401 chiede di rifare il collegamento', async function () {
+  const ctx = context();
+  const athlete = stravaAthlete();
+  await withFetch(function () {
+    return jsonResponse({ errors: [{ resource: 'Athlete', field: 'access_token', code: 'invalid' }] }, 401);
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'strava');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.needsReauth, true);
+    assert.ok(/401/.test(result.error));
+  });
+  assert.strictEqual(athlete.integrations.strava.needsReauth, true);
+  assert.strictEqual(ctx.rows.activities.length, 0);
+});
+
+test('un 429 non è un problema di autorizzazione', async function () {
+  const ctx = context();
+  const athlete = stravaAthlete();
+  await withFetch(function () { return jsonResponse({}, 429); }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'strava');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.needsReauth, false);
+    assert.strictEqual(result.rateLimited, true);
+  });
+  assert.strictEqual(athlete.integrations.strava.needsReauth, false);
+});
+
+test('un servizio non collegato non fa richieste', async function () {
+  const ctx = context();
+  const athlete = { id: 'a1', integrations: {} };
+  let calls = 0;
+  await withFetch(function () { calls += 1; return jsonResponse([]); }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'strava');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.error, 'servizio non collegato');
+  });
+  assert.strictEqual(calls, 0);
+});
+
+test('un servizio sconosciuto è rifiutato senza rete', async function () {
+  const ctx = context();
+  let calls = 0;
+  await withFetch(function () { calls += 1; return jsonResponse([]); }, async function () {
+    const result = await connections.syncProvider(ctx, { id: 'a1', integrations: {} }, 'mysports');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.error, 'servizio sconosciuto');
+  });
+  assert.strictEqual(calls, 0);
+});
+
+test('Garmin: senza il programma partner non si scarica nulla', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: { garmin: { connected: true, sealedAccess: sealed('t'), error: '' } }
+  };
+  let calls = 0;
+  await withFetch(function () { calls += 1; return jsonResponse([]); }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'garmin');
+    assert.strictEqual(result.ok, false);
+    assert.ok(/Garmin/i.test(result.error));
+  });
+  assert.strictEqual(calls, 0);
+});
+
+test('il token scaduto viene rinnovato prima di scaricare', async function () {
+  const previousId = process.env.STRAVA_CLIENT_ID;
+  const previousSecret = process.env.STRAVA_CLIENT_SECRET;
+  process.env.STRAVA_CLIENT_ID = 'id-test';
+  process.env.STRAVA_CLIENT_SECRET = 'sec-test';
+  const ctx = context();
+  const athlete = stravaAthlete();
+  athlete.integrations.strava.expiresAt = 1;
+  athlete.integrations.strava.sealedRefresh = sealed('refresh-vecchio');
+  try {
+    await withFetch(function (url, init, count) {
+      if (count === 1) {
+        assert.ok(url.indexOf('strava.com/oauth/token') >= 0, 'prima chiamata al token: ' + url);
+        assert.ok(String(init.body).indexOf('grant_type=refresh_token') >= 0);
+        return jsonResponse({ access_token: 'token-nuovo', refresh_token: 'refresh-nuovo', expires_in: 21600 });
+      }
+      assert.strictEqual(init.headers.Authorization, 'Bearer token-nuovo');
+      return jsonResponse([STRAVA_RUN]);
+    }, async function (calls) {
+      const result = await connections.syncProvider(ctx, athlete, 'strava');
+      assert.strictEqual(result.ok, true);
+      assert.strictEqual(calls.length, 2);
+    });
+  } finally {
+    if (previousId === undefined) delete process.env.STRAVA_CLIENT_ID;
+    else process.env.STRAVA_CLIENT_ID = previousId;
+    if (previousSecret === undefined) delete process.env.STRAVA_CLIENT_SECRET;
+    else process.env.STRAVA_CLIENT_SECRET = previousSecret;
+  }
+  const slot = athlete.integrations.strava;
+  assert.strictEqual(secrets.open(slot.sealedAccess, process.env), 'token-nuovo');
+  assert.strictEqual(secrets.open(slot.sealedRefresh, process.env), 'refresh-nuovo');
+  assert.ok(slot.expiresAt > 0);
+  assert.strictEqual(ctx.rows.activities.length, 1);
+});
+
+test('Polar: senza identificativo la richiesta non parte e non serve riautorizzare', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: { polar: { connected: true, sealedAccess: sealed('t'), expiresAt: 0, error: '' } }
+  };
+  let calls = 0;
+  await withFetch(function () { calls += 1; return jsonResponse({}); }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'polar');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.needsReauth, false);
+    assert.ok(/identificativo/i.test(result.error));
+  });
+  assert.strictEqual(calls, 0);
+  assert.strictEqual(athlete.integrations.polar.needsReauth, false);
+  assert.ok(/identificativo/i.test(athlete.integrations.polar.error));
+});
+
+test('Polar: le esercitazioni arrivano da POST /users/<id>/exercise-transactions', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: {
+      polar: { connected: true, sealedAccess: sealed('t'), expiresAt: 0, userId: 'u-9', error: '' }
+    }
+  };
+  await withFetch(function (url, init) {
+    assert.ok(url.indexOf('/users/u-9/exercise-transactions') >= 0, 'indirizzo Polar: ' + url);
+    assert.strictEqual(init.method, 'POST');
+    return jsonResponse({
+      exercises: [{ id: 'e1', startTime: '2026-05-02T08:00:00', sport: 'RUNNING', duration: 'PT45M', distance: 8000 }]
+    });
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'polar');
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.added, 1);
+  });
+  assert.strictEqual(ctx.rows.activities[0].id, 'polar_e1');
+  assert.strictEqual(ctx.rows.activities[0].duration, 45);
+  assert.strictEqual(ctx.rows.activities[0].sport, 'corsa');
+});
+
+test('COROS: le attività stanno in data e il periodo è in chiaro', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: { coros: { connected: true, sealedAccess: sealed('t'), expiresAt: 0, error: '' } }
+  };
+  await withFetch(function (url) {
+    assert.ok(url.indexOf('startDate=') >= 0, 'periodo COROS: ' + url);
+    assert.ok(/startDate=\d{4}-\d{2}-\d{2}/.test(url), 'data in chiaro: ' + url);
+    return jsonResponse({
+      data: [{ id: 'c1', startTime: '2026-05-03T06:30:00', name: 'Bici', sportType: 'Ride', duration: 5400, distance: 45000 }]
+    });
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'coros');
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.added, 1);
+  });
+  assert.strictEqual(ctx.rows.activities[0].id, 'coros_c1');
+  assert.strictEqual(ctx.rows.activities[0].sport, 'ciclismo');
+  assert.strictEqual(ctx.rows.activities[0].duration, 90);
+});
+
+test('un servizio irraggiungibile non lancia e lascia il motivo nel pannello', async function () {
+  const ctx = context();
+  const athlete = stravaAthlete();
+  await withFetch(function () {
+    throw new Error('rete assente');
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'strava');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.error, 'rete assente');
+  });
+  assert.strictEqual(athlete.integrations.strava.error, 'rete assente');
+  assert.strictEqual(ctx.rows.activities.length, 0);
+});

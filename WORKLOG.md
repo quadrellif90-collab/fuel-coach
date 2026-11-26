@@ -1,21 +1,29 @@
-# Registro di lavoro — inviti per gli atleti (3.6.0)
+# Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione di sviluppo della feature "inviti".
+Ultimo aggiornamento: sessione 4.2.0 (sincronizzazione delle attività).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (3.7.0)
+## Stato attuale (4.2.0)
 
-- `feature/inviti-atleti` è stato unito in `main` e pubblicato: gli inviti sono
-  in produzione (3.6.0).
-- Su `main` è partito il primo sprint della revisione del diario (3.7.0):
-  sei pasti canonici, dose modificabile con revisione, USDA fuori dalla ricerca,
-  migrazione reversibile delle voci USDA, lista spesa fuori dal menu coach.
-- Il resto del programma (training OAuth, salute, comunicazioni, calendario,
-  PWA offline, push) **non è ancora iniziato**: richiede credenziali dei
-  provider, un backend push e una revisione del modello dati.
+- **Pubblicato**: 4.1.1 su `main` — cifratura dei segreti attiva dal primo avvio
+  (chiave derivata da `SUPABASE_SERVICE_KEY` se manca `FC_SECRET_KEY`), bucket
+  privato `fuel-attachments` creato su Supabase.
+- **In lavorazione ora (non ancora committato)**: 4.2.0 — sincronizzazione delle
+  attività dai servizi collegati. `routes/connections.js` sa rinnovare il token,
+  scaricare le attività e normalizzarle; `POST /api/connections/sync` le
+  importa; il timer di `server.js` le scarica da solo ogni mezz'ora
+  (`runActivitySync`); il pannello Integrazioni ha **Sincronizza ora** e
+  **Sincronizza tutti**.
+- **Fatto prima**: inviti (3.6.0), diario a sei pasti (3.7.0), salute,
+  calendario, comunicazioni, connessioni e PWA (4.0.0), radar (4.1.0),
+  cifratura automatica (4.1.1). Dettagli in `CHANGELOG.md`.
+- **Restano** (in ordine): provare i pannelli nuovi in un browser vero; sprint B
+  (scelta della fonte alimentare nel diario, chiavi FatSecret, pulizia di
+  `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI); le variabili
+  d'ambiente su Render elencate in fondo a questo file.
 
 ---
 
@@ -23,14 +31,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 | Voce | Valore |
 |---|---|
-| Branch di lavoro | `feature/inviti-atleti` |
-| Base | `main` a `37df470` (3.5.3), CI verde |
-| Versione in sviluppo | **3.6.0** |
-| Stato | implementazione completa, da pubblicare e unire in `main` |
+| Branch di lavoro | `main` |
+| Ultimo commit pubblicato | `9a7d170` (4.1.1) |
+| Versione in sviluppo | **4.2.0** |
+| Stato | modifiche non committate: sincronizzazione delle attività |
 
-Il branch **non** è ancora unito a `main`: prima si controlla il preview e la
-CI sul branch, poi si fa il merge e il deploy (che su Render parte da solo con
-il push su `main`).
+Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
+sessione sono ancora solo su disco: vanno provate, committate e spinte.
 
 ## Come riprendere su un altro computer
 
@@ -109,21 +116,24 @@ Regole: 72 ore di validità (min 1, max 168), password 8–64 caratteri, massimo
 
 ## Cosa resta da fare (in ordine)
 
-- [ ] `publish_preview` (controllo di build) — se fallisce, leggere l'errore e correggere.
-- [ ] Commit e push del branch `feature/inviti-atleti`.
-- [ ] Attendere la CI sul branch (sintassi, test, segreti).
-- [ ] Verifica manuale nel preview: generare un invito, aprire il link, scegliere la password, entrare.
-- [ ] Merge in `main` e push (Render ricostruisce da solo).
-- [ ] Controllare `https://fuel-coach.onrender.com/api/login-info` → `"version":"3.6.0"`.
-- [ ] Prova reale sul sito: invito per un atleta vero e accesso.
+- [ ] Provare in un browser vero i pannelli nuovi: Integrazioni (Sincronizza
+      ora), diario a sei pasti, Salute, Calendario, Comunicazioni, Profilo a radar.
+- [ ] Controllare cosa fa la sincronizzazione con un servizio vero: servono le
+      credenziali del provider in `.env` o dal pannello Amministrazione.
+- [ ] Sprint B: scelta della fonte alimentare nel diario (`/api/nutrition/search`
+      esiste ma il client non lo usa), pulsante FatSecret, rimozione di
+      `renderSpesa` e `view-spesa`, consolidamento di `publicOriginOf` /
+      `publicBaseUrl`.
+- [ ] Sprint C: test HTTP delle rotte (`node:http`, `DATA_DIR` temporaneo, porta
+      0) e copertura in CI con `--experimental-test-coverage`.
+- [ ] Variabili d'ambiente su Render: vedi il fondo di questo file.
 
 ### Idee rimaste dal documento di revisione (non implementate)
 
-In ordine di valore: endpoint pubblico `/api/ping` per il monitoraggio,
-revoca sessioni all'eliminazione dell'atleta (in parte coperta dagli inviti),
-tetto ai messaggi, `revoke` dei grant anon/authenticated su Supabase, test HTTP
-delle rotte, split di `server.js`/`app.js`, barcode dalla fotocamera, Web Push,
-2FA per l'admin.
+In ordine di valore: tetto ai messaggi, `revoke` dei grant anon/authenticated su
+Supabase, split di `server.js`/`app.js`, barcode dalla fotocamera, Web Push,
+2FA per l'admin, copertura dei test in CI. Fatti nel frattempo: `/api/ping`,
+revoca delle sessioni all'eliminazione dell'atleta.
 
 ---
 
@@ -203,3 +213,52 @@ di sviluppo non ha un browser né un database). Branch di lavoro: `feature/piatt
 - Senza `FC_SECRET_KEY` i token non si salvano: è voluto.
 - `nextRun` delle comunicazioni ricorrenti usa il fuso orario del server
   (`TZ=Europe/Rome` su Render): cambiando `TZ` cambia l'ora di invio.
+
+
+---
+
+## 4.2.0 — Sincronizzazione delle attività
+
+**Stato**: implementato e coperto dai test (`test/sync.test.js`, 11 casi); non
+provato contro un servizio vero (mancano le credenziali).
+
+### Cosa è entrato
+
+1. **`routes/connections.js`**: `refreshAccessToken` (rinnova e risalva i valori
+   cifrati), `syncProvider` (scarica, normalizza e unisce allo storico),
+   `POST /api/connections/sync`.
+2. **`server.js`**: `runActivitySync` nel timer ogni mezz'ora (massimo sei
+   servizi per giro, tentativi contati in memoria), più `?sync=1` su
+   `/api/cron/tick` per chi non può contare sul timer.
+3. **`extras-connections.js`**: Sincronizza ora, Sincronizza tutti, ultima
+   sincronizzazione, ultimo errore, pastiglia *da riautorizzare* con il
+   pulsante Riautorizza, avviso quando la chiave dei segreti è derivata.
+
+### Trappole
+
+- Il token di accesso e il refresh si leggono solo con `secrets.open`: se la
+  chiave dei segreti (o la sua derivazione) cambia, il token diventa illeggibile
+  e la sincronizzazione chiede di ricollegare.
+- Un servizio senza l'identificativo dell'atleta (Polar) o senza l'accordo
+  (Garmin) resta senza sincronizzazione: il pannello lo dice, non lo nasconde.
+- Garmin è escluso dal timer: senza il programma partner non c'è nulla da
+  scaricare.
+
+---
+
+## Variabili d'ambiente da impostare su Render
+
+Oggi l'ambiente di produzione ha solo `PORT`, `SUPABASE_URL` e
+`SUPABASE_SERVICE_KEY`. Restano da impostare, quando servono:
+
+| Variabile | A cosa serve |
+|---|---|
+| `FC_SECRET_KEY` | Consigliata: senza, la chiave dei segreti è derivata da `SUPABASE_SERVICE_KEY` (funziona, ma non è ruotabile senza toccare Supabase). |
+| `CRON_SECRET` | Sveglia esterna `POST /api/cron/tick` (GitHub Actions o cron-job.org). |
+| `EMAIL_PROVIDER` + `RESEND_API_KEY` / `SENDGRID_API_KEY` / `MAILGUN_API_KEY`+`MAILGUN_DOMAIN` / `BREVO_API_KEY` | Invio email; `EMAIL_FROM` è il mittente. |
+| `TELEGRAM_BOT_TOKEN` | Bot Telegram: il webhook si registra da solo all'avvio. |
+| `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_ID` | Canale WhatsApp. |
+| `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` | Sync delle attività Strava (le altre coppie sono `GARMIN_*`, `POLAR_*`, `COROS_*`). |
+
+Su GitHub, per il workflow `keepalive.yml`: i segreti `SITE_URL` e
+`CRON_SECRET`.

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.1.1** (vedi `CHANGELOG.md`).
+Versione corrente: **4.2.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -423,3 +423,21 @@ sotto il grafico mostra valori grezzi, punteggi e differenza.
 `extras-radar.js` raccoglie i dati dell'atleta da misure, test, attività,
 diario, check-in, benessere e referti, e offre la vista in **Radar** (coach) e in
 **Salute** (atleta). Gli assi senza dati restano dichiarati, non inventati.
+
+
+### Attività sincronizzate (4.2.0)
+
+`routes/connections.js` contiene `syncProvider`: rinnova il token se è scaduto,
+chiede al servizio le attività dall'ultima sincronizzazione (la prima volta gli
+ultimi 30 giorni, poi dall'ultima meno un giorno di margine per i fusi) e le
+unisce allo storico con la stessa funzione degli import manuali
+(`saveSyncedActivities`). La rotta `POST /api/connections/sync` accetta
+`{provider}` per un solo servizio e senza nulla sincronizza tutti quelli
+collegati; risponde servizio per servizio con `ok`, `added`, `total`, `error`,
+`needsReauth` e `rateLimited`.
+
+Il timer di `server.js` chiama `runActivitySync` ogni mezz'ora (massimo sei
+servizi per giro, tentativi contati in memoria perché un servizio che continua
+a fallire non venga ritentato a ogni minuto). Garmin resta escluso finché non
+arriva l'accordo del programma partner; `/api/cron/tick?sync=1` fa lo stesso
+lavoro per chi non può contare sul timer.
