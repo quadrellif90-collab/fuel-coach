@@ -6,20 +6,19 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.0)
+## Stato attuale (4.2.1)
 
-- **Pubblicato**: 4.1.1 su `main` — cifratura dei segreti attiva dal primo avvio
-  (chiave derivata da `SUPABASE_SERVICE_KEY` se manca `FC_SECRET_KEY`), bucket
-  privato `fuel-attachments` creato su Supabase.
-- **In lavorazione ora (non ancora committato)**: 4.2.0 — sincronizzazione delle
-  attività dai servizi collegati. `routes/connections.js` sa rinnovare il token,
-  scaricare le attività e normalizzarle; `POST /api/connections/sync` le
-  importa; il timer di `server.js` le scarica da solo ogni mezz'ora
-  (`runActivitySync`); il pannello Integrazioni ha **Sincronizza ora** e
-  **Sincronizza tutti**.
-- **Fatto prima**: inviti (3.6.0), diario a sei pasti (3.7.0), salute,
-  calendario, comunicazioni, connessioni e PWA (4.0.0), radar (4.1.0),
-  cifratura automatica (4.1.1). Dettagli in `CHANGELOG.md`.
+- **Pubblicato**: 4.2.0 su `main` (`97a7b80`) — sincronizzazione delle attività
+  dai servizi collegati, manuale e ogni mezz'ora.
+- **In lavorazione ora**: 4.2.1 — Intervals.icu portato in primo piano come
+  collegamento semplice a un solo campo (un account gratuito copre Garmin,
+  Polar, COROS, Wahoo e Zwift), collegamenti diretti spostati sotto un
+  discloser, testo su Strava corretto (Intervals non inoltra le sue attività) e
+  token Strava cifrati a riposo.
+- **Pubblicato prima**: 4.1.1 (cifratura dei segreti attiva dal primo avvio,
+  bucket `fuel-attachments`), 4.1.0 (radar), 4.0.0 (salute, calendario,
+  comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti), 3.6.0 (inviti).
+  Dettagli in `CHANGELOG.md`.
 - **Restano** (in ordine): provare i pannelli nuovi in un browser vero; sprint B
   (scelta della fonte alimentare nel diario, chiavi FatSecret, pulizia di
   `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI); le variabili
@@ -32,9 +31,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `9a7d170` (4.1.1) |
-| Versione in sviluppo | **4.2.0** |
-| Stato | modifiche non committate: sincronizzazione delle attività |
+| Ultimo commit pubblicato | `97a7b80` (4.2.0) |
+| Versione in sviluppo | **4.2.1** |
+| Stato | modifiche non committate: Intervals.icu in primo piano, token Strava cifrati |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.
@@ -243,6 +242,47 @@ provato contro un servizio vero (mancano le credenziali).
   (Garmin) resta senza sincronizzazione: il pannello lo dice, non lo nasconde.
 - Garmin è escluso dal timer: senza il programma partner non c'è nulla da
   scaricare.
+
+---
+
+## 4.2.1 — Intervals.icu in primo piano, Strava con i conti in chiaro
+
+**Stato**: implementato; provato solo dai test automatici e dal build del preview.
+
+### Perché
+
+La domanda era: si può usare un servizio che fa OAuth al posto nostro?
+
+- **Strava vieta gli intermediari**: la sua API Policy (§5.16) proibisce
+  qualunque proxy o aggregatore che ri-esprima i dati, e da giugno 2026 creare
+  un'applicazione richiede un abbonamento Strava attivo (Standard fino a 10
+  atleti, poi revisione). Nessun broker lo aggira.
+- **Intervals.icu non inoltra le attività Strava** tramite l'API (stessa ragione,
+  lato loro), ma con un account gratuito e la propria API key copre Garmin,
+  Polar, COROS, Wahoo, Zwift e altri: è il percorso più semplice che esista.
+- **Gli aggregatori commerciali** (Terra, Rook, Junction, Spike) costano per
+  atleta, aggiungono un responsabile del trattamento e non risolvono Strava.
+
+### Cosa è cambiato
+
+1. `extras-connections.js`: nuova `intervalsBlock`, prima riga dei servizi di
+   allenamento. Un campo per la API key, poi sincronizzazione immediata. Le
+   righe OAuth stanno sotto `<details>` «Collegamenti diretti (facoltativi)».
+2. `extras.js`: corretto il testo che diceva che Intervals porta anche Strava.
+3. `server.js`: `storeStravaTokens` cifra i token del collegamento Strava
+   storico; `fetchStravaActivitiesFor` legge `sealedAccess`/`sealedRefresh` e
+   ripiega sui vecchi campi in chiaro, che converte al primo rinnovo.
+4. `ADMIN.md`: percorsi di collegamento aggiornati con la regola Strava 2026 e
+   il motivo per cui un broker non conviene.
+
+### Trappole
+
+- Le rotte `/api/intervals/*` accettano **solo il ruolo atleta**: il coach non
+  può collegare Intervals per conto dell'atleta.
+- La API key di Intervals.icu è personale: viaggia in chiaro solo dal browser al
+  server (HTTPS), poi il sanitizzatore la toglie da ogni risposta.
+- Se il provider cambia condizioni d'uso (Garmin ci ha provato a ottobre 2026),
+  il collegamento via Intervals può smettere di funzionare per quel servizio.
 
 ---
 

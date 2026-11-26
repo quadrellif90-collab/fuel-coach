@@ -3,6 +3,42 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.1]
+
+### Cambiato
+
+- **Intervals.icu è il collegamento semplice, in primo piano**: nel pannello
+  Connessioni diventa la prima riga dei servizi di allenamento, con un solo
+  campo (la API key che l'atleta copia da Impostazioni → Developer Settings) e
+  la sincronizzazione immediata dopo il collegamento. Un account gratuito
+  copre Garmin, Polar, COROS, Wahoo e Zwift, senza registrare un'applicazione
+  per ogni servizio.
+- **Collegamenti diretti in secondo piano**: le righe OAuth di Garmin, Polar e
+  COROS (che richiedono credenziali dell'applicazione e, per Garmin, il
+  programma partner) stanno ora sotto «Collegamenti diretti (facoltativi)».
+  Strava non compare due volte: resta il suo collegamento nella scheda
+  «Attività e integrazioni».
+
+### Corretto
+
+- **Nessuna promessa sbagliata su Strava**: l'app diceva che Intervals.icu
+  raccoglie anche Strava. Non è così: i termini di Strava non permettono di
+  ri-esporre i dati tramite un altro servizio (e la sua API Policy vieta gli
+  intermediari). Il testo ora lo spiega, in `extras.js`, `extras-connections.js`
+  e `ADMIN.md`.
+- **Token Strava cifrati a riposo**: il collegamento Storico Strava salvava
+  `accessToken` e `refreshToken` in chiaro nell'archivio. Ora passa da
+  `storeStravaTokens`, che usa la stessa cifratura AES-256-GCM delle
+  connessioni nuove; i collegamenti già esistenti vengono convertiti al primo
+  rinnovo, senza dover ricollegare l'account.
+
+### Documentato
+
+- **Strava richiede un abbonamento per l'API** dal 1º giugno 2026: il livello
+  Standard serve fino a 10 atleti, oltre serve la revisione. `ADMIN.md` lo dice
+  accanto ai percorsi di collegamento, con il motivo per cui un broker OAuth
+  commerciale non conviene.
+
 ## [4.2.0]
 
 ### Aggiunto

@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.2.0';
+let APP_VERSION = '4.2.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1201,19 +1201,39 @@ function integrationError(message, status) {
   return error;
 }
 
+/* I token Strava si salvano cifrati come quelli delle connessioni nuove. I
+   collegamenti creati prima restano leggibili in chiaro finché non si
+   rinnovano (o finché non si ricollega l'account): appena si riscrivono
+   passano anche loro alla cifratura. */
+function storeStravaTokens(integration, accessToken, refreshToken) {
+  if (secretsBook.available()) {
+    integration.sealedAccess = secretsBook.seal(accessToken, process.env);
+    integration.sealedRefresh = refreshToken ? secretsBook.seal(refreshToken, process.env) : '';
+    delete integration.accessToken;
+    delete integration.refreshToken;
+    return;
+  }
+  integration.accessToken = accessToken;
+  integration.refreshToken = refreshToken;
+}
+
 async function fetchStravaActivitiesFor(athlete) {
   var integration = athlete && athlete.integrations && athlete.integrations.strava;
   if (!integration || !integration.connected) throw integrationError('Strava non connesso', 400);
+  var accessToken = secretsBook.open(integration.sealedAccess || '', process.env) ||
+    String(integration.accessToken || '');
+  var refreshToken = secretsBook.open(integration.sealedRefresh || '', process.env) ||
+    String(integration.refreshToken || '');
   if (integration.expiresAt && integration.expiresAt < Date.now() / 1000 + 60) {
-    if (!integration.refreshToken) throw integrationError('token scaduto, riconnetti Strava', 401);
-    var refreshed = await integrations.stravaRefreshToken(integration.refreshToken);
-    integration.accessToken = refreshed.accessToken;
-    integration.refreshToken = refreshed.refreshToken || integration.refreshToken;
+    if (!refreshToken) throw integrationError('token scaduto, riconnetti Strava', 401);
+    var refreshed = await integrations.stravaRefreshToken(refreshToken);
     integration.expiresAt = refreshed.expiresAt;
+    storeStravaTokens(integration, refreshed.accessToken, refreshed.refreshToken || refreshToken);
     if (!(await persist())) throw integrationError('nuove credenziali Strava non salvate: riprova prima di usare le attività', 503);
+    accessToken = refreshed.accessToken;
   }
-  if (!integration.accessToken) throw integrationError('token Strava mancante, riconnetti l’account', 401);
-  return integrations.stravaFetchActivities(integration.accessToken, 20);
+  if (!accessToken) throw integrationError('token Strava mancante, riconnetti l’account', 401);
+  return integrations.stravaFetchActivities(accessToken, 20);
 }
 
 async function saveSyncedActivities(athlete, provider, incoming) {
@@ -3189,14 +3209,13 @@ async function api(req, res, pathname, searchParams) {
       if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
       a.integrations = a.integrations || {};
       a.integrations.strava = {
-        accessToken: tokenData.accessToken,
-        refreshToken: tokenData.refreshToken,
         expiresAt: tokenData.expiresAt,
         athleteId: tokenData.athleteId,
         athleteName: tokenData.athleteName,
         connected: true,
         connectedAt: Date.now()
       };
+      storeStravaTokens(a.integrations.strava, tokenData.accessToken, tokenData.refreshToken);
       state.updatedAt = Date.now();
       if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
       res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });

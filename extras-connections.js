@@ -113,6 +113,34 @@
       '</div></div>';
   }
 
+  /* Intervals.icu è la via più semplice: un account gratuito, una API key, e
+     arrivano le attività di Garmin, Polar, COROS, Wahoo e Zwift senza
+     registrare un'applicazione per ogni servizio. Strava resta fuori: i suoi
+     termini non permettono di ri-esporre i dati tramite un altro servizio. */
+  function intervalsBlock(athlete) {
+    if (!athlete) return '';
+    if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
+    var slot = (athlete.integrations && athlete.integrations.intervals) || null;
+    if (slot && slot.connected) {
+      var when = slot.lastSyncedAt ? new Date(slot.lastSyncedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
+      return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">collegato</span>' +
+        '<div class="hint" style="margin:0">Garmin, Polar, COROS, Wahoo e Zwift arrivano qui' +
+        (slot.athleteId ? ' · atleta ' + esc(slot.athleteId) : '') + ' · ultima ' + esc(when) + '</div>' +
+        '</div><div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm" data-act="syncActivities" data-provider="intervals">Sincronizza</button>' +
+          '<button class="btn sm ghost danger" data-act="intervalsDisconnect">Scollega</button>' +
+        '</div></div>';
+    }
+    return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">consigliato</span>' +
+      '<div class="hint" style="margin:0">Bastano un account gratuito e la <b>API key</b> che trovi in ' +
+        '<a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">Impostazioni → Developer Settings</a>. ' +
+        'Raccoglie Garmin, Polar, COROS, Wahoo e Zwift. Strava no: ha il suo collegamento diretto.</div>' +
+      '</div><div class="row wrap" style="gap:8px">' +
+        '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu" style="flex:1 1 220px">' +
+        '<button class="btn sm primary" data-conn-intervals-save="1">Collega</button>' +
+      '</div></div>';
+  }
+
   function athleteCard(athlete) {
     if (!athlete) return '';
     loadAthlete(athlete.id, X.render);
@@ -126,17 +154,27 @@
     var nutrition = providers.filter(function (p) { return p.kind === 'nutrition'; });
     var messaging = providers.filter(function (p) { return p.kind === 'messaging'; });
     var encryption = data.encryption || {};
-    var canSyncAll = training.some(function (p) { return p.connected && !p.needsReauth; });
+    /* Il collegamento diretto a Strava vive nella scheda «Attività e
+       integrazioni»: qui si mostra solo se è stato aperto da questo pannello,
+       per poterlo revocare. */
+    var direct = training.filter(function (p) { return p.key !== 'strava' || p.connected; });
+    var canSyncAll = direct.some(function (p) { return p.connected && !p.needsReauth; });
     return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
-        (canSyncAll ? '<button class="btn sm" data-conn-sync="all">Sincronizza tutti</button>' : '') +
-        '<span class="hint" style="margin:0">attività e dati di benessere</span></div>' +
+        '<span class="hint" style="margin:0">un solo collegamento, nessuna app da registrare</span></div>' +
       (encryption.configured
         ? (encryption.derived
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
           : '')
         : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
-      training.map(providerRow).join('') +
-      '<p class="hint">Se non hai le credenziali dirette, usa Intervals.icu: raccoglie Garmin, Polar, COROS e Strava in un’unica connessione. I servizi collegati si sincronizzano da soli ogni mezz’ora.</p>' +
+      intervalsBlock(athlete) +
+      '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; i token restano cifrati sul server, mai nel browser.</p>' +
+      (direct.length
+        ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
+          '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per Garmin, Polar e COROS, l’approvazione del servizio: senza di esse Intervals.icu basta.</p>' +
+          (canSyncAll ? '<div class="row" style="justify-content:flex-end"><button class="btn sm ghost" data-conn-sync="all">Sincronizza tutti</button></div>' : '') +
+          direct.map(providerRow).join('') +
+          '</details>'
+        : '') +
     '</div>' +
 
     '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2></div>' +
@@ -297,6 +335,42 @@
       api('POST', '/api/connections/revoke', { provider: revoke.getAttribute('data-conn-revoke'), athleteId: cache.athleteId })
         .then(function () { X.toast('Collegamento revocato'); cache.at = 0; X.render(); })
         .catch(function (error) { X.toast((error && error.message) || 'Revoca non riuscita', true); });
+      return;
+    }
+
+    var intervalsSave = t.closest('[data-conn-intervals-save]');
+    if (intervalsSave) {
+      var keyField = X.byId('connIntervalsKey');
+      var apiKey = keyField ? String(keyField.value || '').trim() : '';
+      if (!apiKey) { X.toast('Incolla la API key che trovi in Impostazioni → Developer Settings', true); return; }
+      var target = FC.model && FC.model.athlete ? FC.model.athlete() : null;
+      api('POST', '/api/intervals/connect', { apiKey: apiKey }).then(function () {
+        if (target) {
+          target.integrations = target.integrations || {};
+          target.integrations.intervals = { connected: true, connectedAt: Date.now() };
+        }
+        cache.at = 0;
+        X.render();
+        /* La prima sincronizzazione dice subito se la chiave è quella giusta. */
+        return api('POST', '/api/intervals/sync', {});
+      }).then(function (r) {
+        if (target && target.integrations && target.integrations.intervals) {
+          target.integrations.intervals.lastSyncedAt = (r && r.syncedAt) || Date.now();
+          if (r && Array.isArray(r.activities)) target.activities = r.activities;
+        }
+        X.toast('Intervals.icu collegato · ' + ((r && r.added) || 0) + ' nuove attività');
+        X.render();
+      }).catch(function (error) {
+        /* Con una chiave sbagliata il collegamento non serve: si toglie e si
+           lascia il campo pronto per riprovare. */
+        if (target && target.integrations && target.integrations.intervals) {
+          delete target.integrations.intervals;
+          cache.at = 0;
+          X.render();
+          api('POST', '/api/intervals/disconnect', {}).catch(function () { /* nulla da fare */ });
+        }
+        X.toast((error && error.message) || 'Collegamento non riuscito', true);
+      });
       return;
     }
 

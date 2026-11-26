@@ -457,10 +457,12 @@ a ogni riavvio si torna ai dati dimostrativi.
 3. **Render Free**: 15 minuti di inattività → sospensione; primo accesso lento.
 4. **Piano Supabase Free**: nessun backup automatico e progetto sospeso dopo
    lunghi periodi di inattività; i dati però sono anche nei backup dell'app.
-5. **Strava**: richiede chiavi proprie e un dominio HTTPS; senza chiavi si
+5. **Strava**: richiede chiavi proprie e un dominio HTTPS; dal 1º giugno 2026
+   creare l'applicazione richiede un abbonamento Strava attivo. Senza chiavi si
    importano file FIT/TCX/CSV.
-6. **Garmin, Wahoo, Polar, Suunto, Zwift**: si collegano tramite Intervals.icu;
-   non c'è un'integrazione diretta con Garmin Connect.
+6. **Garmin, Wahoo, Polar, Suunto, Zwift**: si collegano tramite Intervals.icu,
+   che non inoltra però le attività Strava; non c'è un'integrazione diretta con
+   Garmin Connect.
 7. **MyFitnessPal, Cronometer, Yazio**: nessuna API pubblica per i dati
    personali; si importa il CSV o si usa il token `POST /api/ingest`.
 
@@ -568,18 +570,32 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 
 ### 15.3 Percorsi più semplici, in ordine
 
-1. **Intervals.icu** — nessuna registrazione di app: l'atleta copia la propria API
-   key e collega una volta sola; Intervals aggrega Garmin, Polar, COROS, Wahoo e
-   Strava e restituisce anche HRV, FC a riposo e sonno.
-2. **Strava diretto** — `<https://www.strava.com/settings/api>`, autorizzazione
-   immediata, scope minimo `activity:read`.
+1. **Intervals.icu** — nessuna registrazione di app: l'atleta crea un account
+   gratuito, copia la propria API key (Impostazioni → Developer Settings) e
+   collega una volta sola. Intervals aggrega **Garmin, Polar, COROS, Wahoo e
+   Zwift** e restituisce anche HRV, FC a riposo e sonno. **Non** consegna le
+   attività Strava tramite l'API: i termini di Strava non lo permettono (e la
+   sua API Policy vieta gli intermediari). Resta il percorso più semplice per
+   tutto il resto.
+2. **Strava diretto** — `<https://www.strava.com/settings/api>`, scope minimo
+   `activity:read`. Dal 1º giugno 2026 **creare un'applicazione Strava richiede
+   un abbonamento Strava attivo**: il livello Standard serve fino a 10 atleti,
+   oltre serve la revisione (Extended Access). Chi non ha l'abbonamento può
+   importare i file FIT/TCX/CSV.
 3. **Polar AccessLink** — registrazione self-service su `admin.polar.fi`, ma
    serve un'organizzazione.
 4. **Garmin Connect** e **COROS** — programmi partner con approvazione; i flussi
-   sono pronti nel codice e si attivano con le credenziali.
+   sono pronti nel codice e si attivano con le credenziali. Dal 2026 Garmin ha
+   riaperto il programma con un percorso più semplice per i singoli.
 5. **Nutrizione online** — facoltativa: la ricerca locale (Open Food Facts e
    libreria italiana) funziona senza chiavi. Edamam e Nutritionix richiedono
    chiavi personali; FatSecret richiede l'approvazione del caso d'uso.
+
+**Perché non un servizio che fa OAuth al posto nostro**: gli aggregatori
+commerciali (Terra, Rook, Junction, Spike) tolgono le registrazioni per-provider,
+ma costano per atleta collegato, aggiungono un altro responsabile del
+trattamento da dichiarare (`PRIVACY.md`) e non risolvono Strava, che vieta
+esplicitamente di ri-esporre i propri dati tramite intermediari.
 
 ### 15.4 Cosa non è possibile, e perché
 

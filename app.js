@@ -3244,7 +3244,7 @@
         openModal(
           '<div class="row between"><div><span class="chip">Integrazione</span><h2 style="margin-top:8px">Collega Intervals.icu</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-          '<p class="hint" style="margin:12px 0">Inserisci la tua API key e l\'ID atleta da Intervals.icu (Impostazioni → API).</p>' +
+          '<p class="hint" style="margin:12px 0">Inserisci la tua API key da Intervals.icu (Impostazioni → Developer Settings). L\'ID atleta è facoltativo: serve solo se hai più profili.</p>' +
           '<div class="grid" style="gap:8px">' +
           '<input class="input" id="intervalsKey" type="password" placeholder="API key">' +
           '<input class="input" id="intervalsAth" placeholder="ID atleta (opzionale, default 0)">' +
