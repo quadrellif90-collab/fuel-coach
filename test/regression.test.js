@@ -312,3 +312,17 @@ test('il copyright esce con ogni risposta e la pagina lo mostra', function () {
   assert.match(index, /noindex, nofollow, noarchive/, 'la pagina non deve essere indicizzata');
   assert.doesNotMatch(index, /cdn\.jsdelivr|unpkg\.com|fonts\.googleapis/, 'nessuna risorsa esterna: il Programma non si distribuisce da terzi');
 });
+
+
+test('il backup passa dall’app e non dalla chiave di servizio', function () {
+  const workflow = read('.github/workflows/backup.yml');
+  assert.doesNotMatch(workflow, /SUPABASE_SERVICE_KEY/, 'la chiave di servizio non deve servire al backup');
+  assert.match(workflow, /\/api\/admin\/backup/, 'il backup legge l’archivio dall’app');
+  assert.match(workflow, /ADMIN_PASSWORD/, 'serve la password dell’amministratore');
+
+  const server = read('server.js');
+  const route = server.indexOf("pathname === '/api/admin/backup'");
+  assert.ok(route > 0, 'manca la rotta del backup');
+  const guard = server.indexOf('access.isAdmin(sess.role)', route);
+  assert.ok(guard > route && guard - route < 400, 'il backup deve essere riservato all’amministratore');
+});

@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.5.3';
+let APP_VERSION = '4.5.4';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -4176,6 +4176,17 @@ async function api(req, res, pathname, searchParams) {
     }
     audit(auditFrom(req, sess, 'channels.telegram-webhook', url, {}));
     return sendJson(res, 200, { ok: true, url: url });
+  }
+
+  /* Copia completa per il backup automatico: la legge solo l'amministratore.
+     Passa dall'app (e non dalla chiave di servizio Supabase) così il backup
+     funziona con le sole credenziali che l'app già conosce; il file viene
+     cifrato prima di lasciare il runner. */
+  if (pathname === '/api/admin/backup' && req.method === 'GET') {
+    if (!access.isAdmin(sess.role)) return sendJson(res, 403, { error: 'riservato all’amministratore del sito' });
+    if (!state || !storageReady) return sendJson(res, 503, { error: 'archivio in caricamento, riprova tra poco' });
+    audit(auditFrom(req, sess, 'admin.backup', 'state', {}));
+    return sendJson(res, 200, state);
   }
 
   if (pathname === '/api/admin/overview' && req.method === 'GET') {

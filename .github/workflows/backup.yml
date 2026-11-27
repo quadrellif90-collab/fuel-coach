@@ -1,7 +1,9 @@
 name: Backup dati
 
 # Lo snapshot contiene dati sanitari e token: viene cifrato prima di lasciare
-# il runner. Configurare SUPABASE_BACKUP_PASSPHRASE come secret GitHub.
+# il runner. Servono la password dell'amministratore (ADMIN_PASSWORD) e una
+# passphrase (SUPABASE_BACKUP_PASSPHRASE); la chiave di servizio Supabase non
+# serve più, perché la copia passa dall'app con l'accesso dell'amministratore.
 
 on:
   schedule:
@@ -16,10 +18,10 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Scarica e cifra lo stato da Supabase
+      - name: Scarica e cifra lo stato dall'app
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
@@ -28,24 +30,45 @@ jobs:
           # si fallisce e si dice quali secret mancano, così il problema si
           # vede subito invece di scoprirlo il giorno del ripristino.
           missing=""
-          [ -n "$SUPABASE_URL" ] || missing="$missing SUPABASE_URL"
-          [ -n "$SUPABASE_SERVICE_KEY" ] || missing="$missing SUPABASE_SERVICE_KEY"
+          [ -n "$ADMIN_PASSWORD" ] || missing="$missing ADMIN_PASSWORD"
           [ -n "$SUPABASE_BACKUP_PASSPHRASE" ] || missing="$missing SUPABASE_BACKUP_PASSPHRASE"
           if [ -n "$missing" ]; then
             echo "::error::Backup non eseguito: mancano i secret GitHub:$missing. Aggiungili in Settings → Secrets and variables → Actions."
             exit 1
           fi
-          trap 'rm -f backup.json' EXIT
+          site="${SITE_URL:-https://fuel-coach.onrender.com}"
+          site="${site%/}"
+
+          # Il servizio gratuito si sveglia in circa 50 secondi: si aspetta la
+          # risposta invece di dichiarare subito un guasto.
+          trap 'rm -f login.json backup.json' EXIT
+          login_code=$(curl --silent --show-error --output login.json --write-out '%{http_code}' \
+            --retry 6 --retry-all-errors --retry-delay 5 --max-time 120 \
+            -X POST "$site/api/login" \
+            -H 'Content-Type: application/json' \
+            -H 'X-Requested-With: fuel-coach' \
+            --data "{\"user\":\"admin\",\"pass\":\"$ADMIN_PASSWORD\"}") || login_code=000
+          if [ "$login_code" != "200" ]; then
+            echo "::error::Accesso amministratore non riuscito (HTTP $login_code): controlla ADMIN_PASSWORD e il servizio."
+            exit 1
+          fi
+          token=$(python3 -c 'import json; print(json.load(open("login.json")).get("token",""))')
+          if [ -z "$token" ]; then
+            echo "::error::L'accesso non ha restituito un token: backup non eseguito."
+            exit 1
+          fi
+          rm -f login.json
+
           code=$(curl --silent --show-error --output backup.json --write-out '%{http_code}' \
-            "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
-            -H "apikey: $SUPABASE_SERVICE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
+            --retry 3 --retry-all-errors --retry-delay 5 --max-time 120 \
+            "$site/api/admin/backup" \
+            -H "Authorization: Bearer $token")
           if [ "$code" != "200" ]; then
-            echo "::error::Supabase ha risposto $code alla lettura di fuel_state: controlla SUPABASE_URL e SUPABASE_SERVICE_KEY."
+            echo "::error::L'app ha risposto $code alla lettura dell'archivio: backup non eseguito."
             exit 1
           fi
           # Una risposta vuota cifrata sarebbe un finto backup: meglio fermarsi.
-          grep -q '"data"' backup.json || { echo "::error::Lo snapshot Supabase è vuoto: backup non eseguito."; exit 1; }
+          grep -q '"schemaVersion"' backup.json || { echo "::error::Lo snapshot è vuoto o inatteso: backup non eseguito."; exit 1; }
           gpg --quiet --batch --yes --pinentry-mode loopback --symmetric \
             --cipher-algo AES256 --passphrase-fd 3 \
             --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"

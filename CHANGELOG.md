@@ -3,6 +3,27 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.4]
+
+### Corretto — il backup non riusciva per colpa della chiave di servizio
+
+- **Il backup notturno falliva con 401**: usava direttamente la chiave di
+  servizio Supabase, che non si poteva ricopiare nei secret GitHub (il valore
+  non è leggibile dall'esterno). Ora la copia **passa dall'app**: nuova rotta
+  `GET /api/admin/backup` (riservata all'amministratore, con registrazione nel
+  registro), login come amministratore, download dell'archivio completo e
+  cifratura AES-256 sul runner. La chiave di servizio non serve più.
+- Il workflow aspetta che il servizio gratuito si svegli (`--retry` con attese),
+  controlla il codice HTTP del login e dell'archivio, e rifiuta uno snapshot
+  vuoto. Resta a 7 giorni di conservazione.
+- **Test**: nessuna traccia di `SUPABASE_SERVICE_KEY` nel workflow, rotta
+  presente e protetta.
+
+### Verificato
+
+- Accesso da atleta, coach e amministratore sul sito aggiornato (4.5.4):
+  dashboard, calendario, diario, connessioni, pannello amministratore.
+
 ## [4.5.3]
 
 ### Aggiunto — licenza proprietaria
