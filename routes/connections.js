@@ -263,6 +263,39 @@ async function refreshAccessToken(ctx, athlete, provider, slot, credentials) {
   }
 }
 
+/* Garmin Connect Personal: la chiave personale si scambia con un token di 24
+   ore (nessun refresh). Il token resta cifrato: si richiede solo quando è
+   scaduto, così una sincronizzazione non consuma uno scambio per volta. */
+async function garminAccessToken(ctx, slot) {
+  var now = Math.floor(Date.now() / 1000);
+  var cached = secrets.open(slot.sealedToken || '', process.env);
+  if (cached && Number(slot.tokenExpiresAt) > now + 120) return { token: cached };
+  var apiKey = secrets.open(slot.sealedApiKey || '', process.env);
+  if (!apiKey) return { error: 'chiave personale Garmin non leggibile: ricollegala', needsReauth: true };
+  var request = oauthBook.garminTokenRequest(apiKey);
+  if (!request.ok) return { error: request.error, needsReauth: true };
+  try {
+    var response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    var text = (await response.text()).trim();
+    if (!response.ok || !text) {
+      return {
+        error: 'Garmin ha rifiutato la chiave (HTTP ' + response.status + '): ricopiala per intero',
+        needsReauth: response.status === 401 || response.status === 403
+      };
+    }
+    slot.sealedToken = secrets.seal(text, process.env);
+    slot.tokenExpiresAt = oauthBook.garminTokenExpiry(text);
+    await ctx.save();
+    return { token: text };
+  } catch (e) {
+    return { error: (e && e.message) || 'Garmin non raggiungibile', needsReauth: false };
+  }
+}
+
 /* Scarica le nuove attività di un servizio e le unisce allo storico. Non lancia:
    ogni esito è descritto nel risultato, così il pannello può dire cosa è andato
    storto canale per canale. */
@@ -271,26 +304,37 @@ async function syncProvider(ctx, athlete, provider) {
   const slot = integrationOf(athlete, provider);
   if (!info) return { provider: provider, ok: false, error: 'servizio sconosciuto' };
   if (!slot || !slot.connected) return { provider: provider, ok: false, error: 'servizio non collegato' };
-  if (info.flow === 'oauth1' && provider === 'garmin') {
-    return { provider: provider, ok: false, error: info.note };
-  }
   const credentials = appCredentials(ctx.state, provider);
-  let accessToken = secrets.open(slot.sealedAccess || '', process.env);
-  if (!accessToken) {
-    slot.needsReauth = true;
-    slot.error = 'token non leggibile: ripeti il collegamento';
-    await ctx.save();
-    return { provider: provider, ok: false, error: slot.error, needsReauth: true };
-  }
-  if (oauthBook.needsRefresh({ expiresAt: slot.expiresAt }) && slot.sealedRefresh) {
-    const refreshed = await refreshAccessToken(ctx, athlete, provider, slot, credentials);
-    if (refreshed.error) {
-      slot.needsReauth = true;
-      slot.error = refreshed.error;
+  let accessToken = '';
+  if (provider === 'garmin') {
+    /* La chiave personale vale solo per il proprio account e non ha refresh:
+       l'errore più comune è una chiave copiata a metà. */
+    const token = await garminAccessToken(ctx, slot);
+    if (token.error) {
+      slot.needsReauth = !!token.needsReauth;
+      slot.error = token.error;
       await ctx.save();
-      return { provider: provider, ok: false, error: refreshed.error, needsReauth: true };
+      return { provider: provider, ok: false, error: token.error, needsReauth: !!token.needsReauth };
     }
-    accessToken = refreshed.accessToken;
+    accessToken = token.token;
+  } else {
+    accessToken = secrets.open(slot.sealedAccess || '', process.env);
+    if (!accessToken) {
+      slot.needsReauth = true;
+      slot.error = 'token non leggibile: ripeti il collegamento';
+      await ctx.save();
+      return { provider: provider, ok: false, error: slot.error, needsReauth: true };
+    }
+    if (oauthBook.needsRefresh({ expiresAt: slot.expiresAt }) && slot.sealedRefresh) {
+      const refreshed = await refreshAccessToken(ctx, athlete, provider, slot, credentials);
+      if (refreshed.error) {
+        slot.needsReauth = true;
+        slot.error = refreshed.error;
+        await ctx.save();
+        return { provider: provider, ok: false, error: refreshed.error, needsReauth: true };
+      }
+      accessToken = refreshed.accessToken;
+    }
   }
   /* Si riprendono gli ultimi 30 giorni la prima volta, poi dall'ultima
      sincronizzazione meno un giorno di margine per i fusi. */
@@ -423,6 +467,48 @@ async function handle(ctx) {
     if (pending.size > 500) pending.clear();
     const oauthState = oauthBook.randomState();
     pending.set(oauthState, { provider: provider, athleteId: athlete.id, createdAt: Date.now() });
+
+    /* Garmin Connect Personal: la chiave la crea l'atleta nel proprio account
+       e vale solo per lui. Si valida subito con uno scambio: se Garmin la
+       rifiuta non si salva niente, così il pannello non mostra un
+       collegamento che non funziona. */
+    if (info.flow === 'key' && provider === 'garmin') {
+      const apiKey = String(body.apiKey || '').trim();
+      if (!apiKey) {
+        return ctx.json(ctx.res, 400, { error: 'incolla la chiave personale che trovi in Garmin Connect → Impostazioni → API personale' });
+      }
+      const request = oauthBook.garminTokenRequest(apiKey);
+      if (!request.ok) return ctx.json(ctx.res, 400, { error: request.error });
+      let tokenText = '';
+      try {
+        const response = await fetch(request.url, {
+          method: request.method,
+          headers: request.headers,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        });
+        tokenText = (await response.text()).trim();
+        if (!response.ok || !tokenText) {
+          return ctx.json(ctx.res, response.status === 401 || response.status === 403 ? 401 : 502, {
+            error: 'Garmin ha rifiutato la chiave (HTTP ' + response.status + '): ricopiala per intero, non scade e non si può vedere dopo'
+          });
+        }
+      } catch (e) {
+        return ctx.json(ctx.res, 502, { error: (e && e.message) || 'Garmin non raggiungibile' });
+      }
+      const slot = ensureIntegration(athlete, provider);
+      slot.connected = true;
+      slot.connectedAt = Date.now();
+      slot.sealedApiKey = secrets.seal(apiKey, process.env);
+      slot.sealedToken = secrets.seal(tokenText, process.env);
+      slot.tokenExpiresAt = oauthBook.garminTokenExpiry(tokenText);
+      slot.error = '';
+      slot.needsReauth = false;
+      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('connections.connected', athlete.id, { provider: provider });
+      return ctx.json(ctx.res, 200, { ok: true, connected: true, expiresAt: slot.tokenExpiresAt });
+    }
 
     if (info.flow === 'oauth2') {
       const built = oauthBook.authorizeUrl(provider, {

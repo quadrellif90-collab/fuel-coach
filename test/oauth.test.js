@@ -138,7 +138,7 @@ test('le attività si normalizzano in un modello unico', function () {
   assert.strictEqual(oauth.normalizeActivity('strava', {}), null);
 });
 
-test('la richiesta delle attività esiste per Strava e Polar, non per Garmin diretto', function () {
+test('le attività si chiedono a Strava, Polar e Garmin personale', function () {
   const strava = oauth.activityRequest('strava', { accessToken: 't', since: 0 });
   assert.strictEqual(strava.ok, true);
   assert.ok(strava.url.indexOf('/athlete/activities?after=') >= 0);
@@ -148,9 +148,30 @@ test('la richiesta delle attività esiste per Strava e Polar, non per Garmin dir
   const polar = oauth.activityRequest('polar', { accessToken: 't', userId: 'u1' });
   assert.ok(polar.url.indexOf('/users/u1/exercise-transactions') >= 0);
 
-  const garmin = oauth.activityRequest('garmin', { accessToken: 't' });
-  assert.strictEqual(garmin.ok, false);
-  assert.ok(/programma partner/.test(garmin.error));
+  /* Garmin Connect Personal: serve il token dello scambio, non la chiave. */
+  assert.ok(oauth.activityRequest('garmin', {}).error, 'senza token non si chiede nulla');
+  const garmin = oauth.activityRequest('garmin', { accessToken: 'g-token', sinceDate: '2026-11-01' });
+  assert.strictEqual(garmin.ok, true);
+  assert.ok(garmin.url.indexOf('personal.connectapi.garmin.com/activitylist-service') >= 0, garmin.url);
+  assert.ok(garmin.url.indexOf('startDate=2026-11-01') >= 0);
+  assert.strictEqual(garmin.headers.Authorization, 'Bearer g-token');
+});
+
+test('la chiave personale Garmin si scambia con un token e la scadenza viene dal JWT', function () {
+  const request = oauth.garminTokenRequest(' chiave-di-prova ');
+  assert.strictEqual(request.ok, true);
+  assert.strictEqual(request.method, 'POST');
+  assert.ok(request.url.indexOf('/personalapitoken-service/personal-api/personal-api-key/token') > 0);
+  assert.strictEqual(request.headers.Authorization, 'ApiKey chiave-di-prova');
+  assert.strictEqual(oauth.garminTokenRequest('').ok, false);
+
+  const payload = Buffer.from(JSON.stringify({ exp: 1800000000 })).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const token = 'aaa.' + payload + '.ccc';
+  assert.strictEqual(oauth.garminTokenExpiry(token, 1700000000), 1800000000);
+  /* Token illeggibile: ripiego di poche ore, non l'eternità. */
+  const fallback = oauth.garminTokenExpiry('non-un-jwt', 1700000000);
+  assert.ok(fallback > 1700000000 && fallback <= 1700000000 + 6 * 3600);
 });
 
 test('le ricerche nutrizionali costruiscono gli indirizzi giusti', function () {

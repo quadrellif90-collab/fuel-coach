@@ -31,14 +31,16 @@ const PROVIDERS = {
     key: 'garmin',
     kind: 'training',
     label: 'Garmin Connect',
-    flow: 'oauth1',
-    requestTokenUrl: 'https://connectapi.garmin.com/oauth-service/oauth/request_token',
-    authorizeUrl: 'https://connect.garmin.com/oauthConfirm',
-    accessTokenUrl: 'https://connectapi.garmin.com/oauth-service/oauth/access_token',
-    apiBase: 'https://apis.garmin.com/wellness-api/rest',
-    envKeys: ['GARMIN_CONSUMER_KEY', 'GARMIN_CONSUMER_SECRET'],
-    console: 'https://developer.garmin.com/gc-developer-program/overview/',
-    note: 'Richiede l’iscrizione al Garmin Connect Developer Program, con approvazione: finché non arriva, usa Intervals.icu come ponte.'
+    flow: 'key',
+    /* Garmin Connect Personal API: l'atleta crea la chiave dal proprio
+       account e la incolla qui. La chiave vale solo per sé, è in sola lettura
+       e non ha refresh token: si scambia con un token di 24 ore. */
+    tokenUrl: 'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',
+    apiBase: 'https://personal.connectapi.garmin.com',
+    envKeys: ['GARMIN_API_KEY'],
+    console: 'https://connect.garmin.com/app/settings/personalApiToken',
+    cost: 'gratuito (chiave personale, dati propri, sola lettura)',
+    note: 'La chiave si crea in Garmin Connect → Impostazioni → API personale e scade dopo 30, 90, 180 giorni o un anno.'
   },
   polar: {
     key: 'polar',
@@ -453,18 +455,22 @@ function normalizeActivity(providerKey, raw) {
     };
   }
   if (providerKey === 'garmin') {
+    /* Garmin Connect Personal API: `startTimeLocal` è "AAAA-MM-GG HH:MM:SS",
+       la durata è in secondi e la distanza in metri. */
+    var start = String(item.startTimeLocal || item.startTimeGmt || '');
+    var typeKey = (item.activityType && (item.activityType.typeKey || item.activityType.parentTypeId)) || item.activityType || '';
     return {
       id: 'garmin_' + id,
       source: 'garmin',
-      date: String(item.startTimeInSeconds ? new Date(Number(item.startTimeInSeconds) * 1000).toISOString().slice(0, 10) : item.startTimeGmt || '').slice(0, 10),
-      name: String(item.activityType || 'Attività Garmin').slice(0, 120),
-      sport: sportOf(item.activityType),
-      duration: Math.round(Number(item.durationInSeconds || 0) / 60),
-      distance: Math.round(Number(item.distanceInMeters || 0) / 100) / 10,
-      avgHr: item.averageHeartRateInBeatsPerMinute ? Math.round(Number(item.averageHeartRateInBeatsPerMinute)) : null,
-      maxHr: item.maxHeartRateInBeatsPerMinute ? Math.round(Number(item.maxHeartRateInBeatsPerMinute)) : null,
-      avgPower: item.avgPowerInWatts ? Math.round(Number(item.avgPowerInWatts)) : null,
-      elevation: item.totalElevationGainInMeters ? Math.round(Number(item.totalElevationGainInMeters)) : null,
+      date: /^\d{4}-\d{2}-\d{2}/.test(start) ? start.slice(0, 10) : '',
+      name: String(item.activityName || 'Attività Garmin').slice(0, 120),
+      sport: sportOf(typeKey),
+      duration: Math.round(Number(item.duration || item.durationInSeconds || 0) / 60),
+      distance: Math.round(Number(item.distance || item.distanceInMeters || 0) / 100) / 10,
+      avgHr: item.averageHR ? Math.round(Number(item.averageHR)) : (item.averageHeartRateInBeatsPerMinute ? Math.round(Number(item.averageHeartRateInBeatsPerMinute)) : null),
+      maxHr: item.maxHR ? Math.round(Number(item.maxHR)) : (item.maxHeartRateInBeatsPerMinute ? Math.round(Number(item.maxHeartRateInBeatsPerMinute)) : null),
+      avgPower: item.avgPower ? Math.round(Number(item.avgPower)) : null,
+      elevation: item.elevationGain ? Math.round(Number(item.elevationGain)) : null,
       notes: ''
     };
   }
@@ -506,12 +512,48 @@ function activityRequest(providerKey, options) {
     };
   }
   if (providerKey === 'garmin') {
+    if (!opts.accessToken) return { ok: false, error: 'token Garmin assente: ricollega la chiave personale' };
+    var since = String(opts.sinceDate || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+    var limit = Math.min(99, Math.max(1, Number(opts.limit) || 30));
     return {
-      ok: false,
-      error: 'Garmin consegna le attività tramite il programma partner (push o backfill firmato): finché l’accesso non è approvato usa Intervals.icu come ponte.'
+      ok: true,
+      url: provider.apiBase + '/activitylist-service/activities/search/activities?start=0&limit=' + limit +
+        '&startDate=' + encodeURIComponent(since) + '&sortOrder=desc',
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + opts.accessToken, Accept: 'application/json' }
     };
   }
   return { ok: false, error: 'attività non previste per questo servizio' };
+}
+
+/* Garmin Connect Personal API: la chiave personale si scambia con un token
+   (testo semplice, un JWT) che vale 24 ore; non esiste refresh token. La
+   chiave non si usa mai sulle risorse, solo su questo scambio. */
+function garminTokenRequest(apiKey) {
+  var key = String(apiKey || '').trim();
+  if (!key) return { ok: false, error: 'chiave personale Garmin mancante' };
+  return {
+    ok: true,
+    url: PROVIDERS.garmin.tokenUrl,
+    method: 'POST',
+    headers: { Authorization: 'ApiKey ' + key, Accept: 'text/plain' },
+    body: ''
+  };
+}
+
+/* Scadenza dal JWT (`exp`): se il token non è leggibile si usa un ripiego
+   breve, così non si riusa per sempre un token che Garmin ha già scartato. */
+function garminTokenExpiry(token, nowSeconds) {
+  var parts = String(token || '').split('.');
+  var now = Number(nowSeconds) || Math.floor(Date.now() / 1000);
+  if (parts.length === 3) {
+    try {
+      var payload = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+      var exp = Number(payload && payload.exp);
+      if (isFinite(exp) && exp > now) return exp;
+    } catch (e) { /* token non leggibile: si usa il ripiego */ }
+  }
+  return now + 6 * 3600;
 }
 
 /* ---------------- nutrizione ---------------- */
@@ -649,6 +691,8 @@ module.exports = {
   parseIsoDuration,
   normalizeActivity,
   activityRequest,
+  garminTokenRequest,
+  garminTokenExpiry,
   nutritionSearch,
   normalizeFoods,
   randomState

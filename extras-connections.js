@@ -149,6 +149,33 @@
       '</div></div>';
   }
 
+  /* Garmin Connect Personal: l'atleta crea una chiave personale nel proprio
+     account e la incolla qui. Gratuita, sola lettura, vale solo per i propri
+     dati e non ha refresh: si può ricreare quando scade. */
+  function garminBlock(athlete) {
+    if (!athlete) return '';
+    if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
+    var slot = (athlete.integrations && athlete.integrations.garmin) || null;
+    if (slot && slot.connected) {
+      var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
+      return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
+        '<div class="hint" style="margin:0">attività e dati di salute del tuo account · ultima ' + esc(when) + '</div>' +
+        (slot.error ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
+        '</div><div class="row wrap" style="gap:6px">' +
+          '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>' +
+          '<button class="btn sm ghost danger" data-conn-revoke="garmin">Scollega</button>' +
+        '</div></div>';
+    }
+    return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">chiave personale</span>' +
+      '<div class="hint" style="margin:0">Crea la <b>chiave personale</b> in ' +
+        '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
+        '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
+      '</div><div class="row wrap" style="gap:8px">' +
+        '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin" style="flex:1 1 220px">' +
+        '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
+      '</div></div>';
+  }
+
   function athleteCard(athlete) {
     if (!athlete) return '';
     loadAthlete(athlete.id, X.render);
@@ -165,7 +192,10 @@
     /* Il collegamento diretto a Strava vive nella scheda «Attività e
        integrazioni»: qui si mostra solo se è stato aperto da questo pannello,
        per poterlo revocare. */
-    var direct = training.filter(function (p) { return p.key !== 'strava' || p.connected; });
+    var direct = training.filter(function (p) {
+      if (p.key === 'garmin') return false; /* ha il suo riquadro con la chiave */
+      return p.key !== 'strava' || p.connected;
+    });
     var canSyncAll = direct.some(function (p) { return p.connected && !p.needsReauth; });
     return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="hint" style="margin:0">un solo collegamento, nessuna app da registrare</span></div>' +
@@ -175,6 +205,7 @@
           : '')
         : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
       intervalsBlock(athlete) +
+      garminBlock(athlete) +
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
@@ -379,6 +410,32 @@
           X.render();
           api('POST', '/api/intervals/disconnect', {}).catch(function () { /* nulla da fare */ });
         }
+        X.toast((error && error.message) || 'Collegamento non riuscito', true);
+      });
+      return;
+    }
+
+    var garminSave = t.closest('[data-conn-garmin-save]');
+    if (garminSave) {
+      var garminField = X.byId('connGarminKey');
+      var garminKey = garminField ? String(garminField.value || '').trim() : '';
+      if (!garminKey) { X.toast('Incolla la chiave personale che trovi in Garmin Connect → API personale', true); return; }
+      api('POST', '/api/connections/authorize', {
+        provider: 'garmin',
+        apiKey: garminKey,
+        consent: true,
+        athleteId: cache.athleteId
+      }).then(function () {
+        X.toast('Garmin collegato');
+        cache.at = 0;
+        X.render();
+        /* La prima sincronizzazione dice subito se la chiave è quella giusta. */
+        return api('POST', '/api/connections/sync?athleteId=' + encodeURIComponent(cache.athleteId), { provider: 'garmin', athleteId: cache.athleteId });
+      }).then(function (r) {
+        var rows = (r && r.results) || [];
+        var added = rows.reduce(function (sum, row) { return sum + (Number(row.added) || 0); }, 0);
+        X.toast(added ? 'Nuove attività: ' + added : 'Nessuna nuova attività');
+      }).catch(function (error) {
         X.toast((error && error.message) || 'Collegamento non riuscito', true);
       });
       return;

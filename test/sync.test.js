@@ -158,19 +158,81 @@ test('un servizio sconosciuto è rifiutato senza rete', async function () {
   assert.strictEqual(calls, 0);
 });
 
-test('Garmin: senza il programma partner non si scarica nulla', async function () {
+test('Garmin: senza la chiave personale non si scarica nulla', async function () {
   const ctx = context();
   const athlete = {
     id: 'a1',
-    integrations: { garmin: { connected: true, sealedAccess: sealed('t'), error: '' } }
+    integrations: { garmin: { connected: true, error: '' } }
   };
   let calls = 0;
   await withFetch(function () { calls += 1; return jsonResponse([]); }, async function () {
     const result = await connections.syncProvider(ctx, athlete, 'garmin');
     assert.strictEqual(result.ok, false);
-    assert.ok(/Garmin/i.test(result.error));
+    assert.ok(/chiave personale/i.test(result.error), result.error);
+    assert.strictEqual(result.needsReauth, true);
   });
-  assert.strictEqual(calls, 0);
+  assert.strictEqual(calls, 0, 'senza chiave non si chiama Garmin');
+});
+
+test('Garmin: la chiave diventa un token e le attività arrivano normalizzate', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: {
+      garmin: { connected: true, sealedApiKey: sealed('chiave-garmin'), error: '' }
+    }
+  };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const payload = Buffer.from(JSON.stringify({ exp: exp })).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const jwt = 'aaa.' + payload + '.ccc';
+  await withFetch(function (url, init, count) {
+    if (count === 1) {
+      assert.ok(url.indexOf('/personalapitoken-service/personal-api/personal-api-key/token') > 0, url);
+      assert.strictEqual(init.headers.Authorization, 'ApiKey chiave-garmin');
+      return { ok: true, status: 200, text: async function () { return jwt; } };
+    }
+    assert.ok(url.indexOf('/activitylist-service/activities/search/activities') > 0, url);
+    assert.strictEqual(init.headers.Authorization, 'Bearer ' + jwt);
+    return jsonResponse([{
+      activityId: 991,
+      activityName: 'Giro in bici',
+      startTimeLocal: '2026-11-20 07:30:00',
+      activityType: { typeKey: 'cycling' },
+      distance: 42000,
+      duration: 5400,
+      averageHR: 138,
+      maxHR: 171
+    }]);
+  }, async function (calls) {
+    const result = await connections.syncProvider(ctx, athlete, 'garmin');
+    assert.strictEqual(result.ok, true, result.error);
+    assert.strictEqual(result.added, 1);
+    assert.strictEqual(calls.length, 2, 'uno scambio e una lettura');
+  });
+  const slot = athlete.integrations.garmin;
+  assert.strictEqual(secrets.open(slot.sealedToken, process.env), jwt, 'il token resta cifrato');
+  assert.strictEqual(slot.tokenExpiresAt, exp);
+  assert.strictEqual(ctx.rows.activities[0].id, 'garmin_991');
+  assert.strictEqual(ctx.rows.activities[0].sport, 'ciclismo');
+  assert.strictEqual(ctx.rows.activities[0].duration, 90);
+  assert.strictEqual(ctx.rows.activities[0].date, '2026-11-20');
+});
+
+test('Garmin: una chiave rifiutata chiede di ricollegare', async function () {
+  const ctx = context();
+  const athlete = {
+    id: 'a1',
+    integrations: { garmin: { connected: true, sealedApiKey: sealed('chiave-sbagliata'), error: '' } }
+  };
+  await withFetch(function () {
+    return jsonResponse({ message: 'unauthorized' }, 401);
+  }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'garmin');
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.needsReauth, true);
+    assert.ok(/401/.test(result.error));
+  });
 });
 
 test('il token scaduto viene rinnovato prima di scaricare', async function () {

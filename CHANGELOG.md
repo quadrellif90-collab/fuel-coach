@@ -3,6 +3,49 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.4.0]
+
+### Aggiunto — Garmin Connect diretto con la chiave personale
+
+- **Garmin non passa più dal programma partner**: dal 2026 Garmin offre a ogni
+  atleta una **chiave personale gratuita** (Garmin Connect → Impostazioni →
+  API personale) che legge attività e dati di salute **del proprio account**,
+  in sola lettura. L'app ora la accetta:
+  - `POST /api/connections/authorize` con `{provider:'garmin', apiKey}`:
+    la chiave viene **validata subito** scambiandola con un token (se Garmin la
+    rifiuta non si salva niente) e resta cifrata nell'archivio.
+  - La chiave si scambia con un token di **24 ore**
+    (`POST /personalapitoken-service/personal-api/personal-api-key/token`,
+    header `Authorization: ApiKey …`); **non esiste refresh token**, quindi il
+    token si richiede da solo quando è scaduto e la sua scadenza viene letta dal
+    `exp` del JWT.
+  - Le attività si leggono da
+    `GET /activitylist-service/activities/search/activities` con
+    `Authorization: Bearer …`; `normalizeActivity` capisce il formato del
+    Personal API (`startTimeLocal`, durata in secondi, distanza in metri).
+  - Nel pannello Connessioni, il riquadro **Garmin Connect** ha il campo per
+    incollare la chiave, mostra l'ultima sincronizzazione e l'errore, e
+    sincronizza/collega con gli stessi comandi degli altri servizi.
+- **Test**: scambio chiave→token con scadenza dal JWT, richiesta delle
+  attività, normalizzazione, chiave rifiutata (401) e chiave assente
+  (`test/oauth.test.js`, `test/sync.test.js`).
+
+### Cambiato
+
+- `GARMIN_CONSUMER_KEY`/`GARMIN_CONSUMER_SECRET` non servono più: la variabile
+  facoltativa è `GARMIN_API_KEY` (una chiave personale, non un'applicazione).
+  La chiave però la crea ogni atleta nel proprio account e la incolla nel
+  pannello: quella d'ambiente serve solo a una prova dell'amministratore.
+
+### Nota — TrainingPeaks
+
+L'API di TrainingPeaks **non è disponibile**: il programma partner è chiuso alle
+nuove candidature («We are not accepting any new API partners at this time») e
+non esistono chiavi personali; serve un `client_id`/`client_secret` rilasciato
+da TrainingPeaks con OAuth 2.0. Resta l'esportazione manuale dell'atleta
+(Impostazioni → Esporta dati: file degli allenamenti, riepilogo CSV) e
+l'importazione dei file, che l'app già fa.
+
 ## [4.3.1]
 
 ### Corretto

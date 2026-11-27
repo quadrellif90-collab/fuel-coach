@@ -482,3 +482,58 @@ log completo di tutto: è un database per ogni atleta.»
 - Provare in un browser vero: ricerca, copia e il calendario con un atleta.
 - Se serve un log *storico* anche lato server (registro delle modifiche),
   aggiungere una rotta dedicata: oggi il diario legge lo stato già nel browser.
+
+
+---
+
+## 4.4.0 — Garmin diretto con la chiave personale (e perché non TrainingPeaks)
+
+**Stato**: implementato e coperto dai test; la chiave vera la prova l'atleta.
+
+### Il fatto nuovo
+
+Dal 2026 Garmin ha riaperto il programma con tre livelli: **Personal**
+(gratuito), Starter (gratuito fino a ~1.000 utenti, ma l'applicazione deve
+essere presentata da un'organizzazione) ed Enterprise (a pagamento). Il livello
+**Personal** è la novità utile: ogni atleta crea una **chiave personale** in
+Garmin Connect → Impostazioni → API personale, che legge **i propri** dati
+(attività JSON/.FIT, salute), in **sola lettura** e **pull**.
+
+### Come è stato integrato
+
+1. `oauth.js`: il provider `garmin` non è più OAuth 1.0a con il programma
+   partner; è `flow: 'key'` con `tokenUrl`
+   `/personalapitoken-service/personal-api/personal-api-key/token` e
+   `apiBase: https://personal.connectapi.garmin.com`. Aggiunte
+   `garminTokenRequest(apiKey)` (header `Authorization: ApiKey …`) e
+   `garminTokenExpiry(token)` (legge `exp` dal JWT; ripiego di 6 ore se
+   illeggibile).
+2. `activityRequest('garmin')`: `GET /activitylist-service/activities/search/activities`
+   con `Authorization: Bearer …`, data di inizio in chiaro e limite 30.
+3. `normalizeActivity('garmin')`: formato del Personal API (`startTimeLocal`,
+   durata in secondi, distanza in metri, `activityType.typeKey`).
+4. `routes/connections.js`: `garminAccessToken` (token cifrato in
+   `sealedToken`, richiesto solo quando scade; **nessun refresh token**),
+   sincronizzazione come gli altri servizi, e la rotta di collegamento che
+   **valida la chiave** scambiandola subito con un token.
+5. `extras-connections.js`: riquadro Garmin con campo per la chiave, ultima
+   sincronizzazione, errore e comandi Sincronizza/Scollega.
+
+### Trappole
+
+- La chiave si **vede una sola volta** e non ha refresh: se è copiata a metà,
+  Garmin risponde 401 e il pannello chiede di ricopiarla. La chiave scade dopo
+  30/90/180/365 giorni: alla scadenza va ricreata.
+- Il token vale 24 ore: non chiederlo a ogni sincronizzazione (lo scadenzario
+  lo rinnova solo quando serve).
+- Il livello Personal è **solo per i propri dati**: non si può usare per gli
+  altri atleti, ed è per questo che la chiave la incolla l'atleta.
+
+### TrainingPeaks: niente API
+
+Il programma partner è **chiuso alle nuove candidature** («We are not accepting
+any new API partners at this time»), non esistono chiavi personali e ogni
+endpoint richiede `client_id`/`client_secret` rilasciati da loro con OAuth 2.0.
+Resta l'esportazione manuale dall'atleta (Impostazioni → Esporta dati: file
+degli allenamenti entro 12 mesi, riepilogo CSV) e l'importazione dei file, che
+l'app già fa.
