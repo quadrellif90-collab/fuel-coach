@@ -6,14 +6,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.3)
+## Stato attuale (4.2.4)
 
-- **Pubblicato**: 4.2.2 su `main` (`a5f6982`, `29ed77e`) — diagnosi
-  dell'archivio più recente del codice, costi veri dei servizi nutrizionali,
-  Polar self-service.
-- **In lavorazione ora**: 4.2.3 — verifica di Render/Supabase/GitHub, fuso
-  orario italiano indipendente dal container, rotta `/healthz`, elenco file
-  unico per Dockerfile e CI, backup che non finge di funzionare, copertura in CI.
+- **Pubblicato**: 4.2.3 su `main` — fuso italiano indipendente dal container,
+  rotta `/healthz`, elenco file unico, backup che non finge, copertura in CI.
+- **In lavorazione ora**: 4.2.4 — **corretto il blocco totale dell'accesso**
+  (il client aveva la versione di schema fissata a 8 contro il 12 del server) e
+  corretto il backup GitHub che non caricava mai l'artefatto.
 - **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
@@ -30,9 +29,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `29ed77e` (4.2.2) |
-| Versione in sviluppo | **4.2.3** |
-| Stato | modifiche non committate: fuso orario, /healthz, CI e backup |
+| Ultimo commit pubblicato | `b2c9562` (4.2.3 + backup) |
+| Versione in sviluppo | **4.2.4** |
+| Stato | modifiche non committate: correzione del blocco accesso |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.
@@ -282,6 +281,59 @@ La domanda era: si può usare un servizio che fa OAuth al posto nostro?
   server (HTTPS), poi il sanitizzatore la toglie da ogni risposta.
 - Se il provider cambia condizioni d'uso (Garmin ci ha provato a ottobre 2026),
   il collegamento via Intervals può smettere di funzionare per quel servizio.
+
+---
+
+## 4.2.4 — Il blocco dell'accesso (causa vera) e il backup che non salvava
+
+**Stato**: implementato e pubblicato; il servizio live è tornato accessibile.
+
+### La causa vera del «login non funziona»
+
+Non era il server, non era Supabase, non era un deploy a metà. `app.js` aveva
+`var SCHEMA_VERSION = 8;` mentre `migrations.js` è a 12. Dopo un login riuscito
+il client caricava lo stato, vedeva `schemaVersion: 12` e **rifiutava** con
+«questo archivio richiede una versione più nuova dell'app (12)». Risultato:
+coach e amministratore autenticati ma fuori dall'app, per sempre, da quando lo
+schema è passato a 12 (4.0.0).
+
+Correzione: `SCHEMA_VERSION` non è più una costante. `adoptSchemaVersion()`
+prende il numero da `/api/login-info` (`serverSchemaVersion`) e da
+`GET /api/state`, e non torna mai indietro. Un test di regressione vieta di
+reintrodurre una costante nel client.
+
+**Lezione**: un numero di schema non va mai duplicato nel client. Il server
+migra, il client si adatta.
+
+### Il backup che non salvava niente
+
+`if: hashFiles('backup.json.gpg') != ''` su `actions/upload-artifact` si valuta
+all'avvio del job, quando il file non esiste: il passo veniva **sempre** saltato
+anche nei run verdi. Tolta la condizione. Aggiunti: codice HTTP nell'errore,
+controllo che lo snapshot non sia vuoto, riepilogo nel run, copie per 90 giorni.
+
+### Configurazione fatta su Render
+
+- `COACH_PASSWORD` e `ADMIN_PASSWORD` aggiunte (recupero accesso). **Vanno
+  rimosse** appena si è entrati e cambiata la password dall'app: finché ci sono,
+  vincono a ogni avvio.
+- Restano da mettere (facoltative): `CRON_SECRET`, `FC_SECRET_KEY`, chiavi
+  email/Telegram, `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET`.
+- **Strava non funziona perché mancano le sue credenziali**: senza
+  `STRAVA_CLIENT_ID` la rotta `/api/strava/auth-url` risponde 503 con il motivo.
+  Le credenziali si possono incollare anche dal pannello Integrazioni
+  (amministratore), dove restano cifrate. Dal 1º giugno 2026 Strava richiede un
+  abbonamento attivo per creare l'applicazione: per le attività resta più
+  semplice Intervals.icu con la API key personale.
+
+### GitHub
+
+- Secret presenti: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+  `SUPABASE_BACKUP_PASSPHRASE`. Il run di backup manuale è però fallito con
+  HTTP diverso da 200: verificare che `SUPABASE_SERVICE_KEY` sia stato incollato
+  per intero (è una chiave lunga).
+- Keepalive eseguito la prima volta con successo; `CRON_SECRET` assente, quindi
+  la parte «promemoria» viene saltata.
 
 ---
 

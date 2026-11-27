@@ -3,6 +3,40 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.4]
+
+### Corretto — blocco totale dell'accesso
+
+- **Coach e amministratore non riuscivano più a entrare.** Dopo il login il
+  client rifiutava l'archivio con «questo archivio richiede una versione più
+  nuova dell'app (12)». La causa non era il server (schema 12, coerente) ma
+  `app.js`, che aveva ancora `var SCHEMA_VERSION = 8;`: ogni archivio migrato
+  dal server veniva rifiutato al primo accesso. La costante è sparita
+  (`adoptSchemaVersion`): il client adotta la versione che il server dichiara
+  in `/api/login-info` e in `GET /api/state`, e non declassa mai. Anche un
+  backup più nuovo, incollato a mano, non viene più bocciato dal browser: lo
+  valuta il server, che risponde 409 con un messaggio preciso se non lo conosce.
+- **Test di regressione** (`test/regression.test.js`): vieta di reintrodurre una
+  versione fissa nel client e verifica che il server la dichiari.
+
+### Cambiato
+
+- **Pagina di accesso meno loquace**: non spiega più a chiunque apra il sito la
+  meccanica di `COACH_PASSWORD` né come disattivarla; dice solo che la password
+  è gestita dal servizio.
+
+### Infrastruttura (fuori dal codice)
+
+- **Render**: aggiunte `COACH_PASSWORD` e `ADMIN_PASSWORD`. La password del
+  coach nell'archivio era stata cambiata ed era ignota; la variabile d'ambiente
+  la riallinea a ogni avvio (procedura di recupero documentata). Vanno rimosse
+  quando l'accesso è recuperato, altrimenti la password scelta dall'app viene
+  sovrascritta a ogni riavvio.
+- **Backup GitHub**: l'artefatto cifrato non veniva mai caricato perché
+  `if: hashFiles(...)` si valuta all'avvio del job, quando il file non esiste
+  ancora. Tolta la condizione, aggiunto il codice HTTP nell'errore e portata la
+  conservazione a 90 giorni.
+
 ## [4.2.3]
 
 ### Corretto

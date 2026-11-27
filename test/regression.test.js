@@ -223,3 +223,19 @@ test('la sonda di salute /healthz risponde prima dei file statici', function () 
   assert.ok(posHealth > 0, 'manca la rotta /healthz usata dal proxy');
   assert.ok(posStatic > 0 && posHealth < posStatic, '/healthz deve essere gestita prima del ripiego su index.html');
 });
+
+
+test('il client non rifiuta un archivio migrato dal server', function () {
+  const app = read('app.js');
+  /* Il difetto che ha bloccato l'accesso: un numero fisso nel client che
+     rifiutava l'archivio già migrato dal server. */
+  assert.doesNotMatch(app, /var SCHEMA_VERSION = \d+;/, 'la versione dello schema non può essere una costante del client');
+  assert.match(app, /function adoptSchemaVersion/, 'il client deve allinearsi alla versione del server');
+  assert.doesNotMatch(app, /richiede una versione più nuova dell’app/, 'il client non deve rifiutare l’archivio del server');
+  assert.match(app, /adoptSchemaVersion\(i\.serverSchemaVersion\)/, 'la versione va presa da /api/login-info');
+});
+
+test('il server dichiara la versione dello schema su /api/login-info', function () {
+  const server = read('server.js');
+  assert.match(server, /serverSchemaVersion: CURRENT_SCHEMA_VERSION/, 'manca serverSchemaVersion per il client');
+});

@@ -15,7 +15,17 @@
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var CATS = ['Carboidrati', 'Proteine', 'Latticini', 'Grassi', 'Verdura', 'Frutta', 'Energetici', 'Altro'];
-  var SCHEMA_VERSION = 8;
+  /* Versione dello schema nota al client. Non è una costante: il server è
+     l'autorità (migra l'archivio prima di inviarlo) e comunica la propria
+     versione in /api/login-info. Con un numero fisso qui, un archivio migrato
+     dal server veniva rifiutato al primo accesso e nessuno riusciva più a
+     entrare. Ora il client si allinea a ciò che riceve e non declassa mai. */
+  var SCHEMA_VERSION = 0;
+  function adoptSchemaVersion(value) {
+    var n = Number(value) || 0;
+    if (Math.floor(n) === n && n > SCHEMA_VERSION) SCHEMA_VERSION = n;
+    return SCHEMA_VERSION;
+  }
   var GOALS = {
     performance:  { label: 'Performance',  p: 0.20, c: 0.55, f: 0.25 },
     gara:         { label: 'Gara / picco', p: 0.18, c: 0.60, f: 0.22 },
@@ -308,9 +318,10 @@
     if (!Array.isArray(S.removedFoodIds)) S.removedFoodIds = [];
     var version = Number(S.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
-    if (version > SCHEMA_VERSION) {
-      throw new Error('questo archivio richiede una versione più nuova dell’app (' + version + ')');
-    }
+    /* Il server ha già migrato: la sua versione è quella giusta. Si adotta
+       invece di rifiutare, altrimenti ogni rilascio che alza lo schema chiude
+       fuori chi ha in mano il client di prima. */
+    adoptSchemaVersion(version);
     S.schemaVersion = SCHEMA_VERSION;
     S.foods.forEach(function (f) {
       if (!f.source) f.source = { type: 'legacy', label: 'Fonte non registrata — verificare', verified: false };
@@ -368,9 +379,9 @@
     }
     var version = Number(data.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
-    if (version > SCHEMA_VERSION) {
-      throw new Error('backup versione ' + version + ' più nuovo dell’app (' + SCHEMA_VERSION + '); aggiorna l’app prima di ripristinarlo');
-    }
+    /* Un backup più nuovo si accetta: il server lo migra e, se davvero non lo
+       conosce, lo rifiuta lui con un messaggio preciso (HTTP 409). */
+    adoptSchemaVersion(version);
 
     var previous = S;
     S = Object.assign({}, S, {
@@ -4169,6 +4180,8 @@
   function loginInfo() {
     api('GET', '/api/login-info').then(function (i) {
       LOGIN_INFO = i || null;
+      /* La versione dello schema la detta il server: è lui a migrare. */
+      if (i && i.serverSchemaVersion) adoptSchemaVersion(i.serverSchemaVersion);
       /* I colori del sito valgono anche per la pagina di accesso. */
       if (i && i.theme && window.FCTheme) window.FCTheme.setPalette(i.theme);
       var el = document.getElementById('loginInfo');
@@ -4202,10 +4215,9 @@
           text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
             'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
         } else if (i.coachPasswordFromEnv) {
-          text += 'password coach impostata da COACH_PASSWORD: vince a ogni avvio. Per usare una password scelta nell’app, rimuovi la variabile dal servizio.';
+          text += 'password coach gestita dal servizio: per sceglierne una dall’app va rimossa la variabile <b>COACH_PASSWORD</b>.';
         } else {
-          text += 'password attiva. Accedi per cambiarla dalle impostazioni. ' +
-            'Se sei il titolare del sito, entra come amministratore con l\'utente <b>admin</b>: da lì gestisci utenti, backup e impostazioni.';
+          text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
         }
         if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
         if (i.adminUser && i.adminPasswordGenerated) {
