@@ -255,3 +255,15 @@ test('il pannello delle credenziali non ricarica a ogni disegno', function () {
   assert.match(fn, /adminCache\.at && Date\.now\(\) - adminCache\.at < 30000/, 'manca la scadenza della cache: ciclo di richieste');
   assert.match(fn, /FC\.getRole\(\) === 'admin'/, 'la richiesta va fatta solo dall’amministratore');
 });
+
+
+test('nessuna vista chiama FC.render() come funzione: è un oggetto', function () {
+  /* Il difetto che rendeva muti tutti i comandi del calendario, della clinica,
+     delle comunicazioni e del radar: `FC.render` è un oggetto di viste, non la
+     funzione di ridisegno (quella è `FC.util.render`). */
+  const files = ['extras.js', 'extras-calendar.js', 'extras-clinic.js', 'extras-comms.js', 'extras-radar.js', 'extras-connections.js'];
+  files.forEach(function (name) {
+    const src = read(name);
+    assert.doesNotMatch(src, /FC\.render\(\s*\)/, name + ' chiama FC.render() come funzione: usa FC.util.render()');
+  });
+});

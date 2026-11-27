@@ -745,7 +745,7 @@
         var at = Number(data.lastActivity) || 0;
         if (pulse.last && at > pulse.last) {
           X.notify('Fuel Coach', 'Hai un nuovo messaggio dal coach.');
-          FC.render();
+          FC.util.render();
         }
         pulse.last = at || pulse.last;
       }).catch(function () {});

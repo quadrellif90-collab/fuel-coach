@@ -169,6 +169,9 @@
             ? ' · ' + totals.trainingDays + ' giorni di allenamento · ' + totals.kcal + ' kcal'
             : (view.athleteId ? ' · nessun piano in questa settimana' : ' · scegli un atleta per il piano')) +
         '</span></div>' +
+      (view.athleteId
+        ? '<p class="hint" style="margin:0 0 8px">Le schede compaiono nella settimana corrente: la programmazione dell’atleta copre sette giorni, non tutto il mese.</p>'
+        : '') +
       '<div class="cal-grid cal-head"><span>sett.</span>' +
         C.WEEKDAYS.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
       weeks.map(function (week) {
@@ -317,7 +320,7 @@
       } else {
         X.toast(id ? 'Evento aggiornato' : 'Evento creato');
       }
-      FC.render();
+      FC.util.render();
     }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
   }
 
@@ -343,7 +346,7 @@
         s.calendar.events = (s.calendar.events || []).map(function (e) { return e.id === id ? r.event : e; });
       }
       X.toast('Evento spostato');
-      FC.render();
+      FC.util.render();
     }).catch(function (error) { X.toast((error && error.message) || 'Non spostato', true); });
   }
 
@@ -356,7 +359,7 @@
       var d = new Date(Number(parts[0]), Number(parts[1]) - 1 + step, 1);
       view.anchor = d.toISOString().slice(0, 10);
     }
-    FC.render();
+    FC.util.render();
   }
 
   /* ---------------- eventi del calendario ---------------- */
@@ -365,9 +368,9 @@
     if (!t || !t.closest) return;
 
     var mode = t.closest('[data-cal-mode]');
-    if (mode) { view.mode = mode.getAttribute('data-cal-mode'); FC.render(); return; }
+    if (mode) { view.mode = mode.getAttribute('data-cal-mode'); FC.util.render(); return; }
     var today = t.closest('[data-cal-today]');
-    if (today) { view.anchor = X.today(); FC.render(); return; }
+    if (today) { view.anchor = X.today(); FC.util.render(); return; }
     var shiftBtn = t.closest('[data-cal-shift]');
     if (shiftBtn) { shift(Number(shiftBtn.getAttribute('data-cal-shift')) || 1); return; }
     var open = t.closest('[data-cal-open]');
@@ -387,7 +390,7 @@
         var s = X.state();
         if (s && s.calendar) s.calendar.events = (s.calendar.events || []).filter(function (e) { return e.id !== id; });
         X.toast('Evento eliminato');
-        FC.render();
+        FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
       return;
     }
@@ -397,8 +400,8 @@
     var t = event.target;
     if (!t || !t.getAttribute) return;
     var filter = t.getAttribute('data-cal-filter');
-    if (filter === 'athlete') { view.athleteId = t.value; FC.render(); }
-    if (filter === 'type') { view.type = t.value; FC.render(); }
+    if (filter === 'athlete') { view.athleteId = t.value; FC.util.render(); }
+    if (filter === 'type') { view.type = t.value; FC.util.render(); }
   });
 
   /* Trascinamento con il mouse: sul telefono resta il pulsante “Sposta”. */
@@ -429,7 +432,7 @@
         var s = X.state();
         if (s && s.calendar) s.calendar.events = (s.calendar.events || []).map(function (e) { return e.id === id ? r.event : e; });
         X.toast('Evento spostato al ' + cell.getAttribute('data-cal-drop'));
-        FC.render();
+        FC.util.render();
       })
       .catch(function (error) { X.toast((error && error.message) || 'Non spostato', true); });
   });

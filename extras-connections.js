@@ -494,7 +494,7 @@
         X.toast('Credenziali salvate');
         adminCache.at = 0;
         adminCache.data = null;
-        FC.render();
+        FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non salvate', true); });
     }
   });

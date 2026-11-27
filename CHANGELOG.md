@@ -3,6 +3,22 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.1]
+
+### Corretto — i comandi del calendario non facevano niente
+
+- **`FC.render is not a function`**: calendario, clinica, comunicazioni,
+  radar e pannello connessioni chiamavano `FC.render()` come funzione, ma
+  `FC.render` è l'**oggetto** delle viste: la funzione di ridisegno è
+  `FC.util.render`. Risultato: cambiare mese, scegliere un atleta o un tipo,
+  salvare o spostare un evento **non aggiornava la pagina** — l'errore finiva
+  solo nella console. Corrette tutte le 25 chiamate; un test di regressione
+  vieta di reintrodurre la forma sbagliata.
+- **Il mese spiega il piano**: con un atleta scelto, una riga dice che le
+  schede valgono per la settimana corrente (la programmazione dell'atleta copre
+  sette giorni, non tutto il mese), così un mese mezzo vuoto non sembra un
+  errore.
+
 ## [4.5.0]
 
 ### Aggiunto — Calendario come un calendario vero

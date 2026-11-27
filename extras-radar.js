@@ -300,7 +300,7 @@
     if (preset) {
       view.preset = preset.getAttribute('data-radar-preset');
       X.render();
-      FC.render();
+      FC.util.render();
     }
   });
 
@@ -310,13 +310,13 @@
     if (t.id === 'radarCompare') {
       view.compare = t.value;
       X.render();
-      FC.render();
+      FC.util.render();
       return;
     }
     if (t.id === 'radarOther') {
       view.otherId = t.value;
       X.render();
-      FC.render();
+      FC.util.render();
     }
   });
 

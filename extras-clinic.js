@@ -373,7 +373,7 @@
 
   function afterChange(forStaff) {
     bucket(forStaff).at = 0;
-    if (forStaff) FC.render(); else X.render();
+    if (forStaff) FC.util.render(); else X.render();
   }
 
   function saveMetric(element) {
@@ -520,10 +520,10 @@
     if (!t || !t.closest) return;
 
     var tab = t.closest('[data-clinic-tab]');
-    if (tab) { view.tab = tab.getAttribute('data-clinic-tab'); X.render(); FC.render(); return; }
+    if (tab) { view.tab = tab.getAttribute('data-clinic-tab'); X.render(); FC.util.render(); return; }
 
     var panelOpen = t.closest('[data-clinic-panel]');
-    if (panelOpen) { view.panelId = panelOpen.getAttribute('data-clinic-panel'); view.tab = 'esami'; X.render(); FC.render(); return; }
+    if (panelOpen) { view.panelId = panelOpen.getAttribute('data-clinic-panel'); view.tab = 'esami'; X.render(); FC.util.render(); return; }
 
     var save = t.closest('[data-clinic-metric-save]');
     if (save) { saveMetric(save); return; }
@@ -587,7 +587,7 @@
     if (t.getAttribute && t.getAttribute('data-clinic-metric') === '1') {
       view.metric = t.value;
       X.render();
-      FC.render();
+      FC.util.render();
       return;
     }
     if (t.getAttribute && t.getAttribute('data-clinic-import')) { importFile(t); return; }

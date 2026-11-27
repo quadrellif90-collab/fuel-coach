@@ -274,7 +274,7 @@
           (r.item && r.item.nextRunAt ? ' · prossimo invio ' + new Date(r.item.nextRunAt).toLocaleString('it-IT') : ' · parte a evento');
       }
       cache.at = 0;
-      load(function () { FC.render(); });
+      load(function () { FC.util.render(); });
     }).catch(function (error) {
       if (host) host.textContent = (error && error.message) || 'Non programmata';
       X.toast((error && error.message) || 'Non programmata', true);
@@ -289,7 +289,7 @@
     }).then(function () {
       X.toast('Modello salvato');
       cache.at = 0;
-      load(function () { FC.render(); });
+      load(function () { FC.util.render(); });
     }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
   }
 
@@ -298,7 +298,7 @@
     if (!t || !t.closest) return;
 
     var kind = t.closest('[data-cm-kind]');
-    if (kind) { draft.kind = kind.getAttribute('data-cm-kind'); FC.render(); return; }
+    if (kind) { draft.kind = kind.getAttribute('data-cm-kind'); FC.util.render(); return; }
 
     var token = t.closest('[data-cm-token]');
     if (token) {
@@ -319,7 +319,7 @@
     var templateDel = t.closest('[data-cm-template-del]');
     if (templateDel) {
       api('DELETE', '/api/comms/templates', { id: templateDel.getAttribute('data-cm-template-del') })
-        .then(function () { cache.at = 0; load(function () { FC.render(); }); })
+        .then(function () { cache.at = 0; load(function () { FC.util.render(); }); })
         .catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
       return;
     }
@@ -328,7 +328,7 @@
       api('POST', '/api/comms/run', { id: run.getAttribute('data-cm-run') }).then(function (r) {
         X.toast('Esecuzione: ' + (r.report.sent || 0) + ' inviate, ' + (r.report.failed || 0) + ' fallite');
         cache.at = 0;
-        load(function () { FC.render(); });
+        load(function () { FC.util.render(); });
       }).catch(function (error) { X.toast((error && error.message) || 'Esecuzione non riuscita', true); });
       return;
     }
@@ -336,14 +336,14 @@
     if (pause) {
       var paused = pause.getAttribute('data-paused') === '1';
       api('PUT', '/api/comms/items', { id: pause.getAttribute('data-cm-pause'), paused: !paused })
-        .then(function () { cache.at = 0; load(function () { FC.render(); }); })
+        .then(function () { cache.at = 0; load(function () { FC.util.render(); }); })
         .catch(function (error) { X.toast((error && error.message) || 'Non aggiornata', true); });
       return;
     }
     var del = t.closest('[data-cm-delete]');
     if (del) {
       api('DELETE', '/api/comms/items', { id: del.getAttribute('data-cm-delete') })
-        .then(function () { cache.at = 0; load(function () { FC.render(); }); })
+        .then(function () { cache.at = 0; load(function () { FC.util.render(); }); })
         .catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
       return;
     }
