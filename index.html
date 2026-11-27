@@ -558,6 +558,17 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .chan-pill.flag-low,.chan-pill.flag-high{background:var(--gold-soft);border-color:var(--gold);color:var(--notice-strong)}
 .chan-pill.flag-critical{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
 .cal-head,.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+/* Il mese ha una colonna in più: il numero di settimana ISO, come sui
+   calendari veri. */
+.cal-grid{display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr));gap:6px}
+.cal-weeknum{
+  display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;
+  color:var(--muted);font-variant-numeric:tabular-nums;border-right:1px solid var(--line)
+}
+@media (max-width:700px){
+  .cal-grid{grid-template-columns:22px repeat(7,minmax(0,1fr));gap:4px}
+  .cal-weeknum{font-size:9px}
+}
 .cal-head span{
   font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
   font-weight:700;text-align:center;padding-bottom:6px;

@@ -3,6 +3,23 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.0]
+
+### Aggiunto — Calendario come un calendario vero
+
+- **Numero di settimana ISO** in una colonna a sinistra del mese
+  (`calendar.isoWeek`, calcolato sul giovedì come nello standard ISO 8601): prima
+  non c'era, e senza quello un mese non si legge come un calendario.
+- **Intestazione con il mese e il riepilogo**: «Novembre 2026 · 12 eventi ·
+  2 gare · 5 giorni di allenamento · 21.500 kcal». Conta solo i giorni del mese
+  in vista (la griglia mostra anche le code del mese prima e dopo).
+- **Legenda dei tipi** sotto la griglia (allenamento, gara, visita, scadenza,
+  riabilitazione, altro) e il colore del **piano dell'atleta**.
+- **Giorni numerati, oggi evidenziato, gare colorate** e, con un atleta scelto,
+  la scheda di allenamento in ogni giorno (anche nei giorni senza eventi).
+- **Test** (`test/calendar.test.js`): numero di settimana stabile da lunedì a
+  domenica, +1 la settimana dopo, nomi dei mesi in italiano.
+
 ## [4.4.1]
 
 ### Corretto

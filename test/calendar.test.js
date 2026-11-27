@@ -103,3 +103,21 @@ test('monthMatrix produce sei settimane da sette giorni', function () {
     assert.strictEqual(calendar.weekday(week[0]), 0, 'ogni riga deve cominciare di lunedì');
   });
 });
+
+
+test('isoWeek numera le settimane ISO come un calendario vero', function () {
+  const monday = calendar.startOfWeek('2026-06-15');
+  const sunday = calendar.addDays(monday, 6);
+  assert.strictEqual(calendar.isoWeek(monday), calendar.isoWeek(sunday), 'lun-dom della stessa settimana hanno lo stesso numero');
+  assert.strictEqual(calendar.isoWeek(calendar.addDays(monday, 7)), calendar.isoWeek(monday) + 1, 'la settimana dopo è +1');
+  const week = calendar.isoWeek('2026-11-27');
+  assert.ok(week >= 1 && week <= 53, 'numero di settimana fuori intervallo: ' + week);
+  assert.strictEqual(calendar.isoWeek('ieri'), null);
+});
+
+test('monthName scrive il mese in italiano', function () {
+  assert.strictEqual(calendar.monthName('2026-01-05'), 'Gennaio 2026');
+  assert.strictEqual(calendar.monthName('2026-11-27'), 'Novembre 2026');
+  assert.strictEqual(calendar.monthName(''), '');
+  assert.strictEqual(calendar.MONTHS.length, 12);
+});

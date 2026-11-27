@@ -60,6 +60,30 @@
     return addDays(date, -wd);
   }
 
+  /* Numero di settimana ISO 8601 (quello che si vede sui calendari veri).
+     Si conta dal giovedì: la settimana 1 è quella che contiene il primo
+     giovedì dell'anno. */
+  function isoWeek(date) {
+    var day = dayNumber(date);
+    if (day === null) return null;
+    var jan1 = dayNumber(String(date).slice(0, 4) + '-01-01');
+    if (jan1 === null) return null;
+    var isoWeekday = weekday(date) + 1;
+    var dayOfYear = day - jan1 + 1;
+    var week = Math.floor((dayOfYear - isoWeekday + 10) / 7);
+    if (week < 1) return 1;
+    if (week > 53) return 53;
+    return week;
+  }
+
+  var MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+    'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+
+  function monthName(date) {
+    if (!isDate(date)) return '';
+    return MONTHS[Number(date.slice(5, 7)) - 1] + ' ' + date.slice(0, 4);
+  }
+
   function monthMatrix(date) {
     if (!isDate(date)) return [];
     var first = String(date).slice(0, 8) + '01';
@@ -292,6 +316,9 @@
     addDays: addDays,
     weekday: weekday,
     startOfWeek: startOfWeek,
+    isoWeek: isoWeek,
+    monthName: monthName,
+    MONTHS: MONTHS,
     monthMatrix: monthMatrix,
     minutesOf: minutesOf,
     stamp: stamp,

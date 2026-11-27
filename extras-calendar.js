@@ -108,6 +108,50 @@
     '</button>';
   }
 
+  /* Fabbisogno del giorno scelto: viene dal modello di app.js, così il
+     calendario e la scheda atleta mostrano gli stessi numeri. */
+  function planKcal(date) {
+    var plan = planOf(date);
+    if (!plan || !plan.title) return 0;
+    try {
+      var a = athletes().filter(function (x) { return x.id === view.athleteId; })[0];
+      var scheme = plans().filter(function (s) { return s && s.id === plan.schemeId; })[0];
+      if (!a || !scheme) return 0;
+      var day = FC.model.computeDay(a, scheme);
+      return day && day.target ? Math.round(day.target) : 0;
+    } catch (e) { return 0; }
+  }
+
+  /* Riepilogo del mese, come su un calendario vero: eventi, gare e, se è
+     scelto un atleta, i giorni di allenamento con il fabbisogno. */
+  function monthTotals(weeks, byDate) {
+    var month = Number(view.anchor.slice(5, 7));
+    var out = { events: 0, races: 0, trainingDays: 0, kcal: 0 };
+    weeks.forEach(function (week) {
+      week.forEach(function (date) {
+        if (Number(date.slice(5, 7)) !== month) return;
+        var list = byDate[date] || [];
+        out.events += list.length;
+        out.races += list.filter(function (occ) { return occ.type === 'gara'; }).length;
+        var kcal = planKcal(date);
+        if (kcal) { out.trainingDays += 1; out.kcal += kcal; }
+      });
+    });
+    return out;
+  }
+
+  function cell(date, byDate) {
+    var inMonth = Number(date.slice(5, 7)) === Number(view.anchor.slice(5, 7));
+    var isToday = date === X.today();
+    var list = byDate[date] || [];
+    return '<div class="cal-day' + (inMonth ? '' : ' off') + (isToday ? ' today' : '') + '" data-cal-drop="' + esc(date) + '">' +
+      '<span class="cal-num">' + Number(date.slice(8, 10)) + '</span>' +
+      planChip(date) +
+      list.slice(0, 4).map(chip).join('') +
+      (list.length > 4 ? '<small class="hint">+' + (list.length - 4) + '</small>' : '') +
+    '</div>';
+  }
+
   function monthView() {
     var weeks = C.monthMatrix(view.anchor);
     var from = weeks[0][0];
@@ -117,21 +161,27 @@
     occurrences.forEach(function (occ) {
       (byDate[occ.occurrenceDate] = byDate[occ.occurrenceDate] || []).push(occ);
     });
-    var month = Number(view.anchor.slice(5, 7));
-    return '<div class="card" style="padding:12px">' +
-      '<div class="cal-head">' + C.WEEKDAYS.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
+    var totals = monthTotals(weeks, byDate);
+    return '<div class="card"><div class="card-head"><h2>' + esc(C.monthName(view.anchor)) + '</h2>' +
+        '<span class="hint" style="margin:0">' + totals.events + (totals.events === 1 ? ' evento' : ' eventi') +
+          ' · ' + totals.races + (totals.races === 1 ? ' gara' : ' gare') +
+          (totals.trainingDays
+            ? ' · ' + totals.trainingDays + ' giorni di allenamento · ' + totals.kcal + ' kcal'
+            : (view.athleteId ? ' · nessun piano in questa settimana' : ' · scegli un atleta per il piano')) +
+        '</span></div>' +
+      '<div class="cal-grid cal-head"><span>sett.</span>' +
+        C.WEEKDAYS.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
       weeks.map(function (week) {
-        return '<div class="cal-week">' + week.map(function (date) {
-          var inMonth = Number(date.slice(5, 7)) === month;
-          var isToday = date === X.today();
-          return '<div class="cal-day' + (inMonth ? '' : ' off') + (isToday ? ' today' : '') + '" data-cal-drop="' + esc(date) + '">' +
-            '<span class="cal-num">' + Number(date.slice(8, 10)) + '</span>' +
-            planChip(date) +
-            (byDate[date] || []).slice(0, 4).map(chip).join('') +
-            ((byDate[date] || []).length > 4 ? '<small class="hint">+' + (byDate[date].length - 4) + '</small>' : '') +
-          '</div>';
-        }).join('') + '</div>';
+        return '<div class="cal-grid cal-week"><span class="cal-weeknum">' + esc(String(C.isoWeek(week[0]))) + '</span>' +
+          week.map(function (date) { return cell(date, byDate); }).join('') + '</div>';
       }).join('') +
+      '<div class="row wrap" style="gap:10px;margin-top:10px;font-size:11px;color:var(--muted)">' +
+        C.TYPES.map(function (t) {
+          return '<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:' +
+            t.color + '"></i>' + esc(t.label) + '</span>';
+        }).join('') +
+        '<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:var(--accent)"></i>piano dell’atleta</span>' +
+      '</div>' +
     '</div>';
   }
 
