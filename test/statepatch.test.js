@@ -103,6 +103,32 @@ test('un salvataggio vuoto non cambia niente e un formato rotto non lancia', fun
   assert.strictEqual(nothing.applied, 0);
 });
 
+test('i valori predefiniti del client non contano come modifica di un altro', function () {
+  /* Il client aggiunge campi predefiniti a ogni lettura (`normalize()`): non
+     sono modifiche di un'altra persona, e non devono bloccare il salvataggio. */
+  const state = currentState();
+  const base = { id: 'a1', name: 'Mattia', weight: 69, week: ['s1', null, null, null, null, null, null], overrides: {}, streak: { current: 0 } };
+  const mine = Object.assign({}, base, { weight: 68 });
+  const merged = patch.merge(state, {
+    athletes: { upsert: [{ item: mine, base: base }], remove: [] }
+  });
+  assert.strictEqual(merged.applied, 1, 'la modifica deve essere accettata');
+  assert.deepStrictEqual(merged.conflicts, []);
+  assert.strictEqual(merged.collections.athletes[0].weight, 68);
+});
+
+test('differs guarda solo i campi comuni', function () {
+  assert.strictEqual(patch.differs({ a: 1 }, { a: 1, b: 2 }), false, 'un campo in più non è una modifica');
+  assert.strictEqual(patch.differs({ a: 1, b: 2 }, { a: 1 }), false);
+  assert.strictEqual(patch.differs({ a: 1 }, { a: 2 }), true);
+  assert.strictEqual(patch.differs({ a: { b: 1 } }, { a: { b: 1, c: 2 } }), false);
+  assert.strictEqual(patch.differs({ a: { b: 1 } }, { a: { b: 2 } }), true);
+  assert.strictEqual(patch.differs([1, 2], [1, 2]), false);
+  assert.strictEqual(patch.differs([1, 2], [1, 3]), true);
+  assert.strictEqual(patch.differs([1, 2], [1]), true);
+  assert.strictEqual(patch.differs('a', 'b'), true);
+});
+
 test('il JSON canonico non dipende dall’ordine delle chiavi', function () {
   assert.strictEqual(patch.canonical({ a: 1, b: 2 }), patch.canonical({ b: 2, a: 1 }));
   assert.notStrictEqual(patch.canonical({ a: 1 }), patch.canonical({ a: 2 }));

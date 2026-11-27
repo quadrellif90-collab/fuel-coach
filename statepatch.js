@@ -24,6 +24,27 @@ function keyOf(item) {
   return item && item.id != null ? String(item.id) : '';
 }
 
+/* Due voci sono diverse solo se una chiave che hanno **in comune** è cambiata.
+   Le chiavi presenti solo da una parte non contano: il client aggiunge valori
+   predefiniti a ogni lettura (`normalize()`), e senza questa tolleranza ogni
+   salvataggio sembrerebbe un conflitto con se stesso. */
+function differs(a, b) {
+  if (a === b) return false;
+  if (a === null || b === null || a === undefined || b === undefined) return true;
+  if (typeof a !== 'object' || typeof b !== 'object') return true;
+  const aArray = Array.isArray(a);
+  if (aArray !== Array.isArray(b)) return true;
+  if (aArray) {
+    if (a.length !== b.length) return true;
+    for (let i = 0; i < a.length; i += 1) if (differs(a[i], b[i])) return true;
+    return false;
+  }
+  return Object.keys(a).some(function (key) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    return differs(a[key], b[key]);
+  });
+}
+
 /* `current` è l'archivio del server (`{ athletes: [...], ... }`), `patch` è
    `{ athletes: { upsert: [{ item, base }], remove: [id] }, ... }`.
    `options.prepare(item, collection, previous)` può completare una voce (le
@@ -77,9 +98,9 @@ function merge(current, patch, options) {
         applied += 1;
         return;
       }
-      /* La voce esiste già: se il client ne aveva letta una versione diversa da
-         quella sul server, qualcun altro l'ha cambiata nel frattempo. */
-      if (raw.base !== undefined && canonical(raw.base) !== canonical(list[at])) {
+      /* La voce esiste già: se un campo che il client conosce è cambiato anche
+         sul server, qualcun altro l'ha modificato nel frattempo. */
+      if (raw.base !== undefined && differs(raw.base, list[at])) {
         conflicts.push({ collection: name, id: item.id, name: String(item.name || '') });
         return;
       }
@@ -93,4 +114,4 @@ function merge(current, patch, options) {
   return { collections: result, conflicts, applied };
 }
 
-module.exports = { COLLECTIONS, canonical, keyOf, merge };
+module.exports = { COLLECTIONS, canonical, differs, keyOf, merge };

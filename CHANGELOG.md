@@ -3,6 +3,21 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.1]
+
+### Corretto — il differenziale segnalava un conflitto con se stesso
+
+Provato in uso: cambiando il peso di un atleta compariva «Modificato da un'altra
+persona» e la modifica **non veniva salvata**. Causa: il client aggiunge valori
+predefiniti a ogni lettura (`normalize()`), quindi la copia che mandava come
+«base» non era identica a quella del server e ogni atleta sembrava modificato da
+qualcun altro.
+
+Correzione: il confronto (`statepatch.differs`) guarda solo i campi **in comune**
+fra la copia del client e quella del server; un campo presente solo da una parte
+(cioè un valore predefinito) non è una modifica. Il conflitto resta segnalato
+quando un campo davvero condiviso cambia. Test aggiunti per entrambi i casi.
+
 ## [4.7.0]
 
 ### Cambiato — il salvataggio manda solo le voci cambiate
