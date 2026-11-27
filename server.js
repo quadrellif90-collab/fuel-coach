@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.3.0';
+let APP_VERSION = '4.3.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1816,13 +1816,19 @@ async function api(req, res, pathname, searchParams) {
 
     const user = String(body.user || '').trim();
     const pass = String(body.pass || '');
+    /* Spazi in coda capitano con il copia-incolla e con il suggerimento del
+       telefono: si riprova con la versione senza spazi, senza rinunciare al
+       confronto esatto. */
+    const bare = pass.trim();
+    const passOk = function (check) {
+      return check(pass) || (bare !== pass && check(bare));
+    };
     let found = null;
 
     /* Amministratore del sito: utente dedicato, password mai esposta. */
-    if (user.toLowerCase() === ADMIN_USER.toLowerCase() && checkAdminPass(pass)) {
+    if (user.toLowerCase() === ADMIN_USER.toLowerCase() && passOk(checkAdminPass)) {
       found = { role: 'admin' };
-    } else if (user.toLowerCase() === COACH_USER.toLowerCase() && checkCoachPass(pass)) {
-      /* tollero spazi accidentali all'inizio o alla fine della password */
+    } else if (user.toLowerCase() === COACH_USER.toLowerCase() && passOk(checkCoachPass)) {
       found = { role: 'coach' };
     } else {
       const ids = Object.keys(state.auth || {});

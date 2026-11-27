@@ -3,6 +3,19 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.3.1]
+
+### Corretto
+
+- **Accesso: due cose che facevano sbagliare la password senza dirlo.**
+  - Il campo password non si può più vedere: aggiunto **Mostra/Nascondi** accanto
+    al campo, così si controlla cosa è stato digitato (o suggerito dal telefono)
+    prima di sprecare un tentativo.
+  - Spazi in coda (copia-incolla, suggerimento del telefono) non fanno più
+    fallire l'accesso: il server riprova con la versione senza spazi, senza
+    rinunciare al confronto esatto. Il campo non suggerisce più correzioni:
+    niente maiuscole automatiche, niente correttore, niente suggerimenti.
+
 ## [4.3.0]
 
 ### Aggiunto — Diario dell'atleta: un log completo per ogni atleta

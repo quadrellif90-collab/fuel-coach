@@ -4058,6 +4058,16 @@
     if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
 
     var form = $('#loginForm');
+    /* «Mostra» aiuta a vedere cosa è stato digitato (o suggerito dal telefono)
+       prima di sprecare un tentativo. */
+    var showBtn = $('#loginShow');
+    if (showBtn) showBtn.addEventListener('click', function () {
+      var field = $('#loginPass');
+      if (!field) return;
+      var hidden = field.type === 'password';
+      field.type = hidden ? 'text' : 'password';
+      showBtn.textContent = hidden ? 'Nascondi' : 'Mostra';
+    });
     if (form) form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var err = $('#loginErr');
