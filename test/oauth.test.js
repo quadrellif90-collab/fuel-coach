@@ -52,9 +52,12 @@ test('le credenziali si leggono dall’ambiente e dicono cosa manca', function (
   assert.strictEqual(ok.ok, true);
   assert.strictEqual(ok.clientId, '1');
 
+  /* Garmin ora usa una chiave personale, non le credenziali dell'app. */
   const missing = oauth.credentials('garmin', {});
   assert.strictEqual(missing.ok, false);
-  assert.deepStrictEqual(missing.missing, ['GARMIN_CONSUMER_KEY', 'GARMIN_CONSUMER_SECRET']);
+  assert.deepStrictEqual(missing.missing, ['GARMIN_API_KEY']);
+  const withKey = oauth.credentials('garmin', { GARMIN_API_KEY: 'chiave' });
+  assert.strictEqual(withKey.ok, true);
 });
 
 test('l’indirizzo di autorizzazione OAuth 2.0 contiene scope e state', function () {
