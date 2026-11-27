@@ -2789,8 +2789,19 @@
           'Ripristina', function () {
             api('POST', '/api/admin/restore', { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
               closeModal();
-              toast('Ripristinati ' + (r.athletes || 0) + ' atleti');
-              api('GET', '/api/state').then(function (st) { S = st; normalize(); render(); adminLoad('backup'); });
+              var seconds = r && r.ms ? (r.ms / 1000).toFixed(1).replace('.', ',') + ' s' : '';
+              toast('Ripristinati ' + (r.athletes || 0) + ' atleti · ' + (r.foods || 0) + ' alimenti' +
+                (seconds ? ' in ' + seconds : ''));
+              api('GET', '/api/state').then(function (st) {
+                S = st;
+                normalize();
+                /* Dopo un ripristino la fotografia del differenziale è
+                   vecchia: senza questa riga il salvataggio successivo
+                   confronterebbe voci che non esistono più. */
+                snapshotLoaded();
+                render();
+                adminLoad('backup');
+              });
             }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
           });
         break;

@@ -3,6 +3,18 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.2]
+
+### Cambiato — il ripristino si misura e si può raccontare
+
+- **`POST /api/admin/restore` restituisce il tempo impiegato** (`ms`) e i
+  conteggi (atleti, alimenti, schemi): il pannello scrive «Ripristinati 21
+  atleti · 221 alimenti in 0,4 s». Senza un numero, «il backup è pronto» resta
+  un'ipotesi e non una promessa vendibile.
+- **Dopo un ripristino la fotografia del differenziale si rifà**
+  (`snapshotLoaded()`): senza, il salvataggio successivo avrebbe confrontato
+  voci che non esistono più.
+
 ## [4.7.1]
 
 ### Corretto — il differenziale segnalava un conflitto con se stesso

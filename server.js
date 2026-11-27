@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.7.1';
+let APP_VERSION = '4.7.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -4570,6 +4570,9 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin/restore' && req.method === 'POST') {
+    /* Il tempo si misura: senza un numero, «il backup è pronto» resta
+       un'ipotesi e non una promessa che si può fare a un cliente. */
+    const restoreStartedAt = Date.now();
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
     if (String((body && body.confirm) || '') !== 'RIPRISTINA') {
@@ -4607,7 +4610,14 @@ async function api(req, res, pathname, searchParams) {
     state.invites = [];
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato')));
-    return sendJson(res, 200, { ok: true, athletes: state.athletes.length, schemaVersion: state.schemaVersion });
+    return sendJson(res, 200, {
+      ok: true,
+      athletes: state.athletes.length,
+      foods: state.foods.length,
+      schemes: state.schemes.length,
+      schemaVersion: state.schemaVersion,
+      ms: Date.now() - restoreStartedAt
+    });
   }
 
   if (pathname === '/api/admin/export' && req.method === 'GET') {
