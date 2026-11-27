@@ -11,7 +11,7 @@ ENV TZ=Europe/Rome
 COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js LICENSE PRIVACY.md ./
 COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
-COPY radar.js timeline.js extras-timeline.js ./
+COPY radar.js timeline.js statepatch.js extras-timeline.js ./
 COPY routes ./routes
 
 # La sintassi si controlla durante la build: un errore di battitura emerge qui

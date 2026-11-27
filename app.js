@@ -193,18 +193,110 @@
     pushTimer = setTimeout(pushState, 350);
   }
 
+  /* ===================== salvataggio per differenza ===================== */
+  /* Il coach non rispedisce tutto l'archivio: manda solo le voci che ha
+     cambiato. Così due persone che lavorano insieme non si cancellano il
+     lavoro a vicenda, e il salvataggio non diventa lento con la storia. */
+  var DIFF_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'groups', 'recipes', 'racePlans'];
+  var LOADED = null;
+  /* Il ripristino di un backup deve sostituire tutto: in quel caso si manda il
+     documento intero, come il formato vecchio. */
+  var FULL_SAVE = false;
+
+  function canonical(value) {
+    if (value === null || value === undefined) return 'null';
+    if (typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    return '{' + Object.keys(value).sort().map(function (key) {
+      return JSON.stringify(key) + ':' + canonical(value[key]);
+    }).join(',') + '}';
+  }
+
+  /* Fotografia delle voci appena lette dal server: è il termine di paragone. */
+  function snapshotLoaded() {
+    LOADED = {};
+    DIFF_COLLECTIONS.forEach(function (name) {
+      var map = {};
+      (Array.isArray(S[name]) ? S[name] : []).forEach(function (item) {
+        if (item && item.id != null) map[String(item.id)] = canonical(item);
+      });
+      LOADED[name] = map;
+    });
+  }
+
+  function buildPatch() {
+    if (!LOADED) return null;
+    var collections = {};
+    var changed = 0;
+    DIFF_COLLECTIONS.forEach(function (name) {
+      var base = LOADED[name] || {};
+      var now = Array.isArray(S[name]) ? S[name] : [];
+      var seen = {};
+      var upsert = [];
+      now.forEach(function (item) {
+        if (!item || item.id == null) return;
+        var key = String(item.id);
+        seen[key] = true;
+        var json = canonical(item);
+        if (base[key] === json) return;
+        /* Con `base` il server riconosce una voce che qualcun altro ha già
+           cambiato; senza (voce nuova) la aggiunge. */
+        if (base[key] !== undefined) upsert.push({ id: item.id, base: JSON.parse(base[key]), item: item });
+        else upsert.push({ id: item.id, item: item });
+      });
+      var remove = Object.keys(base).filter(function (key) { return !seen[key]; });
+      if (upsert.length || remove.length) {
+        collections[name] = { upsert: upsert, remove: remove };
+        changed += upsert.length + remove.length;
+      }
+    });
+    if (!changed) return null;
+    return {
+      base: S.updatedAt || 0,
+      collections: collections,
+      removedFoodIds: S.removedFoodIds || []
+    };
+  }
+
   function pushState() {
     if (!S || pushing) return;
+    var patch = FULL_SAVE ? null : buildPatch();
+    if (!patch && !FULL_SAVE) {
+      setSync('ok');
+      if (pushAgain) { pushAgain = false; pushState(); }
+      return;
+    }
     pushing = true;
-    api('PUT', '/api/state', { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [], removedFoodIds: S.removedFoodIds || [] })
+    var body = patch || {
+      v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION,
+      foods: S.foods, schemes: S.schemes, athletes: S.athletes,
+      savedStudies: S.savedStudies || [], groups: S.groups || [],
+      notifications: S.notifications || [], recipes: S.recipes || [],
+      racePlans: S.racePlans || [], removedFoodIds: S.removedFoodIds || []
+    };
+    api('PUT', '/api/state', body)
       .then(function (d) {
+        FULL_SAVE = false;
         if (d && d.auth) {
           var had = Object.keys(S.auth || {}).length;
           S.auth = d.auth;
           if (Object.keys(d.auth).length !== had) render();
         }
+        if (d && d.updatedAt) S.updatedAt = d.updatedAt;
         if (d && Array.isArray(d.foods)) S.foods = d.foods;
         if (d && Array.isArray(d.athletes)) adoptServerData(d.athletes);
+        /* Una voce cambiata da un'altra persona non viene sovrascritta: la
+           versione del server è quella che resta e l'utente lo viene a sapere. */
+        if (d && Array.isArray(d.conflicts) && d.conflicts.length) {
+          var labels = d.conflicts.map(function (row) {
+            return (row.name || row.id) + (row.collection === 'athletes' ? '' : ' (' + row.collection + ')');
+          }).slice(0, 3);
+          toast('Modificato da un’altra persona: ' + labels.join(', ') + ' — caricata la versione salvata', true);
+          snapshotLoaded();
+          render();
+        } else {
+          snapshotLoaded();
+        }
         setSync('ok');
         cacheState();
       })
@@ -377,6 +469,9 @@
     if (!data || !Array.isArray(data.foods) || !Array.isArray(data.schemes) || !Array.isArray(data.athletes)) {
       throw new Error('struttura backup non riconosciuta');
     }
+    /* Il ripristino di un backup è un salvataggio intero: deve sostituire, non
+       differenziare. */
+    FULL_SAVE = true;
     var version = Number(data.schemaVersion || 1);
     if (!isFinite(version) || Math.floor(version) !== version || version < 1) throw new Error('versione archivio non valida');
     /* Un backup più nuovo si accetta: il server lo migra e, se davvero non lo
@@ -4401,6 +4496,8 @@
       return api('GET', '/api/state').then(function (st) {
         S = st;
         normalize();
+        /* Il termine di paragone per il salvataggio per differenza. */
+        snapshotLoaded();
         FC.applyTheme();
         UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
         UI.day = 0;

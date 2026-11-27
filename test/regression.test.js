@@ -356,3 +356,17 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   const keepalive = read('.github/workflows/keepalive.yml');
   assert.match(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti');
 });
+
+test('il salvataggio per differenza è collegato al client e al server', function () {
+  const server = read('server.js');
+  assert.match(server, /require\('\.\/statepatch\.js'\)/, 'il server deve usare statepatch.js');
+  assert.match(server, /body\.collections && typeof body\.collections === 'object'/, 'il server deve accettare il salvataggio per differenza');
+  assert.match(server, /statePatchBook\.merge\(/, 'l’unione deve passare dal modulo');
+  assert.match(server, /Array\.isArray\(body\.foods\) && Array\.isArray\(body\.schemes\)/, 'il formato intero deve restare accettato');
+
+  const app = read('app.js');
+  assert.match(app, /function buildPatch\(/, 'il client deve costruire il differenziale');
+  assert.match(app, /function snapshotLoaded\(/, 'serve la fotografia dopo la lettura');
+  assert.match(app, /FULL_SAVE = true;/, 'il ripristino di un backup deve sostituire tutto');
+  assert.match(app, /d\.conflicts/, 'i conflitti vanno mostrati');
+});

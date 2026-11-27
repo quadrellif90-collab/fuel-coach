@@ -11,6 +11,7 @@ const net = require('net');
 const seed = require('./data.js');
 const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
+const statePatchBook = require('./statepatch.js');
 const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
@@ -30,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.6.0';
+let APP_VERSION = '4.7.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1851,6 +1852,94 @@ function routeContext(req, res, sess, pathname, searchParams) {
   };
 }
 
+/* ---------------- salvataggio per differenza ---------------- */
+/* Un salvataggio del coach non riscrive tutto l'archivio ma solo le voci
+   cambiate: con due persone che lavorano insieme non si sovrascrive il resto, e
+   il costo del salvataggio non cresce con tutta la storia dell'archivio. */
+
+/* JSON canonico e unione delle voci: in statepatch.js (logica pura, testata). */
+
+/* Le collezioni che il client può cambiare; il resto (sessioni, inviti,
+   notifiche, credenziali) è di sola competenza del server. */
+const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'groups', 'recipes', 'racePlans'];
+
+/* Le stesse regole del salvataggio intero: ciò che nasce dagli endpoint
+   dedicati (note, check-in, salute, token) resta quello del server. */
+function preserveAthlete(a, p) {
+  a.notes = mergeList(a.notes, p.notes);
+  a.log = mergeList(a.log, p.log);
+  a.activities = Array.isArray(p.activities) ? p.activities : (a.activities || []);
+  if (!a.weight && p.weight) a.weight = p.weight;
+  a.foodLog = Array.isArray(p.foodLog) ? p.foodLog : (a.foodLog || []);
+  a.hydration = Array.isArray(p.hydration) ? p.hydration : (a.hydration || []);
+  a.achievements = Array.isArray(p.achievements) ? p.achievements : (a.achievements || []);
+  if (p.streak) a.streak = p.streak;
+  if (p.weightGoal) a.weightGoal = p.weightGoal;
+  if (p.carbPeriodization) a.carbPeriodization = p.carbPeriodization;
+  if (Array.isArray(p.tests)) a.tests = p.tests;
+  if (Array.isArray(p.wellness)) a.wellness = p.wellness;
+  if (Array.isArray(p.assignedRecipes)) a.assignedRecipes = p.assignedRecipes;
+  if (Array.isArray(p.recipes)) a.recipes = p.recipes;
+  if (p.contact && typeof p.contact === 'object') a.contact = p.contact;
+  ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'consents'].forEach(function (key) {
+    if (Array.isArray(p[key])) a[key] = p[key];
+  });
+  if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
+  if (p.nutrition && typeof p.nutrition === 'object') a.nutrition = p.nutrition;
+  if (p.oauth1 && typeof p.oauth1 === 'object') a.oauth1 = p.oauth1;
+  /* I token OAuth non viaggiano verso il browser: senza questo il primo
+     salvataggio del coach cancellerebbe i collegamenti ai servizi. */
+  if (p.integrations && a.integrations) {
+    Object.keys(p.integrations).forEach(function (provider) {
+      var prevInt = p.integrations[provider];
+      var nextInt = a.integrations[provider];
+      if (!prevInt || !nextInt) return;
+      Object.keys(prevInt).forEach(function (field) {
+        if (nextInt[field] === undefined) nextInt[field] = prevInt[field];
+      });
+    });
+  }
+}
+
+async function applyStatePatch(res, sess, req, body) {
+  /* L'unione è in statepatch.js: logica pura, provata dai test. Qui si
+     applicano le regole di conservazione del server e si salva. */
+  const merged = statePatchBook.merge(state, body.collections, {
+    collections: PATCH_COLLECTIONS,
+    prepare: function (item, name, previous) {
+      if (name === 'athletes' && previous) preserveAthlete(item, previous);
+    }
+  });
+  PATCH_COLLECTIONS.forEach(function (name) {
+    if (Array.isArray(merged.collections[name])) state[name] = merged.collections[name];
+  });
+
+  if (Array.isArray(body.removedFoodIds)) {
+    state.removedFoodIds = Array.from(new Set(
+      (Array.isArray(state.removedFoodIds) ? state.removedFoodIds : []).concat(body.removedFoodIds)
+    )).slice(0, 5000);
+    ensureFoodCatalog();
+  }
+  /* Gli inviti di atleti eliminati non servono più. */
+  state.invites = (state.invites || []).filter(function (invite) {
+    return invite && state.athletes.some(function (a) { return a.id === invite.athleteId; });
+  });
+  state.schemaVersion = CURRENT_SCHEMA_VERSION;
+  state.updatedAt = Date.now();
+  state.auth = rebuildAuth(state.auth || {}, state.athletes);
+  if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+  sendJson(res, 200, {
+    ok: true,
+    updatedAt: state.updatedAt,
+    applied: merged.applied,
+    conflicts: merged.conflicts,
+    auth: state.auth,
+    foods: state.foods,
+    athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
+  });
+  return true;
+}
+
 /* ---------------- API ---------------- */
 async function api(req, res, pathname, searchParams) {
   const sess = sessionOf(req);
@@ -2545,6 +2634,15 @@ async function api(req, res, pathname, searchParams) {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach può modificare i piani' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
+
+    /* Il client manda solo le voci cambiate (`collections`): così due persone
+       che scrivono non si sovrascrivono l'intero archivio, e il salvataggio non
+       cresce con tutta la storia. Il formato vecchio (documento intero) resta
+       accettato, perché una pagina già aperta può ancora usarlo. */
+    if (body && body.collections && typeof body.collections === 'object') {
+      return applyStatePatch(res, sess, req, body);
+    }
+
     if (!body || !Array.isArray(body.foods) || !Array.isArray(body.schemes) || !Array.isArray(body.athletes) ||
         (body.savedStudies !== undefined && !Array.isArray(body.savedStudies))) {
       return sendJson(res, 400, { error: 'formato non valido' });
@@ -2563,49 +2661,7 @@ async function api(req, res, pathname, searchParams) {
     state.athletes.forEach((a) => { prevById[a.id] = a; });
     incoming.athletes.forEach((a) => {
       const p = prevById[a.id];
-      if (!p) return;
-      a.notes = mergeList(a.notes, p.notes);
-      a.log = mergeList(a.log, p.log);
-      /* Le attività sincronizzate e le decisioni del coach sono scritte dagli
-         endpoint dedicati: un client con stato vecchio non deve cancellarle. */
-      a.activities = Array.isArray(p.activities) ? p.activities : (a.activities || []);
-      if (!a.weight && p.weight) a.weight = p.weight;
-      /* Dati scritti dagli endpoint dell'atleta: il browser del coach non li
-         aggiorna mai, quindi la copia del server è quella che conta. */
-      a.foodLog = Array.isArray(p.foodLog) ? p.foodLog : (a.foodLog || []);
-      a.hydration = Array.isArray(p.hydration) ? p.hydration : (a.hydration || []);
-      a.achievements = Array.isArray(p.achievements) ? p.achievements : (a.achievements || []);
-      if (p.streak) a.streak = p.streak;
-      if (p.weightGoal) a.weightGoal = p.weightGoal;
-      if (p.carbPeriodization) a.carbPeriodization = p.carbPeriodization;
-      /* Valutazioni, benessere, ricette dell'atleta e canali di contatto hanno
-         endpoint propri: la copia del server è quella attendibile. */
-      if (Array.isArray(p.tests)) a.tests = p.tests;
-      if (Array.isArray(p.wellness)) a.wellness = p.wellness;
-      if (Array.isArray(p.assignedRecipes)) a.assignedRecipes = p.assignedRecipes;
-      if (Array.isArray(p.recipes)) a.recipes = p.recipes;
-      if (p.contact && typeof p.contact === 'object') a.contact = p.contact;
-      /* Salute, consensi e credenziali personali nascono dalle rotte dedicate:
-         il salvataggio del coach non deve azzerarle. */
-      ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'consents'].forEach(function (key) {
-        if (Array.isArray(p[key])) a[key] = p[key];
-      });
-      if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
-      if (p.nutrition && typeof p.nutrition === 'object') a.nutrition = p.nutrition;
-      if (p.oauth1 && typeof p.oauth1 === 'object') a.oauth1 = p.oauth1;
-      /* I token OAuth non viaggiano verso il browser (sanitizeStateForClient):
-         senza questo il primo salvataggio del coach cancellerebbe i
-         collegamenti Strava/Intervals/Garmin/Wahoo/TrainingPeaks. */
-      if (p.integrations && a.integrations) {
-        Object.keys(p.integrations).forEach(function (provider) {
-          var prevInt = p.integrations[provider];
-          var nextInt = a.integrations[provider];
-          if (!prevInt || !nextInt) return;
-          Object.keys(prevInt).forEach(function (field) {
-            if (nextInt[field] === undefined) nextInt[field] = prevInt[field];
-          });
-        });
-      }
+      if (p) preserveAthlete(a, p);
     });
 
     state.foods = incoming.foods;

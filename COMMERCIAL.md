@@ -1,0 +1,91 @@
+# Servizio a pagamento — cosa serve davvero prima del primo cliente
+
+Questo file non è un piano di marketing: è l'elenco di ciò che **manca nel
+codice e nell'infrastruttura** per vendere Fuel Coach, con quello che oggi c'è e
+quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
+
+## 1. Cosa c'è oggi
+
+| Voce | Stato |
+|---|---|
+| Applicazione | funzionante, 21 atleti, diario, calendario, salute, connessioni, radar |
+| Archivio | **un solo documento JSON** per l'intera installazione (Supabase Free, 25 MB su 500 MB) |
+| Inquilini | **uno solo**: un coach, un amministratore, gli atleti di quel coach |
+| Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo) |
+| Backup | storico orario nel database (14 giorni) + artefatto cifrato su GitHub (7 giorni) |
+| Ripristino | esiste, **mai provato** end-to-end |
+| Hosting | Render Free: sospensione dopo 15 minuti di inattività |
+| Pagamenti | **nessuno**: non c'è abbonamento, non c'è fattura, non c'è un "cliente" nel modello |
+| Supporto | nessun canale, nessun tempo di risposta dichiarato |
+| Conformità | PRIVACY.md, consenso per servizio, cifratura a riposo; **manca** DPIA e registro dei trattamenti |
+
+## 2. I tre modi di "a pagamento" (non sono equivalenti)
+
+1. **Un'installazione per cliente.** Ogni coach ha il suo progetto Supabase, il
+   suo servizio Render, il suo dominio; si fattura un canone annuo. Il codice non
+   cambia quasi nulla; cambia il lavoro di messa in servizio (mezz'ora per
+   cliente) e la manutenzione (un aggiornamento per cliente).
+2. **Servizio unico multi-inquilino.** Un solo servizio, un solo database, un
+   identificativo di inquilino per coach; iscrizione autonoma e pagamento
+   ricorrente. È il modello che rende, e richiede la riscrittura del modello dei
+   dati (tabelle per entità, isolamento per inquilino) e l'integrazione dei
+   pagamenti.
+3. **Licenza d'uso.** Il cliente installa da sé e paga la licenza; tu vendi il
+   software, non il servizio. Il più economico da costruire, il più difficile da
+   vendere a un coach.
+
+## 3. Bloccanti, in ordine, prima di incassare il primo euro
+
+1. **Ripristino provato e misurato.** Senza un tempo di ripristino noto non si
+   può promettere niente a un cliente. Prova: ripristinare la copia più recente
+   (nessun cambio di dati) e misurare; poi una copia vecchia su un'installazione
+   di prova.
+2. **Hosting sempre acceso.** Un servizio che dorme 15 minuti non è vendibile per
+   promemoria e gara. Serve un'istanza sempre accesa (piano a pagamento) e un
+   servizio di monitoraggio con avviso.
+3. **DPIA e registro dei trattamenti.** Dati sanitari (art. 9 GDPR): serve la
+   valutazione d'impatto, l'elenco dei trattamenti, i responsabili (Supabase,
+   Render, GitHub, fornitori di attività, posta), il registro delle violazioni e
+   la conservazione per atleta che smette.
+4. **Ruolo chiaro nel trattamento.** Se ospiti l'app per un coach, **lui** è il
+   titolare e **tu** il responsabile: cambiano PRIVACY.md, i consensi e il
+   registro. Se vendi a più coach, serve un accordo scritto per ciascuno.
+5. **Pagamenti.** Abbonamento, fattura, ricevuta, gestione del mancato pagamento
+   e della disdetta. In Italia, per un cliente con partita IVA, la fattura
+   elettronica è un passaggio a sé.
+6. **Isolamento per inquilino** (solo per il modello 2): un inquilino non deve
+   poter leggere né sovrascrivere i dati di un altro. Oggi il documento unico lo
+   rende impossibile senza riscrittura.
+7. **Supporto.** Un indirizzo, un tempo di risposta dichiarato, una pagina di
+   stato. Anche solo "risposta entro un giorno lavorativo" è una promessa che va
+   rispettata.
+8. **Autenticazione più forte.** Oggi c'è una password; per un servizio a
+   pagamento servono secondo fattore per amministratore e coach, e la possibilità
+   di togliere l'accesso a un cliente.
+
+## 4. Cosa non serve prima del primo cliente
+
+- La riscrittura multi-inquilino, se il primo cliente è un'installazione
+  dedicata (modello 1).
+- Un sito di marketing, un carrello, una pagina prezzi: il primo cliente si
+  vende a voce.
+- Altre funzioni: il prodotto è già più ampio di ciò che serve per una prova
+  pagata.
+
+## 5. La via più corta a un cliente pagante (senza decidere per te)
+
+**Installazione dedicata + canone annuo**, con: ripristino provato, istanza
+sempre accesa, DPIA e accordo di responsabile, un indirizzo di supporto. Richiede
+poco codice e molto lavoro legale/documentale. Il multi-inquilino conviene quando
+i clienti sono più di tre o quattro, non prima.
+
+## 6. Domande da avere chiare prima di iniziare
+
+1. Il primo cliente è un coach che conosci, o un cliente che arriva dal sito?
+2. Il canone è per coach o per atleta? (Cambia il modello di fatturazione e il
+   messaggio.)
+3. Se il servizio è giù il giorno della gara, cosa prometti? (Oggi: niente di
+   scritto.)
+4. Chi risponde al supporto, e in quanto tempo?
+5. Vuoi essere tu il titolare del trattamento (servizio tuo) o il responsabile
+   (servizio del coach)?

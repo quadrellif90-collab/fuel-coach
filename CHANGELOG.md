@@ -3,6 +3,37 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.0]
+
+### Cambiato — il salvataggio manda solo le voci cambiate
+
+- **Il coach non rispedisce più tutto l'archivio**: il client confronta le voci
+  con la fotografia appena letta e manda solo quelle cambiate (`upsert` con la
+  copia letta, `remove` con gli identificativi spariti). Con **due o più persone**
+  che lavorano insieme, chi tocca un atleta non sovrascrive il lavoro fatto su un
+  altro. Il salvataggio smette anche di crescere con tutta la storia: prima
+  mandava ogni diario di ogni atleta a ogni modifica.
+- **Conflitto dichiarato invece di sovrascritto**: se la stessa voce è cambiata
+  sul server dopo la lettura del client, vince la versione del server e
+  l'interfaccia dice «Modificato da un'altra persona: … — caricata la versione
+  salvata». È il comportamento onesto: nessuno perde il lavoro in silenzio.
+- **`statepatch.js`** (nuovo, logica pura e testata): unione per identificativo,
+  rimozioni, conflitti, JSON canonico indipendente dall'ordine delle chiavi,
+  regole di conservazione applicate dal server voce per voce.
+- **Il formato vecchio resta accettato**: una pagina già aperta che manda il
+  documento intero continua a funzionare. Il ripristino di un backup usa ancora
+  il documento intero, perché deve sostituire, non differenziare.
+- **Test** (`test/statepatch.test.js`, 7 casi): voce cambiata, voce nuova,
+  rimozione, conflitto, collezioni non toccate, regole del server, formato rotto.
+
+### Aggiunto — documento per il servizio a pagamento
+
+- **`COMMERCIAL.md`**: cosa c'è e cosa manca per vendere (un'installazione per
+  cliente contro multi-inquilino), i bloccanti in ordine — ripristino provato e
+  misurato, hosting sempre acceso, DPIA e registro dei trattamenti, ruolo nel
+  trattamento, pagamenti e fattura elettronica, isolamento per inquilino,
+  supporto, secondo fattore — e le domande da chiarire prima di iniziare.
+
 ## [4.6.0]
 
 ### Aggiunto — condizioni e privacy accettate al primo accesso

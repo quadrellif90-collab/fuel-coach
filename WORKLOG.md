@@ -537,3 +537,48 @@ endpoint richiede `client_id`/`client_secret` rilasciati da loro con OAuth 2.0.
 Resta l'esportazione manuale dall'atleta (Impostazioni → Esporta dati: file
 degli allenamenti entro 12 mesi, riepilogo CSV) e l'importazione dei file, che
 l'app già fa.
+
+---
+
+## 4.7.0 — Salvataggio per differenza (due persone che scrivono) e servizio a pagamento
+
+**Stato**: implementato, coperto da test; da provare in uso (una modifica reale).
+
+### Perché
+
+Risposte dell'utente alle domande di proiezione: (1) sull'archivio scriveranno
+**due o più persone**; (3) lo scenario **100 atleti / 3 anni è reale**; (6) un
+numero sbagliato conta **meno di un servizio giù il giorno della gara**.
+Le prime due puntano allo stesso difetto: il client rispediva tutto l'archivio a
+ogni modifica (ultimo-che-vince, costo crescente).
+
+### Cosa è stato fatto
+
+1. `statepatch.js` (nuovo, puro): unione per identificativo, rimozioni,
+   conflitti, JSON canonico, regole di conservazione per voce. 7 test.
+2. `app.js`: `buildPatch()` manda solo le voci cambiate con la copia letta
+   (`base`); `snapshotLoaded()` dopo ogni lettura; `FULL_SAVE` per il ripristino
+   di un backup; i conflitti si dicono all'utente e si adotta la versione del
+   server.
+3. `server.js`: `PUT /api/state` accetta `{base, collections}` e unisce con
+   `statepatch.merge`; il formato intero resta accettato.
+4. `COMMERCIAL.md`: cosa serve per vendere (installazione dedicata contro
+   multi-inquilino), bloccanti in ordine.
+
+### Trappole
+
+- Senza `snapshotLoaded()` il client non sa cosa è cambiato: si manda tutto (e si
+  torna al comportamento vecchio).
+- Il ripristino di un backup **deve** usare `FULL_SAVE`: con il diff non
+  sostituirebbe nulla.
+- I conflitti non si risolvono in automatico: la voce del server vince e l'utente
+  lo legge. Se in futuro si vuole fondere campo per campo, serve un'altra scelta.
+
+### Resta da fare (in ordine)
+
+1. Provare in uso una modifica reale e un conflitto (due sessioni).
+2. Ripristino provato e **misurato** (bloccante commerciale).
+3. Istanza sempre accesa + monitoraggio (bloccante commerciale).
+4. DPIA e registro dei trattamenti (bloccante commerciale).
+5. Isolamento per inquilino solo se i clienti diventano più di tre o quattro.
+

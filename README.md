@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.6.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.7.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -463,3 +463,17 @@ i diritti riservati. L'uso è concesso, **non ceduto**.
 
 Per un uso diverso (un altro titolare, un'azienda, un uso commerciale) serve un
 accordo scritto con l'autore.
+
+
+## Salvataggio e lavoro in due
+
+Il salvataggio del coach manda **solo le voci cambiate**: il client confronta
+quello che ha con la fotografia appena letta dal server (`DIFF_COLLECTIONS` in
+`app.js`) e invia `collections.upsert` con la copia letta e `collections.remove`
+con gli identificativi spariti. `statepatch.js` unisce per identificativo; se la
+stessa voce è cambiata nel frattempo, vince il server e l'interfaccia lo dice.
+Il documento intero resta accettato (una pagina vecchia, il ripristino di un
+backup) e le regole di conservazione del server si applicano voce per voce.
+
+Per vendere il servizio, cosa manca e in che ordine è in
+[COMMERCIAL.md](COMMERCIAL.md).
