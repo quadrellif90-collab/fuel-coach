@@ -326,3 +326,33 @@ test('il backup passa dall’app e non dalla chiave di servizio', function () {
   const guard = server.indexOf('access.isAdmin(sess.role)', route);
   assert.ok(guard > route && guard - route < 400, 'il backup deve essere riservato all’amministratore');
 });
+
+
+test('le condizioni si accettano al primo accesso e restano nel registro', function () {
+  const server = read('server.js');
+  assert.match(server, /const TERMS_VERSION = '/, 'manca la versione delle condizioni');
+  assert.match(server, /function termsAcceptedFor/, 'manca il controllo dell’accettazione');
+  assert.match(server, /function recordTermsAcceptance/, 'manca la registrazione dell’accettazione');
+  assert.match(server, /termsAccepted: termsAcceptedFor\('atleta'/, 'la sessione deve dire se le condizioni sono accettate');
+  assert.match(server, /pathname === '\/api\/terms\/accept'/, 'manca la rotta del consenso');
+  assert.match(server, /body.accept !== true/, 'serve un consenso esplicito');
+  assert.match(server, /terms.accept/, 'l’accettazione va nel registro');
+  assert.match(server, /delete out.terms/, 'le accettazioni non viaggiano verso il browser');
+  assert.match(server, /'\/PRIVACY.md': \['PRIVACY.md'/, 'l’informativa non è servita dal sito');
+
+  const app = read('app.js');
+  assert.match(app, /function termsGate/, 'manca la schermata di consenso');
+  assert.match(app, /if \(s.termsAccepted === false\)/, 'la schermata deve precedere l’archivio');
+  assert.match(app, /if \(TERMS_GATE\) return;/, 'la schermata non si deve chiudere senza accettare');
+});
+
+test('la sveglia esterna fa anche il lavoro periodico', function () {
+  const server = read('server.js');
+  const ping = server.slice(server.indexOf("pathname === '/api/ping'"), server.indexOf("pathname === '/api/terms'"));
+  assert.match(ping, /wakeScheduledWork\(\)/, 'il ping deve fare partire il lavoro periodico');
+  assert.match(server, /function wakeScheduledWork/, 'manca la funzione della sveglia');
+  assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
+
+  const keepalive = read('.github/workflows/keepalive.yml');
+  assert.match(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti');
+});

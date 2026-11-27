@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.5.5';
+let APP_VERSION = '4.6.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -860,10 +860,45 @@ function sessionOf(req) {
 function sessionInfo(s) {
   const permissions = s ? access.permissionsFor(s.role) : [];
   if (!s) return { role: null, permissions: permissions };
-  if (s.role === 'admin') return { role: 'admin', name: 'Amministratore', permissions: permissions };
-  if (s.role === 'coach') return { role: 'coach', name: 'Coach', permissions: permissions };
+  if (s.role === 'admin') return { role: 'admin', name: 'Amministratore', permissions: permissions, termsAccepted: termsAcceptedFor('admin', '') };
+  if (s.role === 'coach') return { role: 'coach', name: 'Coach', permissions: permissions, termsAccepted: termsAcceptedFor('coach', '') };
   const a = state.athletes.find((x) => x.id === s.athleteId);
-  return { role: 'atleta', athleteId: s.athleteId, name: a ? a.name : '', permissions: permissions };
+  return {
+    role: 'atleta',
+    athleteId: s.athleteId,
+    name: a ? a.name : '',
+    permissions: permissions,
+    /* Le condizioni si accettano al primo accesso: senza questo il client non
+       sa se deve mostrare la schermata di consenso. */
+    termsAccepted: termsAcceptedFor('atleta', s.athleteId)
+  };
+}
+
+/* ---------------- condizioni d'uso e privacy ---------------- */
+/* Ogni utente le accetta una volta, e a ogni nuova versione: l'accettazione
+   (versione, data, indirizzo) resta nell'archivio, così si può dimostrare chi
+   ha accettato cosa e quando. Alzare TERMS_VERSION fa ricomparire la schermata
+   a tutti. */
+const TERMS_VERSION = '2026-11';
+
+function termsAcceptedFor(role, athleteId) {
+  if (!role || !state || !state.terms || typeof state.terms !== 'object') return false;
+  const box = role === 'atleta'
+    ? (state.terms.athletes || {})[String(athleteId || '')]
+    : state.terms[role];
+  return !!(box && box.version === TERMS_VERSION);
+}
+
+function recordTermsAcceptance(role, athleteId, req) {
+  state.terms = state.terms && typeof state.terms === 'object' ? state.terms : {};
+  const item = { version: TERMS_VERSION, at: Date.now(), ip: clientIp(req) };
+  if (role === 'atleta') {
+    state.terms.athletes = state.terms.athletes && typeof state.terms.athletes === 'object' ? state.terms.athletes : {};
+    state.terms.athletes[String(athleteId || '')] = item;
+  } else {
+    state.terms[role] = item;
+  }
+  return item;
 }
 
 /* ---------------- sessioni viste dall'amministratore ---------------- */
@@ -935,6 +970,9 @@ function sanitizeStateForClient(stateObj) {
   /* Le credenziali dei provider inserite dall'amministratore sono cifrate e
      restano sul server: il browser vede solo lo stato in /api/admin/providers. */
   delete out.providers;
+  /* Le accettazioni di condizioni e privacy restano sul server: si dimostrano
+     dal registro, non servono al browser. */
+  delete out.terms;
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
       /* Il codice di collegamento Telegram e l'impronta del token per i servizi
@@ -1733,10 +1771,29 @@ async function runActivitySync(now) {
   return { synced: synced, skipped: due.length - batch.length, failed: batch.length - synced };
 }
 
+/* Ultimo giro di lavoro periodico, dal timer o da una sveglia esterna. */
+let lastWorkAt = 0;
+const WAKE_MIN_INTERVAL_MS = 55 * 1000;
+
+/* La sveglia esterna (ping, monitor, cron-job.org) approfitta per fare anche il
+   lavoro periodico: senza, su un piano che sospende il processo i promemoria
+   arriverebbero solo se il timer fosse sveglio. Non blocca la risposta e non
+   ripete il giro più di una volta al minuto. */
+function wakeScheduledWork() {
+  const now = Date.now();
+  if (now - lastWorkAt < WAKE_MIN_INTERVAL_MS) return false;
+  lastWorkAt = now;
+  void runScheduledWork({ withSync: false }).catch(function (e) {
+    console.error('Lavoro periodico (sveglia): ' + ((e && e.message) || e));
+  });
+  return true;
+}
+
 async function runScheduledWork(options) {
   if (!state) return { skipped: true };
   const opts = options || {};
   const now = Date.now();
+  lastWorkAt = now;
   const comms = await runComms({});
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
@@ -1800,6 +1857,21 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/session' && req.method === 'GET') {
     return sendJson(res, 200, sessionInfo(sess));
+  }
+
+  /* Le condizioni si accettano con un consenso esplicito: la schermata compare
+     al primo accesso di ogni utente (e a ogni nuova versione). */
+  if (pathname === '/api/terms/accept' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    if (body.accept !== true) return sendJson(res, 400, { error: 'serve un consenso esplicito' });
+    const role = sess.role === 'atleta' ? 'atleta' : sess.role;
+    const item = recordTermsAcceptance(role, sess.athleteId, req);
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    audit(auditFrom(req, sess, 'terms.accept', role === 'atleta' ? sess.athleteId : role, { version: TERMS_VERSION }));
+    return sendJson(res, 200, { ok: true, version: item.version, at: item.at });
   }
 
   if (pathname === '/api/login' && req.method === 'POST') {
@@ -1899,7 +1971,22 @@ async function api(req, res, pathname, searchParams) {
      sveglio il servizio quando il piano lo sospende per inattività. La sonda
      per il proxy è /healthz, gestita prima dei file statici. */
   if (pathname === '/api/ping' && req.method === 'GET') {
+    /* Ogni sveglia esterna è anche un'occasione per il lavoro periodico: così
+       i promemoria e il riepilogo non dipendono dal timer di un processo che
+       il piano gratuito sospende. Il lavoro non blocca la risposta. */
+    if (storageReady && state) wakeScheduledWork();
     return sendJson(res, 200, { ok: true, version: APP_VERSION, time: Date.now() });
+  }
+
+  /* Condizioni d'uso e informativa privacy: pubbliche, così la schermata di
+     consenso può collegarle senza aprire l'app. */
+  if (pathname === '/api/terms' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      version: TERMS_VERSION,
+      terms: 'Condizioni d\'uso: uso personale dell\'applicazione, dati dell\'atleta visibili al coach che lo segue.',
+      privacy: 'Informativa privacy: dati di nutrizione, allenamento e salute conservati nell\'archivio; puoi esportarli o chiederne la cancellazione.',
+      documents: { privacy: '/PRIVACY.md', license: '/LICENSE' }
+    });
   }
 
   /* Colori del sito: pubblici, servono alla pagina di accesso prima del login. */
@@ -4611,6 +4698,9 @@ const STATIC = {
   /* I termini della licenza si leggono anche dal sito: l'intestazione
      X-License rimanda qui. */
   '/LICENSE': ['LICENSE', 'text/plain; charset=utf-8'],
+  /* L'informativa privacy si legge dal sito: la schermata di consenso la
+     collega, così i termini sono consultabili senza aprire l'app. */
+  '/PRIVACY.md': ['PRIVACY.md', 'text/markdown; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 

@@ -4058,7 +4058,13 @@
     document.addEventListener('submit', onSubmit);
 
     var modal = $('#modal');
-    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+    /* La schermata di consenso non si chiude da fuori: è la condizione per
+       usare l'app. */
+    if (modal) modal.addEventListener('click', function (e) {
+      if (e.target !== modal) return;
+      if (TERMS_GATE) return;
+      closeModal();
+    });
 
     var form = $('#loginForm');
     /* «Mostra» aiuta a vedere cosa è stato digitato (o suggerito dal telefono)
@@ -4340,6 +4346,45 @@
     return 'Accesso riuscito ma l’archivio non risponde (' + (text || 'errore') + '). Riprova tra qualche secondo.';
   }
 
+  /* Condizioni d'uso e privacy: al primo accesso (e a ogni nuova versione)
+     serve un consenso esplicito. Il consenso si registra sul server con data e
+     indirizzo, così si può dimostrare chi ha accettato cosa. */
+  var TERMS_GATE = false;
+  function termsGate() {
+    TERMS_GATE = true;
+    api('GET', '/api/terms').then(function (info) {
+      FC.util.openModal(
+        '<div class="row between"><div><span class="chip">Primo accesso</span>' +
+          '<h2 style="margin-top:8px">Condizioni e privacy</h2></div></div>' +
+        '<p class="hint">Prima di usare Fuel Coach serve il tuo consenso: i dati di nutrizione, allenamento e salute sono trattati come descritto qui sotto.</p>' +
+        '<p>' + esc(info.terms) + '</p>' +
+        '<p>' + esc(info.privacy) + '</p>' +
+        '<p class="hint">Testi completi: <a href="/PRIVACY.md" target="_blank" rel="noopener noreferrer">informativa privacy</a> · ' +
+          '<a href="/LICENSE" target="_blank" rel="noopener noreferrer">condizioni d’uso</a> · versione ' + esc(info.version) + '</p>' +
+        '<label class="chan-pill"><input type="checkbox" id="termsOk"> Ho letto e accetto le condizioni e l’informativa</label>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:8px">' +
+          '<button class="btn primary" id="termsGo" disabled>Accetto e continuo</button>' +
+        '</div>'
+      );
+      var box = $('#termsOk');
+      var go = $('#termsGo');
+      if (box && go) box.addEventListener('change', function () { go.disabled = !box.checked; });
+      if (go) go.addEventListener('click', function () {
+        go.disabled = true;
+        api('POST', '/api/terms/accept', { accept: true }).then(function () {
+          window.location.reload();
+        }).catch(function (e) {
+          go.disabled = false;
+          toast((e && e.message) || 'Consenso non salvato', true);
+        });
+      });
+    }).catch(function () {
+      /* Senza la descrizione non si blocca l'accesso: la schermata arriva al
+         prossimo avvio. */
+      TERMS_GATE = false;
+    });
+  }
+
   function boot() {
     bindChrome();
     if (window.FCTheme) window.FCTheme.boot();
@@ -4350,6 +4395,9 @@
       if (!s || !s.role) { ROLE = null; render(); return; }
       ROLE = s.role;
       ME = s;
+      /* Senza consenso non si carica l'archivio: la schermata chiede di
+         accettare, poi la pagina si ricarica. */
+      if (s.termsAccepted === false) { termsGate(); return; }
       return api('GET', '/api/state').then(function (st) {
         S = st;
         normalize();

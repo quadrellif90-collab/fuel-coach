@@ -1,13 +1,14 @@
 name: Keepalive
 
-# Tiene sveglio il servizio e fa partire i promemoria quando Render sospende
-# il container per inattività. Ogni esecuzione costa pochi secondi: con una
-# corsa ogni 14 minuti si resta sotto i minuti gratuiti dei repository privati.
-# In alternativa usa un pinger esterno (cron-job.org, UptimeRobot) su /api/ping.
+# Tiene sveglio il servizio: il ping è anche l'occasione per il lavoro
+# periodico (promemoria, scadenze, riepilogo, sincronizzazione), che così non
+# dipende dal timer di un processo che il piano gratuito sospende.
+# CRON_SECRET è facoltativo: senza, il ping basta. In alternativa usa un pinger
+# esterno (cron-job.org, UptimeRobot) su /api/ping.
 
 on:
   schedule:
-    - cron: '*/14 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -21,8 +22,8 @@ jobs:
         run: |
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
           echo "Controllo $site/api/ping"
-          curl -fsS --max-time 25 "$site/api/ping" || echo "ping non riuscito (il servizio potrebbe essere in avvio)"
+          curl -fsS --retry 3 --retry-all-errors --retry-delay 5 --max-time 90 "$site/api/ping" || echo "ping non riuscito (il servizio potrebbe essere in avvio)"
           if [ -n "$CRON_SECRET" ]; then
-            echo "Esecuzione dei promemoria in coda"
-            curl -fsS --max-time 30 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick" || echo "sveglia non riuscita"
+            echo "Esecuzione esplicita dei promemoria in coda"
+            curl -fsS --max-time 60 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick" || echo "sveglia esplicita non riuscita"
           fi

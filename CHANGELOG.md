@@ -3,6 +3,29 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.6.0]
+
+### Aggiunto — condizioni e privacy accettate al primo accesso
+
+- **Schermata di consenso al primo accesso** (e a ogni nuova versione delle
+  condizioni): l'utente legge il riassunto, apre i testi completi
+  (`/PRIVACY.md`, `/LICENSE`) e accetta con una spunta esplicita. Finché non
+  accetta, l'archivio non viene caricato e la schermata non si chiude.
+- **L'accettazione resta nell'archivio** (`state.terms`, con versione, data e
+  indirizzo) e finisce nel registro (`terms.accept`): si può dimostrare chi ha
+  accettato cosa e quando. Non viaggia verso il browser.
+- **Rotta pubblica `GET /api/terms`** con la versione e il riassunto, e
+  `/PRIVACY.md` servito dal sito.
+
+### Cambiato — la sveglia esterna fa anche il lavoro periodico
+
+- **`GET /api/ping` fa partire il lavoro periodico** (promemoria, scadenze,
+  riepilogo del coach) se è passato almeno un minuto: così non dipende dal timer
+  di un processo che il piano gratuito sospende. La risposta non aspetta il
+  lavoro.
+- **Keepalive ogni 10 minuti** (prima 14) con attese e tentativi: il ping basta,
+  `CRON_SECRET` resta facoltativo.
+
 ## [4.5.5]
 
 ### Corretto — tre difetti trovati provando il sito da atleta, coach e admin
