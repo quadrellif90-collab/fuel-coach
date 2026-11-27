@@ -573,6 +573,13 @@ ogni modifica (ultimo-che-vince, costo crescente).
   sostituirebbe nulla.
 - I conflitti non si risolvono in automatico: la voce del server vince e l'utente
   lo legge. Se in futuro si vuole fondere campo per campo, serve un'altra scelta.
+- **Provato in uso (4.7.1)**: al primo tentativo ogni modifica veniva rifiutata
+  come «Modificato da un'altra persona». `normalize()` aggiunge valori predefiniti
+  al client, quindi la copia «base» non era identica a quella del server. Il
+  confronto ora guarda **solo i campi in comune** (`statepatch.differs`); un campo
+  presente solo da una parte è un valore predefinito, non una modifica. Dopo la
+  correzione: peso 70 → 70,5 salvato e ritrovato dopo il ricaricamento, nessun
+  avviso, poi di nuovo 70.
 
 ### Resta da fare (in ordine)
 
