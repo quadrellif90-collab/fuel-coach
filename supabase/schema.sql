@@ -22,6 +22,12 @@ create table if not exists fuel_state_history (
   created_at timestamptz not null default now()
 );
 
+-- Etichetta della copia ('manuale', 'pre-ripristino', vuota = automatica).
+-- Sui progetti creati prima di questa riga il server funziona lo stesso: legge
+-- e scrive senza etichetta finché la colonna non esiste. Per attivarla su un
+-- archivio esistente, eseguire questa riga nel SQL Editor.
+alter table fuel_state_history add column if not exists label text;
+
 alter table fuel_state_history enable row level security;
 
 create index if not exists fuel_state_history_created_at_idx

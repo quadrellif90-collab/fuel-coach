@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.7.3';
+let APP_VERSION = '4.7.4';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -532,11 +532,26 @@ async function sbSnapshot() {
 }
 
 /* Storico disponibile all'amministratore: elenco, lettura di una copia e
-   creazione di una copia su richiesta. */
+   creazione di una copia su richiesta. L'etichetta (manuale, pre-ripristino)
+   vive in una colonna che le archivi più vecchi non hanno: la si chiede solo
+   se è risultata presente, con un ripiego senza etichetta altrimenti. */
+let historyLabel = null; /* null = da verificare, true = c'è, false = manca */
 async function sbHistoryList(limit) {
   if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
   const take = Math.min(100, Math.max(1, Number(limit) || 30));
-  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id,created_at,schema_version,label&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
+  const read = async (withLabel) => {
+    const select = 'id,created_at,schema_version' + (withLabel ? ',label' : '');
+    return sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=' + select + '&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
+  };
+  let r = await read(historyLabel !== false);
+  /* Un 400 qui quasi sempre significa "colonna label inesistente": si ripiega
+     senza etichetta invece di lasciare il pannello copie senza elenco. */
+  if (r.status === 400 && historyLabel !== false) {
+    historyLabel = false;
+    r = await read(false);
+  } else if (r.ok && historyLabel === null) {
+    historyLabel = true;
+  }
   if (r.status === 404) { historyReady = false; throw new Error('tabella fuel_state_history assente: eseguire supabase/schema.sql'); }
   if (!r.ok) throw new Error('lettura storico HTTP ' + r.status + sbHttpHint(r.status));
   historyReady = true;
@@ -570,11 +585,22 @@ async function sbHistoryGet(id) {
 
 async function sbHistoryInsert(snapshot, label) {
   if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
-  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
-    method: 'POST',
-    headers: sbHeaders({ Prefer: 'return=minimal' }),
-    body: JSON.stringify([{ snapshot: snapshot, schema_version: snapshot.schemaVersion || 1 }])
-  });
+  const write = async (withLabel) => {
+    const row = { snapshot: snapshot, schema_version: snapshot.schemaVersion || 1 };
+    if (withLabel && label) row.label = label;
+    return sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
+      method: 'POST',
+      headers: sbHeaders({ Prefer: 'return=minimal' }),
+      body: JSON.stringify([row])
+    });
+  };
+  let r = await write(historyLabel !== false);
+  if (!r.ok && historyLabel !== false) {
+    historyLabel = false; /* la colonna non c'è: si registra senza etichetta */
+    r = await write(false);
+  } else if (r.ok && historyLabel === null) {
+    historyLabel = true;
+  }
   if (!r.ok) throw new Error('scrittura copia HTTP ' + r.status + sbHttpHint(r.status));
   historyReady = true;
   return { ok: true, label: label || '' };
@@ -4540,7 +4566,7 @@ async function api(req, res, pathname, searchParams) {
     }
     try {
       const rows = await sbHistoryList(50);
-      return sendJson(res, 200, { available: true, backups: rows, settings: { intervalMinutes: settings().snapshotIntervalMinutes, retentionDays: settings().snapshotRetentionDays } });
+      return sendJson(res, 200, { available: true, backups: rows, labelsAvailable: historyLabel !== false, settings: { intervalMinutes: settings().snapshotIntervalMinutes, retentionDays: settings().snapshotRetentionDays } });
     } catch (e) {
       return sendJson(res, 200, { available: false, reason: e.message, backups: [] });
     }

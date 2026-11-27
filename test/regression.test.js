@@ -380,7 +380,8 @@ test('il ripristino si misura e rinfresca il differenziale', function () {
   assert.match(route, /lastSnapshotAt = Date\.now\(\)/, 'la copia pre-ripristino aggiorna l\'ultima copia in Panoramica');
   assert.match(route, /restored\.settings = state\.settings/, 'impostazioni e password non tornano indietro');
   assert.match(route, /syncSessionsToState\(\)/, 'le sessioni aperte restano aperte');
-  assert.match(server, /select=id,created_at,schema_version,label/, 'lo storico espone l\'etichetta della copia');
+  assert.match(server, /historyLabel = false/, 'lo storico ripiega senza etichetta quando la colonna manca (archivi vecchi)');
+  assert.match(read('supabase/schema.sql'), /add column if not exists label text/, 'lo schema crea la colonna dell\'etichetta anche su archivi esistenti');
 
   const app = read('app.js');
   const restore = app.slice(app.indexOf("'/api/admin/restore'"), app.indexOf("'/api/reset'"));
@@ -388,4 +389,5 @@ test('il ripristino si misura e rinfresca il differenziale', function () {
   assert.match(restore, /r\.ms/, 'il tempo del ripristino va mostrato');
   assert.match(restore, /schemes/, 'il messaggio di ripristino conta anche gli schemi');
   assert.match(app, /pre-ripristino/, 'la tabella delle copie mostra il tipo: automatica, manuale, pre-ripristino');
+  assert.match(app, /Tipo di copia non disponibile/, 'senza colonna label il pannello spiega come attivarla invece di perdere l\'elenco');
 });

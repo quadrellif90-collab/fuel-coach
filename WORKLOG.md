@@ -13,6 +13,10 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   difetti chiusi: «ultima copia» in Panoramica aggiornata anche dalle copie
   pre-ripristino, tipo di copia visibile in tabella (automatica/manuale/
   pre-ripristino), messaggio di esito con schemi e millisecondi.
+- **Pubblicato**: 4.7.4 su `main` — la colonna `label` non esisteva negli
+  archivi vecchi e il 4.7.3 rompeva l'elenco copie con HTTP 400: il server ora
+  ripiega senza etichetta, lo schema aggiunge la colonna con `add column if
+  not exists`, e il pannello mostra il SQL per attivarla.
 - **Pubblicato**: 4.7.0–4.7.2 — salvataggio per differenza con conflitti
   dichiarati (`statepatch.js`), ripristino che misura il tempo e rinfresca
   il differenziale.

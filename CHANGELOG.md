@@ -3,6 +3,25 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.4]
+
+### Corretto — la colonna dell'etichetta non esisteva e rompeva l'elenco copie
+
+Il 4.7.3 chiedeva `label` allo storico, ma la colonna non esiste nelle
+archivi creati prima (il 4.7.2 la passava al codice senza mai scriverla nel
+database): PostgREST rispondeva **400** e la scheda Backup perdeva l'elenco
+(«lettura storico HTTP 400») e la Panoramica mostrava «ultima —».
+
+- **Il server ripiega**: prova con l'etichetta, e alla prima risposta 400
+  rilegge e riscrive senza, tenendo il pannello copie funzionante su archivi
+  vecchi. Al riavvio riprova, così quando la colonna arriva torna l'etichetta.
+- **Lo schema crea la colonna**: `supabase/schema.sql` aggiunge
+  `alter table fuel_state_history add column if not exists label text;` —
+  eseguendolo nel SQL Editor si attivano i tipi automatica/manuale/pre-ripristino
+  anche su un archivio esistente.
+- **Il pannello spiega**: quando l'etichetta non è disponibile, la scheda
+  Backup mostra il comando SQL da eseguire invece di tacere.
+
 ## [4.7.3]
 
 ### Corretto — quello che la prova del ripristino ha mostrato

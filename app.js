@@ -4090,9 +4090,16 @@
           '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
         '</td></tr>';
     }).join('') || '<tr><td colspan="4" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';
+    /* Archivi creati prima della colonna label: le copie si mostrano senza
+       tipo, con la riga di SQL che lo riattiva. */
+    var labelHint = d.labelsAvailable === false
+      ? '<div class="notice" style="margin-bottom:10px"><b>Tipo di copia non disponibile</b>' +
+        '<p class="hint" style="margin:6px 0 0">Il database non ha la colonna dell\'etichetta, quindi ogni copia appare «automatica». Per attivarla, esegui nel SQL Editor di Supabase: <code>alter table fuel_state_history add column if not exists label text;</code></p></div>'
+      : '';
     return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
+      labelHint +
       '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
