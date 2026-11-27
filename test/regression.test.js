@@ -229,7 +229,8 @@ test('il client non rifiuta un archivio migrato dal server', function () {
   const app = read('app.js');
   /* Il difetto che ha bloccato l'accesso: un numero fisso nel client che
      rifiutava l'archivio già migrato dal server. */
-  assert.doesNotMatch(app, /var SCHEMA_VERSION = \d+;/, 'la versione dello schema non può essere una costante del client');
+  assert.match(app, /var SCHEMA_VERSION = 0;/, 'il client parte senza versione nota e la adotta dal server');
+  assert.doesNotMatch(app, /var SCHEMA_VERSION = [1-9]\d*;/, 'la versione dello schema non può essere una costante del client');
   assert.match(app, /function adoptSchemaVersion/, 'il client deve allinearsi alla versione del server');
   assert.doesNotMatch(app, /richiede una versione più nuova dell’app/, 'il client non deve rifiutare l’archivio del server');
   assert.match(app, /adoptSchemaVersion\(i\.serverSchemaVersion\)/, 'la versione va presa da /api/login-info');
