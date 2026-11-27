@@ -36,10 +36,11 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 
 ## 3. Bloccanti, in ordine, prima di incassare il primo euro
 
-1. **Ripristino provato e misurato.** Senza un tempo di ripristino noto non si
-   può promettere niente a un cliente. Prova: ripristinare la copia più recente
-   (nessun cambio di dati) e misurare; poi una copia vecchia su un'installazione
-   di prova.
+1. ~~**Ripristino provato e misurato.**~~ **Chiuso (27/11/2026):** ripristino
+   della copia più recente eseguito in uso sul sito live — «Ripristinati
+   21 atleti · 221 alimenti in 0,5 s», dati invariati, copia dello stato
+   precedente creata prima di ogni sostituzione. Resta da provare: una copia
+   vecchia su un'installazione di prova (recupero di istanza, non solo di dati).
 2. **Hosting sempre acceso.** Un servizio che dorme 15 minuti non è vendibile per
    promemoria e gara. Serve un'istanza sempre accesa (piano a pagamento) e un
    servizio di monitoraggio con avviso.

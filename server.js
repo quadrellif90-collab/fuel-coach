@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.7.2';
+let APP_VERSION = '4.7.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -536,7 +536,7 @@ async function sbSnapshot() {
 async function sbHistoryList(limit) {
   if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
   const take = Math.min(100, Math.max(1, Number(limit) || 30));
-  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id,created_at,schema_version&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id,created_at,schema_version,label&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
   if (r.status === 404) { historyReady = false; throw new Error('tabella fuel_state_history assente: eseguire supabase/schema.sql'); }
   if (!r.ok) throw new Error('lettura storico HTTP ' + r.status + sbHttpHint(r.status));
   historyReady = true;
@@ -4597,7 +4597,7 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 400, { error: 'copia non ripristinabile: ' + e.message });
     }
     /* Copia di sicurezza dello stato attuale prima di sostituirlo. */
-    try { await sbHistoryInsert(JSON.parse(JSON.stringify(state)), 'pre-ripristino'); } catch (e) { /* non blocca */ }
+    try { await sbHistoryInsert(JSON.parse(JSON.stringify(state)), 'pre-ripristino'); lastSnapshotAt = Date.now(); } catch (e) { /* non blocca */ }
     restored.adminPass = state.adminPass;
     restored.settings = state.settings;
     restored.audit = Array.isArray(state.audit) ? state.audit : [];

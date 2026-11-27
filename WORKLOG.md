@@ -6,14 +6,22 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.3.0)
+## Stato attuale (4.7.3)
 
-- **Pubblicato**: 4.2.5 su `main` — corretti il ciclo di richieste nelle
-  Integrazioni e la ricorsione del pulsante «Menu». Accesso coach e admin
-  verificato in uso, con copie di sicurezza attive.
-- **In lavorazione ora**: 4.3.0 — diario dell'atleta (piano, pasti, check-in,
-  attività, valutazioni e impegni in un unico elenco ricercabile e copiabile,
-  visibile a coach e atleta) e allenamenti dentro il calendario.
+- **Pubblicato**: 4.7.3 su `main` — ripristino provato in uso sul sito live
+  («Ripristinati 21 atleti · 221 alimenti in 0,5 s», dati invariati) e tre
+  difetti chiusi: «ultima copia» in Panoramica aggiornata anche dalle copie
+  pre-ripristino, tipo di copia visibile in tabella (automatica/manuale/
+  pre-ripristino), messaggio di esito con schemi e millisecondi.
+- **Pubblicato**: 4.7.0–4.7.2 — salvataggio per differenza con conflitti
+  dichiarati (`statepatch.js`), ripristino che misura il tempo e rinfresca
+  il differenziale.
+- **Chiuso il bloccante nº 1 di COMMERCIAL.md**: il ripristino è provato e
+  misurato. Restano: istanza sempre accesa, DPIA/registro dei trattamenti,
+  pagamenti e fatturazione, secondo fattore.
+- **Prossimo lavoro sensato** (vedi COMMERCIAL.md): una copia vecchia
+  ripristinata su un'installazione di prova (recupero di istanza), poi
+  hosting sempre acceso e documenti GDPR.
 - **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),

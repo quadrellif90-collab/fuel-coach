@@ -3,6 +3,26 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.3]
+
+### Corretto — quello che la prova del ripristino ha mostrato
+
+Il ripristino è stato eseguito in uso sul sito live (4.7.2): «Ripristinati
+21 atleti · 221 alimenti in 0,5 s», dati invariati, copia automatica dello
+stato precedente prima di ogni sostituzione. La prova ha mostrato tre difetti,
+chiusi qui:
+
+- **La Panoramica non aggiornava «ultima copia»** dopo le copie automatiche
+  «pre-ripristino»: restava la data della copia manuale anche con copie più
+  recenti. L'inserimento della copia pre-ripristino ora aggiorna `lastSnapshotAt`.
+- **La tabella delle copie non diceva il tipo**: colonne solo data e versione.
+  Ora mostra **automatica**, **manuale** o **pre-ripristino** (lo storico
+  espone l'etichetta già salvata nel database).
+- **Il messaggio di esito nascondeva dati**: il tempo era arrotondato ai
+  secondi e gli schemi non comparivano. Ora i millisecondi sotto il secondo
+  («in 512 ms»), i secondi sopra, e il conteggio atleti · alimenti · schemi
+  con i plurali corretti.
+
 ## [4.7.2]
 
 ### Cambiato — il ripristino si misura e si può raccontare

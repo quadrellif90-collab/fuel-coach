@@ -2789,9 +2789,14 @@
           'Ripristina', function () {
             api('POST', '/api/admin/restore', { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
               closeModal();
-              var seconds = r && r.ms ? (r.ms / 1000).toFixed(1).replace('.', ',') + ' s' : '';
-              toast('Ripristinati ' + (r.athletes || 0) + ' atleti · ' + (r.foods || 0) + ' alimenti' +
-                (seconds ? ' in ' + seconds : ''));
+              /* Il tempo come il server lo misura: millisecondi sotto il
+                 secondo, secondi sopra, senza arrotondare via il dato. */
+              var time = r && r.ms ? (r.ms < 1000 ? r.ms + ' ms' : (r.ms / 1000).toFixed(1).replace('.', ',') + ' s') : '';
+              var nA = r.athletes || 0, nF = r.foods || 0, nS = r.schemes || 0;
+              toast('Ripristinati ' + nA + ' ' + (nA === 1 ? 'atleta' : 'atleti') +
+                ' · ' + nF + ' ' + (nF === 1 ? 'alimento' : 'alimenti') +
+                ' · ' + nS + ' ' + (nS === 1 ? 'schema' : 'schemi') +
+                (time ? ' in ' + time : ''));
               api('GET', '/api/state').then(function (st) {
                 S = st;
                 normalize();
@@ -4074,16 +4079,21 @@
         '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>';
     }
     var rows = (d.backups || []).map(function (b) {
+      /* Il tipo di copia: senza etichetta è quella automatica oraria. */
+      var kind = b.label === 'manuale' ? '<span class="badge">manuale</span>'
+        : (b.label === 'pre-ripristino' ? '<span class="badge warn">pre-ripristino</span>'
+          : '<span class="hint">automatica</span>');
       return '<tr><td>' + esc(when(new Date(b.created_at).getTime())) + '</td>' +
+        '<td>' + kind + '</td>' +
         '<td>schema v' + esc(b.schema_version) + '</td>' +
         '<td style="white-space:nowrap">' +
           '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
         '</td></tr>';
-    }).join('') || '<tr><td colspan="3" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';
     return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
   function adminMaintenance() {
