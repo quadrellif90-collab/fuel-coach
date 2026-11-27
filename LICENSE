@@ -1,0 +1,81 @@
+LICENZA PROPRIETARIA — Fuel Coach
+Copyright (c) 2026 Francesco Quadrelli. Tutti i diritti riservati.
+
+Questo software e ogni suo file — codice sorgente, interfaccia, struttura dei
+dati, testi, documentazione, schemi, ricette, dati dimostrativi, immagini, temi
+e configurazione (insieme: «il Programma») — è opera dell'autore e di sua
+proprietà esclusiva. Il Programma è concesso in uso, non venduto né ceduto.
+
+1. Nessuna licenza implicita
+   L'accesso al Programma, l'uso dell'applicazione pubblicata e la lettura di
+   questo repository non trasferiscono alcun diritto oltre a quelli scritti qui.
+   Nessun diritto è concesso per implicazione, per comportamento o per
+   tolleranza di un uso non autorizzato.
+
+2. Cosa NON è permesso senza autorizzazione scritta dell'autore
+   a. copiare, riprodurre o duplicare il Programma o parti di esso, anche solo
+      una porzione di codice, di interfaccia o di struttura;
+   b. distribuire, pubblicare, rendere pubblico, vendere, noleggiare, prestare,
+      sublicenziare o trasferire il Programma o l'accesso ad esso;
+   c. creare opere derivate, rifacimenti, traduzioni o versioni modificate, e
+      riutilizzare parti del Programma in altri prodotti;
+   d. estrarre, decompilare o ricostruire il codice, salvo nei limiti in cui la
+      legge applicabile lo consenta comunque, e in tal caso solo per
+      interoperabilità e non per ricostruire un prodotto concorrente;
+   e. rimuovere, nascondere o alterare le indicazioni di copyright, la licenza
+      o le intestazioni dei file;
+   f. usare il nome, il marchio o il logo Fuel Coach per presentare un altro
+      prodotto o far credere a un rapporto che non esiste;
+   g. addestrare modelli di intelligenza artificiale sul Programma senza
+      autorizzazione scritta.
+
+3. Cosa è permesso
+   a. usare l'applicazione pubblicata così com'è, con le credenziali che
+      l'autore o il coach titolare hanno consegnato;
+   b. consultare e citare questo repository in un contesto privato per
+      valutarne l'acquisto o la collaborazione, senza copiarlo;
+   c. suggerire modifiche all'autore.
+
+4. Dati degli utenti
+   I dati inseriti nell'applicazione (atleti, check-in, diario, salute,
+   attività) restano del titolare dell'archivio e degli atleti interessati. Questa
+   licenza riguarda il Programma, non i loro dati: chi ospita l'applicazione ne è
+   il titolare del trattamento, come descritto in PRIVACY.md.
+
+5. Servizi esterni
+   I servizi collegati (Strava, Garmin, Intervals.icu e gli altri) restano
+   soggetti alle proprie condizioni d'uso. Questa licenza non concede alcun
+   diritto su di essi né sui loro dati.
+
+6. Nessuna garanzia
+   Il Programma è fornito «così com'è», senza garanzie di funzionamento, di
+   idoneità a uno scopo o di assenza di errori. L'autore non risponde di danni
+   indiretti derivanti dall'uso. Nulla di questa licenza esclude le
+   responsabilità che la legge impone e non può escludere.
+
+7. Violazioni
+   Chi usa il Programma fuori da questi termini lede un diritto dell'autore, che
+   può revocare l'accesso, chiudere le sessioni e agire per il risarcimento del
+   danno, oltre a rimuovere il contenuto pubblicato.
+
+8. Legge applicabile
+   La legge italiana. Per ogni controversia è competente il foro dell'autore,
+   salvo diversa norma inderogabile.
+
+9. Autorizzazioni
+   Per una licenza d'uso (anche per un altro titolare, per un'azienda o per un
+   uso commerciale) serve un accordo scritto con l'autore.
+
+---------------------------------------------------------------------------
+Summary in English (for readers of the source; the Italian text above governs)
+
+Proprietary, all rights reserved. Copyright (c) 2026 Francesco Quadrelli.
+The software is licensed for use only, not sold. You may not copy, reproduce,
+distribute, publish, sell, sublicense, create derivative works from, or reuse
+any part of it; you may not remove the copyright notices; you may not use the
+Fuel Coach name or logo for another product; you may not train AI models on it
+without written permission. Using the deployed app with the credentials you were
+given is allowed. User data belongs to its owner. Third-party services keep
+their own terms. Provided "as is", without warranty, to the extent the law
+allows. Governed by Italian law. Written permission is required for any other
+use.

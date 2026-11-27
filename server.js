@@ -30,7 +30,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.5.2';
+let APP_VERSION = '4.5.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1877,6 +1877,21 @@ async function api(req, res, pathname, searchParams) {
     res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
     audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : found.role, { ok: true }));
     return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+  }
+
+  /* Licenza del Programma: pubblica e senza dati, così chiunque apra il sito
+     sa che l'uso è concesso e non ceduto, e dove leggere i termini. */
+  if (pathname === '/api/license' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      software: 'Fuel Coach',
+      version: APP_VERSION,
+      license: 'Proprietary',
+      holder: 'Francesco Quadrelli',
+      year: 2026,
+      rights: 'Tutti i diritti riservati. Uso concesso, non ceduto.',
+      terms: '/LICENSE',
+      contact: 'quadrellif90-collab'
+    });
   }
 
   /* Stato pubblico del servizio: nessun dato, solo se è vivo e che versione
@@ -4582,6 +4597,9 @@ const STATIC = {
   '/timeline.js': ['timeline.js', 'application/javascript; charset=utf-8'],
   '/extras-timeline.js': ['extras-timeline.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
+  /* I termini della licenza si leggono anche dal sito: l'intestazione
+     X-License rimanda qui. */
+  '/LICENSE': ['LICENSE', 'text/plain; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
@@ -4613,6 +4631,10 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
   'X-Robots-Tag': 'noindex, nofollow',
+  /* Il Programma è proprietario: l'indicazione viaggia con ogni risposta e con
+     i file dell'interfaccia, così non si perde per strada. */
+  'X-Copyright': 'Copyright (c) 2026 Francesco Quadrelli. Tutti i diritti riservati.',
+  'X-License': 'Proprietary - use granted, not assigned. See /LICENSE.',
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
     "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; " +
     "base-uri 'none'; frame-ancestors 'none'"

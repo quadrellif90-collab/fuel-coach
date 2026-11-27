@@ -3,6 +3,27 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.3]
+
+### Aggiunto — licenza proprietaria
+
+- **`LICENSE`** (nuovo): licenza **proprietaria**, Copyright (c) 2026
+  **Francesco Quadrelli**, tutti i diritti riservati. L'uso è concesso, non
+  ceduto. Vieta copia, distribuzione, pubblicazione, vendita, sublicenza, opere
+  derivate, riuso di parti in altri prodotti, rimozione degli avvisi di copyright,
+  uso del nome o del logo per altri prodotti e l'addestramento di modelli di
+  intelligenza artificiale sul codice. Diciotto righe in inglese riassumono i
+  termini; il testo italiano è quello che vale.
+- **Il copyright viaggia con il Programma**: intestazioni `X-Copyright` e
+  `X-License` su ogni risposta, rotta pubblica **`GET /api/license`**, termine
+  servito dal sito su **`/LICENSE`**, meta `copyright`/`author`/`robots` nella
+  pagina, avviso visibile nella card di accesso e nella barra laterale.
+- **`package.json`**: `"license": "SEE LICENSE IN LICENSE"`, `"author"`,
+  `"copyright"` e **`"private": true`** (non pubblicabile per sbaglio su npm).
+- **Test** (`test/regression.test.js`): i termini e le clausole essenziali ci
+  sono, il pacchetto è privato, le intestazioni e la rotta pubblica esistono, la
+  pagina ha l'avviso e non carica risorse da terzi.
+
 ## [4.5.2]
 
 ### Corretto

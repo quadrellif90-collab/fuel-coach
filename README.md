@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.5.2** (vedi `CHANGELOG.md`).
+Versione corrente: **4.5.3** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -441,3 +441,25 @@ servizi per giro, tentativi contati in memoria perché un servizio che continua
 a fallire non venga ritentato a ogni minuto). Garmin resta escluso finché non
 arriva l'accordo del programma partner; `/api/cron/tick?sync=1` fa lo stesso
 lavoro per chi non può contare sul timer.
+
+
+## Licenza
+
+Il Programma è **proprietario**: Copyright (c) 2026 **Francesco Quadrelli**, tutti
+i diritti riservati. L'uso è concesso, **non ceduto**.
+
+- I termini completi sono in [LICENSE](LICENSE) e si leggono anche dal sito
+  (`/LICENSE`) e dall'API (`GET /api/license`).
+- Non è permesso copiare, distribuire, pubblicare, vendere, sublicenziare,
+  creare opere derivate, riutilizzare parti in altri prodotti, rimuovere gli
+  avvisi di copyright o addestrare modelli di intelligenza artificiale sul
+  codice senza un accordo scritto.
+- Il repository GitHub è **privato** e `package.json` ha `"private": true`: non
+  può essere pubblicato per sbaglio su npm.
+- Ogni risposta del server porta `X-Copyright` e `X-License`; l'interfaccia ha
+  il meta `copyright` e la riga visibile «© 2026 Francesco Quadrelli».
+- I **dati** degli atleti restano del titolare dell'archivio (vedi
+  `PRIVACY.md`); i servizi esterni restano soggetti alle proprie condizioni.
+
+Per un uso diverso (un altro titolare, un'azienda, un uso commerciale) serve un
+accordo scritto con l'autore.

@@ -9,6 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fuel Coach — nutrizione per ciclismo e corsa</title>
+<meta name="author" content="Francesco Quadrelli">
+<meta name="copyright" content="Copyright (c) 2026 Francesco Quadrelli. Tutti i diritti riservati. Uso concesso, non ceduto: vedi LICENSE.">
+<meta name="description" content="Piattaforma privata di nutrizione per ciclismo e corsa: piani settimanali, atleti, attività sincronizzate, salute e comunicazioni.">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -132,6 +136,9 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 }
 .side .side-actions .btn:hover{background:var(--panel-2);border-color:transparent;color:var(--panel-ink)}
 .sync{font-size:11px;color:var(--panel-muted);display:flex;align-items:center;gap:6px}
+/* La riga di copyright resta discreta: non deve rubare spazio alle funzioni. */
+.copyline{font-size:10px;line-height:1.4;color:var(--muted);text-align:center;margin:0}
+.side .copyline{color:var(--panel-muted);opacity:.75}
 .icon{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sync::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hi);flex:0 0 auto}
 .sync.err{color:var(--danger)}
@@ -650,6 +657,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
         <button class="btn ghost sm" data-x-profile="1">Menu</button>
         <button class="btn ghost sm" id="logoutBtn">Esci</button>
       </div>
+      <p class="copyline">© 2026 Francesco Quadrelli · tutti i diritti riservati</p>
     </div>
   </aside>
 
@@ -678,6 +686,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
           <button class="btn primary block" type="submit" style="margin-top:6px">Entra</button>
           <p class="err" id="loginErr"></p>
           <div class="hint" id="loginInfo" style="margin-top:10px"></div>
+          <p class="hint copyline" style="margin:12px 0 0;font-size:10.5px">© 2026 Francesco Quadrelli · tutti i diritti riservati · uso concesso, non ceduto</p>
         </form>
         <form id="setupForm" style="display:none">
           <p class="hint" style="margin:0 0 12px">Crea la password con cui entrerai come nutrizionista. Almeno 6 caratteri: la userai dal prossimo accesso.</p>

@@ -279,3 +279,36 @@ test('le frecce del mese non passano da toISOString', function () {
   assert.doesNotMatch(code, /toISOString\(\)/, 'il mese non va costruito passando dal fuso');
   assert.match(code, /view\.anchor = String\(y\)/, 'il primo del mese si compone come testo');
 });
+
+
+test('la licenza proprietaria c’è e viaggia con il Programma', function () {
+  const license = read('LICENSE');
+  assert.match(license, /LICENZA PROPRIETARIA — Fuel Coach/, 'manca l’intestazione della licenza');
+  assert.match(license, /Francesco Quadrelli/, 'manca il titolare dei diritti');
+  assert.match(license, /Tutti i diritti riservati/i, 'manca la riserva dei diritti');
+  assert.match(license, /Nessuna licenza implicita/, 'manca la clausola contro le licenze implicite');
+  assert.match(license, /opere derivate/, 'manca il divieto di opere derivate');
+  assert.match(license, /addestrare modelli di intelligenza artificiale/, 'manca il divieto di addestrare modelli');
+});
+
+test('package.json dichiara la licenza e il titolare', function () {
+  const pkg = JSON.parse(read('package.json'));
+  assert.strictEqual(pkg.license, 'SEE LICENSE IN LICENSE');
+  assert.strictEqual(pkg.private, true, 'il pacchetto non deve poter essere pubblicato per sbaglio');
+  assert.match(pkg.author, /Quadrelli/);
+  assert.match(pkg.copyright, /Tutti i diritti riservati/i);
+});
+
+test('il copyright esce con ogni risposta e la pagina lo mostra', function () {
+  const server = read('server.js');
+  assert.match(server, /'X-Copyright':/, 'manca l’intestazione X-Copyright');
+  assert.match(server, /'X-License':/, 'manca l’intestazione X-License');
+  assert.match(server, /pathname === '\/api\/license'/, 'manca la rotta pubblica della licenza');
+  assert.match(server, /'\/LICENSE': \['LICENSE'/, 'i termini non sono serviti dal sito');
+
+  const index = read('index.html');
+  assert.match(index, /name="copyright"/, 'manca il meta copyright');
+  assert.match(index, /© 2026 Francesco Quadrelli/, 'manca l’avviso visibile nella pagina');
+  assert.match(index, /noindex, nofollow, noarchive/, 'la pagina non deve essere indicizzata');
+  assert.doesNotMatch(index, /cdn\.jsdelivr|unpkg\.com|fonts\.googleapis/, 'nessuna risorsa esterna: il Programma non si distribuisce da terzi');
+});
