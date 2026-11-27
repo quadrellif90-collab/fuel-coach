@@ -40,7 +40,10 @@ jobs:
             "$SUPABASE_URL/rest/v1/fuel_state?id=eq.1&select=data" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
-          test "$code" = "200"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase ha risposto $code alla lettura di fuel_state: controlla SUPABASE_URL e SUPABASE_SERVICE_KEY."
+            exit 1
+          fi
           # Una risposta vuota cifrata sarebbe un finto backup: meglio fermarsi.
           grep -q '"data"' backup.json || { echo "::error::Lo snapshot Supabase è vuoto: backup non eseguito."; exit 1; }
           gpg --quiet --batch --yes --pinentry-mode loopback --symmetric \
@@ -52,7 +55,9 @@ jobs:
           echo "### Backup cifrato: $size bytes" >> "$GITHUB_STEP_SUMMARY"
           echo "Conservato come artefatto per 90 giorni (AES-256, passphrase nei secret)." >> "$GITHUB_STEP_SUMMARY"
       - name: Conserva la copia cifrata
-        if: hashFiles('backup.json.gpg') != ''
+        # Nessun `if: hashFiles(...)`: il valore viene calcolato all'avvio del
+        # job, quando il file non esiste ancora, e il passo veniva sempre saltato.
+        # Se la cifratura fallisce, il passo precedente è già uscito con errore.
         uses: actions/upload-artifact@v4
         with:
           name: fuel-state-${{ github.run_id }}
