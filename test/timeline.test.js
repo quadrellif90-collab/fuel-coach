@@ -125,3 +125,15 @@ test('senza atleta o senza date non si costruisce nulla', function () {
   assert.deepStrictEqual(timeline.rows({ athlete: athlete(), from: 'ieri', to: TODAY }), []);
   assert.deepStrictEqual(timeline.rows({ athlete: athlete(), from: TODAY, to: '2026-11-01' }), []);
 });
+
+
+test('il dettaglio del piano porta i cibi del giorno, così la ricerca li trova', function () {
+  const list = rows({ planDetail: function () { return 'Pane integrale · Latte parz. scremato'; } });
+  const plan = list.filter(function (row) { return row.kind === 'piano'; })[0];
+  assert.strictEqual(plan.detail, 'Pane integrale · Latte parz. scremato');
+  assert.strictEqual(timeline.search(list, 'pane').length, 1, 'la ricerca deve trovare il pane del piano');
+  /* Senza dettaglio resta una descrizione sensata, non una riga vuota. */
+  const plain = rows();
+  const fallback = plain.filter(function (row) { return row.kind === 'piano'; })[0];
+  assert.strictEqual(fallback.detail, 'Allenamento previsto');
+});

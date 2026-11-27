@@ -54,6 +54,11 @@
     });
   }
 
+  /* Chi guarda: le note di configurazione (variabili d'ambiente, prezzi dei
+     servizi) riguardano chi amministra, non l'atleta. */
+  function isAdmin() { return !!(FC.getRole && FC.getRole() === 'admin'); }
+  function isStaff() { return !!(FC.getRole && FC.getRole() !== 'atleta'); }
+
   function statusPill(provider) {
     if (provider.connected) return '<span class="chan-pill on">collegato</span>';
     if (!provider.configured) return '<span class="chan-pill flag-high">da configurare sul server</span>';
@@ -100,14 +105,14 @@
     return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
       (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
       '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
-      (provider.cost ? '<div class="hint" style="margin:0">' + esc(provider.cost) + '</div>' : '') +
+      (isStaff() && provider.cost ? '<div class="hint" style="margin:0">' + esc(provider.cost) + '</div>' : '') +
       (provider.account ? '<div class="hint" style="margin:0">account ' + esc(provider.account) + '</div>' : '') +
       (when ? '<div class="hint" style="margin:0">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
       (provider.lastError ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
       (provider.needsReauth
         ? '<div class="hint" style="margin:0">L’autorizzazione è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>'
         : '') +
-      (!provider.configured && provider.missing && provider.missing.length
+      (isAdmin() && !provider.configured && provider.missing && provider.missing.length
         ? '<div class="hint" style="margin:0">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
       '</div><div class="row wrap" style="gap:6px">' +
         (canSync ? '<button class="btn sm" data-conn-sync="' + esc(provider.key) + '">Sincronizza ora</button>' : '') +
@@ -199,11 +204,11 @@
     var canSyncAll = direct.some(function (p) { return p.connected && !p.needsReauth; });
     return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="hint" style="margin:0">un solo collegamento, nessuna app da registrare</span></div>' +
-      (encryption.configured
-        ? (encryption.derived
+      (isAdmin() && !encryption.configured
+        ? '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>'
+        : (isAdmin() && encryption.configured && encryption.derived
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
-          : '')
-        : '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>') +
+          : '')) +
       intervalsBlock(athlete) +
       garminBlock(athlete) +
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; i token restano cifrati sul server, mai nel browser.</p>' +

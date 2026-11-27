@@ -124,7 +124,10 @@
 
       var plan = planFor(athlete, schemes, date, { today: opts.today });
       if (plan) {
-        out.push(row('piano', date, plan.title || 'Piano del giorno', 'Allenamento previsto', {
+        /* Il dettaglio del piano porta i nomi dei cibi del giorno: senza,
+           cercare «pane» non trovava il piano che lo contiene. */
+        var planText = typeof opts.planDetail === 'function' ? trim(opts.planDetail(athlete, date)) : '';
+        out.push(row('piano', date, plan.title || 'Piano del giorno', planText || 'Allenamento previsto', {
           kcal: planKcal ? planKcal(athlete, date) : 0
         }));
       }

@@ -554,10 +554,13 @@
 
   /* ---- scheda: salute ---- */
   function tabSalute(a) {
+    /* Il pannello fisiologico dell'atleta è in extras-health.js (FCPhysiology);
+       `FCPhysio` è la libreria dei grafici e non ha una vista atleta: chiamarla
+       qui interrompeva tutta la scheda Salute. */
     return (window.FCClinic ? window.FCClinic.athletePane(a) : '') +
       checkinCard(a) +
       (window.FCRadarView ? window.FCRadarView.athleteCard(a) : '') +
-      (window.FCPhysio ? window.FCPhysio.athletePane(a) : '') +
+      (window.FCPhysiology ? window.FCPhysiology.athletePane(a) : '') +
       achievementsCard(a);
   }
 

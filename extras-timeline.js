@@ -42,6 +42,27 @@
     } catch (e) { return 0; }
   }
 
+  /* I cibi del piano del giorno: servono perché la ricerca trovi «pane» anche
+     quando non è ancora stato registrato nessun pasto. Il calcolo è quello di
+     app.js (FC.model.computeDay), così le grammature sono le stesse. */
+  function planDetail(athlete, date) {
+    try {
+      var index = C.weekday(date);
+      var schemeId = athlete && Array.isArray(athlete.week) ? athlete.week[index] : '';
+      var scheme = schemes().filter(function (s) { return s && s.id === schemeId; })[0];
+      if (!scheme) return '';
+      var day = FC.model.computeDay(athlete, scheme);
+      var names = [];
+      (day.meals || []).forEach(function (meal) {
+        (meal.items || []).forEach(function (item) {
+          var name = item.food ? item.food.name : '';
+          if (name && names.indexOf(name) < 0) names.push(name);
+        });
+      });
+      return names.join(' · ');
+    } catch (e) { return ''; }
+  }
+
   function rowsFor(athlete) {
     var bounds = range();
     var occurrences = C.occurrencesIn(events(), bounds.from, bounds.to, { athleteId: athlete.id });
@@ -52,7 +73,8 @@
       from: bounds.from,
       to: bounds.to,
       today: X.today(),
-      planKcal: planKcal
+      planKcal: planKcal,
+      planDetail: planDetail
     });
   }
 

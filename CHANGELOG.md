@@ -3,6 +3,39 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.5]
+
+### Corretto — tre difetti trovati provando il sito da atleta, coach e admin
+
+- **La scheda «Salute» dell'atleta non si apriva**:
+  `window.FCPhysio.athletePane is not a function` interrompeva tutto il
+  pannello (clinica, check-in, radar, fisiologia e traguardi). `FCPhysio` è la
+  libreria dei grafici; la vista atleta è `FCPhysiology`. Corretto in
+  `extras.js`, così la scheda si apre intera.
+- **L'atleta vedeva roba da amministratore** nel profilo: la nota su
+  `FC_SECRET_KEY`, i nomi delle variabili mancanti
+  (`FATSECRET_CONSUMER_KEY`, …) e i prezzi dei servizi. Ora le note di
+  configurazione compaiono solo all'amministratore e i prezzi allo staff.
+- **Nel Diario la ricerca «pane» non trovava il piano**: cercava solo titolo,
+  dettaglio e data, mentre i cibi del giorno non erano nel dettaglio della riga
+  del piano. Ora il dettaglio porta i nomi dei cibi del giorno (calcolati con
+  `FC.model.computeDay`, quindi le stesse grammature) e la ricerca li trova.
+
+### Verificato in uso (finale)
+
+- **Atleta** (`mattia.collinucci`): «Ciao, Mattia», settimana con «Lungo — 4h /
+  3.30h lavori · 5265 kcal», tab Oggi/Piano/Diario/Training/Salute/Ricette/
+  Messaggi/Profilo, Diario con ricerca e «Copia il diario» (toast «Diario
+  copiato»), Servizi di allenamento con Intervals.icu e Garmin Connect.
+- **Coach**: Atleti 21, Calendario Novembre 2026 con settimane e legenda,
+  Integrazioni, scheda atleta con Diario.
+- **Admin**: Panoramica 4.5.4 · schema v12, copie di sicurezza attive,
+  «Crea copia adesso» → «Copia creata» con la nuova riga 12:57, Integrità
+  0 errori / 0 avvisi / 2 note.
+- **Backup GitHub**: run #7 riuscito in 11 s, artefatto
+  `fuel-state-45992917944` di 18,2 KB («Backup cifrato — 18443 bytes»),
+  passando dall'app con `ADMIN_PASSWORD` invece che dalla chiave di servizio.
+
 ## [4.5.4]
 
 ### Corretto — il backup non riusciva per colpa della chiave di servizio
