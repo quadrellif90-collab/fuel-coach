@@ -274,6 +274,8 @@ test('le frecce del mese non passano da toISOString', function () {
      al giorno prima: "avanti" non cambiava mese e "indietro" ne saltava due. */
   const app = read('extras-calendar.js');
   const fn = app.slice(app.indexOf('function shift(direction)'), app.indexOf('/* ---------------- eventi del calendario'));
-  assert.doesNotMatch(fn, /toISOString\(\)/, 'il mese non va costruito con toISOString');
-  assert.match(fn, /view\.anchor = String\(y\)/, 'il primo del mese si compone come testo');
+  /* I commenti spiegano il difetto citandolo: si guarda solo il codice. */
+  const code = fn.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  assert.doesNotMatch(code, /toISOString\(\)/, 'il mese non va costruito passando dal fuso');
+  assert.match(code, /view\.anchor = String\(y\)/, 'il primo del mese si compone come testo');
 });
