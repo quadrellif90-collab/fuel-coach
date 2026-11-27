@@ -53,7 +53,7 @@ jobs:
           size=$(wc -c < backup.json.gpg)
           echo "Backup cifrato — $size bytes"
           echo "### Backup cifrato: $size bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "Conservato come artefatto per 90 giorni (AES-256, passphrase nei secret)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Conservato come artefatto per 7 giorni (AES-256, passphrase nei secret)." >> "$GITHUB_STEP_SUMMARY"
       - name: Conserva la copia cifrata
         # Nessun `if: hashFiles(...)`: il valore viene calcolato all'avvio del
         # job, quando il file non esiste ancora, e il passo veniva sempre saltato.
@@ -62,6 +62,8 @@ jobs:
         with:
           name: fuel-state-${{ github.run_id }}
           path: backup.json.gpg
-          # Tre mesi di copie: circa 25 MB per un archivio da 256 kB al giorno.
-          retention-days: 90
+          # Sette giorni, uno al giorno: i dati sanitari non restano più a lungo
+          # del necessario e le copie più vecchie si trovano già nello storico
+          # del database (fuel_state_history).
+          retention-days: 7
           if-no-files-found: error

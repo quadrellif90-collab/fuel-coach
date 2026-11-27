@@ -34,8 +34,9 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
   sovrascritta a ogni riavvio.
 - **Backup GitHub**: l'artefatto cifrato non veniva mai caricato perché
   `if: hashFiles(...)` si valuta all'avvio del job, quando il file non esiste
-  ancora. Tolta la condizione, aggiunto il codice HTTP nell'errore e portata la
-  conservazione a 90 giorni.
+  ancora. Tolta la condizione e aggiunti il codice HTTP nell'errore, il
+  controllo dello snapshot vuoto e il riepilogo nel run. La conservazione resta
+  di 7 giorni: è la scelta già fissata (dati sanitari e quota artefatti).
 
 ## [4.2.3]
 

@@ -310,7 +310,8 @@ migra, il client si adatta.
 `if: hashFiles('backup.json.gpg') != ''` su `actions/upload-artifact` si valuta
 all'avvio del job, quando il file non esiste: il passo veniva **sempre** saltato
 anche nei run verdi. Tolta la condizione. Aggiunti: codice HTTP nell'errore,
-controllo che lo snapshot non sia vuoto, riepilogo nel run, copie per 90 giorni.
+controllo che lo snapshot non sia vuoto, riepilogo nel run. La conservazione
+resta di 7 giorni (scelta già fissata: dati sanitari e quota artefatti).
 
 ### Configurazione fatta su Render
 
