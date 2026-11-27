@@ -3,6 +3,21 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.7.5]
+
+### Corretto — il ripiego senza etichetta era per sempre
+
+La prova del 4.7.4 in uso ha mostrato l'ultimo difetto: eseguito l'ALTER che
+aggiunge la colonna `label`, il server non se ne accorgeva finché non si
+riavviava (il flag «colonna assente» valeva per l'intero processo).
+
+- **Il ripiego scade**: dopo un 400 il server ripiega senza etichetta per
+  15 minuti, poi riprova con l'etichetta. Chi aggiunge la colonna nel database
+  vede i tipi di copia tornare entro un quarto d'ora, senza riavvii.
+- Verificato in uso sulla versione 4.7.4: elenco copie di nuovo completo,
+  ripristino «Ripristinati 21 atleti · 221 alimenti · 7 schemi in 543 ms»,
+  Panoramica «ultima» con data reale.
+
 ## [4.7.4]
 
 ### Corretto — la colonna dell'etichetta non esisteva e rompeva l'elenco copie

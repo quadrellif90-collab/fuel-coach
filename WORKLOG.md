@@ -16,7 +16,11 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 - **Pubblicato**: 4.7.4 su `main` — la colonna `label` non esisteva negli
   archivi vecchi e il 4.7.3 rompeva l'elenco copie con HTTP 400: il server ora
   ripiega senza etichetta, lo schema aggiunge la colonna con `add column if
-  not exists`, e il pannello mostra il SQL per attivarla.
+  not exists`, e il pannello mostra il SQL per attivarla. Colonna `label`
+  creata in produzione via SQL Editor (27/11/26).
+- **Pubblicato**: 4.7.5 su `main` — il ripiego senza etichetta scade dopo
+  15 minuti e riprova da solo: chi aggiunge la colonna vede i tipi tornare
+  senza riavviare il servizio.
 - **Pubblicato**: 4.7.0–4.7.2 — salvataggio per differenza con conflitti
   dichiarati (`statepatch.js`), ripristino che misura il tempo e rinfresca
   il differenziale.

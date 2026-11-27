@@ -381,6 +381,7 @@ test('il ripristino si misura e rinfresca il differenziale', function () {
   assert.match(route, /restored\.settings = state\.settings/, 'impostazioni e password non tornano indietro');
   assert.match(route, /syncSessionsToState\(\)/, 'le sessioni aperte restano aperte');
   assert.match(server, /historyLabel = false/, 'lo storico ripiega senza etichetta quando la colonna manca (archivi vecchi)');
+  assert.match(server, /HISTORY_LABEL_RETRY_MS/, 'il ripiego non è per sempre: dopo un 400 si riprova con l\'etichetta');
   assert.match(read('supabase/schema.sql'), /add column if not exists label text/, 'lo schema crea la colonna dell\'etichetta anche su archivi esistenti');
 
   const app = read('app.js');

@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.7.4';
+let APP_VERSION = '4.7.5';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -536,6 +536,14 @@ async function sbSnapshot() {
    vive in una colonna che le archivi più vecchi non hanno: la si chiede solo
    se è risultata presente, con un ripiego senza etichetta altrimenti. */
 let historyLabel = null; /* null = da verificare, true = c'è, false = manca */
+let historyLabelRetryAt = 0; /* dopo un 400 si riprova con l'etichetta tra un po' */
+const HISTORY_LABEL_RETRY_MS = 15 * 60 * 1000;
+/* Vero se conviene chiedere l'etichetta: quando la colonna è risultata
+   assente si ripiega, ma non per sempre — se la colonna arriva (per esempio
+   con l'ALTER di supabase/schema.sql) il server se ne accorge da solo. */
+function wantsHistoryLabel() {
+  return historyLabel !== false || Date.now() >= historyLabelRetryAt;
+}
 async function sbHistoryList(limit) {
   if (!USE_SUPABASE) throw new Error('lo storico è disponibile solo con Supabase');
   const take = Math.min(100, Math.max(1, Number(limit) || 30));
@@ -543,13 +551,15 @@ async function sbHistoryList(limit) {
     const select = 'id,created_at,schema_version' + (withLabel ? ',label' : '');
     return sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=' + select + '&order=created_at.desc&limit=' + take, { headers: sbHeaders() });
   };
-  let r = await read(historyLabel !== false);
+  const withLabel = wantsHistoryLabel();
+  let r = await read(withLabel);
   /* Un 400 qui quasi sempre significa "colonna label inesistente": si ripiega
      senza etichetta invece di lasciare il pannello copie senza elenco. */
-  if (r.status === 400 && historyLabel !== false) {
+  if (r.status === 400) {
+    if (withLabel) r = await read(false);
     historyLabel = false;
-    r = await read(false);
-  } else if (r.ok && historyLabel === null) {
+    historyLabelRetryAt = Date.now() + HISTORY_LABEL_RETRY_MS;
+  } else if (r.ok && withLabel) {
     historyLabel = true;
   }
   if (r.status === 404) { historyReady = false; throw new Error('tabella fuel_state_history assente: eseguire supabase/schema.sql'); }
@@ -594,11 +604,15 @@ async function sbHistoryInsert(snapshot, label) {
       body: JSON.stringify([row])
     });
   };
-  let r = await write(historyLabel !== false);
-  if (!r.ok && historyLabel !== false) {
-    historyLabel = false; /* la colonna non c'è: si registra senza etichetta */
-    r = await write(false);
-  } else if (r.ok && historyLabel === null) {
+  const withLabel = wantsHistoryLabel();
+  let r = await write(withLabel);
+  if (!r.ok) {
+    /* La copia non deve mai perdersi: se il 400 veniva dall'etichetta, si
+       registra senza e si riprova con l'etichetta più avanti. */
+    if (withLabel) r = await write(false);
+    historyLabel = false;
+    historyLabelRetryAt = Date.now() + HISTORY_LABEL_RETRY_MS;
+  } else if (withLabel) {
     historyLabel = true;
   }
   if (!r.ok) throw new Error('scrittura copia HTTP ' + r.status + sbHttpHint(r.status));
