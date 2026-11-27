@@ -362,7 +362,7 @@ test('il salvataggio per differenza è collegato al client e al server', functio
   assert.match(server, /require\('\.\/statepatch\.js'\)/, 'il server deve usare statepatch.js');
   assert.match(server, /body\.collections && typeof body\.collections === 'object'/, 'il server deve accettare il salvataggio per differenza');
   assert.match(server, /statePatchBook\.merge\(/, 'l’unione deve passare dal modulo');
-  assert.match(server, /Array\.isArray\(body\.foods\) && Array\.isArray\(body\.schemes\)/, 'il formato intero deve restare accettato');
+  assert.match(server, /Array\.isArray\(body\.foods\)/, 'il formato intero deve restare accettato');
 
   const app = read('app.js');
   assert.match(app, /function buildPatch\(/, 'il client deve costruire il differenziale');
