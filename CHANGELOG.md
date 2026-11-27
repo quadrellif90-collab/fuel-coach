@@ -3,6 +3,31 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.2.5]
+
+### Corretto
+
+- **Due errori JavaScript visti in uso** (segnalati dal browser sulla pagina
+  Integrazioni e sul pulsante «Menu»):
+  - `extras-connections.js`: la scheda «Credenziali delle applicazioni» non
+    aveva scadenza della cache, quindi ogni disegno faceva una nuova richiesta e
+    ogni risposta ridisegnava: ciclo senza fine, scheda ferma su «Caricamento…»
+    e promise rifiutata senza gestore. Ora c'è la stessa scadenza di 30 secondi
+    degli altri pannelli e la richiesta parte solo per l'amministratore (per il
+    coach rispondeva sempre 403).
+  - `extras.js`: il pulsante «Menu» del coach creava un pulsante sintetico con
+    `data-x-profile` e lo premeva; quel clic rientrava nella stessa funzione,
+    all'infinito (`Maximum call stack size exceeded`, ripetuto a ogni ridisegno).
+    Tolto l'attributo e aggiunto un guardiano di rientro.
+
+### Verificato in uso (non solo dai test)
+
+- Accesso coach e amministratore ripristinato (vedi 4.2.4): dashboard «Atleti»
+  con 21 atleti, pannello amministratore con le schede, copie di sicurezza
+  attive (ultima 27/11/26 08:49, una ogni 60 minuti, conservate 14 giorni).
+- Pagina Integrazioni: tabella delle credenziali con i servizi «assenti» e il
+  modulo per incollarle, come previsto.
+
 ## [4.2.4]
 
 ### Corretto — blocco totale dell'accesso

@@ -6,13 +6,14 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.4)
+## Stato attuale (4.2.5)
 
-- **Pubblicato**: 4.2.3 su `main` — fuso italiano indipendente dal container,
-  rotta `/healthz`, elenco file unico, backup che non finge, copertura in CI.
-- **In lavorazione ora**: 4.2.4 — **corretto il blocco totale dell'accesso**
-  (il client aveva la versione di schema fissata a 8 contro il 12 del server) e
-  corretto il backup GitHub che non caricava mai l'artefatto.
+- **Pubblicato**: 4.2.4 su `main` — corretto il blocco dell'accesso (il client
+  aveva lo schema fissato a 8 contro il 12 del server) e il backup che non
+  caricava l'artefatto. Accesso coach e admin **verificato in uso**.
+- **In lavorazione ora**: 4.2.5 — due errori JavaScript visti in uso: ciclo di
+  richieste nella scheda «Credenziali delle applicazioni» e ricorsione nel
+  pulsante «Menu» del coach.
 - **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
@@ -29,9 +30,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `b2c9562` (4.2.3 + backup) |
-| Versione in sviluppo | **4.2.4** |
-| Stato | modifiche non committate: correzione del blocco accesso |
+| Ultimo commit pubblicato | `cc63940` (4.2.4 + backup) |
+| Versione in sviluppo | **4.2.5** |
+| Stato | modifiche non committate: errori JS del pannello Integrazioni e del Menu |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.

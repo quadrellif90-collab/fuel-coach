@@ -240,3 +240,18 @@ test('il server dichiara la versione dello schema su /api/login-info', function 
   const server = read('server.js');
   assert.match(server, /serverSchemaVersion: CURRENT_SCHEMA_VERSION/, 'manca serverSchemaVersion per il client');
 });
+
+
+test('il menu "Altro" del coach non richiama se stesso', function () {
+  const extras = read('extras.js');
+  const fn = extras.slice(extras.indexOf('function openProfileMenu'), extras.indexOf('function closePopover'));
+  assert.doesNotMatch(fn, /more\.setAttribute\('data-x-profile'/, 'il pulsante sintetico non deve rientrare nel gestore del profilo');
+  assert.match(fn, /openingMore/, 'serve un guardiano contro il rientro');
+});
+
+test('il pannello delle credenziali non ricarica a ogni disegno', function () {
+  const connections = read('extras-connections.js');
+  const fn = connections.slice(connections.indexOf('function loadAdmin'), connections.indexOf('function statusPill'));
+  assert.match(fn, /adminCache\.at && Date\.now\(\) - adminCache\.at < 30000/, 'manca la scadenza della cache: ciclo di richieste');
+  assert.match(fn, /FC\.getRole\(\) === 'admin'/, 'la richiesta va fatta solo dall’amministratore');
+});

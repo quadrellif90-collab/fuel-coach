@@ -901,6 +901,9 @@
     reader.readAsText(file);
   }
 
+  /* Un solo "Altro" per volta: il clic sintetico non deve rientrare qui e
+     richiamare se stesso (era «Maximum call stack size exceeded»). */
+  var openingMore = false;
   function openProfileMenu() {
     var menu = X.byId('profileMenu');
     if (!menu) return;
@@ -909,12 +912,18 @@
     if (role() !== 'atleta') {
       menu.innerHTML = '';
       menu.classList.remove('on');
-      var more = document.createElement('button');
-      more.setAttribute('data-act', 'moreMenu');
-      more.setAttribute('data-x-profile', '1');
-      document.body.appendChild(more);
-      more.click();
-      more.remove();
+      if (openingMore) return;
+      openingMore = true;
+      try {
+        var more = document.createElement('button');
+        /* Senza `data-x-profile`: con quell'attributo il clic tornava qui. */
+        more.setAttribute('data-act', 'moreMenu');
+        document.body.appendChild(more);
+        more.click();
+        more.remove();
+      } finally {
+        openingMore = false;
+      }
       return;
     }
     var items = [

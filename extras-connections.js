@@ -33,7 +33,13 @@
   }
 
   function loadAdmin(rerender) {
+    /* /api/admin/providers è riservata all'amministratore: per il coach non
+       parte nessuna richiesta (finirebbe in 403 a ogni disegno). */
+    if (!(FC.getRole && FC.getRole() === 'admin')) return;
     if (adminCache.loading) return;
+    /* Senza questa scadenza ogni ridisegno faceva una nuova richiesta, che a sua
+       volta ridisegnava: ciclo senza fine e scheda ferma su "Caricamento…". */
+    if (adminCache.at && Date.now() - adminCache.at < 30000) return;
     adminCache.loading = true;
     api('GET', '/api/admin/providers').then(function (data) {
       adminCache.data = data;
@@ -43,6 +49,7 @@
     }).catch(function (error) {
       adminCache.loading = false;
       adminCache.error = (error && error.message) || 'credenziali non disponibili';
+      adminCache.at = Date.now();
       if (rerender) rerender();
     });
   }
