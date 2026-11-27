@@ -103,17 +103,24 @@ test('needsRefresh scatta poco prima della scadenza', function () {
   assert.strictEqual(oauth.needsRefresh({ expiresAt: 0 }), false);
 });
 
+/* Garmin usa la chiave personale (flow 'key'), quindi il flusso OAuth 1.0a si
+   prova su FatSecret, che resta un servizio OAuth 1.0a. */
 test('OAuth 1.0a costruisce richiesta del token, autorizzazione e accesso', function () {
-  const request = oauth.requestTokenRequest('garmin', { consumerKey: 'ck', consumerSecret: 'cs', callbackUrl: 'https://app.example/cb' });
+  const request = oauth.requestTokenRequest('fatsecret', { consumerKey: 'ck', consumerSecret: 'cs', callbackUrl: 'https://app.example/cb' });
   assert.strictEqual(request.ok, true);
-  assert.strictEqual(request.url, oauth.PROVIDERS.garmin.requestTokenUrl);
+  assert.strictEqual(request.url, oauth.PROVIDERS.fatsecret.requestTokenUrl);
   assert.ok(request.headers.Authorization.indexOf('OAuth ') === 0);
 
-  const access = oauth.accessTokenRequest('garmin', { token: 't', tokenSecret: 'ts', verifier: 'v', consumerKey: 'ck', consumerSecret: 'cs' });
+  const access = oauth.accessTokenRequest('fatsecret', { token: 't', tokenSecret: 'ts', verifier: 'v', consumerKey: 'ck', consumerSecret: 'cs' });
   assert.strictEqual(access.ok, true);
   assert.ok(access.headers.Authorization.indexOf('oauth_verifier') >= 0);
 
-  assert.strictEqual(oauth.oauth1AuthorizeUrl('garmin', 'TOKEN'), 'https://connect.garmin.com/oauthConfirm?oauth_token=TOKEN');
+  assert.strictEqual(oauth.oauth1AuthorizeUrl('fatsecret', 'TOKEN'),
+    oauth.PROVIDERS.fatsecret.authorizeUrl + '?oauth_token=TOKEN');
+
+  /* Garmin non è più OAuth 1.0a: non deve costruire una richiesta di token. */
+  assert.strictEqual(oauth.requestTokenRequest('garmin', { consumerKey: 'ck', consumerSecret: 'cs' }).ok, false);
+  assert.strictEqual(oauth.PROVIDERS.garmin.flow, 'key');
 });
 
 test('le attività si normalizzano in un modello unico', function () {
