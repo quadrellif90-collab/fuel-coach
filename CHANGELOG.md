@@ -3,6 +3,16 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.4.1]
+
+### Corretto
+
+- **Il Diario dell'atleta ora lo vede anche il coach**: la scheda era montata
+  solo nel profilo dell'atleta (`extras.js`), mentre la pagina atleta del coach
+  usa un'altra vista (`app.js`: `profilePane`). Verificato in uso: il coach non
+  la vedeva. Aggiunta anche lì, stesso elenco, stessa ricerca, stesso «Copia il
+  diario».
+
 ## [4.4.0]
 
 ### Aggiunto — Garmin Connect diretto con la chiave personale

@@ -1124,7 +1124,10 @@
         field('Password', '<input class="input" data-auth-field="code" data-auth-id="' + a.id + '" value="' + esc(e.code) + '">') +
       '</div>' +
       '<p class="hint">Modifica nome utente o password e premi Invio o esci dal campo per salvare. Oppure usa “Nuova password” per generarne una casuale. L’atleta apre ' + esc(location.origin) + ' e vede solo la sua settimana, i suoi check-in e i messaggi con te.</p>' +
-    '</div>';
+    '</div>' +
+    /* Il diario dell'atleta serve anche al coach: piano, pasti, check-in,
+       attività, valutazioni e impegni in un unico elenco ricercabile. */
+    (window.FCTimeline ? window.FCTimeline.card(a) : '');
   }
 
   /* ---- scheda: note ---- */
