@@ -3,6 +3,24 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.5.2]
+
+### Corretto
+
+- **Le frecce ‹ › del mese saltavano i mesi**: il primo del mese si costruiva
+  con `new Date(anno, mese, 1).toISOString()`, che nel fuso italiano riporta al
+  giorno prima — così «avanti» restava sullo stesso mese e «indietro» ne saltava
+  due. Ora la data si compone come testo, senza passare dal fuso, e un test di
+  regressione lo impedisce.
+
+### Verificato in uso
+
+- Accesso coach e amministratore con le password impostate su Render; calendario
+  con numero di settimana, riepilogo del mese, chip di allenamento nella
+  settimana corrente e legenda; le frecce dei giorni ora cambiano davvero mese.
+- Sito live su **4.5.2**, `schemaVersion` 12 = server 12, archivio Supabase
+  attivo, copie di sicurezza attive.
+
 ## [4.5.1]
 
 ### Corretto — i comandi del calendario non facevano niente

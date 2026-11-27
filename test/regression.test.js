@@ -267,3 +267,13 @@ test('nessuna vista chiama FC.render() come funzione: è un oggetto', function (
     assert.doesNotMatch(src, /FC\.render\(\s*\)/, name + ' chiama FC.render() come funzione: usa FC.util.render()');
   });
 });
+
+
+test('le frecce del mese non passano da toISOString', function () {
+  /* Con new Date(anno, mese, 1).toISOString() il fuso del browser riportava
+     al giorno prima: "avanti" non cambiava mese e "indietro" ne saltava due. */
+  const app = read('extras-calendar.js');
+  const fn = app.slice(app.indexOf('function shift(direction)'), app.indexOf('/* ---------------- eventi del calendario'));
+  assert.doesNotMatch(fn, /toISOString\(\)/, 'il mese non va costruito con toISOString');
+  assert.match(fn, /view\.anchor = String\(y\)/, 'il primo del mese si compone come testo');
+});

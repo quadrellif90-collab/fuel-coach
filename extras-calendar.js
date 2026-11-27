@@ -355,9 +355,14 @@
     if (view.mode === 'giorno') view.anchor = C.addDays(view.anchor, step);
     else if (view.mode === 'settimana') view.anchor = C.addDays(view.anchor, step * 7);
     else {
-      var parts = view.anchor.split('-');
-      var d = new Date(Number(parts[0]), Number(parts[1]) - 1 + step, 1);
-      view.anchor = d.toISOString().slice(0, 10);
+      /* Il primo del mese si compone come testo: con `new Date(...)` e
+         `toISOString()` il fuso del browser riportava al giorno prima, così le
+         frecce saltavano un mese (e "avanti" restava fermo). */
+      var year = Number(view.anchor.slice(0, 4));
+      var month = Number(view.anchor.slice(5, 7)) - 1 + step;
+      var y = year + Math.floor(month / 12);
+      var m = ((month % 12) + 12) % 12 + 1;
+      view.anchor = String(y) + '-' + ('0' + m).slice(-2) + '-01';
     }
     FC.util.render();
   }
