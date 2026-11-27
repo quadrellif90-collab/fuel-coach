@@ -635,6 +635,7 @@
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       passwordCard(a) +
       (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
+      (window.FCTimeline ? window.FCTimeline.card(a) : '') +
       (window.FCCommsView ? window.FCCommsView.prefsCard(a) : '') +
       '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +

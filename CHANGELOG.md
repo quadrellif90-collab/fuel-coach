@@ -3,6 +3,37 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.3.0]
+
+### Aggiunto — Diario dell'atleta: un log completo per ogni atleta
+
+- **`timeline.js`** (nuovo, logica pura e testata): mette in fila, giorno per
+  giorno, il **piano di allenamento**, i **pasti registrati** (con le kcal
+  sommate), il **check-in**, le **attività sincronizzate**, le **valutazioni**
+  (bioimpedenziometria e test) e gli **impegni del calendario**. Il piano vale
+  solo per la settimana corrente (`athlete.week` ha sette voci): non si inventa
+  una scheda per ogni lunedì dell'anno.
+- **Ricerca**: per testo (pasto, attività, titolo di un impegno) e per data,
+  scritta come `2026-11-27` oppure `27/11`.
+- **Copia il diario**: un pulsante copia il periodo in testo, pronto da
+  incollare in un messaggio al coach o all'atleta.
+- **`extras-timeline.js`** (nuovo): la scheda **Diario di <atleta>** nella
+  linguetta *Profilo*, **la stessa per coach e atleta** (quello che cambia è solo
+  il permesso di scrittura, che resta dov'era). Finestra di 30 giorni, data di
+  riferimento modificabile.
+- **Test** (`test/timeline.test.js`, 8 casi): settimana lunedì→domenica, piano
+  solo nella settimana corrente, unione delle righe, somma delle kcal,
+  ordinamento, ricerca per testo e per data, testo da copiare, ingressi non
+  validi.
+
+### Cambiato
+
+- **Il calendario comprende gli allenamenti**: scelto un atleta, le sue schede
+  compaiono nelle celle del mese e nella vista a elenco accanto agli eventi,
+  anche nei giorni senza impegni. Prima il calendario mostrava solo gli eventi.
+- Gli asset nuovi sono serviti dal server (`STATIC`), nell'immagine Docker,
+  nell'elenco di `npm run check` e nella cache del service worker.
+
 ## [4.2.5]
 
 ### Corretto

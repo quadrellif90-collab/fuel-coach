@@ -6,14 +6,14 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.2.5)
+## Stato attuale (4.3.0)
 
-- **Pubblicato**: 4.2.4 su `main` — corretto il blocco dell'accesso (il client
-  aveva lo schema fissato a 8 contro il 12 del server) e il backup che non
-  caricava l'artefatto. Accesso coach e admin **verificato in uso**.
-- **In lavorazione ora**: 4.2.5 — due errori JavaScript visti in uso: ciclo di
-  richieste nella scheda «Credenziali delle applicazioni» e ricorsione nel
-  pulsante «Menu» del coach.
+- **Pubblicato**: 4.2.5 su `main` — corretti il ciclo di richieste nelle
+  Integrazioni e la ricorsione del pulsante «Menu». Accesso coach e admin
+  verificato in uso, con copie di sicurezza attive.
+- **In lavorazione ora**: 4.3.0 — diario dell'atleta (piano, pasti, check-in,
+  attività, valutazioni e impegni in un unico elenco ricercabile e copiabile,
+  visibile a coach e atleta) e allenamenti dentro il calendario.
 - **Pubblicato prima**: 4.2.0 (sincronizzazione delle attività), 4.1.1
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
@@ -30,9 +30,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `cc63940` (4.2.4 + backup) |
-| Versione in sviluppo | **4.2.5** |
-| Stato | modifiche non committate: errori JS del pannello Integrazioni e del Menu |
+| Ultimo commit pubblicato | `459d458` (4.2.5) |
+| Versione in sviluppo | **4.3.0** |
+| Stato | modifiche non committate: diario dell'atleta e allenamenti nel calendario |
 
 Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
 sessione sono ancora solo su disco: vanno provate, committate e spinte.
@@ -441,3 +441,44 @@ Oggi l'ambiente di produzione ha solo `PORT`, `SUPABASE_URL` e
 
 Su GitHub, per il workflow `keepalive.yml`: i segreti `SITE_URL` e
 `CRON_SECRET`.
+
+
+---
+
+## 4.3.0 — Diario dell'atleta: un log completo, per ogni atleta
+
+**Stato**: implementato, coperto da test; da provare in un browser vero.
+
+### Richiesta
+
+«Il calendario deve essere allineato con le date corrette e ogni cosa compreso
+gli allenamenti, la dieta giorno per giorno deve poter essere ricercabile e poter
+essere copiato lo schema e tutti possono vedere queste cose in modo da avere un
+log completo di tutto: è un database per ogni atleta.»
+
+### Come è stato risolto
+
+1. **`timeline.js`** (nuovo, logica pura): unisce in un unico elenco, per
+   giorno, piano, pasti, check-in, attività, valutazioni e impegni. Ricerca per
+   testo o per data (`2026-11-27`, `27/11`) e `toText()` per copiare il periodo.
+2. **`extras-timeline.js`** (nuovo): scheda «Diario di <atleta>» dentro la
+   linguetta **Profilo**, la stessa per coach e atleta. La ricerca ridisegna
+   solo l'elenco, così il campo non perde il fuoco mentre si scrive.
+3. **Calendario**: con un atleta scelto, le sue schede entrano nelle celle del
+   mese e nella vista elenco (anche nei giorni senza eventi).
+4. **Date**: tutto passa da `calendar.js` (giorni interi da mezzanotte UTC) e da
+   `today()` sul fuso italiano: nessun `toISOString()` sui giorni.
+
+### Trappole
+
+- `athlete.week` è **la settimana corrente**: senza il controllo sul periodo, lo
+  stesso piano comparirebbe su ogni lunedì dell'anno.
+- Le kcal del piano vengono da `FC.model.computeDay`, non ricalcolate: piano e
+  diario devono mostrare sempre gli stessi numeri.
+- La scheda è in sola lettura: modificare piano e diario resta dov'era.
+
+### Resta da fare
+
+- Provare in un browser vero: ricerca, copia e il calendario con un atleta.
+- Se serve un log *storico* anche lato server (registro delle modifiche),
+  aggiungere una rotta dedicata: oggi il diario legge lo stato già nel browser.

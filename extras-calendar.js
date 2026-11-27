@@ -42,6 +42,30 @@
     return { athleteId: view.athleteId, type: view.type };
   }
 
+  /* Il piano di allenamento dell'atleta scelto entra nel calendario: senza
+     questo le schede settimanali restavano fuori e il calendario raccontava
+     solo gli eventi. `FCTimelineBook` conosce i limiti della settimana
+     corrente, quindi non si inventa un piano per ogni lunedì dell'anno. */
+  function plans() {
+    var s = X.state();
+    return s && Array.isArray(s.schemes) ? s.schemes : [];
+  }
+
+  function planOf(date) {
+    var T = window.FCTimelineBook;
+    if (!T || !view.athleteId) return null;
+    var a = athletes().filter(function (x) { return x.id === view.athleteId; })[0];
+    if (!a) return null;
+    return T.planFor(a, plans(), date, { today: X.today() });
+  }
+
+  function planChip(date) {
+    var plan = planOf(date);
+    if (!plan || !plan.title) return '';
+    return '<span class="cal-chip" style="border-left-color:var(--accent)"><b>' + esc(plan.title) + '</b>' +
+      '<small>allenamento</small></span>';
+  }
+
   function visible(occ) {
     if (!view.athleteId) return true;
     return !occ.athleteIds.length || occ.athleteIds.indexOf(view.athleteId) >= 0;
@@ -102,6 +126,7 @@
           var isToday = date === X.today();
           return '<div class="cal-day' + (inMonth ? '' : ' off') + (isToday ? ' today' : '') + '" data-cal-drop="' + esc(date) + '">' +
             '<span class="cal-num">' + Number(date.slice(8, 10)) + '</span>' +
+            planChip(date) +
             (byDate[date] || []).slice(0, 4).map(chip).join('') +
             ((byDate[date] || []).length > 4 ? '<small class="hint">+' + (byDate[date].length - 4) + '</small>' : '') +
           '</div>';
@@ -113,14 +138,31 @@
   function listView() {
     var bounds = range();
     var occurrences = C.occurrencesIn(events(), bounds.from, bounds.to, filters()).filter(visible);
-    if (!occurrences.length) return '<div class="card"><div class="empty">Nessun evento nel periodo scelto.</div></div>';
+    /* Un giorno con il solo allenamento in programma deve comparire lo stesso. */
+    var planDates = [];
+    if (view.athleteId) {
+      var startDay = C.dayNumber(bounds.from);
+      var endDay = C.dayNumber(bounds.to);
+      for (var d = startDay; d !== null && d <= endDay; d += 1) {
+        var date = C.dateFromDay(d);
+        var plan = planOf(date);
+        if (plan && plan.title) planDates.push(date);
+      }
+    }
+    if (!occurrences.length && !planDates.length) return '<div class="card"><div class="empty">Nessun evento nel periodo scelto.</div></div>';
     var grouped = {};
+    planDates.forEach(function (date) { grouped[date] = grouped[date] || []; });
     occurrences.forEach(function (occ) {
       (grouped[occ.occurrenceDate] = grouped[occ.occurrenceDate] || []).push(occ);
     });
     return Object.keys(grouped).sort().map(function (date) {
+      var plan = planOf(date);
       return '<div class="card"><div class="card-head"><h2>' + esc(X.dateLabel ? X.dateLabel(date) : date) + '</h2>' +
           '<span class="chip">' + grouped[date].length + '</span></div>' +
+        (plan && plan.title
+          ? '<div class="list-row"><div><b>Allenamento: ' + esc(plan.title) + '</b>' +
+            '<div class="hint" style="margin:0">dal piano dell’atleta</div></div></div>'
+          : '') +
         grouped[date].map(function (occ) {
           return '<div class="list-row"><div><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
             '<div class="hint" style="margin:0">' + esc(C.typeLabel(occ.type)) +
