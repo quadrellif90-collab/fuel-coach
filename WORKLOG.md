@@ -1,13 +1,16 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione 4.8.0 (restyling interfaccia e accessibilità).
+Ultimo aggiornamento: sessione 4.8.1 (versione allineata e correzione della scheda Salute).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.8.0)
+## Stato attuale (4.8.1)
 
+- **Pubblicato**: **4.8.1** — corregge la scheda Salute del coach (callback
+  `FC.util.render`), allinea `package.json`, `/api/health` e le cache del
+  service worker, e riporta i documenti allo schema v12.
 - **Pubblicato**: 4.8.0 su `main` — restyling dell'interfaccia esistente senza
   toccare funzioni o dati: target touch 44px (con eccezione documentata per la
   griglia alimenti), focus visibile e gestione del fuoco nei modali, `Escape`,
@@ -59,13 +62,14 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `c7d9912` (4.8.0) |
+| Ultimo commit pubblicato | `412164c` (4.8.0) + versione **4.8.1** sul commit successivo |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
 | Stato | allineato a `main`: nessuna modifica non committata |
 
-Il deploy su Render parte da solo con il push su `main`. Al 28/11/2026 il
-servizio esegue il commit `c7d9912` (4.8.0) con deploy `live`, quindi `main`,
-codice in esecuzione e documentazione coincidono.
+Il deploy su Render parte da solo con il push su `main`. Dopo ogni
+pubblicazione la `version` di `/api/health` deve coincidere con quella di
+`package.json`: è il controllo che dice se il codice in esecuzione è quello
+pubblicato.
 
 ## Come riprendere su un altro computer
 

@@ -3,6 +3,30 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.8.1]
+
+### Corretto — la scheda Salute del coach restava su «Caricamento…»
+
+`GET /api/health/summary` rispondeva 200, ma la scheda non si ridisegnava:
+`extras-clinic.js` passava `FC.render` — l'**oggetto** delle viste — come
+callback di ridisegno, quindi il `.then` falliva e il pannello restava in
+caricamento per sempre. La stessa forma era in `extras-connections.js`, nel
+pannello «Credenziali delle applicazioni» dell'amministratore. Entrambi usano
+ora `FC.util.render`.
+
+- **Test**: `test/regression.test.js` intercetta anche `FC.render` passato come
+  argomento, non solo la chiamata con le parentesi; il file passa da 40 a 41
+  casi, la suite a 307.
+- **Nessun cambiamento di funzioni o dati**: solo il callback di ridisegno.
+
+### Aggiornato — versione, cache e documentazione
+
+- `package.json`, il fallback di `/api/health` e le cache del service worker
+  (`fuel-coach-v4.8.1`, `fuel-coach-state-v4.8.1`) passano a **4.8.1**, così la
+  versione pubblicata corrisponde al codice in esecuzione.
+- `ADMIN.md` e `README.md` allineati allo schema **v12**; `WORKLOG.md` riportato
+  allo stato reale di `main`, del deploy Render e delle variabili d'ambiente.
+
 ## [4.8.0]
 
 ### Migliorata — interfaccia più professionale, dinamica e accessibile
