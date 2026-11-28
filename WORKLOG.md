@@ -8,9 +8,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ## Stato attuale (4.9.0)
 
-- **Preparato per il rilascio**: **4.9.0** — nuova dashboard atleta, navigazione
-  desktop/mobile, temi chiaro/scuro/Sistema, rimozione password iniziale
-  pubblica e rotazione delle sole credenziali iniziali. 311 test superati.
+- **Pubblicato**: **4.9.0** — nuova dashboard atleta, navigazione
+  desktop/mobile, temi chiaro/scuro/Sistema, rimozione della password iniziale
+  pubblica e rotazione delle sole credenziali iniziali. 311 test superati,
+  commit `03f98ec` su `main` (branch `release/4.9.0` sullo stesso commit) e
+  deploy Render `dep-dc5k797f3r2c73f68m60` `live`; in produzione `/healthz`
+  dichiara 4.9.0, `sw.js` serve `fuel-coach-v4.9.0` e l'archivio attivo è
+  Supabase.
 - **Pubblicato**: **4.8.2** — la Panoramica della Salute mostra il prossimo
   controllo medico (data, tipo, medico o struttura, giorni rimanenti) con la
   pill «programmato» / «da rinnovare», senza toccare dati o API; `package.json`,
@@ -51,10 +55,10 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
   3.6.0 (inviti). Dettagli in `CHANGELOG.md`.
-- **Verificato il 28/11/2026**: `main` = `c7d9912`, CI verde, backup notturno
-  verde, nessuna PR aperta; Render `fuel-coach` (Free, Francoforte) con deploy
-  4.8.0 `live`. **Health Check Path vuoto** sul servizio: va impostato a
-  `/healthz` dal dashboard, altrimenti un deploy rotto resterebbe `live`.
+- **Verificato il 28/11/2026**: `main` = `03f98ec` (4.9.0), CI verde, backup
+  notturno verde, nessuna PR aperta; Render `fuel-coach` (Free, Francoforte)
+  con deploy 4.9.0 `live` e health check impostato su `/healthz` (prima era
+  vuoto: un deploy rotto sarebbe rimasto `live`).
 - **Variabili Render presenti** (28/11/2026): `PORT`, `SUPABASE_URL`,
   `SUPABASE_SERVICE_KEY`, `COACH_PASSWORD`, `ADMIN_PASSWORD`. Mancano ancora
   `FC_SECRET_KEY`, `CRON_SECRET`, le chiavi email/Telegram/WhatsApp e `STRAVA_*`.
@@ -70,9 +74,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `995af74` (4.8.1) + versione **4.8.2** sul commit successivo |
+| Ultimo commit pubblicato | `03f98ec` — versione **4.9.0** (anche su `release/4.9.0`) |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
-| Stato | allineato a `main`: nessuna modifica non committata |
+| Stato | `main` locale allineato a `03f98ec`; su questo branch restano solo l'aggiornamento di questo file e `artifacts/` (non tracciata) |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
 pubblicazione la `version` di `/api/health` deve coincidere con quella di
