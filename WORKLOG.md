@@ -1,13 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione 4.2.0 (sincronizzazione delle attività).
+Ultimo aggiornamento: sessione 4.8.0 (restyling interfaccia e accessibilità).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.7.3)
+## Stato attuale (4.8.0)
 
+- **Pubblicato**: 4.8.0 su `main` — restyling dell'interfaccia esistente senza
+  toccare funzioni o dati: target touch 44px (con eccezione documentata per la
+  griglia alimenti), focus visibile e gestione del fuoco nei modali, `Escape`,
+  toast annunciati, puntino di salvataggio animato, un'unica curva di motion,
+  coerenza dei colori nel tema scuro, accesso con campi obbligatori. Regole in
+  `DESIGN.md`, invarianti in `test/ui.test.js`.
 - **Pubblicato**: 4.7.3 su `main` — ripristino provato in uso sul sito live
   («Ripristinati 21 atleti · 221 alimenti in 0,5 s», dati invariati) e tre
   difetti chiusi: «ultima copia» in Panoramica aggiornata anche dalle copie

@@ -3,6 +3,31 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.8.0]
+
+### Migliorata — interfaccia più professionale, dinamica e accessibile
+
+Restyling dell'interfaccia esistente, senza cambiare funzioni o dati. Le
+regole visive sono ora scritte in `DESIGN.md`.
+
+- **Aree di tocco**: pulsanti (anche i «piccoli»), tab, chip, icone, campi e
+  voci di elenco almeno 44×44 px. La griglia degli alimenti resta compatta
+  (34 px) con un'eccezione documentata, perché contiene centinaia di righe.
+- **Feedback**: il puntino di salvataggio pulsa solo durante il salvataggio;
+  le finestre prendono il fuoco all'apertura e lo restituiscono alla chiusura; `Escape`
+  le chiude, tranne il consenso obbligatorio. Toast annunciati con `aria-live`
+  e `role="alert"` per gli errori.
+- **Coerenza cromatica**: il fuoco dei campi usa sempre i tre colori
+  configurabili; rimosso il verde fisso del tema scuro. I toast d'errore
+  usano testo leggibile in entrambi i temi.
+- **Movimento**: un'unica curva (`--ease`) per transizioni, ingresso della
+  vista, apertura delle finestre e sollevamento delle tessere; tutto si ferma
+  con `prefers-reduced-motion: reduce`.
+- **Accesso**: campi obbligatori, autofocus sul nome utente, tasto Invio
+  esplicito sul telefono e pulsante «Mostra» già presente.
+- `test/ui.test.js` controlla queste invarianti sul sorgente; la CI le esegue
+  su Node 20, 22 e 24.
+
 ## [4.7.5]
 
 ### Corretto — il ripiego senza etichetta era per sempre

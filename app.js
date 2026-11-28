@@ -182,7 +182,7 @@
     var el = document.getElementById('syncDot');
     if (!el) return;
     el.textContent = v === 'ok' ? 'salvato' : (v === 'errore' ? 'non salvato' : 'salvataggio…');
-    el.className = 'sync' + (v === 'errore' ? ' err' : '');
+    el.className = 'sync' + (v === 'errore' ? ' err' : '') + (v === 'busy' ? ' busy' : '');
   }
 
   function save() {
@@ -648,18 +648,25 @@
     if (!host) return;
     var el = document.createElement('div');
     el.className = 'toast' + (bad ? ' bad' : '');
+    el.setAttribute('role', bad ? 'alert' : 'status');
     el.textContent = msg;
     host.appendChild(el);
     setTimeout(function () { el.remove(); }, 2600);
   }
 
+  var MODAL_RETURN = null;
   function openModal(html) {
+    MODAL_RETURN = document.activeElement;
     $('#modalBox').innerHTML = html;
     $('#modal').classList.add('on');
+    var first = $('#modalBox').querySelector('button:not([disabled]),input:not([type="checkbox"]),select,textarea,a[href]');
+    if (first && first.focus) first.focus();
   }
   function closeModal() {
     $('#modal').classList.remove('on');
     $('#modalBox').innerHTML = '';
+    if (MODAL_RETURN && MODAL_RETURN.focus) MODAL_RETURN.focus();
+    MODAL_RETURN = null;
   }
   function confirmDialog(title, msg, okLabel, onOk) {
     openModal(
@@ -4187,6 +4194,11 @@
       if (e.target !== modal) return;
       if (TERMS_GATE) return;
       closeModal();
+    });
+
+    /* Escape chiude le finestre, ma non il consenso obbligatorio. */
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && modal && modal.classList.contains('on') && !TERMS_GATE) closeModal();
     });
 
     var form = $('#loginForm');

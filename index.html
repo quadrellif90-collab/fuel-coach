@@ -31,6 +31,7 @@
   --panel:#2A2C2E; --panel-2:#37393B; --panel-line:#45474A; --panel-ink:#F7F2E7; --panel-muted:#B9B3A6;
   --glass:rgba(252,248,240,.9); --avatar-bg:#EFD3CC; --glow:#F6E9E5; --glow-2:#F3E6E0;
   --r:20px; --r-sm:12px;
+  --ease:cubic-bezier(.2,.7,.2,1);
   --shadow:0 1px 2px rgba(32,33,31,.06), 0 10px 30px -12px rgba(32,33,31,.18);
   --shadow-lg:0 18px 50px -20px rgba(32,33,31,.36);
   color-scheme:light;
@@ -115,8 +116,8 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .nav button{
   display:flex;align-items:center;gap:11px;
   border:0;background:transparent;border-radius:12px;padding:10px 11px;
-  font-size:14px;font-weight:600;color:var(--panel-muted);text-align:left;width:100%;
-  transition:background .16s,color .16s;
+  font-size:14px;font-weight:600;color:var(--panel-muted);text-align:left;width:100%;min-height:44px;
+  transition:background .16s var(--ease),color .16s var(--ease);
 }
 .nav button .icon{width:18px;height:18px;flex:0 0 auto;opacity:.9}
 .nav button:hover{background:var(--panel-2);color:var(--panel-ink)}
@@ -131,11 +132,11 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 8px 0;border-top:1px solid var(--panel-line)}
 .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .side .side-actions .btn{
-  min-height:36px;font-size:12px;font-weight:600;border-radius:9px;justify-content:flex-start;
+  min-height:44px;font-size:12px;font-weight:600;border-radius:9px;justify-content:flex-start;
   background:transparent;border-color:transparent;color:var(--panel-muted);padding:0 10px;
 }
 .side .side-actions .btn:hover{background:var(--panel-2);border-color:transparent;color:var(--panel-ink)}
-.sync{font-size:11px;color:var(--panel-muted);display:flex;align-items:center;gap:6px}
+.sync{font-size:11px;color:var(--panel-muted);display:flex;align-items:center;gap:6px;transition:color .16s var(--ease)}
 /* La riga di copyright resta discreta: non deve rubare spazio alle funzioni. */
 .copyline{font-size:10px;line-height:1.4;color:var(--muted);text-align:center;margin:0}
 .side .copyline{color:var(--panel-muted);opacity:.75}
@@ -143,6 +144,11 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .sync::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hi);flex:0 0 auto}
 .sync.err{color:var(--danger)}
 .sync.err::before{background:var(--danger)}
+/* Il puntino pulsa solo durante il salvataggio: il movimento comunica uno stato,
+   non è decorazione. */
+.sync.busy{color:var(--ink)}
+.sync.busy::before{animation:syncPulse .9s ease-in-out infinite}
+@keyframes syncPulse{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1.18)}}
 
 /* ---------- navigazione inferiore ---------- */
 .bottomnav{display:none}
@@ -225,6 +231,7 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
   outline:2px solid var(--accent);outline-offset:2px;
 }
+html{scroll-behavior:smooth}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
     animation-duration:.001ms!important;animation-iteration-count:1!important;
@@ -235,9 +242,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* ---------- controlli ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  min-height:42px;border:1px solid var(--line-strong);background:var(--card);color:var(--ink);
+  min-height:44px;border:1px solid var(--line-strong);background:var(--card);color:var(--ink);
   border-radius:12px;padding:9px 15px;font-weight:600;font-size:14px;letter-spacing:-.005em;
-  transition:background .16s,border-color .16s,transform .12s,box-shadow .16s;
+  transition:background .16s var(--ease),border-color .16s var(--ease),transform .12s var(--ease),box-shadow .16s var(--ease);
 }
 .btn:hover{background:var(--hover);border-color:var(--strong)}
 .btn:active{transform:translateY(1px) scale(.995)}
@@ -252,20 +259,22 @@ html[data-theme="dark"] .btn.primary:hover{background:linear-gradient(180deg,var
 .btn.danger:hover{background:var(--danger-soft)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .btn.ghost:hover{background:var(--hover);border-color:transparent;color:var(--ink)}
-.btn.sm{min-height:36px;padding:6px 11px;font-size:12.5px;border-radius:10px}
+.btn.sm{min-height:44px;padding:8px 12px;font-size:12.5px;border-radius:11px}
 .btn.block{width:100%}
 .btn[disabled]{opacity:.45;pointer-events:none}
 
 .input{
-  width:100%;border:1px solid var(--line-strong);border-radius:12px;padding:10px 13px;
+  width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:12px;padding:10px 13px;
   background:var(--field);font-size:14px;caret-color:var(--accent);
-  transition:border-color .16s,box-shadow .16s,background .16s;
+  transition:border-color .16s var(--ease),box-shadow .16s var(--ease),background .16s var(--ease);
 }
 .input:hover{border-color:var(--strong)}
 .input:focus{outline:none;border-color:var(--accent);background:var(--card);box-shadow:0 0 0 3px var(--accent-soft)}
-html[data-theme="dark"] .input:focus{box-shadow:0 0 0 3px rgba(93,219,159,.2)}
 .field .input,.login-wrap .input{min-height:44px}
 .input.num{text-align:right;font-variant-numeric:tabular-nums}
+/* shortcut: la griglia degli alimenti resta compatta (221 righe), si alza a 44px
+   solo se la modifica dei valori diventa l'uso principale su telefono. */
+.food-row .input{min-height:34px}
 select.input{
   appearance:none;-webkit-appearance:none;padding-right:30px;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%236c7570'/></svg>");
@@ -356,7 +365,11 @@ html[data-theme="dark"] .day-btn.on .dow,html[data-theme="dark"] .day-btn.on .kc
 .item-row .kcal{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
 .unit{font-size:12px;color:var(--muted);margin-left:-4px}
 .alt-row{display:flex;gap:5px;flex-wrap:wrap;padding:0 0 6px}
-.alt-btn{border:1px dashed var(--alt-line);background:var(--alt-bg);border-radius:9px;padding:3px 9px;font-size:11.5px;color:var(--accent-dark);font-weight:600}
+.alt-btn{
+  border:1px dashed var(--alt-line);background:var(--alt-bg);border-radius:10px;
+  padding:5px 10px;min-height:44px;font-size:11.5px;color:var(--accent-dark);font-weight:600;
+  transition:background .16s var(--ease),border-color .16s var(--ease);
+}
 .alt-btn:hover{background:var(--accent-soft);border-color:var(--accent)}
 .ovflag{width:6px;height:6px;border-radius:50%;background:var(--gold);display:inline-block;margin-left:5px;vertical-align:middle}
 .empty{font-size:13px;color:var(--muted);padding:8px 0}
@@ -423,16 +436,17 @@ html[data-theme="dark"] .day-btn.on .dow,html[data-theme="dark"] .day-btn.on .kc
 /* ---------- modali e avvisi ---------- */
 .modal{position:fixed;inset:0;background:rgba(12,20,16,.5);display:none;align-items:center;justify-content:center;padding:18px;z-index:80;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .modal.on{display:flex}
-.modal-box{background:var(--card);border-radius:24px;padding:20px;width:100%;max-width:540px;max-height:86vh;overflow:auto;box-shadow:var(--shadow-lg);border:1px solid var(--line)}
+.modal-box{background:var(--card);border-radius:24px;padding:20px;width:100%;max-width:540px;max-height:86vh;overflow:auto;box-shadow:var(--shadow-lg);border:1px solid var(--line);animation:mIn .18s var(--ease)}
+@keyframes mIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 .modal-box h2{margin-bottom:6px}
 .pick-list{margin-top:10px;border:1px solid var(--line);border-radius:14px;max-height:50vh;overflow:auto}
-.pick-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 13px;border:0;border-bottom:1px solid var(--line);background:var(--card);text-align:left;font-size:14px}
+.pick-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 13px;min-height:44px;border:0;border-bottom:1px solid var(--line);background:var(--card);text-align:left;font-size:14px}
 .pick-item:last-child{border-bottom:0}
 .pick-item:hover{background:var(--accent-soft)}
 .pick-item small{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
 .toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;display:flex;flex-direction:column;gap:8px;z-index:90;pointer-events:none;width:max-content;max-width:92vw}
 .toast{background:var(--panel);color:var(--panel-ink);padding:10px 17px;border-radius:999px;font-size:13px;font-weight:600;box-shadow:0 14px 34px -12px rgba(0,0,0,.55);animation:tin .2s ease-out;text-align:center}
-.toast.bad{background:var(--danger);color:#fff}
+.toast.bad{background:var(--danger);color:var(--card)}
 @keyframes tin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---------- accesso ---------- */
@@ -460,8 +474,8 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .topbar .who span{font-size:11px;color:var(--muted)}
 .topbar .actions{margin-left:auto;display:flex;gap:4px;align-items:center}
 .iconbtn{
-  position:relative;width:40px;height:40px;border-radius:12px;border:1px solid transparent;background:transparent;
-  display:grid;place-items:center;color:var(--muted);transition:background .16s,color .16s,border-color .16s;
+  position:relative;width:44px;height:44px;border-radius:13px;border:1px solid transparent;background:transparent;
+  display:grid;place-items:center;color:var(--muted);transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);
 }
 .iconbtn:hover{background:var(--hover);color:var(--ink)}
 .iconbtn .icon{width:20px;height:20px}
@@ -486,7 +500,9 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .tile{
   background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:var(--shadow);
   display:flex;flex-direction:column;gap:8px;min-height:112px;
+  transition:transform .16s var(--ease),box-shadow .16s var(--ease),border-color .16s var(--ease);
 }
+.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:var(--line-strong)}
 .tile.hero{grid-column:span 2;background:linear-gradient(150deg,var(--card),var(--accent-soft));border-color:var(--line-strong)}
 @media (max-width:700px){ .tile.hero{grid-column:span 1} }
 .tile .tile-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -543,7 +559,8 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 .chan-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chan-pill{
   display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--card);
-  color:var(--muted);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;min-height:36px;
+  color:var(--muted);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;min-height:44px;
+  transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);
 }
 .chan-pill.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
 .chan-pill[disabled]{opacity:.45;pointer-events:none}
@@ -559,7 +576,8 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 /* ---------- calendario, clinica e comunicazioni ---------- */
 .tab-mini{
   border:1px solid var(--line-strong);background:var(--card);color:var(--muted);
-  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;min-height:34px;
+  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;min-height:44px;
+  transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);
 }
 .tab-mini.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chan-pill.flag-low,.chan-pill.flag-high{background:var(--gold-soft);border-color:var(--gold);color:var(--notice-strong)}
@@ -675,11 +693,11 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
         <noscript><p class="err">Per accedere serve JavaScript attivo e il server Fuel Coach in esecuzione.</p></noscript>
         <form id="loginForm">
           <label class="field"><span>Nome utente</span>
-            <input class="input" id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
+            <input class="input" id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" autofocus required>
           </label>
           <label class="field"><span>Password</span>
             <span class="row" style="gap:6px">
-              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="flex:1 1 auto">
+              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required style="flex:1 1 auto">
               <button class="btn sm ghost" type="button" id="loginShow" aria-label="Mostra la password">Mostra</button>
             </span>
           </label>
@@ -724,8 +742,8 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 <nav class="bottomnav" id="bottomnav"></nav>
 <div class="popover" id="profileMenu"></div>
-<div class="toasts" id="toasts"></div>
-<div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+<div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
 <script src="data.js"></script>
