@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **3.5.2** — schema dell'archivio **v8**.
+Versione dell'app descritta: **4.8.0** — schema dell'archivio **v12**.
 
 ---
 

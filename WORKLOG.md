@@ -40,6 +40,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   (cifratura dei segreti attiva dal primo avvio), 4.1.0 (radar), 4.0.0 (salute,
   calendario, comunicazioni, connessioni, PWA), 3.7.0 (diario a sei pasti),
   3.6.0 (inviti). Dettagli in `CHANGELOG.md`.
+- **Verificato il 28/11/2026**: `main` = `c7d9912`, CI verde, backup notturno
+  verde, nessuna PR aperta; Render `fuel-coach` (Free, Francoforte) con deploy
+  4.8.0 `live`. **Health Check Path vuoto** sul servizio: va impostato a
+  `/healthz` dal dashboard, altrimenti un deploy rotto resterebbe `live`.
+- **Variabili Render presenti** (28/11/2026): `PORT`, `SUPABASE_URL`,
+  `SUPABASE_SERVICE_KEY`, `COACH_PASSWORD`, `ADMIN_PASSWORD`. Mancano ancora
+  `FC_SECRET_KEY`, `CRON_SECRET`, le chiavi email/Telegram/WhatsApp e `STRAVA_*`.
 - **Restano** (in ordine): provare i pannelli nuovi in un browser vero; sprint B
   (scelta della fonte alimentare nel diario, pulizia di `renderSpesa`); sprint C
   (test HTTP delle rotte, copertura in CI); le variabili d'ambiente su Render
@@ -52,12 +59,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `459d458` (4.2.5) |
-| Versione in sviluppo | **4.3.0** |
-| Stato | modifiche non committate: diario dell'atleta e allenamenti nel calendario |
+| Ultimo commit pubblicato | `c7d9912` (4.8.0) |
+| Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
+| Stato | allineato a `main`: nessuna modifica non committata |
 
-Il deploy su Render parte da solo con il push su `main`. Le modifiche di questa
-sessione sono ancora solo su disco: vanno provate, committate e spinte.
+Il deploy su Render parte da solo con il push su `main`. Al 28/11/2026 il
+servizio esegue il commit `c7d9912` (4.8.0) con deploy `live`, quindi `main`,
+codice in esecuzione e documentazione coincidono.
 
 ## Come riprendere su un altro computer
 

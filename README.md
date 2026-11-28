@@ -22,7 +22,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v8)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v12)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -76,7 +76,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
-- Migrazioni schema v1→v8 automatiche
+- Migrazioni schema v1→v12 automatiche
 
 ## Avvio e configurazione
 
@@ -328,7 +328,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-Dataset alimentare, migrazioni dello schema (v1→v7), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
+Dataset alimentare, migrazioni dello schema (v1→v12), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
 
 ## Ruoli e funzionalità
 
