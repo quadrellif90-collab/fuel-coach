@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.8.2** — schema dell'archivio **v12**.
+Versione dell'app descritta: **4.9.0** — schema dell'archivio **v12**.
 
 ---
 
@@ -85,8 +85,8 @@ produzione.
   è salvata nell'archivio (`adminPass`, con salt e hash). Se impostata la
   variabile `ADMIN_PASSWORD`, quella vince e il pannello non permette di
   cambiarla.
-- **Coach**: utente `coach`. Password iniziale `coach2026` (mostrata nella
-  pagina di accesso finché non viene cambiata). Se `COACH_PASSWORD` è impostata,
+- **Coach**: utente `coach`. Password iniziale casuale (disponibile solo nei
+  log privati del servizio, mai nella pagina pubblica). Se `COACH_PASSWORD` è impostata,
   vince a ogni avvio.
 - **Atleti**: un codice personale per atleta. Il coach lo vede in
   **Amministrazione → Utenti** e può rigenerarlo con "Nuova password".

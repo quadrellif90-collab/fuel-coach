@@ -1,13 +1,16 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione 4.8.2 (promemoria del prossimo controllo medico in Panoramica).
+Ultimo aggiornamento: sessione 4.9.0 (dashboard, temi e sicurezza accesso).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.8.2)
+## Stato attuale (4.9.0)
 
+- **Preparato per il rilascio**: **4.9.0** — nuova dashboard atleta, navigazione
+  desktop/mobile, temi chiaro/scuro/Sistema, rimozione password iniziale
+  pubblica e rotazione delle sole credenziali iniziali. 311 test superati.
 - **Pubblicato**: **4.8.2** — la Panoramica della Salute mostra il prossimo
   controllo medico (data, tipo, medico o struttura, giorni rimanenti) con la
   pill «programmato» / «da rinnovare», senza toccare dati o API; `package.json`,

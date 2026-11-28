@@ -94,13 +94,13 @@ test('ogni rotta /api/admin/ richiede il ruolo admin', function () {
   assert.ok(guardIndex >= 0 && guardIndex < firstAdminEndpoint, 'il controllo deve precedere il primo endpoint');
 });
 
-test('la password coach iniziale è dichiarata una sola volta e in un solo punto', function () {
+test('le credenziali iniziali non sono pubbliche né prevedibili', function () {
   const server = read('server.js');
-  const declarations = server.match(/'coach2026'/g) || [];
-  assert.strictEqual(declarations.length, 1, 'la password iniziale deve comparire una sola volta nel server');
-  assert.doesNotMatch(server, /STARTER_PASSWORDS|DEFAULT_COACH_PASSWORD/,
-    'il server non deve accettare password iniziali incorporate');
-  assert.doesNotMatch(read('app.js'), /coach2026/, 'il client non deve contenere la password: la riceve dall’API');
+  assert.doesNotMatch(server, /coach2026/);
+  assert.match(server, /COACH_PASSWORD \|\| crypto.randomBytes\(24\)/);
+  const info = server.slice(server.indexOf("if (pathname === '/api/login-info'"), server.indexOf("if (pathname === '/api/login-info'") + 4000);
+  assert.doesNotMatch(info, /initialPassword:|INITIAL_COACH_PASSWORD/);
+  assert.doesNotMatch(read('app.js'), /i\.initialPassword|password iniziale del coach:/);
 });
 
 test('admin-claim applica il blocco per tentativi di password falliti', function () {
@@ -198,9 +198,8 @@ test('la protezione CSRF accetta il client dietro un proxy', function () {
 });
 
 
-test('la password iniziale del coach è nota e ripristinata una sola volta', function () {
+test('il ripristino delle password rimane una tantum', function () {
   const server = read('server.js');
-  assert.match(server, /INITIAL_COACH_PASSWORD = COACH_PASSWORD \|\| 'coach2026'/, 'serve una password iniziale esplicita');
   assert.match(server, /function resetAllPasswordsOnce\(\)/, 'deve esistere il ripristino una tantum');
   assert.match(server, /state\.passwordsReset = PASSWORD_RESET_MARKER/, 'il ripristino non deve ripetersi a ogni avvio');
   assert.match(server, /sessions\.clear\(\)/, 'il ripristino deve chiudere le sessioni');

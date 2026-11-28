@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.8.2';
+let APP_VERSION = '4.9.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -653,19 +653,18 @@ function verifyPass(pass, stored) {
   return access.verifyPassword(pass, stored);
 }
 
-/* Password iniziale del coach. Se COACH_PASSWORD è impostata nell'ambiente vale
-   quella e viene imposta a ogni avvio (utile per recuperare un accesso perso);
-   altrimenti si usa la password iniziale indicata dal titolare, da cambiare
-   subito dopo il primo accesso. */
-const INITIAL_COACH_PASSWORD = COACH_PASSWORD || 'coach2026';
+/* La credenziale iniziale non è pubblica né condivisa fra installazioni.
+   Le installazioni configurate mantengono COACH_PASSWORD. */
+const INITIAL_COACH_PASSWORD = COACH_PASSWORD || crypto.randomBytes(24).toString('base64url');
 const PASSWORD_RESET_MARKER = 1;
 
 function initialCoachPass() {
   const made = makePass(INITIAL_COACH_PASSWORD);
+  if (!PASSWORD_FROM_ENV) console.log('[Fuel Coach] Password coach generata per ' + COACH_USER + ': ' + INITIAL_COACH_PASSWORD + ' — conservarla in privato e cambiarla dopo l’accesso.');
   return {
     salt: made.salt,
     hash: made.hash,
-    setBy: PASSWORD_FROM_ENV ? 'env' : 'initial',
+    setBy: PASSWORD_FROM_ENV ? 'env' : 'generated',
     createdAt: Date.now()
   };
 }
@@ -684,8 +683,9 @@ function ensureCoachPass() {
     if (state.coachPass.setBy !== 'env') { state.coachPass.setBy = 'env'; return true; }
     return false;
   }
-  if (state.coachPass && state.coachPass.salt && state.coachPass.hash && state.coachPass.setBy !== 'default') return false;
+  if (state.coachPass && state.coachPass.salt && state.coachPass.hash && state.coachPass.setBy !== 'default' && state.coachPass.setBy !== 'initial') return false;
   state.coachPass = initialCoachPass();
+  sessions.clear();
   return true;
 }
 
@@ -2279,9 +2279,6 @@ async function api(req, res, pathname, searchParams) {
       coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
       coachPasswordGenerated: !!(state && state.coachPass && state.coachPass.setBy === 'generated'),
       coachPasswordIsInitial: !!(state && state.coachPass && state.coachPass.setBy === 'initial'),
-      /* La password iniziale è nota per definizione: si mostra solo finché non
-         viene sostituita dall'utente. Le altre non escono mai dal server. */
-      initialPassword: (state && state.coachPass && state.coachPass.setBy === 'initial') ? INITIAL_COACH_PASSWORD : '',
       needsSetup: !(state && state.coachPass && state.coachPass.salt && state.coachPass.hash),
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */

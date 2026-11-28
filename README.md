@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.8.2** (vedi `CHANGELOG.md`).
+Versione corrente: **4.9.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -86,7 +86,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | utente coach | `coach` |
-| `COACH_PASSWORD` | password del coach; se impostata vince a ogni avvio, altrimenti vale quella iniziale | `coach2026` |
+| `COACH_PASSWORD` | password del coach; se impostata vince a ogni avvio, altrimenti vale quella iniziale | generata casualmente nei log privati |
 | `ADMIN_USER` | utente amministratore del sito | `admin` |
 | `ADMIN_PASSWORD` | password dell'amministratore; se vuota viene generata e scritta nel log | vuoto |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |
@@ -142,7 +142,7 @@ curl -X POST https://tuo-sito/api/ingest \
 
 Il coach inserisce bioimpedenziometrie (peso, massa grassa e magra, acqua totale, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance (passi del lattato con FC, VO2max, FTP, MAP, potenza critica, VAM, passo di soglia). L'app calcola LT1 (baseline + 0,5 mmol/L), LT2 (4,0 mmol/L) e Dmax, disegna la curva con le soglie, costruisce le zone, misura tendenze con proiezione e stima fitness e fatica dai carichi. La lettura automatica segnala variazioni di peso, massa magra, sonno, FC a riposo e volume di allenamento. L'atleta li consulta dalla scheda **Salute**; le valutazioni restano di sola competenza del coach.
 
-La password iniziale del coach è **`coach2026`** (utente `coach`). Compare nella pagina di accesso finché non la cambi dal pulsante **Password**: da quel momento vale solo quella scelta da te. Se `COACH_PASSWORD` è impostata, invece, quella vince a ogni avvio e riallinea la credenziale dell'archivio: è la via per recuperare un accesso perso.
+La password iniziale del coach (utente `coach`) è generata casualmente e mostrata solo nei log privati del servizio. Non compare nella pagina di accesso né nelle API pubbliche. Dopo l’accesso può essere cambiata dal pulsante **Password**. Se `COACH_PASSWORD` è impostata, quella vince a ogni avvio e permette di recuperare l’accesso. Le vecchie credenziali iniziali vengono sostituite con una credenziale casuale alla prima esecuzione di questo aggiornamento; le credenziali personali o configurate nell’ambiente vengono mantenute.
 
 La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo. La 3.5.0 non ripete quel ripristino: la migrazione allo schema v8 è additiva e conserva credenziali e tema.
 

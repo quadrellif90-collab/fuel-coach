@@ -163,7 +163,7 @@
     { id: 'oggi', label: 'Oggi', icon: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>' },
     { id: 'piano', label: 'Piano', icon: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>' },
     { id: 'diario', label: 'Diario', icon: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>' },
-    { id: 'allenamenti', label: 'Training', icon: '<path d="M4 12h4l3-7 4 14 3-7h2"/>' },
+    { id: 'allenamenti', label: 'Allenamenti', icon: '<path d="M4 12h4l3-7 4 14 3-7h2"/>' },
     { id: 'salute', label: 'Salute', icon: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>' },
     { id: 'ricette', label: 'Ricette', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
     { id: 'messaggi', label: 'Messaggi', icon: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>' },
@@ -173,7 +173,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0 };
+  var view = { tab: 'oggi', day: 0, more: false };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -206,7 +206,7 @@
           '<svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg>' +
           (unread ? '<span class="count">' + unread + '</span>' : '') +
         '</button>' +
-        '<button class="iconbtn" data-x-toggle-theme aria-label="Cambia tema">' +
+        '<button class="iconbtn" data-x-toggle-theme aria-label="Attiva tema ' + (document.documentElement.getAttribute('data-theme') === 'dark' ? 'chiaro' : 'scuro') + '">' +
           '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
         '</button>' +
         '<button class="iconbtn" data-x-profile="1" aria-label="Profilo">' +
@@ -217,10 +217,17 @@
   }
 
   function tabbar() {
-    return '<div class="tabs" style="margin-bottom:16px">' + X.athleteTabs.map(function (t) {
-      return '<button data-x-tab="' + t.id + '" class="' + (view.tab === t.id ? 'on' : '') + '">' +
-        '<svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px">' + t.icon + '</svg>' + t.label + '</button>';
-    }).join('') + '</div>';
+    var primary = ['oggi', 'piano', 'diario', 'salute'];
+    function link(t) {
+      return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
+        '<svg class="icon" viewBox="0 0 24 24">' + t.icon + '</svg><span>' + t.label + '</span></button>';
+    }
+    return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + '" aria-label="Navigazione atleta">' +
+      '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) >= 0; }).map(link).join('') + '</div>' +
+      '<div class="nav-secondary" id="athleteMore">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) < 0; }).map(link).join('') + '</div>' +
+      '<button class="nav-more' + (primary.indexOf(view.tab) < 0 ? ' on' : '') + '" data-x-more aria-controls="athleteMore" aria-expanded="' + view.more + '">' +
+        '<svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>Altro</span></button>' +
+      '<div class="nav-foot"><span class="eyebrow">Fuel Coach</span><span>Nutrizione · Allenamento · Salute</span></div></nav>';
   }
 
   function render(meInfo, st) {
@@ -246,7 +253,17 @@
       body += window.FCCalendarView.athleteUpcoming(a);
     }
 
-    host.innerHTML = topbar(a) + tabbar() + body +
+    var context = {
+      piano: ['Il tuo piano', 'Pasti e quantità per accompagnare la tua settimana di allenamento.'],
+      diario: ['Diario alimentare', 'Registra pasti e idratazione e confrontali con il tuo obiettivo.'],
+      allenamenti: ['Allenamenti', 'Attività, carico e servizi collegati in un unico posto.'],
+      salute: ['La tua salute', 'Misurazioni, esami e controlli: segui i dati nel tempo.'],
+      ricette: ['Le tue ricette', 'Idee e porzioni per mettere in pratica il piano.'],
+      messaggi: ['Parla con il coach', 'Aggiornamenti e indicazioni per il tuo percorso.'],
+      profilo: ['Profilo e preferenze', 'Personalizza l’esperienza e gestisci i tuoi collegamenti.']
+    }[view.tab];
+    var intro = context ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' : '';
+    host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content">' + intro + body + '</div></div>' +
       '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
   }
 
@@ -267,25 +284,24 @@
     var mt = FC.model.macroTargets(a, target);
     var days = FC.DAYS_FULL;
 
-    var hero = X.tile({
-      hero: true,
-      label: X.dateLabel(X.today()),
-      chip: sc ? '<span class="chip"><i class="dot" style="background:' + FC.LOADS[sc.load].color + '"></i>' + FC.LOADS[sc.load].label + '</span>' : '<span class="chip">giorno libero</span>',
-      body: '<div class="big">' + (sc ? esc(sc.name) : 'Nessun piano per oggi') + '</div>' +
-        '<div class="rings" style="margin-top:6px">' +
-          X.ring(kcalEaten, target || 1, 'kcal', X.r0(kcalEaten)) +
-          '<div class="grow" style="min-width:150px">' +
-            '<div class="hint" style="margin:0 0 6px">Obiettivo di oggi <b>' + X.r0(target) + ' kcal</b>' +
-              (target ? ' · restano ' + X.r0(Math.max(0, target - kcalEaten)) : '') + '</div>' +
-            X.progressBar(kcalEaten, target || 1) +
-            '<div class="hint" style="margin:8px 0 0">' + X.macroLine({ p: p, c: c, fat: fat }) +
-              ' <span class="hint">su ' + FC.util.num1(mt.p) + '/' + FC.util.num1(mt.c) + '/' + FC.util.num1(mt.fat) + ' g</span></div>' +
-          '</div>' +
-        '</div>',
-      footer: '<div class="row-tight" style="margin-top:4px">' +
-        '<button class="btn sm primary" data-x-tab="diario">Registra un pasto</button>' +
-        '<button class="btn sm" data-x-tab="piano">Vedi il piano</button></div>'
-    });
+    var macroCards = [
+      { name: 'Carboidrati', value: c, target: mt.c, className: 'carbs' },
+      { name: 'Proteine', value: p, target: mt.p, className: 'protein' },
+      { name: 'Grassi', value: fat, target: mt.fat, className: 'fats' }
+    ].map(function (m) {
+      return '<div class="macro-stat ' + m.className + '"><span>' + m.name + '</span><div><b>' + X.r0(m.value) + '</b><small> / ' + X.r0(m.target) + ' g</small></div>' +
+        X.progressBar(m.value, m.target || 1) + '</div>';
+    }).join('');
+    var hero = '<section class="card nutrition-summary"><div class="card-head"><h2>Nutrizione di oggi</h2><span class="chip">' + eaten.length + ' registrazioni</span></div>' +
+      '<div class="energy-total"><strong>' + X.r0(kcalEaten) + '</strong><span>kcal assunte<br><b>' + (target ? 'su ' + X.r0(target) + ' previste' : 'obiettivo non impostato') + '</b></span></div>' +
+      '<div class="energy-progress">' + X.progressBar(kcalEaten, target || 1) + '</div>' +
+      '<div class="energy-caption"><span>' + (target ? Math.round(kcalEaten / target * 100) + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +
+        (target ? (kcalEaten > target ? X.r0(kcalEaten - target) + ' kcal oltre l’obiettivo' : X.r0(target - kcalEaten) + ' kcal rimanenti') : '') + '</b></div>' +
+      '<div class="macro-grid">' + macroCards + '</div></section>';
+    var dayPlan = '<section class="card day-plan"><span class="eyebrow">Il piano di oggi</span><svg class="plan-icon icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>' +
+      '<h2>' + (sc ? esc(sc.name) : 'Giornata senza piano') + '</h2><p>' + (sc ? 'Alimentazione calibrata sul carico della giornata.' : 'Chiedi al coach di assegnare un piano per oggi.') + '</p>' +
+      (sc ? '<span class="chip">' + esc(FC.LOADS[sc.load].label) + ' · ' + X.r0(target) + ' kcal</span>' : '') +
+      '<button class="btn" data-x-tab="piano">' + (sc ? 'Consulta i pasti' : 'Apri la settimana') + ' <span aria-hidden="true">→</span></button></section>';
 
     var hydro = X.tile({
       label: 'Idratazione',
@@ -293,8 +309,8 @@
       body: '<div class="big">' + (hydration / 1000).toFixed(1).replace('.', ',') + ' <small>/ ' + (hydrationGoal / 1000).toFixed(1).replace('.', ',') + ' L</small></div>' +
         X.progressBar(hydration, hydrationGoal, true),
       footer: '<div class="row-tight">' +
-        '<button class="btn sm" data-x-hydration="250">+250</button>' +
-        '<button class="btn sm" data-x-hydration="500">+500</button>' +
+        '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
+        '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
         '<button class="btn sm" data-x-hydration="750">+750</button></div>'
     });
 
@@ -343,22 +359,22 @@
     });
 
     var freshness = wellnessTile(a);
-    var tiles = hero + hydro + weightTile + messageTile + trainingTile + recipesTile;
+    var tiles = hydro + weightTile + messageTile;
     if (freshness) tiles += freshness;
 
-    return '<div class="page-head"><div><h1>Ciao' + (a.name ? ', ' + esc(String(a.name).split(' ')[0]) : '') + '</h1>' +
-        '<div class="sub">' + (sc ? esc(days[index]) + ' · ' + esc(sc.name) : esc(days[index]) + ' · nessun piano assegnato') +
-        ' · ' + X.r0(target) + ' kcal</div></div>' +
-        '<div class="head-tools"><button class="btn sm" data-x-tab="piano">Settimana</button>' +
-        '<button class="btn sm primary" data-x-tab="messaggi">Scrivi al coach</button></div></div>' +
-      '<div class="tiles">' + tiles + '</div>' +
+    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1>' +
+        '<div class="sub">Ciao' + (a.name ? ', ' + esc(String(a.name).split(' ')[0]) : '') + '. Qui trovi il tuo piano e i progressi di oggi.</div></div>' +
+        '<div class="head-tools"><button class="btn primary" data-x-tab="diario"><span aria-hidden="true">＋</span> Registra un pasto</button></div></div>' +
+      '<div class="daily-layout">' + hero + dayPlan + '</div>' +
+      '<div class="section-heading"><h2>Il tuo equilibrio quotidiano</h2><span>Piccoli gesti, ogni giorno</span></div>' +
+      '<div class="tiles today-support">' + tiles + '</div>' +
       '<div class="card"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
         '<div class="week">' + FC.DAYS.map(function (d, i) {
           var s = dayScheme(a, i);
           return '<button class="day-btn' + (i === index ? ' on' : '') + (s ? '' : ' empty') + '" data-x-day="' + i + '">' +
             '<span class="dow">' + d + '</span><span class="nm">' + (s ? esc(s.name) : '— libero —') + '</span>' +
             '<span class="kc">' + (s ? X.r0(FC.model.dayTarget(a, s)) + ' kcal' : '&nbsp;') + '</span></button>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div></div><div class="tiles support-secondary">' + trainingTile + recipesTile + '</div>';
   }
 
   function hydrationGoalFor(a, plan) {
@@ -632,7 +648,10 @@
       '</dl>' +
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
         '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
-        '<button class="btn ghost" data-x-toggle-theme>Cambia tema</button>' +
+        '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
+          ['system', 'light', 'dark'].map(function (mode, i) {
+            return '<option value="' + mode + '"' + (window.FCTheme && window.FCTheme.preference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
+          }).join('') + '</select></label>' +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
@@ -763,7 +782,8 @@
     var toggleTheme = t.closest('[data-x-toggle-theme]');
     if (toggleTheme) {
       var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', current);
+      if (window.FCTheme) window.FCTheme.setMode(current);
+      else document.documentElement.setAttribute('data-theme', current);
       try { localStorage.setItem('fc_theme', current); } catch (err) { /* nulla */ }
       if (window.FCTheme) window.FCTheme.refreshMode();
       X.render();
@@ -773,8 +793,15 @@
     var logout = t.closest('[data-x-logout]');
     if (logout) { if (FC.render.doLogout) FC.render.doLogout(); return; }
 
+    if (t.closest('[data-x-more]')) {
+      view.more = !view.more;
+      var nav = t.closest('.athlete-nav');
+      nav.classList.toggle('expanded', view.more);
+      t.closest('[data-x-more]').setAttribute('aria-expanded', String(view.more));
+      return;
+    }
     var tab = t.closest('[data-x-tab]');
-    if (tab) { view.tab = tab.getAttribute('data-x-tab'); closePopover(); X.render(); return; }
+    if (tab) { view.tab = tab.getAttribute('data-x-tab'); view.more = false; closePopover(); X.render(); window.scrollTo(0, 0); return; }
 
     var day = t.closest('[data-x-day]');
     if (day) {
@@ -956,9 +983,27 @@
 
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !view.more) return;
+    view.more = false;
+    var nav = document.querySelector('.athlete-nav');
+    if (nav) {
+      nav.classList.remove('expanded');
+      var button = nav.querySelector('[data-x-more]');
+      if (button) { button.setAttribute('aria-expanded', 'false'); button.focus(); }
+    }
+  });
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (view.more && !t.closest('.athlete-nav')) {
+      view.more = false;
+      var nav = document.querySelector('.athlete-nav');
+      if (nav) {
+        nav.classList.remove('expanded');
+        nav.querySelector('[data-x-more]').setAttribute('aria-expanded', 'false');
+      }
+    }
     if (t.closest('[data-x-profile]') || t.closest('#profileMenu')) return;
     closePopover();
   });

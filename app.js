@@ -3460,7 +3460,8 @@
       case 'toggleTheme': {
        var cur = document.documentElement.getAttribute('data-theme') || 'light';
        var next = cur === 'dark' ? 'light' : 'dark';
-       document.documentElement.setAttribute('data-theme', next);
+       if (window.FCTheme) window.FCTheme.setMode(next);
+       else document.documentElement.setAttribute('data-theme', next);
        try { localStorage.setItem('fc_theme', next); } catch (e) {}
        if (window.FCTheme) window.FCTheme.refreshMode();
        toast(next === 'dark' ? 'Tema scuro attivo' : 'Tema chiaro attivo');
@@ -4262,7 +4263,8 @@
       themeBtn.addEventListener('click', function () {
         var cur = document.documentElement.getAttribute('data-theme') || 'light';
         var next = cur === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
+        if (window.FCTheme) window.FCTheme.setMode(next);
+        else document.documentElement.setAttribute('data-theme', next);
         try { localStorage.setItem('fc_theme', next); } catch (e) {}
         Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
           b.textContent = next === 'dark' ? 'Chiaro' : 'Scuro';
@@ -4362,9 +4364,6 @@
         text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
         if (i.needsSetup) {
           text += 'password coach non inizializzata: verrà impostata al prossimo avvio del servizio. Riavvia e ricarica questa pagina.';
-        } else if (i.coachPasswordIsInitial) {
-          text += 'password iniziale del coach: <b>' + esc(i.initialPassword) + '</b>. ' +
-            'Cambiala subito dopo il primo accesso dal pulsante <b>Password</b>: da quel momento vale solo quella scelta da te.';
         } else if (i.coachPasswordGenerated) {
           text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
             'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';

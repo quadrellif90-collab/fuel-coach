@@ -136,7 +136,7 @@
     }).join('') || '<div class="empty">Nessuna misurazione registrata.</div>';
 
     return '<div class="card"><div class="card-head"><h2>Panoramica</h2>' +
-        ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">tutto nella norma</span>') +
+        ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : 'nessuna misurazione') + '</span>') +
       '</div>' +
       '<div class="tiles">' + H.METRICS.map(function (m) { return metricTile(m.key, latest[m.key]); }).join('') + '</div>' +
       ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {

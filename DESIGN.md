@@ -5,7 +5,7 @@ vengono persuasi). Aggiornata con la versione 4.8.0.
 
 ## Sistema visivo
 
-La tavolozza nasce da tre soli colori configurabili dall'amministratore —
+La tavolozza nasce da tre colori configurabili dall'amministratore —
 panna, rosso, grigio scuro — e da `theme.js`, che deriva tutti i token chiari
 e scuri e corregge automaticamente i contrasti. Nessun colore nuovo viene
 scritto nei componenti: si usano sempre le variabili CSS.
@@ -56,3 +56,31 @@ sopra (44 px, focus, aria, Escape, movimento, eccezione documentata). La CI
 esegue i test su Node 20, 22 e 24. Il comportamento visivo va verificato in un
 browser a larghezza telefono e desktop: i test sul sorgente non sostituiscono
 la vista reale.
+
+## Revisione UI/UX in anteprima — spazio di lavoro
+
+- La modalità chiara/scura passa da `FCTheme.setMode`: ricalcola tutti i token,
+  aggiorna il colore del browser e ricorda la scelta. Il profilo atleta offre
+  anche Sistema; in questa modalità segue i cambi del dispositivo. Le schede
+  aperte sincronizzano modalità e tavolozza tramite l’evento storage.
+- Navigazione atleta: barra laterale su desktop; quattro azioni e Altro in basso
+  su telefono, stato corrente annunciato con aria-current. La testata non copre i tab.
+- Il contenitore principale può restringersi nella griglia: le schede non
+  allargano più la pagina oltre lo schermo. Le tabelle e i calendari mantengono
+  i loro scorrimenti locali.
+- Titoli e brevi indicazioni contestuali guidano piano, diario e salute;
+  superfici e ombre sono più sobrie e i dati numerici restano in primo piano.
+- Senza misurazioni la Panoramica Salute lo dichiara, evitando un giudizio
+  rassicurante su dati non presenti.
+
+Verifiche: suite Node, test comportamentali del tema, browser locale come
+atleta e coach, larghezze 390/768/1440 px, tema chiaro/scuro e ricaricamento.
+
+La dashboard Oggi separa il riepilogo nutrizionale (energia e tre macro),
+il piano della giornata e le azioni quotidiane. Non modifica il calcolo dei
+target: i valori vengono dal piano assegnato e dalle registrazioni reali.
+Il tema chiaro schiarisce la base configurabile per distinguere fondo e
+superfici; anche la barra laterale usa superfici chiare. Rosso riservato alle
+azioni principali e al contesto attivo, verde e ambra agli indicatori semantici.
+Il tema scuro ricalcola gli stessi token. Il menu Altro su telefono è
+chiudibile con Escape o con un clic fuori e non nasconde la pagina corrente.

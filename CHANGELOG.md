@@ -3,6 +3,33 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.9.0]
+
+### Interfaccia e temi
+
+- Dashboard atleta riorganizzata: calorie e macronutrienti, piano della giornata,
+  idratazione, peso e messaggi del coach; azione principale «Registra un pasto».
+- Navigazione laterale su desktop e barra inferiore su telefono con quattro
+  sezioni e menu Altro, chiudibile anche con Escape.
+- Tema chiaro con superfici neutre, tema scuro coerente e scelta Sistema nel
+  profilo; preferenza persistente e sincronizzata tra schede. Corretto il
+  cambio tema nella pagina di accesso e nella barra del coach.
+- Corretto l’allargamento della pagina su telefono. Salute indica l’assenza
+  di misurazioni senza suggerire che i valori siano nella norma.
+
+### Sicurezza dell’accesso
+
+- Rimossa la password iniziale dalla schermata e dall’API pubblica login-info.
+- Nuove credenziali coach generate casualmente in assenza di COACH_PASSWORD;
+  le vecchie credenziali iniziali vengono sostituite. Password personali e
+  credenziali configurate nell’ambiente vengono preservate.
+
+### Verifica e versione
+
+- 311 test superati; navigazione atleta e temi verificati nel browser,
+  inclusi Sistema, persistenza e larghezze da 320 a 1440 px.
+- Versione e cache del service worker aggiornate alla 4.9.0.
+
 ## [4.8.2]
 
 ### Aggiunto — il prossimo controllo medico compare in Panoramica

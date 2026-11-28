@@ -93,8 +93,8 @@
     var t = {};
 
     if (mode === 'dark') {
-      var bg = mix(ch, BLACK, 0.5);
-      var card = mix(ch, BLACK, 0.2);
+      var bg = mix(ch, BLACK, 0.62);
+      var card = mix(ch, BLACK, 0.22);
       var ink = mix(cream, WHITE, 0.25);
       var accent = ensureContrast(mix(red, WHITE, 0.3), bg, 4.5, WHITE);
       t['bg'] = bg;
@@ -137,7 +137,8 @@
       t['danger'] = '#FF8E86';
       t['danger-soft'] = mix(card, '#FF8E86', 0.16);
     } else {
-      var card2 = mix(cream, WHITE, 0.6);
+      cream = mix(cream, WHITE, 0.82);
+      var card2 = mix(cream, WHITE, 0.9);
       var inkColor = ensureContrast(ch, cream, 7, BLACK);
       var accent2 = ensureContrast(red, cream, 4.5, BLACK);
       t['bg'] = cream;
@@ -164,11 +165,11 @@
       t['notice-line'] = mix(cream, red, 0.22);
       t['notice-ink'] = mix(inkColor, cream, 0.18);
       t['notice-strong'] = mix(accent2, BLACK, 0.22);
-      t['panel'] = ch;
-      t['panel-2'] = mix(ch, WHITE, 0.09);
-      t['panel-line'] = mix(ch, WHITE, 0.14);
-      t['panel-ink'] = mix(cream, WHITE, 0.5);
-      t['panel-muted'] = ensureContrast(mix(ch, cream, 0.6), ch, 4.5, WHITE);
+      t['panel'] = card2;
+      t['panel-2'] = mix(cream, ch, 0.04);
+      t['panel-line'] = mix(cream, ch, 0.1);
+      t['panel-ink'] = inkColor;
+      t['panel-muted'] = t['muted'];
       t['glass'] = 'rgba(' + rgb(card2).join(',') + ',.9)';
       t['avatar-bg'] = mix(cream, red, 0.2);
       t['glow'] = mix(cream, red, 0.1);
@@ -203,12 +204,9 @@
     var el = d.documentElement;
     var current = tokens(base, mode === 'dark' ? 'dark' : 'light');
     Object.keys(current).forEach(function (key) { el.style.setProperty('--' + key, current[key]); });
-    var light = tokens(base, 'light');
-    var dark = tokens(base, 'dark');
     var metas = d.querySelectorAll('meta[name="theme-color"]');
     Array.prototype.forEach.call(metas, function (meta) {
-      var media = meta.getAttribute('media') || '';
-      meta.setAttribute('content', /dark/.test(media) ? dark['bg'] : light['bg']);
+      meta.setAttribute('content', current['bg']);
     });
     return current;
   }
@@ -224,8 +222,55 @@
     return (document.documentElement.getAttribute('data-theme') === 'dark') ? 'dark' : 'light';
   }
 
+  var systemMedia = null;
+  var watching = false;
+
+  function preference() {
+    try {
+      var value = localStorage.getItem('fc_theme');
+      return value === 'light' || value === 'dark' ? value : 'system';
+    } catch (e) { return 'system'; }
+  }
+
+  function setMode(value, remember) {
+    var pref = value === 'light' || value === 'dark' ? value : 'system';
+    if (remember !== false) {
+      try { localStorage.setItem('fc_theme', pref); } catch (e) { /* archivio non disponibile */ }
+    }
+    var media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    var mode = pref === 'system' ? (media && media.matches ? 'dark' : 'light') : pref;
+    document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.style.colorScheme = mode;
+    apply(stored(), mode);
+    Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (button) {
+      button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
+      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (select) { select.value = pref; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-toggle-theme]'), function (button) {
+      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+      button.setAttribute('title', 'Tema ' + (mode === 'dark' ? 'scuro' : 'chiaro') + ' attivo');
+    });
+    return mode;
+  }
+
   function boot() {
-    try { apply(stored(), currentMode()); } catch (e) { /* si resta sui valori del foglio di stile */ }
+    try {
+      setMode(preference(), false);
+      if (!watching && typeof window !== 'undefined') {
+        watching = true;
+        systemMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+        if (systemMedia && systemMedia.addEventListener) systemMedia.addEventListener('change', function () {
+          if (preference() === 'system') setMode('system', false);
+        });
+        window.addEventListener('storage', function (event) {
+          if (event.key === 'fc_theme' || event.key === STORAGE_KEY || event.key === null) setMode(preference(), false);
+        });
+        document.addEventListener('change', function (event) {
+          if (event.target.matches('[data-theme-preference]')) setMode(event.target.value);
+        });
+      }
+    } catch (e) { /* si resta sui valori del foglio di stile */ }
   }
 
   /* Imposta e ricorda la tavolozza (salvata nell'archivio dall'amministratore). */
@@ -249,6 +294,8 @@
     warnings: warnings,
     apply: apply,
     boot: boot,
+    preference: preference,
+    setMode: setMode,
     setPalette: setPalette,
     refreshMode: refreshMode,
     stored: stored

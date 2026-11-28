@@ -6,6 +6,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4ECDD">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151617">
 <link rel="manifest" href="/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fuel Coach — nutrizione per ciclismo e corsa</title>
@@ -86,15 +87,15 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--line-strong);
   background:radial-gradient(620px 220px at 18% 0%, var(--panel-2), transparent 72%), var(--panel);
   color:var(--panel-ink);border-right:1px solid var(--panel-line);
 }
-.main{padding:30px 30px 100px;width:100%;max-width:1080px;margin:0 auto}
+.main{min-width:0;padding:30px 30px 100px;width:100%;max-width:1080px;margin:0 auto}
 .view{display:none}
 .view.on{display:block}
 .view.enter{animation:viewIn .22s ease-out}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-body[data-role="none"] .app{grid-template-columns:1fr}
+body[data-role="none"] .app{grid-template-columns:minmax(0,1fr)}
 body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!important}
 @media (max-width:920px){
-  .app{grid-template-columns:1fr}
+  .app{grid-template-columns:minmax(0,1fr)}
   .side{display:none}
   .main{padding:18px 15px 112px}
 }
@@ -638,6 +639,144 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
   .timeline-kind{flex-basis:84px;font-size:9.5px}
 }
 
+
+/* Fuel Coach — spazio di lavoro per nutrizione sportiva. */
+:root{--r:14px;--r-sm:9px}
+body{background:var(--bg)}
+.main{max-width:1320px}
+.card,.tile,.ath-card{box-shadow:none;border-color:var(--line)}
+.card{padding:24px}
+.card-head{gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.card-head h2{font-size:15px;font-weight:650}
+.btn{border-radius:9px;box-shadow:none;font-weight:600}
+.btn.primary{box-shadow:none;background:var(--accent)}
+.btn.primary:hover{background:var(--accent-dark);color:var(--accent-ink)}
+.btn.sm{border-radius:8px}
+.iconbtn{border-radius:10px}
+.brand .mark{border-radius:10px;box-shadow:none}
+.tile{border-radius:14px;padding:20px;gap:12px}
+.tile:hover,.ath-card:hover{transform:none;box-shadow:none;border-color:var(--line-strong)}
+.tile.hero{background:var(--card);border-top:3px solid var(--accent)}
+.tile .big{font-size:28px;line-height:1.15}
+.tile .tile-label{font-size:11px;letter-spacing:.07em}
+.tile .row-tight{margin-top:auto}
+.tile .row-tight .btn{flex:1;padding:8px;font-size:11px}
+.field>span{font-weight:600}
+.table th{background:var(--hover)}
+.list-row>div{min-width:0;overflow-wrap:anywhere}
+.chan-pill{flex-shrink:0}
+.chan-pill.flag-low,.chan-pill.flag-high{color:var(--gold)}
+.tabs{background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:16px;margin-bottom:22px}
+.tabs button{border-radius:0;border-bottom:2px solid transparent;padding:10px 2px;color:var(--muted)}
+.tabs button.on{background:transparent;color:var(--accent-dark);box-shadow:none;border-bottom-color:var(--accent)}
+.side{background:var(--panel);padding:26px 16px;gap:28px}
+.side .nav button{border-radius:8px}
+.side .nav button.on{background:var(--accent-soft);color:var(--accent-dark);box-shadow:none}
+.side .nav button:hover{background:var(--panel-2);color:var(--panel-ink)}
+.side .brand em{color:var(--accent)}
+body[data-role="atleta"] .main{max-width:1500px;padding:18px 32px 56px}
+body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 24px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none}
+.athlete-workspace{display:grid;grid-template-columns:188px minmax(0,1fr);gap:40px;align-items:start}
+.athlete-content{min-width:0}
+.athlete-nav{display:flex;flex-direction:column;gap:20px;padding:0;position:sticky;top:24px}
+.nav-caption{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:650;padding:4px 12px}
+.nav-primary,.nav-secondary{display:flex;flex-direction:column;gap:5px}
+.nav-secondary{border-top:1px solid var(--line);padding-top:20px}
+.athlete-nav button{display:flex;align-items:center;gap:12px;min-height:46px;padding:12px;border:0;border-radius:9px;background:transparent;color:var(--muted);text-align:left;font-size:13px;font-weight:550}
+.athlete-nav button .icon{width:19px;height:19px}
+.athlete-nav button:hover{background:var(--hover);color:var(--ink)}
+.athlete-nav button.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:650}
+.athlete-nav .nav-more{display:none}
+.nav-foot{display:flex;flex-direction:column;gap:8px;padding:32px 12px;font-size:10px;color:var(--muted);line-height:1.5}
+.athlete-intro{margin-bottom:28px}
+.athlete-intro h1,.today-heading h1{margin:7px 0 8px;font-size:30px;letter-spacing:-.04em;font-weight:750}
+.athlete-intro p{color:var(--muted);max-width:65ch;margin:0;font-size:13px}
+.eyebrow{font-size:10px;font-weight:650;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.today-heading{align-items:center;margin-bottom:28px}
+.today-heading .eyebrow{margin:0}
+.today-heading .sub{font-size:13px}
+.daily-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);gap:20px;margin-bottom:28px}
+.daily-layout .card{margin:0}
+.nutrition-summary{padding:26px}
+.nutrition-summary .chip{font-size:10px;font-weight:500;background:var(--hover);border:0;color:var(--muted)}
+.energy-total{display:flex;gap:16px;align-items:center;margin:26px 0 22px}
+.energy-total>strong{font-size:64px;font-weight:700;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.energy-total>span{color:var(--muted);font-size:12px;line-height:1.8}
+.energy-total b{font-weight:500;color:var(--ink)}
+.energy-progress .bar{height:7px;background:var(--seg);border-radius:4px}
+.energy-caption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--muted);margin-top:10px}
+.energy-caption b{font-weight:550;color:var(--ink)}
+.macro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;border-top:1px solid var(--line);margin-top:26px;padding-top:20px}
+.macro-stat>span{font-size:11px;color:var(--muted)}
+.macro-stat>div:not(.bar){margin:5px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.macro-stat b{font-size:22px;font-weight:650;letter-spacing:-.03em}
+.macro-stat small{font-size:10px;color:var(--muted)}
+.macro-stat .bar{height:4px;background:var(--seg)}
+.macro-stat.protein .bar i{background:var(--ok)}
+.macro-stat.fats .bar i{background:var(--gold)}
+.day-plan{display:flex;flex-direction:column;align-items:flex-start;background:var(--hover);border-color:var(--line);gap:14px}
+.day-plan .plan-icon{color:var(--accent);width:38px;height:38px;margin-top:7px;stroke-width:1.4}
+.day-plan h2{font-size:24px;font-weight:650;letter-spacing:-.035em;line-height:1.25}
+.day-plan p{color:var(--muted);font-size:12px;margin:0;line-height:1.6}
+.day-plan .chip{font-size:10px;background:var(--card);color:var(--ink)}
+.day-plan .btn{margin-top:auto;width:100%;justify-content:space-between;background:var(--card);font-size:12px}
+.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px}
+.section-heading h2{font-size:15px;font-weight:650}
+.section-heading>span{font-size:11px;color:var(--muted)}
+.today-support{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:28px}
+.today-support .tile .big{font-size:30px}
+.support-secondary{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.theme-choice{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--muted)}
+.theme-choice select{width:auto;min-width:125px}
+@media(max-width:1100px) and (min-width:761px){
+  .athlete-workspace{grid-template-columns:155px minmax(0,1fr);gap:24px}
+  body[data-role="atleta"] .main{padding-left:24px;padding-right:24px}
+  .daily-layout{grid-template-columns:minmax(0,1fr)}
+  .day-plan{display:grid;grid-template-columns:1fr auto;align-items:center}
+  .day-plan .plan-icon{display:none}
+  .day-plan .eyebrow,.day-plan p{grid-column:1/-1}
+  .day-plan .btn{width:auto}
+  .today-support{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  body[data-role="atleta"] .main{padding:8px 18px calc(100px + env(safe-area-inset-bottom))}
+  body[data-role="atleta"] .topbar{padding:10px 0 16px;margin-bottom:24px}
+  .athlete-workspace{display:block}
+  .athlete-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;position:fixed;z-index:45;top:auto;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:var(--card);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .nav-primary{display:contents}
+  .athlete-nav button{flex-direction:column;justify-content:center;text-align:center;font-size:10px;gap:5px;padding:6px 2px;min-height:52px;border-radius:8px}
+  .athlete-nav .nav-more{display:flex}
+  .nav-caption,.nav-foot,.nav-secondary{display:none}
+  .athlete-nav.expanded .nav-secondary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;bottom:calc(100% + 8px);left:12px;right:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;box-shadow:var(--shadow-lg)}
+  .athlete-intro h1,.today-heading h1{font-size:27px}
+  .today-heading{gap:16px;margin-bottom:20px}
+  .today-heading .head-tools{width:100%}
+  .today-heading .head-tools .btn{width:100%}
+  .daily-layout{grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:24px}
+  .card{padding:18px}
+  .nutrition-summary{padding:22px}
+  .energy-total{margin-top:22px}
+  .energy-total>strong{font-size:56px}
+  .energy-caption{font-size:10px}
+  .macro-grid{gap:12px}
+  .macro-stat b{font-size:20px}
+  .macro-stat>span{font-size:10px}
+  .macro-stat small{font-size:9px}
+  .day-plan{gap:10px;position:relative;padding:20px}
+  .day-plan .plan-icon{position:absolute;right:20px;top:15px;width:26px;height:26px;margin:0}
+  .day-plan h2{font-size:21px;padding-right:35px}
+  .day-plan .btn{margin-top:6px}
+  .today-support{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:24px}
+  .today-support .tile{padding:20px}
+  .section-heading>span{display:none}
+  .support-secondary{grid-template-columns:minmax(0,1fr)}
+  .tiles:not(.today-support):not(.support-secondary){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile{min-width:0;padding:14px}
+  .tile.hero{grid-column:1/-1}
+  .tile .big{font-size:26px}
+}
+@media print{.athlete-nav,.topbar{display:none!important}.athlete-workspace{display:block}}
+
 /* ---------- stampa ---------- */
 #printArea{display:none}
 @media print{
@@ -653,7 +792,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 </style>
 <script src="theme.js"></script>
 <script>
-(function(){try{var t=localStorage.getItem('fc_theme');if(!t){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);if(window.FCTheme)window.FCTheme.boot();}catch(e){}})();
+if(window.FCTheme)window.FCTheme.boot();
 </script>
 </head>
 <body data-role="none">
@@ -689,7 +828,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
           </h1>
           <button class="btn ghost sm" id="themeBtn" aria-label="Cambia tema">Tema</button>
         </div>
-        <p class="lead">Entra come nutrizionista con la tua password, oppure con le credenziali che ti ha consegnato.</p>
+        <p class="lead">Il tuo spazio per nutrizione e allenamento. Accedi con le credenziali da coach o atleta.</p>
         <noscript><p class="err">Per accedere serve JavaScript attivo e il server Fuel Coach in esecuzione.</p></noscript>
         <form id="loginForm">
           <label class="field"><span>Nome utente</span>
