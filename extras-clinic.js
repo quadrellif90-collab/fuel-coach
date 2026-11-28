@@ -61,6 +61,24 @@
   }
 
   /* ---------------- parametri ---------------- */
+  /* La scadenza della visita si imposta nella scheda Visite: ripeterla in
+     Panoramica evita che un controllo in scadenza resti nascosto in un tab. */
+  function nextVisitRow(data) {
+    var next = H.upcomingVisits(data.visits || [], X.today())[0];
+    if (!next) {
+      return '<p class="hint" style="margin:0">Nessun controllo medico programmato: si imposta dalla scheda Visite.</p>';
+    }
+    var v = next.visit || {};
+    var days = Math.abs(next.days);
+    var when = next.days > 0 ? 'tra ' + days + (days === 1 ? ' giorno' : ' giorni')
+      : (next.days === 0 ? 'oggi' : 'scaduto da ' + days + (days === 1 ? ' giorno' : ' giorni'));
+    return '<div class="list-row"><div><b>Prossimo controllo: ' + esc(v.nextDue) + ' · ' + esc(v.type || 'visita medica') + '</b>' +
+      (v.doctor || v.place ? '<div class="hint" style="margin:0">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
+      '<div class="hint" style="margin:0">' + esc(when) + '</div></div>' +
+      '<span class="chan-pill ' + (next.days <= 30 ? 'flag-high' : 'on') + '">' +
+        (next.days < 0 ? 'da rinnovare' : 'programmato') + '</span></div>';
+  }
+
   function metricTile(key, row) {
     var metric = H.BY_KEY[key];
     if (!metric) return '';
@@ -124,6 +142,7 @@
       ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +
+      '<div style="margin-top:10px">' + nextVisitRow(data) + '</div>' +
     '</div>' +
 
     '<div class="card"><div class="card-head"><h2>Andamento</h2>' +

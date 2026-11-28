@@ -1,13 +1,18 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione 4.8.1 (versione allineata e correzione della scheda Salute).
+Ultimo aggiornamento: sessione 4.8.2 (promemoria del prossimo controllo medico in Panoramica).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.8.1)
+## Stato attuale (4.8.2)
 
+- **Pubblicato**: **4.8.2** — la Panoramica della Salute mostra il prossimo
+  controllo medico (data, tipo, medico o struttura, giorni rimanenti) con la
+  pill «programmato» / «da rinnovare», senza toccare dati o API; `package.json`,
+  `/api/health` e le cache del service worker sono allineati alla versione.
+  Sul servizio Render il health check punta ora a `/healthz`.
 - **Pubblicato**: **4.8.1** — corregge la scheda Salute del coach (callback
   `FC.util.render`), allinea `package.json`, `/api/health` e le cache del
   service worker, e riporta i documenti allo schema v12.
@@ -62,7 +67,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `412164c` (4.8.0) + versione **4.8.1** sul commit successivo |
+| Ultimo commit pubblicato | `995af74` (4.8.1) + versione **4.8.2** sul commit successivo |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
 | Stato | allineato a `main`: nessuna modifica non committata |
 

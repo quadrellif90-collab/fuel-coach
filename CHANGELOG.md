@@ -3,6 +3,31 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.8.2]
+
+### Aggiunto — il prossimo controllo medico compare in Panoramica
+
+La scadenza di una visita si imposta nella scheda **Visite** della Salute, ma
+chi guardava **Panoramica** non la vedeva: una visita in scadenza restava
+nascosta in un tab. La card Panoramica mostra ora, sotto i parametri, il
+controllo più vicino con data, tipo, medico o struttura e la distanza («tra 181
+giorni», «oggi», «scaduto da 12 giorni»), con la pill «programmato» / «da
+rinnovare» (rossa quando manca un mese o meno). Senza visite con scadenza la
+riga dice come impostarla, così il posto è previsto e non sparisce.
+
+- **Test**: `test/regression.test.js` verifica che la Panoramica richiami il
+  promemoria e che questo legga `upcomingVisits`/`nextDue`; la suite passa a
+  308 casi.
+- **Nessun cambiamento di dati o API**: il promemoria legge le stesse visite di
+  `GET /api/health/summary` e si aggiorna al salvataggio o all'eliminazione
+  della visita, senza ricaricare la pagina.
+
+### Aggiornato — versione e cache
+
+- `package.json`, il fallback di `/api/health` e le cache del service worker
+  (`fuel-coach-v4.8.2`, `fuel-coach-state-v4.8.2`) passano a **4.8.2**, così la
+  versione in esecuzione corrisponde al codice pubblicato.
+
 ## [4.8.1]
 
 ### Corretto — la scheda Salute del coach restava su «Caricamento…»

@@ -284,6 +284,18 @@ test('nessuna vista passa FC.render come funzione di ridisegno', function () {
 });
 
 
+test('la Panoramica della clinica mostra il prossimo controllo medico', function () {
+  /* Una visita con scadenza compariva solo nella scheda Visite: chi guardava
+     la Panoramica non vedeva la scadenza. Il promemoria ora sta in entrambe. */
+  const clinic = read('extras-clinic.js');
+  const panorama = clinic.slice(clinic.indexOf('function parametriSection'), clinic.indexOf('/* ---------------- esami'));
+  assert.match(panorama, /nextVisitRow\(data\)/, 'la Panoramica non richiama il promemoria della visita');
+  const fn = clinic.slice(clinic.indexOf('function nextVisitRow'), clinic.indexOf('function metricTile'));
+  assert.match(fn, /H\.upcomingVisits\(/, 'il promemoria deve leggere le visite con prossimo controllo');
+  assert.match(fn, /v\.nextDue/, 'manca la data del prossimo controllo');
+});
+
+
 test('le frecce del mese non passano da toISOString', function () {
   /* Con new Date(anno, mese, 1).toISOString() il fuso del browser riportava
      al giorno prima: "avanti" non cambiava mese e "indietro" ne saltava due. */
