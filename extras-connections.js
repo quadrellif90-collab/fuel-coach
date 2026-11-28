@@ -313,7 +313,7 @@
   function adminBlock() {
     var isAdmin = FC.getRole && FC.getRole() === 'admin';
     if (!isAdmin) return '';
-    loadAdmin(FC.render);
+    loadAdmin(FC.util.render);
     var data = adminCache.data;
     if (!data) return '<div class="card"><div class="card-head"><h2>Credenziali delle applicazioni</h2></div>' +
       '<div class="empty">' + esc(adminCache.error || 'Caricamento…') + '</div></div>';

@@ -269,6 +269,21 @@ test('nessuna vista chiama FC.render() come funzione: è un oggetto', function (
 });
 
 
+test('nessuna vista passa FC.render come funzione di ridisegno', function () {
+  /* Il test qui sopra copre solo la chiamata `FC.render()`. Restava scoperta la
+     forma senza parentesi — `ensureLoad(..., FC.render)` nella clinica e
+     `loadAdmin(FC.render)` nelle connessioni — che fallisce dentro il .then:
+     la scheda resta su «Caricamento…» per sempre. La funzione di ridisegno è
+     `FC.util.render`; `FC.render` è l'oggetto delle viste e si usa solo con
+     una proprietà (`FC.render.weekStrip`). */
+  const files = ['extras.js', 'extras-calendar.js', 'extras-clinic.js', 'extras-comms.js', 'extras-radar.js', 'extras-connections.js'];
+  files.forEach(function (name) {
+    const code = read(name).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    assert.doesNotMatch(code, /FC\.render\s*[,)]/, name + ' passa FC.render come funzione: usa FC.util.render');
+  });
+});
+
+
 test('le frecce del mese non passano da toISOString', function () {
   /* Con new Date(anno, mese, 1).toISOString() il fuso del browser riportava
      al giorno prima: "avanti" non cambiava mese e "indietro" ne saltava due. */

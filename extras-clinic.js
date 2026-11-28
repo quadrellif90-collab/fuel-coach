@@ -269,7 +269,7 @@
 
   function pane(a, forStaff) {
     if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
-    ensureLoad(a.id, forStaff, forStaff ? FC.render : X.render);
+    ensureLoad(a.id, forStaff, forStaff ? FC.util.render : X.render);
     var data = dataOf(a.id, forStaff);
     if (!data) {
       var slot = bucket(forStaff);
