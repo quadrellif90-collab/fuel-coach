@@ -1,0 +1,89 @@
+'use strict';
+const crypto = require('crypto');
+const C = require('../coaching');
+const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
+const list = value => Array.isArray(value) ? value : [];
+
+async function commit(ctx, athlete, changes) {
+  changes = Object.assign({ fuelTrials: list(athlete.fuelTrials), planRequests: list(athlete.planRequests), planHistory: list(athlete.planHistory), planRevision: Number(athlete.planRevision) || 0, coachingIntro: athlete.coachingIntro || '' }, changes);
+  const before = {};
+  Object.keys(changes).forEach(key => { before[key] = athlete[key]; athlete[key] = changes[key]; });
+  const previousTime = ctx.state.updatedAt;
+  const at = Date.now();
+  ctx.state.updatedAt = at;
+  if (await ctx.save()) return true;
+  Object.keys(changes).forEach(key => { if (athlete[key] === changes[key]) athlete[key] = before[key]; });
+  if (ctx.state.updatedAt === at) ctx.state.updatedAt = previousTime;
+  return false;
+}
+function publicSummary(ctx, a) {
+  const currentPlan = C.planSnapshot(ctx.state, a);
+  const history = list(a.planHistory);
+  const last = history[history.length - 1];
+  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
+}
+async function handle(ctx) {
+  if (!/^\/api\/coaching(?:\/|$)/.test(ctx.pathname)) return false;
+  if (!['atleta', 'coach', 'admin'].includes(ctx.role)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
+  const method = ctx.req.method;
+  const body = method === 'GET' ? {} : (await ctx.body(ctx.req)) || {};
+  const requested = String(method === 'GET' ? ctx.params.get('athleteId') || '' : body.athleteId || '');
+  if (ctx.role === 'atleta' && requested && requested !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi accedere solo al tuo percorso' });
+  const a = ctx.athlete(ctx.role === 'atleta' ? ctx.selfId : requested);
+  if (!a) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+  if (ctx.pathname === '/api/coaching' && method === 'GET') return ctx.json(ctx.res, 200, publicSummary(ctx, a));
+  if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio non pronto: riprova tra poco' });
+  let changes, action, message;
+  if (ctx.pathname === '/api/coaching/fuel' && method === 'POST') {
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'la prova viene registrata dall’atleta' });
+    const cleaned = C.cleanFuel(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    if (list(a.fuelTrials).length >= 200) return ctx.json(ctx.res, 409, { error: 'raggiunte 200 prove: elimina una registrazione precedente' });
+    changes = { fuelTrials: list(a.fuelTrials).concat(Object.assign({ id: id('fuel'), createdAt: Date.now() }, cleaned.value)) };
+    action = 'coaching.fuel-create';
+  } else if (ctx.pathname === '/api/coaching/fuel' && method === 'DELETE') {
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'solo l’atleta elimina le proprie prove' });
+    if (!list(a.fuelTrials).some(row => row.id === body.id)) return ctx.json(ctx.res, 404, { error: 'prova non trovata' });
+    changes = { fuelTrials: list(a.fuelTrials).filter(row => row.id !== body.id) }; action = 'coaching.fuel-delete';
+  } else if (ctx.pathname === '/api/coaching/requests' && method === 'POST') {
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'la richiesta viene inviata dall’atleta' });
+    const cleaned = C.cleanRequest(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    if (list(a.planRequests).some(row => row.status === 'open' && row.date === cleaned.value.date && row.reason === cleaned.value.reason)) return ctx.json(ctx.res, 409, { error: 'hai già una richiesta aperta per questo motivo e giorno' });
+    if (list(a.planRequests).length >= 200) return ctx.json(ctx.res, 409, { error: 'limite richieste raggiunto: contatta il coach nei Messaggi' });
+    changes = { planRequests: list(a.planRequests).concat(Object.assign({ id: id('req'), status: 'open', createdAt: Date.now() }, cleaned.value)) };
+    action = 'coaching.request-create'; message = { to: 'coach', text: 'Richiesta di adattamento del piano per il ' + cleaned.value.date };
+  } else if (ctx.pathname === '/api/coaching/requests' && method === 'PATCH') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach risponde alle richieste' });
+    const request = list(a.planRequests).find(row => row.id === body.id);
+    if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
+    if (request.status !== 'open') return ctx.json(ctx.res, 409, { error: 'richiesta già gestita: ricarica il percorso' });
+    const reply = String(body.reply || '').trim().slice(0, 1000);
+    if (!reply) return ctx.json(ctx.res, 400, { error: 'scrivi la risposta per l’atleta' });
+    changes = { planRequests: list(a.planRequests).map(row => row.id === body.id ? Object.assign({}, row, { status: 'resolved', reply, resolvedAt: Date.now() }) : row) };
+    action = 'coaching.request-resolve'; message = { to: a.id, text: 'Il coach ha risposto alla richiesta sul piano del ' + request.date };
+  } else if (ctx.pathname === '/api/coaching/plan-versions' && method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach registra le versioni del piano' });
+    const reason = String(body.reason || '').trim().slice(0, 1000);
+    if (!reason) return ctx.json(ctx.res, 400, { error: 'spiega cosa cambia e perché' });
+    const plan = C.planSnapshot(ctx.state, a);
+    if (!plan.week.some(Boolean)) return ctx.json(ctx.res, 400, { error: 'assegna almeno un giorno del piano prima di registrarlo' });
+    if (!body.plan || C.canonical(body.plan) !== C.canonical(plan)) return ctx.json(ctx.res, 409, { error: 'il piano è cambiato o non è ancora salvato: attendi il salvataggio e ricarica il percorso' });
+    const previous = list(a.planHistory);
+    if (previous.length && C.canonical(previous[previous.length - 1].plan) === C.canonical(plan)) return ctx.json(ctx.res, 409, { error: 'questa versione del piano è già registrata' });
+    const version = Math.max(Number(a.planRevision) || 0, ...previous.map(row => Number(row.version) || 0)) + 1;
+    changes = { planRevision: version, planHistory: previous.concat({ id: id('plan'), version, reason, createdAt: Date.now(), plan }).slice(-20) };
+    action = 'coaching.plan-version'; message = { to: a.id, text: 'Il coach ha registrato la versione ' + version + ' del tuo piano' };
+  } else if (ctx.pathname === '/api/coaching/intro' && method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach modifica le istruzioni' });
+    changes = { coachingIntro: String(body.text || '').trim().slice(0, 1000) }; action = 'coaching.intro';
+  } else return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
+  const notice = message ? ctx.notify(message.to, message.text, { kind: 'coaching', athleteId: a.id }) : null;
+  if (!(await commit(ctx, a, changes))) {
+    if (notice) ctx.state.notifications = list(ctx.state.notifications).filter(row => row.id !== notice.id);
+    return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: nessuna modifica applicata, riprova' });
+  }
+  ctx.audit(action, a.id, {});
+  return ctx.json(ctx.res, 200, Object.assign({ ok: true }, publicSummary(ctx, a)));
+}
+module.exports = { handle, commit, publicSummary };

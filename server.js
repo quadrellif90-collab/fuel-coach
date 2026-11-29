@@ -26,12 +26,13 @@ const commsBook = require('./comms.js');
 const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
+const coachingRoutes = require('./routes/coaching.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.9.2';
+let APP_VERSION = '4.10.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1910,6 +1911,9 @@ const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'grou
 /* Le stesse regole del salvataggio intero: ciò che nasce dagli endpoint
    dedicati (note, check-in, salute, token) resta quello del server. */
 function preserveAthlete(a, p) {
+  ['fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
+  a.coachingIntro = p.coachingIntro || '';
+  a.planRevision = Number(p.planRevision) || 0;
   a.notes = mergeList(a.notes, p.notes);
   a.log = mergeList(a.log, p.log);
   a.activities = Array.isArray(p.activities) ? p.activities : (a.activities || []);
@@ -2506,6 +2510,7 @@ async function api(req, res, pathname, searchParams) {
   /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
      Ogni file risponde `true` se ha gestito la richiesta. */
   const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
+  if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
@@ -4776,6 +4781,8 @@ async function api(req, res, pathname, searchParams) {
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
+  '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],

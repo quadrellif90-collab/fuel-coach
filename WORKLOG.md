@@ -740,3 +740,31 @@ ogni modifica (ultimo-che-vince, costo crescente).
 - CI GitHub `46254561446` **success**; Keepalive manuale `46254733607`
   **success**, entrambi sul commit `5a3fc7d`.
 - Controlli finali locali: sintassi, diff e 324 test superati prima del commit.
+
+
+## Percorso atleta e coach — 4.10.0
+
+Implementate le cinque idee selezionate per la prova, nei pannelli esistenti:
+prove di tolleranza, richieste pratiche sul piano e risposte, versioni motivate,
+completezza dei dati recenti, benvenuto e anteprima prima dell’invito.
+
+- Schema v13 additivo; campi gestiti da endpoint dedicati e preservati anche
+  quando un client precedente salva l’archivio. Le versioni sono copie complete
+  di settimana, alimenti, alternative e adattamenti; le modifiche non ancora
+  registrate sono indicate come tali. Nessun adattamento automatico del piano.
+- Limiti: 200 prove, 200 richieste, ultime 20 versioni. Fastidio zero distinto
+  da mancata valutazione. I conteggi di completezza non sono esiti clinici.
+- Permessi e isolamento verificati con due atleti e coach via HTTP; controllati
+  duplicati, bozze non salvate, rollback al fallimento e persistenza al riavvio.
+- Playwright locale: 19 verifiche del percorso completo atleta → coach → atleta,
+  comprese due versioni indipendenti e anteprima senza generare inviti, oltre
+  ai 79 controlli di navigazione, tema e layout su desktop e telefono.
+- Corretto un difetto preesistente di precedenza nella normalizzazione dello
+  sport: gli sport validi venivano cambiati in entrambi, causando falsi conflitti.
+- 339 test automatici e controlli di sintassi superati. Verificati anche i file
+  effettivamente inclusi dalle COPY del Dockerfile; la build Docker effettiva
+  verrà verificata da Render (Docker non disponibile nella VM).
+- Copia pre-rilascio creata e verificata in Supabase: backup 45, schema 12,
+  29/11/2026 12:50:54 UTC. Nessuna credenziale stampata o salvata nei file.
+- Rilascio autorizzato su main: esiti di CI, deploy e verifica online da
+  registrare dopo la pubblicazione.

@@ -3,7 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 12;
+const CURRENT_SCHEMA_VERSION = 13;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -156,6 +156,15 @@ function migrateState(input) {
     });
     if (!state.providers || typeof state.providers !== 'object') state.providers = {};
     state.schemaVersion = 12;
+  }
+
+  if (version < 13) {
+    state.athletes.forEach(function (a) {
+      ['fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { if (!Array.isArray(a[key])) a[key] = []; });
+      if (typeof a.coachingIntro !== 'string') a.coachingIntro = '';
+      a.planRevision = Number(a.planRevision) || 0;
+    });
+    state.schemaVersion = 13;
   }
 
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];

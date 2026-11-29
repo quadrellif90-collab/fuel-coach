@@ -3,6 +3,20 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.10.0]
+
+- Diario della tolleranza durante gli allenamenti, con quantità effettive,
+  prodotti e fastidio facoltativo; leggibile dal coach e cancellabile dall’atleta.
+- Richieste di adattamento del piano con risposta del coach e avviso in-app,
+  senza modificare automaticamente la settimana.
+- Versioni del piano con motivazione, copie indipendenti e indicatore delle
+  modifiche non ancora registrate. Conservate le ultime 20 versioni.
+- Conteggi di completezza dei dati recenti e aderenza non valutabile senza
+  check-in, evitando di confondere dati mancanti con risultati rassicuranti.
+- Benvenuto del coach, checklist e anteprima di sola lettura prima dell’invito.
+- Schema v13 additivo, permessi per atleta, protezione dei campi server dai
+  salvataggi dei vecchi client e test HTTP con persistenza al riavvio.
+
 ## [4.9.2]
 
 - Corretta la combinazione tra UI aggiornata e `theme.js` precedente:

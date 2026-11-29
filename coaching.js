@@ -1,0 +1,88 @@
+/* Fuel Coach — strumenti condivisi per il percorso atleta/coach. */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.FCCoachingBook = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var REASONS = { lavoro: 'Lavoro e orari', viaggio: 'Viaggio', alimenti: 'Alimenti non disponibili', allenamento: 'Allenamento cambiato', altro: 'Altro' };
+  function text(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+  function isDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v)) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v; }
+  function number(v, low, high, optional) {
+    if (v === '' || v == null) return optional ? null : NaN;
+    if (typeof v !== 'number' && typeof v !== 'string') return NaN;
+    var n = Number(v);
+    return isFinite(n) && n >= low && n <= high ? n : NaN;
+  }
+  function cleanFuel(body, today) {
+    body = body || {};
+    var date = text(body.date || today, 10);
+    var duration = number(body.duration, 1, 1440);
+    var carbs = number(body.carbsPerHour, 0, 200);
+    var fluid = number(body.fluidPerHour, 0, 2000, true);
+    var symptoms = number(body.symptoms, 0, 10, true);
+    if (!isDate(date) || date > today) return { error: 'scegli la data di un allenamento già svolto' };
+    if (!['ciclismo', 'corsa', 'altro'].includes(body.sport)) return { error: 'scegli lo sport' };
+    if ([duration, carbs, fluid, symptoms].some(function (v) { return Number.isNaN(v); })) return { error: 'verifica durata, carboidrati, liquidi e fastidio (0–10)' };
+    return { value: { date: date, sport: body.sport, duration: duration, carbsPerHour: carbs, fluidPerHour: fluid, symptoms: symptoms, products: text(body.products, 200), note: text(body.note, 1000) } };
+  }
+  function cleanRequest(body, today) {
+    body = body || {};
+    var date = text(body.date || today, 10);
+    var reason = text(body.reason, 30);
+    var note = text(body.note, 1000);
+    if (!isDate(date) || Math.abs(Date.parse(date) - Date.parse(today)) > 31 * 86400000) return { error: 'scegli una data entro 31 giorni da oggi' };
+    if (!Object.prototype.hasOwnProperty.call(REASONS, reason)) return { error: 'scegli il motivo' };
+    if (reason === 'altro' && !note) return { error: 'descrivi la difficoltà' };
+    return { value: { date: date, reason: reason, note: note } };
+  }
+  function planSnapshot(state, a) {
+    var used = {};
+    Object.keys(a.overrides || {}).forEach(function (k) { var item = a.overrides[k]; if (item) used[item.foodId] = true; });
+    var week = Array.from({ length: 7 }, function (_, index) {
+      var id = (a.week || [])[index];
+      var scheme = (state.schemes || []).find(function (s) { return s.id === id; });
+      if (!scheme) return null;
+      return { id: scheme.id, name: scheme.name, load: scheme.load, adj: Number(scheme.adj) || 0, rule: scheme.rule || '', meals: (scheme.meals || []).map(function (m) {
+        return { id: m.id, name: m.name, items: (m.items || []).map(function (item) { used[item.foodId] = true; return { id: item.id, foodId: item.foodId, grams: item.grams, alts: (item.alts || []).map(function (alt) { used[alt.foodId] = true; return { foodId: alt.foodId, grams: alt.grams }; }) }; }) };
+      }) };
+    });
+    var foods = (state.foods || []).filter(function (f) { return used[f.id]; }).map(function (f) {
+      return { id: f.id, name: f.name, kcal: f.kcal, p: f.p, c: f.c, fat: f.fat, scale: f.scale !== false };
+    }).sort(function (x, y) { return String(x.id).localeCompare(String(y.id)); });
+    return { formatVersion: 1, restrictions: text(a.restrictions, 4000), supplements: text(a.supplements, 4000), carbPeriodization: JSON.parse(JSON.stringify(a.carbPeriodization || { enabled: false, method: 'moderate' })), weightGoal: a.weightGoal ? JSON.parse(JSON.stringify(a.weightGoal)) : null, base: Number(a.base) || 0, goal: ['performance', 'gara', 'dimagrimento'].includes(a.goal) ? a.goal : 'performance', macroMode: a.macroMode === 'manuale' ? 'manuale' : 'auto', macroP: a.macroP == null ? null : a.macroP, macroC: a.macroC == null ? null : a.macroC, macroF: a.macroF == null ? null : a.macroF, overrides: JSON.parse(JSON.stringify(a.overrides || {})), week: week, foods: foods };
+  }
+  function canonical(v) {
+    if (v == null) return 'null';
+    if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+    if (typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonical(v[k]); }).join(',') + '}';
+    return JSON.stringify(v);
+  }
+  function readiness(state, a) {
+    var plan = planSnapshot(state, a);
+    var days = plan.week.filter(Boolean);
+    var foods = new Set(plan.foods.map(function (f) { return f.id; }));
+    var validMeals = days.length > 0 && days.every(function (s) { return s.meals.length && s.meals.every(function (m) { return m.items.length && m.items.every(function (i) { return foods.has(i.foodId) && Number(i.grams) > 0; }); }); });
+    return [
+      { label: 'Nome atleta', ok: !!text(a.name, 100) },
+      { label: 'Peso e fabbisogno impostati', ok: Number(a.weight) > 0 && Number(a.base) > 0 },
+      { label: 'Almeno un giorno di piano assegnato', ok: days.length > 0 },
+      { label: 'Pasti con alimenti e quantità disponibili', ok: !!validMeals },
+      { label: 'Istruzioni di benvenuto del coach', ok: !!text(a.coachingIntro, 1000) }
+    ];
+  }
+  function confidence(a, today) {
+    var end = Date.parse(today + 'T12:00:00Z');
+    function recent(list, days) { return (list || []).filter(function (r) { var t = Date.parse(String(r.date || '').slice(0, 10) + 'T12:00:00Z'); return isFinite(t) && t <= end && end - t < days * 86400000; }); }
+    var diary = new Set(recent(a.foodLog, 7).map(function (r) { return r.date; })).size;
+    var activities = recent(a.activities, 28).length;
+    var metrics = recent(a.metrics, 30).length;
+    var trials = recent(a.fuelTrials, 60).filter(function (r) { return r.symptoms != null && Number(r.duration) >= 45; }).length;
+    return [
+      { label: 'Diario', count: diary, detail: diary + ' giorni registrati negli ultimi 7', enough: diary >= 4 },
+      { label: 'Allenamenti', count: activities, detail: activities + ' attività negli ultimi 28 giorni', enough: activities >= 3 },
+      { label: 'Misurazioni', count: metrics, detail: metrics + ' registrazioni negli ultimi 30 giorni', enough: metrics >= 2 },
+      { label: 'Tolleranza', count: trials, detail: trials + ' prove di almeno 45 minuti con fastidio valutato negli ultimi 60 giorni', enough: trials >= 3 }
+    ];
+  }
+  return { REASONS: REASONS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+});

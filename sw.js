@@ -4,12 +4,14 @@
    ripiego quando la rete non c'è. Lo stato (diario, training, calendario) è
    l'unica risposta API che si conserva: senza rete l'app si apre con l'ultima
    fotografia dei dati, in sola lettura. */
-const CACHE_NAME = 'fuel-coach-v4.9.2';
-const STATE_CACHE = 'fuel-coach-state-v4.9.2';
+const CACHE_NAME = 'fuel-coach-v4.10.0';
+const STATE_CACHE = 'fuel-coach-state-v4.10.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/app.js',
+  '/coaching.js',
+  '/extras-coaching.js',
   '/data.js',
   '/theme.js',
   '/physio.js',

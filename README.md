@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.9.2** (vedi `CHANGELOG.md`).
+Versione corrente: **4.10.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -22,7 +22,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v12)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v13)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -76,7 +76,31 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
-- Migrazioni schema v1→v12 automatiche
+- Migrazioni schema v1→v13 automatiche
+
+## Percorso atleta e coach (4.10.0)
+
+- **Allenamenti → Tolleranza**: l’atleta registra durata, sport, prodotti,
+  carboidrati e liquidi effettivi e fastidio gastrointestinale facoltativo
+  (0 è una valutazione valida, distinto da dato mancante). Massimo 200 prove.
+- **Oggi / Piano → Chiedi un adattamento**: motivo e giorno, risposta del
+  coach e stato della richiesta. Nessuna modifica automatica del piano.
+- **Coach → Atleta → Piano**: richieste aperte e registrazione di una versione
+  con motivazione. Le ultime 20 copie comprendono settimana, alimenti,
+  alternative e override; eventuali modifiche successive restano distinte
+  dalla versione archiviata. Sono copie consultabili, non ripristini automatici.
+- **Salute / Allenamenti → Quanto sono completi i dati**: conteggi recenti
+  con soglie dichiarate, senza trasformare dati mancanti in esiti rassicuranti.
+- **Coach → Atleta → Piano → Primo accesso**: istruzioni di benvenuto e
+  anteprima di sola lettura del piano salvato. Disponibile anche da Invito:
+  verifica nome, peso/fabbisogno, giorni, alimenti e benvenuto senza creare
+  un invito o una sessione atleta.
+
+Lo schema v13 aggiunge campi per atleta senza eliminare i dati esistenti.
+Le scritture dei nuovi endpoint sono riservate al proprietario o al coach
+secondo l’operazione e restano protette dai salvataggi dei client precedenti.
+Le prove e le note entrano nel normale backup/export e si eliminano con
+l’account. I conteggi di completezza non sono una valutazione clinica.
 
 ## Avvio e configurazione
 
@@ -328,7 +352,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-Dataset alimentare, migrazioni dello schema (v1→v12), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
+Dataset alimentare, migrazioni dello schema (v1→v13), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
 
 ## Ruoli e funzionalità
 

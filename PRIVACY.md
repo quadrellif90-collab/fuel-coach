@@ -128,3 +128,18 @@ sincronizzazione.
   loro account.
 - Le comunicazioni già inviate restano nel registro del coach senza contenuto
   sanitario: solo testo, canale ed esito.
+
+
+## Percorso condiviso (4.10.0)
+
+Le prove di alimentazione in allenamento (compresi eventuali fastidi), le
+richieste di adattamento, le risposte del coach, le istruzioni di benvenuto e
+le copie storiche del piano sono conservate nel record dell’atleta. Sono
+visibili solo all’atleta interessato e al personale autorizzato della stessa
+installazione. Non sono inviate automaticamente a canali esterni.
+
+Si conservano al massimo 200 prove, 200 richieste e le ultime 20 versioni del
+piano. Le prove si possono eliminare singolarmente. Tutti questi dati sono
+inclusi nell’esportazione personale e rimossi insieme all’account; le copie
+nei backup seguono la conservazione già descritta. La verifica del primo
+accesso è di sola lettura e non crea sessioni né nuovi inviti.

@@ -330,6 +330,7 @@
       if (Array.isArray(da.activities)) a.activities = da.activities;
       if (da.weightGoal !== undefined) a.weightGoal = da.weightGoal;
       if (da.carbPeriodization) a.carbPeriodization = da.carbPeriodization;
+      ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (da[key] !== undefined) a[key] = da[key]; });
     });
   }
 
@@ -450,7 +451,7 @@
       if (a.bodyFat === undefined) a.bodyFat = '';
       if (a.restrictions === undefined) a.restrictions = '';
       if (a.supplements === undefined) a.supplements = '';
-      if (!['ciclismo', 'corsa', 'entrambi'].indexOf(a.primarySport) >= 0) a.primarySport = 'entrambi';
+      if (['ciclismo', 'corsa', 'entrambi'].indexOf(a.primarySport) < 0) a.primarySport = 'entrambi';
     });
 
     S.schemes.forEach(function (s) {
@@ -586,6 +587,20 @@
     doLogout: function () { doLogout(); },
     refresh: function () { return refresh(); },
     setDay: function (index) { UI.day = Number(index) || 0; }
+  };
+  /* Le scritture del percorso aggiornano solo campi gestiti dal server.
+     Anche la base del differenziale viene aggiornata senza perdere le bozze. */
+  FC.acceptCoaching = function (result) {
+    var a = athleteById(result.athleteId);
+    if (!a) return;
+    var fields = ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'];
+    var baseline = LOADED && LOADED.athletes && LOADED.athletes[a.id] ? JSON.parse(LOADED.athletes[a.id]) : null;
+    fields.forEach(function (key) {
+      if (result[key] === undefined) return;
+      a[key] = result[key];
+      if (baseline) baseline[key] = JSON.parse(JSON.stringify(result[key]));
+    });
+    if (baseline) LOADED.athletes[a.id] = canonical(baseline);
   };
   FC.applyTheme = function () {
     if (!window.FCTheme) return;
@@ -914,6 +929,7 @@
         '<div class="foot">' +
           '<span class="mt">' + wk + '/7 giorni pianificati</span>' +
           (lastMsg ? '<span class="chip warn">msg ' + esc(lastMsg.slice(5)) + '</span>' : '') +
+          ((a.planRequests || []).some(function (r) { return r.status === 'open'; }) ? '<span class="chip warn">Richiesta sul piano</span>' : '') +
         '</div>' +
       '</button>';
     }).join('') || '<div class="empty-box">Nessun atleta con questo nome.</div>';
@@ -1038,6 +1054,8 @@
     else if (UI.tab === 'progressi') body = progressPane(a);
     else body = planPane(a);
 
+    if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
+    if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     host.innerHTML =
       '<div class="page-head">' +
         '<div class="row" style="gap:12px;align-items:flex-start">' +
@@ -2056,14 +2074,15 @@
       var analytics = (data && data.analytics) || [];
       var rows = analytics.map(function (a) {
         var adherence = a.adherenceCounts || { low: 0, medium: 0, high: 0 };
-        var total = adherence.low + adherence.medium + adherence.high || 1;
+        var recorded = adherence.low + adherence.medium + adherence.high;
+        var total = recorded || 1;
         var highPct = Math.round(adherence.high / total * 100);
         return '<div class="list-row">' +
           '<div class="grow"><b>' + esc(a.name) + '</b>' +
           '<div class="hint">' + a.checkinCount + ' check-in · energia media ' + (a.avgEnergy || 'n/d') + ' · sonno medio ' + (a.avgSleep || 'n/d') + 'h' +
           (a.weightTrend != null ? ' · peso ' + (a.weightTrend > 0 ? '+' : '') + a.weightTrend + ' kg' : '') +
           ' · kcal oggi ' + (a.todayKcal || 0) + '</div>' +
-          '<div class="hint">Aderenza: ' + highPct + '% alta · ' + Math.round(adherence.medium / total * 100) + '% media · ' + Math.round(adherence.low / total * 100) + '% bassa</div></div>' +
+          '<div class="hint">' + (recorded ? 'Aderenza: ' + highPct + '% alta · ' + Math.round(adherence.medium / total * 100) + '% media · ' + Math.round(adherence.low / total * 100) + '% bassa' : 'Aderenza non valutabile: nessun check-in con aderenza registrata') + '</div></div>' +
           '<button class="btn ghost sm" data-athlete="' + esc(a.id) + '">Dettagli</button>' +
           '</div>';
       }).join('') || '<div class="empty">Nessun atleta.</div>';
@@ -4334,6 +4353,7 @@
             if (mine.streak) cur.streak = mine.streak;
             if (mine.weightGoal !== undefined) cur.weightGoal = mine.weightGoal;
             if (mine.carbPeriodization) cur.carbPeriodization = mine.carbPeriodization;
+            ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

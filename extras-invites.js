@@ -24,6 +24,7 @@
       '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       '<p class="hint">Crea un link monouso, valido 72 ore: l’atleta sceglie la propria password. La password resta visibile a te in <b>Utenti</b>, come le altre.</p>' +
+      (window.FCCoaching ? window.FCCoaching.inviteCheck(a) : '') +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteWhatsapp"> Invia su WhatsApp</label>' +

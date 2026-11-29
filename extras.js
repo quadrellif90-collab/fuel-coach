@@ -248,6 +248,13 @@
     else if (view.tab === 'profilo') body = tabProfilo(a);
     else body = tabOggi(a);
 
+    if (window.FCCoaching) {
+      if (view.tab === 'oggi') body = window.FCCoaching.welcome(a) + body + window.FCCoaching.requestCard(a, false);
+      if (view.tab === 'piano') body += window.FCCoaching.requestCard(a, false) + window.FCCoaching.versionsCard(a, false);
+      if (view.tab === 'allenamenti') body += window.FCCoaching.fuelCard(a, false) + window.FCCoaching.confidenceCard(a);
+      if (view.tab === 'salute') body += window.FCCoaching.confidenceCard(a);
+    }
+
     /* I prossimi impegni del coach compaiono dove l'atleta guarda il piano. */
     if ((view.tab === 'oggi' || view.tab === 'piano') && window.FCCalendarView && window.FCCalendarView.athleteUpcoming) {
       body += window.FCCalendarView.athleteUpcoming(a);

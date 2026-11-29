@@ -30,7 +30,7 @@ function makeState_v2() {
 test('migrateState: v1 → v8 aggiunge gruppi, notifiche, ricette e piani gara', function () {
   var state = makeState_v1();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.ok(Array.isArray(result.groups), 'groups should be array');
   assert.ok(Array.isArray(result.notifications), 'notifications should be array');
   assert.ok(Array.isArray(result.recipes), 'recipes should be array');
@@ -42,7 +42,7 @@ test('migrateState: v1 → v8 aggiunge gruppi, notifiche, ricette e piani gara',
 test('migrateState: v2 → v8 aggiunge gruppi e notifiche', function () {
   var state = makeState_v2();
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.ok(Array.isArray(result.groups));
   assert.ok(Array.isArray(result.notifications));
   assert.ok(Array.isArray(result.recipes));
@@ -55,7 +55,7 @@ test('migrateState: v3 → v8 conserva gruppi e notifiche', function () {
   state.groups = [{ id: 'g1', name: 'Test', ids: [] }];
   state.notifications = [{ id: 'n1', text: 'ciao' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.strictEqual(result.groups.length, 1);
   assert.strictEqual(result.notifications.length, 1);
 });
@@ -66,7 +66,7 @@ test('migrateState: v4 → v8 conserva ricette e piani gara esistenti', function
   state.recipes = [{ id: 'r1', name: 'Pasta' }];
   state.racePlans = [{ id: 'rp1', name: 'Gara' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.strictEqual(result.recipes.length, 1);
   assert.strictEqual(result.racePlans.length, 1);
 });
@@ -76,7 +76,7 @@ test('migrateState: v4 → v8 aggiunge traguardi, serie e periodizzazione', func
   state.schemaVersion = 4;
   state.athletes[0].foodLog = [{ id: 'fl1' }];
   var result = migrations.migrateState(state);
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.ok(Array.isArray(result.athletes[0].achievements));
   assert.ok(result.athletes[0].streak);
   assert.ok(result.athletes[0].carbPeriodization);
@@ -100,7 +100,7 @@ test('migrateState: v6 → v8 unisce gli upload legacy nelle attività condivise
   };
   var result = migrations.migrateState(state);
   var migrated = result.athletes[0];
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   var ids = migrated.activities.map(function (x) { return x.id; });
   assert.ok(ids.indexOf('strava_1') >= 0);
   assert.ok(ids.indexOf('fit_aaa') >= 0);
@@ -129,7 +129,7 @@ test('migrateState: v7 → v8 aggiunge valutazioni, benessere, ricette assegnate
   state.schemaVersion = 7;
   var result = migrations.migrateState(state);
   var a = result.athletes[0];
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.ok(Array.isArray(a.tests), 'manca l’elenco delle valutazioni');
   assert.ok(Array.isArray(a.wellness), 'manca il benessere dalle integrazioni');
   assert.ok(Array.isArray(a.assignedRecipes), 'mancano le ricette assegnate');
@@ -152,7 +152,7 @@ test('migrateState: migrare una seconda volta uno stato già v8 è idempotente',
   state.athletes[0].activities = [{ id: 'csv_1', name: 'Corsa', review: { decision: 'keep', at: 1 } }];
   var once = migrations.migrateState(state);
   var twice = migrations.migrateState(JSON.parse(JSON.stringify(once)));
-  assert.strictEqual(twice.schemaVersion, 12);
+  assert.strictEqual(twice.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   assert.strictEqual(twice.athletes[0].activities.length, 1);
   assert.strictEqual(twice.athletes[0].activities[0].review.decision, 'keep');
   assert.strictEqual(twice.athletes[0].tests.length, once.athletes[0].tests.length);
@@ -193,8 +193,8 @@ test('migrateState: aggiunge source ai cibi legacy', function () {
   });
 });
 
-test('CURRENT_SCHEMA_VERSION è 12', function () {
-  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 12);
+test('CURRENT_SCHEMA_VERSION è 13', function () {
+  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 13);
 });
 
 test('migrateState: v8 → v12 aggiunge salute, calendario, comunicazioni e connessioni', function () {
@@ -202,7 +202,7 @@ test('migrateState: v8 → v12 aggiunge salute, calendario, comunicazioni e conn
   state.schemaVersion = 8;
   var result = migrations.migrateState(state);
   var a = result.athletes[0];
-  assert.strictEqual(result.schemaVersion, 12);
+  assert.strictEqual(result.schemaVersion, migrations.CURRENT_SCHEMA_VERSION);
   ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'consents'].forEach(function (key) {
     assert.ok(Array.isArray(a[key]), 'manca l’elenco ' + key);
   });
@@ -222,4 +222,19 @@ test('migrateState: salute e calendario già presenti non vengono azzerati', fun
   var result = migrations.migrateState(state);
   assert.strictEqual(result.athletes[0].metrics.length, 1);
   assert.strictEqual(result.calendar.events.length, 1);
+});
+
+test('v12 → v13 conserva i dati e inizializza il percorso in modo idempotente', () => {
+  const s = makeState_v1();
+  s.schemaVersion = 12;
+  s.athletes[0].foodLog = [{ id: 'existing', date: '2026-11-29' }];
+  const result = migrations.migrateState(s);
+  assert.equal(result.schemaVersion, 13);
+  assert.deepEqual(result.athletes[0].fuelTrials, []);
+  assert.deepEqual(result.athletes[0].planRequests, []);
+  assert.deepEqual(result.athletes[0].planHistory, []);
+  assert.equal(result.athletes[0].planRevision, 0);
+  assert.equal(result.athletes[0].foodLog[0].id, 'existing');
+  const before = JSON.stringify(result);
+  assert.equal(JSON.stringify(migrations.migrateState(result)), before);
 });

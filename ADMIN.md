@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.9.2** — schema dell'archivio **v12**.
+Versione dell'app descritta: **4.10.0** — schema dell'archivio **v13**.
 
 ---
 
@@ -648,3 +648,17 @@ valori grezzi, il punteggio e la differenza per asse.
 **Assi senza dati**: il radar non inventa. L'asse resta al centro, il profilo è
 dichiarato parziale e il suggerimento dice quale dato manca (per esempio "servono
 un test di endurance e la FC a riposo").
+
+
+## Rilascio 4.10.0: copie dei piani e schema v13
+
+Le versioni del piano si registrano da Atleta → Piano, con una motivazione.
+Fotografano lo stato salvato: una bozza non ancora salvata viene rifiutata.
+La registrazione non ripristina né modifica automaticamente la settimana.
+Il primo accesso si verifica da Piano oppure dal pannello Invito, senza
+creare link o sessioni. Le istruzioni di benvenuto si modificano da Piano.
+
+La migrazione v12 → v13 è additiva. Per tornare a un server precedente che
+non conosce lo schema 13 serve prima un ripristino controllato della copia
+pre-rilascio; non forzare la versione dello schema nel JSON. La copia 45,
+creata prima del rilascio, conserva l’archivio nello schema 12.
