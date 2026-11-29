@@ -20,7 +20,7 @@ async function login(page,user,pass){
  await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#loginPass').press('Enter')]);
  await page.waitForFunction(()=>window.FC?.getRole());
  await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
- if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await page.locator('#termsGo').click();}
+ if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await Promise.all([page.waitForNavigation({waitUntil:'networkidle'}),page.locator('#termsGo').click()]);await page.waitForFunction(()=>window.FC?.getRole());}
 }
 test('navigazione atleta, temi, API503 e logout eliminano dati privati',async({page})=>{
  await login(page,'coach',password);
@@ -62,7 +62,8 @@ test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async
   await p.goto('http://127.0.0.1:3000/');
   await p.evaluate(async()=>{await navigator.serviceWorker.ready;const cache=await caches.open('fuel-coach-state-obsolete');await cache.put('/api/state',new Response('private'));await FCDevice.purge();});
   await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  await ctx.setOffline(true);
+  // Spegne il solo server sintetico: anche il fetch del worker perde la rete.
+  if(server.exitCode===null){server.kill();await once(server,'exit');}
   const result=await p.evaluate(async()=>{const r=await fetch('/api/state');return {status:r.status,text:await r.text(),keys:await caches.keys()};});
   expect(result.status).toBe(503);expect(result.text).not.toContain('private');expect(result.keys.some(k=>k.startsWith('fuel-coach-state-'))).toBe(false);
  } finally {await ctx.close();}
