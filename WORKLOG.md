@@ -1,13 +1,17 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 29/11/2026 — ciclo affidabilità e sicurezza 4.11.0.
+Ultimo aggiornamento: 29/11/2026 — rilascio prodotto 4.12.0 e stato dei 15 punti.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.12.0 in verifica)
+## Stato attuale (4.12.0)
 
+- **Pubblicato**: **4.12.0** — diario rapido e coda cifrata facoltativa,
+  priorità coach, piano gara condiviso, qualità alimenti, decisioni settimanali,
+  feedback e preparazione pilota. **352 test**, **12 scenari Chromium/WebKit**.
+  Fonte `9fab0c9`, anche su `release/4.12.0`; ricevute nella sezione finale.
 - **Pubblicato**: **4.11.0** — ciclo affidabilità e sicurezza completato:
   hash delle password atleta, revoca sessioni, TOTP facoltativo, pulizia dati
   browser, backup tecnico con ripristino verificato, sonde reali e Playwright CI.
@@ -85,11 +89,13 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   da GitHub (POST `/api/cron/tick`, `x-cron-secret`, senza `sync=1`).
   Tenere il servizio sveglio 24/7 consuma fino a ~744 delle 750 ore mensili
   del piano Free nei mesi di 31 giorni.
-- **Restano**: attivazione personale facoltativa dell’autenticatore, canali esterni
-  scelti dal titolare, cron-job.org come sveglia indipendente opzionale; poi
-  diario più rapido, coda delle priorità del coach e validazione con utenti.
-  HTTP e Playwright in CI sono ora inclusi nel ciclo 4.11.0; la copertura
-  resta informativa. La migrazione a dati per entità va decisa su misure reali.
+- **Restano per chiudere le verifiche reali dei 15 punti**: configurare provider
+  e mittente email e provare la ricezione (punto 12); osservare cinque utenti,
+  incluso iPhone reale (punto 14). Sono pronti protocollo, feedback volontario,
+  metriche e preparazione del pilota (punto 15); avvio, supporto e accordi reali
+  spettano al titolare. Nessun risultato umano o recapito è stato inventato.
+  Restano facoltativi l'iscrizione personale TOTP e cron-job.org come sveglia
+  indipendente. Non c'è codice in sospeso per questi prerequisiti esterni.
 
 
 ---
@@ -99,8 +105,8 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
-| Ultimo rilascio pubblicato | `c491260` — versione **4.11.0** (anche su `release/4.11.0`); registro nei commit di documentazione successivi |
-| Versione in sviluppo | 4.12.0, schema 15: completamento tecnico delle priorità prodotto |
+| Ultimo rilascio pubblicato | `9fab0c9` — versione **4.12.0** (anche su `release/4.12.0`); registro nei commit di documentazione successivi |
+| Versione in sviluppo | —; attendono prerequisiti esterni le verifiche email e utenti reali |
 | Stato | rilascio verificato; questo aggiornamento del registro chiude le ricevute |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
@@ -885,4 +891,40 @@ che tutti gli script di sintassi e dell'HTML siano inclusi nell'immagine.
 - QA browser: sette verifiche atleta (inclusa coda cifrata e gara bozza) e
   cinque coach (priorità, decisione, approvazione, zoom 200%, tastiera).
 - Immagine ricostruita dai COPY: controllo sintassi e avvio di ripristino isolato
-  riusciti. Verifiche finali CI/Render da registrare dopo la pubblicazione.
+  riusciti. Verifiche finali CI/Render registrate qui sotto.
+
+
+### Ricevute finali 4.12.0
+
+- Fonte **`9fab0c9`** su `main` e `release/4.12.0`.
+  Render **`dep-dc64qda9lscs7382cgl0` live**, versione servita **4.12.0**.
+- **CI `46281999088`: success**, Node 20/22/24 e **12 scenari** su Chromium e
+  WebKit: navigazione/temi, retry 503, MFA, diario/coda cifrata/gara, priorità e
+  decisione coach, approvazione, zoom/tastiera e API irraggiungibile con PWA.
+  Controllo sintassi e **352/352 test locali** superati.
+- **Backup `46282354665`: success** sulla stessa fonte: cifrato, caricato,
+  riscaricato, decifrato e ripristinato in isolamento prima della ricevuta.
+  **Keepalive `46282354865`: success**. Anche i primi run della 4.12.0,
+  backup `46281658121` e Keepalive `46281658517`, erano riusciti.
+- Render health check aggiornato da `/healthz` a **`/readyz`**, verificato con
+  rilettura della configurazione. Piano **free** preservato; nessun acquisto.
+  `/healthz` resta liveness, `/readyz` e `/opsz` rispondono 200 e ops indica
+  archivio, cron e backup pronti.
+- Supabase **schema 15**, stessi **21 atleti**, **221 alimenti**, digest ID
+  `254b6665ee638a66cbd0511bbf4aa121`. Confronto JSON con la copia 50:
+  **21/21 record atleta precedenti interamente conservati**.
+- Login reali coach e admin: 200, ruoli corretti, credenziali filtrate;
+  sessioni di verifica chiuse. Nessuna password o chiave stampata.
+- Browser online: **79 controlli** tab/tema/layout più **6 controlli** nuovi
+  in sola lettura: diario, consenso offline, ricerca e metadati, maschera gara,
+  consenso feedback non preselezionato e isolamento 403 fra account.
+  Nessuna registrazione clinica di prova inserita. Console: nessuna eccezione
+  JavaScript; il 403 della prova di isolamento è atteso.
+- Un primo tentativo cloud agiva su una vecchia scheda inattiva: ripetuto
+  sulla scheda corretta e riuscito. La prima CI WebKit ha trovato un controllo
+  fragile che cercava “250” anche nel timestamp/cifrato; sostituito con verifica
+  della struttura e decifratura AES-GCM. La prova coach ora prepara una bozza
+  indipendente e non dipende dall'esito del test atleta precedente.
+- I punti 12 e 14 **non sono dichiarati chiusi**: nessun provider email
+  configurato, nessuna prova di ricezione né cinque sessioni umane eseguite.
+  Preparazione e criteri del punto 15 sono consegnati in `PILOT.md`.
