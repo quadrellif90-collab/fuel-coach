@@ -6,8 +6,12 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.9.0)
+## Stato attuale (4.10.0)
 
+- **Pubblicato**: **4.10.0** — prove di tolleranza, richieste e risposte sul
+  piano, versioni motivate, completezza dei dati e verifica prima dell’invito.
+  Schema v13, 339 test e verifica browser locale/online completati (dettagli
+  nella sezione finale di questo registro).
 - **Pubblicato**: **4.9.0** — nuova dashboard atleta, navigazione
   desktop/mobile, temi chiaro/scuro/Sistema, rimozione della password iniziale
   pubblica e rotazione delle sole credenziali iniziali. 311 test superati,
@@ -94,7 +98,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
-| Ultimo rilascio pubblicato | `5a3fc7d` — versione **4.9.2** (anche su `release/4.9.2`); registro aggiornato nei commit di documentazione successivi |
+| Ultimo rilascio pubblicato | `8a9712c` — versione **4.10.0** (anche su `release/4.10.0`); registro aggiornato nei commit di documentazione successivi |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
 | Stato | allineato a `main`: nessuna modifica non committata (`artifacts/` è in `.gitignore`) |
 
@@ -766,5 +770,15 @@ completezza dei dati recenti, benvenuto e anteprima prima dell’invito.
   verrà verificata da Render (Docker non disponibile nella VM).
 - Copia pre-rilascio creata e verificata in Supabase: backup 45, schema 12,
   29/11/2026 12:50:54 UTC. Nessuna credenziale stampata o salvata nei file.
-- Rilascio autorizzato su main: esiti di CI, deploy e verifica online da
-  registrare dopo la pubblicazione.
+- Pubblicato su main e release/4.10.0: commit `8a9712c`. Render deploy
+  `dep-dc620nlbedkc73f85280` live; CI `46264632766` success.
+- Migrazione persistita su Supabase: schema 13, stessi 21 atleti (identificativi
+  invariati) e 221 alimenti rispetto al backup pre-rilascio 45.
+- Playwright online: 79 verifiche di navigazione/tema più 9 controlli delle
+  nuove funzioni in sola lettura. Provati apertura delle maschere, dati del
+  proprio percorso e rifiuto 403 della richiesta per un altro atleta.
+  Nessuna registrazione di prova inserita nei dati di produzione.
+- Tutti i 24 script rispondono 200 con Content-Type JavaScript e URL versione
+  4.10.0. Service worker attivo e sole cache 4.10.0; nessun errore inatteso di
+  console/rete (il 403 della prova di isolamento è atteso).
+- Keepalive manuale sul commit di rilascio: run `46264837489`, success.
