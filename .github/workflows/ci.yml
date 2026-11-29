@@ -85,7 +85,8 @@ jobs:
           fi
           echo "Nessun file di dati tracciato."
   browser:
-    runs-on: ubuntu-latest
+    # Allineato alla piattaforma supportata dalla versione Playwright bloccata.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
