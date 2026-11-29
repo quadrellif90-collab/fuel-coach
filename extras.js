@@ -255,6 +255,13 @@
       if (view.tab === 'salute') body += window.FCCoaching.confidenceCard(a);
     }
 
+    if (window.FCProductView) {
+      if (view.tab === 'diario') body = FCProductView.diary(a) + body;
+      if (view.tab === 'profilo') body += FCProductView.feedback(a);
+      if (view.tab === 'oggi') body += FCProductView.weekly(a, false);
+      if (view.tab === 'allenamenti') body += FCProductView.races(a, false);
+    }
+
     /* I prossimi impegni del coach compaiono dove l'atleta guarda il piano. */
     if ((view.tab === 'oggi' || view.tab === 'piano') && window.FCCalendarView && window.FCCalendarView.athleteUpcoming) {
       body += window.FCCalendarView.athleteUpcoming(a);
@@ -496,6 +503,7 @@
           '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
         '</div>' +
         '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div>' +
+        '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
         '<div id="xFoodResults" style="margin-top:10px"></div>' +
       '</div>' +
 
@@ -693,6 +701,8 @@
     host.innerHTML = '<div class="empty">Ricerca in corso…</div>';
     api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
       var foods = Array.isArray(data.foods) ? data.foods : [];
+      var source = (document.getElementById('xFoodSource') || {}).value || 'all';
+      foods = foods.filter(function(f) { var local=!!f.libraryId || (state().foods || []).some(function(x){return x.id===f.id;}); return source==='all' || (source==='library'?local:!local); });
       var notice = data.notice ? '<div class="notice" style="margin:0 0 10px">' + esc(data.notice) + '</div>' : '';
       if (!foods.length) {
         host.innerHTML = notice + '<div class="empty">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
@@ -741,7 +751,10 @@
         source: food.source || 'esterno'
       };
     }
-    api('POST', '/api/food-log', payload).then(function (r) {
+    var request = inLibrary && window.FCOffline ? FCOffline.send(Object.assign({kind:'food'},payload)) : api('POST', '/api/food-log', payload);
+    request.then(function (r) {
+      if(r.queued){X.toast('In attesa di sincronizzazione');X.render();return;}
+      if(r.foodLog){FC.acceptProduct(r);X.render();X.toast('Aggiunto al diario');return;}
       if (r.ok) {
         var a = currentAthlete();
         if (a) { a.foodLog = a.foodLog || []; a.foodLog.push(r.entry); }
@@ -752,15 +765,8 @@
   };
 
   function addHydration(amount) {
-    api('POST', '/api/hydration', { amount: amount }).then(function () {
-      var a = currentAthlete();
-      if (a) {
-        a.hydration = a.hydration || [];
-        a.hydration.push({ id: 'h_' + Date.now(), amount: amount, date: X.today(), loggedAt: Date.now() });
-      }
-      X.toast('+' + amount + ' ml');
-      X.render();
-    }).catch(function (error) { X.toast((error && error.message) || 'Non registrato', true); });
+    var request = window.FCOffline ? FCOffline.send({kind:'water',date:X.today(),amount:amount}) : api('POST','/api/hydration',{amount:amount});
+    request.then(function(r){if(r.queued)X.toast('Acqua in attesa di sincronizzazione');else{if(r.athleteId)FC.acceptProduct(r);X.toast('+'+amount+' ml');}X.render();}).catch(function(e){X.toast(e.message||'Non registrato',true);});
   }
 
   /* ---------------- collegamento iniziale ---------------- */

@@ -248,3 +248,14 @@ Tutte le password atleta usano scrypt con salt casuale. Lo schema 14 migra i
 codici esistenti conservando l'accesso e rimuove i valori leggibili. Coach e
 admin possono soltanto impostare una nuova password o vedere una sola volta
 quella appena generata; nessuna API pubblica espone hash o vecchie password.
+
+
+## Coda facoltativa (4.12.0)
+
+Unica eccezione alla politica predefinita senza persistenza privata: una coda
+scelta esplicitamente dall'atleta, AES-GCM con IV casuale e account come dati
+autenticati. La chiave casuale dura nella sessione della scheda, separata dal
+payload cifrato in localStorage. Massimo 100 invii, TTL 24 ore, eliminazione al
+logout. Non protegge da XSS o dispositivo compromesso. Il server verifica
+sempre account, dati e chiave idempotente (fino a 1000 operazioni/7 giorni).
+Le modifiche al piano gara azzerano l'approvazione e verificano la versione.

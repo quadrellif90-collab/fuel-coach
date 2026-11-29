@@ -144,3 +144,20 @@ piano. Le prove si possono eliminare singolarmente. Tutti questi dati sono
 inclusi nell’esportazione personale e rimossi insieme all’account; le copie
 nei backup seguono la conservazione già descritta. La verifica del primo
 accesso è di sola lettura e non crea sessioni né nuovi inviti.
+
+
+## Funzioni facoltative dalla 4.12.0
+
+Il feedback di utilizzo è volontario e visibile al proprio coach: attività,
+tempo dichiarato, facilità, esito e nota. Non inserire dati sanitari nella
+nota. Sono conservate le ultime 20 prove per atleta, cancellate con il profilo.
+
+Di default i dati privati richiedono la rete. Attivando la coda offline nel
+Diario, le sole registrazioni di pasti della libreria e acqua non ancora
+inviate restano cifrate sul dispositivo per massimo 24 ore e 100 invii, legate
+all'account e alla sessione della scheda. Il logout le elimina; perdere la sessione della
+scheda perde la chiave. La coda può essere eliminata esplicitamente. I file
+per la gara scaricati volontariamente restano sotto il controllo dell'utente.
+
+Le voci scadute non vengono inviate; il residuo cifrato viene eliminato al
+successivo accesso alla coda o avvio dell’app.

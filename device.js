@@ -6,6 +6,7 @@
   function clearLegacy() { try { legacy.forEach(function (key) { localStorage.removeItem(key); }); } catch (_) {} }
   async function purge() {
     clearLegacy();
+    if (window.FCOffline) window.FCOffline.clear();
     try { sessionStorage.removeItem(sessionKey); } catch (_) {}
     if (window.caches) {
       var keys = await caches.keys();

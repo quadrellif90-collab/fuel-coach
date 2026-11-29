@@ -6,7 +6,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.11.0)
+## Stato attuale (4.12.0 in verifica)
 
 - **Pubblicato**: **4.11.0** — ciclo affidabilità e sicurezza completato:
   hash delle password atleta, revoca sessioni, TOTP facoltativo, pulizia dati
@@ -100,7 +100,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
 | Ultimo rilascio pubblicato | `c491260` — versione **4.11.0** (anche su `release/4.11.0`); registro nei commit di documentazione successivi |
-| Versione in sviluppo | —; prossimo ciclo di prodotto da scegliere dalle priorità annotate |
+| Versione in sviluppo | 4.12.0, schema 15: completamento tecnico delle priorità prodotto |
 | Stato | rilascio verificato; questo aggiornamento del registro chiude le ricevute |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
@@ -846,3 +846,43 @@ completezza dei dati recenti, benvenuto e anteprima prima dell’invito.
 - Correzioni emerse nel rilascio: script mancanti nell’immagine Docker,
   runner browser fissato a Ubuntu 24.04, attesa esplicita dei reload login e
   consenso, chiusura unica del server sintetico. Tutte incluse nella CI verde.
+
+
+## 4.12.0 — completamento delle priorità prodotto
+
+La mail Render «Exited with status 1» sul commit `94c08c9` si riferisce alla
+prima build 4.11.0, corretta con `e94f459` (script nel Dockerfile). Prima di
+questo lavoro, Render `dep-dc63t7gae00c73fclskg` era live su `d61ed26`, con CI
+`46276170737` riuscita e sito 4.11.0 pronto. Il controllo Docker ora verifica
+che tutti gli script di sintassi e dell'HTML siano inclusi nell'immagine.
+
+| Punto della revisione | Stato ed evidenza |
+|---|---|
+| 1 Backup indipendente | Chiuso in 4.11.0, artefatto riscaricato e ripristinato automaticamente |
+| 2 Accessi | Chiuso tecnicamente in 4.11.0; iscrizione TOTP personale facoltativa |
+| 3 Dati sul dispositivo | Politica predefinita senza archivio privato; eccezione cifrata con scelta esplicita per la coda della 4.12.0 |
+| 4 Monitor | Due monitor UptimeRobot UP, archivio reale e freschezza cron/backup |
+| 5 Browser CI | Chromium e WebKit; navigazione, temi, errori, TOTP, PWA, flussi prodotto |
+| 6 Cancellazioni e salvataggi | Coda allegati, rollback e idempotenza; nuovi invii serializzati anche se concorrenti |
+| 7 Diario veloce | Recenti/preferiti, porzioni, ripeti pasto, scelta fonte; prova QA sotto 30 secondi |
+| 8 Priorità coach | Inbox motivata con apertura scheda: richieste, messaggi, scadenze, sync e dati mancanti |
+| 9 Piano gara | Rifornimenti/prodotti/orari, bozza e approvazione coach, conflitti/versioni, export e stampa |
+| 10 Qualità alimenti | Fonte, unità, crudo/cotto, verifica, valori mancanti e allergeni; restrizioni visibili |
+| 11 Riepilogo | Conteggi reali più osservazioni, decisione e prossima azione del coach |
+| 12 Canale esterno | Scelta email; backend, preferenze e quiet hours già disponibili. Provider e prova di ricezione reali ancora da configurare |
+| 13 Offline in scrittura | Scelta per dispositivo/sessione, AES-GCM, account associato, scadenza, coda visibile, retry e deduplica server |
+| 14 Cinque utenti | Protocollo e raccolta volontaria pronti; prove automatizzate non sostituiscono cinque sessioni reali e iPhone reale |
+| 15 Pilota commerciale | Preparato in PILOT.md: un coach/cinque atleti/quattro settimane, criteri misurabili e metriche; avvio e accordi reali da fissare |
+
+- Nessun provider email, Telegram o WhatsApp risultava configurato alla verifica.
+  Richiesti al titolare mittente verificato, chiave nell'ambiente Render e
+  indirizzo autorizzato per la prova. Nessun invio reale è stato dichiarato.
+- Richiesti partecipanti disponibili e contatto di supporto per le prove reali.
+  Nessun utente contattato, nessun risultato, prezzo o accordo inventato.
+- Schema 15 additivo: preferiti, strategie gara, revisioni, feedback e chiavi
+  idempotenti restano protetti dai salvataggi di client precedenti.
+- Copia pre-rilascio **50**, schema **14**, **29/11/2026 15:21:29 UTC**.
+- QA browser: sette verifiche atleta (inclusa coda cifrata e gara bozza) e
+  cinque coach (priorità, decisione, approvazione, zoom 200%, tastiera).
+- Immagine ricostruita dai COPY: controllo sintassi e avvio di ripristino isolato
+  riusciti. Verifiche finali CI/Render da registrare dopo la pubblicazione.

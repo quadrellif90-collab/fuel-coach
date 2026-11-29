@@ -27,12 +27,13 @@ const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
 const coachingRoutes = require('./routes/coaching.js');
+const productRoutes = require('./routes/product.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.11.0';
+let APP_VERSION = '4.12.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -1027,6 +1028,7 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   delete out.sessions;
+  if (Array.isArray(out.athletes)) out.athletes.forEach(a => { delete a.diaryOps; });
   delete out.mfa;
   delete out.ops;
   delete out.attachmentDeletes;
@@ -1936,7 +1938,7 @@ const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'grou
 /* Le stesse regole del salvataggio intero: ciò che nasce dagli endpoint
    dedicati (note, check-in, salute, token) resta quello del server. */
 function preserveAthlete(a, p) {
-  ['fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
+  ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'diaryOps', 'fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
   a.coachingIntro = p.coachingIntro || '';
   a.planRevision = Number(p.planRevision) || 0;
   a.notes = mergeList(a.notes, p.notes);
@@ -2589,6 +2591,7 @@ async function api(req, res, pathname, searchParams) {
   const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
   if (await mfaHandler(moduleCtx)) return true;
   if (await coachingRoutes.handle(moduleCtx)) return true;
+  if (await productRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
@@ -4844,6 +4847,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
+  '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
+  '/extras-product.js': ['extras-product.js', 'application/javascript; charset=utf-8'],
+  '/offline.js': ['offline.js', 'application/javascript; charset=utf-8'],
   '/device.js': ['device.js', 'application/javascript; charset=utf-8'],
   '/extras-security.js': ['extras-security.js', 'application/javascript; charset=utf-8'],
   '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],

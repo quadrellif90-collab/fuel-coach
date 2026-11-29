@@ -61,7 +61,9 @@
     var per = macros.perServing;
     var value = scaleFor(recipe);
     var ingredients = scaled.ingredients.map(function (ing) {
-      return '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
+      var f=foods().find(function(f){return f.id===ing.foodId;});
+      var info=window.FCProductView&&f?'<details><summary>Fonte e allergeni</summary>'+FCProductView.quality(f,(FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}))||{})+'</details>':'';
+      return info + '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
     }).join('');
     var actions = o.athlete
       ? '<div class="row wrap" style="gap:6px">' +
@@ -100,7 +102,7 @@
     var catalog = ((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; });
     var tab = ui.tab;
 
-    var header = '<div class="card"><div class="card-head"><div><h2>Ricette</h2>' +
+    var header = '<div class="notice">'+(a.restrictions?'Le tue restrizioni: '+esc(a.restrictions)+'. ':'')+'Verifica ingredienti, allergeni e contaminazioni sull’etichetta; dati non dichiarati non significano assenza di allergeni.</div><div class="card"><div class="card-head"><div><h2>Ricette</h2>' +
         '<div class="hint">Il coach ne assegna alcune adattate ai tuoi fabbisogni; puoi anche crearne una dai tuoi pasti.</div></div>' +
         '<button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div>' +
       '<div class="tabs">' +
@@ -200,7 +202,9 @@
       preview = '<div class="notice"><b>' + esc(p.name) + '</b><br>' +
         'Porzione: ' + macros.kcal + ' kcal · P ' + FC.util.num1(macros.p) + ' · C ' + FC.util.num1(macros.c) + ' · G ' + FC.util.num1(macros.fat) +
         '<div class="ing-list" style="margin-top:8px">' + p.ingredients.map(function (ing) {
-          return '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
+          var f=foods().find(function(f){return f.id===ing.foodId;});
+      var info=window.FCProductView&&f?'<details><summary>Fonte e allergeni</summary>'+FCProductView.quality(f,(FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}))||{})+'</details>':'';
+      return info + '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
         }).join('') + '</div>' +
         '<p class="steps">' + esc(p.instructions) + '</p></div>' +
         '<label class="field"><span>Nome della ricetta</span><input class="input" id="xGenName" value="' + esc(ui.generator.name || p.name) + '"></label>';
@@ -334,7 +338,9 @@
             '<button class="btn primary sm" data-act="x-recipe-import" data-index="' + index + '">Importa</button></div>' +
             '<details><summary class="hint" style="cursor:pointer">Ingredienti</summary>' +
             recipe.ingredients.map(function (ing) {
-              return '<div class="ing-line"><span>' + esc(ing.name) + (ing.foodId ? ' ✓' : ' · da collegare') + '</span><b>' + ing.grams + ' g</b></div>';
+              var f=foods().find(function(f){return f.id===ing.foodId;});
+      var info=window.FCProductView&&f?'<details><summary>Fonte e allergeni</summary>'+FCProductView.quality(f,(FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}))||{})+'</details>':'';
+      return info + '<div class="ing-line"><span>' + esc(ing.name) + (ing.foodId ? ' ✓' : ' · da collegare') + '</span><b>' + ing.grams + ' g</b></div>';
             }).join('') + '</details></article>';
         }).join('') : '<div class="empty">Apri la ricerca per vedere le ricette pronte.</div>') + '</div></div>';
     } else {

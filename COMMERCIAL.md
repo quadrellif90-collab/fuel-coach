@@ -90,3 +90,11 @@ i clienti sono più di tre o quattro, non prima.
 4. Chi risponde al supporto, e in quanto tempo?
 5. Vuoi essere tu il titolare del trattamento (servizio tuo) o il responsabile
    (servizio del coach)?
+
+
+## Pilota preparato (4.12.0)
+
+Protocollo e criteri operativi in `PILOT.md`; metriche di attività e feedback
+volontario nel pannello del coach. Questi strumenti non equivalgono ad aver
+reclutato cinque utenti, eseguito sessioni o venduto il servizio. Prima del via
+servono persone disponibili, contatto di supporto, accordi e verifica privacy.

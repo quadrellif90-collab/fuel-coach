@@ -573,6 +573,13 @@
   };
   /* Le scritture del percorso aggiornano solo campi gestiti dal server.
      Anche la base del differenziale viene aggiornata senza perdere le bozze. */
+  FC.openProductAthlete = function(id) { if(!isStaff())return; UI.athleteId=id; UI.tab='piano'; UI.view='atleta'; render(); };
+  FC.acceptProduct = function(result) {
+    var a=athleteById(result.athleteId); if(!a)return;
+    var baseline=LOADED && LOADED.athletes && LOADED.athletes[a.id]?JSON.parse(LOADED.athletes[a.id]):null;
+    ['userFeedback','foodLog','hydration','foodFavorites','raceStrategies','weeklyReviews'].forEach(function(k){if(result[k]!==undefined){a[k]=result[k];if(baseline)baseline[k]=JSON.parse(JSON.stringify(result[k]));}});
+    if(baseline)LOADED.athletes[a.id]=canonical(baseline);
+  };
   FC.acceptCoaching = function (result) {
     var a = athleteById(result.athleteId);
     if (!a) return;
@@ -973,7 +980,7 @@
       '</article>';
     }).join('') || '<div class="empty-box">Nessun messaggio o check-in ricevuto. Le comunicazioni dei tuoi atleti compariranno qui.</div>';
     host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1><div class="sub">Messaggi e check-in degli atleti in un unico posto · ' + unread + ' da leggere</div></div>' +
-      '<button class="btn" data-nav="atleti">Vai agli atleti</button></div>' + cards;
+      '<button class="btn" data-nav="atleti">Vai agli atleti</button></div>' + (window.FCProductView ? FCProductView.attention(S) : '') + cards;
   }
 
   /* ===================== letteratura scientifica ===================== */
@@ -4341,7 +4348,7 @@
             if (mine.streak) cur.streak = mine.streak;
             if (mine.weightGoal !== undefined) cur.weightGoal = mine.weightGoal;
             if (mine.carbPeriodization) cur.carbPeriodization = mine.carbPeriodization;
-            ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
+            ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

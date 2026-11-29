@@ -1,0 +1,80 @@
+'use strict';
+const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching');
+const list=v=>Array.isArray(v)?v:[];
+function payload(a,today){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),summary:P.summary(a,today)};}
+async function run(ctx){
+ if(!/^\/api\/product(?:\/|$)/.test(ctx.pathname))return false;
+ const path=ctx.pathname,method=ctx.req.method;
+ if(ctx.isStaff&&path==='/api/product/pilot'&&method==='GET')return ctx.json(ctx.res,200,P.pilot(ctx.state.athletes,ctx.today));
+ if(ctx.isStaff&&path==='/api/product/attention'&&method==='GET')return ctx.json(ctx.res,200,{rows:P.attention(ctx.state.athletes,ctx.today)});
+ const body=method==='GET'?{}:(await ctx.body(ctx.req))||{};
+ const wanted=String(method==='GET'?ctx.params.get('athleteId')||'':body.athleteId||'');
+ if(ctx.role==='atleta'&&wanted&&wanted!==ctx.selfId)return ctx.json(ctx.res,403,{error:'accesso riservato al proprio profilo'});
+ const a=ctx.athlete(ctx.role==='atleta'?ctx.selfId:wanted);if(!a)return ctx.json(ctx.res,404,{error:'atleta non trovato'});
+ if(path==='/api/product'&&method==='GET')return ctx.json(ctx.res,200,payload(a,ctx.today));
+ if(!ctx.ready)return ctx.json(ctx.res,503,{error:'archivio non pronto'});
+ let changes,action;
+ if(path==='/api/product/favorites'&&method==='POST'){
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'preferenze personali dell’atleta'});
+  if(!ctx.state.foods.some(f=>f.id===body.foodId))return ctx.json(ctx.res,404,{error:'alimento non trovato'});
+  let ids=list(a.foodFavorites).filter(id=>id!==body.foodId);if(body.favorite!==false)ids.push(body.foodId);
+  changes={foodFavorites:ids.slice(-40)};action='product.favorite';
+ }else if(path==='/api/product/diary'&&method==='POST'){
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'diario personale dell’atleta'});
+  const key=String(body.clientId||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))return ctx.json(ctx.res,400,{error:'identificativo operazione non valido'});
+  if(list(a.diaryOps).some(r=>r.id===key))return ctx.json(ctx.res,200,{ok:true,duplicate:true,...payload(a,ctx.today)});
+  if(!P.isDate(body.date)||body.date>P.days(ctx.today,1)||body.date<P.days(ctx.today,-30))return ctx.json(ctx.res,400,{error:'data non valida (ultimi 30 giorni)'});
+  const retained=list(a.diaryOps).filter(r=>r.at>Date.now()-7*86400000);
+  if(retained.length>=1000)return ctx.json(ctx.res,429,{error:'limite invii settimanale raggiunto: riprova più tardi'});
+  changes={diaryOps:retained.concat({id:key,at:Date.now()})};
+  if(body.kind==='water'){
+   const amount=Number(body.amount);if(!Number.isFinite(amount)||amount<=0||amount>3000)return ctx.json(ctx.res,400,{error:'quantità acqua non valida'});
+   changes.hydration=list(a.hydration).concat({id:'h_'+crypto.randomBytes(8).toString('hex'),date:body.date,amount,source:'app',loggedAt:Date.now()}).slice(-3000);
+  }else{
+   const meal=D.normalizeMeal(body.meal);if(!meal)return ctx.json(ctx.res,400,{error:'scegli il pasto'});
+   let entries=[];
+   if(body.repeatDate){
+    entries=list(a.foodLog).filter(r=>r.date===body.repeatDate&&D.normalizeMeal(r.meal)===meal).map(r=>({...r,id:'fl_'+crypto.randomBytes(8).toString('hex'),date:body.date,at:Date.now()}));
+    if(!entries.length||entries.length>30)return ctx.json(ctx.res,400,{error:'pasto precedente non disponibile'});
+   }else{
+    const f=ctx.state.foods.find(f=>f.id===body.foodId),grams=Number(body.grams);if(!f||!Number.isFinite(grams)||grams<=0||grams>3000)return ctx.json(ctx.res,400,{error:'alimento o porzione non validi'});
+    if(P.quality(f).missing.length)return ctx.json(ctx.res,400,{error:'valori nutrizionali incompleti: chiedi al coach di verificare l’alimento'});
+    const entry=D.recompute({foodId:f.id,foodName:f.name,meal,date:body.date,source:'libreria',grams:100},f,grams);entry.id='fl_'+crypto.randomBytes(8).toString('hex');entry.at=Date.now();entries=[entry];
+   }
+   if(list(a.foodLog).length+entries.length>10000)return ctx.json(ctx.res,409,{error:'limite diario raggiunto: contatta il coach'});
+   changes.foodLog=list(a.foodLog).concat(entries);
+  }action='product.diary';
+ }else if(path==='/api/product/race'&&method==='POST'){
+  const cleaned=P.cleanRace(body,ctx.today);if(cleaned.error)return ctx.json(ctx.res,400,cleaned);
+  const previous=list(a.raceStrategies).find(r=>r.id===body.id);
+  if(body.id&&!previous)return ctx.json(ctx.res,404,{error:'piano non trovato'});
+  if(previous&&Number(body.version)!==previous.version)return ctx.json(ctx.res,409,{error:'piano modificato: ricarica prima di salvare'});
+  if(body.status==='approved'&&!ctx.isStaff)return ctx.json(ctx.res,403,{error:'l’approvazione spetta al coach'});
+  if(!previous&&list(a.raceStrategies).length>=30)return ctx.json(ctx.res,409,{error:'limite piani gara raggiunto'});
+  const row={...cleaned.value,id:previous?previous.id:'race_'+crypto.randomBytes(8).toString('hex'),version:previous?previous.version+1:1,status:ctx.isStaff&&body.status==='approved'?'approved':'draft',updatedAt:Date.now(),author:ctx.role,history:previous?list(previous.history).concat({...previous,history:undefined}).slice(-10):[]};
+  changes={raceStrategies:list(a.raceStrategies).filter(r=>r.id!==row.id).concat(row)};action='product.race';
+ }else if(path==='/api/product/feedback'&&method==='POST'){
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'feedback personale dell’atleta'});
+  const seconds=Number(body.seconds),rating=Number(body.rating);
+  if(body.consent!==true||!['diary','plan','message','error'].includes(body.task)||!Number.isFinite(seconds)||seconds<1||seconds>3600||!Number.isInteger(rating)||rating<1||rating>5||typeof body.success!=='boolean')return ctx.json(ctx.res,400,{error:'completa prova, tempo, valutazione e consenso'});
+  changes={userFeedback:list(a.userFeedback).concat({id:'ux_'+crypto.randomBytes(8).toString('hex'),consentVersion:'ux-1',task:body.task,seconds,rating,success:body.success,note:String(body.note||'').slice(0,1000),createdAt:Date.now()}).slice(-20)};action='product.feedback';
+ }else if(path==='/api/product/review'&&method==='POST'){
+  if(!ctx.isStaff)return ctx.json(ctx.res,403,{error:'la decisione settimanale spetta al coach'});
+  const week=P.week(ctx.today),note=String(body.note||'').trim(),decision=String(body.decision||'').trim(),next=String(body.next||'').trim();
+  if(!note||!decision||!next||[note,decision,next].some(s=>s.length>1500))return ctx.json(ctx.res,400,{error:'completa osservazioni, decisione e prossima azione (massimo 1500 caratteri)'});
+  changes={weeklyReviews:list(a.weeklyReviews).filter(r=>r.week!==week).concat({week,note,decision,next,updatedAt:Date.now()}).slice(-52)};action='product.review';
+ }else return ctx.json(ctx.res,405,{error:'operazione non consentita'});
+ if(!(await C.commit(ctx,a,changes)))return ctx.json(ctx.res,503,{error:'salvataggio non riuscito: riprova'});
+ ctx.audit(action,a.id,{});return ctx.json(ctx.res,200,{ok:true,...payload(a,ctx.today)});
+}
+let queue=Promise.resolve(),pending=0;
+async function handle(ctx){
+ if(!/^\/api\/product(?:\/|$)/.test(ctx.pathname))return false;
+ if(ctx.req.method==='GET')return run(ctx);
+ if(pending>=100)return ctx.json(ctx.res,429,{error:'troppe operazioni in attesa: riprova'});
+ pending++;
+ const result=queue.then(()=>run(ctx));
+ queue=result.catch(()=>{}).finally(()=>{pending--;});
+ return result;
+}
+module.exports={handle};

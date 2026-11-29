@@ -56,6 +56,19 @@ test('autenticatore: setup, conferma e recupero dalla UI',async({page})=>{
  await page.locator('#mfaPassword').fill(password);await page.locator('#mfaCode').fill(recovery[0]);await page.locator('[data-mfa="disable"]').click();await expect(page.locator('#modal')).toContainText('Verifica disattivata.');
 });
 
+test('percorso prodotto: diario veloce, coda cifrata e piano gara',async({page})=>{
+ await login(page,'coach',password);
+ const response=await page.request.get('/api/state');const state=await response.json();const a=state.athletes[0];
+ await page.request.post('/api/code',{headers:{'X-Requested-With':'fuel-coach'},data:{id:a.id,code:athletePassword}});
+ await page.request.post('/api/logout',{headers:{'X-Requested-With':'fuel-coach'}});
+ await login(page,state.auth[a.id].user,athletePassword);
+ const flow=require('../product-flow');await flow(page);
+});
+
+test('coach: priorità, decisione e approvazione gara, zoom e tastiera',async({page})=>{
+ await login(page,'coach',password);const flow=require('../product-staff-flow');await flow(page);
+});
+
 test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async ({ browser }) => {
  const ctx=await browser.newContext({serviceWorkers:'allow'});const p=await ctx.newPage();
  try {

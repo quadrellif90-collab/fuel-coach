@@ -94,5 +94,5 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefix test/browser
-      - run: cd test/browser && npx playwright install --with-deps chromium
+      - run: cd test/browser && npx playwright install --with-deps chromium webkit
       - run: npm test --prefix test/browser

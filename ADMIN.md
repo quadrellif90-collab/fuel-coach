@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.11.0** — schema dell'archivio **v14**.
+Versione dell'app descritta: **4.12.0** — schema dell'archivio **v15**.
 
 ---
 
@@ -695,3 +695,27 @@ La copia pre-schema14 è la **47**, schema13, 29/11/2026 14:41:55 UTC. Per un
 ritorno a codice precedente serve un ripristino controllato: non abbassare
 manualmente il numero dello schema. Le chiavi di cifratura esterne restano
 necessarie per recuperare token e segreti TOTP, anche quando il JSON è integro.
+
+
+## 4.12.0: diario, gara e pilota
+
+Inbox riunisce richieste aperte, messaggi, controlli in scadenza, errori noti
+nelle connessioni e dati mancanti. Sono segnalazioni operative, non diagnosi.
+Apri la scheda per decisione settimanale e approvazione del piano gara.
+Ogni modifica a un piano gara richiede una nuova approvazione; la versione
+attesa impedisce di sovrascrivere una modifica concorrente. Storico: dieci copie.
+
+Preferiti, piani gara, revisioni e feedback volontari sono campi del server:
+un vecchio client non li cancella salvando la sua copia. I nuovi invii del
+diario usano una chiave di operazione per evitare duplicati dopo errori di rete.
+
+La coda offline richiede scelta esplicita nella scheda Diario. Ha limite 100
+invii e 24 ore, cifratura AES-GCM, chiave in sessionStorage e vincolo all'account.
+Non protegge da un dispositivo o browser già compromesso. Perdere la sessione della scheda perde la chiave; il successivo avvio elimina il residuo cifrato. Solo i dati
+in attesa sono persistiti, non il profilo completo. Ricette e alimenti esterni
+continuano a richiedere la rete. Se un invio è rifiutato, resta visibile come
+in attesa: correggere il problema oppure eliminare consapevolmente la coda.
+
+Il piano scaricato per gara è un file in chiaro richiesto dall'utente: va
+conservato e cancellato da lui. Per il pilota vedere `PILOT.md`; non ci sono
+pagamenti, utenti reclutati o promesse commerciali attivati automaticamente.

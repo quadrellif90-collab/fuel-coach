@@ -70,7 +70,7 @@
   }
   function welcome(a) { return a.coachingIntro ? card('Le indicazioni del tuo coach', '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.coachingIntro) + '</p>') : ''; }
   function staffPanel(a) {
-    return requestCard(a, true) + versionsCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
+    return (window.FCProductView ? FCProductView.weekly(a, true) + FCProductView.races(a, true) : '') + requestCard(a, true) + versionsCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
   }
   document.addEventListener('click', function (event) {
     var el = event.target.closest && event.target.closest('[data-coaching]');

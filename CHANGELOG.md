@@ -3,6 +3,17 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.12.0] — 2026-11-29
+
+- Diario rapido: recenti/preferiti, porzioni, ripetizione pasto e fonte di ricerca.
+- Inbox coach con priorità motivate; decisione e azione del riepilogo settimanale.
+- Piano gara condiviso con approvazione, conflitti, versioni e export/stampa.
+- Qualità e allergeni visibili senza trattare dati mancanti come garanzie.
+- Coda facoltativa cifrata per pasti e acqua, consenso sul dispositivo,
+  scadenza e idempotenza; pulizia al logout.
+- Feedback volontario, protocollo cinque utenti e preparazione pilota commerciale.
+- CI Chromium/WebKit e controllo dei file Docker. Schema 15 additivo.
+
 ## [4.11.0] — 2026-11-29
 
 - Password atleta con hash, migrazione senza reset, revoca sessioni e TOTP
