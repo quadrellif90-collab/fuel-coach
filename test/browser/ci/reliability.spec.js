@@ -66,7 +66,10 @@ test('percorso prodotto: diario veloce, coda cifrata e piano gara',async({page})
 });
 
 test('coach: priorità, decisione e approvazione gara, zoom e tastiera',async({page})=>{
- await login(page,'coach',password);const flow=require('../product-staff-flow');await flow(page);
+ await login(page,'coach',password);
+ const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
+ await page.request.post('/api/product/race',{headers:{'X-Requested-With':'fuel-coach'},data:{athleteId:a.id,title:'Piano gara QA staff',date:new Date().toISOString().slice(0,10),start:'08:00',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250}]}});
+ const flow=require('../product-staff-flow');await flow(page);
 });
 
 test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async ({ browser }) => {

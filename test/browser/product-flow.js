@@ -11,7 +11,13 @@ module.exports=async function productFlow(page){
  await page.locator('[data-product="offline"]').click();await page.locator('[data-product="offline"]').filter({hasText:'Disattiva'}).waitFor();
  let offline=true;await page.route('**/api/product/diary',async route=>{if(offline)await route.fulfill({status:503,contentType:'application/json',body:'{"error":"rete di prova non disponibile"}'});else await route.fallback();});
  await page.locator('[data-product="water"]').click();await page.locator('[data-product="sync"]').filter({hasText:'1 in attesa'}).waitFor();
- const stored=await page.evaluate(()=>({text:localStorage.getItem('fuelcoach.pending.v1'),count:FCOffline.count()}));check(stored.count===1&&!stored.text.includes('amount')&&!stored.text.includes('250'),'Coda cifrata senza payload leggibile');
+ const stored=await page.evaluate(async()=>{
+  const rows=JSON.parse(localStorage.getItem('fuelcoach.pending.v1')),r=rows[0];
+  const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',bytes(sessionStorage.getItem('fuelcoach.pending.key')),'AES-GCM',false,['decrypt']);
+  const plain=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(r.iv),additionalData:new TextEncoder().encode(r.owner)},key,bytes(r.data))));
+  return {count:FCOffline.count(),keys:Object.keys(r).sort().join(','),amount:plain.amount};
+ });check(stored.count===1&&stored.keys==='at,data,iv,owner'&&stored.amount===250,'Coda AES-GCM verificata senza payload leggibile');
  offline=false;await page.locator('[data-product="sync"]').click();await page.locator('[data-product="sync"]').filter({hasText:'0 in attesa'}).waitFor();check(true,'Retry offline riuscito');
  await tab('allenamenti');await page.locator('[data-product="race-new"]').click();await page.locator('#raceTitle').fill('Piano gara QA '+Date.now());await page.locator('#raceRows').fill('20 | Gel provato | 25 | 250 | tasca\n50 | Borraccia | 30 | 500 | ristoro');await page.locator('[data-product="race-save"]').click();await page.locator('#modal.on').waitFor({state:'hidden'});check(await page.locator('.athlete-content').innerText().then(s=>s.includes('Bozza')),'Gara atleta resta bozza');
  await tab('ricette');check((await page.locator('.athlete-content').innerText()).includes('contaminazioni'),'Allergeni senza falsa garanzia');
