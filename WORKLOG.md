@@ -62,10 +62,11 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 - **Variabili Render presenti** (28/11/2026): `PORT`, `SUPABASE_URL`,
   `SUPABASE_SERVICE_KEY`, `COACH_PASSWORD`, `ADMIN_PASSWORD`. Mancano ancora
   `FC_SECRET_KEY`, `CRON_SECRET`, le chiavi email/Telegram/WhatsApp e `STRAVA_*`.
-- **Restano** (in ordine): provare i pannelli nuovi in un browser vero; sprint B
-  (scelta della fonte alimentare nel diario, pulizia di `renderSpesa`); sprint C
-  (test HTTP delle rotte, copertura in CI); le variabili d'ambiente su Render
-  elencate in fondo a questo file.
+- **Restano** (in ordine): sprint B (scelta della fonte alimentare nel diario,
+  pulizia di `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI);
+  le variabili d'ambiente su Render elencate in fondo a questo file. I pannelli
+  nuovi sono stati provati in un browser vero sul sito 4.9.0 (dashboard, temi,
+  Salute, da coach e da atleta): quella voce è chiusa.
 
 ---
 
@@ -74,9 +75,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `03f98ec` — versione **4.9.0** (anche su `release/4.9.0`) |
+| Ultimo commit pubblicato | `03f98ec` — versione **4.9.0** (anche su `release/4.9.0`); il registro è aggiornato nei commit di sola documentazione successivi |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
-| Stato | `main` locale allineato a `03f98ec`; su questo branch restano solo l'aggiornamento di questo file e `artifacts/` (non tracciata) |
+| Stato | allineato a `main`: nessuna modifica non committata (`artifacts/` è in `.gitignore`) |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
 pubblicazione la `version` di `/api/health` deve coincidere con quella di

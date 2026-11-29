@@ -5,6 +5,9 @@ state.json
 *.state.json
 *.state.json.tmp
 
+# Schermate e log di verifica locali: servono solo a chi lavora sul progetto.
+artifacts/
+
 # Segreti e configurazione locale
 .env
 .env.*
