@@ -4922,6 +4922,14 @@ function applySecurityHeaders(res) {
   });
 }
 
+const storageProbe = require('./readiness').createProbe(async function () {
+  if (!USE_SUPABASE) return true;
+  const r = await sbFetch(SB_URL + '/rest/v1/fuel_state?id=eq.1&select=id&limit=1', { headers: sbHeaders() });
+  if (!r.ok) return false;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length === 1 && !lastRemoteError;
+});
+
 /* ---------------- avvio ---------------- */
 const server = http.createServer((req, res) => {
   applySecurityHeaders(res);
@@ -4943,13 +4951,16 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/readyz' || pathname === '/opsz') {
-    const ready = storageReady && !storageBlocker();
-    const ops = state && state.ops || {};
-    const cron = Date.now() - (ops.lastCronAt || 0) < 25 * 60000;
-    const backup = Date.now() - (ops.lastBackupAt || 0) < 36 * 3600000;
-    const ok = ready && (pathname === '/readyz' || (cron && backup));
-    res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup }));
+    void (async function () {
+      const ready = storageReady && !storageBlocker() && await storageProbe();
+      const ops = state && state.ops || {};
+      const cron = Date.now() - (ops.lastCronAt || 0) < 25 * 60000;
+      const backup = Date.now() - (ops.lastBackupAt || 0) < 36 * 3600000;
+      const ok = ready && (pathname === '/readyz' || (cron && backup));
+      res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup }));
+    })();
+    return;
   }
 
   /* rate limiting: solo le API, per non contare i file statici */

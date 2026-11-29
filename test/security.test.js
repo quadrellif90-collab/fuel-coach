@@ -30,3 +30,9 @@ test('cancellazioni file: fallimenti conservati, retry idempotente, save fallito
  assert.equal(await D.drain(state, async () => false, async () => ({ ok: true })), 1);
  assert.equal(await D.drain(state, async () => true, async () => ({ ok: true })), 0);
 });
+test('readiness: errore archivio rende il probe negativo, senza richieste duplicate', async () => {
+ let calls=0;const probe=require('../readiness').createProbe(async()=>{calls++;throw Error('storage offline');});
+ assert.deepEqual(await Promise.all([probe(),probe(),probe()]),[false,false,false]);assert.equal(calls,1);
+ assert.equal(await probe(),false);assert.equal(calls,1);
+ const recover=require('../readiness').createProbe(async()=>true);assert.equal(await recover(),true);
+});
