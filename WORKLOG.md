@@ -8,6 +8,10 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ## Stato attuale (4.11.0)
 
+- **Pubblicato**: **4.11.0** — ciclo affidabilità e sicurezza completato:
+  hash delle password atleta, revoca sessioni, TOTP facoltativo, pulizia dati
+  browser, backup tecnico con ripristino verificato, sonde reali e Playwright CI.
+  Schema 14, **346 test**; fonte `c491260`, anche su `release/4.11.0`.
 - **Pubblicato**: **4.10.0** — prove di tolleranza, richieste e risposte sul
   piano, versioni motivate, completezza dei dati e verifica prima dell’invito.
   Schema v13, 339 test e verifica browser locale/online completati (dettagli
@@ -64,25 +68,21 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   con deploy 4.9.0 `live` e health check impostato su `/healthz` (prima era
   vuoto: un deploy rotto sarebbe rimasto `live`).
 - **Variabili Render presenti** (29/11/2026): `PORT`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_KEY`, `CRON_SECRET`, `COACH_PASSWORD`, `ADMIN_PASSWORD`.
+  `SUPABASE_SERVICE_KEY`, `CRON_SECRET`, `BACKUP_TOKEN`, `COACH_PASSWORD`, `ADMIN_PASSWORD`.
   `COACH_PASSWORD` e `ADMIN_PASSWORD` sono state ruotate con valori generati da
   Render: le credenziali precedenti non funzionano più e i nuovi valori si
   leggono solo nel dashboard. Mancano ancora `FC_SECRET_KEY`, le chiavi
   email/Telegram/WhatsApp e `STRAVA_*`.
-- **Monitoraggio esterno** (29/11/2026): UptimeRobot configurato, monitor
-  `804845827` «Fuel Coach /healthz», URL `https://fuel-coach.onrender.com/healthz`,
-  HTTP ogni 5 minuti, email abilitata senza ritardo né ripetizione.
-  Prova DOWN/UP eseguita cambiando soltanto l’URL del monitor sul percorso
-  `/api/__monitor_test_404` (401), poi ripristinando `/healthz`: dashboard
-  tornato UP. L’utente ha confermato la ricezione di entrambe le email
-  DOWN e UP/Resolved: prova degli avvisi completata.
-  Keepalive GitHub autenticato già verificato (run `46248747451`).
-  cron-job.org non configurato/verificato: resta un’opzione per una sveglia
-  indipendente da GitHub con POST `/api/cron/tick` e header `x-cron-secret`,
-  senza `sync=1`.
-  Limite: `/healthz` restituisce 200 anche durante il caricamento dell’archivio;
-  il monitor HTTP verifica la raggiungibilità del processo, non che `ready`
-  sia true. Nessun controllo keyword configurato su questo monitor HTTP.
+- **Monitoraggio esterno** (29/11/2026): UptimeRobot aggiornato e verificato:
+  monitor **804845827** «Fuel Coach /readyz» e **804847878** «Fuel Coach /opsz»,
+  entrambi HTTP ogni 5 minuti, **UP**, un contatto email abilitato.
+  `/readyz` verifica anche Supabase con un probe reale condiviso per 30 secondi;
+  `/opsz` richiede cron recente (<25 min) e backup verificato recente (<36 h).
+  La prova email DOWN e UP/Resolved sul contatto esistente era già stata
+  confermata dall’utente; non è stata simulata una nuova indisponibilità in produzione.
+  Keepalive GitHub autenticato e backup ripristinato: esiti finali in fondo.
+  cron-job.org resta opzionale e non configurato: sarebbe una sveglia indipendente
+  da GitHub (POST `/api/cron/tick`, `x-cron-secret`, senza `sync=1`).
   Tenere il servizio sveglio 24/7 consuma fino a ~744 delle 750 ore mensili
   del piano Free nei mesi di 31 giorni.
 - **Restano**: attivazione personale facoltativa dell’autenticatore, canali esterni
@@ -99,9 +99,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
-| Ultimo rilascio pubblicato | `8a9712c` — versione **4.10.0** (anche su `release/4.10.0`); registro aggiornato nei commit di documentazione successivi |
-| Versione in sviluppo | **4.11.0**, schema 14: verifica e rilascio in corso |
-| Stato | ciclo sicurezza e affidabilità in corso; prove e ricevute nella sezione finale |
+| Ultimo rilascio pubblicato | `c491260` — versione **4.11.0** (anche su `release/4.11.0`); registro nei commit di documentazione successivi |
+| Versione in sviluppo | —; prossimo ciclo di prodotto da scegliere dalle priorità annotate |
+| Stato | rilascio verificato; questo aggiornamento del registro chiude le ricevute |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
 pubblicazione la `version` di `/api/health` deve coincidere con quella di
@@ -814,5 +814,35 @@ completezza dei dati recenti, benvenuto e anteprima prima dell’invito.
   digest identificativi `254b6665ee638a66cbd0511bbf4aa121`.
 - Verifiche locali: navigazione e temi atleta desktop/mobile **79 controlli**;
   TOTP UI, cache privata e recupero da errore Comunicazioni. Prova ripristino
-  isolato completata su copia QA. Esiti CI, deploy e backup reale da registrare
-  dopo la pubblicazione.
+  isolato completata su copia QA. Esiti finali registrati qui sotto.
+
+
+### Ricevute finali 4.11.0
+
+- Fonte del rilascio: **`c491260`** su `main` e `release/4.11.0`.
+  Deploy Render **`dep-dc63rh0jo6nc73dd5jh0`**, stato **live**.
+- **CI `46275813791`: success**. Test Node 20/22/24, copertura informativa,
+  scansione segreti e quattro scenari Chromium: tab/temi/pulizia locale,
+  errore 503 con retry, TOTP e recupero, service worker con server irraggiungibile.
+  Suite locale **346/346** e controllo sintassi superati.
+- **Backup `46276035957`: success** su `c491260`. Snapshot scaricato con
+  credenziale tecnica, cifrato AES-256, caricato e riscaricato dall’artefatto,
+  decifrato e avviato in isolamento; ricevuta salvata soltanto alla fine.
+  Anche il primo nuovo backup `46275056591` era riuscito.
+- **Keepalive `46276036996`: success** su `c491260`.
+- Produzione: `/healthz` versione **4.11.0**, `/readyz` e `/opsz` **200**;
+  ultimo esito ops: `ready:true`, `cron:true`, `backup:true`.
+- Login coach e admin eseguiti realmente: **200**, ruoli corretti; sessioni
+  di verifica chiuse. MFA disponibile per entrambi, iscrizione reale lasciata
+  alla persona che conserverà autenticatore e codici di recupero.
+- Confronto in memoria con la copia 47: **tutte le 21 password atleta precedenti
+  verificano i nuovi hash**, nessun codice leggibile nello stato corrente.
+  Schema **14**, stessi **21 atleti**, **221 alimenti** e digest identificativi
+  `254b6665ee638a66cbd0511bbf4aa121`. Nessun valore di credenziale stampato.
+- Browser produzione: **79 controlli** tab/temi su desktop e telefono, nessun
+  errore JavaScript rilevato. Prove di scrittura e guasto eseguite solo su QA.
+- Entrambi i monitor UptimeRobot risultano **UP**, intervallo **300 secondi**,
+  un contatto email abilitato. Non è stata inviata una nuova email di prova.
+- Correzioni emerse nel rilascio: script mancanti nell’immagine Docker,
+  runner browser fissato a Ubuntu 24.04, attesa esplicita dei reload login e
+  consenso, chiusura unica del server sintetico. Tutte incluse nella CI verde.

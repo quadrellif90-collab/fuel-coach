@@ -686,3 +686,12 @@ Eliminazioni e sostituzioni di allegati registrano prima una coda persistente,
 poi cancellano i byte. Un fallimento dello storage rimane in coda e viene
 ritentato dal lavoro periodico. Link firmati già emessi scadono entro 60 secondi.
 I backup mantengono i dati per il periodo di conservazione previsto.
+
+
+Stato verificato il 29/11/2026: monitor UptimeRobot 804845827 su `/readyz`
+e 804847878 su `/opsz`, entrambi UP, cinque minuti e contatto email attivo.
+Backup e Keepalive GitHub verificati sulla fonte `c491260` (ricevute nel WORKLOG).
+La copia pre-schema14 è la **47**, schema13, 29/11/2026 14:41:55 UTC. Per un
+ritorno a codice precedente serve un ripristino controllato: non abbassare
+manualmente il numero dello schema. Le chiavi di cifratura esterne restano
+necessarie per recuperare token e segreti TOTP, anche quando il JSON è integro.
