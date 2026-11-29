@@ -11,7 +11,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 - **Pubblicato**: **4.12.0** — diario rapido e coda cifrata facoltativa,
   priorità coach, piano gara condiviso, qualità alimenti, decisioni settimanali,
   feedback e preparazione pilota. **352 test**, **12 scenari Chromium/WebKit**.
-  Fonte `9fab0c9`, anche su `release/4.12.0`; ricevute nella sezione finale.
+  Fonte `3cae4ec`, anche su `release/4.12.0`; ricevute nella sezione finale.
 - **Pubblicato**: **4.11.0** — ciclo affidabilità e sicurezza completato:
   hash delle password atleta, revoca sessioni, TOTP facoltativo, pulizia dati
   browser, backup tecnico con ripristino verificato, sonde reali e Playwright CI.
@@ -105,7 +105,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
-| Ultimo rilascio pubblicato | `9fab0c9` — versione **4.12.0** (anche su `release/4.12.0`); registro nei commit di documentazione successivi |
+| Ultimo rilascio pubblicato | `3cae4ec` — versione **4.12.0** (anche su `release/4.12.0`); registro nei commit di documentazione successivi |
 | Versione in sviluppo | —; attendono prerequisiti esterni le verifiche email e utenti reali |
 | Stato | rilascio verificato; questo aggiornamento del registro chiude le ricevute |
 
@@ -896,15 +896,15 @@ che tutti gli script di sintassi e dell'HTML siano inclusi nell'immagine.
 
 ### Ricevute finali 4.12.0
 
-- Fonte **`9fab0c9`** su `main` e `release/4.12.0`.
-  Render **`dep-dc64qda9lscs7382cgl0` live**, versione servita **4.12.0**.
-- **CI `46281999088`: success**, Node 20/22/24 e **12 scenari** su Chromium e
+- Fonte **`3cae4ec`** su `main` e `release/4.12.0`.
+  Render **`dep-dc64tjojo6nc73deg760` live**, versione servita **4.12.0**.
+- **CI `46282645409`: success**, Node 20/22/24 e **12 scenari** su Chromium e
   WebKit: navigazione/temi, retry 503, MFA, diario/coda cifrata/gara, priorità e
   decisione coach, approvazione, zoom/tastiera e API irraggiungibile con PWA.
   Controllo sintassi e **352/352 test locali** superati.
-- **Backup `46282354665`: success** sulla stessa fonte: cifrato, caricato,
+- **Backup `46282825941`: success** sulla stessa fonte: cifrato, caricato,
   riscaricato, decifrato e ripristinato in isolamento prima della ricevuta.
-  **Keepalive `46282354865`: success**. Anche i primi run della 4.12.0,
+  **Keepalive `46282825909`: success**. Anche i primi run della 4.12.0,
   backup `46281658121` e Keepalive `46281658517`, erano riusciti.
 - Render health check aggiornato da `/healthz` a **`/readyz`**, verificato con
   rilettura della configurazione. Piano **free** preservato; nessun acquisto.
@@ -928,3 +928,10 @@ che tutti gli script di sintassi e dell'HTML siano inclusi nell'immagine.
 - I punti 12 e 14 **non sono dichiarati chiusi**: nessun provider email
   configurato, nessuna prova di ricezione né cinque sessioni umane eseguite.
   Preparazione e criteri del punto 15 sono consegnati in `PILOT.md`.
+
+- Controllo aggiuntivo accessi: `/api/coach-password` richiede una sessione
+  staff autenticata. Test HTTP e produzione confermano 401 senza sessione e
+  403 come atleta; il cambio legittimo del coach conserva password attuale,
+  revoca sessioni e resiste al riavvio. Inclusi nella CI verde della fonte finale.
+- Ultima verifica canali: email/Telegram/WhatsApp ancora non configurati;
+  il punto 12 resta in attesa dei prerequisiti esterni già richiesti.

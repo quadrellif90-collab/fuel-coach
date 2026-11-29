@@ -721,7 +721,7 @@ conservato e cancellato da lui. Per il pilota vedere `PILOT.md`; non ci sono
 pagamenti, utenti reclutati o promesse commerciali attivati automaticamente.
 
 
-Ricevute 4.12.0: fonte `9fab0c9`, CI Chromium/WebKit verde e backup con ripristino
+Ricevute 4.12.0: fonte `3cae4ec`, CI Chromium/WebKit verde e backup con ripristino
 verificato. Render ora usa **`/readyz`** come health check di avvio; `/healthz`
 resta disponibile come liveness. La vecchia mail di build fallita sul commit
 `94c08c9` riguarda lo script mancante nel Dockerfile della prima 4.11.0, già

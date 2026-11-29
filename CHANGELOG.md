@@ -13,6 +13,7 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
   scadenza e idempotenza; pulizia al logout.
 - Feedback volontario, protocollo cinque utenti e preparazione pilota commerciale.
 - CI Chromium/WebKit e controllo dei file Docker. Schema 15 additivo.
+- Cambio password coach consentito soltanto a sessioni staff autenticate.
 
 ## [4.11.0] — 2026-11-29
 
