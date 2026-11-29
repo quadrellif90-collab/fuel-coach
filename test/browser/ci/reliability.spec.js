@@ -15,7 +15,7 @@ test.beforeAll(async () => {
  for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:3000/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
  throw new Error('Server QA non pronto');
 });
-test.afterAll(async () => { if(server && server.exitCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
+test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
 async function login(page,user,pass){
  await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#loginPass').press('Enter')]);
  await page.waitForFunction(()=>window.FC?.getRole());
@@ -63,7 +63,7 @@ test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async
   await p.evaluate(async()=>{await navigator.serviceWorker.ready;const cache=await caches.open('fuel-coach-state-obsolete');await cache.put('/api/state',new Response('private'));await FCDevice.purge();});
   await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
   // Spegne il solo server sintetico: anche il fetch del worker perde la rete.
-  if(server.exitCode===null){server.kill();await once(server,'exit');}
+  if(server.exitCode===null && server.signalCode===null){server.kill();await once(server,'exit');}
   const result=await p.evaluate(async()=>{const r=await fetch('/api/state');return {status:r.status,text:await r.text(),keys:await caches.keys()};});
   expect(result.status).toBe(503);expect(result.text).not.toContain('private');expect(result.keys.some(k=>k.startsWith('fuel-coach-state-'))).toBe(false);
  } finally {await ctx.close();}
