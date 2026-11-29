@@ -93,8 +93,8 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 | Voce | Valore |
 |---|---|
-| Branch di lavoro | `main` |
-| Ultimo rilascio pubblicato | `23d5b80` — versione **4.9.1** (anche su `release/4.9.1`); registro aggiornato nei commit di documentazione successivi |
+| Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
+| Ultimo rilascio pubblicato | `5a3fc7d` — versione **4.9.2** (anche su `release/4.9.2`); registro aggiornato nei commit di documentazione successivi |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
 | Stato | allineato a `main`: nessuna modifica non committata (`artifacts/` è in `.gitignore`) |
 
@@ -727,6 +727,16 @@ ogni modifica (ultimo-che-vince, costo crescente).
   compatibilità del tema e assenza di cicli di richieste dopo errori API.
 - Script Playwright ripetibile: test/browser/athlete-smoke.js; rapporti locali
   in artifacts/athlete-playwright-smoke.json e relativo rapporto legacy.
-- Rilascio 4.9.2 autorizzato: controlli finali di sintassi, diff e 324 test
-  superati prima del commit. Esiti di deploy e verifiche online da registrare
-  dopo la pubblicazione.
+- Rilascio 4.9.2 pubblicato: commit `5a3fc7d` su `main` e `release/4.9.2`.
+  Render deploy `dep-dc608je0tbcc73emmuv0` **live** sullo stesso commit.
+- Verifiche online dopo deploy: `/healthz` 200, versione 4.9.2, ready true;
+  service worker attivo con sole cache fuel-coach-v4.9.2 e
+  fuel-coach-state-v4.9.2; tutti i 22 script versionati rispondono 200 con
+  Content-Type JavaScript.
+- Playwright in produzione: 79 controlli superati su desktop e telefono,
+  nessun errore JavaScript e nessuna richiesta fallita nelle 112 richieste
+  registrate durante il controllo. Verificate soltanto navigazione e
+  preferenze locali, senza modificare i dati sanitari in produzione.
+- CI GitHub `46254561446` **success**; Keepalive manuale `46254733607`
+  **success**, entrambi sul commit `5a3fc7d`.
+- Controlli finali locali: sintassi, diff e 324 test superati prima del commit.
