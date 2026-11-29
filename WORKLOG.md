@@ -59,9 +59,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   notturno verde, nessuna PR aperta; Render `fuel-coach` (Free, Francoforte)
   con deploy 4.9.0 `live` e health check impostato su `/healthz` (prima era
   vuoto: un deploy rotto sarebbe rimasto `live`).
-- **Variabili Render presenti** (28/11/2026): `PORT`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_KEY`, `COACH_PASSWORD`, `ADMIN_PASSWORD`. Mancano ancora
-  `FC_SECRET_KEY`, `CRON_SECRET`, le chiavi email/Telegram/WhatsApp e `STRAVA_*`.
+- **Variabili Render presenti** (29/11/2026): `PORT`, `SUPABASE_URL`,
+  `SUPABASE_SERVICE_KEY`, `CRON_SECRET`, `COACH_PASSWORD`, `ADMIN_PASSWORD`.
+  `COACH_PASSWORD` e `ADMIN_PASSWORD` sono state ruotate con valori generati da
+  Render: le credenziali precedenti non funzionano più e i nuovi valori si
+  leggono solo nel dashboard. Mancano ancora `FC_SECRET_KEY`, le chiavi
+  email/Telegram/WhatsApp e `STRAVA_*`.
+- **Monitoraggio esterno** (29/11/2026): codice e segreto sono pronti, gli
+  account dei servizi no. Resta da fare **a mano**, nel dashboard di ciascuno:
+  1. Render → Environment → `CRON_SECRET`: copiare il valore (non è in questo
+     file e non va scritto qui).
+  2. cron-job.org: job `POST https://fuel-coach.onrender.com/api/cron/tick`
+     ogni 5 minuti, header `x-cron-secret`, notifiche di fallimento via email
+     attive. Senza `?sync=1`, che terrebbe la richiesta appesa alle attività.
+  3. UptimeRobot: monitor HTTP(s) su `/healthz` ogni 5 minuti, keyword
+     `"ok":true`, alert sulla propria email; prova DOWN/UP cambiando l'URL in
+     `/api/__monitor_test_404` (risponde 401) e poi ripristinando `/healthz`.
+  4. Controllo finale: nei log Render devono comparire `POST /api/cron/tick` a
+     200 e `GET /healthz` ogni 5 minuti, senza cold start.
+  Attenzione: tenere il servizio sveglio 24/7 consuma ~744 delle 750 ore
+  mensili del piano Free.
 - **Restano** (in ordine): sprint B (scelta della fonte alimentare nel diario,
   pulizia di `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI);
   le variabili d'ambiente su Render elencate in fondo a questo file. I pannelli
@@ -363,11 +380,20 @@ resta di 7 giorni (scelta già fissata: dati sanitari e quota artefatti).
 
 ### Configurazione fatta su Render
 
-- `COACH_PASSWORD` e `ADMIN_PASSWORD` aggiunte (recupero accesso). **Vanno
-  rimosse** appena si è entrati e cambiata la password dall'app: finché ci sono,
-  vincono a ogni avvio.
-- Restano da mettere (facoltative): `CRON_SECRET`, `FC_SECRET_KEY`, chiavi
-  email/Telegram, `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET`.
+- `COACH_PASSWORD` e `ADMIN_PASSWORD`: **ruotate il 29/11/2026** con valori
+  generati da Render; le credenziali precedenti non funzionano più e i valori si
+  leggono solo nel dashboard (servizio `fuel-coach` → Environment). Restano in
+  ambiente di proposito: la variabile vince a ogni avvio, quindi è la sorgente di
+  verità per coach e amministratore. Prova: `/api/login-info` riporta
+  `coachPasswordFromEnv: true` e `adminPasswordFromEnv: true`, `needsSetup:
+  false`, archivio `ready` e `canWrite`.
+- `CRON_SECRET`: **attivo dal 29/11/2026**, generato da Render. Il prima/dopo si
+  verifica senza leggere il valore: `POST /api/cron/tick` rispondeva **503**
+  «CRON_SECRET non impostata», ora **403** «segreto non valido» senza header
+  corretto, e **200** con il riepilogo del lavoro quando il segreto è giusto
+  (provato in locale con un segreto usa-e-getta).
+- Restano da mettere (facoltative): `FC_SECRET_KEY`, chiavi email/Telegram,
+  `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET`.
 - **Strava non funziona perché mancano le sue credenziali**: senza
   `STRAVA_CLIENT_ID` la rotta `/api/strava/auth-url` risponde 503 con il motivo.
   Le credenziali si possono incollare anche dal pannello Integrazioni
@@ -424,8 +450,8 @@ Supabase, GitHub) e dal sito live.
 | Dove | Cosa | Perché |
 |---|---|---|
 | GitHub → Secrets | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BACKUP_PASSPHRASE` | senza, il backup notturno non esiste |
-| GitHub → Secrets | `SITE_URL`, `CRON_SECRET` (facoltativi) | keepalive + promemoria da sveglia esterna |
-| Render → Environment | `CRON_SECRET` (facoltativo), `FC_SECRET_KEY` (facoltativo), chiavi email/Telegram/Strava | canali e collegamenti facoltativi |
+| GitHub → Secrets | `SITE_URL`, `CRON_SECRET` (facoltativi) | keepalive + promemoria da sveglia esterna; oggi la sveglia è affidata a cron-job.org (vedi «Monitoraggio esterno») |
+| Render → Environment | `FC_SECRET_KEY` (facoltativo), chiavi email/Telegram/Strava | canali e collegamenti facoltativi (`CRON_SECRET` fatto il 29/11/2026) |
 | GitHub → Actions | primo **Run workflow** di «Keepalive» | risulta senza esecuzioni |
 
 ---
