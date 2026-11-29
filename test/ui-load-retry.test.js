@@ -46,3 +46,15 @@ for (const panel of ['clinic', 'connections']) {
     assert.equal(context.cache.error, '');
   });
 }
+
+
+test('comunicazioni: errore stabile fino a Riprova, senza richieste automatiche', async () => {
+ const source = fs.readFileSync(require.resolve('../extras-comms'), 'utf8');
+ let calls = 0;
+ const context = vm.createContext({ cache: {}, Date, api: async () => { calls++; throw new Error('503'); } });
+ vm.runInContext(source.slice(source.indexOf('  function load('), source.indexOf('  function athleteOptions(')), context);
+ const rerender = () => context.load(rerender);
+ context.load(rerender); await new Promise(r => setImmediate(r));
+ assert.equal(calls, 1); context.load(rerender); assert.equal(calls, 1);
+ context.cache.error = ''; context.load(rerender); await new Promise(r => setImmediate(r)); assert.equal(calls, 2);
+});

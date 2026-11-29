@@ -39,9 +39,13 @@ test('HTTP: cinque esperimenti, isolamento, salvataggio coach e riavvio', { time
   await start();
   const local = JSON.parse(fs.readFileSync(path.join(directory, 'state.json'), 'utf8'));
   const a = local.athletes[0], b = local.athletes[1];
-  const athlete = await login(local.auth[a.id].user, local.auth[a.id].code);
-  const second = await login(local.auth[b.id].user, local.auth[b.id].code);
   const coach = await login('coach', coachPass);
+  const firstPass = crypto.randomBytes(18).toString('hex');
+  const secondPass = crypto.randomBytes(18).toString('hex');
+  assert.equal((await request('POST', '/api/code', coach, { id: a.id, code: firstPass })).status, 200);
+  assert.equal((await request('POST', '/api/code', coach, { id: b.id, code: secondPass })).status, 200);
+  const athlete = await login(local.auth[a.id].user, firstPass);
+  const second = await login(local.auth[b.id].user, secondPass);
   assert.equal((await request('GET', '/api/coaching')).status, 401);
   assert.equal((await request('GET', '/api/coaching?athleteId=' + a.id, second)).status, 403);
   assert.equal((await request('POST', '/api/coaching/intro', athlete, { text: 'forged' })).status, 403);
@@ -65,7 +69,7 @@ test('HTTP: cinque esperimenti, isolamento, salvataggio coach e riavvio', { time
   assert.equal(r.body.fuelTrials.length, 1);
   assert.ok(r.body.readiness.every(row => row.ok));
   await stop(); await start();
-  r = await request('GET', '/api/coaching', await login(local.auth[a.id].user, local.auth[a.id].code));
+  r = await request('GET', '/api/coaching', await login(local.auth[a.id].user, firstPass));
   assert.equal(r.body.planHistory[0].reason, 'Prima settimana concordata');
   assert.equal(r.body.fuelTrials[0].symptoms, 0);
   assert.equal(r.body.planRequests[0].reply, 'Concordiamo l’alternativa nei Messaggi.');

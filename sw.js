@@ -1,15 +1,15 @@
 /* Fuel Coach — service worker.
    Regola: le richieste di navigazione e i file dell'app passano prima dalla
    rete, così una nuova pubblicazione arriva subito. La cache serve solo come
-   ripiego quando la rete non c'è. Lo stato (diario, training, calendario) è
-   l'unica risposta API che si conserva: senza rete l'app si apre con l'ultima
-   fotografia dei dati, in sola lettura. */
-const CACHE_NAME = 'fuel-coach-v4.10.0';
-const STATE_CACHE = 'fuel-coach-state-v4.10.0';
+   ripiego quando la rete non c'è. I dati privati richiedono la rete e non vengono conservati nella cache. */
+const CACHE_NAME = 'fuel-coach-v4.11.0';
+const STATE_CACHE = 'fuel-coach-state-v4.11.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/app.js',
+  '/device.js',
+  '/extras-security.js',
   '/coaching.js',
   '/extras-coaching.js',
   '/data.js',
@@ -51,7 +51,7 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(
-        keys.filter(function (k) { return k !== CACHE_NAME && k !== STATE_CACHE; })
+        keys.filter(function (k) { return k.indexOf('fuel-coach-') === 0 && k !== CACHE_NAME; })
             .map(function (k) { return caches.delete(k); })
       );
     })
@@ -75,37 +75,12 @@ function networkFirst(request) {
   });
 }
 
-/* Lo stato si conserva a parte: è la vista essenziale da riaprire offline. */
-function stateFirst(request) {
-  return fetch(request).then(function (response) {
-    if (response && response.ok) {
-      var clone = response.clone();
-      caches.open(STATE_CACHE).then(function (cache) { cache.put(request, clone); }).catch(function () {});
-    }
-    return response;
-  }).catch(function () {
-    return caches.match(request).then(function (cached) {
-      if (cached) return cached;
-      return new Response(JSON.stringify({ error: 'connessione assente: l’ultima copia dei dati non è disponibile' }), {
-        status: 503,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' }
-      });
-    });
-  });
-}
-
 self.addEventListener('fetch', function (event) {
   const request = event.request;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-
-  /* Stato dell'archivio: rete prima, ultima copia come ripiego (offline). */
-  if (url.pathname === '/api/state') {
-    event.respondWith(stateFirst(request));
-    return;
-  }
 
   /* Altre API: sempre rete. Se il server non risponde, un errore esplicito è
      meglio di una risposta vecchia spacciata per attuale. */
@@ -138,4 +113,5 @@ self.addEventListener('fetch', function (event) {
 /* Una nuova versione è pronta: chi ha l'app aperta riceve l'invito a ricaricare. */
 self.addEventListener('message', function (event) {
   if (event.data === 'skip-waiting') self.skipWaiting();
+  if (event.data === 'purge-private-data') event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.indexOf('fuel-coach-state-') === 0).map(k => caches.delete(k)))));
 });

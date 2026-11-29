@@ -678,7 +678,7 @@
       '<p class="hint" style="margin:0 0 10px">Il coach resta l’unico a poterla reimpostare se la dimentichi.</p>' +
       '<div class="grid" style="gap:8px">' +
         '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
-        '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 4 caratteri)" autocomplete="new-password">' +
+        '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 8 caratteri)" autocomplete="new-password">' +
         '<button class="btn primary" data-act="athleteChangePass">Cambia password</button>' +
       '</div></div>';
   }

@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const healthBook = require('../health.js');
 const bloodBook = require('../blood.js');
 const attachments = require('../attachments.js');
+const deletion = require('../attachment-deletes');
 
 const CAPS = {
   metrics: 3000,
@@ -157,9 +158,15 @@ async function handle(ctx) {
     const athlete = target(ctx, body.athleteId);
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     ensureArrays(athlete);
-    athlete.bloodPanels = athlete.bloodPanels.filter(function (p) { return p.id !== String(body.id || ''); });
+    const previous = { rows: athlete.bloodPanels, attachments: athlete.attachments, queue: (ctx.state.attachmentDeletes || []).slice() };
+    const row = athlete.bloodPanels.find(item => item.id === String(body.id || ''));
+    const removed = athlete.attachments.filter(meta => row && meta.id === row.attachmentId);
+    athlete.bloodPanels = athlete.bloodPanels.filter(item => item.id !== String(body.id || ''));
+    athlete.attachments = athlete.attachments.filter(meta => !removed.includes(meta));
     ctx.state.updatedAt = Date.now();
-    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    deletion.enqueue(ctx.state, removed);
+    if (!(await ctx.save())) { athlete.bloodPanels = previous.rows; athlete.attachments = previous.attachments; ctx.state.attachmentDeletes = previous.queue; return ctx.json(ctx.res, 503, { error: 'cancellazione non salvata' }); }
+    await deletion.drain(ctx.state, ctx.save);
     ctx.audit('health.blood-delete', athlete.id, {});
     return ctx.json(ctx.res, 200, { ok: true });
   }
@@ -188,9 +195,15 @@ async function handle(ctx) {
     const athlete = target(ctx, body.athleteId);
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     ensureArrays(athlete);
-    athlete.visits = athlete.visits.filter(function (v) { return v.id !== String(body.id || ''); });
+    const previous = { rows: athlete.visits, attachments: athlete.attachments, queue: (ctx.state.attachmentDeletes || []).slice() };
+    const row = athlete.visits.find(item => item.id === String(body.id || ''));
+    const removed = athlete.attachments.filter(meta => row && meta.id === row.attachmentId);
+    athlete.visits = athlete.visits.filter(item => item.id !== String(body.id || ''));
+    athlete.attachments = athlete.attachments.filter(meta => !removed.includes(meta));
     ctx.state.updatedAt = Date.now();
-    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    deletion.enqueue(ctx.state, removed);
+    if (!(await ctx.save())) { athlete.visits = previous.rows; athlete.attachments = previous.attachments; ctx.state.attachmentDeletes = previous.queue; return ctx.json(ctx.res, 503, { error: 'cancellazione non salvata' }); }
+    await deletion.drain(ctx.state, ctx.save);
     ctx.audit('health.visit-delete', athlete.id, {});
     return ctx.json(ctx.res, 200, { ok: true });
   }
@@ -276,21 +289,31 @@ async function handle(ctx) {
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi allegare solo ai tuoi documenti' });
     ensureArrays(athlete);
-    const stored = await attachments.put({
-      athleteId: athlete.id,
-      name: body.name,
-      mime: body.mime,
-      data: body.data,
-      kind: body.kind || 'referto'
-    }, { env: process.env });
+    const panel = body.panelId ? athlete.bloodPanels.find(p => p.id === body.panelId) : null;
+    const visit = body.visitId ? athlete.visits.find(v => v.id === body.visitId) : null;
+    if ((body.panelId && !panel) || (body.visitId && !visit) || (panel && visit)) return ctx.json(ctx.res, 400, { error: 'documento di destinazione non valido' });
+    if (athlete.attachments.length >= CAPS.attachments) return ctx.json(ctx.res, 400, { error: 'limite allegati raggiunto' });
+    const parent = panel || visit;
+    const oldId = parent && parent.attachmentId;
+    const previous = athlete.attachments.slice();
+    const oldQueue = (ctx.state.attachmentDeletes || []).slice();
+    const stored = await attachments.put({ athleteId: athlete.id, name: body.name, mime: body.mime, data: body.data, kind: body.kind || 'referto' }, { env: process.env });
     if (!stored.ok) return ctx.json(ctx.res, 400, { error: stored.error });
-    athlete.attachments = trim(athlete.attachments.concat([stored.meta]), CAPS.attachments);
-    const panel = body.panelId ? athlete.bloodPanels.find(function (p) { return p.id === body.panelId; }) : null;
-    if (panel) panel.attachmentId = stored.meta.id;
-    const visit = body.visitId ? athlete.visits.find(function (v) { return v.id === body.visitId; }) : null;
-    if (visit) visit.attachmentId = stored.meta.id;
+    const removed = previous.filter(meta => meta.id === oldId);
+    athlete.attachments = previous.filter(meta => meta.id !== oldId).concat([stored.meta]);
+    if (parent) parent.attachmentId = stored.meta.id;
     ctx.state.updatedAt = Date.now();
-    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'allegato caricato ma salvataggio non riuscito' });
+    deletion.enqueue(ctx.state, removed);
+    if (!(await ctx.save())) {
+      athlete.attachments = previous;
+      if (parent) { if (oldId) parent.attachmentId = oldId; else delete parent.attachmentId; }
+      ctx.state.attachmentDeletes = oldQueue;
+      deletion.enqueue(ctx.state, [stored.meta]);
+      await ctx.save();
+      await deletion.drain(ctx.state, ctx.save);
+      return ctx.json(ctx.res, 503, { error: 'allegato non salvato: riprova' });
+    }
+    await deletion.drain(ctx.state, ctx.save);
     ctx.audit('health.attachment', athlete.id, { kind: stored.meta.kind, bytes: stored.meta.bytes });
     return ctx.json(ctx.res, 200, { ok: true, attachment: attachments.publicMeta(stored.meta) });
   }

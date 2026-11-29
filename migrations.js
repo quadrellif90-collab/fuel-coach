@@ -3,7 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 13;
+const CURRENT_SCHEMA_VERSION = 14;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -165,6 +165,14 @@ function migrateState(input) {
       a.planRevision = Number(a.planRevision) || 0;
     });
     state.schemaVersion = 13;
+  }
+
+  if (version < 14) {
+    Object.values(state.auth || {}).forEach(function (entry) { require('./security').migrateCredential(entry); });
+    state.mfa = state.mfa || {};
+    state.ops = state.ops || {};
+    state.attachmentDeletes = Array.isArray(state.attachmentDeletes) ? state.attachmentDeletes : [];
+    state.schemaVersion = 14;
   }
 
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];

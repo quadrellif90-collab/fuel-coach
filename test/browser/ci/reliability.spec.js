@@ -1,0 +1,57 @@
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const crypto = require('node:crypto');
+const root = path.resolve(__dirname, '../../..');
+const directory = path.join(root, 'artifacts', 'browser-ci-' + process.pid);
+const password = crypto.randomBytes(18).toString('hex');
+const athletePassword = crypto.randomBytes(18).toString('hex');
+let server;
+test.beforeAll(async () => {
+ fs.mkdirSync(directory, { recursive: true });
+ server = spawn(process.execPath, ['server.js'], { cwd: root, env: { PATH: process.env.PATH, DATA_DIR: directory, PORT: '3000', NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password, FC_SECRET_KEY: crypto.randomBytes(32).toString('hex') }, stdio: 'ignore' });
+ for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:3000/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
+ throw new Error('Server QA non pronto');
+});
+test.afterAll(async () => { if(server && server.exitCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
+async function login(page,user,pass){
+ await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);await page.locator('#loginPass').press('Enter');
+ await page.waitForFunction(()=>window.FC?.getRole());
+ await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
+ if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await page.locator('#termsGo').click();}
+}
+test('navigazione atleta, temi, API503 e logout eliminano dati privati',async({page})=>{
+ await login(page,'coach',password);
+ const result=await page.evaluate(async pass=>{
+ const state=await(await fetch('/api/state')).json();const athlete=state.athletes[0];
+ const r=await fetch('/api/code',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fuel-coach'},body:JSON.stringify({id:athlete.id,code:pass})});
+ if(!r.ok)throw Error('reset QA fallito');await fetch('/api/logout',{method:'POST',headers:{'X-Requested-With':'fuel-coach'}});
+ return {user:state.auth[athlete.id].user};},athletePassword);
+ await login(page,result.user,athletePassword);
+ const smoke=require('../athlete-smoke');await smoke(page);
+ await page.evaluate(()=>{localStorage.setItem('fuelcoach.cache.v1','private');localStorage.setItem('fuelcoach.token','private');});
+ await page.reload();expect(await page.evaluate(()=>localStorage.getItem('fuelcoach.cache.v1'))).toBeNull();
+ await page.evaluate(async()=>{const c=await caches.open('fuel-coach-state-legacy');await c.put('/api/state',new Response('private'));await window.FCDevice.logout();});
+ expect(await page.evaluate(()=>sessionStorage.getItem('fuelcoach.token'))).toBeNull();
+ expect(await page.evaluate(async()=>(await caches.keys()).some(k=>k.startsWith('fuel-coach-state-')))).toBe(false);
+});
+test('comunicazioni 503: una richiesta, poi retry esplicito riuscito',async({page})=>{
+ await login(page,'coach',password);let calls=0;let fail=true;
+ await page.route('**/api/comms',async route=>{calls++;if(fail)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Prova indisponibilità'})});else await route.continue();});
+ await page.locator('[data-nav="comunicazioni"]:visible').first().click();
+ await expect(page.locator('[data-cm-retry]')).toBeVisible();await page.waitForTimeout(800);expect(calls).toBe(1);
+ fail=false;await page.locator('[data-cm-retry]').click();await expect(page.locator('#cmText')).toBeVisible();expect(calls).toBe(2);
+});
+test('autenticatore: setup, conferma e recupero dalla UI',async({page})=>{
+ await login(page,'coach',password);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
+ await page.locator('#mfaPassword').fill(password);await page.locator('[data-mfa="setup"]').click();
+ const secret=await page.locator('#modal code').innerText();const S=require('../../../security');
+ await page.locator('#mfaCode').fill(S.totp(secret,Math.floor(Date.now()/30000)));await page.locator('[data-mfa="enable"]').click();
+ await expect(page.locator('#modal')).toContainText('Verifica attiva.');const recovery=(await page.locator('#modal pre').innerText()).split('\n');expect(recovery.length).toBe(8);
+ await page.locator('#modal [data-close]').click();await page.locator('[data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
+ await page.locator('#mfaPassword').fill(password);await page.locator('#mfaCode').fill(recovery[0]);await page.locator('[data-mfa="disable"]').click();await expect(page.locator('#modal')).toContainText('Verifica disattivata.');
+});

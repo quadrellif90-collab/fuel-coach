@@ -12,6 +12,7 @@ COPY index.html app.js data.js server.js migrations.js integrations.js access.js
 COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
 COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ./
+COPY security.js mfa.js device.js extras-security.js attachment-deletes.js ./
 COPY routes ./routes
 
 # La sintassi si controlla durante la build: un errore di battitura emerge qui

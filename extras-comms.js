@@ -15,9 +15,10 @@
   var draft = { kind: 'messaggio', schedule: 'una-tantum', channels: ['app'] };
 
   function load(rerender) {
-    if (cache.loading) return;
+    if (cache.loading || cache.error) return;
     cache.loading = true;
     api('GET', '/api/comms').then(function (data) {
+      cache.error = '';
       cache.data = data;
       cache.at = Date.now();
       cache.loading = false;
@@ -164,7 +165,7 @@
     if (!cache.data) load(function () { render(host); });
     if (!cache.data) {
       host.innerHTML = '<div class="page-head"><h1>Comunicazioni</h1></div>' +
-        '<div class="card"><div class="empty">' + esc(cache.error || 'Caricamento…') + '</div></div>';
+        '<div class="card"><div class="empty">' + esc(cache.error || 'Caricamento…') + (cache.error ? '<button class="btn" data-cm-retry>Riprova</button>' : '') + '</div></div>';
       return;
     }
     host.innerHTML =
@@ -297,6 +298,7 @@
     var t = event.target;
     if (!t || !t.closest) return;
 
+    if (t.closest('[data-cm-retry]')) { cache.error = ''; load(function () { FC.util.render(); }); return; }
     var kind = t.closest('[data-cm-kind]');
     if (kind) { draft.kind = kind.getAttribute('data-cm-kind'); FC.util.render(); return; }
 

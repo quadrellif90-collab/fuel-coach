@@ -7,7 +7,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 
 | Categoria | Esempi | Dove vive |
 |---|---|---|
-| Identificativi | nome, nome utente, password di accesso | tabella `fuel_state` (Supabase) o `data/state.json` |
+| Identificativi | nome, nome utente, hash della password | tabella `fuel_state` (Supabase) o `data/state.json` |
 | Dati fisici | peso, altezza, anno di nascita, massa grassa | stesso archivio |
 | Dati di benessere | ore di sonno, energia percepita, aderenza al piano, FC a riposo, HRV, dolori muscolari | stesso archivio |
 | Valutazioni fisiologiche | bioimpedenziometria (massa magra e grassa, acqua, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance (lattato, VO2max, soglie, FTP) | stesso archivio |
@@ -50,7 +50,8 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Il dataset dimostrativo in `data.js` è fittizio e non contiene persone reali.
 - Le copie di sicurezza esportate dal pulsante Backup **non** contengono credenziali.
 - Il service worker PWA non cache dati sensibili: le richieste API passano sempre
-  per la rete (network-first).
+  per la rete, senza copia offline. Le copie private delle versioni precedenti
+  vengono eliminate all’avvio e al logout; le preferenze del tema restano.
 
 ## Conservazione e cancellazione
 

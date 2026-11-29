@@ -13,7 +13,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 | Inquilini | **uno solo**: un coach, un amministratore, gli atleti di quel coach |
 | Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo) |
 | Backup | storico orario nel database (14 giorni) + artefatto cifrato su GitHub (7 giorni) |
-| Ripristino | esiste, **mai provato** end-to-end |
+| Ripristino | esiste, prova automatica di ripristino isolato nel workflow backup (4.11.0) |
 | Hosting | Render Free: sospensione dopo 15 minuti di inattività |
 | Pagamenti | **nessuno**: non c'è abbonamento, non c'è fattura, non c'è un "cliente" nel modello |
 | Supporto | nessun canale, nessun tempo di risposta dichiarato |
@@ -60,7 +60,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 7. **Supporto.** Un indirizzo, un tempo di risposta dichiarato, una pagina di
    stato. Anche solo "risposta entro un giorno lavorativo" è una promessa che va
    rispettata.
-8. **Autenticazione più forte.** Oggi c'è una password; per un servizio a
+8. **Autenticazione più forte.** Password con hash e TOTP facoltativo sono disponibili; per un servizio a
    pagamento servono secondo fattore per amministratore e coach, e la possibilità
    di togliere l'accesso a un cliente.
 

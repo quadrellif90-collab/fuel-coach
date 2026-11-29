@@ -66,3 +66,13 @@ test('tutti gli script HTML e precaricati usano la versione del rilascio', async
     assert.ok(w.precached().includes('/' + script), 'script non disponibile offline: ' + script);
   }
 });
+
+test('lo stato privato non viene letto dalla cache offline', async () => {
+  const w = worker(false);
+  const request = new Request(w.origin + '/api/state');
+  w.cached.set(request.url, new Response('{"private":"legacy"}'));
+  let result; w.listeners.fetch({ request, respondWith: p => { result = p; } });
+  const response = await result;
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /legacy/);
+});

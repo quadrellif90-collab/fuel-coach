@@ -1,12 +1,12 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: sessione 4.9.0 (dashboard, temi e sicurezza accesso).
+Ultimo aggiornamento: 29/11/2026 — ciclo affidabilità e sicurezza 4.11.0.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.10.0)
+## Stato attuale (4.11.0)
 
 - **Pubblicato**: **4.10.0** — prove di tolleranza, richieste e risposte sul
   piano, versioni motivate, completezza dei dati e verifica prima dell’invito.
@@ -85,11 +85,12 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   sia true. Nessun controllo keyword configurato su questo monitor HTTP.
   Tenere il servizio sveglio 24/7 consuma fino a ~744 delle 750 ore mensili
   del piano Free nei mesi di 31 giorni.
-- **Restano** (in ordine): sprint B (scelta della fonte alimentare nel diario,
-  pulizia di `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI);
-  le variabili d'ambiente su Render elencate in fondo a questo file. I pannelli
-  nuovi sono stati provati in un browser vero sul sito 4.9.0 (dashboard, temi,
-  Salute, da coach e da atleta): quella voce è chiusa.
+- **Restano**: attivazione personale facoltativa dell’autenticatore, canali esterni
+  scelti dal titolare, cron-job.org come sveglia indipendente opzionale; poi
+  diario più rapido, coda delle priorità del coach e validazione con utenti.
+  HTTP e Playwright in CI sono ora inclusi nel ciclo 4.11.0; la copertura
+  resta informativa. La migrazione a dati per entità va decisa su misure reali.
+
 
 ---
 
@@ -99,8 +100,8 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
 | Ultimo rilascio pubblicato | `8a9712c` — versione **4.10.0** (anche su `release/4.10.0`); registro aggiornato nei commit di documentazione successivi |
-| Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
-| Stato | allineato a `main`: nessuna modifica non committata (`artifacts/` è in `.gitignore`) |
+| Versione in sviluppo | **4.11.0**, schema 14: verifica e rilascio in corso |
+| Stato | ciclo sicurezza e affidabilità in corso; prove e ricevute nella sezione finale |
 
 Il deploy su Render parte da solo con il push su `main`. Dopo ogni
 pubblicazione la `version` di `/api/health` deve coincidere con quella di
@@ -782,3 +783,36 @@ completezza dei dati recenti, benvenuto e anteprima prima dell’invito.
   4.10.0. Service worker attivo e sole cache 4.10.0; nessun errore inatteso di
   console/rete (il 403 della prova di isolamento è atteso).
 - Keepalive manuale sul commit di rilascio: run `46264837489`, success.
+
+
+## 4.11.0 — affidabilità e sicurezza (29/11/2026)
+
+- Schema 14: password atleta migrate a hash scrypt conservando quelle attuali;
+  reset monouso visibile solo al momento della generazione. Cambi/reset revocano
+  sessioni e inviti; le password scelte nell’app resistono ai deploy.
+- Autenticatore TOTP facoltativo per coach/admin, segreto cifrato e otto codici
+  monouso di recupero. Setup, conferma e disattivazione provati nella UI QA;
+  nessuna iscrizione MFA eseguita sugli account reali.
+- Nel browser restano solo file statici e preferenze; eliminate copie private
+  legacy e bearer persistenti. Logout con pulizia e notifica fra schede.
+- Backup tecnico indipendente da ADMIN_PASSWORD: BACKUP_TOKEN generato su Render
+  e trasferito cifrato nei GitHub Secrets senza stamparne il valore.
+  Workflow con cifratura, upload, download e ripristino isolato prima della ricevuta.
+- Sonde `/readyz` (archivio) e `/opsz` (cron <25 min, backup verificato <36 h).
+  Keepalive usa la sonda archivio e il tick autenticato ogni dieci minuti.
+- Comunicazioni: una richiesta fallita non genera un ciclo; retry esplicito.
+  Prova browser con 503: una richiesta iniziale, poi una sola richiesta riuscita.
+- Allegati: validazione destinazione, coda persistente per sostituzioni,
+  eliminazione visite/referti e account. Retry dal lavoro periodico.
+  Test HTTP conferma cancellazione fisica PDF e revoca dell’URL.
+- Salvataggi credenziali e piani: ripristino dello stato precedente in caso di
+  errore; prova HTTP con filesystem non scrivibile sul file temporaneo.
+- Playwright in CI: suite riproducibile con dipendenza bloccata, archivio sintetico
+  e browser Chromium sul runner; nessuna credenziale di produzione.
+- Prima del rilascio: copia Supabase **47**, schema **13**, creata
+  **29/11/2026 14:41:55 UTC**. Produzione: **21 atleti**, **221 alimenti**,
+  digest identificativi `254b6665ee638a66cbd0511bbf4aa121`.
+- Verifiche locali: navigazione e temi atleta desktop/mobile **79 controlli**;
+  TOTP UI, cache privata e recupero da errore Comunicazioni. Prova ripristino
+  isolato completata su copia QA. Esiti CI, deploy e backup reale da registrare
+  dopo la pubblicazione.

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const access = require('../access');
 const source = fs.readFileSync(require.resolve('../server'), 'utf8');
 function boot(state, envPassword) {
-  const context = vm.createContext({ state, PASSWORD_FROM_ENV: true,
+  const context = vm.createContext({ revokeAccountSessions: () => [], state, PASSWORD_FROM_ENV: true,
     COACH_PASSWORD: envPassword, ADMIN_PASSWORD_ENV: envPassword,
     COACH_USER: 'coach', ADMIN_USER: 'admin', console: { log() {} },
     sessions: new Map(), access, makePass: access.makePassword,

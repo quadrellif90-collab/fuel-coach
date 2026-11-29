@@ -3,6 +3,17 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.11.0] — 2026-11-29
+
+- Password atleta con hash, migrazione senza reset, revoca sessioni e TOTP
+  facoltativo per coach e amministratore, con codici di recupero monouso.
+- Dati privati esclusi dalla persistenza browser; pulizia cache e logout fra schede.
+- Backup tecnico separato dalla password admin, artefatto cifrato e ripristino
+  isolato verificato in GitHub Actions; sonde archivio e automazioni.
+- Comunicazioni: errore stabile con retry esplicito; allegati eliminati tramite
+  coda persistente e tentativi successivi.
+- Prove HTTP di sicurezza e Playwright nel workflow CI. Schema archivio 14.
+
 ## [4.10.0]
 
 - Diario della tolleranza durante gli allenamenti, con quantità effettive,

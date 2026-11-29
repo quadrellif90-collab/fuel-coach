@@ -226,3 +226,25 @@ Strava la cancellazione va chiesta nei loro account: è indicato nella risposta.
 - I formati degli allegati sono un elenco chiuso (PDF, JPG, PNG) con limite 6 MB.
 - Il rate limit globale (180 richieste al minuto per IP) copre anche le rotte
   nuove.
+
+
+## TOTP, dispositivo e operazioni
+
+Coach e admin possono attivare TOTP: segreto cifrato, codice non riutilizzabile,
+otto codici di recupero conservati solo come hash. Setup e disattivazione
+richiedono la password attuale; l'attivazione revoca le altre sessioni.
+La cifratura deve restare disponibile anche durante un ripristino.
+
+Lo stato clinico non viene salvato in localStorage o Cache Storage. Il logout
+rimuove i residui privati e notifica le altre schede. Solo i file statici sono
+consultabili offline. Un dispositivo già compromesso resta fuori da questa garanzia.
+
+Il backup usa `BACKUP_TOKEN`, separato dall'accesso admin e limitato alle due
+rotte operative. Gli snapshot cifrati conservano hash e segreti cifrati necessari
+al ripristino, ma non sessioni attive; non sono esportazioni pubbliche.
+
+
+Tutte le password atleta usano scrypt con salt casuale. Lo schema 14 migra i
+codici esistenti conservando l'accesso e rimuove i valori leggibili. Coach e
+admin possono soltanto impostare una nuova password o vedere una sola volta
+quella appena generata; nessuna API pubblica espone hash o vecchie password.

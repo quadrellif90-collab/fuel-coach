@@ -343,8 +343,9 @@ test('il copyright esce con ogni risposta e la pagina lo mostra', function () {
 test('il backup passa dall’app e non dalla chiave di servizio', function () {
   const workflow = read('.github/workflows/backup.yml');
   assert.doesNotMatch(workflow, /SUPABASE_SERVICE_KEY/, 'la chiave di servizio non deve servire al backup');
-  assert.match(workflow, /\/api\/admin\/backup/, 'il backup legge l’archivio dall’app');
-  assert.match(workflow, /ADMIN_PASSWORD/, 'serve la password dell’amministratore');
+  assert.match(workflow, /\/api\/ops\/backup/, 'il backup legge l’archivio dall’app');
+  assert.match(workflow, /BACKUP_TOKEN/, 'serve una credenziale tecnica separata');
+  assert.doesNotMatch(workflow, /ADMIN_PASSWORD/, 'il cambio password non interrompe i backup');
 
   const server = read('server.js');
   const route = server.indexOf("pathname === '/api/admin/backup'");

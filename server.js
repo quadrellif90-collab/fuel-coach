@@ -32,7 +32,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.10.0';
+let APP_VERSION = '4.11.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -58,6 +58,10 @@ const SEED_FOODS = seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
   source: { type: 'offline-fallback', label: 'Dataset offline Fuel Coach (riferimento CREA/BDA-aligned) — verificare prima dell’uso', verified: false }
 }));
 
+const security = require('./security');
+const attachmentDeletes = require('./attachment-deletes');
+const mfaPending = new Map();
+const mfaHandler = require('./mfa').handler(mfaPending);
 const sessions = new Map(); /* impronta del token -> { role, athleteId, created, ts, seen, ip, agent } */
 const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
 let state = null;
@@ -115,6 +119,16 @@ function loadSessionsFromState() {
     });
   });
 }
+
+function revokeAccountSessions(role, athleteId, exceptHash) {
+  const matches = row => row.role === role && (role !== 'atleta' || row.athleteId === athleteId) && row.hash !== exceptHash;
+  const before = [...sessions.entries()];
+  sessions.forEach((row, key) => { if (matches({ ...row, hash: key })) sessions.delete(key); });
+  if (state && Array.isArray(state.sessions)) state.sessions = state.sessions.filter(row => !matches(row));
+  return before;
+}
+function restoreSessionMap(entries) { sessions.clear(); entries.forEach(([key, row]) => sessions.set(key, row)); syncSessionsToState(); }
+function setCredential(entry, password) { entry.password = makePass(password); delete entry.code; }
 
 /* Chiude una sessione per token: toglie anche la copia nell'archivio. */
 function dropSession(sid) {
@@ -249,7 +263,7 @@ function rebuildAuth(prev, athletes) {
   athletes.forEach((a) => {
     const p = prev[a.id];
     if (p && p.user) {
-      out[a.id] = { user: p.user, code: p.code || randomCode() };
+      out[a.id] = security.migrateCredential({ ...p });
       used.add(p.user.toLowerCase());
     }
   });
@@ -261,7 +275,7 @@ function rebuildAuth(prev, athletes) {
     let n = 2;
     while (used.has(user.toLowerCase())) { user = base + n; n += 1; }
     used.add(user.toLowerCase());
-    out[a.id] = { user, code: randomCode() };
+    out[a.id] = security.migrateCredential({ user, code: randomCode() });
   });
 
   return out;
@@ -679,6 +693,7 @@ function ensureCoachPass() {
   if (PASSWORD_FROM_ENV) {
     if (!state.coachPass || !state.coachPass.salt || !state.coachPass.hash ||
         !verifyPass(COACH_PASSWORD, state.coachPass)) {
+      revokeAccountSessions('coach');
       state.coachPass = initialCoachPass();
       console.log('[Fuel Coach] Password coach allineata a COACH_PASSWORD per l’utente "' + COACH_USER + '".');
       return true;
@@ -704,7 +719,7 @@ function resetAllPasswordsOnce() {
 
   const auth = state.auth || {};
   Object.keys(auth).forEach(function (id) {
-    if (auth[id]) auth[id].code = randomCode();
+    if (auth[id]) { auth[id].password = makePass(randomCode()); delete auth[id].code; }
   });
 
   if (!ADMIN_PASSWORD_ENV) {
@@ -731,6 +746,7 @@ function ensureAdminPass() {
   if (ADMIN_PASSWORD_ENV) {
     if (!state.adminPass || !verifyPass(ADMIN_PASSWORD_ENV, state.adminPass)) {
       const made = makePass(ADMIN_PASSWORD_ENV);
+      revokeAccountSessions('admin');
       state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'env' };
       return true;
     }
@@ -1011,6 +1027,10 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   delete out.sessions;
+  delete out.mfa;
+  delete out.ops;
+  delete out.attachmentDeletes;
+  if (out.auth) out.auth = security.publicAuth(out.auth);
   /* Gli inviti si leggono dall'endpoint dedicato, senza impronte. */
   delete out.invites;
   /* Le credenziali dei provider inserite dall'amministratore sono cifrate e
@@ -1840,6 +1860,7 @@ async function runScheduledWork(options) {
   const opts = options || {};
   const now = Date.now();
   lastWorkAt = now;
+  await attachmentDeletes.drain(state, persist);
   const comms = await runComms({});
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
@@ -1868,6 +1889,10 @@ function routeContext(req, res, sess, pathname, searchParams) {
     selfId: sess && sess.athleteId ? sess.athleteId : '',
     isStaff: !!(sess && access.isStaff(role)),
     ready: storageReady,
+    checkOwnPassword: function (password) { return role === 'admin' ? checkAdminPass(password) : checkCoachPass(password); },
+    revokeOwnSessions: function (exceptHash) { return revokeAccountSessions(role, null, exceptHash); },
+    restoreSessions: restoreSessionMap,
+    snapshotSessions: function () { return [...sessions.entries()]; },
     today: today(),
     origin: publicOriginOf(req),
     /* `json` risponde e dice alla rotta che ha finito: così il dispatcher
@@ -1949,9 +1974,18 @@ function preserveAthlete(a, p) {
   }
 }
 
+function cleanupRemovedAthletes(previous) {
+  for (const athlete of previous || []) if (!state.athletes.some(a => a.id === athlete.id)) {
+    attachmentDeletes.enqueue(state, athlete.attachments || []);
+    revokeAccountSessions('atleta', athlete.id);
+  }
+}
+
 async function applyStatePatch(res, sess, req, body) {
   /* L'unione è in statepatch.js: logica pura, provata dai test. Qui si
      applicano le regole di conservazione del server e si salva. */
+  const beforeWrite = JSON.parse(JSON.stringify(state));
+  const beforeSessions = [...sessions.entries()];
   const merged = statePatchBook.merge(state, body.collections, {
     collections: PATCH_COLLECTIONS,
     prepare: function (item, name, previous) {
@@ -1975,13 +2009,15 @@ async function applyStatePatch(res, sess, req, body) {
   state.schemaVersion = CURRENT_SCHEMA_VERSION;
   state.updatedAt = Date.now();
   state.auth = rebuildAuth(state.auth || {}, state.athletes);
-  if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+  cleanupRemovedAthletes(beforeWrite.athletes);
+  if (!(await persist())) { state = beforeWrite; restoreSessionMap(beforeSessions); return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' }); }
+  await attachmentDeletes.drain(state, persist);
   sendJson(res, 200, {
     ok: true,
     updatedAt: state.updatedAt,
     applied: merged.applied,
     conflicts: merged.conflicts,
-    auth: state.auth,
+    auth: security.publicAuth(state.auth),
     foods: state.foods,
     athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
   });
@@ -2043,7 +2079,7 @@ async function api(req, res, pathname, searchParams) {
       const ids = Object.keys(state.auth || {});
       for (let i = 0; i < ids.length; i += 1) {
         const e = state.auth[ids[i]];
-        if (e.user.toLowerCase() === user.toLowerCase() && e.code === pass) {
+        if (e.user.toLowerCase() === user.toLowerCase() && verifyPass(pass, e.password)) {
           found = { role: 'atleta', athleteId: ids[i] };
           break;
         }
@@ -2054,6 +2090,18 @@ async function api(req, res, pathname, searchParams) {
       noteLoginFailure(req);
       audit(auditFrom(req, null, 'login', user, { ok: false, meta: { motivo: 'credenziali non valide' } }));
       return sendJson(res, 401, { error: 'Credenziali non valide' });
+    }
+    const mfaRecord = state.mfa && state.mfa[found.role];
+    let verifiedMfa = null;
+    if (mfaRecord && found.role !== 'atleta') {
+      verifiedMfa = security.verifyMfa(mfaRecord, body.otp, process.env);
+      if (!verifiedMfa.ok) {
+        if (body.otp) noteLoginFailure(req);
+        return sendJson(res, 401, { error: 'Inserisci un codice dell’autenticatore o di recupero valido', mfaRequired: true });
+      }
+      if (!storageReady) return sendJson(res, 503, { error: 'archivio non pronto: verifica a due fattori temporaneamente non disponibile' });
+      state.mfa[found.role] = verifiedMfa.next;
+      if (!(await persist())) { state.mfa[found.role] = mfaRecord; return sendJson(res, 503, { error: 'verifica non salvata: riprova' }); }
     }
     clearLoginFailures(req);
     const blocked = storageBlocker();
@@ -2407,14 +2455,17 @@ async function api(req, res, pathname, searchParams) {
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
     /* Serve essere collegati come coach o admin, oppure dare la password attuale. */
-    const asStaff = !!(sess && access.isStaff(sess.role));
+    const asStaff = !!(sess && sess.role === 'admin');
     if (state && state.coachPass && !asStaff && !checkCoachPass(String((body && body.oldPass) || ''))) {
       return sendJson(res, 403, { error: 'password attuale non valida' });
     }
     const made = makePass(fresh);
+    const previousCredential = state.coachPass;
+    const previousSessions = revokeAccountSessions('coach');
     state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'user' };
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    if (!(await persist())) { state.coachPass = previousCredential; restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'coach-password', 'coach'));
     return sendJson(res, 200, { ok: true });
   }
@@ -2458,7 +2509,10 @@ async function api(req, res, pathname, searchParams) {
       }
       const entry = state.auth && state.auth[invite.athleteId];
       if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi al coach' });
-      entry.code = pass;
+      const previousEntry = { ...entry };
+      const previousInvites = JSON.parse(JSON.stringify(state.invites));
+      const previousSessions = revokeAccountSessions('atleta', invite.athleteId);
+      setCredential(entry, pass);
       invite.usedAt = Date.now();
       invite.usedByIp = clientIp(req);
       state.invites = Array.isArray(state.invites) ? state.invites : [];
@@ -2468,7 +2522,8 @@ async function api(req, res, pathname, searchParams) {
         }
       });
       state.updatedAt = Date.now();
-      if (!(await persist())) return sendJson(res, 503, { error: 'password non salvata, riprova' });
+      if (!(await persist())) { Object.assign(entry, previousEntry); state.invites = previousInvites; restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'password non salvata, riprova' }); }
       audit({ role: 'atleta', user: entry.user, action: 'invite-password', target: invite.athleteId, ok: true, ip: clientIp(req), meta: {} });
       return sendJson(res, 200, { ok: true, user: entry.user });
     }
@@ -2485,18 +2540,40 @@ async function api(req, res, pathname, searchParams) {
 
   /* Sveglia periodica dall'esterno (GitHub Actions, cron-job.org): prende il
      posto del timer quando il servizio è stato sospeso per inattività. */
+  if (pathname === '/api/ops/backup' || pathname === '/api/ops/backup-receipt') {
+    const expected = String(process.env.BACKUP_TOKEN || '').trim();
+    const presented = String(req.headers['x-backup-token'] || '');
+    if (!expected || !security.equal(expected, presented)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
+    if (pathname.endsWith('/backup') && req.method === 'GET') {
+      const snapshot = JSON.parse(JSON.stringify(state));
+      snapshot.sessions = [];
+      return sendJson(res, 200, snapshot);
+    }
+    if (pathname.endsWith('/backup-receipt') && req.method === 'POST') {
+      const previous = { ...(state.ops || {}) };
+      state.ops = { ...previous, lastBackupAt: Date.now() };
+      if (!(await persist())) { state.ops = previous; return sendJson(res, 503, { error: 'ricevuta non salvata' }); }
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 405, { error: 'metodo non consentito' });
+  }
+
   if (pathname === '/api/cron/tick' && req.method === 'POST') {
     const expected = String(process.env.CRON_SECRET || '').trim();
     if (!expected) {
       return sendJson(res, 503, { error: 'CRON_SECRET non impostata: la sveglia periodica dall’esterno è disattivata' });
     }
     const presented = String(req.headers['x-cron-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || '').trim();
-    if (presented !== expected) return sendJson(res, 403, { error: 'segreto non valido' });
+    if (!security.equal(presented, expected)) return sendJson(res, 403, { error: 'segreto non valido' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     /* `?sync=1` fa scaricare anche le attività: serve a chi usa la sveglia
        esterna al posto del timer. */
     const withSync = String(searchParams.get('sync') || '') === '1';
     const scheduled = await runScheduledWork({ withSync: withSync });
+    const beforeOps = { ...(state.ops || {}) };
+    state.ops = { ...beforeOps, lastCronAt: Date.now() };
+    if (!(await persist())) { state.ops = beforeOps; return sendJson(res, 503, { error: 'esito cron non salvato' }); }
     return sendJson(res, 200, { ok: true, report: scheduled });
   }
 
@@ -2510,6 +2587,7 @@ async function api(req, res, pathname, searchParams) {
   /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
      Ogni file risponde `true` se ha gestito la richiesta. */
   const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
+  if (await mfaHandler(moduleCtx)) return true;
   if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
@@ -2662,7 +2740,7 @@ async function api(req, res, pathname, searchParams) {
       const sanitized = sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
-        savedStudies: state.savedStudies || [], auth: state.auth, updatedAt: state.updatedAt || 0,
+        savedStudies: state.savedStudies || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
         /* Il tema serve al pannello e alla barra laterale; il resto delle
@@ -2694,6 +2772,8 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 400, { error: 'formato non valido' });
     }
 
+    const beforeWrite = JSON.parse(JSON.stringify(state));
+    const beforeSessions = [...sessions.entries()];
     let incoming;
     try { incoming = migrateState(body); }
     catch (e) {
@@ -2737,11 +2817,13 @@ async function api(req, res, pathname, searchParams) {
     state.schemaVersion = CURRENT_SCHEMA_VERSION;
     state.updatedAt = Date.now();
     state.auth = rebuildAuth(state.auth || {}, state.athletes);
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    cleanupRemovedAthletes(beforeWrite.athletes);
+    if (!(await persist())) { state = beforeWrite; restoreSessionMap(beforeSessions); return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' }); }
+    await attachmentDeletes.drain(state, persist);
     /* La risposta non deve rimandare al browser i token che la lettura filtra. */
     return sendJson(res, 200, {
       ok: true,
-      auth: state.auth,
+      auth: security.publicAuth(state.auth),
       foods: state.foods,
       athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
     });
@@ -3150,57 +3232,46 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, added: added, water: waterAdded, skipped: parsed.entries.length - added, warnings: parsed.warnings });
   }
 
-  if (pathname === '/api/code' && req.method === 'POST') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
-    const body = await bodyJson(req);
-    const entry = state.auth[body && body.id];
+  if ((pathname === '/api/code' || pathname === '/api/admin/athlete-password') && req.method === 'POST') {
+    if (!access.isStaff(sess.role) || (pathname.indexOf('/admin/') >= 0 && sess.role !== 'admin')) return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio non pronto' });
+    const body = (await bodyJson(req)) || {};
+    const entry = state.auth[body.id];
     if (!entry) return sendJson(res, 404, { error: 'accesso non trovato' });
-
-    /* Username personalizzato: deve essere unico tra gli atleti. */
-    if (body && body.user != null) {
+    const next = { ...entry };
+    if (body.user != null) {
       const wanted = String(body.user).trim();
-      if (wanted.length < 2) return sendJson(res, 400, { error: 'nome utente troppo corto' });
-      const clash = Object.keys(state.auth).some((id) => id !== body.id &&
-        state.auth[id] && String(state.auth[id].user).toLowerCase() === wanted.toLowerCase());
-      if (clash) return sendJson(res, 409, { error: 'nome utente già in uso' });
-      entry.user = wanted;
+      if (wanted.length < 2 || wanted.length > 80) return sendJson(res, 400, { error: 'nome utente non valido' });
+      if (Object.keys(state.auth).some(id => id !== body.id && state.auth[id].user.toLowerCase() === wanted.toLowerCase()) || [COACH_USER, ADMIN_USER].some(u => u.toLowerCase() === wanted.toLowerCase())) return sendJson(res, 409, { error: 'nome utente già in uso' });
+      next.user = wanted;
     }
-
-    /* Password personalizzata oppure rigenerata. */
-    const previousCode = entry.code;
-    if (body && body.code != null && String(body.code).trim() !== '') {
-      const wantedCode = String(body.code).trim();
-      if (wantedCode.length < 4) return sendJson(res, 400, { error: 'password troppo corta (minimo 4 caratteri)' });
-      entry.code = wantedCode;
-    } else if (body && body.regenerate) {
-      entry.code = randomCode();
-    }
-
-    revokeInvitesFor(body.id);
-    if (!(await persist())) {
-      entry.code = previousCode;
-      return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
-    }
-    return sendJson(res, 200, { code: entry.code, user: entry.user });
+    let fresh = body.code != null ? String(body.code) : '';
+    if (fresh && (fresh.length < 8 || fresh.length > 128)) return sendJson(res, 400, { error: 'la nuova password deve avere tra 8 e 128 caratteri' });
+    const generated = !fresh && (body.regenerate || pathname.indexOf('/admin/') >= 0);
+    if (generated) fresh = access.generatePassword(16);
+    const beforeSessions = [...sessions.entries()];
+    const beforeInvites = JSON.parse(JSON.stringify(state.invites || []));
+    if (fresh) { setCredential(next, fresh); revokeAccountSessions('atleta', body.id); revokeInvitesFor(body.id); }
+    state.auth[body.id] = next;
+    if (!(await persist())) { state.auth[body.id] = entry; state.invites = beforeInvites; restoreSessionMap(beforeSessions); return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    audit(auditFrom(req, sess, 'athlete-credentials', body.id));
+    return sendJson(res, 200, { ok: true, user: next.user, passwordSet: true, ...(generated ? { temporaryPassword: fresh } : {}) });
   }
-
-  /* Self-service password dell'atleta: serve la password attuale e la nuova.
-     Il coach vede e modifica sempre (/api/code). */
   if (pathname === '/api/athlete-password' && req.method === 'POST') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
-    if (!settings().allowAthleteSelfPassword) {
-      return sendJson(res, 403, { error: 'il cambio password personale è disattivato: chiedi al coach' });
-    }
-    const body = await bodyJson(req);
-    const oldPass = String((body && body.oldPass) || '');
-    const newPass = String((body && body.newPass) || '');
-    const entry = state.auth && state.auth[sess.athleteId];
-    if (!entry || entry.code !== oldPass) return sendJson(res, 403, { error: 'password attuale non valida' });
-    if (newPass.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
-    entry.code = newPass;
-    revokeInvitesFor(sess.athleteId);
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, code: entry.code });
+    if (!settings().allowAthleteSelfPassword) return sendJson(res, 403, { error: 'chiedi il reset al coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio non pronto' });
+    const body = (await bodyJson(req)) || {};
+    const entry = state.auth[sess.athleteId];
+    if (!entry || !verifyPass(String(body.oldPass || ''), entry.password)) return sendJson(res, 403, { error: 'password attuale non valida' });
+    const fresh = String(body.newPass || '');
+    if (fresh.length < 8 || fresh.length > 128) return sendJson(res, 400, { error: 'la nuova password deve avere tra 8 e 128 caratteri' });
+    const previous = { ...entry }, previousInvites = JSON.parse(JSON.stringify(state.invites || []));
+    const previousSessions = revokeAccountSessions('atleta', sess.athleteId);
+    setCredential(entry, fresh); revokeInvitesFor(sess.athleteId);
+    if (!(await persist())) { state.auth[sess.athleteId] = previous; state.invites = previousInvites; restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    return sendJson(res, 200, { ok: true, loginRequired: true });
   }
 
   if (pathname === '/api/reset' && req.method === 'POST') {
@@ -4520,7 +4591,7 @@ async function api(req, res, pathname, searchParams) {
         id: a.id,
         name: a.name,
         user: credentials.user || '',
-        code: credentials.code || '',
+        passwordSet: !!credentials.password,
         weight: a.weight || null,
         base: a.base || null,
         lastLogin: lastLoginFromAudit('atleta', a.id),
@@ -4536,9 +4607,12 @@ async function api(req, res, pathname, searchParams) {
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
     const made = makePass(fresh);
+    const previousCredential = state.coachPass;
+    const previousSessions = revokeAccountSessions('coach');
     state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'admin' };
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    if (!(await persist())) { state.coachPass = previousCredential; restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'coach-password-reset', 'coach'));
     return sendJson(res, 200, { ok: true });
   }
@@ -4551,26 +4625,14 @@ async function api(req, res, pathname, searchParams) {
     if (!checkAdminPass(oldPass)) return sendJson(res, 403, { error: 'password attuale non valida' });
     if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
     const made = makePass(fresh);
+    const previousCredential = state.adminPass;
+    const previousSessions = revokeAccountSessions('admin');
     state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    if (!(await persist())) { state.adminPass = previousCredential; restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'admin-password', 'admin'));
     return sendJson(res, 200, { ok: true });
-  }
-
-  if (pathname === '/api/admin/athlete-password' && req.method === 'POST') {
-    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    const body = (await bodyJson(req)) || {};
-    const entry = state.auth && state.auth[body.id];
-    if (!entry) return sendJson(res, 404, { error: 'accesso atleta non trovato' });
-    const wanted = body.code != null ? String(body.code).trim() : '';
-    if (wanted && wanted.length < 4) return sendJson(res, 400, { error: 'la password deve avere almeno 4 caratteri' });
-    entry.code = wanted || randomCode();
-    revokeInvitesFor(String(body.id || ''));
-    state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    audit(auditFrom(req, sess, 'athlete-password', body.id));
-    return sendJson(res, 200, { ok: true, user: entry.user, code: entry.code });
   }
 
   if (pathname === '/api/admin/backups' && req.method === 'GET') {
@@ -4782,6 +4844,8 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
+  '/device.js': ['device.js', 'application/javascript; charset=utf-8'],
+  '/extras-security.js': ['extras-security.js', 'application/javascript; charset=utf-8'],
   '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
@@ -4876,6 +4940,16 @@ const server = http.createServer((req, res) => {
       'Cache-Control': 'no-store'
     });
     return res.end(JSON.stringify({ ok: true, version: APP_VERSION, ready: storageReady }));
+  }
+
+  if (pathname === '/readyz' || pathname === '/opsz') {
+    const ready = storageReady && !storageBlocker();
+    const ops = state && state.ops || {};
+    const cron = Date.now() - (ops.lastCronAt || 0) < 25 * 60000;
+    const backup = Date.now() - (ops.lastBackupAt || 0) < 36 * 3600000;
+    const ok = ready && (pathname === '/readyz' || (cron && backup));
+    res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup }));
   }
 
   /* rate limiting: solo le API, per non contare i file statici */
@@ -5123,15 +5197,15 @@ if (!state) state = seedState({});
    per inattività. */
 const WORK_TICK_MS = 60 * 1000;
 const workTimer = setInterval(function () {
-  if (!state || !storageReady) return;
+  if (!state || !storageReady || (process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1')) return;
   runScheduledWork({ withSync: true }).catch(function (e) {
     console.error('Lavoro periodico: ' + ((e && e.message) || e));
   });
 }, WORK_TICK_MS);
 if (workTimer.unref) workTimer.unref();
 
-server.listen(PORT, '0.0.0.0', serverReadyMsg);
-void autoRegisterTelegramWebhook();
+server.listen(PORT, '0.0.0.0', function () { serverReadyMsg(); if (process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1') console.log('RESTORE_PORT=' + server.address().port); });
+if (!(process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1')) void autoRegisterTelegramWebhook();
 initStorage()
   .then(function () { storageReady = true; })
   .catch(function (e) {

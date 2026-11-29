@@ -1,0 +1,54 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
+const { spawn } = require('node:child_process'), { once } = require('node:events');
+const S = require('../security');
+test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {timeout:30000}, async t => {
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fc-security-'));
+ const pass=crypto.randomBytes(18).toString('hex'), fresh=crypto.randomBytes(18).toString('hex'), token=crypto.randomBytes(20).toString('hex');
+ const env={PATH:process.env.PATH,NODE_ENV:'test',FC_DISABLE_JOBS:'1',PORT:'0',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass,FC_SECRET_KEY:crypto.randomBytes(32).toString('hex'),BACKUP_TOKEN:token,CRON_SECRET:token};
+ let child,base;
+ async function stop(){if(child?.exitCode===null){child.kill();await once(child,'exit');}}
+ async function start(){let output='';child=spawn(process.execPath,['server.js'],{env,stdio:['ignore','pipe','ignore']});child.stdout.on('data',b=>output+=b);
+ for(let i=0;i<100;i++){const m=output.match(/RESTORE_PORT=(\d+)/);if(m){base='http://127.0.0.1:'+m[1];if((await fetch(base+'/readyz')).ok)return;}await new Promise(r=>setTimeout(r,50));}throw Error('server non pronto');}
+ t.after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
+ async function req(method,url,bearer,body,headers={}){const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'fuel-coach',...(bearer?{Authorization:'Bearer '+bearer}:{}),...headers},body:body?JSON.stringify(body):undefined});return{status:r.status,body:await r.json()};}
+ async function login(user,password,otp){return req('POST','/api/login','',{user,pass:password,otp});}
+ await start();const coach=(await login('coach',pass)).body.token;const other=(await login('coach',pass)).body.token;
+ const state=(await req('GET','/api/state',coach)).body;const id=state.athletes[0].id;
+ assert.ok(!JSON.stringify(state.auth).includes('hash'));assert.ok(!state.mfa);
+ assert.equal((await req('POST','/api/code',coach,{id,code:fresh})).status,200);
+ const athlete=(await login(state.auth[id].user,fresh)).body.token;
+ fs.mkdirSync(path.join(dir,'state.json.tmp'));
+ const denied=await req('POST','/api/code',coach,{id,regenerate:true});assert.equal(denied.status,503);
+ assert.equal((await req('GET','/api/state',athlete)).status,200,'reset non salvato conserva sessione');
+ fs.rmdirSync(path.join(dir,'state.json.tmp'));
+ assert.equal((await login(state.auth[id].user,fresh)).status,200,'reset non salvato conserva password');
+
+ assert.equal((await req('POST','/api/code',coach,{id,regenerate:true})).status,200);
+ assert.equal((await req('GET','/api/state',athlete)).status,401);
+ const visit=await req('POST','/api/health/visits',coach,{athleteId:id,date:'2026-11-29',type:'QA'});assert.equal(visit.status,200);
+ const file=await req('POST','/api/health/attachment',coach,{athleteId:id,visitId:visit.body.visit.id,name:'qa.pdf',mime:'application/pdf',data:Buffer.from('%PDF-1.4 QA').toString('base64')});assert.equal(file.status,200);
+ const disk=JSON.parse(fs.readFileSync(path.join(dir,'state.json')));const meta=disk.athletes.find(a=>a.id===id).attachments.find(a=>a.id===file.body.attachment.id);
+ assert.ok(fs.existsSync(path.join(dir,'attachments',meta.ref)));
+ assert.equal((await req('DELETE','/api/health/visits',coach,{athleteId:id,id:visit.body.visit.id})).status,200);
+ assert.equal(fs.existsSync(path.join(dir,'attachments',meta.ref)),false);
+ assert.equal((await req('GET','/api/attachments/'+meta.id,coach)).status,404);
+ const setup=await req('POST','/api/security/mfa/setup',coach,{password:pass});assert.equal(setup.status,200);
+ const code=S.totp(setup.body.secret,Math.floor(Date.now()/30000));
+ const enabled=await req('POST','/api/security/mfa/enable',coach,{code});assert.equal(enabled.status,200);assert.equal(enabled.body.recoveryCodes.length,8);
+ assert.equal((await req('GET','/api/state',other)).status,401);
+ assert.equal((await login('coach',pass)).status,401);assert.equal((await login('coach',pass,code)).status,401);
+ const recovery=enabled.body.recoveryCodes[0];assert.equal((await login('coach',pass,recovery)).status,200);assert.equal((await login('coach',pass,recovery)).status,401);
+ assert.equal((await req('GET','/api/ops/backup')).status,403);
+ const backup=await req('GET','/api/ops/backup','',null,{'x-backup-token':token});assert.equal(backup.status,200);assert.deepEqual(backup.body.sessions,[]);
+ assert.equal((await req('GET','/opsz')).status,503);
+ assert.equal((await req('POST','/api/cron/tick','',{}, {'x-cron-secret':token})).status,200);
+ assert.equal((await req('POST','/api/ops/backup-receipt','',{}, {'x-backup-token':token})).status,200);
+ assert.equal((await req('GET','/opsz')).status,200);
+ assert.equal((await req('POST','/api/security/mfa/disable',coach,{password:pass,code:enabled.body.recoveryCodes[1]})).status,200);
+ assert.equal((await req('POST','/api/coach-password',coach,{oldPass:pass,newPass:fresh})).status,200);
+ assert.equal((await req('GET','/api/state',coach)).status,401);
+ await stop();await start();assert.equal((await login('coach',fresh)).status,200);assert.equal((await login('coach',pass)).status,401);
+ assert.equal((await req('GET','/opsz')).status,200);
+});

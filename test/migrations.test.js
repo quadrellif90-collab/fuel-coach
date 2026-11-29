@@ -193,8 +193,8 @@ test('migrateState: aggiunge source ai cibi legacy', function () {
   });
 });
 
-test('CURRENT_SCHEMA_VERSION è 13', function () {
-  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 13);
+test('CURRENT_SCHEMA_VERSION è 14', function () {
+  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 14);
 });
 
 test('migrateState: v8 → v12 aggiunge salute, calendario, comunicazioni e connessioni', function () {
@@ -229,7 +229,7 @@ test('v12 → v13 conserva i dati e inizializza il percorso in modo idempotente'
   s.schemaVersion = 12;
   s.athletes[0].foodLog = [{ id: 'existing', date: '2026-11-29' }];
   const result = migrations.migrateState(s);
-  assert.equal(result.schemaVersion, 13);
+  assert.equal(result.schemaVersion, 14);
   assert.deepEqual(result.athletes[0].fuelTrials, []);
   assert.deepEqual(result.athletes[0].planRequests, []);
   assert.deepEqual(result.athletes[0].planHistory, []);

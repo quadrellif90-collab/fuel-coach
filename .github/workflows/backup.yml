@@ -1,92 +1,55 @@
 name: Backup dati
-
-# Lo snapshot contiene dati sanitari e token: viene cifrato prima di lasciare
-# il runner. Servono la password dell'amministratore (ADMIN_PASSWORD) e una
-# passphrase (SUPABASE_BACKUP_PASSPHRASE); la chiave di servizio Supabase non
-# serve più, perché la copia passa dall'app con l'accesso dell'amministratore.
-
 on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
-
 permissions:
   contents: read
-  actions: write
-
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SITE_URL: ${{ secrets.SITE_URL }}
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+      SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
     steps:
-      - name: Scarica e cifra lo stato dall'app
-        env:
-          SITE_URL: ${{ secrets.SITE_URL }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scarica e cifra con credenziale tecnica
+        shell: bash
         run: |
           set -euo pipefail
           umask 077
-          # Un backup che "salta" in verde è peggio di un backup mancante: qui
-          # si fallisce e si dice quali secret mancano, così il problema si
-          # vede subito invece di scoprirlo il giorno del ripristino.
-          missing=""
-          [ -n "$ADMIN_PASSWORD" ] || missing="$missing ADMIN_PASSWORD"
-          [ -n "$SUPABASE_BACKUP_PASSPHRASE" ] || missing="$missing SUPABASE_BACKUP_PASSPHRASE"
-          if [ -n "$missing" ]; then
-            echo "::error::Backup non eseguito: mancano i secret GitHub:$missing. Aggiungili in Settings → Secrets and variables → Actions."
-            exit 1
-          fi
+          test -n "$BACKUP_TOKEN" && test -n "$SUPABASE_BACKUP_PASSPHRASE" || { echo '::error::Configura BACKUP_TOKEN e SUPABASE_BACKUP_PASSPHRASE'; exit 1; }
+          trap 'rm -f backup.json' EXIT
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
-          site="${site%/}"
-
-          # Il servizio gratuito si sveglia in circa 50 secondi: si aspetta la
-          # risposta invece di dichiarare subito un guasto.
-          trap 'rm -f login.json backup.json' EXIT
-          login_code=$(curl --silent --show-error --output login.json --write-out '%{http_code}' \
-            --retry 6 --retry-all-errors --retry-delay 5 --max-time 120 \
-            -X POST "$site/api/login" \
-            -H 'Content-Type: application/json' \
-            -H 'X-Requested-With: fuel-coach' \
-            --data "{\"user\":\"admin\",\"pass\":\"$ADMIN_PASSWORD\"}") || login_code=000
-          if [ "$login_code" != "200" ]; then
-            echo "::error::Accesso amministratore non riuscito (HTTP $login_code): controlla ADMIN_PASSWORD e il servizio."
-            exit 1
-          fi
-          token=$(python3 -c 'import json; print(json.load(open("login.json")).get("token",""))')
-          if [ -z "$token" ]; then
-            echo "::error::L'accesso non ha restituito un token: backup non eseguito."
-            exit 1
-          fi
-          rm -f login.json
-
-          code=$(curl --silent --show-error --output backup.json --write-out '%{http_code}' \
-            --retry 3 --retry-all-errors --retry-delay 5 --max-time 120 \
-            "$site/api/admin/backup" \
-            -H "Authorization: Bearer $token")
-          if [ "$code" != "200" ]; then
-            echo "::error::L'app ha risposto $code alla lettura dell'archivio: backup non eseguito."
-            exit 1
-          fi
-          # Una risposta vuota cifrata sarebbe un finto backup: meglio fermarsi.
-          grep -q '"schemaVersion"' backup.json || { echo "::error::Lo snapshot è vuoto o inatteso: backup non eseguito."; exit 1; }
-          gpg --quiet --batch --yes --pinentry-mode loopback --symmetric \
-            --cipher-algo AES256 --passphrase-fd 3 \
-            --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
-          rm -f backup.json
-          size=$(wc -c < backup.json.gpg)
-          echo "Backup cifrato — $size bytes"
-          echo "### Backup cifrato: $size bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "Conservato come artefatto per 7 giorni (AES-256, passphrase nei secret)." >> "$GITHUB_STEP_SUMMARY"
-      - name: Conserva la copia cifrata
-        # Nessun `if: hashFiles(...)`: il valore viene calcolato all'avvio del
-        # job, quando il file non esiste ancora, e il passo veniva sempre saltato.
-        # Se la cifratura fallisce, il passo precedente è già uscito con errore.
-        uses: actions/upload-artifact@v4
+          curl -fsS --retry 4 --retry-all-errors --retry-delay 5 --max-time 120 -H "x-backup-token: $BACKUP_TOKEN" "$site/api/ops/backup" -o backup.json
+          node -e 'const s=JSON.parse(require("fs").readFileSync("backup.json"));if(!s.schemaVersion||!s.athletes?.length)process.exit(1)'
+          gpg --quiet --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
+      - uses: actions/upload-artifact@v4
         with:
           name: fuel-state-${{ github.run_id }}
           path: backup.json.gpg
-          # Sette giorni, uno al giorno: i dati sanitari non restano più a lungo
-          # del necessario e le copie più vecchie si trovano già nello storico
-          # del database (fuel_state_history).
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuel-state-${{ github.run_id }}
+          path: restore-check
+      - name: Decifra, ripristina isolatamente e registra esito
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -rf restore-check' EXIT
+          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --output restore-check/state.json --decrypt restore-check/backup.json.gpg 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
+          node scripts/verify-backup-restore.js restore-check/state.json
+          site="${SITE_URL:-https://fuel-coach.onrender.com}"
+          curl -fsS --max-time 90 -X POST -H "x-backup-token: $BACKUP_TOKEN" "$site/api/ops/backup-receipt"
+          echo 'Backup cifrato caricato, riscaricato e ripristinato in isolamento.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Pulisci file temporanei
+        if: always()
+        run: rm -rf backup.json backup.json.gpg restore-check

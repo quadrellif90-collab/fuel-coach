@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.10.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.11.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -22,7 +22,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v13)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v14)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -76,7 +76,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
-- Migrazioni schema v1→v13 automatiche
+- Migrazioni schema v1→v14 automatiche
 
 ## Percorso atleta e coach (4.10.0)
 
@@ -352,7 +352,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-Dataset alimentare, migrazioni dello schema (v1→v13), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
+Dataset alimentare, migrazioni dello schema (v1→v14), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
 
 ## Ruoli e funzionalità
 
@@ -501,3 +501,13 @@ backup) e le regole di conservazione del server si applicano voce per voce.
 
 Per vendere il servizio, cosa manca e in che ordine è in
 [COMMERCIAL.md](COMMERCIAL.md).
+
+
+## Affidabilità e accessi (4.11.0)
+
+Password atleta migrate a hash senza cambiarle; reset visibile una sola volta,
+revoca delle sessioni dopo cambio password, TOTP facoltativo per coach/admin.
+I dati privati non sono conservati offline. Backup tecnico con `BACKUP_TOKEN`,
+cifratura e prova di ripristino automatica; sonde `/readyz` e `/opsz`.
+Playwright in CI copre navigazione, temi, pulizia del dispositivo ed errori API.
+Dettagli operativi in `ADMIN.md`.

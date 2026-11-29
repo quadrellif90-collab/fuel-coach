@@ -144,10 +144,10 @@
 
   /* ===================== rete ===================== */
   function token() {
-    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
   }
   function setToken(t) {
-    try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) { /* nulla */ }
+    try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* nulla */ }
   }
 
   function api(method, url, payload) {
@@ -168,7 +168,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (!r.ok) {
-          if (r.status === 401 && tk && url !== '/api/login') setToken('');
+          if (r.status === 401 && url !== '/api/login') { setToken(''); if (window.FCDevice) void window.FCDevice.purge(); }
           var e = new Error((d && d.error) ? d.error : 'errore di rete');
           e.status = r.status;
           throw e;
@@ -334,27 +334,10 @@
     });
   }
 
-  /* Copia di sicurezza nel browser: se il server perde lo stato (riavvio del
-     container), il coach se la vede proporre e la ricarica. */
-  function cacheState() {
-    if (!isStaff() || !S) return;
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({
-        at: Date.now(),
-        data: { v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }
-      }));
-    } catch (e) { /* quota piena o navigazione privata */ }
-  }
-
-  function cachedState() {
-    try {
-      var raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return null;
-      var c = JSON.parse(raw);
-      if (!c || !c.data || !Array.isArray(c.data.athletes)) return null;
-      return c;
-    } catch (e) { return null; }
-  }
+  /* Le versioni precedenti conservavano una copia privata nel browser.
+     Ora il backup è server-side e il dispositivo mantiene solo i file statici. */
+  function cacheState() { /* I dati privati restano sul server. */ }
+  function cachedState() { return null; }
 
   function stateScore(st) {
     if (!st || !Array.isArray(st.athletes)) return 0;
@@ -1267,7 +1250,7 @@
         '<button class="btn sm" data-act="regenCode" data-id="' + a.id + '">Nuova password</button></div>' +
       '<div class="grid g2">' +
         field('Nome utente', '<input class="input" data-auth-field="user" data-auth-id="' + a.id + '" value="' + esc(e.user) + '">') +
-        field('Password', '<input class="input" data-auth-field="code" data-auth-id="' + a.id + '" value="' + esc(e.code) + '">') +
+        field('Password', '<input class="input" data-auth-field="code" data-auth-id="' + a.id + '" value="" type="password" autocomplete="new-password" placeholder="Nuova password (minimo 8)">') +
       '</div>' +
       '<p class="hint">Modifica nome utente o password e premi Invio o esci dal campo per salvare. Oppure usa “Nuova password” per generarne una casuale. L’atleta apre ' + esc(location.origin) + ' e vede solo la sua settimana, i suoi check-in e i messaggi con te.</p>' +
     '</div>' +
@@ -2297,7 +2280,7 @@
       '<p class="hint" style="margin:0 0 10px">Cambia la password di accesso al tuo profilo. Il coach resta l\'unico a poterla reimpostare se la dimentichi.</p>' +
       '<div class="grid" style="gap:8px">' +
       '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
-      '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 4 caratteri)" autocomplete="new-password">' +
+      '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 8 caratteri)" autocomplete="new-password">' +
       '<button class="btn primary" data-act="athleteChangePass">Cambia password</button>' +
       '</div></div></div>';
   }
@@ -2818,7 +2801,7 @@
         confirmDialog('Nuova password per l\'atleta?', 'La password attuale smetterà di funzionare. Potrai copiarla dal riepilogo.', 'Genera', function () {
           api('POST', '/api/admin/athlete-password', { id: targetId }).then(function (r) {
             closeModal();
-            toast('Nuova password: ' + (r.code || ''));
+            showTemporaryPassword(r.temporaryPassword);
             adminLoad('utenti');
           }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
         });
@@ -2935,7 +2918,7 @@
           newPass: ($('#adminNewPass') || {}).value || ''
         }).then(function () {
           closeModal();
-          toast('Password di amministratore aggiornata');
+          window.FCDevice.logout().then(function () { location.reload(); });
         }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
         break;
       }
@@ -3010,6 +2993,7 @@
           '<div class="section-title">Strumenti</div>' +
           '<div class="grid" style="gap:8px">' +
             (isAdmin() ? '<button class="btn" data-act="adminGoto">Amministrazione</button>' : '') +
+            '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
@@ -3383,12 +3367,12 @@
         var oldPass = $('#athOldPass') ? $('#athOldPass').value : '';
         var newPass = $('#athNewPass') ? $('#athNewPass').value : '';
         if (!oldPass || !newPass) { toast('Compila entrambi i campi', true); return; }
-        if (newPass.length < 4) { toast('La nuova password deve avere almeno 4 caratteri', true); return; }
+        if (newPass.length < 8) { toast('La nuova password deve avere almeno 8 caratteri', true); return; }
         api('POST', '/api/athlete-password', { oldPass: oldPass, newPass: newPass }).then(function (r) {
           if (r.ok) {
             if ($('#athOldPass')) $('#athOldPass').value = '';
             if ($('#athNewPass')) $('#athNewPass').value = '';
-            toast('Password cambiata con successo');
+            toast('Password cambiata: accedi di nuovo'); doLogout();
           } else { toast(r.error || 'Errore cambio password', true); }
         });
         break;
@@ -3604,7 +3588,8 @@
 
       case 'regenCode':
         api('POST', '/api/code', { id: el.getAttribute('data-id'), regenerate: true }).then(function (d) {
-          if (S.auth && S.auth[el.getAttribute('data-id')]) S.auth[el.getAttribute('data-id')].code = d.code;
+          if (S.auth && S.auth[el.getAttribute('data-id')]) S.auth[el.getAttribute('data-id')].passwordSet = true;
+          if (d.temporaryPassword) showTemporaryPassword(d.temporaryPassword);
           render(); toast('Nuova password generata');
         }).catch(function () { toast('Non riuscito', true); });
         break;
@@ -3793,7 +3778,7 @@
       api('POST', '/api/code', payload).then(function (d) {
         if (S.auth && S.auth[authId]) {
           S.auth[authId].user = d.user;
-          S.auth[authId].code = d.code;
+          S.auth[authId].passwordSet = true; t.value = ''; if (d.temporaryPassword) showTemporaryPassword(d.temporaryPassword);
         }
         toast('Credenziali aggiornate');
         render();
@@ -3898,12 +3883,15 @@
     });
   }
 
+  function showTemporaryPassword(password) {
+    openModal('<h2>Nuova password temporanea</h2><p>Copiala ora e consegnala in privato all’atleta. Non sarà più recuperabile.</p><input class="input" readonly aria-label="Password temporanea" value="' + esc(password || '') + '"><button class="btn" data-close>Ho conservato la password</button>');
+  }
   function doLogout() {
-    var done = function () { setToken(''); location.reload(); };
+    var done = function () { setToken(''); Promise.resolve(window.FCDevice ? window.FCDevice.logout() : null).finally(function () { location.reload(); }); };
     api('POST', '/api/logout', {}).then(done).catch(done);
   }
 
-  /* Scarica l'archivio completo usando il token in localStorage: un semplice
+  /* Scarica l'archivio completo usando il token della sessione: un semplice
      link non basterebbe dove i cookie sono bloccati dal browser in-app. */
   function downloadExport() {
     if (!isAdmin()) return;
@@ -4088,7 +4076,7 @@
         : u.role === 'coach' ? '<span class="badge ok">coach</span>'
         : '<span class="badge">atleta</span>';
       var pass = u.role === 'atleta'
-        ? '<code>' + esc(u.code || '—') + '</code>'
+        ? '<span>Protetta con hash</span>'
         : (u.passwordManagedByEnv ? 'da variabile d\'ambiente'
           : 'impostata (' + esc(setByLabel[u.passwordSetBy] || u.passwordSetBy || 'assente') + ')');
       return '<tr><td>' + badge + '<div class="hint">' + esc(u.name || '') + '</div></td>' +
@@ -4261,14 +4249,14 @@
       ev.preventDefault();
       var err = $('#loginErr');
       if (err) err.textContent = '';
-      api('POST', '/api/login', { user: $('#loginUser').value.trim(), pass: $('#loginPass').value })
+      api('POST', '/api/login', { user: $('#loginUser').value.trim(), pass: $('#loginPass').value, otp: ($('#loginOtp') || {}).value || '' })
         .then(function (d) {
           if (d && d.token) setToken(d.token);
           location.reload();
         })
         .catch(function (e) {
           if (err) err.textContent = (e.status === 401)
-            ? 'Nome utente o password non validi.'
+            ? (e.message || 'Nome utente o password non validi.')
             : 'Accesso non riuscito (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova.';
         });
     });
@@ -4283,7 +4271,7 @@
       if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
       if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
 
-      api('POST', '/api/coach-password', { newPass: a })
+      api('POST', '/api/coach-password', { newPass: a, oldPass: ($('#pwCurrent') || {}).value || '' })
         .then(function () {
           return api('POST', '/api/login', {
             user: (LOGIN_INFO && LOGIN_INFO.coachUser) || 'coach',
@@ -4474,6 +4462,7 @@
     openModal(
       '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la password') + '</h2>' +
       '<p class="hint">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +
+      '<label class="field"><span>Password attuale</span><input class="input" id="pwCurrent" type="password" autocomplete="current-password"></label>' +
       '<label class="field"><span>Nuova password</span><input class="input" id="pw1" type="password" autocomplete="new-password"></label>' +
       '<label class="field"><span>Ripetila</span><input class="input" id="pw2" type="password" autocomplete="new-password"></label>' +
       '<p class="err" id="pwErr"></p>' +
@@ -4491,19 +4480,8 @@
       if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
       if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
 
-      api('POST', '/api/coach-password', { newPass: a })
-        .then(function () {
-          return api('POST', '/api/login', {
-            user: (LOGIN_INFO && LOGIN_INFO.coachUser) || 'coach',
-            pass: a
-          }).then(function (d) {
-            if (d && d.token) setToken(d.token);
-          });
-        })
-        .then(function () {
-          closeModal();
-          location.reload();
-        })
+      api('POST', '/api/coach-password', { newPass: a, oldPass: ($('#pwCurrent') || {}).value || '' })
+        .then(function () { return window.FCDevice.logout(); }).then(function () { location.reload(); })
         .catch(function (e) {
           if (err) err.textContent = 'Non riuscito: ' + ((e && e.message) || 'errore');
         });

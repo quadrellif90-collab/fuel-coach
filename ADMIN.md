@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.10.0** — schema dell'archivio **v13**.
+Versione dell'app descritta: **4.11.0** — schema dell'archivio **v14**.
 
 ---
 
@@ -88,13 +88,13 @@ produzione.
 - **Coach**: utente `coach`. Password iniziale casuale (disponibile solo nei
   log privati del servizio, mai nella pagina pubblica). Se `COACH_PASSWORD` è impostata,
   inizializza l’accesso; il cambio dall’app prevale ai successivi avvii.
-- **Atleti**: un codice personale per atleta. Il coach lo vede in
-  **Amministrazione → Utenti** e può rigenerarlo con "Nuova password".
-
-> Le password degli atleti sono visibili al coach perché deve poterle
-> consegnare: è una scelta di prodotto documentata in `SECURITY.md`. Chi ha
-> accesso al pannello amministratore vede quindi tutti i codici: proteggi
-> l'account `admin` con una password lunga e diversa da tutte le altre.
+- **Atleti**: password personali salvate con salt e hash scrypt. La migrazione
+  conserva l'accesso esistente. Coach e admin possono impostare una nuova
+  password o generare un reset mostrato una sola volta; non leggono quella attuale.
+- **Verifica in due passaggi**: coach e admin possono attivarla da **Sicurezza
+  accesso**, usando un autenticatore TOTP e conservando gli otto codici monouso.
+  Richiede la cifratura dei segreti. Non viene attivata automaticamente.
+- Cambiare o resettare una password revoca le sessioni di quell'account.
 
 Ogni azione amministrativa (accessi, password, ripristini, impostazioni,
 pulizie) finisce nel **Registro** (ultime 500 voci).
@@ -128,8 +128,7 @@ all'atleta la propria:
    sola volta.
 
 Quando l'atleta apre il link sceglie nome utente (già assegnato) e password; da
-quel momento la password è quella che ha scelto, e resta visibile al coach in
-**Utenti** come tutte le altre. Il link si invalida da solo se il coach cambia
+quel momento la password è quella che ha scelto e non è recuperabile dal coach. Il link si invalida da solo se il coach cambia
 la password, se l'atleta viene eliminato o se ne viene generato un altro per lo
 stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
 
@@ -662,3 +661,28 @@ La migrazione v12 → v13 è additiva. Per tornare a un server precedente che
 non conosce lo schema 13 serve prima un ripristino controllato della copia
 pre-rilascio; non forzare la versione dello schema nel JSON. La copia 45,
 creata prima del rilascio, conserva l’archivio nello schema 12.
+
+
+## Rilascio 4.11.0: affidabilità e dati sul dispositivo
+
+`BACKUP_TOKEN` è una credenziale tecnica distinta dalle password personali,
+configurata sia su Render sia nei GitHub Repository Secrets. Autorizza soltanto
+il download dello snapshot e la ricevuta dell'esito; proteggerla come un backup.
+Il workflow cifra AES-256, carica e riscarica l'artefatto, lo decifra in un runner
+e avvia un ripristino locale senza collegamenti esterni. Solo dopo registra la
+ricevuta. Conservazione: sette giorni; nessun dato in chiaro negli artefatti.
+
+Sonde: `/healthz` controlla il processo; `/readyz` risponde 503 se l'archivio
+non è utilizzabile; `/opsz` richiede anche cron riuscito da meno di 25 minuti e
+backup verificato da meno di 36 ore. Nessuna sonda pubblica contiene dati personali.
+Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
+
+Nel browser persistono solo interfaccia e preferenze. I dati privati richiedono
+la rete: le vecchie copie locali sono eliminate all'avvio, il logout pulisce
+le cache private e avvisa le altre schede. Il bearer di ripiego dura nella
+sessione della scheda; il cookie rimane HttpOnly.
+
+Eliminazioni e sostituzioni di allegati registrano prima una coda persistente,
+poi cancellano i byte. Un fallimento dello storage rimane in coda e viene
+ritentato dal lavoro periodico. Link firmati già emessi scadono entro 60 secondi.
+I backup mantengono i dati per il periodo di conservazione previsto.

@@ -778,9 +778,10 @@ async function handle(ctx) {
     const target = athleteOf(ctx, ctx.selfId);
     if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     const attachmentsList = Array.isArray(target.attachments) ? target.attachments.slice() : [];
-    for (let i = 0; i < attachmentsList.length; i += 1) {
-      await attachments.remove(attachmentsList[i], { env: process.env });
-    }
+    const beforeErase = JSON.parse(JSON.stringify(state));
+    const beforeSessions = ctx.snapshotSessions();
+    const deletion = require('../attachment-deletes');
+    deletion.enqueue(state, attachmentsList);
     const providers = Object.keys(target.integrations || {});
     providers.forEach(function (provider) {
       const slot = target.integrations[provider];
@@ -805,11 +806,13 @@ async function handle(ctx) {
     state.notifications = (state.notifications || []).filter(function (n) { return n.to !== target.id; });
     ctx.revokeSessions(target.id);
     state.updatedAt = Date.now();
-    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'cancellazione non completata: riprova' });
+    if (!(await ctx.save())) { Object.keys(state).forEach(key => delete state[key]); Object.assign(state, beforeErase); ctx.restoreSessions(beforeSessions); return ctx.json(ctx.res, 503, { error: 'cancellazione non completata: riprova' }); }
+    const pendingDeletes = await deletion.drain(state, ctx.save);
     ctx.audit('me.erasure', target.id, { providers: providers.length });
     return ctx.json(ctx.res, 200, {
       ok: true,
       removed: { providers: providers.length, attachments: attachmentsList.length },
+      pendingDeletes,
       note: 'Per i servizi esterni la revoca è stata chiesta dove il fornitore la espone; i dati già consegnati a Garmin o Strava restano nel loro account, che l’atleta può gestire dai loro siti.'
     });
   }
