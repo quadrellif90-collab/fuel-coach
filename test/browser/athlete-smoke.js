@@ -1,0 +1,70 @@
+'use strict';
+
+// Eseguire con Playwright su una sessione atleta già autenticata.
+// Navigazione e preferenze locali: non scrive dati sanitari o di produzione.
+module.exports = async function athleteSmoke(page) {
+  page.setDefaultTimeout(5000);
+  const checks = [];
+  function check(ok, label) {
+    if (!ok) throw new Error(label);
+    checks.push(label);
+  }
+  async function tab(id) {
+    const button = page.locator('.athlete-nav [data-x-tab="' + id + '"]');
+    if (!await button.isVisible()) await page.locator('[data-x-more]').click();
+    await button.locator('svg').click();
+    check(await page.locator('.athlete-nav [aria-current="page"]').getAttribute('data-x-tab') === id, 'Scheda ' + id);
+  }
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const id of ['oggi', 'piano', 'diario', 'salute', 'allenamenti', 'ricette', 'messaggi', 'profilo']) {
+      await tab(id);
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nessun overflow ' + id + ' a ' + width);
+    }
+    await tab('salute');
+    for (const id of ['parametri', 'esami', 'visite', 'infortuni']) {
+      await page.locator('[data-clinic-tab="' + id + '"]').click();
+      check(await page.locator('[data-clinic-tab="' + id + '"]').getAttribute('class') === 'on', 'Salute: ' + id);
+    }
+    for (const id of ['endurance', 'body', 'health', 'nutrition']) {
+      await page.locator('[data-radar-preset="' + id + '"]').click();
+      check((await page.locator('[data-radar-preset="' + id + '"]').getAttribute('class')).includes('on'), 'Radar: ' + id);
+    }
+    await tab('ricette');
+    for (const id of ['assegnate', 'catalogo', 'mie']) {
+      await page.locator('[data-act="x-recipes-tab"][data-tab="' + id + '"]').click();
+      check((await page.locator('[data-act="x-recipes-tab"][data-tab="' + id + '"]').getAttribute('class')).includes('on'), 'Ricette: ' + id);
+    }
+    await tab('piano');
+    await page.locator('.athlete-content [data-day="4"], .athlete-content [data-x-day="4"]').click();
+    check((await page.locator('.athlete-content .day-btn.on').innerText()).toLowerCase().includes('ven'), 'Piano: venerdì');
+    await tab('profilo');
+    await page.locator('[data-theme-preference]').selectOption('light');
+    const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.locator('#view-mio [data-x-toggle-theme] svg').click();
+    check(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), 'Tema: pulsante');
+    check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== light, 'Tema: colori applicati');
+    await page.locator('#view-mio [data-x-profile]').click();
+    await page.locator('#profileMenu [data-x-toggle-theme]').click();
+    check(await page.evaluate(() => document.documentElement.dataset.theme === 'light'), 'Tema: menu profilo');
+    await page.locator('[data-theme-preference]').selectOption('dark');
+    await page.reload();
+    await page.locator('.athlete-nav').waitFor();
+    check(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), 'Tema: persistenza dopo reload');
+    await tab('profilo');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('[data-theme-preference]').selectOption('system');
+    check(await page.evaluate(() => document.documentElement.dataset.theme === 'light'), 'Tema Sistema: chiaro');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    checks.push('Tema Sistema: cambio del dispositivo');
+    await page.emulateMedia({ colorScheme: null });
+    await page.locator('[data-theme-preference]').selectOption('light');
+    if (width === 390) {
+      await page.locator('[data-x-more]').click();
+      await page.keyboard.press('Escape');
+      check(await page.locator('[data-x-more]').getAttribute('aria-expanded') === 'false', 'Altro: chiusura con Escape');
+    }
+  }
+  return { passed: checks.length, checks };
+};

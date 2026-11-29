@@ -593,6 +593,32 @@
     if (current) window.FCTheme.setPalette(current);
     else window.FCTheme.refreshMode();
   };
+  /* Compatibilità con schede PWA che hanno ancora il vecchio theme.js. */
+  FC.themePreference = function () {
+    if (window.FCTheme && typeof window.FCTheme.preference === 'function') return window.FCTheme.preference();
+    try {
+      var saved = localStorage.getItem('fc_theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'system';
+    } catch (e) { return 'system'; }
+  };
+  FC.setThemeMode = function (value, remember) {
+    if (window.FCTheme && typeof window.FCTheme.setMode === 'function') return window.FCTheme.setMode(value, remember);
+    var pref = value === 'light' || value === 'dark' ? value : 'system';
+    if (remember !== false) {
+      try { localStorage.setItem('fc_theme', pref); } catch (e) { /* archivio non disponibile */ }
+    }
+    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var mode = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
+    document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.style.colorScheme = mode;
+    if (window.FCTheme && window.FCTheme.refreshMode) window.FCTheme.refreshMode();
+    Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide, [data-x-toggle-theme]'), function (button) {
+      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+      if (!button.hasAttribute('data-x-toggle-theme')) button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (select) { select.value = pref; });
+    return mode;
+  };
   /* Il giorno scelto vive in app.js (ui del piano): le viste aggiuntive lo
      leggono da qui, così un clic sulla settimana resta coerente ovunque. */
   FC.getDay = function () { return Number(UI.day) || 0; };
@@ -3456,8 +3482,7 @@
       case 'toggleTheme': {
        var cur = document.documentElement.getAttribute('data-theme') || 'light';
        var next = cur === 'dark' ? 'light' : 'dark';
-       if (window.FCTheme) window.FCTheme.setMode(next);
-       else document.documentElement.setAttribute('data-theme', next);
+       FC.setThemeMode(next);
        try { localStorage.setItem('fc_theme', next); } catch (e) {}
        if (window.FCTheme) window.FCTheme.refreshMode();
        toast(next === 'dark' ? 'Tema scuro attivo' : 'Tema chiaro attivo');
@@ -3619,6 +3644,10 @@
   function onChange(e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (t.matches('[data-theme-preference]') && !(window.FCTheme && typeof window.FCTheme.setMode === 'function')) {
+      FC.setThemeMode(t.value);
+      return;
+    }
     if (!S) return;
     if (t.getAttribute && String(t.getAttribute('data-act') || '').indexOf('x-') === 0) return;
     if (t.hasAttribute && t.hasAttribute('data-xchange')) return;
@@ -4259,8 +4288,7 @@
       themeBtn.addEventListener('click', function () {
         var cur = document.documentElement.getAttribute('data-theme') || 'light';
         var next = cur === 'dark' ? 'light' : 'dark';
-        if (window.FCTheme) window.FCTheme.setMode(next);
-        else document.documentElement.setAttribute('data-theme', next);
+        FC.setThemeMode(next);
         try { localStorage.setItem('fc_theme', next); } catch (e) {}
         Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
           b.textContent = next === 'dark' ? 'Chiaro' : 'Scuro';
@@ -4518,6 +4546,16 @@
   function boot() {
     bindChrome();
     if (window.FCTheme) window.FCTheme.boot();
+    FC.setThemeMode(FC.themePreference(), false);
+    if (!(window.FCTheme && typeof window.FCTheme.setMode === 'function')) {
+      var fallbackMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      if (fallbackMedia && fallbackMedia.addEventListener) fallbackMedia.addEventListener('change', function () {
+        if (FC.themePreference() === 'system') FC.setThemeMode('system', false);
+      });
+      window.addEventListener('storage', function (event) {
+        if (event.key === 'fc_theme' || event.key === null) FC.setThemeMode(FC.themePreference(), false);
+      });
+    }
     /* Il testo di aiuto non deve aspettare il controllo della sessione:
        su un servizio gratuito il primo avvio può richiedere secondi. */
     loginInfo();

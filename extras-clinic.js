@@ -34,7 +34,10 @@
     var slot = bucket(forStaff);
     if (!athleteId) return;
     if (slot.loading) return;
-    if (slot.athleteId === athleteId && slot.data && Date.now() - slot.at < 30000) return;
+    if (slot.athleteId === athleteId && (slot.data || slot.error) && Date.now() - slot.at < 30000) return;
+    if (slot.athleteId !== athleteId) slot.data = null;
+    slot.athleteId = athleteId;
+    slot.error = '';
     slot.loading = true;
     api('GET', '/api/health/summary?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
       slot.athleteId = athleteId;
@@ -45,6 +48,7 @@
     }).catch(function (error) {
       slot.loading = false;
       slot.error = (error && error.message) || 'dati non disponibili';
+      slot.at = Date.now();
       if (rerender) rerender();
     });
   }
@@ -290,10 +294,12 @@
     if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
     ensureLoad(a.id, forStaff, forStaff ? FC.util.render : X.render);
     var data = dataOf(a.id, forStaff);
+    var slot = bucket(forStaff);
+    var warning = slot.error ? '<div class="notice" role="status">' + esc(slot.error) +
+      ' <button class="btn sm" data-clinic-retry="' + (forStaff ? 'staff' : 'athlete') + '">Riprova</button></div>' : '';
     if (!data) {
-      var slot = bucket(forStaff);
       return '<div class="card"><div class="card-head"><h2>Salute</h2></div><div class="empty">' +
-        esc(slot.error || 'Caricamento dei dati sanitari…') + '</div></div>';
+        (warning || 'Caricamento dei dati sanitari…') + '</div></div>';
     }
     var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni']];
     var body = '';
@@ -301,7 +307,7 @@
     else if (view.tab === 'visite') body = visiteSection(a, data);
     else if (view.tab === 'infortuni') body = infortuniSection(a, data);
     else body = parametriSection(a, data, forStaff);
-    return '<div class="tabs" style="margin-bottom:14px">' + tabs.map(function (t) {
+    return warning + '<div class="tabs" style="margin-bottom:14px">' + tabs.map(function (t) {
       return '<button data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>' + body;
   }
@@ -537,6 +543,15 @@
   function onClick(event) {
     var t = event.target;
     if (!t || !t.closest) return;
+
+    var retry = t.closest('[data-clinic-retry]');
+    if (retry) {
+      var slot = bucket(retry.getAttribute('data-clinic-retry') === 'staff');
+      slot.at = 0;
+      slot.error = '';
+      FC.util.render();
+      return;
+    }
 
     var tab = t.closest('[data-clinic-tab]');
     if (tab) { view.tab = tab.getAttribute('data-clinic-tab'); X.render(); FC.util.render(); return; }

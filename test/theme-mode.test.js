@@ -59,3 +59,27 @@ test('le altre schede applicano modalità e tavolozza aggiornate', () => {
   b.listeners.storage({ key: 'fc_palette' });
   assert.notEqual(b.vars['--accent'], before);
 });
+
+test('un theme.js precedente non blocca preferenze e cambio tema', () => {
+  const b = browser('dark', false);
+  // Riproduce le API del modulo precedente al rilascio della nuova UI.
+  const legacy = { refreshMode() { b.vars['--bg'] = b.attrs['data-theme'] === 'dark' ? '#111111' : '#ffffff'; } };
+  const context = {
+    FC: {}, window: { FCTheme: legacy, matchMedia: () => b.media },
+    localStorage: { getItem: key => b.storage.get(key), setItem: (key, value) => b.storage.set(key, value) },
+    document: { documentElement: { setAttribute: (key, value) => { b.attrs[key] = value; }, style: {} }, querySelectorAll: () => [] }
+  };
+  const source = fs.readFileSync(require.resolve('../app'), 'utf8');
+  vm.runInNewContext(source.slice(source.indexOf('  FC.themePreference ='), source.indexOf('  /* Il giorno scelto vive in app.js')), context);
+  assert.equal(context.FC.themePreference(), 'dark');
+  context.FC.setThemeMode('dark');
+  assert.equal(b.attrs['data-theme'], 'dark');
+  assert.equal(b.vars['--bg'], '#111111');
+  context.FC.setThemeMode('light');
+  assert.equal(b.attrs['data-theme'], 'light');
+  assert.equal(context.FC.themePreference(), 'light');
+  assert.equal(b.vars['--bg'], '#ffffff');
+  b.media.matches = true;
+  context.FC.setThemeMode('system');
+  assert.equal(b.attrs['data-theme'], 'dark');
+});

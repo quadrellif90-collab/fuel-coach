@@ -4,8 +4,8 @@
    ripiego quando la rete non c'è. Lo stato (diario, training, calendario) è
    l'unica risposta API che si conserva: senza rete l'app si apre con l'ultima
    fotografia dei dati, in sola lettura. */
-const CACHE_NAME = 'fuel-coach-v4.9.1';
-const STATE_CACHE = 'fuel-coach-state-v4.9.1';
+const CACHE_NAME = 'fuel-coach-v4.9.2';
+const STATE_CACHE = 'fuel-coach-state-v4.9.2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -32,7 +32,9 @@ const STATIC_ASSETS = [
   '/extras-radar.js',
   '/extras-timeline.js',
   '/manifest.json'
-];
+].map(function (path) {
+  return /\.js$/.test(path) ? path + '?v=' + CACHE_NAME.replace('fuel-coach-v', '') : path;
+});
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -64,7 +66,9 @@ function networkFirst(request) {
     return response;
   }).catch(function () {
     return caches.match(request).then(function (cached) {
-      return cached || caches.match('/index.html');
+      if (cached) return cached;
+      if (request.mode === 'navigate') return caches.match('/index.html');
+      return Response.error();
     });
   });
 }
@@ -117,8 +121,7 @@ self.addEventListener('fetch', function (event) {
 
   /* Navigazione e file dell'app: rete prima, cache come ripiego. */
   if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html' ||
-      url.pathname === '/app.js' || url.pathname === '/data.js' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' ||
-      url.pathname.indexOf('/extras') === 0) {
+      /\.js$/.test(url.pathname) || url.pathname === '/manifest.json') {
     event.respondWith(networkFirst(request));
     return;
   }

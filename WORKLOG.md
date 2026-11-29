@@ -65,20 +65,22 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   Render: le credenziali precedenti non funzionano più e i nuovi valori si
   leggono solo nel dashboard. Mancano ancora `FC_SECRET_KEY`, le chiavi
   email/Telegram/WhatsApp e `STRAVA_*`.
-- **Monitoraggio esterno** (29/11/2026): Keepalive GitHub autenticato attivo e
-  verificato (run `46248747451`). Monitor con email e cron-job.org non verificati. Resta da fare **a mano**, nel dashboard di ciascuno:
-  1. Render → Environment → `CRON_SECRET`: copiare il valore (non è in questo
-     file e non va scritto qui).
-  2. cron-job.org: job `POST https://fuel-coach.onrender.com/api/cron/tick`
-     ogni 5 minuti, header `x-cron-secret`, notifiche di fallimento via email
-     attive. Senza `?sync=1`, che terrebbe la richiesta appesa alle attività.
-  3. UptimeRobot: monitor HTTP(s) su `/healthz` ogni 5 minuti, keyword
-     `"ok":true`, alert sulla propria email; prova DOWN/UP cambiando l'URL in
-     `/api/__monitor_test_404` (risponde 401) e poi ripristinando `/healthz`.
-  4. Controllo finale: nei log Render devono comparire `POST /api/cron/tick` a
-     200 e `GET /healthz` ogni 5 minuti, senza cold start.
-  Attenzione: tenere il servizio sveglio 24/7 consuma ~744 delle 750 ore
-  mensili del piano Free.
+- **Monitoraggio esterno** (29/11/2026): UptimeRobot configurato, monitor
+  `804845827` «Fuel Coach /healthz», URL `https://fuel-coach.onrender.com/healthz`,
+  HTTP ogni 5 minuti, email abilitata senza ritardo né ripetizione.
+  Prova DOWN/UP eseguita cambiando soltanto l’URL del monitor sul percorso
+  `/api/__monitor_test_404` (401), poi ripristinando `/healthz`: dashboard
+  tornato UP. L’utente ha confermato la ricezione di entrambe le email
+  DOWN e UP/Resolved: prova degli avvisi completata.
+  Keepalive GitHub autenticato già verificato (run `46248747451`).
+  cron-job.org non configurato/verificato: resta un’opzione per una sveglia
+  indipendente da GitHub con POST `/api/cron/tick` e header `x-cron-secret`,
+  senza `sync=1`.
+  Limite: `/healthz` restituisce 200 anche durante il caricamento dell’archivio;
+  il monitor HTTP verifica la raggiungibilità del processo, non che `ready`
+  sia true. Nessun controllo keyword configurato su questo monitor HTTP.
+  Tenere il servizio sveglio 24/7 consuma fino a ~744 delle 750 ore mensili
+  del piano Free nei mesi di 31 giorni.
 - **Restano** (in ordine): sprint B (scelta della fonte alimentare nel diario,
   pulizia di `renderSpesa`); sprint C (test HTTP delle rotte, copertura in CI);
   le variabili d'ambiente su Render elencate in fondo a questo file. I pannelli
@@ -684,9 +686,9 @@ ogni modifica (ultimo-che-vince, costo crescente).
   Keepalive eseguito manualmente su `main`: run `46248747451`, **success**,
   commit `23d5b80`. Conferma chiamata autenticata al cron; gli schedule possono
   subire ritardi e non sostituiscono un monitor esterno con avviso.
-- Restano a mano cron-job.org e monitor esterno `/healthz`, contatto email
-  confermato e prova DOWN/UP con verifica delle email ricevute. Il Keepalive
-  non sostituisce il monitor né prova la consegna degli avvisi.
+- Monitor UptimeRobot configurato e prova DOWN/UP completata nel dashboard;
+  email DOWN e UP/Resolved entrambe ricevute (conferma utente).
+  cron-job.org resta opzionale e non verificato. Vedi riepilogo iniziale.
 - Rilascio 4.9.1 pubblicato su main (`23d5b80`) e release/4.9.1.
   Render deploy `dep-dc5v738ae00c73f7rjgg` **live**; `/healthz` 200,
   versione 4.9.1, ready true. CI run `46248737023` **success**.
@@ -694,3 +696,37 @@ ogni modifica (ultimo-che-vince, costo crescente).
   senza modificare le password o mostrare/salvare valori. La resistenza del
   cambio password al riavvio è provata in locale su archivio temporaneo;
   nessun cambio delle credenziali di produzione eseguito per il test.
+
+
+## Correzioni pannelli atleta — 4.9.2
+
+- Verifica con Playwright su desktop (1280 px) e telefono (390 px), con
+  archivio locale dimostrativo separato; navigazione e tema controllati anche
+  nella sessione atleta online esistente senza scrivere dati sanitari.
+- Riprodotto il blocco tema/Profilo caricando il theme.js della 4.8.2 insieme
+  all’interfaccia attuale: mancavano setMode e preference. Il service worker
+  usava ancora cache-first per theme.js e altre librerie. Ora tutti gli script
+  hanno URL versionati e priorità alla rete; aggiunta compatibilità con il
+  modulo tema precedente, inclusi selettore, Sistema e persistenza.
+- Salute: una risposta 503 al riepilogo causava 31 richieste in 600 ms;
+  Connessioni nel Profilo ne causava 26 in 500 ms. I tentativi immediati
+  ridisegnavano continuamente i pannelli. Ora una sola richiesta, errore
+  stabile, cooldown di 30 secondi e pulsante Riprova.
+- Corretto l’obiettivo grassi in Oggi: il modello restituisce f, non fat.
+- Verifica Playwright: 79 controlli superati sia col tema attuale sia con
+  quello della 4.8.2 forzato (158 verifiche complessive) su schede principali,
+  sottoschede Salute/Ricette, radar, giorni del piano, Altro, tema dal pulsante
+  e dal menu, chiaro/scuro/Sistema, persistenza dopo reload e overflow.
+- Verificati nell’archivio dimostrativo anche ricerca e aggiunta alimento,
+  modifica grammi a 150 con persistenza dopo reload, idratazione, creazione
+  ed eliminazione misurazione, check-in e messaggio in-app; apertura delle
+  impostazioni canali e suono. Provato anche il recupero con Riprova dopo
+  errori 503 simulati in Salute e Connessioni. Nessun invio su canali esterni
+  eseguito.
+- Controllo sintassi e 324 test automatici superati; test aggiunti per cache,
+  compatibilità del tema e assenza di cicli di richieste dopo errori API.
+- Script Playwright ripetibile: test/browser/athlete-smoke.js; rapporti locali
+  in artifacts/athlete-playwright-smoke.json e relativo rapporto legacy.
+- Rilascio 4.9.2 autorizzato: controlli finali di sintassi, diff e 324 test
+  superati prima del commit. Esiti di deploy e verifiche online da registrare
+  dopo la pubblicazione.

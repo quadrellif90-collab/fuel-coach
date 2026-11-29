@@ -287,7 +287,7 @@
     var macroCards = [
       { name: 'Carboidrati', value: c, target: mt.c, className: 'carbs' },
       { name: 'Proteine', value: p, target: mt.p, className: 'protein' },
-      { name: 'Grassi', value: fat, target: mt.fat, className: 'fats' }
+      { name: 'Grassi', value: fat, target: mt.f, className: 'fats' }
     ].map(function (m) {
       return '<div class="macro-stat ' + m.className + '"><span>' + m.name + '</span><div><b>' + X.r0(m.value) + '</b><small> / ' + X.r0(m.target) + ' g</small></div>' +
         X.progressBar(m.value, m.target || 1) + '</div>';
@@ -650,7 +650,7 @@
         '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
         '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
           ['system', 'light', 'dark'].map(function (mode, i) {
-            return '<option value="' + mode + '"' + (window.FCTheme && window.FCTheme.preference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
+            return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
           }).join('') + '</select></label>' +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
@@ -782,8 +782,7 @@
     var toggleTheme = t.closest('[data-x-toggle-theme]');
     if (toggleTheme) {
       var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      if (window.FCTheme) window.FCTheme.setMode(current);
-      else document.documentElement.setAttribute('data-theme', current);
+      FC.setThemeMode(current);
       try { localStorage.setItem('fc_theme', current); } catch (err) { /* nulla */ }
       if (window.FCTheme) window.FCTheme.refreshMode();
       X.render();

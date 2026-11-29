@@ -3,6 +3,18 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.9.2]
+
+- Corretta la combinazione tra UI aggiornata e `theme.js` precedente:
+  il cambio tema e Profilo funzionano anche con il vecchio modulo.
+- Script caricati con versione esplicita e tutti aggiornati dalla rete prima
+  della cache; offline uno script mancante non riceve più HTML al suo posto.
+- Salute e Connessioni interrompono i tentativi immediati dopo un errore API
+  e mostrano «Riprova», evitando ridisegni continui che bloccano i comandi.
+- Obiettivo grassi della dashboard corretto: ora legge il valore calcolato.
+- Aggiunti test per cache, compatibilità tema, errori temporanei e una verifica
+  Playwright ripetibile della navigazione atleta su desktop e telefono.
+
 ## [4.9.1]
 
 - Le password scelte da coach e amministratore nell’app sopravvivono ai

@@ -17,7 +17,10 @@
 
   function loadAthlete(athleteId, rerender) {
     if (!athleteId || cache.loading) return;
-    if (cache.athleteId === athleteId && cache.data && Date.now() - cache.at < 30000) return;
+    if (cache.athleteId === athleteId && (cache.data || cache.error) && Date.now() - cache.at < 30000) return;
+    if (cache.athleteId !== athleteId) cache.data = null;
+    cache.athleteId = athleteId;
+    cache.error = '';
     cache.loading = true;
     api('GET', '/api/connections?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
       cache.athleteId = athleteId;
@@ -28,6 +31,7 @@
     }).catch(function (error) {
       cache.loading = false;
       cache.error = (error && error.message) || 'connessioni non disponibili';
+      cache.at = Date.now();
       if (rerender) rerender();
     });
   }
@@ -187,7 +191,8 @@
     var data = cache.athleteId === athlete.id ? cache.data : null;
     if (!data) {
       return '<div class="card"><div class="card-head"><h2>Connessioni</h2></div>' +
-        '<div class="empty">' + esc(cache.error || 'Caricamento…') + '</div></div>';
+        '<div class="empty" role="status">' + esc(cache.error || 'Caricamento…') +
+        (cache.error ? ' <button class="btn sm" data-conn-retry>Riprova</button>' : '') + '</div></div>';
     }
     var providers = data.providers || [];
     var training = providers.filter(function (p) { return p.kind === 'training'; });
@@ -366,6 +371,13 @@
   document.addEventListener('click', function (event) {
     var t = event.target;
     if (!t || !t.closest) return;
+
+    if (t.closest('[data-conn-retry]')) {
+      cache.at = 0;
+      cache.error = '';
+      X.render();
+      return;
+    }
 
     var syncBtn = t.closest('[data-conn-sync]');
     if (syncBtn) { syncNow(syncBtn.getAttribute('data-conn-sync'), syncBtn); return; }
