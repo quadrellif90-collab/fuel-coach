@@ -13,6 +13,7 @@ COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
 COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ./
 COPY security.js mfa.js device.js extras-security.js attachment-deletes.js ./
+COPY scripts ./scripts
 COPY routes ./routes
 
 # La sintassi si controlla durante la build: un errore di battitura emerge qui
