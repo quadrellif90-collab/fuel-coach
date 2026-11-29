@@ -3,6 +3,17 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.9.1]
+
+- Le password scelte da coach e amministratore nell’app sopravvivono ai
+  deploy anche con COACH_PASSWORD e ADMIN_PASSWORD impostate. Le variabili
+  aggiornano solo credenziali ancora iniziali o gestite dall’ambiente.
+- Cambio password amministratore disponibile anche dopo inizializzazione
+  da ambiente, con verifica della password attuale.
+- Keepalive richiede CRON_SECRET da GitHub Secrets; gli errori HTTP fanno
+  fallire il workflow. Controllo /healthz e sveglia POST ogni dieci minuti.
+- Test di regressione sulla persistenza delle credenziali ai successivi avvii.
+
 ## [4.9.0]
 
 ### Interfaccia e temi

@@ -383,8 +383,8 @@ resta di 7 giorni (scelta già fissata: dati sanitari e quota artefatti).
 - `COACH_PASSWORD` e `ADMIN_PASSWORD`: **ruotate il 29/11/2026** con valori
   generati da Render; le credenziali precedenti non funzionano più e i valori si
   leggono solo nel dashboard (servizio `fuel-coach` → Environment). Restano in
-  ambiente di proposito: la variabile vince a ogni avvio, quindi è la sorgente di
-  verità per coach e amministratore. Prova: `/api/login-info` riporta
+  ambiente per inizializzare gli accessi. Dalla 4.9.1 la password scelta
+  dall’app prevale ai successivi avvii. Prova: `/api/login-info` riporta
   `coachPasswordFromEnv: true` e `adminPasswordFromEnv: true`, `needsSetup:
   false`, archivio `ready` e `canWrite`.
 - `CRON_SECRET`: **attivo dal 29/11/2026**, generato da Render. Il prima/dopo si
@@ -662,3 +662,29 @@ ogni modifica (ultimo-che-vince, costo crescente).
 4. DPIA e registro dei trattamenti (bloccante commerciale).
 5. Isolamento per inquilino solo se i clienti diventano più di tre o quattro.
 
+
+
+## Correzione credenziali e seconda sveglia — 29/11/2026 (4.9.1)
+
+- Le password scelte dall’app (`setBy: user` o reset coach `setBy: admin`)
+  prevalgono sulle variabili a ogni avvio. Le variabili inizializzano gli
+  accessi e aggiornano solo credenziali ancora iniziali o da ambiente.
+  Dopo un cambio dall’app, una rotazione in ambiente non recupera l’accesso:
+  occorre un amministratore autorizzato o un ripristino controllato.
+- Rimosso il blocco 409 del cambio admin e il corrispondente blocco nel client;
+  resta obbligatoria la verifica della password attuale.
+- Verifica HTTP su archivio temporaneo: cambi coach/admin 200, password attuale
+  admin errata 403, dopo riavvio nuove password 200 e vecchie da ambiente 401.
+  Controllo sintassi e 314 test superati. Nessuna password reale utilizzata.
+- Keepalive già presente ogni 10 minuti: ora richiede GitHub Secret
+  `CRON_SECRET`, verifica `/healthz` e invia POST `/api/cron/tick`, senza
+  `sync=1`; un errore fa fallire il job invece di essere nascosto.
+- CRON_SECRET trasferito da Render a GitHub Repository Secrets, cifrato con
+  la chiave pubblica del repository; nessun valore stampato o salvato in file.
+  Keepalive pronto per prova manuale dopo il push; gli schedule possono subire
+  ritardi e non sostituiscono un monitor esterno con avviso.
+- Restano a mano cron-job.org e monitor esterno `/healthz`, contatto email
+  confermato e prova DOWN/UP con verifica delle email ricevute. Il Keepalive
+  non sostituisce il monitor né prova la consegna degli avvisi.
+- Rilascio 4.9.1: controlli locali superati; verifica deploy e workflow
+  da completare dopo il push.

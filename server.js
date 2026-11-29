@@ -31,7 +31,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.9.0';
+let APP_VERSION = '4.9.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
@@ -669,10 +669,12 @@ function initialCoachPass() {
   };
 }
 
-/* La variabile d'ambiente vince sempre; senza, la credenziale viene creata solo
-   per archivi nuovi o ancora privi di hash. */
+/* Le password scelte nell’app prevalgono; l’ambiente aggiorna soltanto
+   credenziali ancora gestite dall’ambiente o iniziali. */
 function ensureCoachPass() {
   if (!state) return false;
+  if (state.coachPass && state.coachPass.salt && state.coachPass.hash &&
+      ['user', 'admin'].includes(state.coachPass.setBy)) return false;
   if (PASSWORD_FROM_ENV) {
     if (!state.coachPass || !state.coachPass.salt || !state.coachPass.hash ||
         !verifyPass(COACH_PASSWORD, state.coachPass)) {
@@ -718,11 +720,13 @@ function resetAllPasswordsOnce() {
   return true;
 }
 
-/* Amministratore: la variabile d'ambiente vince sempre; senza, si genera una
+/* Amministratore: una scelta nell’app prevale sull’ambiente; senza, si genera una
    password casuale al primo avvio e la si scrive una sola volta nel log.
    Non viene mai restituita da nessuna API. */
 function ensureAdminPass() {
   if (!state) return false;
+  if (state.adminPass && state.adminPass.salt && state.adminPass.hash &&
+      ['user', 'admin'].includes(state.adminPass.setBy)) return false;
   if (ADMIN_PASSWORD_ENV) {
     if (!state.adminPass || !verifyPass(ADMIN_PASSWORD_ENV, state.adminPass)) {
       const made = makePass(ADMIN_PASSWORD_ENV);
@@ -748,7 +752,7 @@ function checkAdminPass(pass) {
 }
 
 function adminPasswordManagedByEnv() {
-  return !!ADMIN_PASSWORD_ENV;
+  return false; // Le credenziali iniziali da ambiente sono modificabili dall’app.
 }
 
 /* Configurazione iniziale dell'amministratore senza leggere i log.
@@ -4499,7 +4503,7 @@ async function api(req, res, pathname, searchParams) {
       name: 'Coach / nutrizionista',
       user: COACH_USER,
       id: 'coach',
-      passwordManagedByEnv: PASSWORD_FROM_ENV,
+      passwordManagedByEnv: false,
       passwordSetBy: state.coachPass ? state.coachPass.setBy : 'assente',
       lastLogin: lastLoginFromAudit('coach', 'coach'),
       sessions: countSessionsFor(function (s) { return s.role === 'coach'; })
@@ -4535,9 +4539,6 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin/admin-password' && req.method === 'POST') {
-    if (adminPasswordManagedByEnv()) {
-      return sendJson(res, 409, { error: 'la password dell\'amministratore è gestita dalla variabile ADMIN_PASSWORD su Render: modificala lì' });
-    }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
     const oldPass = String((body && body.oldPass) || '');

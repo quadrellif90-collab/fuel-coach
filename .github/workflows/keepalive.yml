@@ -1,19 +1,20 @@
 name: Keepalive
 
-# Tiene sveglio il servizio: il ping è anche l'occasione per il lavoro
-# periodico (promemoria, scadenze, riepilogo, sincronizzazione), che così non
-# dipende dal timer di un processo che il piano gratuito sospende.
-# CRON_SECRET è facoltativo: senza, il ping basta. In alternativa usa un pinger
-# esterno (cron-job.org, UptimeRobot) su /api/ping.
+# Seconda sveglia: GitHub può ritardare o saltare i job pianificati.
+# Richiede CRON_SECRET nei Repository Secrets; SITE_URL è facoltativo.
 
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - name: Sveglia il servizio
         env:
@@ -21,9 +22,9 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
-          echo "Controllo $site/api/ping"
-          curl -fsS --retry 3 --retry-all-errors --retry-delay 5 --max-time 90 "$site/api/ping" || echo "ping non riuscito (il servizio potrebbe essere in avvio)"
-          if [ -n "$CRON_SECRET" ]; then
-            echo "Esecuzione esplicita dei promemoria in coda"
-            curl -fsS --max-time 60 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick" || echo "sveglia esplicita non riuscita"
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Configura CRON_SECRET nei Repository Secrets"
+            exit 1
           fi
+          curl -fsS --retry 2 --retry-all-errors --retry-delay 5 --max-time 90 "$site/healthz" -o /dev/null
+          curl -fsS --max-time 90 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick"

@@ -2874,10 +2874,6 @@
 
       case 'adminAdminPass': {
         if (!isAdmin()) return;
-        if (ADMIN_DATA.overview && ADMIN_DATA.overview.adminPasswordFromEnv) {
-          toast('La password è gestita da ADMIN_PASSWORD su Render: modificala lì', true);
-          return;
-        }
         openModal(
           '<h2>Cambia la password di amministratore</h2>' +
           '<label class="field"><span>Password attuale</span><input class="input" id="adminOldPass" type="password" autocomplete="current-password"></label>' +
@@ -4023,7 +4019,7 @@
       ['Attività', esc(c.checkins) + ' check-in · ' + esc(c.foodLogEntries) + ' ' + plur(c.foodLogEntries, 'pasto registrato', 'pasti registrati') + ' · ' + esc(c.notifications) + ' ' + plur(c.notifications, 'notifica', 'notifiche')],
       ['Ultima modifica', esc(when(d.updatedAt))],
       ['Manutenzione', d.settings && d.settings.maintenance ? '<span class="badge bad">attiva: solo tu puoi entrare</span>' : '<span class="badge ok">spenta</span>'],
-      ['Password amministratore', d.adminPasswordFromEnv ? 'gestita da ADMIN_PASSWORD su Render' : 'salvata nell\'archivio (modificabile qui)'],
+      ['Password amministratore', d.adminPasswordFromEnv ? 'inizializzata da ambiente (modificabile qui)' : 'salvata nell\'archivio (modificabile qui)'],
       ['Errori archivio', d.storageError || d.lastRemoteError ? '<span style="color:var(--danger)">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno']
     ]);
   }
@@ -4368,7 +4364,7 @@
           text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
             'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
         } else if (i.coachPasswordFromEnv) {
-          text += 'password coach gestita dal servizio: per sceglierne una dall’app va rimossa la variabile <b>COACH_PASSWORD</b>.';
+          text += 'password coach inizializzata dal servizio: puoi cambiarla dall’app; la scelta resta valida dopo i deploy.';
         } else {
           text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
         }
@@ -4379,7 +4375,7 @@
             text += '<br><button class="btn sm" type="button" data-act="adminClaim" style="margin-top:8px">Configura ora l\'amministratore</button>';
           }
         } else if (i.adminUser && i.adminConfigured) {
-          text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password gestita da ADMIN_PASSWORD.' : '.') + '</span>';
+          text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password inizializzata da ambiente e modificabile dall’app.' : '.') + '</span>';
         }
         if (i.supabaseError) text += red('Errore Supabase: ' + esc(i.supabaseError));
         if (i.storageError) text += red('Archivio protetto in sola lettura: ' + esc(i.storageError));

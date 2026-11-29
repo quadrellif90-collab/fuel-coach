@@ -25,36 +25,18 @@ Tre ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
 La verifica avviene sempre lato server. Il client riceve i permessi solo per
 nascondere ciò che non compete: non è una difesa.
 
-## Password del coach
+## Password di coach e amministratore
 
-- La password iniziale è **`coach2026`** (utente `coach`) oppure il valore di
-  `COACH_PASSWORD`. Se la variabile è impostata vince a ogni avvio e riallinea
-  la credenziale: serve a recuperare un accesso perso.
-- Va cambiata subito dal pulsante **Password**. Da quel momento vale solo la
-  password scelta dall'utente, finché `COACH_PASSWORD` resta impostata.
-- La password iniziale compare nella pagina di accesso finché non viene
-  sostituita: è nota per definizione e non va considerata un segreto. Chiunque
-  raggiunga l'app in quella finestra può entrare, quindi la finestra va chiusa
-  subito.
-- Al primo avvio della versione 3.4.2 gli archivi esistenti ricevono un
-  ripristino una tantum: coach alla password iniziale, atleti a nuovi codici
-  casuali, amministratore rigenerato con la relativa finestra di
-  configurazione. Le sessioni aperte vengono chiuse.
-- Le password sono conservate come hash scrypt con salt casuale.
+Le password iniziali provengono dalle variabili COACH_PASSWORD e ADMIN_PASSWORD,
+oppure sono generate casualmente e mostrate solo nei log privati. Non sono
+pubbliche. Sono salvate come hash scrypt con salt casuale.
 
-## Password dell'amministratore
-
-- `ADMIN_PASSWORD` è la fonte preferita; se impostata, comanda su tutto e la
-  password si cambia solo da Render.
-- Se la variabile è vuota, il server genera una password casuale al primo avvio
-  e la scrive **una sola volta** nel log: va letta, cambiata e il log trattato
-  come materiale sensibile.
-- In alternativa, entro 72 ore dal primo avvio, la pagina di accesso permette di
-  impostarla richiedendo la password del coach. La finestra si chiude da sola
-  quando la password viene scelta o quando `ADMIN_PASSWORD` è presente: oltre
-  quel termine l'unico percorso è la variabile d'ambiente.
-- La password non è mai restituita da un'API, non compare in `/api/health` né
-  nel registro, ed è salvata come hash scrypt con salt casuale.
+Il cambio dall’app (o il reset coach eseguito dall’amministratore) prevale
+sulle variabili anche dopo un deploy. Le variabili continuano ad aggiornare
+solo credenziali ancora iniziali o da ambiente. Dopo un cambio dall’app,
+ruotare una variabile non recupera un accesso perso: usare un amministratore
+ancora autorizzato o una procedura controllata di ripristino dell’archivio.
+Il cambio amministratore richiede sempre la password attuale.
 
 ## Protezione CSRF
 

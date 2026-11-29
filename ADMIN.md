@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.9.0** — schema dell'archivio **v12**.
+Versione dell'app descritta: **4.9.1** — schema dell'archivio **v12**.
 
 ---
 
@@ -83,11 +83,11 @@ produzione.
 
 - **Amministratore**: utente `admin`. La password è quella scelta dall'utente ed
   è salvata nell'archivio (`adminPass`, con salt e hash). Se impostata la
-  variabile `ADMIN_PASSWORD`, quella vince e il pannello non permette di
-  cambiarla.
+  variabile `ADMIN_PASSWORD`, inizializza l’accesso: il cambio dal pannello
+  prevale anche dopo un deploy.
 - **Coach**: utente `coach`. Password iniziale casuale (disponibile solo nei
   log privati del servizio, mai nella pagina pubblica). Se `COACH_PASSWORD` è impostata,
-  vince a ogni avvio.
+  inizializza l’accesso; il cambio dall’app prevale ai successivi avvii.
 - **Atleti**: un codice personale per atleta. Il coach lo vede in
   **Amministrazione → Utenti** e può rigenerarlo con "Nuova password".
 
@@ -162,7 +162,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | Variabile | A cosa serve | Obbligatoria |
 |---|---|---|
 | `PORT` | porta di ascolto | no (8080) |
-| `COACH_USER`, `COACH_PASSWORD` | accesso coach; se la password è qui, vince a ogni avvio | no |
+| `COACH_USER`, `COACH_PASSWORD` | accesso iniziale coach; le modifiche dall’app prevalgono | no |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | accesso amministratore; senza, la password si sceglie al primo avvio | no |
 | `SUPABASE_URL` | indirizzo del progetto (o solo il riferimento) | **sì** per l'archivio condiviso |
 | `SUPABASE_SERVICE_KEY` | chiave `service_role`, solo lato server | **sì** per l'archivio condiviso |
