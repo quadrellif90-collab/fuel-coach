@@ -2447,16 +2447,18 @@ async function api(req, res, pathname, searchParams) {
   }
 
   /* Cambia la password del coach: serve essere collegati come coach o
-     amministratore, oppure indicare la password attuale. La scelta fatta qui
+     amministratore. Il coach deve anche indicare la password attuale. La scelta fatta qui
      sostituisce quella iniziale e da quel momento vale solo questa. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
     const body = await bodyJson(req);
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
-    /* Serve essere collegati come coach o admin, oppure dare la password attuale. */
+    /* La sessione staff è obbligatoria; solo l’amministratore può resettare senza la password del coach. */
     const asStaff = !!(sess && sess.role === 'admin');
     if (state && state.coachPass && !asStaff && !checkCoachPass(String((body && body.oldPass) || ''))) {
       return sendJson(res, 403, { error: 'password attuale non valida' });

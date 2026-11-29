@@ -14,11 +14,12 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  t.after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
  async function req(method,url,bearer,body,headers={}){const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'fuel-coach',...(bearer?{Authorization:'Bearer '+bearer}:{}),...headers},body:body?JSON.stringify(body):undefined});return{status:r.status,body:await r.json()};}
  async function login(user,password,otp){return req('POST','/api/login','',{user,pass:password,otp});}
- await start();const coach=(await login('coach',pass)).body.token;const other=(await login('coach',pass)).body.token;
+ await start();assert.equal((await req('POST','/api/coach-password','',{oldPass:pass,newPass:pass})).status,401);const coach=(await login('coach',pass)).body.token;const other=(await login('coach',pass)).body.token;
  const state=(await req('GET','/api/state',coach)).body;const id=state.athletes[0].id;
  assert.ok(!JSON.stringify(state.auth).includes('hash'));assert.ok(!state.mfa);
  assert.equal((await req('POST','/api/code',coach,{id,code:fresh})).status,200);
  const athlete=(await login(state.auth[id].user,fresh)).body.token;
+ assert.equal((await req('POST','/api/coach-password',athlete,{oldPass:pass,newPass:pass})).status,403);
  fs.mkdirSync(path.join(dir,'state.json.tmp'));
  const denied=await req('POST','/api/code',coach,{id,regenerate:true});assert.equal(denied.status,503);
  assert.equal((await req('GET','/api/state',athlete)).status,200,'reset non salvato conserva sessione');

@@ -259,3 +259,7 @@ payload cifrato in localStorage. Massimo 100 invii, TTL 24 ore, eliminazione al
 logout. Non protegge da XSS o dispositivo compromesso. Il server verifica
 sempre account, dati e chiave idempotente (fino a 1000 operazioni/7 giorni).
 Le modifiche al piano gara azzerano l'approvazione e verificano la versione.
+
+Il cambio password coach richiede sempre una sessione staff autenticata: la
+sola password non consente un reset da una sessione atleta o senza sessione.
+Questo preserva anche il requisito MFA di accesso quando è attivo.
