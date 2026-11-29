@@ -65,8 +65,8 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   Render: le credenziali precedenti non funzionano più e i nuovi valori si
   leggono solo nel dashboard. Mancano ancora `FC_SECRET_KEY`, le chiavi
   email/Telegram/WhatsApp e `STRAVA_*`.
-- **Monitoraggio esterno** (29/11/2026): codice e segreto sono pronti, gli
-  account dei servizi no. Resta da fare **a mano**, nel dashboard di ciascuno:
+- **Monitoraggio esterno** (29/11/2026): Keepalive GitHub autenticato attivo e
+  verificato (run `46248747451`). Monitor con email e cron-job.org non verificati. Resta da fare **a mano**, nel dashboard di ciascuno:
   1. Render → Environment → `CRON_SECRET`: copiare il valore (non è in questo
      file e non va scritto qui).
   2. cron-job.org: job `POST https://fuel-coach.onrender.com/api/cron/tick`
@@ -92,7 +92,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `main` |
-| Ultimo commit pubblicato | `03f98ec` — versione **4.9.0** (anche su `release/4.9.0`); il registro è aggiornato nei commit di sola documentazione successivi |
+| Ultimo rilascio pubblicato | `23d5b80` — versione **4.9.1** (anche su `release/4.9.1`); registro aggiornato nei commit di documentazione successivi |
 | Versione in sviluppo | — (il prossimo lavoro è in `COMMERCIAL.md`) |
 | Stato | allineato a `main`: nessuna modifica non committata (`artifacts/` è in `.gitignore`) |
 
@@ -450,9 +450,9 @@ Supabase, GitHub) e dal sito live.
 | Dove | Cosa | Perché |
 |---|---|---|
 | GitHub → Secrets | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BACKUP_PASSPHRASE` | senza, il backup notturno non esiste |
-| GitHub → Secrets | `SITE_URL`, `CRON_SECRET` (facoltativi) | keepalive + promemoria da sveglia esterna; oggi la sveglia è affidata a cron-job.org (vedi «Monitoraggio esterno») |
+| GitHub → Secrets | `CRON_SECRET` configurato; `SITE_URL` facoltativo | Keepalive autenticato verificato il 29/11/2026 |
 | Render → Environment | `FC_SECRET_KEY` (facoltativo), chiavi email/Telegram/Strava | canali e collegamenti facoltativi (`CRON_SECRET` fatto il 29/11/2026) |
-| GitHub → Actions | primo **Run workflow** di «Keepalive» | risulta senza esecuzioni |
+| GitHub → Actions | «Keepalive» | run manuale `46248747451` riuscito su 4.9.1; controllare le successive esecuzioni pianificate |
 
 ---
 
@@ -681,10 +681,16 @@ ogni modifica (ultimo-che-vince, costo crescente).
   `sync=1`; un errore fa fallire il job invece di essere nascosto.
 - CRON_SECRET trasferito da Render a GitHub Repository Secrets, cifrato con
   la chiave pubblica del repository; nessun valore stampato o salvato in file.
-  Keepalive pronto per prova manuale dopo il push; gli schedule possono subire
-  ritardi e non sostituiscono un monitor esterno con avviso.
+  Keepalive eseguito manualmente su `main`: run `46248747451`, **success**,
+  commit `23d5b80`. Conferma chiamata autenticata al cron; gli schedule possono
+  subire ritardi e non sostituiscono un monitor esterno con avviso.
 - Restano a mano cron-job.org e monitor esterno `/healthz`, contatto email
   confermato e prova DOWN/UP con verifica delle email ricevute. Il Keepalive
   non sostituisce il monitor né prova la consegna degli avvisi.
-- Rilascio 4.9.1: controlli locali superati; verifica deploy e workflow
-  da completare dopo il push.
+- Rilascio 4.9.1 pubblicato su main (`23d5b80`) e release/4.9.1.
+  Render deploy `dep-dc5v738ae00c73f7rjgg` **live**; `/healthz` 200,
+  versione 4.9.1, ready true. CI run `46248737023` **success**.
+- Accessi reali coach e admin verificati sulla 4.9.1: login 200 e logout 200,
+  senza modificare le password o mostrare/salvare valori. La resistenza del
+  cambio password al riavvio è provata in locale su archivio temporaneo;
+  nessun cambio delle credenziali di produzione eseguito per il test.
