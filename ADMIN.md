@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.12.0** — schema dell'archivio **v15**.
+Versione dell'app descritta: **4.13.0** — schema dell'archivio **v15**.
 
 ---
 
@@ -673,8 +673,15 @@ e avvia un ripristino locale senza collegamenti esterni. Solo dopo registra la
 ricevuta. Conservazione: sette giorni; nessun dato in chiaro negli artefatti.
 
 Sonde: `/healthz` controlla il processo; `/readyz` risponde 503 se l'archivio
-non è utilizzabile; `/opsz` richiede anche cron riuscito da meno di 25 minuti e
-backup verificato da meno di 36 ore. Nessuna sonda pubblica contiene dati personali.
+non è utilizzabile; `/opsz` richiede anche un lavoro periodico concluso da meno
+di 25 minuti e almeno una protezione recente dei dati. Nessuna sonda pubblica
+contiene dati personali.
+Dalla 4.13.0 il lavoro periodico vale se è girato **nel processo** (ogni minuto,
+con il primo giro subito dopo l'avvio) oppure se è arrivata la sveglia esterna:
+i job pianificati di GitHub possono ritardare di ore, quindi non sono più
+l'unica prova. Le protezioni dei dati sono due — l'artefatto cifrato fuori sede
+(`backup`, meno di 36 ore) e la copia di ripristino nell'archivio (`snapshot`,
+meno di 6 ore) — e la sonda pubblica entrambi i valori con `cron`, `ready`, `ok`.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
 
 Nel browser persistono solo interfaccia e preferenze. I dati privati richiedono

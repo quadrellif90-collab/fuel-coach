@@ -512,6 +512,10 @@ cifratura e prova di ripristino automatica; sonde `/readyz` e `/opsz`.
 Playwright in CI copre navigazione, temi, pulizia del dispositivo ed errori API.
 Dettagli operativi in `ADMIN.md`.
 
+`/opsz` (4.13.0) non dipende più solo dai job pianificati di GitHub: vale il
+lavoro periodico del processo oppure la sveglia esterna, e come protezione dei
+dati accetta l'artefatto cifrato fuori sede o la copia di ripristino.
+
 
 ## Uso quotidiano (4.12.0)
 

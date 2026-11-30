@@ -3,6 +3,18 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.13.0] — 2026-11-30
+
+- `/opsz` misura il lavoro periodico che il servizio fa davvero: vale il giro
+  interno del processo (ogni minuto, primo giro subito dopo l'avvio) oppure la
+  sveglia esterna. Prima contava solo la sveglia GitHub, che può ritardare di ore
+  e lasciava la sonda in allarme mentre i promemoria partivano regolarmente.
+- `/opsz` riconosce due protezioni dei dati: l'artefatto cifrato fuori sede
+  (meno di 36 ore) o la copia di ripristino nell'archivio (meno di 6 ore), con
+  il nuovo campo `snapshot` accanto a `backup`, `cron`, `ready` e `ok`.
+- Test HTTP `test/ops-probe.test.js`: `/opsz` passa dal 503 al 200 grazie al
+  lavoro periodico interno, senza `/api/cron/tick`.
+
 ## [4.12.0] — 2026-11-29
 
 - Diario rapido: recenti/preferiti, porzioni, ripetizione pasto e fonte di ricerca.

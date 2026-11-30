@@ -33,8 +33,14 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.12.0';
+let APP_VERSION = '4.13.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
+
+/* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
+   subito dopo un risveglio il lavoro periodico parte da solo, e un processo
+   appena nato non deve risultare "in ritardo" prima del primo giro. */
+const BOOTED_AT = Date.now();
+const JOBS_DISABLED = process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1';
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
 
@@ -1839,8 +1845,12 @@ async function runActivitySync(now) {
   return { synced: synced, skipped: due.length - batch.length, failed: batch.length - synced };
 }
 
-/* Ultimo giro di lavoro periodico, dal timer o da una sveglia esterna. */
+/* Ultimo giro di lavoro periodico, dal timer o da una sveglia esterna.
+   `lastWorkAt` segna il tentativo (serve a non ripeterlo a raffica),
+   `lastWorkOkAt` solo il giro concluso senza errori: la sonda `/opsz` guarda
+   quello, così un lavoro che fallisce sempre non resta verde. */
 let lastWorkAt = 0;
+let lastWorkOkAt = 0;
 const WAKE_MIN_INTERVAL_MS = 55 * 1000;
 
 /* La sveglia esterna (ping, monitor, cron-job.org) approfitta per fare anche il
@@ -1875,6 +1885,7 @@ async function runScheduledWork(options) {
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
+  lastWorkOkAt = Date.now();
   return work;
 }
 
@@ -4962,11 +4973,19 @@ const server = http.createServer((req, res) => {
     void (async function () {
       const ready = storageReady && !storageBlocker() && await storageProbe();
       const ops = state && state.ops || {};
-      const cron = Date.now() - (ops.lastCronAt || 0) < 25 * 60000;
+      /* Il lavoro periodico gira nel processo ogni minuto; la sveglia esterna
+         (GitHub, cron-job.org) è una seconda strada, e GitHub può ritardarla di
+         ore. Vale l'esito più recente delle due: guardare solo la sveglia
+         esterna segnalava un guasto mentre il lavoro stava girando. */
+      const workAt = Math.max(Number(ops.lastCronAt) || 0, lastWorkOkAt || 0);
+      const cron = Date.now() - workAt < 25 * 60000 || (!JOBS_DISABLED && Date.now() - BOOTED_AT < 5 * 60000);
+      /* Due protezioni distinte: l'artefatto cifrato fuori sede (GitHub) e la
+         copia di ripristino nell'archivio. Basta che una delle due sia recente. */
       const backup = Date.now() - (ops.lastBackupAt || 0) < 36 * 3600000;
-      const ok = ready && (pathname === '/readyz' || (cron && backup));
+      const snapshot = Date.now() - (lastSnapshotAt || 0) < 6 * 3600000;
+      const ok = ready && (pathname === '/readyz' || (cron && (backup || snapshot)));
       res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup }));
+      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup, snapshot }));
     })();
     return;
   }
@@ -5216,17 +5235,26 @@ if (!state) state = seedState({});
    per inattività. */
 const WORK_TICK_MS = 60 * 1000;
 const workTimer = setInterval(function () {
-  if (!state || !storageReady || (process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1')) return;
+  if (!state || !storageReady || JOBS_DISABLED) return;
   runScheduledWork({ withSync: true }).catch(function (e) {
     console.error('Lavoro periodico: ' + ((e && e.message) || e));
   });
 }, WORK_TICK_MS);
 if (workTimer.unref) workTimer.unref();
 
-server.listen(PORT, '0.0.0.0', function () { serverReadyMsg(); if (process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1') console.log('RESTORE_PORT=' + server.address().port); });
-if (!(process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_JOBS === '1')) void autoRegisterTelegramWebhook();
+server.listen(PORT, '0.0.0.0', function () { serverReadyMsg(); if (JOBS_DISABLED) console.log('RESTORE_PORT=' + server.address().port); });
+if (!JOBS_DISABLED) void autoRegisterTelegramWebhook();
 initStorage()
-  .then(function () { storageReady = true; })
+  .then(function () {
+    storageReady = true;
+    /* Primo giro subito dopo il caricamento: un processo appena risvegliato dal
+       piano gratuito non deve aspettare un minuto perché le sonde lo vedano. */
+    if (!JOBS_DISABLED) {
+      void runScheduledWork({ withSync: true }).catch(function (e) {
+        console.error('Lavoro periodico (avvio): ' + ((e && e.message) || e));
+      });
+    }
+  })
   .catch(function (e) {
     storageError = e.message;
     /* Un archivio più nuovo del codice non è un guasto: è un servizio da

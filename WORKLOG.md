@@ -1,13 +1,17 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 29/11/2026 — rilascio prodotto 4.12.0 e stato dei 15 punti.
+Ultimo aggiornamento: 30/11/2026 — rilascio 4.13.0 (sonde di esercizio) e stato dei 15 punti.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.12.0)
+## Stato attuale (4.13.0)
 
+- **Pubblicato**: **4.13.0** — `/opsz` misura il lavoro periodico che il
+  servizio fa davvero (giro interno del processo oppure sveglia esterna) e
+  accetta come protezione dei dati l'artefatto cifrato fuori sede o la copia di
+  ripristino nell'archivio. Nessuna modifica all'archivio: schema 15 invariato.
 - **Pubblicato**: **4.12.0** — diario rapido e coda cifrata facoltativa,
   priorità coach, piano gara condiviso, qualità alimenti, decisioni settimanali,
   feedback e preparazione pilota. **352 test**, **12 scenari Chromium/WebKit**.
