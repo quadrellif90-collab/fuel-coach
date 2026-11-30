@@ -36,8 +36,16 @@ module.exports = async function athleteSmoke(page) {
       check((await page.locator('[data-act="x-recipes-tab"][data-tab="' + id + '"]').getAttribute('class')).includes('on'), 'Ricette: ' + id);
     }
     await tab('piano');
-    await page.locator('.athlete-content [data-day="4"], .athlete-content [data-x-day="4"]').click();
-    check((await page.locator('.athlete-content .day-btn.on').innerText()).toLowerCase().includes('ven'), 'Piano: venerdì');
+    /* Il piano è un calendario del mese: ogni data è una cella selezionabile. */
+    check(await page.locator('.athlete-content .cal-week').isVisible(), 'Piano: calendario del mese');
+    const planCells = page.locator('.athlete-content [data-x-pday]');
+    check(await planCells.count() >= 28, 'Piano: tutte le date del mese');
+    await planCells.nth(9).click();
+    check(await page.locator('.athlete-content [data-x-pday][aria-current="date"]').count() === 1, 'Piano: giorno selezionato');
+    await page.locator('.athlete-content [data-x-pmonth="1"]').click();
+    check(await page.locator('.athlete-content .cal-week').isVisible(), 'Piano: mese successivo');
+    await page.locator('.athlete-content [data-x-pmonth="0"]').click();
+    check(await page.locator('.athlete-content .cal-week').isVisible(), 'Piano: torna a oggi');
     await tab('profilo');
     await page.locator('[data-theme-preference]').selectOption('light');
     const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
