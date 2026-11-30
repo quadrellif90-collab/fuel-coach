@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.12.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.17.2** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -22,7 +22,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v15)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -76,7 +76,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
-- Migrazioni schema v1→v15 automatiche
+- Migrazioni schema v1→v17 automatiche
 
 ## Percorso atleta e coach (4.10.0)
 
@@ -324,7 +324,8 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `POST /api/activities/review` — decisione del coach su un'attività (`keep` o `adapt`)
 - `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
-- Garmin Connect, Wahoo e TrainingPeaks non hanno connettore diretto: le rotte `connect` rispondono 501 e l'importazione avviene via file FIT/TCX/CSV
+- `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS)
+- Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
 ### Backup
 - `POST /api/backup/export` — esporta stato
@@ -352,12 +353,12 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 npm test
 ```
 
-Dataset alimentare, migrazioni dello schema (v1→v15), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza.
+Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza, salvataggio per differenza, PDF del report mensile, prodotti ed engagement.
 
 ## Ruoli e funzionalità
 
 - **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach.
-- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), spesa aggregata, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
+- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
 - **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
@@ -417,9 +418,10 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 ### Variabili d'ambiente nuove
 
 `EMAIL_PROVIDER`, `SENDGRID_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`,
-`BREVO_API_KEY`, `FC_SECRET_KEY`, `CRON_SECRET`, `STRAVA_CLIENT_ID` e
-`STRAVA_CLIENT_SECRET` (già presenti), `GARMIN_CONSUMER_KEY`,
-`GARMIN_CONSUMER_SECRET`, `POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
+`BREVO_API_KEY`, `FC_SECRET_KEY`, `CRON_SECRET`, `BACKUP_TOKEN`,
+`STRAVA_CLIENT_ID` e `STRAVA_CLIENT_SECRET` (già presenti), `GARMIN_API_KEY`
+(solo per una prova da amministratore: gli atleti usano la propria chiave),
+`POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
 `COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
 `FATSECRET_CONSUMER_SECRET`, `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`,
 `NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `ADMIN.md`.
@@ -431,8 +433,9 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 2. Nell'app: **Salute** → inserisci una misurazione e un referto; **Calendario**
    → crea un evento per un atleta; **Comunicazioni** → programma un messaggio e
    premi *Esegui ora*; **Canali** → *Controlla i canali*.
-3. Senza `FC_SECRET_KEY` i collegamenti restano spenti, per scelta: è il
-   comportamento corretto, non un errore.
+3. Senza `FC_SECRET_KEY` la cifratura usa una chiave derivata dalla chiave di
+   servizio Supabase: i collegamenti funzionano, ma una chiave esplicita si ruota
+   senza toccare il database.
 
 
 ### Radar dei profili (4.1.0)
@@ -462,9 +465,10 @@ collegati; risponde servizio per servizio con `ok`, `added`, `total`, `error`,
 
 Il timer di `server.js` chiama `runActivitySync` ogni mezz'ora (massimo sei
 servizi per giro, tentativi contati in memoria perché un servizio che continua
-a fallire non venga ritentato a ogni minuto). Garmin resta escluso finché non
-arriva l'accordo del programma partner; `/api/cron/tick?sync=1` fa lo stesso
-lavoro per chi non può contare sul timer.
+a fallire non venga ritentato a ogni minuto). Sono inclusi tutti i servizi
+collegati, **Garmin compreso**: la sua chiave personale scade, e quando il
+fornitore la rifiuta il pannello chiede di ricrearla invece di ritentare.
+`/api/cron/tick?sync=1` fa lo stesso lavoro per chi non può contare sul timer.
 
 
 ## Licenza

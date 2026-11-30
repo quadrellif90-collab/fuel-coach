@@ -155,13 +155,23 @@ function goalLabel(goal) {
 
 /* ---------------- scrittura del PDF ---------------- */
 
+/* I font standard PDF usano WinAnsiEncoding: i caratteri tipografici italiani
+   (apostrofo e virgolette curve) non ci sono e diventerebbero "?" nel
+   documento. Si sostituiscono con l'equivalente ASCII. */
+const WINANSI_SUBSTITUTE = {
+  0x2018: "'", 0x2019: "'", 0x201a: ',', 0x201c: '"', 0x201d: '"', 0x201e: '"',
+  0x2013: '-', 0x2014: '-', 0x2212: '-', 0x2026: '...', 0x00a0: ' ',
+  0x2022: '-', 0x00b7: '-'
+};
+
 function escapeText(value) {
   const text = String(value == null ? '' : value);
   let out = '';
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     const code = text.charCodeAt(i);
-    if (ch === '\\' || ch === '(' || ch === ')') out += '\\' + ch;
+    if (WINANSI_SUBSTITUTE[code]) out += WINANSI_SUBSTITUTE[code];
+    else if (ch === '\\' || ch === '(' || ch === ')') out += '\\' + ch;
     else if (code === 10 || code === 13 || code < 32) out += ' ';
     else if (code > 255) out += '?';
     else out += ch;
@@ -261,4 +271,4 @@ function buildPdf(doc) {
   return Buffer.from(out, 'latin1');
 }
 
-module.exports = { buildReport: buildReport, buildPdf: buildPdf, monthBounds: monthBounds, monthName: monthName, daysInMonth: daysInMonth };
+module.exports = { buildReport: buildReport, buildPdf: buildPdf, escapeText: escapeText, monthBounds: monthBounds, monthName: monthName, daysInMonth: daysInMonth };

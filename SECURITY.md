@@ -103,10 +103,10 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
   `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`,
   `USDA_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
   `STRAVA_REDIRECT_URI` e le altre chiavi seguono la stessa regola.
-- I token delle integrazioni (Strava, Intervals.icu) sono conservati nello stato
-  dell'atleta e filtrati da ogni risposta al client; i token dei provider senza
-  connettore (Garmin Connect, Wahoo, TrainingPeaks) non vengono più accettati
-  né conservati.
+- I token delle integrazioni (Strava, Intervals.icu, Garmin, Polar, COROS) sono
+  conservati nello stato dell'atleta, sigillati con AES-256-GCM, e filtrati da
+  ogni risposta al client; i token dei provider senza connettore (Wahoo,
+  TrainingPeaks) non vengono più accettati né conservati.
 - `.env` è escluso da `.gitignore`; `.env.example` contiene solo nomi di variabili.
 - Se una chiave viene esposta, va ruotata subito dal provider: rimuoverla dal
   commit non basta, resta nella storia di git.
@@ -194,7 +194,7 @@ dell'atleta fa la stessa pulizia.
 | Strava | `activity:read` | sola lettura delle attività |
 | Polar AccessLink | `accesslink.read_all` | unica opzione prevista dall'API |
 | COROS | `read` | accesso partner |
-| Garmin Connect | OAuth 1.0a | richiede programma partner |
+| Garmin Connect | chiave personale (Personal API) | sola lettura dei propri dati, valida 30–365 giorni |
 | FatSecret | OAuth 1.0a | accesso al proprio account |
 
 Nessun servizio riceve scope di scrittura. La revoca cancella il token

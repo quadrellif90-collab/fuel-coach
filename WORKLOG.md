@@ -1,12 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 30/11/2026 — rilascio 4.13.0 (sonde di esercizio) e stato dei 15 punti.
+Ultimo aggiornamento: 30/11/2026 — rilascio 4.17.2 (controllo della piattaforma).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.13.0)
+## Stato attuale (4.17.2)
+
+- **Pubblicato**: **4.17.2** — controllo completo di GitHub, Supabase, Render e
+  Resend dopo il lavoro di un altro agente. Quattro difetti visibili corretti
+  (PDF con caratteri persi, `robots.txt` servito come HTML, Garmin descritto in
+  due modi opposti ed escluso dalla sincronizzazione periodica, due schermate
+  che fingevano un collegamento inesistente), codice morto della lista della
+  spesa rimosso, README riallineato. `test/audit.test.js` impedisce il ritorno.
+  Nessuna modifica all'archivio: schema 17 invariato.
+- **Nota di metodo per chi riprende**: il repository locale può essere indietro
+  rispetto a `origin/main` di molte release. **Prima di leggere il codice,
+  `git fetch` e `git pull`**: in questo giro il checkout era alla 4.8.0 mentre
+  il sito girava la 4.17.1, e un audit condotto sul codice vecchio avrebbe
+  prodotto conclusioni sbagliate.
 
 - **Pubblicato**: **4.13.0** — `/opsz` misura il lavoro periodico che il
   servizio fa davvero (giro interno del processo oppure sveglia esterna) e

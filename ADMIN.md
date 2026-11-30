@@ -467,9 +467,11 @@ a ogni riavvio si torna ai dati dimostrativi.
 5. **Strava**: richiede chiavi proprie e un dominio HTTPS; dal 1º giugno 2026
    creare l'applicazione richiede un abbonamento Strava attivo. Senza chiavi si
    importano file FIT/TCX/CSV.
-6. **Garmin, Wahoo, Polar, Suunto, Zwift**: si collegano tramite Intervals.icu,
-   che non inoltra però le attività Strava; non c'è un'integrazione diretta con
-   Garmin Connect.
+6. **Garmin** ha un collegamento diretto con la **chiave personale** dell'atleta
+   (Garmin Connect → Impostazioni → API personale, gratuita, valida 30–365
+   giorni): l'atleta la incolla in Profilo → Connessioni e le attività arrivano
+   ogni mezz'ora. **Polar, COROS, Wahoo, Suunto e Zwift** si collegano tramite
+   Intervals.icu, che non inoltra però le attività Strava.
 7. **MyFitnessPal, Cronometer, Yazio**: nessuna API pubblica per i dati
    personali; si importa il CSV o si usa il token `POST /api/ingest`.
 
@@ -579,8 +581,9 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 
 1. **Intervals.icu** — nessuna registrazione di app: l'atleta crea un account
    gratuito, copia la propria API key (Impostazioni → Developer Settings) e
-   collega una volta sola. Intervals aggrega **Garmin, Polar, COROS, Wahoo e
-   Zwift** e restituisce anche HRV, FC a riposo e sonno. **Non** consegna le
+   collega una volta sola. Intervals aggrega **Polar, COROS, Wahoo e Zwift**
+   (Garmin oggi va collegato direttamente: vedi il punto 4) e restituisce anche
+   HRV, FC a riposo e sonno. **Non** consegna le
    attività Strava tramite l'API: i termini di Strava non lo permettono (e la
    sua API Policy vieta gli intermediari). Resta il percorso più semplice per
    tutto il resto.
@@ -592,12 +595,11 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 3. **Polar AccessLink** — gratuita e self-service: qualunque utente Polar Flow
    può creare il client API su `admin.polaraccesslink.com`; l'autorizzazione è
    per singolo atleta e i flussi sono già nel codice.
-4. **Garmin Connect** e **COROS** — programmi partner con approvazione; i flussi
-   sono pronti nel codice e si attivano con le credenziali. Dal 2026 Garmin ha
-   riaperto il programma: il livello «Personal» è gratuito ma legge solo i dati
-   del proprio account, mentre per gli altri utenti serve un'applicazione
-   presentata da un'organizzazione (livello Starter, gratuito fino a circa 1.000
-   utenti).
+4. **Garmin Connect** — l'atleta usa la **chiave personale** del proprio account
+   (livello «Personal», gratuito): si incolla in Profilo → Connessioni, viene
+   validata subito e resta cifrata; legge solo i dati di quell'account e scade
+   dopo 30–365 giorni. **COROS** resta un programma partner con approvazione: il
+   flusso è pronto nel codice e si attiva con le credenziali.
 5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al

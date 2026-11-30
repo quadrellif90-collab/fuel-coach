@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.1';
+let APP_VERSION = '4.17.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1881,7 +1881,7 @@ function runCoachDigest(now) {
 /* ---------------- sincronizzazione periodica delle attività ---------------- */
 /* I servizi collegati si scaricano da soli ogni mezz'ora: l'atleta non deve
    premere nulla. Le prove si contano in memoria e non nell'archivio, così un
-   servizio che continua a fallire (Garmin senza accordo, Polar senza
+   servizio che continua a fallire (chiave personale scaduta, Polar senza
    identificativo, rete assente) non viene ritentato a ogni giro. */
 const ACTIVITY_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 const ACTIVITY_SYNC_MAX_PER_TICK = 6;
@@ -1906,9 +1906,6 @@ async function runActivitySync(now) {
       const info = oauthBook.PROVIDERS[provider];
       const slot = athlete.integrations[provider];
       if (!info || info.kind !== 'training' || !slot || !slot.connected) return;
-      /* Garmin consegna le attività dal programma partner: senza l'accordo non
-         c'è nulla da scaricare e non ha senso ritentarlo. */
-      if (provider === 'garmin') return;
       if (slot.needsReauth) return;
       const key = activitySyncKey(athlete.id, provider);
       if (!activitySyncDue(key, at)) return;
@@ -5482,6 +5479,9 @@ const STATIC = {
   /* L'informativa privacy si legge dal sito: la schermata di consenso la
      collega, così i termini sono consultabili senza aprire l'app. */
   '/PRIVACY.md': ['PRIVACY.md', 'text/markdown; charset=utf-8'],
+  /* Applicazione privata: nessuna pagina va indicizzata. Senza questo file la
+     richiesta ricadeva su index.html e riceveva HTML al posto del testo. */
+  '/robots.txt': ['robots.txt', 'text/plain; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 

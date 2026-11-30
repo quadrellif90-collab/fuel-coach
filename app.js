@@ -74,7 +74,6 @@
     researchResults: [],
     researchLoading: false,
     researchError: '',
-    spesaScope: '',
     addItem: null,
     addAlt: null,
     search: '',
@@ -769,7 +768,6 @@
     alimenti: '<circle cx="12" cy="13" r="8"/><path d="M12 5V3M12 5c2-2 4-1 5-3"/>',
     ricette: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     evidenze: '<circle cx="11" cy="11" r="6"/><path d="m21 21-4.5-4.5"/>',
-    spesa: '<path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
     analytics: '<path d="M3 20h18"/><path d="M7 20v-6M12 20V9M17 20v-9"/>',
     calendario: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/><path d="M8 15h3v3H8z"/>',
     comunicazioni: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>',
@@ -801,8 +799,7 @@
       evidenze: S ? (S.savedStudies || []).length : 0,
       calendario: S && S.calendar && Array.isArray(S.calendar.events) ? S.calendar.events.length : 0,
       comunicazioni: S && S.comms && Array.isArray(S.comms.items) ? S.comms.items.length : 0,
-      integrazioni: '',
-      spesa: ''
+      integrazioni: ''
     };
     $('#nav').innerHTML = items.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
@@ -832,7 +829,7 @@
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'spesa', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
+    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -878,7 +875,6 @@
     }
     else if (UI.view === 'inbox') { show('inbox'); renderInbox(); }
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
-    else if (UI.view === 'spesa') { show('spesa'); renderSpesa(); }
     else if (UI.view === 'gruppi') { show('gruppi'); renderGruppi(); }
     else if (UI.view === 'analytics') { show('analytics'); renderAnalytics(); }
     else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
@@ -1692,75 +1688,10 @@
     toast('Alimento importato: verifica la preparazione e i dati');
   }
 
-  /* ===================== vista: spesa ===================== */
-  function shoppingTotals(athletes) {
-    var totals = {};
-    athletes.forEach(function (a) {
-      a.week.forEach(function (sid) {
-        if (!sid) return;
-        var sc = schemeById(sid);
-        if (!sc) return;
-        var p = computeDay(a, sc);
-        p.meals.forEach(function (m) {
-          m.items.forEach(function (it) {
-            if (!it.food) return;
-            var t = totals[it.food.id] || (totals[it.food.id] = { food: it.food, grams: 0 });
-            t.grams += it.grams;
-          });
-        });
-      });
-    });
-    return totals;
-  }
-
-  function gramsLabel(g) {
-    return g >= 1000 ? (Math.round(g / 100) / 10).toString().replace('.', ',') + ' kg' : Math.round(g) + ' g';
-  }
-
-  function shoppingHtml(athletes) {
-    var totals = shoppingTotals(athletes);
-    var byCat = {};
-    Object.keys(totals).forEach(function (id) {
-      var t = totals[id];
-      (byCat[t.food.cat] = byCat[t.food.cat] || []).push(t);
-    });
-    var cats = CATS.filter(function (c) { return byCat[c]; });
-    Object.keys(byCat).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
-
-    if (!cats.length) return '<div class="empty-box">Assegna qualche giorno agli atleti per generare la lista.</div>';
-
-    return cats.map(function (c) {
-      var rows = byCat[c].sort(function (x, y) { return y.grams - x.grams; }).map(function (t) {
-        return '<div class="spesa-row"><span>' + esc(t.food.name) + '</span><b>' + gramsLabel(t.grams) + '</b></div>';
-      }).join('');
-      return '<div class="card"><div class="card-head"><h2>' + esc(c) + '</h2><span class="hint" style="margin:0">' + byCat[c].length + ' voci</span></div>' + rows + '</div>';
-    }).join('');
-  }
-
-  function renderSpesa() {
-    var host = $('#view-spesa');
-    if (!UI.spesaScope) UI.spesaScope = UI.athleteId || (S.athletes[0] ? S.athletes[0].id : '');
-
-    var scopeOpts = S.athletes.map(function (a) {
-      return '<option value="' + a.id + '"' + (a.id === UI.spesaScope ? ' selected' : '') + '>' + esc(a.name) + '</option>';
-    }).join('') + '<option value="__tutti"' + (UI.spesaScope === '__tutti' ? ' selected' : '') + '>Tutti gli atleti</option>';
-
-    var athletes = UI.spesaScope === '__tutti'
-      ? S.athletes
-      : [athleteById(UI.spesaScope)].filter(Boolean);
-
-    host.innerHTML =
-      '<div class="page-head">' +
-        '<div><h1>Lista della spesa</h1><div class="sub">Somma delle grammature di tutti i giorni pianificati.</div></div>' +
-        '<div class="head-tools">' +
-          '<select class="input" id="spesaScope">' + scopeOpts + '</select>' +
-          '<button class="btn" data-act="printSpesa">Stampa lista</button>' +
-        '</div>' +
-      '</div>' +
-      shoppingHtml(athletes);
-  }
-
   /* ===================== stampa ===================== */
+  /* La lista della spesa è stata tolta dal prodotto nella 4.16.0: la voce di
+     menu, la vista `view-spesa` e le funzioni che la disegnavano non esistono
+     più. Resta la classe CSS `.spesa-row`, usata dalla stampa del giorno. */
   function printHtml(html) {
     $('#printArea').innerHTML = html;
     window.print();
@@ -1815,15 +1746,6 @@
       '<h1 style="font-size:22px">' + esc(a.name) + ' — settimana</h1>' +
       '<p style="color:#666;font-size:13px;margin:4px 0 16px">Fabbisogno base ' + a.base + ' kcal · generato il ' + todayStr() + '</p>' +
       days + '</div>');
-  }
-
-  function printShopping() {
-    var athletes = UI.spesaScope === '__tutti' ? S.athletes : [athleteById(UI.spesaScope)].filter(Boolean);
-    var title = UI.spesaScope === '__tutti' ? 'Tutti gli atleti' : (athletes[0] ? athletes[0].name : '');
-    printHtml('<div style="font-family:-apple-system,sans-serif;padding:8px">' +
-      '<h1 style="font-size:22px">Lista della spesa</h1>' +
-      '<p style="color:#666;font-size:13px;margin:4px 0 16px">' + esc(title) + ' · ' + todayStr() + '</p>' +
-      shoppingHtml(athletes) + '</div>');
   }
 
   /* ===================== calcolatore fabbisogno ===================== */
@@ -2253,7 +2175,7 @@
       : '<div class="integration-row"><div><b>Intervals.icu</b><div class="hint">Collega una API key privata per sincronizzare le attività</div></div>' +
         '<button class="btn primary sm integration-sync" data-act="intervalsConnect">Collega</button></div>';
     var manualProviders = '<div class="integration-row"><div><b>Garmin Connect, Wahoo e TrainingPeaks</b>' +
-      '<div class="hint">La sincronizzazione diretta non è attiva. Esporta le attività e importale come file FIT, TCX o CSV.</div></div></div>';
+      '<div class="hint">Garmin ha il collegamento diretto con la chiave personale: lo trovi in <b>Profilo → Connessioni</b>. Wahoo e TrainingPeaks non hanno un’API aperta: esporta le attività e importale come file FIT, TCX o CSV.</div></div></div>';
     var activityRows = activityRowsHtml(a, false) || '<div class="empty">Nessuna attività ancora. Sincronizza un provider o importa un file.</div>';
     return '<div class="card"><div class="card-head"><h2>Attività e integrazioni</h2><div class="hint">Le attività sono visibili anche al coach</div></div>' +
       '<div class="card-body"><div class="grid" style="gap:12px">' +
@@ -3323,41 +3245,20 @@
       }
 
       case 'connectGarmin': {
-        var gToken = prompt('Inserisci il token Garmin Connect:');
-        if (!gToken) return;
-        api('POST', '/api/garmin/connect', { token: gToken }).then(function (r) {
-          if (r.ok) {
-            var ath = athlete() || (S.athletes && S.athletes[0]);
-            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.garmin = { connected: true, connectedAt: Date.now() }; }
-            save(); render(); toast('Garmin Connect collegato');
-          } else { toast(r.error || 'Errore', true); }
-        });
+        /* Garmin si collega solo con la chiave personale dell'atleta, che si
+           gestisce in Profilo → Connessioni: qui si spiega dove, invece di
+           chiedere un token che nessun endpoint accetterebbe. */
+        openModal('<h2>Garmin Connect</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Crea la chiave personale in Garmin Connect → Impostazioni → API personale e incollala in <b>Profilo → Connessioni</b>. Da lì parte anche la sincronizzazione.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         break;
       }
 
       case 'connectWahoo': {
-        var wToken = prompt('Inserisci il token Wahoo:');
-        if (!wToken) return;
-        api('POST', '/api/wahoo/connect', { token: wToken }).then(function (r) {
-          if (r.ok) {
-            var ath = athlete() || (S.athletes && S.athletes[0]);
-            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.wahoo = { connected: true, connectedAt: Date.now() }; }
-            save(); render(); toast('Wahoo collegato');
-          } else { toast(r.error || 'Errore', true); }
-        });
+        openModal('<h2>Wahoo</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Wahoo non ha un collegamento diretto attivo. Esporta le attività e importale come file FIT, TCX o CSV dalla scheda <b>Training</b>.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         break;
       }
 
       case 'connectTrainingPeaks': {
-        var tToken = prompt('Inserisci il token TrainingPeaks:');
-        if (!tToken) return;
-        api('POST', '/api/trainingpeaks/connect', { token: tToken }).then(function (r) {
-          if (r.ok) {
-            var ath = athlete() || (S.athletes && S.athletes[0]);
-            if (ath) { ath.integrations = ath.integrations || {}; ath.integrations.trainingpeaks = { connected: true, connectedAt: Date.now() }; }
-            save(); render(); toast('TrainingPeaks collegato');
-          } else { toast(r.error || 'Errore', true); }
-        });
+        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">TrainingPeaks non accetta nuovi partner API: non esiste un collegamento diretto. Esporta le attività in TCX o CSV e importale dalla scheda <b>Training</b>.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         break;
       }
 
@@ -3425,10 +3326,6 @@
 
       case 'printWeek':
         printWeek();
-        break;
-
-      case 'printSpesa':
-        printShopping();
         break;
 
       case 'setupPass':
@@ -3541,11 +3438,11 @@
       }
 
       case 'garminInfo':
-        openModal('<h2>Garmin Health</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Garmin Health API richiede un account sviluppatore su <a href="https://developer.garmin.com/" target="_blank" rel="noopener noreferrer">developer.garmin.com</a> e l\'approvazione dell\'app. Nel frattempo puoi caricare manualmente i file FIT esportati da Garmin Connect.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+        openModal('<h2>Garmin Connect</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Il collegamento usa la <b>chiave personale</b> che ogni atleta crea in Garmin Connect → Impostazioni → API personale (vale 30, 90, 180 o 365 giorni). Si incolla in <b>Profilo → Connessioni</b>, dove resta cifrata e viene validata subito.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         break;
 
       case 'tpInfo':
-        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">L\'API TrainingPeaks richiede un piano Premium e una API key. Puoi esportare le attività in formato CSV/TCX da TrainingPeaks e caricarle manualmente qui.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">TrainingPeaks non accetta nuovi partner API e non ha chiavi personali: non esiste un collegamento diretto. Esporta le attività in TCX o CSV da TrainingPeaks e importale qui.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         break;
 
       case 'changePass':
@@ -3730,7 +3627,6 @@
     var a = athlete();
     var sc = schemeById(UI.schemeId);
 
-    if (t.id === 'spesaScope') { UI.spesaScope = t.value; render(); return; }
     if (t.id === 'foodCategory') { UI.foodCategory = t.value; render(); return; }
     if (t.id === 'foodSource') { UI.foodRemoteSource = t.value; UI.foodRemoteResults = []; UI.foodRemoteError = ''; render(); return; }
     if (t.hasAttribute('data-food-extra')) {

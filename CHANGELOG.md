@@ -3,6 +3,51 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.2] — 2026-11-30
+
+### Controllo della piattaforma: difetti trovati e corretti
+- **Il PDF del report mensile perdeva caratteri.** I font standard PDF usano
+  `WinAnsiEncoding`, dove l'apostrofo e le virgolette curve non esistono: ogni
+  «l’atleta» diventava «l?atleta» e ogni trattino lungo un «?». Ora i caratteri
+  tipografici italiani sono tradotti nell'equivalente ASCII prima della
+  scrittura, quindi il documento si legge come deve.
+- **`robots.txt` rispondeva con la pagina HTML.** La rotta non era nella mappa
+  dei file statici e cadeva sul ripiego `index.html`: un motore di ricerca
+  riceveva l'applicazione al posto dell'istruzione di non indicizzarla. Il file
+  ora esiste, è servito come `text/plain` e dice `Disallow: /`.
+- **Garmin era descritto in due modi opposti.** Il pannello Connessioni offriva
+  la chiave personale (4.4.0), mentre la scheda attività e due finestre dicevano
+  «collegamento diretto non attivo, serve l'accordo del programma partner», e la
+  sincronizzazione periodica **escludeva Garmin**. Il codice attivo è quello
+  della chiave personale: i testi sono allineati e `runActivitySync` include
+  Garmin come gli altri servizi.
+- **Due schermate offrivano un collegamento che non esiste.** `connectGarmin`,
+  `connectWahoo` e `connectTrainingPeaks` chiedevano un token con `prompt()` e
+  lo salvavano nell'archivio, ma le rotte corrispondenti rispondono **501**: il
+  token veniva scartato e l'atleta vedeva «collegato». Ora spiegano dove si
+  collega davvero (Garmin: chiave personale in Profilo → Connessioni; Wahoo e
+  TrainingPeaks: importazione di file) senza fingere un successo.
+- **Codice morto della lista della spesa.** La voce era stata tolta dal menu
+  nella 4.16.0, ma restavano la sezione `#view-spesa` nel documento,
+  `renderSpesa`, `printShopping`, `shoppingHtml`, `shoppingTotals`, l'icona di
+  navigazione, il contatore e il gestore del suo elenco a tendina: nessuno li
+  richiamava più. Rimossi; la classe CSS `.spesa-row` resta perché la stampa del
+  giorno la usa.
+- **README indietro di cinque versioni e due schemi.** Diceva `4.12.0` e
+  «schema v15» mentre il codice girava alla 4.17.1 con schema 17; elencava una
+  rotta `/api/integrations/disconnect` come se fosse il modo di scollegare e
+  descriveva Garmin come «senza connettore diretto». Aggiornato, con la rotta
+  vera (`/api/connections/revoke`) e la chiave personale.
+- `STATE_CACHE` in `sw.js` era una costante mai usata da nessuna parte.
+
+### Test aggiunti
+- `test/audit.test.js` (9 casi): PDF senza caratteri persi, `robots.txt` servito
+  come testo, versione allineata fra `package.json`, `sw.js`, `server.js` e
+  `index.html`, nessun `prompt()` per token inesistenti, Garmin nella
+  sincronizzazione periodica, testo delle integrazioni coerente, nessuna vista
+  vuota né codice irraggiungibile della lista della spesa, README allineato a
+  versione e schema.
+
 ## [4.17.1] — 2026-11-30
 
 ### Le schermate nuove arrivano davvero al browser

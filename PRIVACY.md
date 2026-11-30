@@ -33,12 +33,14 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
   dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
   WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
-  Connect, Wahoo e TrainingPeaks non hanno connettore diretto: le attività si
-  importano come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
+  Connect si collega con la **chiave personale dell'atleta** (solo i suoi dati);
+  Wahoo e TrainingPeaks non hanno connettore diretto: le attività si importano
+  come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
 - Il token di ogni integrazione è conservato nello stato dell'atleta ma **non
   viene mai inviato al client**: viene filtrato da tutte le risposte del server.
-  I token dei provider senza connettore (Garmin, Wahoo, TrainingPeaks) vengono
-  rimossi dall'archivio dalla migrazione allo schema v7.
+  La chiave personale Garmin è sigillata con AES-256-GCM. I token dei provider
+  senza connettore (Wahoo, TrainingPeaks) vengono rimossi dall'archivio dalla
+  migrazione allo schema v7.
 - Il **token personale per le automazioni** viene mostrato una sola volta e
   conservato solo come impronta SHA-256: chi legge l'archivio non può ricavarne
   il valore.
@@ -113,7 +115,7 @@ sincronizzazione.
 
 | Servizio | Dati inviati | Dati ricevuti |
 |---|---|---|
-| Strava / Polar / COROS / Garmin (via Intervals.icu) | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno |
+| Strava / Garmin (chiave personale) / Polar / COROS | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
