@@ -33,7 +33,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.14.1';
+let APP_VERSION = '4.15.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1445,6 +1445,23 @@ function athleteNotifyPrefs(athlete) {
     quiet: athlete.notify.quiet && typeof athlete.notify.quiet === 'object' ? athlete.notify.quiet : { from: '', to: '' }
   };
 }
+
+/* Le chiavi email salvate dal pannello prevalgono sull'ambiente: il resto del
+   server (canali, diagnosi, invio) legge da qui, non da process.env. */
+function emailEnv() {
+  const env = Object.assign({}, process.env);
+  const saved = (state && state.emailSettings) || null;
+  if (!saved) return env;
+  if (saved.provider) env.EMAIL_PROVIDER = saved.provider;
+  if (saved.from) env.EMAIL_FROM = saved.from;
+  if (saved.keySealed) {
+    const key = secretsBook.open(saved.keySealed);
+    const provider = mailer.providers().find(function (p) { return p.name === mailer.providerName(saved.provider); });
+    if (key && provider) env[provider.keyEnv] = key;
+  }
+  return env;
+}
+channels.useEnvSource(emailEnv);
 
 function channelsAvailable() {
   const status = channels.status();
@@ -3447,7 +3464,9 @@ async function api(req, res, pathname, searchParams) {
   /* ==================== Email transazionali ==================== */
   if (pathname === '/api/email-config' && req.method === 'GET') {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
-    const mail = mailer.config(process.env);
+    const mail = mailer.config(emailEnv());
+    const saved = state.emailSettings || {};
+    const savedKey = saved.keySealed ? secretsBook.open(saved.keySealed) : '';
     return sendJson(res, 200, {
       configured: mail.ready,
       provider: mail.name,
@@ -3456,8 +3475,79 @@ async function api(req, res, pathname, searchParams) {
       missing: mail.missing,
       dashboard: mail.dashboard,
       note: mail.note,
-      providers: mailer.providers()
+      providers: mailer.providers(),
+      saved: {
+        from: saved.from || '',
+        provider: saved.provider || '',
+        keySet: !!savedKey,
+        keyMasked: secretsBook.mask(savedKey),
+        keySource: savedKey ? 'pannello' : (process.env[mail.keyEnv] ? 'ambiente' : ''),
+        updatedAt: saved.updatedAt || 0
+      },
+      canEdit: sess.role === 'admin'
     });
+  }
+
+  /* Configurazione dell'email dal pannello: la chiave del fornitore è cifrata
+     nell'archivio (FC_SECRET_KEY) e prevale sull'ambiente, così chi gestisce
+     l'app non deve toccare le variabili di Render per cambiare mittente. */
+  if (pathname === '/api/email-config' && req.method === 'POST') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const wanted = String((body && body.provider) || 'resend').trim().toLowerCase();
+    if (mailer.PROVIDER_NAMES.indexOf(wanted) < 0) return sendJson(res, 400, { error: 'fornitore email non riconosciuto' });
+    const from = String((body && body.from) || '').trim().slice(0, 200);
+    if (from && !mailer.isEmail(mailer.splitFrom(from).email)) return sendJson(res, 400, { error: 'indirizzo del mittente non valido' });
+    const key = String((body && body.key) || '').trim();
+    const current = state.emailSettings || {};
+    let keySealed = current.keySealed || '';
+    if (key) {
+      try {
+        keySealed = secretsBook.seal(key);
+      } catch (error) {
+        return sendJson(res, 400, { error: 'chiave non salvata: ' + ((error && error.message) || 'cifratura non disponibile') });
+      }
+    }
+    if (body && body.clearKey) keySealed = '';
+    state.emailSettings = {
+      provider: wanted,
+      from: from,
+      keySealed: keySealed,
+      updatedAt: Date.now(),
+      updatedBy: sess.user || sess.role
+    };
+    state.updatedAt = Date.now();
+    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    audit(auditFrom(req, sess, 'email-config', 'state', { provider: wanted, from: from, keySet: !!keySealed }));
+    const mail = mailer.config(emailEnv());
+    return sendJson(res, 200, {
+      ok: true,
+      configured: mail.ready,
+      missing: mail.missing,
+      provider: mail.name,
+      emailFrom: mail.from
+    });
+  }
+
+  /* Verifica la chiave salvata e, se c'è un destinatario, invia una prova. */
+  if (pathname === '/api/email-config/test' && req.method === 'POST') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    const body = await bodyJson(req);
+    const to = String((body && body.to) || '').trim();
+    if (to && !mailer.isEmail(to)) return sendJson(res, 400, { error: 'indirizzo di prova non valido' });
+    const cfg = mailer.config(emailEnv());
+    const check = await mailer.verify({ config: cfg });
+    let proof = null;
+    if (to && cfg.ready) {
+      proof = await mailer.send({
+        to: to,
+        subject: 'Fuel Coach · prova di invio',
+        text: 'Questa email conferma che l’invio da Fuel Coach funziona: mittente ' + cfg.from + ', fornitore ' + cfg.label + '.'
+      }, { config: cfg });
+    }
+    audit(auditFrom(req, sess, 'email-config.test', to || 'state', { ok: !!check.ok, sent: !!(proof && proof.ok) }));
+    return sendJson(res, 200, { verify: check, sent: proof });
   }
 
   if (pathname === '/api/send-email' && req.method === 'POST') {

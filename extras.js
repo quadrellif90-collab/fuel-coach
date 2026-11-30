@@ -414,20 +414,76 @@
   }
 
   /* ---- scheda: piano ---- */
+  /* Il piano segue i giorni della settimana, quindi il mese intero si disegna
+     riportando su ogni data la giornata-tipo del suo giorno: si vede il mese,
+     non solo la settimana in corso. */
+  var MONTH_NAMES = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+  function monthAnchor() {
+    var text = String(view.calMonth || '');
+    return /^\d{4}-\d{2}$/.test(text) ? text : X.today().slice(0, 7);
+  }
+
+  function monthLabel(anchor) {
+    return MONTH_NAMES[Number(anchor.slice(5, 7)) - 1] + ' ' + anchor.slice(0, 4);
+  }
+
+  function weekdayOf(date) {
+    var parts = String(date).split('-');
+    return (new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay() + 6) % 7;
+  }
+
+  function planMonth(a) {
+    var anchor = monthAnchor();
+    var year = Number(anchor.slice(0, 4));
+    var month = Number(anchor.slice(5, 7));
+    var pad = weekdayOf(anchor + '-01');
+    var total = new Date(year, month, 0).getDate();
+    var today = X.today();
+    var selected = view.calDate || today;
+    var cells = [];
+    var i;
+    for (i = 0; i < pad; i += 1) cells.push('<div class="cal-day off" aria-hidden="true"></div>');
+    for (i = 1; i <= total; i += 1) {
+      var date = anchor + '-' + (i < 10 ? '0' + i : i);
+      var sc = dayScheme(a, weekdayOf(date));
+      cells.push('<button type="button" class="cal-day' + (date === today ? ' today' : '') + '"' +
+        (date === selected ? ' aria-current="date" style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '') +
+        ' data-x-pday="' + date + '"><span class="cal-num">' + i + '</span>' +
+        '<span style="display:block;font-size:11px;font-weight:600;line-height:1.25;margin-top:2px">' +
+          esc(sc ? sc.name : 'libero') + '</span>' +
+        '<span style="display:block;font-size:10px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums">' +
+          (sc ? X.r0(FC.model.dayTarget(a, sc)) + ' kcal' : '—') + '</span></button>');
+    }
+    while (cells.length % 7) cells.push('<div class="cal-day off" aria-hidden="true"></div>');
+    return '<div class="card"><div class="card-head"><div><h2>Calendario del piano</h2>' +
+        '<div class="hint">' + esc(monthLabel(anchor)) + ' · i pasti seguono il giorno della settimana</div></div>' +
+        '<div class="row" style="gap:4px">' +
+          '<button class="btn sm ghost" data-x-pmonth="-1" aria-label="Mese precedente">‹</button>' +
+          '<button class="btn sm ghost" data-x-pmonth="0">Oggi</button>' +
+          '<button class="btn sm ghost" data-x-pmonth="1" aria-label="Mese successivo">›</button>' +
+        '</div></div>' +
+      '<div class="cal-head">' + FC.DAYS.map(function (d) {
+        return '<span class="hint" style="margin:0;text-align:center">' + esc(d) + '</span>';
+      }).join('') + '</div>' +
+      '<div class="cal-week">' + cells.join('') + '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:12px;align-items:center">' +
+        '<button class="btn sm" data-act="printWeek">Stampa la settimana</button>' +
+        '<span class="hint" style="margin:0">Tocca un giorno per vedere i pasti.</span>' +
+      '</div></div>';
+  }
+
   function tabPiano(a) {
     var index = view.day || 0;
+    if (FC.getDay) index = FC.getDay();
     var sc = dayScheme(a, index);
     if (!sc) {
-      return '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
-        '<span class="chip">giorno libero</span></div>' +
-        '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div>' +
-        '<div class="week" style="margin-top:14px">' + FC.DAYS.map(function (d, i) {
-          return '<button class="day-btn' + (i === index ? ' on' : '') + '" data-x-day="' + i + '"><span class="dow">' + d + '</span><span class="nm">' + (dayScheme(a, i) ? esc(dayScheme(a, i).name) : '— libero —') + '</span></button>';
-        }).join('') + '</div></div>';
+      return planMonth(a) +
+        '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
+          '<span class="chip">giorno libero</span></div>' +
+          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>';
     }
-    return '<div class="card"><div class="card-head"><h2>Settimana</h2>' +
-        '<button class="btn sm ghost" data-act="printWeek">Stampa</button></div>' + FC.render.weekStrip(a) + '</div>' +
-      FC.render.roDay(a, sc, index);
+    return planMonth(a) + FC.render.roDay(a, sc, index);
   }
 
   /* ---- scheda: diario ---- */
@@ -584,15 +640,32 @@
   }
 
   /* ---- scheda: salute ---- */
+  /* Un riquadro che fallisce non deve portarsi via tutta la scheda: si annota
+     nel registro e si mostra un avviso al suo posto. */
+  function safeSection(label, build) {
+    try {
+      return build() || '';
+    } catch (error) {
+      if (window.console && window.console.warn) window.console.warn('[salute] ' + label, error);
+      return '<div class="notice" role="status">' + esc(label) + ' non disponibile in questa versione.</div>';
+    }
+  }
+
   function tabSalute(a) {
     /* Il pannello fisiologico dell'atleta è in extras-health.js (FCPhysiology);
        `FCPhysio` è la libreria dei grafici e non ha una vista atleta: chiamarla
        qui interrompeva tutta la scheda Salute. */
-    return (window.FCClinic ? window.FCClinic.athletePane(a) : '') +
-      checkinCard(a) +
-      (window.FCRadarView ? window.FCRadarView.athleteCard(a) : '') +
-      (window.FCPhysiology ? window.FCPhysiology.athletePane(a) : '') +
-      achievementsCard(a);
+    return safeSection('Parametri e visite', function () {
+        return window.FCClinic ? window.FCClinic.athletePane(a) : '';
+      }) +
+      safeSection('Check-in', function () { return checkinCard(a); }) +
+      safeSection('Radar', function () {
+        return window.FCRadarView ? window.FCRadarView.athleteCard(a) : '';
+      }) +
+      safeSection('Bioimpedenza e test', function () {
+        return window.FCPhysiology ? window.FCPhysiology.athletePane(a) : '';
+      }) +
+      safeSection('Traguardi', function () { return achievementsCard(a); });
   }
 
   function checkinCard(a) {
@@ -820,6 +893,34 @@
       view.day = Number(day.getAttribute('data-x-day')) || 0;
       if (FC.setDay) FC.setDay(view.day);
       view.tab = 'piano';
+      X.render();
+      return;
+    }
+
+    var planDay = t.closest('[data-x-pday]');
+    if (planDay) {
+      var picked = planDay.getAttribute('data-x-pday');
+      view.calDate = picked;
+      view.calMonth = picked.slice(0, 7);
+      view.day = weekdayOf(picked);
+      if (FC.setDay) FC.setDay(view.day);
+      X.render();
+      return;
+    }
+
+    var planMonthBtn = t.closest('[data-x-pmonth]');
+    if (planMonthBtn) {
+      var step = Number(planMonthBtn.getAttribute('data-x-pmonth')) || 0;
+      if (!step) {
+        view.calMonth = X.today().slice(0, 7);
+        view.calDate = X.today();
+        view.day = FC.getDay ? FC.getDay() : 0;
+      } else {
+        var current = monthAnchor();
+        var shifted = new Date(Number(current.slice(0, 4)), Number(current.slice(5, 7)) - 1 + step, 1);
+        var shiftMonth = shifted.getMonth() + 1;
+        view.calMonth = shifted.getFullYear() + '-' + (shiftMonth < 10 ? '0' + shiftMonth : shiftMonth);
+      }
       X.render();
       return;
     }

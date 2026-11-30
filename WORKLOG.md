@@ -1068,3 +1068,19 @@ fallire. Test di regressione sul salvataggio.
 | GitHub | Ultimi run verdi: CI `46378731802`, Keepalive `46376973343`, backup `46375237984`; **0 run in coda o in attesa**. I fallimenti più recenti (CI `46281520328` del 29/11 16:00 e backup `46249930529` del 29/11 09:57) precedono le correzioni successive e sono superati dai run verdi. |
 | Render | Servizio **non sospeso**, health check `/readyz`, piano free, ultimi deploy tutti `live`, **nessun log di livello `error` dalle 05:00 UTC**. |
 | Supabase | `fuel_state` 1 riga (21 atleti, 221 alimenti), `fuel_state_history` 55 copie con colonna `label` presente, ultima copia 07:38 UTC. Nessun errore; `updated_at` corretto in 4.14.1. |
+
+## 4.15.0 — Salute, calendario del mese, email dal pannello
+
+- **Salute (atleta)**: la Panoramica mostra i valori dei check-in quando le
+  misurazioni cliniche mancano (peso, FC a riposo da `restingHr`, HRV) con la
+  data di provenienza; ogni riquadro della scheda è protetto da `safeSection`,
+  così un modulo rotto non svuota la scheda. Verificato su istanza locale:
+  prima solo «nessun dato», dopo il check-in «69,5 kg · 48 bpm · 72 ms».
+- **Piano**: calendario del mese con nome del giorno-tipo e kcal per data,
+  navigazione mese precedente/Oggi/successivo e dettaglio del giorno al tocco.
+  La settimana tipo resta la sorgente del piano, ma la vista è mensile.
+- **Email**: `emailEnv()` compone l'ambiente dalle impostazioni salvate
+  (`state.emailSettings`, chiave sigillata con `secrets.js`); `channels.useEnvSource`
+  fa leggere ai canali la stessa fonte. Rotte: `GET/POST /api/email-config` e
+  `POST /api/email-config/test` (amministratore). Prova locale: 200 con chiave
+  mascherata, 403 per il coach, 401 senza sessione, chiave rimossa a fine prova.

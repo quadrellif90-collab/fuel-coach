@@ -189,10 +189,18 @@ ricevere una copia dei messaggi.
 ### Email (Resend)
 
 1. Crea l'account su resend.com e la API key.
-2. Su Render: `RESEND_API_KEY` e `EMAIL_FROM` (mittente del dominio verificato;
-   senza dominio verificato il piano gratuito consegna solo all'indirizzo del
-   titolare dell'account).
-3. Salva e riavvia il servizio.
+2. Nell'app, come **amministratore**: Canali e notifiche → **Email del sito**.
+   Scegli il fornitore, scrivi il mittente (dominio verificato; senza dominio
+   verificato il piano gratuito consegna solo all'indirizzo del titolare) e
+   incolla la chiave API. Salva: la chiave resta cifrata nell'archivio e non
+   viene più mostrata (solo le ultime quattro lettere).
+3. Nello stesso riquadro scrivi un indirizzo in «Invia la prova a» e premi
+   **Verifica e invia la prova**: il server interroga il fornitore e manda
+   l'email, così la configurazione si vede funzionare davvero.
+
+Le variabili `RESEND_API_KEY` e `EMAIL_FROM` su Render restano un'alternativa:
+servono quando l'archivio non è ancora accessibile (primo avvio). La chiave
+salvata nel pannello ha la precedenza su quella dell'ambiente.
 
 ### Telegram
 

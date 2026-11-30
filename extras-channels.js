@@ -202,9 +202,13 @@
     var webhookData = isAdmin
       ? api('GET', '/api/admin/channels').catch(function () { return null; })
       : Promise.resolve(null);
-    Promise.all([api('GET', '/api/channels'), webhookData]).then(function (out) {
+    var mailData = isAdmin
+      ? api('GET', '/api/email-config').catch(function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([api('GET', '/api/channels'), webhookData, mailData]).then(function (out) {
       var data = out[0] || {};
       var adminData = out[1];
+      var mailCfg = out[2];
       statusCache = data.status || null;
       var contact = data.contact || {};
       var pref = contact.pref || {};
@@ -217,7 +221,7 @@
 
         '<div class="grid" style="gap:10px">' +
           '<label class="field"><span>Email</span><input class="input" id="chanEmail" type="email" value="' + esc(contact.email || '') + '" placeholder="nome@dominio.it" autocomplete="email">' +
-            (status.email && status.email.configured ? '<small class="hint">Invio da ' + esc(status.email.from || '') + '</small>' : '<small class="hint" style="color:var(--gold)">Invio non configurato sul server: serve RESEND_API_KEY</small>') + '</label>' +
+            (status.email && status.email.configured ? '<small class="hint">Invio da ' + esc(status.email.from || '') + '</small>' : '<small class="hint" style="color:var(--gold)">Invio non configurato: l’amministratore lo attiva dal pannello Canali</small>') + '</label>' +
           '<label class="field"><span>WhatsApp</span><input class="input" id="chanWhatsapp" value="' + esc(contact.whatsapp || '') + '" placeholder="+39 333 1234567" inputmode="tel">' +
             (status.whatsapp && status.whatsapp.configured ? '<small class="hint">WhatsApp Cloud API attiva</small>' : '<small class="hint" style="color:var(--gold)">Cloud API non configurata: resta il collegamento diretto wa.me</small>') + '</label>' +
           '<div class="field"><span>Telegram</span>' +
@@ -230,6 +234,7 @@
         '</div>' +
 
         setupBox(status) +
+        (isAdmin ? emailConfigBox(mailCfg) : '') +
 
         '<div class="section-title">Verifica</div>' +
         '<div class="row wrap" style="gap:8px">' +
@@ -260,6 +265,92 @@
     }).catch(function (error) {
       FC.util.openModal('<h2>Canali</h2><p class="hint">' + esc(error.message || 'Non disponibili') + '</p>' +
         '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+    });
+  }
+
+  /* Email configurabile dal pannello: fornitore, mittente e chiave cifrata
+     nell'archivio. Chi amministra non deve passare dalle variabili di Render. */
+  function emailConfigBox(cfg) {
+    if (!cfg) return '';
+    var saved = cfg.saved || {};
+    var providers = cfg.providers || [];
+    var badge = cfg.configured
+      ? '<span class="chan-pill on">attiva</span>'
+      : '<span class="chan-pill flag-high">da completare</span>';
+    return '<div class="section-title">Email del sito</div>' +
+      '<div class="list-row"><div style="flex:1"><b>Invio delle email</b> ' + badge +
+        '<div class="hint" style="margin:0">' + (cfg.configured
+          ? 'Invio da ' + esc(cfg.emailFrom || '') + ' con ' + esc(cfg.providerLabel || cfg.provider || '')
+          : 'Mancano: ' + esc((cfg.missing || []).join(', '))) + '</div>' +
+        (saved.keySet ? '<div class="hint" style="margin:0">Chiave ' + esc(saved.keyMasked) +
+          (saved.keySource === 'pannello' ? ' salvata nel pannello' : ' presa dall’ambiente del servizio') + '</div>' : '') +
+      '</div></div>' +
+      '<div class="grid" style="gap:8px">' +
+        '<label class="field"><span>Fornitore</span><select class="input" id="mailProvider">' +
+          providers.map(function (p) {
+            var current = saved.provider || cfg.provider;
+            return '<option value="' + esc(p.name) + '"' + (p.name === current ? ' selected' : '') + '>' + esc(p.label) + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="field"><span>Mittente</span>' +
+          '<input class="input" id="mailFrom" value="' + esc(saved.from || '') + '" placeholder="Fuel Coach &lt;ciao@tuodominio.it&gt;" autocomplete="off">' +
+          '<small class="hint">Con Resend, finché il dominio non è verificato, il piano gratuito consegna solo all’indirizzo del titolare.</small></label>' +
+        '<label class="field"><span>Chiave API</span>' +
+          '<input class="input" id="mailKey" type="password" autocomplete="off" placeholder="' +
+            (saved.keySet ? 'lascia vuoto per non cambiarla' : 'incolla la chiave del fornitore') + '">' +
+          '<small class="hint">Si salva cifrata nell’archivio: dopo il salvataggio si vedono solo le ultime quattro lettere.</small></label>' +
+        '<label class="field"><span>Invia la prova a</span>' +
+          '<input class="input" id="mailTestTo" type="email" placeholder="tuo@indirizzo.it" autocomplete="email"></label>' +
+      '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<button class="btn primary" data-act="x-mail-save">Salva l’email</button>' +
+        '<button class="btn" data-act="x-mail-test">Verifica e invia la prova</button>' +
+        (saved.keySet ? '<button class="btn sm ghost danger" data-act="x-mail-clear">Rimuovi la chiave</button>' : '') +
+      '</div>' +
+      '<div id="mailResult" class="hint" style="margin-top:8px"></div>';
+  }
+
+  function mailSave(clear) {
+    var providerField = X.byId('mailProvider');
+    var fromField = X.byId('mailFrom');
+    var keyField = X.byId('mailKey');
+    var host = X.byId('mailResult');
+    if (host) host.textContent = 'Salvataggio…';
+    api('POST', '/api/email-config', {
+      provider: providerField ? providerField.value : 'resend',
+      from: fromField ? fromField.value : '',
+      key: keyField ? keyField.value : '',
+      clearKey: !!clear
+    }).then(function (r) {
+      if (keyField) keyField.value = '';
+      if (host) {
+        host.innerHTML = r && r.configured
+          ? '<span class="chan-pill on">configurata</span> invio da ' + esc(r.emailFrom || '')
+          : 'Salvata, ma mancano: ' + esc(((r && r.missing) || []).join(', '));
+      }
+      statusCache = null;
+      X.toast(clear ? 'Chiave rimossa' : 'Email aggiornata');
+    }).catch(function (error) {
+      if (host) host.textContent = (error && error.message) || 'Non salvata';
+      X.toast((error && error.message) || 'Non salvata', true);
+    });
+  }
+
+  function mailTest() {
+    var field = X.byId('mailTestTo');
+    var host = X.byId('mailResult');
+    if (host) host.textContent = 'Verifica in corso…';
+    api('POST', '/api/email-config/test', { to: field ? field.value : '' }).then(function (r) {
+      var check = (r && r.verify) || {};
+      var lines = [];
+      lines.push(check.ok
+        ? 'Chiave valida' + (check.detail ? ' · ' + esc(check.detail) : '')
+        : 'Verifica: ' + esc(check.error || 'non riuscita'));
+      if (r && r.sent) {
+        lines.push(r.sent.ok ? 'Email di prova inviata' : 'Prova non inviata: ' + esc(r.sent.error || ''));
+      }
+      if (host) host.innerHTML = lines.map(function (line) { return '<div>' + line + '</div>'; }).join('');
+    }).catch(function (error) {
+      if (host) host.textContent = (error && error.message) || 'Verifica non riuscita';
     });
   }
 
@@ -515,6 +606,9 @@
     else if (name === 'x-channels-save') saveContact();
     else if (name === 'x-channels-test') testChannels();
     else if (name === 'x-channels-diagnose') diagnose();
+    else if (name === 'x-mail-save') mailSave(false);
+    else if (name === 'x-mail-clear') mailSave(true);
+    else if (name === 'x-mail-test') mailTest();
     else if (name === 'x-telegram-webhook') registerWebhook();
     else if (name === 'x-send-message') sendMessage(el.getAttribute('data-id'));
     else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }

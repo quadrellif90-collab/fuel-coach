@@ -431,3 +431,59 @@ test('il ripristino si misura e rinfresca il differenziale', function () {
   assert.match(app, /pre-ripristino/, 'la tabella delle copie mostra il tipo: automatica, manuale, pre-ripristino');
   assert.match(app, /Tipo di copia non disponibile/, 'senza colonna label il pannello spiega come attivarla invece di perdere l\'elenco');
 });
+
+test('l’email si configura dal pannello e la chiave resta cifrata', function () {
+  const server = read('server.js');
+  assert.match(server, /function emailEnv\(\)/, 'il server deve comporre l’ambiente email dalle impostazioni salvate');
+  assert.match(server, /secretsBook\.seal\(key\)/, 'la chiave del fornitore va cifrata prima di salvarla');
+  assert.match(server, /channels\.useEnvSource\(emailEnv\)/, 'i canali devono leggere la configurazione salvata');
+  assert.match(server, /saved\.keySealed/, 'la chiave salvata prevale sull’ambiente');
+  const route = server.slice(server.indexOf("pathname === '/api/email-config' && req.method === 'POST'"),
+    server.indexOf("pathname === '/api/email-config/test'"));
+  assert.match(route, /sess\.role !== 'admin'/, 'solo l’amministratore modifica le chiavi');
+  assert.match(route, /mailer\.isEmail\(mailer\.splitFrom\(from\)\.email\)/, 'il mittente va validato');
+  assert.match(server, /mailer\.mask\(savedKey\)|secretsBook\.mask\(savedKey\)/, 'la chiave non torna mai in chiaro: si mostra mascherata');
+
+  const channels = require('../channels.js');
+  assert.equal(typeof channels.useEnvSource, 'function', 'i canali devono accettare una sorgente di configurazione');
+  channels.useEnvSource(function () {
+    return { EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'prova', EMAIL_FROM: 'ciao@esempio.it' };
+  });
+  assert.equal(channels.status().email.configured, true, 'le chiavi salvate attivano il canale email');
+  assert.equal(channels.status().email.from, 'ciao@esempio.it', 'il mittente salvato arriva ai canali');
+  channels.useEnvSource(null);
+
+  const ui = read('extras-channels.js');
+  assert.match(ui, /data-act="x-mail-save"/, 'il pannello deve poter salvare l’email');
+  assert.match(ui, /id="mailKey"/, 'il pannello deve avere il campo della chiave API');
+  assert.match(ui, /id="mailTestTo"/, 'serve un campo per l’email di prova');
+});
+
+test('l’email di prova verifica la chiave e invia senza esporla', function () {
+  const server = read('server.js');
+  const route = server.slice(server.indexOf("pathname === '/api/email-config/test'"),
+    server.indexOf("pathname === '/api/send-email'"));
+  assert.match(route, /mailer\.verify\(\{ config: cfg \}\)/, 'la prova deve interrogare il fornitore');
+  assert.match(route, /mailer\.send\(/, 'la prova deve inviare davvero');
+  assert.doesNotMatch(route, /key:\s*cfg\.key/, 'la chiave non deve tornare nella risposta');
+});
+
+test('la scheda Salute non si spegne se un riquadro fallisce', function () {
+  const extras = read('extras.js');
+  assert.match(extras, /function safeSection\(/, 'ogni riquadro della scheda Salute va protetto');
+  const salute = extras.slice(extras.indexOf('function tabSalute('), extras.indexOf('function checkinCard('));
+  assert.match(salute, /safeSection\('Check-in'/, 'anche il check-in passa dal riquadro protetto');
+  const clinic = read('extras-clinic.js');
+  assert.match(clinic, /lastCheckin/, 'la Panoramica usa i check-in quando mancano le misurazioni');
+  assert.match(clinic, /check-in del /, 'la provenienza del dato deve essere dichiarata');
+});
+
+test('il piano dell’atleta è un calendario del mese', function () {
+  const extras = read('extras.js');
+  assert.match(extras, /function planMonth\(/, 'il mese si disegna da una funzione dedicata');
+  assert.match(extras, /data-x-pday=/, 'ogni giorno del mese è selezionabile');
+  assert.match(extras, /data-x-pmonth=/, 'si naviga tra i mesi');
+  const piano = extras.slice(extras.indexOf('function tabPiano('), extras.indexOf('function tabDiario('));
+  assert.doesNotMatch(piano, /weekStrip/, 'il piano non si limita alla settimana tipo');
+  assert.match(piano, /planMonth\(a\)/, 'il calendario del mese sta sopra il dettaglio del giorno');
+});

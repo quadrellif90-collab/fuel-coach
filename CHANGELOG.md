@@ -3,6 +3,28 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.15.0] — 2026-11-30
+
+### Scheda Salute dell'atleta
+- La Panoramica usa peso, FC a riposo e HRV dei **check-in** quando non ci sono
+  misurazioni cliniche: prima l'atleta vedeva solo trattini, con la data di
+  provenienza e l'invito a salvare una misurazione.
+- Ogni riquadro della scheda è protetto: un errore in un modulo mostra un avviso
+  al suo posto invece di lasciare la scheda vuota.
+
+### Piano come calendario del mese
+- La scheda Piano mostra il **mese intero**: per ogni data il nome del giorno-tipo
+  e le kcal, con navigazione ‹ Oggi › e giorno selezionato.
+- Toccando una data si apre il dettaglio dei pasti di quel giorno.
+
+### Email configurabile dal pannello
+- Nuova sezione «Email del sito» in Canali e notifiche (amministratore):
+  fornitore, mittente e chiave API (`POST /api/email-config`).
+- La chiave è cifrata nell'archivio (FC_SECRET_KEY) e prevale sull'ambiente; il
+  pannello mostra solo le ultime quattro lettere (`GET /api/email-config`).
+- `POST /api/email-config/test` verifica la chiave sul fornitore e invia un'email
+  di prova all'indirizzo indicato. Coach senza permesso: 403; senza sessione: 401.
+
 ## [4.14.1] — 2026-11-30
 
 - Il salvataggio su Supabase aggiorna `fuel_state.updated_at`: prima restava la

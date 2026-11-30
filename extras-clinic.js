@@ -124,6 +124,10 @@
     var summary = data.summary || {};
     var latest = summary.latest || {};
     var metrics = data.metrics || [];
+    /* Un atleta che fa i check-in ha già peso, FC a riposo e HRV: mostrarli
+       evita una Panoramica di soli trattini quando il coach non li ha
+       ricopiati qui. Le due fonti restano separate e riconoscibili. */
+    var lastCheckin = (!metrics.length && (a.log || []).filter(function (l) { return l && l.date; }).slice(-1)[0]) || null;
     var metricOptions = H.METRICS.map(function (m) {
       return '<option value="' + m.key + '"' + (view.metric === m.key ? ' selected' : '') + '>' + esc(m.label) + '</option>';
     }).join('');
@@ -140,9 +144,18 @@
     }).join('') || '<div class="empty">Nessuna misurazione registrata.</div>';
 
     return '<div class="card"><div class="card-head"><h2>Panoramica</h2>' +
-        ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : 'nessuna misurazione') + '</span>') +
+        ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
       '</div>' +
-      '<div class="tiles">' + H.METRICS.map(function (m) { return metricTile(m.key, latest[m.key]); }).join('') + '</div>' +
+      '<div class="tiles">' + H.METRICS.map(function (m) {
+        if (latest[m.key]) return metricTile(m.key, latest[m.key]);
+        /* Il check-in chiama la FC a riposo `restingHr`; le misurazioni `rhr`. */
+        var fromCheckin = lastCheckin ? (lastCheckin[m.key] != null ? lastCheckin[m.key] : (m.key === 'rhr' ? lastCheckin.restingHr : null)) : null;
+        if (fromCheckin === undefined || fromCheckin === null || fromCheckin === '') return metricTile(m.key, null);
+        return '<div class="kpi"><span>' + esc(m.label) + '</span><b>' +
+          esc(String(fromCheckin).replace('.', ',')) + ' <em>' + esc(m.unit) + '</em></b>' +
+          '<em>check-in del ' + esc(lastCheckin.date) + '</em></div>';
+      }).join('') + '</div>' +
+      (lastCheckin && !metrics.length ? '<p class="hint">Questi valori arrivano dai check-in dell’atleta. Una misurazione salvata qui li sostituisce nella panoramica e aggiunge il grafico dell’andamento.</p>' : '') +
       ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +

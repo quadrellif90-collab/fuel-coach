@@ -10,7 +10,13 @@ const TIMEOUT_MS = 12000;
 const WHATSAPP_GRAPH = 'https://graph.facebook.com/v21.0';
 const TELEGRAM_API = 'https://api.telegram.org';
 
-function env(name) { return String(process.env[name] || '').trim(); }
+/* L'email si può configurare anche dal pannello dell'amministratore: le chiavi
+   salvate nell'archivio (cifrate) arrivano qui come variabili d'ambiente
+   equivalenti, senza che mai escano verso il browser. */
+let envSource = null;
+function useEnvSource(fn) { envSource = typeof fn === 'function' ? fn : null; }
+function source() { return (envSource && envSource()) || process.env; }
+function env(name) { return String(source()[name] || '').trim(); }
 
 /* ---------------- contatti ---------------- */
 
@@ -75,7 +81,7 @@ function normalizeContact(raw, prev) {
 /* ---------------- stato dei canali ---------------- */
 
 function config() {
-  const email = mailer.config(process.env);
+  const email = mailer.config(source());
   return {
     email: { key: email.ready ? email.key : '', from: email.from, provider: email.name, label: email.label, ready: email.ready, missing: email.missing },
     telegram: { token: env('TELEGRAM_BOT_TOKEN'), username: env('TELEGRAM_BOT_USERNAME').replace(/^@/, '') },
@@ -112,7 +118,7 @@ async function diagnose() {
   const c = config();
   const out = { checkedAt: Date.now(), email: null, telegram: null, whatsapp: null };
 
-  out.email = await mailer.verify({ config: mailer.config(process.env) });
+  out.email = await mailer.verify({ config: mailer.config(source()) });
 
   if (!c.telegram.token) {
     out.telegram = { configured: false, ok: false, error: 'manca TELEGRAM_BOT_TOKEN' };
@@ -191,7 +197,7 @@ async function responseDetail(response) {
 /* ---------------- invio ---------------- */
 
 async function sendEmail(to, text, subject) {
-  const sent = await mailer.send({ to: to, text: text, subject: subject || 'Fuel Coach' });
+  const sent = await mailer.send({ to: to, text: text, subject: subject || 'Fuel Coach' }, { config: mailer.config(source()) });
   if (!sent.ok) return { ok: false, error: sent.error };
   return { ok: true, provider: sent.provider };
 }
@@ -368,6 +374,7 @@ function parseTelegramUpdate(update) {
 }
 
 module.exports = {
+  useEnvSource,
   DEFAULT_CONTACT,
   isEmail,
   normalizePhone,
