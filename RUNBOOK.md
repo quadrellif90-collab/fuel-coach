@@ -58,6 +58,27 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
    revocale da Amministrazione → Sessioni.
 3. Ruota anche `BACKUP_TOKEN` e `CRON_SECRET` se sospetti che siano usciti.
 
+## Se le password di coach e amministratore sono dimenticate
+
+Nessuna delle due si può leggere: in archivio ci sono solo hash. Si reimpostano
+con la credenziale tecnica del backup, quindi **senza aprire il pannello di Render**:
+
+1. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
+   push su `main` con `[reset-passwords]` nel messaggio del commit.
+2. Il servizio genera due password nuove, chiude **tutte** le sessioni e le mostra
+   una sola volta nella riga rossa del run (`Utente coach — password …`). Copiale
+   subito: non sono recuperabili dopo.
+3. Entra con quelle e cambiale dall'app: coach → Menù → *Password*;
+   amministratore → Amministrazione → Manutenzione → *Cambia la mia password*.
+4. Il run esce **volutamente rosso**: serve a tenere i valori visibili nel log. Non
+   è un guasto del sito, e il workflow `CI` resta verde.
+
+Funziona anche con `ADMIN_PASSWORD`/`COACH_PASSWORD` ancora impostate su Render:
+dopo il recupero la password salvata con `setBy: 'user'` prevale sull'ambiente.
+Se `BACKUP_TOKEN` non è nei segreti di GitHub, il recupero non parte: mettilo (lo
+stesso valore di Render) oppure cambia `ADMIN_PASSWORD` dal pannello di Render e
+riavvia il servizio.
+
 ## Se i promemoria non arrivano
 
 1. Impostazioni → Promemoria di adesione: interruttore acceso e ora giusta.

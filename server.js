@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.4';
+let APP_VERSION = '4.17.5';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2728,6 +2728,46 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 200, { ok: true });
     }
     return sendJson(res, 405, { error: 'metodo non consentito' });
+  }
+
+  /* Recupero quando le password sono dimenticate: stessa credenziale tecnica
+     del backup (`BACKUP_TOKEN`, presente solo su Render e nei segreti di GitHub),
+     più una conferma esplicita nel corpo. Genera due password nuove, chiude
+     tutte le sessioni e le restituisce una sola volta: non si leggono da nessuna
+     altra parte, perché in archivio restano solo hash. */
+  if (pathname === '/api/ops/reset-passwords' && req.method === 'POST') {
+    const expected = String(process.env.BACKUP_TOKEN || '').trim();
+    const presented = String(req.headers['x-backup-token'] || '');
+    if (!expected || !security.equal(expected, presented)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
+    const body = (await bodyJson(req)) || {};
+    if (String(body.confirm || '') !== 'RESET') return sendJson(res, 400, { error: 'conferma mancante: serve confirm: "RESET"' });
+
+    const freshCoach = access.generatePassword(16);
+    const freshAdmin = access.generatePassword(16);
+    const madeCoach = makePass(freshCoach);
+    const madeAdmin = makePass(freshAdmin);
+    const previous = { coachPass: state.coachPass, adminPass: state.adminPass };
+
+    /* `setBy: 'user'` vale come una scelta fatta nell'app: la variabile
+       d'ambiente non la sovrascrive al prossimo avvio. */
+    state.coachPass = { salt: madeCoach.salt, hash: madeCoach.hash, setBy: 'user', createdAt: Date.now() };
+    state.adminPass = { salt: madeAdmin.salt, hash: madeAdmin.hash, setBy: 'user', createdAt: Date.now() };
+    revokeAccountSessions('coach');
+    revokeAccountSessions('admin');
+    sessions.clear();
+    state.sessions = [];
+    audit({ role: 'sistema', user: 'ops:backup-token', action: 'ops.password-reset', target: 'coach+admin', ip: clientIp(req), meta: {} });
+    if (!(await persist())) {
+      state.coachPass = previous.coachPass;
+      state.adminPass = previous.adminPass;
+      return sendJson(res, 503, { error: 'nuove password non salvate' });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      coach: { user: COACH_USER, password: freshCoach },
+      admin: { user: ADMIN_USER, password: freshAdmin }
+    });
   }
 
   if (pathname === '/api/cron/tick' && req.method === 'POST') {

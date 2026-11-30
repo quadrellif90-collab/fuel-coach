@@ -113,6 +113,46 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal(fresh.body.recent, true);
   assert.equal(fresh.body.stale, false);
   assert.ok(fresh.body.at > 0, 'la data dell’ultimo backup deve essere nota');
+
+  /* Recupero delle password dimenticate: credenziale tecnica + conferma. */
+  const post = (url, headers, body) => fetch(base + url, {
+    method: 'POST',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
+    body: JSON.stringify(body || {})
+  });
+  assert.equal((await post('/api/ops/reset-passwords', {}, { confirm: 'RESET' })).status, 403,
+    'senza token il recupero deve essere chiuso');
+  assert.equal((await post('/api/ops/reset-passwords', { 'x-backup-token': token + 'x' }, { confirm: 'RESET' })).status, 403,
+    'un token sbagliato non reimposta nulla');
+  assert.equal((await post('/api/ops/reset-passwords', { 'x-backup-token': token }, {})).status, 400,
+    'serve la conferma esplicita');
+
+  const reset = await post('/api/ops/reset-passwords', { 'x-backup-token': token }, { confirm: 'RESET' });
+  assert.equal(reset.status, 200, 'il recupero con la credenziale tecnica deve riuscire');
+  const newPasswords = await reset.json();
+  assert.ok(newPasswords.coach.password && newPasswords.coach.password.length >= 12, 'password coach generata');
+  assert.ok(newPasswords.admin.password && newPasswords.admin.password.length >= 12, 'password amministratore generata');
+
+  const oldSession = await asCoach('/api/backup-status');
+  assert.equal(oldSession.status, 401, 'il recupero chiude le sessioni aperte');
+
+  const loginWith = async (user, pass) => {
+    const r = await fetch(base + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach' },
+      body: JSON.stringify({ user, pass })
+    });
+    return r.status;
+  };
+  assert.equal(await loginWith('coach', pass), 401, 'la vecchia password del coach non vale più');
+  assert.equal(await loginWith('admin', pass), 401, 'la vecchia password dell’amministratore non vale più');
+  assert.equal(await loginWith('coach', newPasswords.coach.password), 200, 'la nuova password del coach deve entrare');
+  assert.equal(await loginWith('admin', newPasswords.admin.password), 200, 'la nuova password dell’amministratore deve entrare');
+
+  /* Le variabili d'ambiente sono ancora impostate: la scelta fatta ora prevale. */
+  const info = await get('/api/login-info');
+  assert.equal(info.body.adminPasswordFromEnv, false, 'la password scelta prevale sull’ambiente');
+  assert.equal(info.body.coachPasswordFromEnv, false);
 });
 
 /* Regole pure: la copia dentro l'archivio non tiene verde la sonda quando il

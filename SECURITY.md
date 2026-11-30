@@ -31,6 +31,15 @@ Le password iniziali provengono dalle variabili COACH_PASSWORD e ADMIN_PASSWORD,
 oppure sono generate casualmente e mostrate solo nei log privati. Non sono
 pubbliche. Sono salvate come hash scrypt con salt casuale.
 
+**Recupero.** Se entrambe sono dimenticate, `POST /api/ops/reset-passwords` con
+l'intestazione `x-backup-token` e il corpo `{"confirm":"RESET"}` genera due
+password nuove, chiude tutte le sessioni, le restituisce **una sola volta** nella
+risposta e registra `ops.password-reset` senza i valori. Il token di backup è
+quindi una credenziale di ripristino: vale come quella dell'amministratore e va
+ruotata se esce, tenuta solo su Render e nei segreti di GitHub. La procedura
+operativa è in `RUNBOOK.md`; il workflow `Reimposta password` la esegue e lascia i
+valori nel log del proprio run, che resta volutamente rosso.
+
 Il cambio dall’app (o il reset coach eseguito dall’amministratore) prevale
 sulle variabili anche dopo un deploy. Le variabili continuano ad aggiornare
 solo credenziali ancora iniziali o da ambiente. Dopo un cambio dall’app,

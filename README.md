@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.17.4** (vedi `CHANGELOG.md`).
+Versione corrente: **4.17.5** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -344,6 +344,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `GET /api/admin/integrity` — controllo coerenza dati
 - `POST /api/admin/cleanup` — pulizia sessioni e notifiche
 - `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`
+- `POST /api/ops/reset-passwords` — recupero con `x-backup-token` e `{"confirm":"RESET"}`: due password nuove, sessioni chiuse, valori restituiti una sola volta
 - `GET /api/admin/export` — archivio completo in JSON (senza credenziali salvo `?credentials=1`)
 - `POST /api/reset` — ripristino dati dimostrativi (richiede `confirm: "RESET"`)
 

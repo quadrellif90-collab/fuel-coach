@@ -3,6 +3,26 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.5] — 2026-12-01
+
+### Aggiunto — recupero delle password dimenticate
+- **Nuova rotta `POST /api/ops/reset-passwords`**, protetta dalla credenziale
+  tecnica del backup (`x-backup-token`) e da `{"confirm":"RESET"}`. Genera una
+  password nuova per coach e una per amministratore, **chiude tutte le sessioni**,
+  le restituisce una sola volta nella risposta e registra `ops.password-reset`
+  senza i valori. Le due password sono salvate con `setBy: 'user'`, quindi la
+  variabile `ADMIN_PASSWORD`/`COACH_PASSWORD` non le sovrascrive al riavvio.
+- **Nuovo workflow `Reimposta password`** (`workflow_dispatch`, oppure push su
+  `main` con `[reset-passwords]` nel messaggio): chiama la rotta con il segreto
+  `BACKUP_TOKEN` e lascia i valori nel log del proprio run. Il run resta
+  **volutamente rosso**, così i due valori si leggono una volta e non restano
+  altrove; il workflow `CI` non ne è toccato.
+- Documentato in `RUNBOOK.md` (procedura passo passo) e `SECURITY.md` (il token
+  di backup vale come credenziale di ripristino e va ruotato come tale). Test HTTP
+  in `test/ops-probe.test.js`: senza token 403, senza conferma 400, dopo il
+  recupero le vecchie password non entrano più, le nuove entrano e le sessioni
+  aperte sono chiuse.
+
 ## [4.17.4] — 2026-12-01
 
 ### Corretto — la schermata di accesso vista nel browser

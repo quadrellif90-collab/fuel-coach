@@ -579,3 +579,27 @@ test('il coach vede le schede dell’atleta e mantiene le sue', function () {
   assert.doesNotMatch(coachDiary, /data-x-food-add|data-x-hydration/, 'il coach legge, non scrive al posto dell’atleta');
   assert.match(read('extras-recipes.js'), /staffAthletePane:/, 'il coach deve vedere le ricette assegnate all’atleta');
 });
+
+
+test('il recupero delle password usa la credenziale tecnica e la scelta prevale', function () {
+  const server = read('server.js');
+  const route = server.indexOf("pathname === '/api/ops/reset-passwords'");
+  assert.ok(route > 0, 'manca la rotta di recupero delle password');
+  const block = server.slice(route, route + 2400);
+  assert.match(block, /x-backup-token/, 'il recupero deve usare la credenziale tecnica del backup');
+  assert.match(block, /body\.confirm/, 'serve una conferma esplicita nel corpo');
+  assert.equal((block.match(/setBy: 'user'/g) || []).length, 2,
+    'coach e amministratore devono salvarsi come scelta fatta nell’app');
+  assert.match(block, /sessions\.clear\(\)/, 'il recupero deve chiudere le sessioni aperte');
+  assert.match(block, /ops\.password-reset/, 'il recupero va scritto nel registro');
+  assert.doesNotMatch(block, /sendJson\(res, 200, \{ ok: true, password/, 'le password non escono da altre rotte');
+});
+
+test('il workflow di recupero usa il segreto e non scrive password nel repository', function () {
+  const workflow = read('.github/workflows/reset-passwords.yml');
+  assert.match(workflow, /secrets\.BACKUP_TOKEN/, 'deve usare il segreto BACKUP_TOKEN, non una password nel file');
+  assert.match(workflow, /workflow_dispatch/, 'si deve poter avviare a mano');
+  assert.match(workflow, /\/api\/ops\/reset-passwords/, 'deve chiamare la rotta di recupero');
+  assert.doesNotMatch(workflow, /(\bpass(word)?|\btoken|secret)\s*[:=]\s*['"]/i,
+    'nessuna password o token scritto nel workflow: si usano i segreti');
+});

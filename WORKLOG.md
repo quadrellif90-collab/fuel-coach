@@ -1,12 +1,23 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.4 (schermata di accesso, consenso, desktop e tablet).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.5 (recupero delle password dimenticate).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.4)
+## Stato attuale (4.17.5)
+
+- **Pubblicato**: **4.17.5** — recupero delle password dimenticate senza aprire
+  il pannello di Render: `POST /api/ops/reset-passwords` (credenziale
+  `BACKUP_TOKEN` + `confirm: "RESET"`) genera due password nuove, chiude le
+  sessioni e le restituisce una sola volta; il workflow `Reimposta password` le
+  lascia nel log del proprio run, che resta rosso apposta. Le password salvate
+  con `setBy: 'user'` prevalgono su `ADMIN_PASSWORD`/`COACH_PASSWORD`. Nota per
+  chi riprende: **la password dell'amministratore in produzione non è quella
+  scritta in chat** — il login `admin` risponde 401 e `/api/login-info` dice
+  `adminPasswordFromEnv: true`. Per rientrare, usare il workflow o cambiare la
+  variabile su Render.
 
 - **Pubblicato**: **4.17.4** — schermata di accesso corretta dopo un'ispezione
   reale nel browser (1280×800): «Mostra» resta nella riga del campo,
