@@ -1084,3 +1084,22 @@ fallire. Test di regressione sul salvataggio.
   fa leggere ai canali la stessa fonte. Rotte: `GET/POST /api/email-config` e
   `POST /api/email-config/test` (amministratore). Prova locale: 200 con chiave
   mascherata, 403 per il coach, 401 senza sessione, chiave rimossa a fine prova.
+
+## 4.15.2 — serie mista, scheda atleta completa per il coach
+
+- **Andamento misto**: `health.mergeSeries` unisce serie clinica e check-in per
+  giorno; la misurazione clinica prevale sulla stessa data. Il grafico usa sempre
+  la serie unita, così con una sola misurazione e più check-in il punto del coach
+  non sparisce e i giorni non si duplicano. Legenda «misurazione + check-in» e
+  riga esplicativa. Verificato in locale con 2 check-in e 2 misurazioni sulle
+  stesse date: 3 punti (28, 29, 30 novembre), 28 e 29 clinici.
+- **Coach sulla scheda atleta**: aggiunti Diario (pasti di oggi, totale contro
+  obiettivo, idratazione, ultimi 7 giorni), Allenamenti (attività, volume,
+  tabella) e Ricette (assegnate e dell'atleta). Restano Piano, Check-in e test,
+  Radar, Salute, Profilo, Messaggi, Progressi. Le nuove viste sono in sola
+  lettura: gli inserimenti restano nelle schede del coach.
+- **Resend in produzione**: le variabili del servizio sono BACKUP_TOKEN,
+  COACH_PASSWORD, ADMIN_PASSWORD, CRON_SECRET, PORT, SUPABASE_SERVICE_KEY,
+  SUPABASE_URL. Mancano RESEND_API_KEY, EMAIL_FROM e EMAIL_PROVIDER, quindi
+  l'invio email non è attivo; la chiave si inserisce dal pannello (Email del
+  sito), che si appoggia alla chiave di cifratura derivata dalla chiave Supabase.

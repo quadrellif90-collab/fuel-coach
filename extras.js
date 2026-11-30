@@ -639,6 +639,115 @@
       }).join('') + '</tbody></table></div>';
   }
 
+  /* ---- viste del coach: gli stessi dati dell'atleta, in sola lettura ----
+     Il coach deve vedere ciò che l'atleta registra (diario alimentare,
+     allenamenti importati, ricette) senza i comandi che scrivono al posto suo:
+     gli inserimenti restano nelle schede che solo lui può compilare. */
+  function dayKeyBack(offset) {
+    var d = new Date();
+    d.setDate(d.getDate() - (offset || 0));
+    function two(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+
+  function coachDiary(a) {
+    if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
+    var day = X.today();
+    var sc = dayScheme(a, todayIndex());
+    var target = sc ? FC.model.dayTarget(a, sc) : (a.base || 0);
+    var logs = (a.foodLog || []).filter(function (l) { return l && l.date === day; });
+    var total = logs.reduce(function (s, l) {
+      s.kcal += Number(l.kcal) || 0;
+      s.p += Number(l.p) || 0;
+      s.c += Number(l.c) || 0;
+      s.fat += Number(l.fat) || 0;
+      return s;
+    }, { kcal: 0, p: 0, c: 0, fat: 0 });
+    var hydration = (a.hydration || []).filter(function (h) { return h && h.date === day; })
+      .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
+
+    var meals = DIARY_MEALS.map(function (meal) {
+      var items = logs.filter(function (l) { return mealOf(l.meal) === meal; });
+      if (!items.length) return '';
+      var kcal = items.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
+      return '<div class="meal"><div class="meal-head"><span class="meal-name">' + esc(meal) + '</span>' +
+          '<span class="meal-kcal">' + X.r0(kcal) + ' kcal · ' + items.length + (items.length === 1 ? ' voce' : ' voci') + '</span></div>' +
+        items.map(function (l) {
+          return '<div class="list-row" style="padding:6px 0"><div class="grow"><b>' + esc(l.foodName || 'alimento') + '</b>' +
+            '<div class="hint" style="margin:0">' + (l.grams ? esc(l.grams) + ' g · ' : '') + (Number(l.kcal) || 0) + ' kcal' +
+            (l.source ? ' · ' + esc(l.source) : '') + '</div></div></div>';
+        }).join('') + '</div>';
+    }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
+
+    var week = [];
+    for (var i = 0; i < 7; i += 1) {
+      var key = dayKeyBack(i);
+      var rows = (a.foodLog || []).filter(function (l) { return l && l.date === key; });
+      var kcal = rows.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
+      week.push({ date: key, kcal: kcal, count: rows.length });
+    }
+    var weekMax = week.reduce(function (m, d) { return Math.max(m, d.kcal); }, 1);
+
+    return '<div class="card"><div class="card-head"><div><h2>Diario di oggi</h2>' +
+        '<div class="hint">' + X.dateLabel(day) + ' · ' + X.r0(total.kcal) + ' kcal su ' + X.r0(target) + '</div></div>' +
+        '<span class="chip">' + X.macroLine(total) + '</span></div>' +
+      X.progressBar(total.kcal, target || 1) +
+      '<p class="hint" style="margin-top:8px">Idratazione ' + hydration + ' ml.</p>' +
+      '<p class="hint">Sola lettura: il diario lo compila l’atleta dal suo accesso.</p>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Pasti di oggi</h2><span class="hint" style="margin:0">' + logs.length + ' voci</span></div>' + meals + '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Ultimi 7 giorni</h2><span class="hint" style="margin:0">kcal registrate</span></div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Giorno</th><th>kcal</th><th>Voci</th><th></th></tr></thead><tbody>' +
+        week.map(function (d) {
+          return '<tr><td>' + esc(X.dateLabel(d.date)) + '</td><td>' + (d.count ? X.r0(d.kcal) : '—') + '</td>' +
+            '<td>' + d.count + '</td><td style="width:40%">' +
+            (d.count ? X.progressBar(d.kcal, weekMax || 1) : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+    '</div>';
+  }
+
+  function coachActivities(a) {
+    if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
+    var physio = window.FCPhysio;
+    var activities = (a.activities || []).slice().sort(function (x, y) {
+      return String(y.date || '').localeCompare(String(x.date || ''));
+    });
+    var volume = physio && physio.weeklyVolume ? physio.weeklyVolume(activities, 8) : [];
+    var chart = physio && physio.barChart && volume.length ? physio.barChart({ rows: volume, label: 'Volume settimanale' }) : '';
+    var totalMinutes = activities.reduce(function (s, x) { return s + (Number(x.duration) || 0); }, 0);
+    var totalKm = activities.reduce(function (s, x) { return s + (Number(x.distance) || 0); }, 0);
+    var rows = activities.slice(0, 40).map(function (x) {
+      return '<tr><td>' + esc(x.date || '') + '</td><td>' + esc(x.name || x.sport || 'Attività') + '</td>' +
+        '<td>' + (x.duration ? esc(x.duration) + ' min' : '—') + '</td>' +
+        '<td>' + (x.distance ? FC.util.num1(x.distance) + ' km' : '—') + '</td>' +
+        '<td>' + (x.avgHr ? esc(x.avgHr) : '—') + '</td>' +
+        '<td>' + (x.source ? esc(x.source) : '—') + '</td></tr>';
+    }).join('');
+
+    return '<div class="card"><div class="card-head"><h2>Allenamenti</h2>' +
+        '<span class="chip">' + activities.length + ' attività</span></div>' +
+      '<div class="tiles">' +
+        '<div class="kpi"><span>Attività</span><b>' + activities.length + '</b><em>in archivio</em></div>' +
+        '<div class="kpi"><span>Tempo totale</span><b>' + X.r0(totalMinutes) + ' <em>min</em></b></div>' +
+        '<div class="kpi"><span>Distanza</span><b>' + FC.util.num1(totalKm) + ' <em>km</em></b></div>' +
+      '</div>' +
+      (chart ? '<div style="margin-top:12px">' + chart + '</div>' : '') +
+      '<p class="hint" style="margin-top:8px">Sola lettura: arrivano dall’atleta (Garmin, Strava, Intervals.icu o import manuale).</p>' +
+    '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Ultime attività</h2></div>' +
+      (rows ? '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Durata</th><th>Distanza</th><th>FC media</th><th>Fonte</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<div class="empty">Nessuna attività registrata.</div>') +
+    '</div>';
+  }
+
+  window.FCCoachViews = {
+    diary: coachDiary,
+    activities: coachActivities
+  };
+
   /* ---- scheda: salute ---- */
   /* Un riquadro che fallisce non deve portarsi via tutta la scheda: si annota
      nel registro e si mostra un avviso al suo posto. */

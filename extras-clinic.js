@@ -116,15 +116,14 @@
   function metricChart(metrics, a) {
     var metric = H.BY_KEY[view.metric] || H.BY_KEY.weight;
     if (!P) return '<div class="chart-empty">Grafici non disponibili in questa versione.</div>';
-    var points = H.series(metrics, metric.key);
-    var fromCheckins = false;
-    if (points.length < 2) {
-      var alternative = checkinPoints(a, metric.key);
-      if (alternative.length >= 2) {
-        points = alternative;
-        fromCheckins = true;
-      }
-    }
+    var clinical = H.series(metrics, metric.key);
+    var checkins = checkinPoints(a, metric.key);
+    /* Le due fonti si uniscono sempre, per data: la misurazione clinica prevale
+       sulla stessa data, quindi nessun punto sparisce e nessun giorno si
+       duplica (vale anche con una sola misurazione e più check-in). */
+    var points = H.mergeSeries(clinical, checkins);
+    var source = clinical.length && checkins.length ? 'misto' : (clinical.length ? 'clinico' : 'check-in');
+    var fromCheckins = source === 'check-in';
     if (points.length < 2) {
       return '<div class="chart-empty">Servono almeno due valori di ' + esc(metric.label.toLowerCase()) +
         ': due check-in o due misurazioni.</div>';
@@ -135,11 +134,12 @@
     return P.lineChart({ series: series, height: 220, label: 'Andamento di ' + metric.label }) +
       '<div class="chart-legend">' +
         '<span><i style="background:var(--accent)"></i>' + esc(metric.label) + ' (' + esc(metric.unit) + ')' +
-          (fromCheckins ? ' · check-in' : '') + '</span>' +
+          (source === 'misto' ? ' · misurazione + check-in' : (fromCheckins ? ' · check-in' : '')) + '</span>' +
         (points.length >= 5 ? '<span><i style="background:var(--gold)"></i>media mobile a 5 valori</span>' : '') +
         (metric.low !== null ? '<span>range ' + metric.low + '–' + metric.high + ' ' + esc(metric.unit) + '</span>' : '') +
       '</div>' +
-      (fromCheckins ? '<p class="hint" style="margin-top:6px">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '');
+      (fromCheckins ? '<p class="hint" style="margin-top:6px">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '') +
+      (source === 'misto' ? '<p class="hint" style="margin-top:6px">Unisce la misurazione del coach e i check-in: dove la data coincide vale la misurazione clinica.</p>' : '');
   }
 
   function fieldRow(label, name, options) {

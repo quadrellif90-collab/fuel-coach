@@ -3,6 +3,21 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.15.2] — 2026-11-30
+
+### Andamento misto nella scheda Salute
+- Con una sola misurazione clinica e più check-in il grafico unisce le due serie:
+  il punto del coach non sparisce più. Sulla stessa data vale la misurazione
+  clinica, quindi nessun giorno si duplica; la legenda dice «misurazione +
+  check-in».
+
+### Il coach vede tutto l'atleta
+- Nella scheda dell'atleta il coach ha ora anche **Diario** (pasti di oggi, totale
+  contro obiettivo, ultimi 7 giorni), **Allenamenti** (attività, volume, tabella)
+  e **Ricette** (assegnate e quelle create dall'atleta), in sola lettura.
+- Restano i suoi tab e i suoi inserimenti: Piano, Check-in e test, Radar, Salute
+  con parametri, esami, visite e infortuni, Profilo, Messaggi, Progressi.
+
 ## [4.15.1] — 2026-11-30
 
 ### Andamento della salute dai check-in

@@ -493,8 +493,8 @@ test('l’andamento della salute usa i check-in quando mancano le misurazioni', 
   assert.match(clinic, /function checkinPoints\(/, 'serve una serie costruita dai check-in');
   assert.match(clinic, /entry\.restingHr/, 'la FC a riposo del check-in si chiama restingHr');
   const chart = clinic.slice(clinic.indexOf('function metricChart('), clinic.indexOf('function fieldRow('));
-  assert.match(chart, /alternative\.length >= 2/, 'bastano due check-in per disegnare');
-  assert.match(chart, /fromCheckins = true/, 'la provenienza del dato va tracciata');
+  assert.match(chart, /H\.mergeSeries\(clinical, checkins\)/, 'bastano due punti uniti per disegnare');
+  assert.match(chart, /source === 'check-in'/, 'la provenienza del dato va tracciata');
   assert.match(chart, /check-in/, 'la legenda deve dire che i valori vengono dai check-in');
   const section = clinic.slice(clinic.indexOf('function parametriSection('), clinic.indexOf('/* ---------------- esami'));
   assert.match(section, /metricChart\(metrics, a\)/, 'il grafico riceve l’atleta per leggere i check-in');
@@ -512,4 +512,41 @@ test('i punti dei check-in hanno la forma attesa dal grafico', function () {
   assert.ok(points[1].x - points[0].x === 2, 'le date diventano giorni progressivi');
   const source = read('extras-clinic.js');
   assert.match(source, /Math\.round\(ms \/ 86400000\)/, 'le date vanno convertite in giorni come in health.js');
+});
+
+test('la serie mista unisce misurazioni cliniche e check-in senza duplicare le date', function () {
+  const H = require('../health.js');
+  const merged = H.mergeSeries(
+    [{ x: H.dayNumber('2026-11-30'), y: 69.1, date: '2026-11-30' }],
+    [{ x: H.dayNumber('2026-11-28'), y: 69.9, date: '2026-11-28' },
+      { x: H.dayNumber('2026-11-30'), y: 69.2, date: '2026-11-30' }]
+  );
+  assert.equal(merged.length, 2, 'lo stesso giorno non si duplica');
+  assert.deepEqual(merged.map(function (p) { return p.date; }), ['2026-11-28', '2026-11-30'], 'i punti sono ordinati per data');
+  assert.equal(merged[1].y, 69.1, 'sulla stessa data vince la misurazione clinica');
+  const onlyClinical = H.mergeSeries([{ x: 10, y: 70, date: '2026-01-10' }], []);
+  assert.equal(onlyClinical.length, 1, 'con una sola misurazione il punto resta');
+  assert.equal(H.mergeSeries([], []).length, 0, 'senza punti non si inventa nulla');
+  const clinic = read('extras-clinic.js');
+  assert.match(clinic, /H\.mergeSeries\(clinical, checkins\)/, 'il grafico deve usare la serie unita');
+  assert.match(clinic, /source === 'misto'/, 'la legenda deve dire che la serie è mista');
+});
+
+test('il coach vede le schede dell’atleta e mantiene le sue', function () {
+  const app = read('app.js');
+  assert.match(app, /\['diario', 'Diario'\]/, 'il coach deve vedere il diario');
+  assert.match(app, /\['allenamenti', 'Allenamenti'\]/, 'il coach deve vedere gli allenamenti');
+  assert.match(app, /\['ricette', 'Ricette'\]/, 'il coach deve vedere le ricette');
+  assert.match(app, /\['clinica', 'Salute'\]/, 'la scheda Salute del coach resta');
+  assert.match(app, /\['fisiologia', 'Check-in e test'\]/, 'i parametri che inserisce il coach restano');
+  assert.match(app, /FCCoachViews\.diary\(a\)/, 'la scheda Diario deve usare la vista del coach');
+  assert.match(app, /FCCoachViews\.activities\(a\)/, 'la scheda Allenamenti deve usare la vista del coach');
+
+  const extras = read('extras.js');
+  assert.match(extras, /window\.FCCoachViews = \{/, 'le viste del coach vanno esportate');
+  assert.match(extras, /function coachDiary\(/, 'serve la vista Diario del coach');
+  assert.match(extras, /function coachActivities\(/, 'serve la vista Allenamenti del coach');
+  const coachDiary = extras.slice(extras.indexOf('function coachDiary('), extras.indexOf('function coachActivities('));
+  assert.doesNotMatch(coachDiary, /data-x-food-add|data-x-hydration/, 'il coach legge, non scrive al posto dell’atleta');
+  assert.match(read('extras-recipes.js'), /staffAthletePane:/, 'il coach deve vedere le ricette assegnate all’atleta');
 });

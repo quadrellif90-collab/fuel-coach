@@ -567,8 +567,37 @@
     }
   });
 
+  /* Il coach vede, nella scheda dell'atleta, le ricette assegnate e quelle che
+     l'atleta si è creato: sola lettura, gli inserimenti restano dalla sua
+     sezione Ricette. */
+  function staffAthletePane(a) {
+    if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
+    var assigned = (a.assignedRecipes || []).slice().reverse();
+    var personal = ((state() || {}).recipes || []).filter(function (r) {
+      return r && r.visibility === 'private' && r.ownerId === a.id;
+    });
+    function row(r, note) {
+      var ingredients = Array.isArray(r.ingredients) ? r.ingredients.length : 0;
+      return '<div class="list-row"><div class="grow"><b>' + esc(r.name || 'Ricetta') + '</b>' +
+        '<div class="hint" style="margin:0">' + esc([r.meal, ingredients ? ingredients + ' ingredienti' : '', note].filter(Boolean).join(' · ')) + '</div>' +
+        (r.note ? '<div class="hint" style="margin:0">' + esc(r.note) + '</div>' : '') + '</div></div>';
+    }
+    var assignedRows = assigned.map(function (entry) {
+      var when = entry.assignedAt ? X.dateLabel(String(new Date(entry.assignedAt).toISOString().slice(0, 10))) : '';
+      return row(entry, when ? 'assegnata il ' + when : '');
+    }).join('') || '<div class="empty">Nessuna ricetta assegnata a questo atleta.</div>';
+    var personalRows = personal.map(function (recipe) { return row(recipe, 'creata dall’atleta'); }).join('')
+      || '<div class="empty">L’atleta non ha ricette proprie.</div>';
+    return '<div class="card"><div class="card-head"><h2>Ricette assegnate</h2>' +
+        '<span class="hint" style="margin:0">' + assigned.length + '</span></div>' + assignedRows +
+        '<p class="hint" style="margin-top:8px">Le assegnazioni si fanno da Ricette e dal piano dell’atleta.</p></div>' +
+      '<div class="card"><div class="card-head"><h2>Ricette dell’atleta</h2>' +
+        '<span class="hint" style="margin:0">' + personal.length + '</span></div>' + personalRows + '</div>';
+  }
+
   window.FCRecipesView = {
     athletePane: athletePane,
+    staffAthletePane: staffAthletePane,
     render: coachView,
     generatorModal: generatorModal
   };

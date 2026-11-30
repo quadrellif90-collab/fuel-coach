@@ -277,6 +277,26 @@
     return { metrics: existing, report: report };
   }
 
+  /* Unisce la serie clinica e quella dei check-in. Sulla stessa data vince la
+     misurazione clinica: il giorno non si duplica e il punto inserito dal coach
+     non sparisce quando i check-in sono più numerosi. */
+  function mergeSeries(clinical, checkins) {
+    var byDay = {};
+    (clinical || []).forEach(function (point) {
+      var x = Number(point && point.x);
+      var y = num(point && point.y);
+      if (!isFinite(x) || y === null) return;
+      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x) };
+    });
+    (checkins || []).forEach(function (point) {
+      var x = Number(point && point.x);
+      var y = num(point && point.y);
+      if (!isFinite(x) || y === null || byDay[x]) return;
+      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x) };
+    });
+    return Object.keys(byDay).map(function (key) { return byDay[key]; }).sort(function (a, b) { return a.x - b.x; });
+  }
+
   /* ---------------- riepilogo per la scheda ---------------- */
   function summary(metrics, injuries, visits, today) {
     var latestValues = {};
@@ -309,6 +329,7 @@
     cleanMetric: cleanMetric,
     sorted: sorted,
     series: series,
+    mergeSeries: mergeSeries,
     latest: latest,
     movingAverage: movingAverage,
     cleanInjury: cleanInjury,
