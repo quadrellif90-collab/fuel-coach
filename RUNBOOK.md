@@ -66,12 +66,12 @@ con la credenziale tecnica del backup, quindi **senza aprire il pannello di Rend
 1. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
    push su `main` con `[reset-passwords]` nel messaggio del commit.
 2. Il servizio genera due password nuove, chiude **tutte** le sessioni e le mostra
-   una sola volta nella riga rossa del run (`Utente coach — password …`). Copiale
-   subito: non sono recuperabili dopo.
+   una sola volta nel **riepilogo del run** (tabella «Password reimpostate» con i
+   due utenti). Copiale subito: non sono recuperabili dopo.
 3. Entra con quelle e cambiale dall'app: coach → Menù → *Password*;
    amministratore → Amministrazione → Manutenzione → *Cambia la mia password*.
-4. Il run esce **volutamente rosso**: serve a tenere i valori visibili nel log. Non
-   è un guasto del sito, e il workflow `CI` resta verde.
+4. Il run resta verde: il riepilogo è l'unico posto dove i due valori compaiono, il
+   log dice soltanto «Password reimpostate: i due valori sono nel riepilogo».
 
 Funziona anche con `ADMIN_PASSWORD`/`COACH_PASSWORD` ancora impostate su Render:
 dopo il recupero la password salvata con `setBy: 'user'` prevale sull'ambiente.

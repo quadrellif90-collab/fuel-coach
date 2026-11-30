@@ -537,26 +537,33 @@ Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché si
 sveglio. Con Render Free il servizio dorme dopo 15 minuti di inattività:
 
 - **consigliato**: un pinger esterno gratuito (cron-job.org, UptimeRobot) su
-  `https://tuo-sito/api/ping` ogni 10 minuti;
+  `https://tuo-sito/api/ping` ogni 10 minuti: il ping fa partire anche coda,
+  promemoria, scadenze e riepilogo, quindi tiene il servizio sveglio **e**
+  aggiornato;
 - **in alternativa**: il workflow `keepalive.yml` incluso, che usa i minuti di
-  GitHub Actions (una corsa ogni 14 minuti, ~770 minuti al mese);
-- con `CRON_SECRET` impostato su Render e come secret del repository, lo stesso
-  workflow chiama anche `POST /api/cron/tick` per far partire subito la coda.
+  GitHub Actions (una corsa ogni 10 minuti, `7,17,27,37,47,57`, circa 440
+  minuti al mese). Chiama `/readyz` e, con `CRON_SECRET` impostato su Render e
+  come secret del repository, anche `POST /api/cron/tick`.
+
+GitHub può ritardare o saltare i job pianificati: il workflow da solo non
+garantisce la puntualità di un promemoria. Un servizio sempre acceso (piano a
+pagamento) o un pinger esterno molto frequente sono l'unica garanzia.
 
 ## 15. Integrazioni e cifratura
 
 ### 15.1 La chiave dei segreti
 
-Imposta `FC_SECRET_KEY` su Render (una volta sola):
+`FC_SECRET_KEY` su Render è **consigliata, non obbligatoria**: senza, la chiave
+si ricava dalla chiave di servizio Supabase (vedi sotto) e la cifratura è attiva
+dal primo avvio. Per impostarla una volta sola:
 
 ```
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Senza questa chiave i collegamenti ai servizi esterni sono **disattivati**: il
-server rifiuta di salvare token in chiaro. La chiave sta fuori dal database,
-quindi un backup non basta a leggere le credenziali. Cambiarla invalida i token
-esistenti: gli atleti devono ricollegare i servizi.
+La chiave sta fuori dal database, quindi un backup non basta a leggere le
+credenziali. Cambiarla invalida i token esistenti: gli atleti devono ricollegare
+i servizi.
 
 **Ripiego automatico**: se `FC_SECRET_KEY` manca ma `SUPABASE_SERVICE_KEY` è
 presente, la chiave viene derivata da quella (HKDF-SHA256, salt `fuel-coach`,

@@ -605,4 +605,15 @@ test('il workflow di recupero usa il segreto e non scrive password nel repositor
   assert.match(workflow, /\/api\/ops\/reset-passwords/, 'deve chiamare la rotta di recupero');
   assert.doesNotMatch(workflow, /(\bpass(word)?|\btoken|secret)\s*[:=]\s*['"]/i,
     'nessuna password o token scritto nel workflow: si usano i segreti');
+  assert.match(workflow, /GITHUB_STEP_SUMMARY/, 'i valori vanno nel riepilogo del run');
+  assert.doesNotMatch(workflow, /::error::Password reimpostate/, 'il run non deve più fallire apposta');
+});
+
+test('la verifica dell’email sta in /api/login-info, senza la chiave', function () {
+  const server = read('server.js');
+  const info = server.slice(server.indexOf("pathname === '/api/login-info'"), server.indexOf("pathname === '/api/ingest'"));
+  assert.match(info, /mailer\.config\(emailEnv\(\)\)/, 'deve leggere la configurazione email');
+  assert.match(info, /configured: !!mail\.ready/, 'deve dire se l’invio è configurato');
+  assert.match(info, /missing: mail\.missing/, 'deve dire quali variabili mancano');
+  assert.doesNotMatch(info, /mail\.key\b/, 'la chiave del fornitore non deve uscire');
 });

@@ -1,12 +1,40 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.5 (recupero delle password dimenticate).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.6 (piattaforma allineata e verificata).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.5)
+## Stato attuale (4.17.6)
+
+- **Stato di piattaforma al 01/12/2026** (letto dalle sonde pubbliche, non dai
+  pannelli):
+  - **Render**: `main` con auto-deploy, `/healthz` risponde con la versione
+    pubblicata; il servizio dorme dopo 15 minuti di inattività (piano gratuito).
+  - **Supabase**: archivio `supabase`, schema **17 = 17**, nessun errore di
+    archiviazione; tabelle `fuel_state`, `fuel_state_history` (con `label`),
+    bucket privato `fuel-attachments`; RLS attiva senza policy (voluto: si usa la
+    chiave di servizio).
+  - **Sveglia**: GitHub `keepalive.yml` ogni 10 minuti su `/readyz` e
+    `/api/cron/tick`; `/api/ping` fa anche coda, promemoria, scadenze e
+    riepilogo, quindi va bene pure come pinger esterno.
+  - **Backup**: copia fuori sede presente (`opsz.backupRecent`), artefatto cifrato
+    del workflow notturno; copie orarie nell'archivio.
+  - **Resend**: **non configurato** (`login-info.email.configured` falso: mancano
+    `RESEND_API_KEY` e `EMAIL_FROM`). Le notifiche restano in app finché non si
+    inseriscono dal pannello *Email del sito*.
+  - **Assenti**: Telegram (manca `TELEGRAM_BOT_TOKEN`), WhatsApp, Strava e le
+    credenziali OAuth; Garmin funziona con la chiave personale dell'atleta.
+  - **Password**: coach e amministratore reimpostate il 01/12/2026 con il
+    workflow, salvate come `setBy: 'user'`; `ADMIN_PASSWORD` su Render ora è
+    inerte e il secret GitHub `ADMIN_PASSWORD` non serve più al backup.
+- **Pubblicato**: **4.17.6** — `/api/login-info` espone lo stato dell'invio
+  email (fornitore, configurato, variabili mancanti, mai la chiave); il workflow
+  di recupero password scrive i valori nel riepilogo del run invece di fallire;
+  documenti riallineati (`ADMIN.md` con la sveglia ogni 10 minuti e la cifratura
+  derivata, `README.md` con `EMAIL_PROVIDER`/`FC_SECRET_KEY`/`CRON_SECRET`/
+  `BACKUP_TOKEN`, `.env.example` senza il blocco Strava ripetuto).
 
 - **Pubblicato**: **4.17.5** — recupero delle password dimenticate senza aprire
   il pannello di Render: `POST /api/ops/reset-passwords` (credenziale

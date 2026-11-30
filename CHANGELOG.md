@@ -3,6 +3,25 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.6] — 2026-12-01
+
+### Allineato — Render, Supabase, sveglia, email e GitHub
+- **`GET /api/login-info` dice se l'invio email è configurato**: fornitore, sì/no
+  e nomi delle variabili mancanti, mai la chiave. La verifica di Resend non
+  richiede più il pannello: `email.configured` è falso finché mancano
+  `RESEND_API_KEY` e `EMAIL_FROM`.
+- **Il workflow `Reimposta password` non fallisce più**: i due valori vanno nel
+  riepilogo del run (`$GITHUB_STEP_SUMMARY`) e il check resta verde. Il log dice
+  solo che sono nel riepilogo (`RUNBOOK.md` aggiornato).
+- **Documenti riallineati al comportamento vero**: `ADMIN.md` diceva «una corsa
+  ogni 14 minuti» (ora il cron è ogni 10) e, nella stessa pagina, che senza
+  `FC_SECRET_KEY` i collegamenti sono «disattivati» mentre due righe sotto
+  spiegava che la chiave viene derivata da Supabase e la cifratura è attiva dal
+  primo avvio. `README.md` non elencava `EMAIL_PROVIDER`, `FC_SECRET_KEY`,
+  `CRON_SECRET` e `BACKUP_TOKEN`; `.env.example` ripeteva il blocco Strava
+  due volte con due commenti diversi.
+- Nessuna modifica all'archivio e nessun dato toccato: **schema 17** invariato.
+
 ## [4.17.5] — 2026-12-01
 
 ### Aggiunto — recupero delle password dimenticate
@@ -14,9 +33,8 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
   variabile `ADMIN_PASSWORD`/`COACH_PASSWORD` non le sovrascrive al riavvio.
 - **Nuovo workflow `Reimposta password`** (`workflow_dispatch`, oppure push su
   `main` con `[reset-passwords]` nel messaggio): chiama la rotta con il segreto
-  `BACKUP_TOKEN` e lascia i valori nel log del proprio run. Il run resta
-  **volutamente rosso**, così i due valori si leggono una volta e non restano
-  altrove; il workflow `CI` non ne è toccato.
+  `BACKUP_TOKEN` e scrive i due valori **nel riepilogo del run**. Il workflow
+  `CI` non è toccato.
 - Documentato in `RUNBOOK.md` (procedura passo passo) e `SECURITY.md` (il token
   di backup vale come credenziale di ripristino e va ruotato come tale). Test HTTP
   in `test/ops-probe.test.js`: senza token 403, senza conferma 400, dopo il

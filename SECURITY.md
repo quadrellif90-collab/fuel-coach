@@ -38,7 +38,7 @@ risposta e registra `ops.password-reset` senza i valori. Il token di backup è
 quindi una credenziale di ripristino: vale come quella dell'amministratore e va
 ruotata se esce, tenuta solo su Render e nei segreti di GitHub. La procedura
 operativa è in `RUNBOOK.md`; il workflow `Reimposta password` la esegue e lascia i
-valori nel log del proprio run, che resta volutamente rosso.
+valori nel riepilogo del proprio run, che è l'unico posto in cui compaiono.
 
 Il cambio dall’app (o il reset coach eseguito dall’amministratore) prevale
 sulle variabili anche dopo un deploy. Le variabili continuano ad aggiornare

@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.5';
+let APP_VERSION = '4.17.6';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2514,6 +2514,15 @@ async function api(req, res, pathname, searchParams) {
       serverSchemaVersion: CURRENT_SCHEMA_VERSION,
       archiveTooNew: archiveTooNew,
       theme: access.normalizeTheme(settings().theme),
+      /* Anche i canali si leggono a colpo d'occhio: l'invio email è
+         facoltativo, quindi qui si vede se è configurato e quali variabili
+         mancano — senza mai mostrare la chiave. */
+      email: (function () {
+        try {
+          const mail = mailer.config(emailEnv());
+          return { provider: String(mail.name || ''), configured: !!mail.ready, missing: mail.missing || [] };
+        } catch (e) { return { provider: 'resend', configured: false, missing: [] }; }
+      })(),
       ready: storageReady,
       canWrite: !storageBlocker(),
       storage: USE_SUPABASE ? (remoteOffline ? 'offline' : 'supabase') : 'file',
