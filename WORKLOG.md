@@ -979,3 +979,42 @@ Ricevute:
   letture consecutive dopo il deploy; `/readyz` **200**. Dati e schema invariati.
 - I job pianificati di GitHub possono ancora ritardare: non decidono più lo stato
   della sonda, e accanto al backup fuori sede c'è la copia di ripristino.
+
+## 4.13.1 — il backup fuori sede torna a contare
+
+Regola nuova (`readiness.js`, `opsStatus`): `/opsz` è verde solo con archivio
+pronto, lavoro periodico recente **e** backup cifrato fuori sede non più vecchio
+di 72 ore. La copia di ripristino nell'archivio (`snapshot`) resta informativa e
+non sostituisce più l'artefatto fuori sede: non protegge dalla perdita
+dell'archivio. Soglia tollerante 72 h, `backupRecent` a 36 h, `backupHours`
+(età in ore, `null` se mai fatto). Test: 50 h verdi, 73 h e "mai fatto" rossi.
+
+### Perché i job pianificati di GitHub si sono fermati (indagine 30/11/2026)
+
+Run presenti nel repository, interrogati per intervallo di creazione:
+
+| Finestra UTC | Attesi con `*/10` | Presenti (anche manuali) |
+|---|---|---|
+| 28/11 00:00 → 29/11 12:00 (36 h) | ~216 | 7 |
+| 29/11 12:00 → 30/11 00:00 (12 h) | ~72 | 7 |
+| 30/11 00:00 → 07:50 (8 h) | ~48 | 1 (00:26) |
+
+- **Nessun run in coda**: 0 `queued` e 0 `waiting`. Non è un blocco di minuti,
+  fatturazione o runner disponibili: quelli producono run che falliscono subito
+  o restano in attesa, non l'assenza di run.
+- **L'esecuzione non è il collo di bottiglia**: i run che esistono hanno
+  `created_at == run_started_at` e durano circa 8 secondi. Il ritardo è a monte,
+  nella generazione dell'evento `schedule`.
+- **Causa documentata da GitHub**: l'evento `schedule` è best-effort; può essere
+  ritardato sotto carico, i minuti più congestionati sono quelli allo scatto
+  dell'ora, e con carico sufficiente **i job in coda possono essere scartati**
+  senza lasciare riga né email. Il Keepalive girava su `*/10`, quindi ogni ora
+  su `:00`, e il backup su `0 2 * * *`: entrambi nel minuto peggiore. La
+  configurazione dei workflow era corretta (stesso file su `main`, nessun filtro
+  `if`, nessuna `concurrency` che saltasse i run).
+- **Mitigazione applicata**: Keepalive a `7,17,27,37,47,57 * * * *` e backup
+  alle `2:23`. Riduce la probabilità di ritardo e scarto, non crea garanzie: per
+  una garanzia serve uno scheduler esterno che chiami `workflow_dispatch`.
+- **Effetto sull'applicazione**: nessuno sul lavoro periodico (gira nel processo)
+  e ora nemmeno sul backup, perché un artefatto fermo oltre 72 ore fa scattare
+  la sonda invece di restare nascosto.

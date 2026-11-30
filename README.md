@@ -513,8 +513,10 @@ Playwright in CI copre navigazione, temi, pulizia del dispositivo ed errori API.
 Dettagli operativi in `ADMIN.md`.
 
 `/opsz` (4.13.0) non dipende più solo dai job pianificati di GitHub: vale il
-lavoro periodico del processo oppure la sveglia esterna, e come protezione dei
-dati accetta l'artefatto cifrato fuori sede o la copia di ripristino.
+lavoro periodico del processo oppure la sveglia esterna. Dalla 4.13.1 il backup
+cifrato fuori sede è obbligatorio: entro 72 ore la sonda resta verde (soglia
+tollerante per i ritardi di GitHub), oltre torna rossa anche se la copia di
+ripristino nell'archivio è recente.
 
 
 ## Uso quotidiano (4.12.0)

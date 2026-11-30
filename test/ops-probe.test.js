@@ -64,8 +64,10 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   const first = await get('/opsz');
   assert.equal(first.body.cron, true, 'il lavoro periodico interno deve soddisfare il cron');
   assert.equal(first.body.backup, false, 'nessuna ricevuta di backup ancora');
+  assert.equal(first.body.backupRecent, false);
+  assert.equal(first.body.backupHours, null, 'mai fatto: nessuna età da mostrare');
   assert.equal(first.body.snapshot, false, 'archivio su file: nessuna copia remota');
-  assert.equal(first.status, 503, 'senza alcuna copia recente la sonda resta in allarme');
+  assert.equal(first.status, 503, 'senza backup fuori sede la sonda resta in allarme');
 
   const receipt = await fetch(base + '/api/ops/backup-receipt', {
     method: 'POST',
@@ -76,8 +78,39 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
 
   const after = await get('/opsz');
   assert.equal(after.status, 200);
-  assert.deepEqual(Object.keys(after.body).sort(), ['backup', 'cron', 'ok', 'ready', 'snapshot']);
+  assert.deepEqual(Object.keys(after.body).sort(),
+    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'ready', 'snapshot']);
   assert.equal(after.body.ok, true);
   assert.equal(after.body.backup, true);
+  assert.equal(after.body.backupRecent, true);
+  assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
+});
+
+/* Regole pure: la copia dentro l'archivio non tiene verde la sonda quando il
+   backup cifrato fuori sede è vecchio. Soglia tollerante: 72 ore. */
+test('stato operativo: un backup fuori sede troppo vecchio fa scattare la sonda', () => {
+  const { opsStatus, OPS_WINDOWS } = require('../readiness');
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  const hoursAgo = (h) => now - h * 3600000;
+  const base = { now, ready: true, workAt: hoursAgo(0.2), bootAt: hoursAgo(9), jobsEnabled: true, snapshotAt: hoursAgo(0.5) };
+
+  const fresh = opsStatus(Object.assign({}, base, { backupAt: hoursAgo(20) }));
+  assert.deepEqual([fresh.ok, fresh.backup, fresh.backupRecent, fresh.backupHours], [true, true, true, 20]);
+
+  /* Ritardo di GitHub: oltre le 36 ore ma entro le 72 resta verde. */
+  const late = opsStatus(Object.assign({}, base, { backupAt: hoursAgo(50) }));
+  assert.deepEqual([late.ok, late.backup, late.backupRecent, late.backupHours], [true, true, false, 50]);
+
+  /* Troppo vecchio: rosso anche con la copia di ripristino recente e il cron fresco. */
+  const stale = opsStatus(Object.assign({}, base, { backupAt: hoursAgo(OPS_WINDOWS.backupMaxAgeMs / 3600000 + 1) }));
+  assert.deepEqual([stale.ok, stale.backup, stale.backupHours, stale.snapshot], [false, false, 73, true]);
+
+  /* Mai fatto: rosso. */
+  const never = opsStatus(Object.assign({}, base, { backupAt: 0 }));
+  assert.deepEqual([never.ok, never.backup, never.backupHours], [false, false, null]);
+
+  /* Archivio non pronto o lavoro periodico fermo: rosso comunque. */
+  assert.equal(opsStatus(Object.assign({}, base, { backupAt: hoursAgo(1), ready: false })).ok, false);
+  assert.equal(opsStatus(Object.assign({}, base, { backupAt: hoursAgo(1), workAt: hoursAgo(30), bootAt: hoursAgo(9) })).ok, false);
 });

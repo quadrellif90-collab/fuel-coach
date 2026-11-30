@@ -380,8 +380,13 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   assert.match(server, /function wakeScheduledWork/, 'manca la funzione della sveglia');
   assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
 
+  /* Ogni dieci minuti, ma lontano dallo scatto dell'ora: GitHub dichiara più
+     ritardi e scarti proprio su :00. */
   const keepalive = read('.github/workflows/keepalive.yml');
-  assert.match(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti');
+  assert.match(keepalive, /cron: '7,17,27,37,47,57 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti, fuori dallo scatto dell\'ora');
+  assert.doesNotMatch(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia non deve tornare allo scatto dell\'ora');
+  const backupCron = (read('.github/workflows/backup.yml').match(/cron: '([^']+)'/) || [])[1] || '';
+  assert.equal(backupCron, '23 2 * * *', 'il backup notturno deve evitare il minuto di punta');
 });
 
 test('il salvataggio per differenza è collegato al client e al server', function () {

@@ -12,4 +12,42 @@ function createProbe(read, ttl = 30000) {
     return pending;
   };
 }
-module.exports = { createProbe };
+
+/* Soglie della sonda operativa. Il backup cifrato fuori sede è un requisito,
+   non un dettaglio: una copia dentro lo stesso archivio non protegge dalla
+   perdita dell'archivio. La soglia è tollerante per assorbire i ritardi dei job
+   pianificati di GitHub (fino a 72 ore), ma oltre resta rossa. */
+const OPS_WINDOWS = {
+  workMs: 25 * 60 * 1000,           /* lavoro periodico concluso da meno di */
+  bootMs: 5 * 60 * 1000,            /* tolleranza subito dopo l'avvio */
+  backupRecentMs: 36 * 3600 * 1000, /* backup fuori sede puntuale (<36 h) */
+  backupMaxAgeMs: 72 * 3600 * 1000, /* oltre: la sonda scatta anche se tutto il resto va */
+  snapshotMs: 6 * 3600 * 1000       /* copia di ripristino nell'archivio */
+};
+
+/* Stato operativo senza dati personali: le stesse regole per `/opsz` e per i
+   test. `snapshot` è informativo e non sostituisce il backup fuori sede. */
+function opsStatus(input) {
+  const opts = input || {};
+  const now = Number(opts.now) || Date.now();
+  const workAt = Number(opts.workAt) || 0;
+  const bootAt = Number(opts.bootAt) || 0;
+  const backupAt = Number(opts.backupAt) || 0;
+  const snapshotAt = Number(opts.snapshotAt) || 0;
+  const ready = !!opts.ready;
+  const cron = now - workAt < OPS_WINDOWS.workMs ||
+    (!!opts.jobsEnabled && bootAt > 0 && now - bootAt < OPS_WINDOWS.bootMs);
+  const backupAge = backupAt > 0 ? now - backupAt : Infinity;
+  const backup = backupAge <= OPS_WINDOWS.backupMaxAgeMs;
+  return {
+    ok: ready && cron && backup,
+    ready: ready,
+    cron: cron,
+    backup: backup,
+    backupRecent: backupAge <= OPS_WINDOWS.backupRecentMs,
+    backupHours: Number.isFinite(backupAge) ? Math.round(backupAge / 3600000) : null,
+    snapshot: snapshotAt > 0 && now - snapshotAt <= OPS_WINDOWS.snapshotMs
+  };
+}
+
+module.exports = { createProbe, opsStatus, OPS_WINDOWS };

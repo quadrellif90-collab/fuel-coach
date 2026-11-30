@@ -3,6 +3,20 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.13.1] — 2026-11-30
+
+- Il backup cifrato fuori sede torna a far scattare `/opsz`: una copia troppo
+  vecchia è un allarme anche quando la copia di ripristino nell'archivio è
+  recente, perché non protegge dalla perdita dell'archivio.
+- Soglia tollerante a 72 ore per assorbire i ritardi dei job pianificati di
+  GitHub; la sonda espone `backup`, `backupRecent` (36 ore), `backupHours`
+  (età, `null` se mai fatto) e `snapshot` (informativo).
+- Regole in `readiness.js` (`opsStatus`) con test dedicati: 50 ore restano
+  verdi, 73 ore e il caso "mai fatto" tornano rossi.
+- Cron dei workflow spostati fuori dallo scatto dell'ora (Keepalive `7,17,…`,
+  backup alle `2:23`): GitHub dichiara più ritardi e scarti proprio su `:00`.
+  È una mitigazione, non una garanzia di puntualità.
+
 ## [4.13.0] — 2026-11-30
 
 - `/opsz` misura il lavoro periodico che il servizio fa davvero: vale il giro

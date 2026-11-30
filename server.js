@@ -33,7 +33,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.13.0';
+let APP_VERSION = '4.13.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4941,6 +4941,8 @@ function applySecurityHeaders(res) {
   });
 }
 
+const opsStatus = require('./readiness').opsStatus;
+
 const storageProbe = require('./readiness').createProbe(async function () {
   if (!USE_SUPABASE) return true;
   const r = await sbFetch(SB_URL + '/rest/v1/fuel_state?id=eq.1&select=id&limit=1', { headers: sbHeaders() });
@@ -4976,16 +4978,20 @@ const server = http.createServer((req, res) => {
       /* Il lavoro periodico gira nel processo ogni minuto; la sveglia esterna
          (GitHub, cron-job.org) è una seconda strada, e GitHub può ritardarla di
          ore. Vale l'esito più recente delle due: guardare solo la sveglia
-         esterna segnalava un guasto mentre il lavoro stava girando. */
-      const workAt = Math.max(Number(ops.lastCronAt) || 0, lastWorkOkAt || 0);
-      const cron = Date.now() - workAt < 25 * 60000 || (!JOBS_DISABLED && Date.now() - BOOTED_AT < 5 * 60000);
-      /* Due protezioni distinte: l'artefatto cifrato fuori sede (GitHub) e la
-         copia di ripristino nell'archivio. Basta che una delle due sia recente. */
-      const backup = Date.now() - (ops.lastBackupAt || 0) < 36 * 3600000;
-      const snapshot = Date.now() - (lastSnapshotAt || 0) < 6 * 3600000;
-      const ok = ready && (pathname === '/readyz' || (cron && (backup || snapshot)));
+         esterna segnalava un guasto mentre il lavoro stava girando. Invece il
+         backup cifrato fuori sede resta obbligatorio: la copia di ripristino
+         dentro l'archivio non protegge dalla perdita dell'archivio. */
+      const status = opsStatus({
+        ready: ready,
+        workAt: Math.max(Number(ops.lastCronAt) || 0, lastWorkOkAt || 0),
+        bootAt: BOOTED_AT,
+        jobsEnabled: !JOBS_DISABLED,
+        backupAt: ops.lastBackupAt,
+        snapshotAt: lastSnapshotAt
+      });
+      const ok = pathname === '/readyz' ? status.ready : status.ok;
       res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready } : { ok, ready, cron, backup, snapshot }));
+      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready: status.ready } : Object.assign({ ok }, status)));
     })();
     return;
   }

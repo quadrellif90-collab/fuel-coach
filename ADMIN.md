@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.13.0** — schema dell'archivio **v15**.
+Versione dell'app descritta: **4.13.1** — schema dell'archivio **v15**.
 
 ---
 
@@ -679,9 +679,25 @@ contiene dati personali.
 Dalla 4.13.0 il lavoro periodico vale se è girato **nel processo** (ogni minuto,
 con il primo giro subito dopo l'avvio) oppure se è arrivata la sveglia esterna:
 i job pianificati di GitHub possono ritardare di ore, quindi non sono più
-l'unica prova. Le protezioni dei dati sono due — l'artefatto cifrato fuori sede
-(`backup`, meno di 36 ore) e la copia di ripristino nell'archivio (`snapshot`,
-meno di 6 ore) — e la sonda pubblica entrambi i valori con `cron`, `ready`, `ok`.
+l'unica prova.
+Dalla 4.13.1 il **backup cifrato fuori sede è obbligatorio**: la copia di
+ripristino nell'archivio non protegge dalla perdita dell'archivio e non tiene
+più verde la sonda. La soglia è tollerante — 72 ore — per assorbire i ritardi
+dei job pianificati e un fine settimana senza manutenzione: entro 72 ore `ok`
+resta vero, oltre `ok` diventa falso anche se cron e archivio sono sani. La
+sonda pubblica `backup` (entro 72 ore), `backupRecent` (entro 36 ore),
+`backupHours` (età in ore, `null` se non è mai stato fatto), `snapshot`
+(informativo, copia nell'archivio meno di 6 ore), `cron`, `ready` e `ok`.
+Un backup mai fatto (`backupHours: null`) è un allarme, non un valore neutro.
+
+I job pianificati di GitHub sono **best-effort**: possono ritardare sotto carico
+e, se il carico è alto, i run in coda possono essere scartati senza lasciare
+traccia né email. I minuti allo scatto dell'ora sono i più congestionati: per
+questo il Keepalive gira a `7,17,27,37,47,57` e il backup alle `2:23`. Spostare
+il minuto riduce il rischio, non lo elimina; per una garanzia serve uno
+scheduler esterno che chiami l'API `workflow_dispatch`. In caso di backup fuori
+sede fermo, avvia il workflow «Backup dati» a mano (Actions → Run workflow) e
+`/opsz` torna verde alla ricevuta.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
 
 Nel browser persistono solo interfaccia e preferenze. I dati privati richiedono
