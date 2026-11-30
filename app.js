@@ -829,7 +829,7 @@
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
-    ['login', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
+    ['login', 'consenso', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -3851,7 +3851,7 @@
       '<div class="notice" id="bkOffsite" style="margin-bottom:10px">' + backupAgeHtml(null) + '</div>' +
       '<p class="hint">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
       '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
-      '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
+      '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button class="btn" id="bkCopy">Copia</button>' +
         '<div class="row" style="gap:8px">' +
           '<button class="btn" data-close>Chiudi</button>' +
@@ -4525,25 +4525,63 @@
      serve un consenso esplicito. Il consenso si registra sul server con data e
      indirizzo, così si può dimostrare chi ha accettato cosa. */
   var TERMS_GATE = false;
+
+  /* Dopo l'accesso il modulo sparisce: la schermata del consenso prende il suo
+     posto e la finestra si apre sopra quella. Prima la finestra compariva sopra
+     il modulo ancora visibile e sembrava che l'accesso non fosse riuscito. */
+  function consentGate() {
+    var views = $$('.view');
+    for (var i = 0; i < views.length; i++) views[i].classList.remove('on');
+    VIEW_SHOWN = null;
+    show('consenso');
+    var lead = $('#consentLead');
+    if (lead) {
+      var who = (ME && ME.name) ? String(ME.name) : '';
+      lead.textContent = (who ? 'Ciao ' + who + '. ' : '') +
+        'L’accesso è riuscito: manca solo il consenso alle condizioni e all’informativa.';
+    }
+    var open = $('#consentOpen');
+    if (open) open.addEventListener('click', function () { termsGate(); });
+    var exit = $('#consentExit');
+    if (exit) exit.addEventListener('click', function () {
+      exit.disabled = true;
+      exit.textContent = 'Esco…';
+      doLogout();
+    });
+    termsGate();
+  }
+
   function termsGate() {
     TERMS_GATE = true;
+    var hint = $('#consentHint');
+    if (hint) hint.textContent = 'Prima di continuare serve il consenso alle condizioni e all’informativa: la finestra qui sopra si chiude solo dopo l’accettazione.';
     api('GET', '/api/terms').then(function (info) {
       FC.util.openModal(
         '<div class="row between"><div><span class="chip">Primo accesso</span>' +
           '<h2 style="margin-top:8px">Condizioni e privacy</h2></div></div>' +
-        '<p class="hint">Prima di usare Fuel Coach serve il tuo consenso: i dati di nutrizione, allenamento e salute sono trattati come descritto qui sotto.</p>' +
+        '<p class="hint">Sei entrato come ' + esc((ME && (ME.name || ME.role)) || 'utente') +
+          ': prima di usare Fuel Coach serve il tuo consenso. I dati di nutrizione, allenamento e salute sono trattati come descritto qui sotto.</p>' +
         '<p>' + esc(info.terms) + '</p>' +
         '<p>' + esc(info.privacy) + '</p>' +
         '<p class="hint">Testi completi: <a href="/PRIVACY.md" target="_blank" rel="noopener noreferrer">informativa privacy</a> · ' +
           '<a href="/LICENSE" target="_blank" rel="noopener noreferrer">condizioni d’uso</a> · versione ' + esc(info.version) + '</p>' +
         '<label class="chan-pill"><input type="checkbox" id="termsOk"> Ho letto e accetto le condizioni e l’informativa</label>' +
-        '<div class="row" style="justify-content:flex-end;margin-top:8px">' +
+        /* Chi non vuole accettare deve poter uscire: altrimenti resta
+           bloccato in una finestra che non si chiude. */
+        '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">' +
+          '<button class="btn ghost" id="termsExit">Esci</button>' +
           '<button class="btn primary" id="termsGo" disabled>Accetto e continuo</button>' +
         '</div>'
       );
       var box = $('#termsOk');
       var go = $('#termsGo');
+      var exit = $('#termsExit');
       if (box && go) box.addEventListener('change', function () { go.disabled = !box.checked; });
+      if (exit) exit.addEventListener('click', function () {
+        exit.disabled = true;
+        exit.textContent = 'Esco…';
+        doLogout();
+      });
       if (go) go.addEventListener('click', function () {
         go.disabled = true;
         api('POST', '/api/terms/accept', { accept: true }).then(function () {
@@ -4553,10 +4591,13 @@
           toast((e && e.message) || 'Consenso non salvato', true);
         });
       });
-    }).catch(function () {
-      /* Senza la descrizione non si blocca l'accesso: la schermata arriva al
-         prossimo avvio. */
+    }).catch(function (e) {
+      /* Senza la descrizione non si blocca l'accesso per sempre: il riquadro
+         resta e il consenso si può ritentare. */
       TERMS_GATE = false;
+      var box = $('#consentHint');
+      if (box) box.textContent = 'Descrizione non disponibile (' + ((e && (e.message || e.status)) || 'rete') +
+        '). Riprova tra qualche secondo con «Rileggi e accetta».';
     });
   }
 
@@ -4580,9 +4621,9 @@
       if (!s || !s.role) { ROLE = null; render(); return; }
       ROLE = s.role;
       ME = s;
-      /* Senza consenso non si carica l'archivio: la schermata chiede di
-         accettare, poi la pagina si ricarica. */
-      if (s.termsAccepted === false) { termsGate(); return; }
+      /* L'accesso è riuscito ma manca il consenso: il modulo di accesso
+         sparisce e resta il riquadro del consenso, con la finestra sopra. */
+      if (s.termsAccepted === false) { consentGate(); return; }
       return api('GET', '/api/state').then(function (st) {
         S = st;
         normalize();

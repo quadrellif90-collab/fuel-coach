@@ -201,6 +201,10 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 }
 .tabs button:hover{color:var(--ink)}
 .tabs button.on{color:var(--ink);background:var(--card);box-shadow:0 1px 2px rgba(18,26,22,.08), 0 2px 8px -4px rgba(18,26,22,.2)}
+/* Su schermo largo le schede vanno a capo invece di scorrere: lo scorrimento
+   orizzontale, senza barra visibile, nascondeva le ultime (Progressi,
+   Integrità) e sembrava che non esistessero. */
+@media (min-width:1000px){ .tabs{flex-wrap:wrap;overflow-x:visible} }
 .card-body{padding-top:2px}
 .list-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
 .list-row>div:first-child{flex:1 1 200px}
@@ -294,6 +298,9 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .g2{grid-template-columns:1fr 1fr}
 .g3{grid-template-columns:repeat(3,1fr)}
 .g4{grid-template-columns:repeat(4,1fr)}
+/* Tablet: tre e quattro colonne diventano due, così i campi restano leggibili
+   anche quando la barra laterale occupa spazio. */
+@media (max-width:1000px){ .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (max-width:760px){ .g2,.g3,.g4{grid-template-columns:1fr} }
 .row{display:flex;align-items:center;gap:8px}
 .row.between{justify-content:space-between}
@@ -791,7 +798,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-<script src="theme.js?v=4.17.2"></script>
+<script src="theme.js?v=4.17.3"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -863,6 +870,25 @@ if(window.FCTheme)window.FCTheme.boot();
       </div>
     </section>
 
+    <!-- Sequenza dell'accesso: modulo → consenso → app. Il consenso ha una
+         schermata propria, così il modulo di accesso non resta visibile sotto
+         la finestra e non sembra che l'accesso sia fallito. -->
+    <section class="view" id="view-consenso">
+      <div class="login-wrap">
+        <div class="row between" style="margin-bottom:8px">
+          <h1 class="brand">
+            <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span>Fuel <em>Coach</em></span>
+          </h1>
+          <button class="btn ghost sm" id="consentExit" type="button">Esci</button>
+        </div>
+        <p class="lead" id="consentLead">Accesso riuscito.</p>
+        <p class="hint" id="consentHint">Prima di continuare serve il consenso alle condizioni e all’informativa: la finestra qui sopra si chiude solo dopo l’accettazione.</p>
+        <button class="btn primary block" id="consentOpen" type="button" style="margin-top:12px">Rileggi e accetta</button>
+        <p class="hint copyline" style="margin:14px 0 0;font-size:10.5px">© 2026 Francesco Quadrelli · tutti i diritti riservati · uso concesso, non ceduto</p>
+      </div>
+    </section>
+
     <section class="view" id="view-atleti"></section>
     <section class="view" id="view-atleta"></section>
     <section class="view" id="view-inbox"></section>
@@ -886,34 +912,34 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.17.2"></script>
-<script src="physio.js?v=4.17.2"></script>
-<script src="radar.js?v=4.17.2"></script>
-<script src="health.js?v=4.17.2"></script>
-<script src="blood.js?v=4.17.2"></script>
-<script src="calendar.js?v=4.17.2"></script>
-<script src="timeline.js?v=4.17.2"></script>
-<script src="comms.js?v=4.17.2"></script>
-<script src="recipes.js?v=4.17.2"></script>
-<script src="device.js?v=4.17.2"></script>
-<script src="coaching.js?v=4.17.2"></script>
-<script src="product.js?v=4.17.2"></script>
-<script src="app.js?v=4.17.2"></script>
-<script src="extras.js?v=4.17.2"></script>
-<script src="extras-governance.js?v=4.17.2"></script>
-<script src="extras-health.js?v=4.17.2"></script>
-<script src="extras-channels.js?v=4.17.2"></script>
-<script src="extras-recipes.js?v=4.17.2"></script>
-<script src="offline.js?v=4.17.2"></script>
-<script src="extras-product.js?v=4.17.2"></script>
-<script src="extras-coaching.js?v=4.17.2"></script>
-<script src="extras-security.js?v=4.17.2"></script>
-<script src="extras-invites.js?v=4.17.2"></script>
-<script src="extras-clinic.js?v=4.17.2"></script>
-<script src="extras-calendar.js?v=4.17.2"></script>
-<script src="extras-comms.js?v=4.17.2"></script>
-<script src="extras-connections.js?v=4.17.2"></script>
-<script src="extras-radar.js?v=4.17.2"></script>
-<script src="extras-timeline.js?v=4.17.2"></script>
+<script src="data.js?v=4.17.3"></script>
+<script src="physio.js?v=4.17.3"></script>
+<script src="radar.js?v=4.17.3"></script>
+<script src="health.js?v=4.17.3"></script>
+<script src="blood.js?v=4.17.3"></script>
+<script src="calendar.js?v=4.17.3"></script>
+<script src="timeline.js?v=4.17.3"></script>
+<script src="comms.js?v=4.17.3"></script>
+<script src="recipes.js?v=4.17.3"></script>
+<script src="device.js?v=4.17.3"></script>
+<script src="coaching.js?v=4.17.3"></script>
+<script src="product.js?v=4.17.3"></script>
+<script src="app.js?v=4.17.3"></script>
+<script src="extras.js?v=4.17.3"></script>
+<script src="extras-governance.js?v=4.17.3"></script>
+<script src="extras-health.js?v=4.17.3"></script>
+<script src="extras-channels.js?v=4.17.3"></script>
+<script src="extras-recipes.js?v=4.17.3"></script>
+<script src="offline.js?v=4.17.3"></script>
+<script src="extras-product.js?v=4.17.3"></script>
+<script src="extras-coaching.js?v=4.17.3"></script>
+<script src="extras-security.js?v=4.17.3"></script>
+<script src="extras-invites.js?v=4.17.3"></script>
+<script src="extras-clinic.js?v=4.17.3"></script>
+<script src="extras-calendar.js?v=4.17.3"></script>
+<script src="extras-comms.js?v=4.17.3"></script>
+<script src="extras-connections.js?v=4.17.3"></script>
+<script src="extras-radar.js?v=4.17.3"></script>
+<script src="extras-timeline.js?v=4.17.3"></script>
 </body>
 </html>

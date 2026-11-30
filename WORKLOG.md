@@ -1,12 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 30/11/2026 — rilascio 4.17.2 (controllo della piattaforma).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.3 (sequenza dell'accesso, desktop e tablet).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.2)
+## Stato attuale (4.17.3)
+
+- **Pubblicato**: **4.17.3** — la sequenza dell'accesso è chiara: dopo il login
+  il modulo sparisce e resta la schermata del consenso (`#view-consenso`) con la
+  finestra sopra; l'uscita senza accettare è sia nel riquadro sia nella finestra.
+  Le schede vanno a capo da 1000px e le griglie a tre/quattro colonne diventano
+  due fino a 1000px; la riga dei pulsanti del backup va a capo. Nessuna modifica
+  all'archivio: schema 17 invariato. `test/ui.test.js` impedisce il ritorno.
 
 - **Pubblicato**: **4.17.2** — controllo completo di GitHub, Supabase, Render e
   Resend dopo il lavoro di un altro agente. Quattro difetti visibili corretti

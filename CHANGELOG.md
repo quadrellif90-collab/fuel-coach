@@ -3,6 +3,29 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.3] — 2026-12-01
+
+### Corretto — la sequenza dell'accesso
+- **Dopo il login la finestra «Condizioni e privacy» compariva sopra il modulo di
+  accesso ancora visibile**, quindi sembrava che le credenziali fossero state
+  rifiutate. Ora l'accesso riuscito porta a una schermata di consenso propria
+  (`#view-consenso`): il modulo sparisce, il riquadro dice chi è entrato e la
+  finestra si apre sopra quello. Chi non vuole accettare ha **Esci** sia nel
+  riquadro sia nella finestra, quindi non resta bloccato in una finestra che non
+  si chiude. Se la descrizione delle condizioni non arriva, il riquadro resta e si
+  può ritentare con «Rileggi e accetta» (prima si aspettava l'avvio successivo).
+
+### Corretto — desktop e tablet
+- **Schede nascoste dallo scorrimento**: con nove schede di amministrazione e
+  dieci della scheda atleta la barra scorreva in orizzontale senza barra
+  visibile, quindi «Integrità» e «Progressi» sembravano non esistere. Da 1000px
+  in su le schede vanno a capo.
+- **Griglie a tre e quattro colonne sul tablet**: fra 761 e 1000px restavano tre
+  o quattro campi per riga, larghi meno di 250px. Ora diventano due colonne, e
+  una sola sotto 760px come prima.
+- **Finestra del backup**: la riga dei pulsanti non andava a capo e sui telefoni
+  stretti comprimeva «Applica».
+
 ## [4.17.2] — 2026-11-30
 
 ### Controllo della piattaforma: difetti trovati e corretti

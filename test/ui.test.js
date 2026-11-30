@@ -74,3 +74,26 @@ test('l’accesso chiede i campi obbligatori e mostra cosa è stato digitato', f
   assert.match(html, /id="loginPass"[^>]*enterkeyhint="go" required/);
   assert.match(html, /id="loginShow"/);
 });
+
+
+test('dopo l’accesso il consenso prende il posto del modulo, non lo copre', function () {
+  assert.match(html, /id="view-consenso"/, 'manca la schermata del consenso');
+  assert.match(html, /id="consentExit"/, 'serve un’uscita senza accettare');
+  assert.match(app, /if \(s\.termsAccepted === false\) \{ consentGate\(\); return; \}/,
+    'il consenso deve passare dalla sua schermata');
+  /* Prima si spengono le viste, poi si apre la finestra: è questo che toglie
+     il modulo di accesso da sotto il consenso. */
+  assert.match(app, /function consentGate\(\)[\s\S]{0,400}classList\.remove\('on'\)[\s\S]{0,400}show\('consenso'\)[\s\S]{0,700}termsGate\(\)/,
+    'la schermata di accesso deve sparire prima della finestra');
+  assert.match(app, /'login', 'consenso', 'atleti'/, 'la schermata del consenso va spenta da render()');
+  assert.match(app, /id="termsExit"/, 'la finestra del consenso deve offrire l’uscita');
+});
+
+test('le schede e le griglie si adattano a desktop e tablet', function () {
+  assert.match(html, /@media \(min-width:1000px\)\{ \.tabs\{flex-wrap:wrap;overflow-x:visible\} \}/,
+    'su desktop le schede devono andare a capo, non scorrere di nascosto');
+  assert.match(html, /@media \(max-width:1000px\)\{ \.g3,\.g4\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\} \}/,
+    'sul tablet tre e quattro colonne sono troppo strette');
+  assert.match(html, /@media \(max-width:760px\)\{ \.g2,\.g3,\.g4\{grid-template-columns:1fr\} \}/,
+    'sotto 760px resta una colonna sola');
+});
