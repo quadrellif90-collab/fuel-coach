@@ -202,7 +202,8 @@ body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!impo
 .tabs button:hover{color:var(--ink)}
 .tabs button.on{color:var(--ink);background:var(--card);box-shadow:0 1px 2px rgba(18,26,22,.08), 0 2px 8px -4px rgba(18,26,22,.2)}
 .card-body{padding-top:2px}
-.list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.list-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.list-row>div:first-child{flex:1 1 200px}
 .list-row:first-of-type{border-top:0}
 
 /* ---------- amministrazione ---------- */
@@ -790,7 +791,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-<script src="theme.js?v=4.17.0"></script>
+<script src="theme.js?v=4.17.1"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -886,34 +887,34 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.17.0"></script>
-<script src="physio.js?v=4.17.0"></script>
-<script src="radar.js?v=4.17.0"></script>
-<script src="health.js?v=4.17.0"></script>
-<script src="blood.js?v=4.17.0"></script>
-<script src="calendar.js?v=4.17.0"></script>
-<script src="timeline.js?v=4.17.0"></script>
-<script src="comms.js?v=4.17.0"></script>
-<script src="recipes.js?v=4.17.0"></script>
-<script src="device.js?v=4.17.0"></script>
-<script src="coaching.js?v=4.17.0"></script>
-<script src="product.js?v=4.17.0"></script>
-<script src="app.js?v=4.17.0"></script>
-<script src="extras.js?v=4.17.0"></script>
-<script src="extras-governance.js?v=4.17.0"></script>
-<script src="extras-health.js?v=4.17.0"></script>
-<script src="extras-channels.js?v=4.17.0"></script>
-<script src="extras-recipes.js?v=4.17.0"></script>
-<script src="offline.js?v=4.17.0"></script>
-<script src="extras-product.js?v=4.17.0"></script>
-<script src="extras-coaching.js?v=4.17.0"></script>
-<script src="extras-security.js?v=4.17.0"></script>
-<script src="extras-invites.js?v=4.17.0"></script>
-<script src="extras-clinic.js?v=4.17.0"></script>
-<script src="extras-calendar.js?v=4.17.0"></script>
-<script src="extras-comms.js?v=4.17.0"></script>
-<script src="extras-connections.js?v=4.17.0"></script>
-<script src="extras-radar.js?v=4.17.0"></script>
-<script src="extras-timeline.js?v=4.17.0"></script>
+<script src="data.js?v=4.17.1"></script>
+<script src="physio.js?v=4.17.1"></script>
+<script src="radar.js?v=4.17.1"></script>
+<script src="health.js?v=4.17.1"></script>
+<script src="blood.js?v=4.17.1"></script>
+<script src="calendar.js?v=4.17.1"></script>
+<script src="timeline.js?v=4.17.1"></script>
+<script src="comms.js?v=4.17.1"></script>
+<script src="recipes.js?v=4.17.1"></script>
+<script src="device.js?v=4.17.1"></script>
+<script src="coaching.js?v=4.17.1"></script>
+<script src="product.js?v=4.17.1"></script>
+<script src="app.js?v=4.17.1"></script>
+<script src="extras.js?v=4.17.1"></script>
+<script src="extras-governance.js?v=4.17.1"></script>
+<script src="extras-health.js?v=4.17.1"></script>
+<script src="extras-channels.js?v=4.17.1"></script>
+<script src="extras-recipes.js?v=4.17.1"></script>
+<script src="offline.js?v=4.17.1"></script>
+<script src="extras-product.js?v=4.17.1"></script>
+<script src="extras-coaching.js?v=4.17.1"></script>
+<script src="extras-security.js?v=4.17.1"></script>
+<script src="extras-invites.js?v=4.17.1"></script>
+<script src="extras-clinic.js?v=4.17.1"></script>
+<script src="extras-calendar.js?v=4.17.1"></script>
+<script src="extras-comms.js?v=4.17.1"></script>
+<script src="extras-connections.js?v=4.17.1"></script>
+<script src="extras-radar.js?v=4.17.1"></script>
+<script src="extras-timeline.js?v=4.17.1"></script>
 </body>
 </html>

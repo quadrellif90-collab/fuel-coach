@@ -152,8 +152,8 @@
       '<div class="hint" style="margin:0">Bastano un account gratuito e la <b>API key</b> che trovi in ' +
         '<a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">Impostazioni → Developer Settings</a>. ' +
         'Raccoglie Garmin, Polar, COROS, Wahoo e Zwift. Strava no: ha il suo collegamento diretto.</div>' +
-      '</div><div class="row wrap" style="gap:8px">' +
-        '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu" style="flex:1 1 220px">' +
+      '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
+        '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu" style="flex:1 1 160px;min-width:0">' +
         '<button class="btn sm primary" data-conn-intervals-save="1">Collega</button>' +
       '</div></div>';
   }
@@ -179,8 +179,8 @@
       '<div class="hint" style="margin:0">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
         '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
-      '</div><div class="row wrap" style="gap:8px">' +
-        '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin" style="flex:1 1 220px">' +
+      '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
+        '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin" style="flex:1 1 160px;min-width:0">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
       '</div></div>';
   }

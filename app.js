@@ -1051,6 +1051,7 @@
     else body = planPane(a);
 
     if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
+    if (window.FCGovernance && UI.tab === 'piano') body += window.FCGovernance.planCards(a);
     if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     host.innerHTML =
       '<div class="page-head">' +
@@ -1248,7 +1249,7 @@
         field('Intolleranze, allergie, alimenti da evitare', '<textarea class="input" data-ath="restrictions" placeholder="es. intolleranza al lattosio, niente frutta secca…">' + esc(a.restrictions) + '</textarea>') +
         field('Integratori e timing', '<textarea class="input" data-ath="supplements" placeholder="es. maltodestrine 60 g/h in gara…">' + esc(a.supplements) + '</textarea>') +
       '</div>' +
-      (window.FCGovernance ? window.FCGovernance.coachCard(a) : '') +
+      (window.FCGovernance ? window.FCGovernance.annotationsCard(a) : '') +
       accessCard(a) +
       (window.FCPhysiology ? window.FCPhysiology.coachControls(a) : '');
   }
@@ -4232,7 +4233,10 @@
     var offsite = '<div class="notice" style="margin-bottom:10px">' + backupAgeHtml(ADMIN_DATA.backupStatus) + '</div>';
     if (!d.available) {
       return offsite + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
-        '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>';
+        '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>' +
+        /* La prova di ripristino riguarda la copia fuori sede: si mostra anche
+           quando lo storico interno non è disponibile. */
+        (window.FCGovernance ? FCGovernance.drillCard() : '');
     }
     var rows = (d.backups || []).map(function (b) {
       /* Il tipo di copia: senza etichetta è quella automatica oraria. */

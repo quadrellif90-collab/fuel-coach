@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.0';
+let APP_VERSION = '4.17.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5455,6 +5455,10 @@ const STATIC = {
   '/physio.js': ['physio.js', 'application/javascript; charset=utf-8'],
   '/recipes.js': ['recipes.js', 'application/javascript; charset=utf-8'],
   '/extras.js': ['extras.js', 'application/javascript; charset=utf-8'],
+  /* Le schermate di governo (staff, prova di ripristino, dati dell'atleta):
+     senza questa voce il server risponde con index.html e il browser rifiuta
+     lo script, lasciando l'interfaccia vecchia senza errori visibili. */
+  '/extras-governance.js': ['extras-governance.js', 'application/javascript; charset=utf-8'],
   '/extras-health.js': ['extras-health.js', 'application/javascript; charset=utf-8'],
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],

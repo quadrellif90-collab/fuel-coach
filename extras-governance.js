@@ -27,25 +27,30 @@
   function staffHostHtml() {
     var d = DATA.staff;
     if (!d) return '<div class="empty">Caricamento…</div>';
+    /* Righe che vanno a capo invece di una tabella larga: sul telefono i
+       pulsanti devono restare visibili senza scorrere in orizzontale. */
     var rows = (d.staff || []).map(function (s) {
-      return '<tr><td><b>' + esc(s.name) + '</b><div class="hint">' + esc(s.user) + '</div></td>' +
-        '<td>' + (s.role === 'admin' ? badge(true, 'amministratore') : '<span class="badge">coach</span>') + '</td>' +
-        '<td>' + (s.disabled ? badge(false, 'disattivato') : badge(true, 'attivo')) + '</td>' +
-        '<td>' + esc(when(s.lastLoginAt)) + '</td>' +
-        '<td style="white-space:nowrap">' +
-          '<button class="btn sm ghost" data-gov="staff-toggle" data-id="' + esc(s.id) + '" data-disabled="' + (s.disabled ? '1' : '0') + '">' + (s.disabled ? 'Riattiva' : 'Disattiva') + '</button> ' +
+      return '<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)">' +
+        '<div style="min-width:0;flex:1 1 200px">' +
+          '<b>' + esc(s.name) + '</b> ' +
+          (s.role === 'admin' ? badge(true, 'amministratore') : '<span class="badge">coach</span>') + ' ' +
+          (s.disabled ? badge(false, 'disattivato') : badge(true, 'attivo')) +
+          '<div class="hint">' + esc(s.user) + ' · ultimo accesso ' + esc(when(s.lastLoginAt)) + '</div>' +
+        '</div>' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-start;flex:0 0 auto">' +
+          '<button class="btn sm ghost" data-gov="staff-toggle" data-id="' + esc(s.id) + '" data-disabled="' + (s.disabled ? '1' : '0') + '">' + (s.disabled ? 'Riattiva' : 'Disattiva') + '</button>' +
           '<button class="btn sm ghost" data-gov="staff-reset" data-id="' + esc(s.id) + '">Nuova password</button>' +
-        '</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="empty">Nessun account personale: c’è solo l’accesso principale del coach.</td></tr>';
+        '</div></div>';
+    }).join('') || '<p class="empty" style="padding:10px 0;border-top:1px solid var(--line)">Nessun account personale: c’è solo l’accesso principale del coach.</p>';
     var created = DATA.created
-      ? '<div class="notice" style="border-color:var(--ok,#2f7d4f)"><b>Password di ' + esc(DATA.created.user) + '</b>' +
+      ? '<div class="notice" style="background:var(--ok-soft);border-color:var(--ok)"><b style="color:var(--ok)">Password di ' + esc(DATA.created.user) + '</b>' +
         '<p class="hint" style="margin:6px 0">Mostrala una volta sola: non è più recuperabile.</p>' +
-        '<code>' + esc(DATA.created.password) + '</code></div>'
+        '<code style="color:var(--ok);font-weight:700;font-size:14px">' + esc(DATA.created.password) + '</code></div>'
       : '';
     return created +
       '<div class="hint" style="margin-bottom:8px">' + esc(d.staff.length) + ' di ' + esc(d.max) +
       ' account personali. L’accesso principale del coach (' + esc(d.legacy.coach) + ') resta valido.</div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Persona</th><th>Ruolo</th><th>Stato</th><th>Ultimo accesso</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      '<div>' + rows + '</div>';
   }
 
   function staffPane() {
@@ -170,23 +175,28 @@
     });
   }
 
-  function coachCard(a) {
+  /* Note sull'andamento: restano nella scheda Profilo, accanto ai dati
+     dell'atleta. */
+  function annotationsCard(a) {
     if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
-    /* La stima arriva dal server dopo che il riquadro è a schermo. */
-    setTimeout(function () { loadAdaptation(a.id); loadTemplates(a.id); }, 0);
-    return '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
-        '<div id="govAdaptHost"><div class="hint">Calcolo…</div></div>' +
-        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' +
-      '<div class="card"><div class="card-head"><h2>Note sull’andamento</h2></div>' +
+    return '<div class="card"><div class="card-head"><h2>Note sull’andamento</h2></div>' +
         annotationRows(a.annotations) +
         '<div class="grid g2" style="margin-top:8px">' +
           '<label class="field"><span>Data</span><input class="input" id="govAnnDate" type="date" value="' + esc(FC.util.today() || '') + '"></label>' +
           '<label class="field"><span>Nota visibile all’atleta</span><input class="input" id="govAnnText" maxlength="300" placeholder="es. inizio taglio, settimana di gara…"></label>' +
         '</div>' +
-        '<button class="btn sm" data-gov="annot-save" data-ath="' + esc(a.id) + '">Aggiungi nota</button>' +
-        '<div class="row wrap" style="gap:8px;margin-top:10px">' +
-          '<a class="btn sm ghost" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
-        '</div></div>' +
+        '<button class="btn sm" data-gov="annot-save" data-ath="' + esc(a.id) + '">Aggiungi nota</button></div>';
+  }
+
+  /* Stima del fabbisogno e modelli di settimana: stanno nella scheda Piano,
+     dove il coach lavora davvero, non nel profilo. */
+  function planCards(a) {
+    if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
+    /* I due riquadri si riempiono dal server dopo il disegno della scheda. */
+    setTimeout(function () { loadAdaptation(a.id); loadTemplates(a.id); }, 0);
+    return '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
+        '<div id="govAdaptHost"><div class="hint">Calcolo…</div></div>' +
+        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' +
       '<div class="card"><div class="card-head"><h2>Modelli di settimana</h2></div>' +
         '<p class="hint" style="margin:0 0 8px">Salva la settimana di questo atleta e riapplicala a un altro senza ricostruirla.</p>' +
         '<div class="row wrap" style="gap:8px">' +
@@ -235,12 +245,12 @@
       '<p class="hint" style="margin:8px 0">Peso, misurazioni e note di salute sono dati particolari: restano tuoi. Puoi scaricarli o chiedere che vengano eliminati.</p>' +
       '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
         '<a class="btn" href="/api/me/export" download>Scarica i miei dati</a>' +
+        '<a class="btn" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
+      '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
         (consent.granted === false
           ? '<button class="btn" data-gov="consent-grant">Ripristina il consenso</button>'
           : '<button class="btn ghost" data-gov="consent-revoke">Revoca il consenso</button>') +
-      '</div>' +
-      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
-        '<a class="btn" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
       '</div>' +
       '<details style="margin-bottom:8px"><summary class="hint">Cosa vede il coach</summary>' +
         '<ul style="margin:8px 0;padding-left:16px" class="hint">' +
@@ -248,7 +258,7 @@
           '<li>check-in (peso, sonno, energia, FC a riposo) e misurazioni cliniche;</li>' +
           '<li>messaggi e note che scrivi tu; note private che scrive lui restano sue.</li>' +
         '</ul></details>' +
-      '<div class="card-head" style="padding:0;margin:0 0 6px"><h3 style="margin:0;font-size:15px">Note sull’andamento</h3></div>' +
+      '<h3 style="margin:16px 0 0;font-size:15px">Note sull’andamento</h3>' +
       annotationRows(a.annotations) +
       '<details><summary class="hint">Eliminare i miei dati</summary>' +
         '<p class="hint" style="margin:8px 0">L’operazione rimuove check-in, diario, attività, misurazioni e messaggi. Non si può annullare.</p>' +
@@ -317,7 +327,13 @@
         if (node) node.innerHTML = drillHostHtml();
         notice(res.ok ? 'Copia ripristinabile' : 'Prova completata: ci sono controlli da guardare', !res.ok);
       }).catch(function (e) {
-        notice((e && (e.message || e.error)) || 'Prova non riuscita', true);
+        var msg = (e && (e.message || e.error)) || 'Prova non riuscita';
+        var node = host('govDrillHost');
+        /* Il motivo resta scritto nella card: un avviso che sparisce lascia
+           solo un pulsante che sembra non fare nulla. */
+        if (node) node.innerHTML = '<div class="notice">' + esc(msg) + '</div>' +
+          '<button class="btn sm ghost" style="margin-top:8px" data-gov="drill-run">Riprova</button>';
+        notice(msg, true);
       }).then(function () { el.disabled = false; });
       return;
     }
@@ -422,7 +438,8 @@
 
   window.FCGovernance = {
     staffPane: staffPane,
-    coachCard: coachCard,
+    planCards: planCards,
+    annotationsCard: annotationsCard,
     loadAdaptation: loadAdaptation,
     loadTemplates: loadTemplates,
     reportHref: reportHref,

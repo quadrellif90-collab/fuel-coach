@@ -3,6 +3,32 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.1] — 2026-11-30
+
+### Le schermate nuove arrivano davvero al browser
+- **Correzione importante**: `extras-governance.js` non era nella mappa dei file
+  statici del server, che rispondeva con `index.html`. Il browser rifiutava lo
+  script (MIME `text/html`) e le novità — Staff, prova di ripristino, dati
+  dell’atleta, promemoria — restavano invisibili. Ora il file è servito e un
+  test (`test/static-assets.test.js`) verifica che ogni script di `index.html`
+  sia nella mappa e che ogni voce della mappa esista su disco.
+
+### Fabbisogno e modelli dove il coach lavora
+- La stima del fabbisogno dai dati reali e i modelli di settimana passano dal
+  Profilo alla scheda **Piano**; nel Profilo restano le note sull’andamento.
+
+### Ritocchi visti in prova
+- **Staff**: gli accessi personali non sono più una tabella larga che scorre in
+  orizzontale, ma righe con nome, ruolo, stato e pulsanti sempre visibili; la
+  password appena creata compare in un riquadro verde leggibile.
+- **Backup**: la card «Prova di ripristino» compare anche quando lo storico
+  interno non è disponibile, e il motivo di un errore resta scritto nella card
+  invece di sparire con l’avviso.
+- **Profilo atleta**: «Scarica i miei dati» e «Report del mese» sulla stessa
+  riga; intestazione delle note allineata alle altre etichette.
+- **Servizi di allenamento**: campo chiave e pulsante «Collega» non si
+  schiacciano più su schermo stretto (le righe di elenco vanno a capo).
+
 ## [4.17.0] — 2026-11-30
 
 ### Il coach vede prima chi ha bisogno
