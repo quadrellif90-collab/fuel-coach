@@ -20,6 +20,14 @@ tutti visibili nella stessa schermata:
   stanno **prima** di «Entra» (`role="alert"`), e dopo un rifiuto il cursore
   torna nel campo password con il testo selezionato.
 
+### Aggiunto — controllo automatico a desktop e tablet
+- Nuovo scenario Playwright (`test/browser/ci/responsive.spec.js`) che, a
+  **1280×900** e **834×1112**, verifica tre cose che prima si vedevano solo a
+  occhio: la pagina **non scorre in orizzontale** su Amministrazione, Staff,
+  Backup, Piano e Profilo; la barra delle schede **non nasconde** l'ultima a
+  desktop; e dopo l'accesso il **modulo è sparito** mentre la finestra del
+  consenso è aperta (il difetto riportato dall'utente, ora bloccato da un test).
+
 ## [4.17.3] — 2026-12-01
 
 ### Corretto — la sequenza dell'accesso
