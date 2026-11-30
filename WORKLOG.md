@@ -1018,3 +1018,16 @@ Run presenti nel repository, interrogati per intervallo di creazione:
 - **Effetto sull'applicazione**: nessuno sul lavoro periodico (gira nel processo)
   e ora nemmeno sul backup, perché un artefatto fermo oltre 72 ore fa scattare
   la sonda invece di restare nascosto.
+
+### Ricevute 4.13.1
+
+- Fonte `aa26130` su `main` e `release/4.13.1`; Render live con `/healthz`
+  versione **4.13.1**.
+- CI **`46376974185`: success** sulla fonte; test locali **354/354** e controllo
+  sintassi superati.
+- Keepalive **`46376973343`: success** sulla fonte, avviato a mano: i nuovi cron
+  sono validi e il workflow continua a funzionare.
+- Produzione: `/opsz` **200**
+  `{"ok":true,"ready":true,"cron":true,"backup":true,"backupRecent":true,"backupHours":0,"snapshot":true}`;
+  `/readyz` **200**. `backupHours` rende visibile l'età dell'artefatto, così un
+  fermo si legge subito anche prima della soglia.
