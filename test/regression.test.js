@@ -588,8 +588,11 @@ test('il recupero delle password usa la credenziale tecnica e la scelta prevale'
   const block = server.slice(route, route + 2400);
   assert.match(block, /x-backup-token/, 'il recupero deve usare la credenziale tecnica del backup');
   assert.match(block, /body\.confirm/, 'serve una conferma esplicita nel corpo');
-  assert.equal((block.match(/setBy: 'user'/g) || []).length, 2,
-    'coach e amministratore devono salvarsi come scelta fatta nell’app');
+  /* Le due assegnazioni, non i commenti che nominano la stessa stringa. */
+  assert.match(block, /state\.coachPass = \{[^}]*setBy: 'user'/,
+    'il coach deve salvarsi come scelta fatta nell’app');
+  assert.match(block, /state\.adminPass = \{[^}]*setBy: 'user'/,
+    'l’amministratore deve salvarsi come scelta fatta nell’app');
   assert.match(block, /sessions\.clear\(\)/, 'il recupero deve chiudere le sessioni aperte');
   assert.match(block, /ops\.password-reset/, 'il recupero va scritto nel registro');
   assert.doesNotMatch(block, /sendJson\(res, 200, \{ ok: true, password/, 'le password non escono da altre rotte');

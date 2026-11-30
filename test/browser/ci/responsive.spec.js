@@ -49,7 +49,8 @@ test.afterAll(async () => {
   fs.rmSync(directory, { recursive: true, force: true });
 });
 
-/* Accede e accetta il consenso: da qui in poi la pagina è l'app. */
+/* Accede e, se il consenso non è ancora stato dato, lo accetta: il consenso
+   si chiede una volta per account, e il primo scenario lo dà per tutti. */
 async function login(page) {
   await page.goto(base + '/');
   await page.locator('#loginUser').fill('admin');
@@ -58,13 +59,18 @@ async function login(page) {
     page.waitForNavigation({ waitUntil: 'networkidle' }),
     page.locator('#loginPass').press('Enter')
   ]);
-  await page.locator('#termsOk').waitFor();
-  await page.locator('#termsOk').check();
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: 'networkidle' }),
-    page.locator('#termsGo').click()
-  ]);
   await page.waitForFunction(() => window.FC && window.FC.getRole());
+  /* La schermata del consenso arriva dopo la sessione: le si dà il tempo di
+     comparire prima di decidere se c'è. */
+  await page.waitForTimeout(400);
+  if (await page.locator('#termsOk').isVisible()) {
+    await page.locator('#termsOk').check();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle' }),
+      page.locator('#termsGo').click()
+    ]);
+    await page.waitForFunction(() => window.FC && window.FC.getRole());
+  }
 }
 
 async function noOverflow(page, where) {
