@@ -109,7 +109,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 | Voce | Valore |
 |---|---|
 | Branch di lavoro | `freebuff/405445f6ef71c74f857bb57c` (pubblicazione su `main`) |
-| Ultimo rilascio pubblicato | `3cae4ec` — versione **4.12.0** (anche su `release/4.12.0`); registro nei commit di documentazione successivi |
+| Ultimo rilascio pubblicato | `f01531c` — versione **4.13.0** (anche su `release/4.13.0`); dettagli nella sezione finale |
 | Versione in sviluppo | —; attendono prerequisiti esterni le verifiche email e utenti reali |
 | Stato | rilascio verificato; questo aggiornamento del registro chiude le ricevute |
 
@@ -939,3 +939,43 @@ che tutti gli script di sintassi e dell'HTML siano inclusi nell'immagine.
   revoca sessioni e resiste al riavvio. Inclusi nella CI verde della fonte finale.
 - Ultima verifica canali: email/Telegram/WhatsApp ancora non configurati;
   il punto 12 resta in attesa dei prerequisiti esterni già richiesti.
+
+## 4.13.0 — sonde che misurano il lavoro che il servizio fa davvero
+
+Problema osservato il 30/11/2026: `/opsz` rispondeva **503** con `cron:false`
+mentre il servizio era vivo e il lavoro periodico interno girava. Causa: la sonda
+guardava solo `state.ops.lastCronAt`, cioè la sveglia esterna, e i job pianificati
+di GitHub erano in ritardo di ore (Keepalive alle 00:26 UTC, run precedente alle
+18:12 del 29/11; backup delle 02:00 mai partito). Il monitor UptimeRobot su
+`/opsz` era in DOWN.
+
+Correzione (fonte `f01531c`):
+
+- `cron` vale se il giro interno del processo (`lastWorkOkAt`, ogni minuto, con il
+  primo giro subito dopo il caricamento dell'archivio) è recente **oppure** se
+  arriva la sveglia esterna. Un giro che fallisce non aggiorna il segnale, così
+  un lavoro periodicamente rotto non resta verde.
+- Nuovo campo `snapshot`: la copia di ripristino nell'archivio (`lastSnapshotAt`,
+  meno di 6 ore) accanto all'artefatto cifrato fuori sede (`backup`, meno di 36
+  ore). `ok` richiede `ready`, `cron` e almeno una delle due protezioni.
+- `test/ops-probe.test.js`: `/opsz` passa da 503 a 200 senza mai chiamare
+  `/api/cron/tick`, e il corpo espone `cron`, `backup`, `snapshot`.
+- `JOBS_DISABLED` è l'unico interruttore dei lavori periodici (timer, primo giro
+  dopo l'avvio, webhook Telegram). Schema 15 invariato.
+
+Ricevute:
+
+- Fonte `f01531c` su `main` e `release/4.13.0`; Render
+  **`dep-dc6ieja9lscs738h6v0g` live** sulla stessa fonte, `/healthz` versione
+  **4.13.0**.
+- CI **`46374923253`: success** sulla fonte; test locali **353/353** e controllo
+  sintassi superati.
+- Backup **`46375237984`: success** sulla stessa fonte (scaricato, cifrato,
+  riscaricato, decifrato, ripristino isolato, ricevuta registrata): artefatto
+  fuori sede riallineato, perché il job pianificato delle 02:00 UTC non era
+  partito.
+- Produzione: `/opsz` **200**
+  `{"ok":true,"ready":true,"cron":true,"backup":true,"snapshot":true}` per sei
+  letture consecutive dopo il deploy; `/readyz` **200**. Dati e schema invariati.
+- I job pianificati di GitHub possono ancora ritardare: non decidono più lo stato
+  della sonda, e accanto al backup fuori sede c'è la copia di ripristino.
