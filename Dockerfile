@@ -13,7 +13,7 @@ COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
 COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ./
 COPY readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js ./
-COPY product.js offline.js extras-product.js ./
+COPY product.js offline.js extras-product.js extras-governance.js restore-drill.js engagement.js privacy.js staff.js ./
 COPY scripts ./scripts
 COPY routes ./routes
 

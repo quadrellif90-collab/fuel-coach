@@ -853,6 +853,7 @@
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       passwordCard(a) +
+      (window.FCGovernance ? window.FCGovernance.athleteData(a) : '') +
       (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
       (window.FCTimeline ? window.FCTimeline.card(a) : '') +
       (window.FCCommsView ? window.FCCommsView.prefsCard(a) : '') +

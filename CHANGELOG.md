@@ -3,6 +3,39 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.16.0] — 2026-11-30
+
+### Continuità: la copia si prova, non si spera
+- **Prova di ripristino** nel pannello Backup: apre l'ultima copia dello
+  storico, la migra con il server in esecuzione e controlla formato,
+  identificativi, alimenti, credenziali, sessioni residue e freschezza dei
+  dati. Nessun dato viene toccato. Parte da sola ogni settimana e resta
+  registrata con esito, tempi e conteggi.
+
+### Adesione: promemoria che arrivano
+- **Check-in serale** (ora configurabile, 20:00 di default) e **peso del
+  lunedì** per chi non lo registra da una settimana. Passano dai canali già
+  attivi dell'atleta (app, email, Telegram, WhatsApp), rispettano le ore di
+  silenzio e non scrivono a chi è fermo da più di tre settimane. Interruttore
+  e ora in Impostazioni → Promemoria di adesione.
+
+### I dati dell'atleta sono suoi
+- **Esportazione** completa in JSON dalla scheda Profilo (senza password né
+  sessioni), con un comando anche per l'amministratore.
+- **Cancellazione** su richiesta con conferma esplicita, che rimuove atleta,
+  credenziali, inviti, gruppi, eventi, notifiche e allegati e lascia una
+  **ricevuta** con i conteggi (senza dati sanitari).
+- **Consenso ai dati sanitari** registrato con versione e data all'accettazione
+  delle condizioni, revocabile dall'atleta: alla revoca il coach riceve un
+  avviso e non inserisce nuovi dati clinici senza parlarne.
+
+### Più persone, accessi distinti
+- **Account staff personali** (fino a 10) con nome utente, ruolo coach o
+  amministratore, password generata mostrata una volta sola, disattivazione e
+  reimpostazione. Disattivare un accesso chiude subito le sue sessioni; il
+  registro indica la persona e non più solo «coach». Verifica a due fattori per
+  singola persona. Il coach storico e l'amministratore restano validi.
+
 ## [4.15.3] — 2026-11-30
 
 ### Punti distinguibili nel grafico della salute

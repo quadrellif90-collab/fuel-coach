@@ -164,6 +164,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   snapshotRetentionDays: 14,
   allowAthleteSelfPassword: true,
   sessionTtlDays: 30,
+  reminders: { enabled: true, checkinHour: 20, weeklyWeight: true },
   theme: DEFAULT_THEME
 });
 
@@ -175,11 +176,23 @@ const SETTINGS_BOUNDS = {
   sessionTtlDays: [1, 90]
 };
 
+/* Promemoria di adesione: ora del check-in e peso settimanale. */
+function normalizeReminders(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const hour = Number(source.checkinHour);
+  return {
+    enabled: source.enabled !== false,
+    checkinHour: Number.isInteger(hour) && hour >= 6 && hour <= 23 ? hour : 20,
+    weeklyWeight: source.weeklyWeight !== false
+  };
+}
+
 function normalizeSettings(raw) {
   /* Il tema resta quello già salvato se la modifica non lo contiene: un
      salvataggio parziale non deve riportare la tavolozza ai colori di fabbrica. */
   const theme = raw && raw.theme && typeof raw.theme === 'object' ? raw.theme : DEFAULT_THEME;
   const out = Object.assign({}, DEFAULT_SETTINGS, { theme: normalizeTheme(theme) });
+  out.reminders = normalizeReminders(raw && raw.reminders);
   if (!raw || typeof raw !== 'object') return out;
   if (typeof raw.maintenance === 'boolean') out.maintenance = raw.maintenance;
   if (typeof raw.allowAthleteSelfPassword === 'boolean') out.allowAthleteSelfPassword = raw.allowAthleteSelfPassword;
@@ -203,6 +216,19 @@ function applySettingsPatch(current, patch) {
   if (patch.maintenance !== undefined) {
     if (typeof patch.maintenance !== 'boolean') errors.push('maintenance deve essere vero o falso');
     else next.maintenance = patch.maintenance;
+  }
+  if (patch.reminders !== undefined) {
+    if (!patch.reminders || typeof patch.reminders !== 'object') {
+      errors.push('reminders deve essere un oggetto con enabled, checkinHour e weeklyWeight');
+    } else {
+      if (patch.reminders.enabled !== undefined && typeof patch.reminders.enabled !== 'boolean') errors.push('reminders.enabled deve essere vero o falso');
+      if (patch.reminders.weeklyWeight !== undefined && typeof patch.reminders.weeklyWeight !== 'boolean') errors.push('reminders.weeklyWeight deve essere vero o falso');
+      if (patch.reminders.checkinHour !== undefined) {
+        const hour = Number(patch.reminders.checkinHour);
+        if (!Number.isInteger(hour) || hour < 6 || hour > 23) errors.push('reminders.checkinHour deve essere un’ora tra 6 e 23');
+      }
+      next.reminders = normalizeReminders(Object.assign({}, next.reminders, patch.reminders));
+    }
   }
   if (patch.allowAthleteSelfPassword !== undefined) {
     if (typeof patch.allowAthleteSelfPassword !== 'boolean') errors.push('allowAthleteSelfPassword deve essere vero o falso');
@@ -311,6 +337,7 @@ module.exports = {
   normalizeTheme,
   SETTINGS_BOUNDS,
   normalizeSettings,
+  normalizeReminders,
   applySettingsPatch,
   appendAudit,
   AUDIT_CAP

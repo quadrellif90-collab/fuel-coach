@@ -2944,7 +2944,12 @@
           snapshotIntervalMinutes: num(($('#setSnapshotInterval') || {}).value, 60),
           snapshotRetentionDays: num(($('#setSnapshotRetention') || {}).value, 14),
           sessionTtlDays: num(($('#setSessionTtl') || {}).value, 30),
-          allowAthleteSelfPassword: !!($('#setAthletePass') || {}).checked
+          allowAthleteSelfPassword: !!($('#setAthletePass') || {}).checked,
+          reminders: {
+            enabled: !!($('#setReminderEnabled') || {}).checked,
+            checkinHour: num(($('#setReminderHour') || {}).value, 20),
+            weeklyWeight: !!($('#setReminderWeight') || {}).checked
+          }
         };
         api('POST', '/api/admin/settings', { settings: payload }).then(function () {
           toast('Impostazioni salvate');
@@ -3979,6 +3984,7 @@
     return [
       { id: 'panoramica', label: 'Panoramica' },
       { id: 'utenti', label: 'Utenti' },
+      { id: 'staff', label: 'Staff' },
       { id: 'sessioni', label: 'Sessioni' },
       { id: 'backup', label: 'Backup' },
       { id: 'manutenzione', label: 'Manutenzione' },
@@ -4010,8 +4016,10 @@
     var request;
     if (ADMIN_TAB === 'panoramica') {
       request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
-    } else if (ADMIN_TAB === 'utenti') {
+    } else     if (ADMIN_TAB === 'utenti') {
       request = api('GET', '/api/admin/users').then(function (d) { ADMIN_DATA.users = d; });
+    } else if (ADMIN_TAB === 'staff') {
+      request = window.FCGovernance ? FCGovernance.loadStaff() : Promise.resolve();
     } else if (ADMIN_TAB === 'sessioni') {
       request = api('GET', '/api/admin/sessions').then(function (d) { ADMIN_DATA.sessions = d; });
     } else if (ADMIN_TAB === 'backup') {
@@ -4036,6 +4044,8 @@
     return request.then(function () {
       ADMIN_DATA.loading = false;
       renderAdmin();
+      /* La prova di ripristino arriva dopo: il riquadro esiste già. */
+      if (ADMIN_TAB === 'backup' && window.FCGovernance) FCGovernance.loadDrill();
     }).catch(function (e) {
       ADMIN_DATA.loading = false;
       ADMIN_DATA.error = (e && (e.message || e.error)) || 'caricamento non riuscito';
@@ -4068,6 +4078,7 @@
     if (ADMIN_DATA.error) return '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(ADMIN_DATA.error) + '</div>';
     if (ADMIN_TAB === 'panoramica') return adminOverview();
     if (ADMIN_TAB === 'utenti') return adminUsers();
+    if (ADMIN_TAB === 'staff') return window.FCGovernance ? FCGovernance.staffPane() : '';
     if (ADMIN_TAB === 'sessioni') return adminSessions();
     if (ADMIN_TAB === 'backup') return adminBackups();
     if (ADMIN_TAB === 'manutenzione') return adminMaintenance();
@@ -4193,7 +4204,8 @@
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
       labelHint +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (window.FCGovernance ? FCGovernance.drillCard() : '');
   }
 
   function adminMaintenance() {
@@ -4227,6 +4239,7 @@
       field('setSnapshotInterval', 'Copia di sicurezza ogni (minuti)', s.snapshotIntervalMinutes, d.bounds.snapshotIntervalMinutes[0], d.bounds.snapshotIntervalMinutes[1]) +
       field('setSnapshotRetention', 'Conservazione copie (giorni)', s.snapshotRetentionDays, d.bounds.snapshotRetentionDays[0], d.bounds.snapshotRetentionDays[1]) +
       field('setSessionTtl', 'Durata sessione (giorni)', s.sessionTtlDays, d.bounds.sessionTtlDays[0], d.bounds.sessionTtlDays[1]) +
+      (window.FCGovernance ? FCGovernance.remindersFields(s) : '') +
       '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span style="margin:0">L\'atleta può cambiare la propria password</span></label>' +
       '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
     '</div>' +
