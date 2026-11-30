@@ -1,12 +1,21 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.3 (sequenza dell'accesso, desktop e tablet).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.4 (schermata di accesso, consenso, desktop e tablet).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.3)
+## Stato attuale (4.17.4)
+
+- **Pubblicato**: **4.17.4** — schermata di accesso corretta dopo un'ispezione
+  reale nel browser (1280×800): «Mostra» resta nella riga del campo,
+  `.btn.block` non è più `inline-flex` (l'etichetta OTP non finisce sopra
+  «Entra»), codice ed errore stanno prima del pulsante e il cursore torna nella
+  password dopo un rifiuto. Restano della 4.17.3 la schermata di consenso
+  (`#view-consenso`) con uscita senza accettare, le schede a capo da 1000px, le
+  griglie a tre/quattro colonne a due fino a 1000px e la riga del backup che va
+  a capo. Nessuna modifica all'archivio: schema 17 invariato.
 
 - **Pubblicato**: **4.17.3** — la sequenza dell'accesso è chiara: dopo il login
   il modulo sparisce e resta la schermata del consenso (`#view-consenso`) con la

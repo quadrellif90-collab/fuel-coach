@@ -97,3 +97,15 @@ test('le schede e le griglie si adattano a desktop e tablet', function () {
   assert.match(html, /@media \(max-width:760px\)\{ \.g2,\.g3,\.g4\{grid-template-columns:1fr\} \}/,
     'sotto 760px resta una colonna sola');
 });
+
+
+test('il modulo di accesso resta allineato anche su schermo largo', function () {
+  /* «Mostra» deve stare nella riga del campo: la regola dei sottotitoli
+     (.field>span) la mandava a capo e sembrava testo semplice. */
+  assert.match(html, /\.field>span\.row\{display:flex/, 'il pulsante «Mostra» va tenuto nella riga del campo');
+  assert.match(html, /\.btn\.block\{display:flex;width:100%\}/, 'un pulsante a tutta larghezza non deve coprire il campo successivo');
+  /* Codice ed errore prima del pulsante: l'errore deve stare vicino alla causa. */
+  assert.ok(html.indexOf('id="loginOtp"') < html.indexOf('id="loginErr"'), 'l’errore segue il campo del codice');
+  assert.ok(html.indexOf('id="loginErr"') < html.indexOf('Entra</button>'), 'l’errore deve stare prima del pulsante Entra');
+  assert.match(app, /var pass = \$\('#loginPass'\);[\s\S]{0,140}pass\.select\(\)/, 'dopo un rifiuto il cursore torna nella password');
+});

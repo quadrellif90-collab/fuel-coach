@@ -3,6 +3,23 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.4] — 2026-12-01
+
+### Corretto — la schermata di accesso vista nel browser
+Ispezione reale a 1280×800 sulla 4.17.3. Tre difetti del modulo di accesso,
+tutti visibili nella stessa schermata:
+- **«Mostra» andava a capo sotto il campo** e sembrava testo semplice: la
+  regola `.field>span` (blocco, per le etichette) vinceva su `.row`, quindi la
+  riga che contiene campo e pulsante diventava un blocco. Ora
+  `.field>span.row{display:flex}` tiene la riga, e il campo ha `min-width:0`.
+- **L'etichetta del codice OTP finiva sopra il pulsante «Entra»**: `.btn.block`
+  era `inline-flex`, quindi sedeva sulla linea di base e il blocco successivo
+  partiva prima della sua fine. Ora è `display:flex`.
+- **L'errore stava lontano dalla causa**: «Credenziali non valide» compariva
+  sotto il campo OTP, cioè 90 px sotto il pulsante. Il codice e l'errore ora
+  stanno **prima** di «Entra» (`role="alert"`), e dopo un rifiuto il cursore
+  torna nel campo password con il testo selezionato.
+
 ## [4.17.3] — 2026-12-01
 
 ### Corretto — la sequenza dell'accesso

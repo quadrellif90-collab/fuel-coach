@@ -266,7 +266,9 @@ html[data-theme="dark"] .btn.primary:hover{background:linear-gradient(180deg,var
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .btn.ghost:hover{background:var(--hover);border-color:transparent;color:var(--ink)}
 .btn.sm{min-height:44px;padding:8px 12px;font-size:12.5px;border-radius:11px}
-.btn.block{width:100%}
+/* Un pulsante a tutta larghezza resta un blocco: da inline-flex sedeva sulla
+   linea di base e il campo successivo gli finiva sopra. */
+.btn.block{display:flex;width:100%}
 .btn[disabled]{opacity:.45;pointer-events:none}
 
 .input{
@@ -292,6 +294,10 @@ textarea.input{min-height:78px;resize:vertical;line-height:1.45}
 .scheme-name:focus{border-color:var(--accent)}
 .field{display:block;margin-bottom:14px}
 .field>span{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+/* L'etichetta di un campo è un blocco, ma la riga che contiene il campo e il
+   pulsante «Mostra» deve restare una riga: la regola qui sopra la mandava a
+   capo e il pulsante sembrava testo semplice. */
+.field>span.row{display:flex;align-items:center;gap:6px;font-size:inherit;font-weight:inherit;color:inherit;margin-bottom:0}
 .hint{font-size:12.5px;line-height:1.55;color:var(--muted);margin-top:4px}
 .hint b{color:var(--ink);font-weight:600}
 .grid{display:grid;gap:12px}
@@ -798,7 +804,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-<script src="theme.js?v=4.17.3"></script>
+<script src="theme.js?v=4.17.4"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -844,13 +850,17 @@ if(window.FCTheme)window.FCTheme.boot();
           </label>
           <label class="field"><span>Password</span>
             <span class="row" style="gap:6px">
-              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required style="flex:1 1 auto">
+              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required style="flex:1 1 auto;min-width:0">
               <button class="btn sm ghost" type="button" id="loginShow" aria-label="Mostra la password">Mostra</button>
             </span>
           </label>
-          <button class="btn primary block" type="submit" style="margin-top:6px">Entra</button>
-          <label class="field"><span>Codice autenticatore o recupero (se attivo)</span><input class="input" id="loginOtp" autocomplete="one-time-code" maxlength="32"></label>
-          <p class="err" id="loginErr"></p>
+          <!-- Il codice e l'errore stanno prima del pulsante: riguardano
+               l'accesso che si sta facendo, non la schermata. -->
+          <label class="field"><span>Codice autenticatore o recupero (se attivo)</span>
+            <input class="input" id="loginOtp" autocomplete="one-time-code" maxlength="32">
+          </label>
+          <p class="err" id="loginErr" role="alert"></p>
+          <button class="btn primary block" type="submit">Entra</button>
           <div class="hint" id="loginInfo" style="margin-top:10px"></div>
           <p class="hint copyline" style="margin:12px 0 0;font-size:10.5px">© 2026 Francesco Quadrelli · tutti i diritti riservati · uso concesso, non ceduto</p>
         </form>
@@ -912,34 +922,34 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.17.3"></script>
-<script src="physio.js?v=4.17.3"></script>
-<script src="radar.js?v=4.17.3"></script>
-<script src="health.js?v=4.17.3"></script>
-<script src="blood.js?v=4.17.3"></script>
-<script src="calendar.js?v=4.17.3"></script>
-<script src="timeline.js?v=4.17.3"></script>
-<script src="comms.js?v=4.17.3"></script>
-<script src="recipes.js?v=4.17.3"></script>
-<script src="device.js?v=4.17.3"></script>
-<script src="coaching.js?v=4.17.3"></script>
-<script src="product.js?v=4.17.3"></script>
-<script src="app.js?v=4.17.3"></script>
-<script src="extras.js?v=4.17.3"></script>
-<script src="extras-governance.js?v=4.17.3"></script>
-<script src="extras-health.js?v=4.17.3"></script>
-<script src="extras-channels.js?v=4.17.3"></script>
-<script src="extras-recipes.js?v=4.17.3"></script>
-<script src="offline.js?v=4.17.3"></script>
-<script src="extras-product.js?v=4.17.3"></script>
-<script src="extras-coaching.js?v=4.17.3"></script>
-<script src="extras-security.js?v=4.17.3"></script>
-<script src="extras-invites.js?v=4.17.3"></script>
-<script src="extras-clinic.js?v=4.17.3"></script>
-<script src="extras-calendar.js?v=4.17.3"></script>
-<script src="extras-comms.js?v=4.17.3"></script>
-<script src="extras-connections.js?v=4.17.3"></script>
-<script src="extras-radar.js?v=4.17.3"></script>
-<script src="extras-timeline.js?v=4.17.3"></script>
+<script src="data.js?v=4.17.4"></script>
+<script src="physio.js?v=4.17.4"></script>
+<script src="radar.js?v=4.17.4"></script>
+<script src="health.js?v=4.17.4"></script>
+<script src="blood.js?v=4.17.4"></script>
+<script src="calendar.js?v=4.17.4"></script>
+<script src="timeline.js?v=4.17.4"></script>
+<script src="comms.js?v=4.17.4"></script>
+<script src="recipes.js?v=4.17.4"></script>
+<script src="device.js?v=4.17.4"></script>
+<script src="coaching.js?v=4.17.4"></script>
+<script src="product.js?v=4.17.4"></script>
+<script src="app.js?v=4.17.4"></script>
+<script src="extras.js?v=4.17.4"></script>
+<script src="extras-governance.js?v=4.17.4"></script>
+<script src="extras-health.js?v=4.17.4"></script>
+<script src="extras-channels.js?v=4.17.4"></script>
+<script src="extras-recipes.js?v=4.17.4"></script>
+<script src="offline.js?v=4.17.4"></script>
+<script src="extras-product.js?v=4.17.4"></script>
+<script src="extras-coaching.js?v=4.17.4"></script>
+<script src="extras-security.js?v=4.17.4"></script>
+<script src="extras-invites.js?v=4.17.4"></script>
+<script src="extras-clinic.js?v=4.17.4"></script>
+<script src="extras-calendar.js?v=4.17.4"></script>
+<script src="extras-comms.js?v=4.17.4"></script>
+<script src="extras-connections.js?v=4.17.4"></script>
+<script src="extras-radar.js?v=4.17.4"></script>
+<script src="extras-timeline.js?v=4.17.4"></script>
 </body>
 </html>

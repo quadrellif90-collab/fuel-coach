@@ -4277,6 +4277,10 @@
           if (err) err.textContent = (e.status === 401)
             ? (e.message || 'Nome utente o password non validi.')
             : 'Accesso non riuscito (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova.';
+          /* Dopo un rifiuto il cursore torna dove va corretto e la password
+             resta selezionata: si riscrive senza cancellarla a mano. */
+          var pass = $('#loginPass');
+          if (pass) { pass.focus(); if (pass.select) pass.select(); }
         });
     });
 
