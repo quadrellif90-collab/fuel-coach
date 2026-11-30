@@ -1,0 +1,88 @@
+# Fuel Coach — cosa fare quando qualcosa non va
+
+Documento per chi gestisce l'app, oggi o dopo il passaggio di consegne. Non
+contiene credenziali: quelle stanno nei secret di Render e nel pannello.
+
+## Numeri utili
+
+| Cosa | Dove |
+| --- | --- |
+| Applicazione | `https://fuel-coach.onrender.com` |
+| Versione in esecuzione | `GET /healthz` → `version`, e Amministrazione → Panoramica |
+| Stato del lavoro periodico | `GET /opsz` (richiede il token di backup) |
+| Copie di sicurezza | Amministrazione → Backup (+ prova di ripristino) |
+| Database | Supabase, tabella `fuel_state` (stato) e `fuel_state_history` (copie) |
+| Log del servizio | Render → il servizio → Logs |
+
+## Se il sito non risponde
+
+1. Apri `https://fuel-coach.onrender.com/healthz`. Se risponde, è su: il problema
+   è nel browser o nella rete di chi lo usa.
+2. Se non risponde, guarda Render → Logs: un deploy fallito o un riavvio in corso
+   si vedono subito. Su piano gratuito il primo accesso dopo l'inattività può
+   richiedere ~30 secondi: è normale, non è un guasto.
+3. Se il servizio è vivo ma l'app dice «archivio non pronto», Supabase non
+   risponde o la chiave di servizio è stata ruotata: controlla
+   `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` nei secret di Render e i limiti del
+   progetto Supabase.
+4. Solo l'amministratore entra anche con l'archivio in errore: serve a vedere e
+   correggere la causa.
+
+## Se i dati sembrano sbagliati o mancano
+
+1. **Non ripristinare subito.** Amministrazione → Backup → *Prova di ripristino*:
+   dice se l'ultima copia si apre, quanti atleti contiene e quale è la
+   registrazione più recente.
+2. Confronta con la Panoramica: numero di atleti e alimenti attesi.
+3. Se la copia è valida e i dati in uso sono corrotti, ripristina da Backup
+   scegliendo la copia giusta. Il ripristino salva prima una copia
+   «pre-ripristino», quindi si può tornare indietro.
+4. Se la copia non è valida, il problema è nello storico: non cancellare nulla,
+   scarica l'archivio con **Scarica tutto** e conservalo.
+
+## Se un atleta chiede la cancellazione dei dati
+
+1. L'atleta stesso può farlo da Profilo → *Eliminare i miei dati*: serve la sua
+   password e la parola `ELIMINA`. Riceve una ricevuta.
+2. La ricevuta resta in Amministrazione → Registro (`me.delete`) con i conteggi,
+   senza dati sanitari.
+3. Se la richiesta arriva via email, l'amministratore può eseguirla dallo stesso
+   comando indicando l'atleta. Vale la stessa regola: prima esporta, poi elimina.
+
+## Se un accesso va revocato
+
+1. Amministrazione → Staff: *Disattiva*. Le sessioni di quella persona si
+   chiudono subito; il coach storico e l'amministratore restano validi.
+2. Se è compromesso l'accesso principale del coach, cambia la password da
+   Render (`COACH_PASSWORD`) e riavvia il servizio: le sessioni restano, quindi
+   revocale da Amministrazione → Sessioni.
+3. Ruota anche `BACKUP_TOKEN` e `CRON_SECRET` se sospetti che siano usciti.
+
+## Se i promemoria non arrivano
+
+1. Impostazioni → Promemoria di adesione: interruttore acceso e ora giusta.
+2. Canali: l'atleta deve avere almeno un canale attivo oltre l'app (email,
+   Telegram, WhatsApp) e non deve essere in ore di silenzio.
+3. Email: serve la chiave del fornitore salvata dal pannello *Email del sito*;
+   senza chiave l'invio email resta spento e gli altri canali continuano.
+4. Chi non registra da più di tre settimane non riceve solleciti automatici: è
+   previsto, va contattato dal coach.
+
+## Prove periodiche (una volta al mese, dieci minuti)
+
+- Backup → *Prova di ripristino*: deve risultare ripristinabile.
+- `GET /healthz`: la versione deve essere quella appena pubblicata.
+- Registro: nessun `login` fallito a raffica, nessun `client-error` nuovo.
+- Staff: nessun accesso attivo che non serva più.
+
+## Ambiente di prova
+
+Non esiste uno staging pubblico: si prova in locale con un archivio separato.
+
+```bash
+DATA_DIR=/tmp/fc-staging PORT=3000 COACH_PASSWORD='...' ADMIN_PASSWORD='...' npm start
+```
+
+L'archivio di prova è un file in `/tmp`: nessun dato reale, nessun effetto sulla
+produzione. Per una prova con Supabase usare un progetto separato e una chiave
+diversa, mai quella di produzione.

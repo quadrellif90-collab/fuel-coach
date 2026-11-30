@@ -1248,6 +1248,7 @@
         field('Intolleranze, allergie, alimenti da evitare', '<textarea class="input" data-ath="restrictions" placeholder="es. intolleranza al lattosio, niente frutta secca…">' + esc(a.restrictions) + '</textarea>') +
         field('Integratori e timing', '<textarea class="input" data-ath="supplements" placeholder="es. maltodestrine 60 g/h in gara…">' + esc(a.supplements) + '</textarea>') +
       '</div>' +
+      (window.FCGovernance ? window.FCGovernance.coachCard(a) : '') +
       accessCard(a) +
       (window.FCPhysiology ? window.FCPhysiology.coachControls(a) : '');
   }
@@ -3049,7 +3050,59 @@
       case 'scanBarcode': {
         var barcodeInput = $('#barcodeInput');
         var code = barcodeInput ? barcodeInput.value.trim() : '';
-        if (!code) { toast('Inserisci un codice a barre', true); return; }
+        /* Campo vuoto: si prova a leggere il codice con la fotocamera. */
+        if (!code) {
+          if (typeof BarcodeDetector === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            toast('La lettura con la fotocamera non è disponibile: digita il codice', true);
+            return;
+          }
+          var formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
+          var detector;
+          try { detector = new BarcodeDetector({ formats: formats }); } catch (err) { detector = new BarcodeDetector(); }
+          openModal('<h2>Inquadra il codice a barre</h2>' +
+            '<p class=\"hint\">Tieni la confezione dentro l’inquadratura: il codice viene letto da solo.</p>' +
+            '<video id=\"scanVideo\" playsinline muted style=\"width:100%;max-height:280px;border-radius:12px;background:#000\"></video>' +
+            '<div class=\"row\" style=\"justify-content:flex-end;margin-top:10px\"><button class=\"btn\" data-close>Chiudi</button></div>');
+          var scanVideo = document.getElementById('scanVideo');
+          var scanStream = null;
+          var scanStopped = false;
+          var stopScan = function () {
+            scanStopped = true;
+            if (scanStream) scanStream.getTracks().forEach(function (track) { track.stop(); });
+            scanStream = null;
+          };
+          var scanOnce = function () {
+            if (scanStopped) return;
+            detector.detect(scanVideo).then(function (codes) {
+              if (scanStopped) return;
+              if (codes && codes.length) {
+                var found = String(codes[0].rawValue || '');
+                stopScan();
+                closeModal();
+                var target = document.getElementById('barcodeInput');
+                if (target) target.value = found;
+                toast('Codice letto: ' + found);
+                return;
+              }
+              setTimeout(scanOnce, 600);
+            }).catch(function () { if (!scanStopped) setTimeout(scanOnce, 900); });
+          };
+          navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
+            scanStream = stream;
+            scanVideo.srcObject = stream;
+            return scanVideo.play();
+          }).then(function () { scanOnce(); }).catch(function () {
+            stopScan();
+            toast('Fotocamera non disponibile: digita il codice', true);
+          });
+          document.addEventListener('click', function closeScanner(event) {
+            if (event.target.closest && (event.target.closest('[data-close]') || event.target.closest('.modal-backdrop'))) {
+              stopScan();
+              document.removeEventListener('click', closeScanner);
+            }
+          });
+          return;
+        }
         api('GET', '/api/barcode?code=' + encodeURIComponent(code)).then(function (r) {
           if (r.product) {
             var p = r.product;

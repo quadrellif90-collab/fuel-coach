@@ -132,6 +132,91 @@
       '<p class="hint" style="margin:0">Nessun promemoria a chi non registra da più di tre settimane: lì serve un messaggio del coach.</p></div>';
   }
 
+  /* ---------------- report e adattamento ---------------- */
+  function reportHref(athleteId) {
+    var month = (FC.util.today ? FC.util.today() : new Date().toISOString().slice(0, 10)).slice(0, 7);
+    return '/api/athlete/report?athleteId=' + encodeURIComponent(athleteId) + '&month=' + month;
+  }
+
+  function annotationRows(list) {
+    var rows = Array.isArray(list) ? list.slice(-8).reverse() : [];
+    if (!rows.length) return '<p class="hint" style="margin:6px 0 0">Nessuna nota: il coach può spiegare qui cosa ha mosso la linea (taglio, gara, influenza).</p>';
+    return '<ul style="margin:6px 0 0;padding-left:16px">' + rows.map(function (row) {
+      return '<li style="margin:4px 0"><b>' + esc(row.date) + '</b> — ' + esc(row.text) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function adaptHostHtml(data) {
+    if (!data) return '<div class="hint">Calcolo…</div>';
+    if (!data.available) {
+      return '<div class="notice">' + esc(data.reason || 'Dati insufficienti per una stima.') + '</div>';
+    }
+    var sign = data.delta > 0 ? '+' : '';
+    return '<div class="row between wrap" style="gap:8px">' +
+        '<div><b>' + esc(data.proposedBase) + ' kcal</b> <span class="hint">stimati (ora ' + esc(data.trend.last ? data.trend.last.y : '') + ' kg, introito ' + esc(data.intake.meanKcal) + ' kcal su ' + esc(data.intake.days) + ' giorni)</span></div>' +
+        '<span class="badge ' + (data.delta ? 'warn' : 'ok') + '">' + esc(sign + data.delta) + ' kcal</span></div>' +
+      '<p class="hint" style="margin:6px 0">Peso: ' + esc(data.trend.slopePerWeek) + ' kg/settimana su ' + esc(data.trend.points) + ' pesate · confidenza ' + esc(data.confidence) + '.' + (data.capped ? ' Variazione limitata a 300 kcal: applicane una parte e ricontrolla tra due settimane.' : '') + '</p>' +
+      '<button class="btn sm primary" data-gov="adapt-apply" data-ath="' + esc(data.athleteId || '') + '" data-base="' + esc(data.proposedBase) + '">Applica al fabbisogno</button>';
+  }
+
+  function loadAdaptation(athleteId) {
+    api('GET', '/api/plan/adaptation?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
+      data.athleteId = athleteId;
+      var node = host('govAdaptHost');
+      if (node) node.innerHTML = adaptHostHtml(data);
+    }).catch(function (e) {
+      var node = host('govAdaptHost');
+      if (node) node.innerHTML = '<div class="hint">' + esc((e && (e.message || e.error)) || 'Stima non disponibile') + '</div>';
+    });
+  }
+
+  function coachCard(a) {
+    if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
+    /* La stima arriva dal server dopo che il riquadro è a schermo. */
+    setTimeout(function () { loadAdaptation(a.id); loadTemplates(a.id); }, 0);
+    return '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
+        '<div id="govAdaptHost"><div class="hint">Calcolo…</div></div>' +
+        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' +
+      '<div class="card"><div class="card-head"><h2>Note sull’andamento</h2></div>' +
+        annotationRows(a.annotations) +
+        '<div class="grid g2" style="margin-top:8px">' +
+          '<label class="field"><span>Data</span><input class="input" id="govAnnDate" type="date" value="' + esc(FC.util.today() || '') + '"></label>' +
+          '<label class="field"><span>Nota visibile all’atleta</span><input class="input" id="govAnnText" maxlength="300" placeholder="es. inizio taglio, settimana di gara…"></label>' +
+        '</div>' +
+        '<button class="btn sm" data-gov="annot-save" data-ath="' + esc(a.id) + '">Aggiungi nota</button>' +
+        '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+          '<a class="btn sm ghost" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
+        '</div></div>' +
+      '<div class="card"><div class="card-head"><h2>Modelli di settimana</h2></div>' +
+        '<p class="hint" style="margin:0 0 8px">Salva la settimana di questo atleta e riapplicala a un altro senza ricostruirla.</p>' +
+        '<div class="row wrap" style="gap:8px">' +
+          '<input class="input grow" id="govTplName" maxlength="80" placeholder="Nome del modello (es. settimana di carico)">' +
+          '<button class="btn sm" data-gov="tpl-save" data-ath="' + esc(a.id) + '">Salva la settimana</button></div>' +
+        '<div id="govTplHost" style="margin-top:10px"><div class="hint">Caricamento…</div></div></div>';
+  }
+
+  function templatesHtml(rows, athleteId) {
+    if (!rows || !rows.length) return '<p class="hint" style="margin:0">Nessun modello salvato.</p>';
+    return rows.map(function (row) {
+      return '<div class="list-row" data-ath="' + esc(athleteId) + '"><div class="grow"><b>' + esc(row.name) + '</b>' +
+        '<div class="hint">' + esc(row.days) + ' giorni · ' + esc(when(row.createdAt)) + '</div></div>' +
+        '<button class="btn sm" data-gov="tpl-apply" data-id="' + esc(row.id) + '" data-ath="' + esc(athleteId) + '">Applica</button> ' +
+        '<button class="btn sm ghost danger" data-gov="tpl-delete" data-id="' + esc(row.id) + '">Elimina</button></div>';
+    }).join('');
+  }
+
+  function loadTemplates(athleteId) {
+    return api('GET', '/api/plan-templates').then(function (data) {
+      var node = host('govTplHost');
+      if (node) node.innerHTML = templatesHtml(data.templates, athleteId);
+      return data.templates;
+    }).catch(function (e) {
+      var node = host('govTplHost');
+      if (node) node.innerHTML = '<div class="hint">' + esc((e && (e.message || e.error)) || 'Modelli non disponibili') + '</div>';
+      return [];
+    });
+  }
+
   /* ---------------- dati personali dell'atleta ---------------- */
   function consentOf(a) {
     var rows = Array.isArray(a && a.consents) ? a.consents : [];
@@ -154,6 +239,17 @@
           ? '<button class="btn" data-gov="consent-grant">Ripristina il consenso</button>'
           : '<button class="btn ghost" data-gov="consent-revoke">Revoca il consenso</button>') +
       '</div>' +
+      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
+        '<a class="btn" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
+      '</div>' +
+      '<details style="margin-bottom:8px"><summary class="hint">Cosa vede il coach</summary>' +
+        '<ul style="margin:8px 0;padding-left:16px" class="hint">' +
+          '<li>piano alimentare, diario dei pasti e attività sincronizzate;</li>' +
+          '<li>check-in (peso, sonno, energia, FC a riposo) e misurazioni cliniche;</li>' +
+          '<li>messaggi e note che scrivi tu; note private che scrive lui restano sue.</li>' +
+        '</ul></details>' +
+      '<div class="card-head" style="padding:0;margin:0 0 6px"><h3 style="margin:0;font-size:15px">Note sull’andamento</h3></div>' +
+      annotationRows(a.annotations) +
       '<details><summary class="hint">Eliminare i miei dati</summary>' +
         '<p class="hint" style="margin:8px 0">L’operazione rimuove check-in, diario, attività, misurazioni e messaggi. Non si può annullare.</p>' +
         '<div class="grid g2">' +
@@ -226,6 +322,63 @@
       return;
     }
 
+    if (action === 'adapt-apply') {
+      var athleteId = el.getAttribute('data-ath');
+      var base = Number(el.getAttribute('data-base'));
+      if (!athleteId || !Number.isFinite(base)) return;
+      el.disabled = true;
+      api('POST', '/api/athlete/base', { athleteId: athleteId, base: base }).then(function () {
+        notice('Fabbisogno aggiornato a ' + base + ' kcal');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (e) {
+        el.disabled = false;
+        notice((e && (e.message || e.error)) || 'Non riuscito', true);
+      });
+      return;
+    }
+
+    if (action === 'tpl-save') {
+      var owner = el.getAttribute('data-ath');
+      api('POST', '/api/plan-templates', { athleteId: owner, name: (host('govTplName') || {}).value || '' }).then(function (res) {
+        var node = host('govTplHost');
+        if (node) node.innerHTML = templatesHtml(res.templates, owner);
+        notice('Modello salvato');
+      }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });
+      return;
+    }
+
+    if (action === 'tpl-apply') {
+      api('POST', '/api/plan-templates/apply', { id: el.getAttribute('data-id'), athleteId: el.getAttribute('data-ath') }).then(function () {
+        notice('Modello applicato alla settimana');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });
+      return;
+    }
+
+    if (action === 'tpl-delete') {
+      api('POST', '/api/plan-templates/delete', { id: el.getAttribute('data-id') }).then(function (res) {
+        var row = el.closest('.list-row');
+        var owner = row && row.getAttribute('data-ath');
+        var node = host('govTplHost');
+        if (node) node.innerHTML = templatesHtml(res.templates, owner || '');
+        notice('Modello eliminato');
+      }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });
+      return;
+    }
+
+    if (action === 'annot-save') {
+      var athlete = el.getAttribute('data-ath');
+      api('POST', '/api/annotations', {
+        athleteId: athlete,
+        date: (host('govAnnDate') || {}).value || '',
+        text: (host('govAnnText') || {}).value || ''
+      }).then(function () {
+        notice('Nota salvata');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });
+      return;
+    }
+
     if (action === 'consent-grant' || action === 'consent-revoke') {
       api('POST', '/api/me/consent', { granted: action === 'consent-grant' }).then(function () {
         notice(action === 'consent-grant' ? 'Consenso registrato' : 'Consenso revocato');
@@ -250,8 +403,29 @@
     }
   });
 
+  /* Errori lato client: tre per sessione, senza dati personali. */
+  var reported = 0;
+  function reportError(message, url) {
+    if (reported >= 3 || !message) return;
+    reported += 1;
+    try {
+      api('POST', '/api/client-error', { message: String(message).slice(0, 300), url: String(url || location.pathname).slice(0, 200) }).catch(function () {});
+    } catch (e) { /* niente */ }
+  }
+  window.addEventListener('error', function (event) {
+    reportError((event && (event.message || (event.error && event.error.message))) || 'errore', event && event.filename);
+  });
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason;
+    reportError((reason && reason.message) || String(reason || 'promessa rifiutata'), location.pathname);
+  });
+
   window.FCGovernance = {
     staffPane: staffPane,
+    coachCard: coachCard,
+    loadAdaptation: loadAdaptation,
+    loadTemplates: loadTemplates,
+    reportHref: reportHref,
     loadStaff: loadStaff,
     drillCard: drillCard,
     loadDrill: loadDrill,

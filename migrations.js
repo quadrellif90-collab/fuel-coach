@@ -3,7 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 16;
+const CURRENT_SCHEMA_VERSION = 17;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -189,6 +189,15 @@ function migrateState(input) {
     state.ops = state.ops && typeof state.ops === 'object' ? state.ops : {};
     state.settings = access.normalizeSettings(state.settings);
     state.schemaVersion = 16;
+  }
+
+  if (version < 17) {
+    /* Schema v17: modelli di settimana riutilizzabili dal coach. */
+    if (!Array.isArray(state.planTemplates)) state.planTemplates = [];
+    state.athletes.forEach(function (a) {
+      if (!Array.isArray(a.annotations)) a.annotations = [];
+    });
+    state.schemaVersion = 17;
   }
 
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];

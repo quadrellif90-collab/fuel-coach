@@ -9,13 +9,49 @@
   var diary=list(a.foodLog).filter(valid), checkins=list(a.log).filter(valid), activity=list(a.activities).filter(function(r){return String(r.date||r.start_date||r.startDate||'').slice(0,10)>=from&&String(r.date||r.start_date||r.startDate||'').slice(0,10)<=today;});
   return {from:from,to:today,diaryDays:new Set(diary.map(function(r){return r.date;})).size,checkinDays:new Set(checkins.map(function(r){return r.date;})).size,activities:activity.length,openRequests:list(a.planRequests).filter(function(r){return r.status==='open';}).length,review:list(a.weeklyReviews).filter(function(r){return r.week===week(today);})[0]||null};
  }
+ /* Peso: variazione percentuale negli ultimi sette giorni. Un calo rapido
+    merita una telefonata del coach, non un promemoria automatico. */
+ function weightDrop7(a,today) {
+  var from=days(today,-7), rows=list(a.log).filter(function(r){return Number(r.weight)>0&&r.date;}).map(function(r){return {date:String(r.date).slice(0,10),w:Number(r.weight)};}).sort(function(x,y){return x.date.localeCompare(y.date);});
+  var recent=rows.filter(function(r){return r.date>=from&&r.date<=today;});
+  if(!recent.length)return null;
+  var before=rows.filter(function(r){return r.date<recent[0].date;}).slice(-1)[0]||recent[0];
+  var last=recent[recent.length-1];
+  if(!before||before===last||!before.w)return null;
+  return {pct:Math.round((last.w-before.w)/before.w*1000)/10,from:before.date,to:last.date,kg:Math.round((last.w-before.w)*10)/10};
+ }
+ /* FC a riposo: media degli ultimi cinque check-in contro quella dei 30 giorni. */
+ function restingHrJump(a,today) {
+  var from30=days(today,-30), rows=list(a.log).filter(function(r){return Number(r.restingHr)>0&&String(r.date||'').slice(0,10)<=today&&String(r.date||'').slice(0,10)>=from30;});
+  if(rows.length<8)return null;
+  var recent=rows.slice(-5),base=rows.slice(0,-5);
+  if(!base.length)return null;
+  var mean=function(rs){return rs.reduce(function(s,r){return s+Number(r.restingHr);},0)/rs.length;};
+  var now=mean(recent),before=mean(base);
+  if(!before)return null;
+  var pct=Math.round((now-before)/before*1000)/10;
+  return {pct:pct,before:Math.round(before),now:Math.round(now)};
+ }
+ function checkinGap(a,today) {
+  var dates=list(a.log).map(function(r){return String(r.date||'').slice(0,10);}).filter(function(d){return d&&d<=today;}).sort();
+  var last=dates[dates.length-1];
+  if(!last)return null;
+  return Math.round((Date.parse(today+'T12:00:00Z')-Date.parse(last+'T12:00:00Z'))/86400000);
+ }
  function attention(athletes,today) {
   var rows=[];list(athletes).forEach(function(a){var s=summary(a,today),reasons=[];
    if(s.openRequests)reasons.push({priority:1,label:s.openRequests+' richieste di adattamento aperte',tab:'percorso'});
    var unread=list(a.notes).filter(function(n){return n.author==='atleta'&&!n.readAt&&!n._deleted;}).length;
    if(unread)reasons.push({priority:1,label:unread+' messaggi da leggere',tab:'messaggi'});
    list(a.visits).forEach(function(v){if(v.nextDue&&v.nextDue<=days(today,30))reasons.push({priority:2,label:'Controllo medico: '+v.nextDue,tab:'salute'});});
-   if(s.checkinDays===0)reasons.push({priority:3,label:'Nessun check-in negli ultimi sette giorni',tab:'checkin'});
+   var gap=checkinGap(a,today);
+   if(gap==null)reasons.push({priority:2,label:'Nessun check-in registrato',tab:'checkin'});
+   else if(gap>=3&&gap<7)reasons.push({priority:2,label:'Check-in fermo da '+gap+' giorni',tab:'checkin'});
+   else if(gap>=7)reasons.push({priority:3,label:'Nessun check-in negli ultimi sette giorni',tab:'checkin'});
+   var drop=weightDrop7(a,today);
+   if(drop&&drop.pct<=-1.5)reasons.push({priority:2,label:'Peso in calo del '+Math.abs(drop.pct)+'% in una settimana ('+drop.kg+' kg)',tab:'checkin'});
+   var hr=restingHrJump(a,today);
+   if(hr&&hr.pct>=7)reasons.push({priority:2,label:'FC a riposo '+hr.now+' bpm contro '+hr.before+' ('+hr.pct+'%)',tab:'checkin'});
    if(s.diaryDays<4)reasons.push({priority:4,label:'Diario: '+s.diaryDays+'/7 giorni, dati limitati',tab:'diario'});
    Object.keys(a.integrations||{}).forEach(function(k){var c=a.integrations[k]||{};if(c.lastError||c.error)reasons.push({priority:2,label:'Sincronizzazione '+k+' da verificare',tab:'allenamenti'});});
    reasons.forEach(function(r){rows.push({athleteId:a.id,name:a.name,priority:r.priority,label:r.label,tab:r.tab});});
@@ -39,5 +75,5 @@
   return {value:{title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,rows:result,note:String(body.note||'').slice(0,1000)}};
  }
  function raceText(plan) {var p=plan||{};return [p.title,p.date+' '+p.start+' · '+(p.status==='approved'?'Approvato dal coach':'Bozza da concordare'),...list(p.rows).map(function(r){return '+'+r.minute+' min · '+r.product+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé');}),p.note||''].join('\n');}
- return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,quality:quality,cleanRace:cleanRace,raceText:raceText};
+ return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,quality:quality,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

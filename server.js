@@ -27,6 +27,8 @@ const staffBook = require('./staff.js');
 const privacyBook = require('./privacy.js');
 const drillBook = require('./restore-drill.js');
 const engagementBook = require('./engagement.js');
+const adaptationBook = require('./adaptation.js');
+const reportBook = require('./report.js');
 const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
@@ -37,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.16.0';
+let APP_VERSION = '4.17.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1989,7 +1991,24 @@ async function runScheduledWork(options) {
       state.ops = Object.assign({}, state.ops || {}, { restoreDrillAt: now, restoreDrillError: { at: now, message: message } });
     }
   }
-  if (reminders || expiries || digest || nudges || drill) {
+  /* Allarme backup: le soglie erano calcolate e nessuno le vedeva. Ora, se la
+     copia fuori sede invecchia, il coach riceve un avviso. */
+  let backupAlert = 0;
+  if (USE_SUPABASE && storageReady && state.ops && Number(state.ops.lastBackupAt)) {
+    const age = now - Number(state.ops.lastBackupAt);
+    if (age > 36 * 3600000 && now - Number(state.ops.backupAlertAt || 0) > 6 * 3600000) {
+      state.ops.backupAlertAt = now;
+      backupAlert = 1;
+      const message = 'La copia di sicurezza fuori sede ha ' + Math.round(age / 3600000) + ' ore: controlla il pannello Backup.';
+      pushNotificationTo('backup', 'coach', message, { ageHours: Math.round(age / 3600000) });
+      const profile = coachProfile();
+      const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
+      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+      const external = resolved.filter(function (c) { return c !== 'app'; });
+      if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
+    }
+  }
+  if (reminders || expiries || digest || nudges || drill || backupAlert) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
@@ -3041,6 +3060,172 @@ async function api(req, res, pathname, searchParams) {
     ].filter(Boolean).join(' · ');
     void notifyCoachOfAthlete(a, 'check-in', summary || note || 'nuovo check-in');
     return sendJson(res, 200, { ok: true, log: a.log, weight: a.weight });
+  }
+
+  /* ==================== report e adattamento ==================== */
+  if (pathname === '/api/athlete/report' && req.method === 'GET') {
+    let athleteId = sess.role === 'atleta' ? sess.athleteId : '';
+    if (sess.role !== 'atleta') {
+      if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+      athleteId = String((searchParams && searchParams.get('athleteId')) || '');
+    }
+    const athlete = state.athletes.find(function (a) { return a.id === athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const wanted = String((searchParams && searchParams.get('month')) || '');
+    const month = /^\d{4}-\d{2}$/.test(wanted) ? wanted : today().slice(0, 7);
+    const doc = reportBook.buildReport({ athlete: athlete, month: month, now: Date.now() });
+    if (!doc) return sendJson(res, 400, { error: 'mese non valido' });
+    const pdf = reportBook.buildPdf(doc);
+    const slug = String(athlete.name || athleteId).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'atleta';
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'attachment; filename="fuel-coach-' + slug + '-' + month + '.pdf"',
+      'Cache-Control': 'no-store',
+      'Content-Length': pdf.length
+    });
+    res.end(pdf);
+    audit(auditFrom(req, sess, 'report', athleteId, { month: month }));
+    return true;
+  }
+
+  if (pathname === '/api/athlete/base' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = state.athletes.find(function (a) { return a.id === String(body.athleteId || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const base = Math.round(Number(body.base));
+    if (!Number.isFinite(base) || base < 800 || base > 8000) return sendJson(res, 400, { error: 'fabbisogno fuori intervallo (800–8000 kcal)' });
+    const previous = Number(athlete.base) || 0;
+    athlete.base = base;
+    state.updatedAt = Date.now();
+    if (!(await persist())) { athlete.base = previous; return sendJson(res, 503, { error: 'modifica non salvata' }); }
+    audit(auditFrom(req, sess, 'athlete.base', athlete.id, { from: previous, to: base }));
+    return sendJson(res, 200, { ok: true, base: base });
+  }
+
+  /* Modelli di settimana: il coach salva una settimana che funziona e la
+     riusa su un altro atleta senza ricostruirla a mano. */
+  if (pathname === '/api/plan-templates') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    if (req.method === 'GET') {
+      const rows = (Array.isArray(state.planTemplates) ? state.planTemplates : []).map(function (row) {
+        return { id: row.id, name: row.name, createdAt: row.createdAt, by: row.by, days: (row.week || []).filter(Boolean).length };
+      });
+      return sendJson(res, 200, { templates: rows });
+    }
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'metodo non consentito' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = state.athletes.find(function (a) { return a.id === String(body.athleteId || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (!name) return sendJson(res, 400, { error: 'dai un nome al modello' });
+    const week = (Array.isArray(athlete.week) ? athlete.week : []).slice(0, 7).map(function (id) { return id || ''; });
+    if (!week.some(Boolean)) return sendJson(res, 400, { error: 'assegna almeno un giorno del piano prima di salvarlo' });
+    const used = Array.from(new Set(week.filter(Boolean)));
+    const schemes = state.schemes.filter(function (s) { return used.indexOf(s.id) >= 0; }).map(function (s) { return JSON.parse(JSON.stringify(s)); });
+    if (!schemes.length) return sendJson(res, 400, { error: 'i giorni del piano non puntano a schemi validi' });
+    if (!Array.isArray(state.planTemplates)) state.planTemplates = [];
+    if (state.planTemplates.length >= 20) return sendJson(res, 400, { error: 'massimo 20 modelli: elimina quelli che non usi' });
+    const previous = JSON.parse(JSON.stringify(state.planTemplates));
+    const row = {
+      id: 'pt_' + crypto.randomBytes(4).toString('hex'),
+      name: name,
+      createdAt: Date.now(),
+      by: sess.staffId || sess.role,
+      week: week,
+      schemes: schemes
+    };
+    state.planTemplates.push(row);
+    state.updatedAt = Date.now();
+    if (!(await persist())) { state.planTemplates = previous; return sendJson(res, 503, { error: 'modello non salvato' }); }
+    audit(auditFrom(req, sess, 'plan-template.create', row.id, { name: name }));
+    return sendJson(res, 200, { ok: true, template: { id: row.id, name: row.name, createdAt: row.createdAt, by: row.by, days: week.filter(Boolean).length }, templates: state.planTemplates.map(function (t) { return { id: t.id, name: t.name, createdAt: t.createdAt, by: t.by, days: (t.week || []).filter(Boolean).length }; }) });
+  }
+
+  if (pathname === '/api/plan-templates/apply' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const template = (state.planTemplates || []).find(function (t) { return t.id === String(body.id || ''); });
+    if (!template) return sendJson(res, 404, { error: 'modello non trovato' });
+    const athlete = state.athletes.find(function (a) { return a.id === String(body.athleteId || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const previousSchemes = JSON.parse(JSON.stringify(state.schemes));
+    const previousWeek = (Array.isArray(athlete.week) ? athlete.week : []).slice();
+    const known = new Set(state.schemes.map(function (s) { return s.id; }));
+    (template.schemes || []).forEach(function (scheme) {
+      if (scheme && scheme.id && !known.has(scheme.id)) { state.schemes.push(JSON.parse(JSON.stringify(scheme))); known.add(scheme.id); }
+    });
+    athlete.week = (template.week || []).slice(0, 7).map(function (id) { return id || ''; });
+    while (athlete.week.length < 7) athlete.week.push('');
+    state.updatedAt = Date.now();
+    if (!(await persist())) { state.schemes = previousSchemes; athlete.week = previousWeek; return sendJson(res, 503, { error: 'modello non applicato' }); }
+    pushNotificationTo('plan', athlete.id, 'Il coach ha applicato il modello «' + template.name + '» alla tua settimana.', { templateId: template.id });
+    audit(auditFrom(req, sess, 'plan-template.apply', athlete.id, { templateId: template.id }));
+    return sendJson(res, 200, { ok: true, week: athlete.week });
+  }
+
+  if (pathname === '/api/plan-templates/delete' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const previous = JSON.parse(JSON.stringify(state.planTemplates || []));
+    const before = previous.length;
+    state.planTemplates = previous.filter(function (t) { return t.id !== String(body.id || ''); });
+    if (state.planTemplates.length === before) return sendJson(res, 404, { error: 'modello non trovato' });
+    state.updatedAt = Date.now();
+    if (!(await persist())) { state.planTemplates = previous; return sendJson(res, 503, { error: 'modello non eliminato' }); }
+    audit(auditFrom(req, sess, 'plan-template.delete', String(body.id || '')));
+    return sendJson(res, 200, { ok: true, templates: state.planTemplates.map(function (t) { return { id: t.id, name: t.name, createdAt: t.createdAt, by: t.by, days: (t.week || []).filter(Boolean).length }; }) });
+  }
+
+  if (pathname === '/api/plan/adaptation' && req.method === 'GET') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    const athlete = state.athletes.find(function (a) { return a.id === String((searchParams && searchParams.get('athleteId')) || ''); });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, Object.assign({ athleteId: athlete.id }, adaptationBook.propose({ athlete: athlete, foods: state.foods, today: today() })));
+  }
+
+  /* Annotazioni del coach sull'andamento: l'atleta le vede, così sa perché la
+     linea si è mossa. Non sono dati sanitari nuovi: sono contesto. */
+  if (pathname === '/api/annotations') {
+    /* In scrittura l'atleta viaggia nel corpo, in lettura nella query. */
+    const annotationBody = req.method === 'POST' ? ((await bodyJson(req)) || {}) : {};
+    let athleteId = sess.role === 'atleta' ? sess.athleteId : String(annotationBody.athleteId || (searchParams && searchParams.get('athleteId')) || '');
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    const athlete = state.athletes.find(function (a) { return a.id === athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (req.method === 'GET') {
+      return sendJson(res, 200, { annotations: Array.isArray(athlete.annotations) ? athlete.annotations.slice(-100) : [] });
+    }
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'metodo non consentito' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'le annotazioni le scrive il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = annotationBody;
+    const text = String(body.text || '').trim().slice(0, 300);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : today();
+    if (!text) return sendJson(res, 400, { error: 'scrivi l’annotazione' });
+    if (!Array.isArray(athlete.annotations)) athlete.annotations = [];
+    const row = { id: 'an_' + crypto.randomBytes(4).toString('hex'), date: date, text: text, at: Date.now(), by: sess.staffId ? 'staff' : sess.role };
+    athlete.annotations.push(row);
+    if (athlete.annotations.length > 200) athlete.annotations = athlete.annotations.slice(-200);
+    state.updatedAt = Date.now();
+    if (!(await persist())) { athlete.annotations = athlete.annotations.filter(function (x) { return x.id !== row.id; }); return sendJson(res, 503, { error: 'annotazione non salvata' }); }
+    pushNotificationTo('annotation', athlete.id, 'Il coach ha aggiunto una nota sul ' + date + ': ' + text.slice(0, 120), { date: date });
+    audit(auditFrom(req, sess, 'annotation.create', athlete.id, { date: date }));
+    return sendJson(res, 200, { ok: true, annotation: row, annotations: athlete.annotations.slice(-100) });
+  }
+
+  /* Errori lato client: finiscono nel registro, così un guasto su un telefono
+     vero non resta invisibile. */
+  if (pathname === '/api/client-error' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const message = String(body.message || '').slice(0, 300);
+    if (!message) return sendJson(res, 400, { error: 'messaggio mancante' });
+    audit(auditFrom(req, sess, 'client-error', String(body.url || '').slice(0, 200), { message: message, app: APP_VERSION }));
+    return sendJson(res, 200, { ok: true });
   }
 
   /* ==================== i miei dati ==================== */

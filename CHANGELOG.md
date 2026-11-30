@@ -3,6 +3,44 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.0] — 2026-11-30
+
+### Il coach vede prima chi ha bisogno
+- La lista «Chi richiede attenzione oggi» ora segnala anche il **check-in fermo
+  da tre giorni**, il **calo di peso rapido** (≥1,5% in una settimana) e la **FC
+  a riposo alta** rispetto alla media dei 30 giorni, oltre a richieste aperte,
+  messaggi da leggere, visite in scadenza e diario incompleto.
+
+### Fabbisogno dai dati veri, deciso dal coach
+- Nuova stima nella scheda atleta: confronta introito registrato e andamento
+  del peso (minimi quadrati sulle pesate) e propone un fabbisogno, con
+  confidenza e limiti. Si applica solo con un clic del coach e resta registrato.
+  Sotto 4 pesate o 7 giorni di diario completi la stima non compare.
+
+### Report mensile in PDF
+- Una pagina per atleta e mese con peso iniziale e finale, variazione, check-in,
+  FC a riposo media, giorni di diario, aderenza, allenamenti, misurazioni e note
+  del coach. Generata dal server senza dipendenze, scaricabile dal coach e
+  dall'atleta.
+
+### Pasti più veloci
+- Il pulsante **Barcode** ora apre la fotocamera e legge il codice da solo
+  (`BarcodeDetector`), con ripiego sul numero digitato dove non è disponibile.
+
+### Note sull'andamento e modelli di settimana
+- Il coach può annotare una data («inizio taglio», «settimana di gara»): l'atleta
+  le vede e capisce perché la linea si è mossa.
+- Una settimana che funziona si salva come **modello** e si riapplica a un altro
+  atleta (fino a 20 modelli), con notifica all'atleta.
+
+### Guasti visibili
+- Gli errori lato client finiscono nel Registro (`client-error`), non più solo
+  nella console di un telefono.
+- Se la copia fuori sede supera le 36 ore, il coach riceve un avviso sui suoi
+  canali (al massimo ogni 6 ore).
+- `RUNBOOK.md`: cosa fare se il sito non risponde, se i dati sembrano sbagliati,
+  se va revocato un accesso o se i promemoria non arrivano.
+
 ## [4.16.0] — 2026-11-30
 
 ### Continuità: la copia si prova, non si spera
