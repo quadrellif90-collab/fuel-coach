@@ -3,6 +3,16 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.15.1] — 2026-11-30
+
+### Andamento della salute dai check-in
+- Nella scheda Salute dell'atleta, con **almeno due check-in** il grafico mostra
+  l'andamento di peso e FC a riposo usando quei valori, invece di dire che
+  servono due misurazioni cliniche. La legenda segnala «check-in» e una riga
+  spiega che una misurazione del coach lo sostituisce.
+- Il messaggio di dati insufficienti ora dice cosa serve davvero: due check-in
+  oppure due misurazioni.
+
 ## [4.15.0] — 2026-11-30
 
 ### Scheda Salute dell'atleta

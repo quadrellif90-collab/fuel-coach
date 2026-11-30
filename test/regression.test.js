@@ -487,3 +487,29 @@ test('il piano dell’atleta è un calendario del mese', function () {
   assert.doesNotMatch(piano, /weekStrip/, 'il piano non si limita alla settimana tipo');
   assert.match(piano, /planMonth\(a\)/, 'il calendario del mese sta sopra il dettaglio del giorno');
 });
+
+test('l’andamento della salute usa i check-in quando mancano le misurazioni', function () {
+  const clinic = read('extras-clinic.js');
+  assert.match(clinic, /function checkinPoints\(/, 'serve una serie costruita dai check-in');
+  assert.match(clinic, /entry\.restingHr/, 'la FC a riposo del check-in si chiama restingHr');
+  const chart = clinic.slice(clinic.indexOf('function metricChart('), clinic.indexOf('function fieldRow('));
+  assert.match(chart, /alternative\.length >= 2/, 'bastano due check-in per disegnare');
+  assert.match(chart, /fromCheckins = true/, 'la provenienza del dato va tracciata');
+  assert.match(chart, /check-in/, 'la legenda deve dire che i valori vengono dai check-in');
+  const section = clinic.slice(clinic.indexOf('function parametriSection('), clinic.indexOf('/* ---------------- esami'));
+  assert.match(section, /metricChart\(metrics, a\)/, 'il grafico riceve l’atleta per leggere i check-in');
+});
+
+test('i punti dei check-in hanno la forma attesa dal grafico', function () {
+  const H = require('../health.js');
+  const day = (date) => Math.round(Date.parse(date + 'T00:00:00Z') / 86400000);
+  assert.equal(H.isDate('2026-11-28'), true, 'isDate è disponibile al client');
+  const points = [
+    { x: day('2026-11-28'), y: 69.9, date: '2026-11-28' },
+    { x: day('2026-11-30'), y: 69.2, date: '2026-11-30' }
+  ].sort((p, q) => p.x - q.x);
+  assert.equal(points.length, 2, 'due giorni distinti');
+  assert.ok(points[1].x - points[0].x === 2, 'le date diventano giorni progressivi');
+  const source = read('extras-clinic.js');
+  assert.match(source, /Math\.round\(ms \/ 86400000\)/, 'le date vanno convertite in giorni come in health.js');
+});

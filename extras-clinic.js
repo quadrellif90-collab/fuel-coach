@@ -94,22 +94,52 @@
       '<em>' + esc(row.date) + (row.flag !== 'ok' ? ' · ' + esc(row.flag === 'critical' ? 'da controllare' : (row.flag === 'high' ? 'sopra il range' : 'sotto il range')) : '') + '</em></div>';
   }
 
-  function metricChart(metrics) {
+  /* I check-in dell'atleta contengono già peso, FC a riposo e HRV: con almeno
+     due giorni si può disegnare una tendenza senza aspettare le misurazioni
+     cliniche del coach. `restingHr` è il nome usato dal check-in per la FC. */
+  function checkinPoints(a, key) {
+    var out = [];
+    ((a && a.log) || []).forEach(function (entry) {
+      if (!entry || !H.isDate(entry.date)) return;
+      var raw = entry[key];
+      if ((raw === undefined || raw === null || raw === '') && key === 'rhr') raw = entry.restingHr;
+      if (raw === undefined || raw === null || raw === '') return;
+      var value = Number(String(raw).replace(',', '.'));
+      var ms = Date.parse(String(entry.date) + 'T00:00:00Z');
+      if (!isFinite(value) || !isFinite(ms)) return;
+      out.push({ x: Math.round(ms / 86400000), y: value, date: entry.date });
+    });
+    out.sort(function (p, q) { return p.x - q.x; });
+    return out;
+  }
+
+  function metricChart(metrics, a) {
     var metric = H.BY_KEY[view.metric] || H.BY_KEY.weight;
     if (!P) return '<div class="chart-empty">Grafici non disponibili in questa versione.</div>';
     var points = H.series(metrics, metric.key);
+    var fromCheckins = false;
     if (points.length < 2) {
-      return '<div class="chart-empty">Servono almeno due misurazioni di ' + esc(metric.label.toLowerCase()) + ' per disegnare l\'andamento.</div>';
+      var alternative = checkinPoints(a, metric.key);
+      if (alternative.length >= 2) {
+        points = alternative;
+        fromCheckins = true;
+      }
+    }
+    if (points.length < 2) {
+      return '<div class="chart-empty">Servono almeno due valori di ' + esc(metric.label.toLowerCase()) +
+        ': due check-in o due misurazioni.</div>';
     }
     var average = H.movingAverage(points, 5);
     var series = [{ name: metric.label, color: 'var(--accent)', points: points, area: true, trend: true }];
     if (points.length >= 5) series.push({ name: 'Media 5', color: 'var(--gold)', points: average });
     return P.lineChart({ series: series, height: 220, label: 'Andamento di ' + metric.label }) +
       '<div class="chart-legend">' +
-        '<span><i style="background:var(--accent)"></i>' + esc(metric.label) + ' (' + esc(metric.unit) + ')</span>' +
+        '<span><i style="background:var(--accent)"></i>' + esc(metric.label) + ' (' + esc(metric.unit) + ')' +
+          (fromCheckins ? ' · check-in' : '') + '</span>' +
         (points.length >= 5 ? '<span><i style="background:var(--gold)"></i>media mobile a 5 valori</span>' : '') +
         (metric.low !== null ? '<span>range ' + metric.low + '–' + metric.high + ' ' + esc(metric.unit) + '</span>' : '') +
-      '</div>';
+      '</div>' +
+      (fromCheckins ? '<p class="hint" style="margin-top:6px">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '');
   }
 
   function fieldRow(label, name, options) {
@@ -155,7 +185,7 @@
           esc(String(fromCheckin).replace('.', ',')) + ' <em>' + esc(m.unit) + '</em></b>' +
           '<em>check-in del ' + esc(lastCheckin.date) + '</em></div>';
       }).join('') + '</div>' +
-      (lastCheckin && !metrics.length ? '<p class="hint">Questi valori arrivano dai check-in dell’atleta. Una misurazione salvata qui li sostituisce nella panoramica e aggiunge il grafico dell’andamento.</p>' : '') +
+      (lastCheckin && !metrics.length ? '<p class="hint">Questi valori arrivano dai check-in dell’atleta. Una misurazione salvata qui li sostituisce nella panoramica e nell’andamento.</p>' : '') +
       ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +
@@ -164,7 +194,7 @@
 
     '<div class="card"><div class="card-head"><h2>Andamento</h2>' +
       '<select class="input" id="clinicMetric" data-clinic-metric="1" style="max-width:220px">' + metricOptions + '</select>' +
-    '</div>' + metricChart(metrics) + '</div>' +
+    '</div>' + metricChart(metrics, a) + '</div>' +
 
     '<div class="card"><div class="card-head"><h2>Nuova misurazione</h2></div>' +
       '<div class="grid g2">' +
