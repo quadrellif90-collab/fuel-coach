@@ -121,8 +121,22 @@
     /* Le due fonti si uniscono sempre, per data: la misurazione clinica prevale
        sulla stessa data, quindi nessun punto sparisce e nessun giorno si
        duplica (vale anche con una sola misurazione e più check-in). */
-    var points = H.mergeSeries(clinical, checkins);
-    var source = clinical.length && checkins.length ? 'misto' : (clinical.length ? 'clinico' : 'check-in');
+    var merged = H.mergeSeries(clinical, checkins);
+    /* Ogni punto dice da dove viene: pieno = misurazione clinica del coach,
+       cavo = check-in dell'atleta. Così anche una serie mista si legge a colpo
+       d'occhio, senza spezzare l'andamento in due linee. */
+    var points = merged.map(function (p) {
+      var fromCheckin = p.source === 'check-in';
+      return {
+        x: p.x, y: p.y, date: p.date,
+        hollow: fromCheckin,
+        title: (p.date || '') + ' · ' + String(p.y).replace('.', ',') + ' ' + metric.unit +
+          ' · ' + (fromCheckin ? 'check-in' : 'misurazione clinica')
+      };
+    });
+    var clinicalCount = points.length - points.filter(function (p) { return p.hollow; }).length;
+    var checkinCount = points.length - clinicalCount;
+    var source = clinicalCount && checkinCount ? 'misto' : (checkinCount ? 'check-in' : 'clinico');
     var fromCheckins = source === 'check-in';
     if (points.length < 2) {
       return '<div class="chart-empty">Servono almeno due valori di ' + esc(metric.label.toLowerCase()) +
@@ -131,15 +145,19 @@
     var average = H.movingAverage(points, 5);
     var series = [{ name: metric.label, color: 'var(--accent)', points: points, area: true, trend: true }];
     if (points.length >= 5) series.push({ name: 'Media 5', color: 'var(--gold)', points: average });
+    var filled = '<i style="background:var(--accent);border-radius:50%"></i>';
+    var ring = '<i style="background:var(--card);border:1.5px solid var(--accent);border-radius:50%"></i>';
     return P.lineChart({ series: series, height: 220, label: 'Andamento di ' + metric.label }) +
       '<div class="chart-legend">' +
-        '<span><i style="background:var(--accent)"></i>' + esc(metric.label) + ' (' + esc(metric.unit) + ')' +
+        '<span>' + (fromCheckins ? ring : filled) + esc(metric.label) + ' (' + esc(metric.unit) + ')' +
           (source === 'misto' ? ' · misurazione + check-in' : (fromCheckins ? ' · check-in' : '')) + '</span>' +
+        (source === 'misto' ? '<span>' + filled + 'misurazione clinica (' + clinicalCount + ')</span>' : '') +
+        (source === 'misto' ? '<span>' + ring + 'check-in (' + checkinCount + ')</span>' : '') +
         (points.length >= 5 ? '<span><i style="background:var(--gold)"></i>media mobile a 5 valori</span>' : '') +
         (metric.low !== null ? '<span>range ' + metric.low + '–' + metric.high + ' ' + esc(metric.unit) + '</span>' : '') +
       '</div>' +
       (fromCheckins ? '<p class="hint" style="margin-top:6px">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '') +
-      (source === 'misto' ? '<p class="hint" style="margin-top:6px">Unisce la misurazione del coach e i check-in: dove la data coincide vale la misurazione clinica.</p>' : '');
+      (source === 'misto' ? '<p class="hint" style="margin-top:6px">Punti pieni: misurazioni del coach. Punti cavi: check-in dell’atleta. Dove la data coincide vale la misurazione clinica.</p>' : '');
   }
 
   function fieldRow(label, name, options) {

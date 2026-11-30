@@ -530,6 +530,35 @@ test('la serie mista unisce misurazioni cliniche e check-in senza duplicare le d
   const clinic = read('extras-clinic.js');
   assert.match(clinic, /H\.mergeSeries\(clinical, checkins\)/, 'il grafico deve usare la serie unita');
   assert.match(clinic, /source === 'misto'/, 'la legenda deve dire che la serie è mista');
+  assert.equal(merged[0].source, 'check-in', 'il punto del check-in si riconosce');
+  assert.equal(merged[1].source, 'clinico', 'il punto clinico vince e resta riconoscibile');
+});
+
+test('i punti clinici e quelli dei check-in si disegnano in modo diverso', function () {
+  const H = require('../health.js');
+  const P = require('../physio.js');
+  const merged = H.mergeSeries(
+    [{ x: H.dayNumber('2026-11-29'), y: 70.1, date: '2026-11-29' }],
+    [{ x: H.dayNumber('2026-11-28'), y: 69.9, date: '2026-11-28' },
+      { x: H.dayNumber('2026-11-30'), y: 69.2, date: '2026-11-30' }]
+  );
+  const points = merged.map(function (p) {
+    return { x: p.x, y: p.y, date: p.date, hollow: p.source === 'check-in', title: p.date + ' · ' + p.source };
+  });
+  const svg = P.lineChart({ series: [{ name: 'Peso', points: points, area: true, trend: true }], height: 220, label: 'Andamento' });
+  assert.equal((svg.match(/class="chart-dot hollow"/g) || []).length, 2, 'i due check-in sono cavi');
+  assert.equal((svg.match(/class="chart-dot"/g) || []).length, 1, 'la misurazione clinica è piena');
+  assert.match(svg, /stroke-width:1\.8/, 'il punto del check-in è un anello');
+  assert.match(svg, /<title>2026-11-29 · clinico<\/title>/, 'ogni punto dice da dove viene');
+
+  /* Un punto cavo non deve sporcare gli altri grafici: senza il flag resta pieno. */
+  const plain = P.lineChart({ series: [{ name: 'Peso', points: [{ x: 1, y: 70 }, { x: 2, y: 71 }] }], label: 'Andamento' });
+  assert.doesNotMatch(plain, /hollow/, 'gli altri grafici non cambiano');
+
+  const clinic = read('extras-clinic.js');
+  assert.match(clinic, /hollow: fromCheckin/, 'la scheda Salute marca i punti dei check-in');
+  assert.match(clinic, /misurazione clinica \(' \+ clinicalCount/, 'la legenda conta le misurazioni cliniche');
+  assert.match(clinic, /check-in \(' \+ checkinCount/, 'la legenda conta i check-in');
 });
 
 test('il coach vede le schede dell’atleta e mantiene le sue', function () {

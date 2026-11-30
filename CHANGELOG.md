@@ -3,6 +3,15 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.15.3] — 2026-11-30
+
+### Punti distinguibili nel grafico della salute
+- Nella scheda Salute i punti che vengono da una **misurazione clinica** sono
+  pieni, quelli che vengono da un **check-in** sono cavi (anello). La legenda
+  mostrata con una serie mista riporta le due voci con il numero di punti, così
+  l'andamento resta leggibile senza spezzare la linea in due.
+- Ogni punto ha un suggerimento con data, valore e provenienza del dato.
+
 ## [4.15.2] — 2026-11-30
 
 ### Andamento misto nella scheda Salute

@@ -344,8 +344,17 @@
         parts.push('<path d="' + area + '" class="chart-area" style="fill:' + esc(s.color || 'var(--accent)') + ';opacity:.14"></path>');
       }
       parts.push('<path d="' + d + '" class="chart-line" style="stroke:' + esc(s.color || 'var(--accent)') + '"' + (s.dashed ? ' stroke-dasharray="5 4"' : '') + '></path>');
+      /* Un punto può chiedere di essere disegnato cavo (`hollow`) e portare una
+         descrizione (`title`): serve a distinguere serie di fonti diverse unite
+         in un solo grafico senza spezzare la linea. */
       pts.forEach(function (p) {
-        parts.push('<circle cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="2.6" style="fill:' + esc(s.color || 'var(--accent)') + '"></circle>');
+        var cx = sx(p.x).toFixed(1);
+        var cy = sy(p.y).toFixed(1);
+        var colour = esc(p.color || s.color || 'var(--accent)');
+        var inner = p.title ? '<title>' + esc(p.title) + '</title>' : '';
+        parts.push(p.hollow
+          ? '<circle cx="' + cx + '" cy="' + cy + '" r="3.1" class="chart-dot hollow" style="fill:var(--card);stroke:' + colour + ';stroke-width:1.8">' + inner + '</circle>'
+          : '<circle cx="' + cx + '" cy="' + cy + '" r="2.6" class="chart-dot" style="fill:' + colour + '">' + inner + '</circle>');
       });
       if (s.trend && pts.length >= 2) {
         var t = trend(pts);

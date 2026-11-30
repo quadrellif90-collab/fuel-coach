@@ -1103,3 +1103,13 @@ fallire. Test di regressione sul salvataggio.
   SUPABASE_URL. Mancano RESEND_API_KEY, EMAIL_FROM e EMAIL_PROVIDER, quindi
   l'invio email non è attivo; la chiave si inserisce dal pannello (Email del
   sito), che si appoggia alla chiave di cifratura derivata dalla chiave Supabase.
+
+## 4.15.3 — punti clinici e check-in distinguibili
+
+- `H.mergeSeries` marca ogni punto con `source` ('clinico' o 'check-in').
+- `physio.lineChart` disegna un punto cavo quando riceve `hollow` e mette la
+  descrizione del punto in `<title>` (tooltip con data, valore e provenienza).
+  Gli altri grafici restano identici.
+- Scheda Salute: punti pieni per le misurazioni del coach, anelli per i check-in;
+  con serie mista la legenda mostra «misurazione clinica (n)» e «check-in (n)».
+  Provato in locale: 28 e 29 pieni (clinico), 30 cavo (check-in).

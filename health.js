@@ -280,19 +280,21 @@
   /* Unisce la serie clinica e quella dei check-in. Sulla stessa data vince la
      misurazione clinica: il giorno non si duplica e il punto inserito dal coach
      non sparisce quando i check-in sono più numerosi. */
+  /* Ogni punto porta `source` ('clinico' o 'check-in') così il grafico può
+     disegnare i due tipi di punto in modo diverso. */
   function mergeSeries(clinical, checkins) {
     var byDay = {};
     (clinical || []).forEach(function (point) {
       var x = Number(point && point.x);
       var y = num(point && point.y);
       if (!isFinite(x) || y === null) return;
-      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x) };
+      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x), source: 'clinico' };
     });
     (checkins || []).forEach(function (point) {
       var x = Number(point && point.x);
       var y = num(point && point.y);
       if (!isFinite(x) || y === null || byDay[x]) return;
-      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x) };
+      byDay[x] = { x: x, y: y, date: point.date || dateFromDay(x), source: 'check-in' };
     });
     return Object.keys(byDay).map(function (key) { return byDay[key]; }).sort(function (a, b) { return a.x - b.x; });
   }
