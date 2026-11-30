@@ -1,7 +1,8 @@
 name: Keepalive
 
 # Seconda sveglia: GitHub può ritardare o saltare i job pianificati.
-# Richiede CRON_SECRET nei Repository Secrets; SITE_URL è facoltativo.
+# SITE_URL è facoltativo; con CRON_SECRET la coda parte subito, senza il
+# segreto si usa /api/ping, che fa comunque il lavoro periodico.
 
 on:
   schedule:
@@ -22,9 +23,14 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
-          if [ -z "$CRON_SECRET" ]; then
-            echo "::error::Configura CRON_SECRET nei Repository Secrets"
-            exit 1
-          fi
           curl -fsS --retry 2 --retry-all-errors --retry-delay 5 --max-time 90 "$site/readyz" -o /dev/null
-          curl -fsS --max-time 90 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick"
+          if [ -n "${CRON_SECRET:-}" ]; then
+            curl -fsS --max-time 90 -X POST -H "x-cron-secret: $CRON_SECRET" "$site/api/cron/tick"
+          else
+            # Senza segreto il ping pubblico fa lo stesso coda, promemoria,
+            # scadenze e riepilogo: una corsa verde è meglio di un errore
+            # ogni dieci minuti.
+            curl -fsS --max-time 90 "$site/api/ping"
+            echo '::warning::CRON_SECRET non impostata: uso /api/ping invece di /api/cron/tick.'
+          fi
+

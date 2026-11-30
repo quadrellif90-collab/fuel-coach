@@ -389,6 +389,14 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   assert.equal(backupCron, '23 2 * * *', 'il backup notturno deve evitare il minuto di punta');
 });
 
+test('la sveglia funziona anche senza CRON_SECRET', function () {
+  const keepalive = read('.github/workflows/keepalive.yml');
+  assert.match(keepalive, /if \[ -n "\$\{CRON_SECRET:-\}" \]/, 'deve scegliere fra cron e ping');
+  assert.match(keepalive, /\/api\/ping/, 'senza segreto deve usare il ping pubblico');
+  assert.doesNotMatch(keepalive, /::error::Configura CRON_SECRET/,
+    'un segreto mancante non deve rendere rossa la sveglia ogni dieci minuti');
+});
+
 test('il salvataggio remoto aggiorna la data dell’archivio, con ripiego se la colonna manca', function () {
   const server = read('server.js');
   const save = server.slice(server.indexOf('function sbSave()'), server.indexOf('/* ---------------- password del coach'));

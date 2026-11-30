@@ -13,6 +13,10 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 - **Il workflow `Reimposta password` non fallisce più**: i due valori vanno nel
   riepilogo del run (`$GITHUB_STEP_SUMMARY`) e il check resta verde. Il log dice
   solo che sono nel riepilogo (`RUNBOOK.md` aggiornato).
+- **`keepalive.yml` non fallisce più senza `CRON_SECRET`**: se il segreto manca
+  usa `GET /api/ping`, che fa anche coda, promemoria, scadenze e riepilogo, e
+  avvisa con un warning; con il segreto la coda parte subito con
+  `POST /api/cron/tick`.
 - **Documenti riallineati al comportamento vero**: `ADMIN.md` diceva «una corsa
   ogni 14 minuti» (ora il cron è ogni 10) e, nella stessa pagina, che senza
   `FC_SECRET_KEY` i collegamenti sono «disattivati» mentre due righe sotto
