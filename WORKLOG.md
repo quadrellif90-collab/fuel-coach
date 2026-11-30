@@ -1031,3 +1031,40 @@ Run presenti nel repository, interrogati per intervallo di creazione:
   `{"ok":true,"ready":true,"cron":true,"backup":true,"backupRecent":true,"backupHours":0,"snapshot":true}`;
   `/readyz` **200**. `backupHours` rende visibile l'età dell'artefatto, così un
   fermo si legge subito anche prima della soglia.
+
+## 4.14.0 — l'età del backup fuori sede nel pannello
+
+Il pannello **Backup** (scheda dell'amministrazione e finestra «Backup dei dati»
+del coach) mostra ora l'età dell'ultimo backup cifrato fuori sede: badge verde
+entro 36 ore, ambra fra 36 e 72, rosso oltre o se non è mai stato fatto, con le
+due soglie e l'istruzione per riavviare il workflow da GitHub. Fonte dei dati:
+`GET /api/backup-status`, riservata a coach e amministratore (401 senza sessione),
+con `at`, `hours`, `recent`, `stale`, `warnHours`, `stopHours`, `snapshotAt`.
+
+### Ricevute 4.14.0
+
+- Fonte `65ffd8c` su `main` e `release/4.14.0`; CI **`46378731802`: success**.
+- Test locali **354/354** al commit, **355/355** dopo il controllo aggiunto in
+  4.14.1; `npm run check` superato.
+- Render live con `/healthz` versione **4.14.0**; `/opsz` **200**
+  `{"ok":true,"ready":true,"cron":true,"backup":true,"backupRecent":true,"backupHours":0,"snapshot":true}`;
+  `/api/backup-status` **401** senza sessione, come previsto.
+- Verifica visiva con sessione coach su istanza locale (archivio temporaneo):
+  pannello «Backup dei dati» con badge **0 ore** verde, avviso 36 ore, allarme 72
+  ore e istruzione per riavviare il workflow. Nessun errore in console.
+
+## 4.14.1 — la data dell'archivio su Supabase
+
+`fuel_state.updated_at` restava al 23/11/2026, la data di creazione della
+tabella, perché l'upsert non la inviava: nel dashboard sembrava che i salvataggi
+si fossero fermati. Ora la scrittura include `updated_at`; se una vecchia
+installazione non ha la colonna, si ripete senza data (`HTTP 400`) invece di
+fallire. Test di regressione sul salvataggio.
+
+## Controlli piattaforme (30/11/2026)
+
+| Piattaforma | Esito |
+|---|---|
+| GitHub | Ultimi run verdi: CI `46378731802`, Keepalive `46376973343`, backup `46375237984`; **0 run in coda o in attesa**. I fallimenti più recenti (CI `46281520328` del 29/11 16:00 e backup `46249930529` del 29/11 09:57) precedono le correzioni successive e sono superati dai run verdi. |
+| Render | Servizio **non sospeso**, health check `/readyz`, piano free, ultimi deploy tutti `live`, **nessun log di livello `error` dalle 05:00 UTC**. |
+| Supabase | `fuel_state` 1 riga (21 atleti, 221 alimenti), `fuel_state_history` 55 copie con colonna `label` presente, ultima copia 07:38 UTC. Nessun errore; `updated_at` corretto in 4.14.1. |

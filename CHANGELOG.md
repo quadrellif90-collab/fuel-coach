@@ -3,6 +3,13 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.14.1] — 2026-11-30
+
+- Il salvataggio su Supabase aggiorna `fuel_state.updated_at`: prima restava la
+  data di creazione della tabella e nel dashboard sembrava che i salvataggi si
+  fossero fermati. Se una vecchia installazione non ha la colonna, la scrittura
+  si ripete senza data invece di fallire.
+
 ## [4.14.0] — 2026-11-30
 
 - Il pannello **Backup** (admin e finestra «Backup dei dati» del coach) mostra

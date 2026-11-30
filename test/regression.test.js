@@ -389,6 +389,13 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   assert.equal(backupCron, '23 2 * * *', 'il backup notturno deve evitare il minuto di punta');
 });
 
+test('il salvataggio remoto aggiorna la data dell’archivio, con ripiego se la colonna manca', function () {
+  const server = read('server.js');
+  const save = server.slice(server.indexOf('function sbSave()'), server.indexOf('/* ---------------- password del coach'));
+  assert.match(save, /row\.updated_at = new Date\(\)\.toISOString\(\)/, 'la colonna updated_at deve seguire i salvataggi');
+  assert.match(save, /r\.status === 400\) r = await write\(false\)/, 'senza la colonna si deve riscrivere senza data');
+});
+
 test('il salvataggio per differenza è collegato al client e al server', function () {
   const server = read('server.js');
   assert.match(server, /require\('\.\/statepatch\.js'\)/, 'il server deve usare statepatch.js');

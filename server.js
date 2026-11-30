@@ -33,7 +33,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.14.0';
+let APP_VERSION = '4.14.1';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -481,11 +481,21 @@ let sbChain = Promise.resolve(true);
 function sbSave() {
   sbChain = sbChain.then(async () => {
     try {
-      const r = await sbFetch(SB_URL + '/rest/v1/fuel_state', {
-        method: 'POST',
-        headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-        body: JSON.stringify([{ id: 1, data: state }])
-      });
+      /* `updated_at` è la data che si legge nel dashboard Supabase: senza,
+         resta quella della creazione e sembra che i salvataggi si siano
+         fermati. Se una vecchia installazione non ha la colonna, si riscrive
+         senza, come si fa per le etichette dello storico. */
+      const write = async function (withTimestamp) {
+        const row = { id: 1, data: state };
+        if (withTimestamp) row.updated_at = new Date().toISOString();
+        return sbFetch(SB_URL + '/rest/v1/fuel_state', {
+          method: 'POST',
+          headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify([row])
+        });
+      };
+      let r = await write(true);
+      if (!r.ok && r.status === 400) r = await write(false);
       if (!r.ok) {
         lastRemoteError = 'salvataggio HTTP ' + r.status + sbHttpHint(r.status);
         console.error('Supabase salvataggio: HTTP ' + r.status);
