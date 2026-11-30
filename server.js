@@ -33,7 +33,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.13.1';
+let APP_VERSION = '4.14.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4405,6 +4405,24 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { plan: plan });
   }
 
+  /* Età dell'ultimo backup cifrato fuori sede: il coach la vede nel pannello
+     Backup, così un fermo dei job pianificati si nota prima che `/opsz` scatti
+     sulle 72 ore. Solo metadati operativi, nessun dato personale. */
+  if (pathname === '/api/backup-status' && req.method === 'GET') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo coach e amministratore' });
+    const at = Number(state && state.ops && state.ops.lastBackupAt) || 0;
+    const ageMs = at ? Date.now() - at : Infinity;
+    return sendJson(res, 200, {
+      at: at || null,
+      hours: Number.isFinite(ageMs) ? Math.floor(ageMs / 3600000) : null,
+      recent: ageMs <= OPS_WINDOWS.backupRecentMs,
+      stale: ageMs > OPS_WINDOWS.backupMaxAgeMs,
+      warnHours: OPS_WINDOWS.backupRecentMs / 3600000,
+      stopHours: OPS_WINDOWS.backupMaxAgeMs / 3600000,
+      snapshotAt: lastSnapshotAt || null
+    });
+  }
+
   /* ==================== amministrazione del sito ==================== */
   /* Tutte le rotte qui sotto sono riservate all'amministratore: il coach
      gestisce atleti e piani, ma non l'archivio, le sessioni o le impostazioni. */
@@ -4942,6 +4960,7 @@ function applySecurityHeaders(res) {
 }
 
 const opsStatus = require('./readiness').opsStatus;
+const OPS_WINDOWS = require('./readiness').OPS_WINDOWS;
 
 const storageProbe = require('./readiness').createProbe(async function () {
   if (!USE_SUPABASE) return true;

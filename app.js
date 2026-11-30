@@ -3859,11 +3859,35 @@
     }
   }
 
+  /* Età del backup cifrato fuori sede (GitHub): un fermo dei job pianificati si
+     vede qui prima che la sonda `/opsz` scatti sulle 72 ore. */
+  function backupAgeHtml(st) {
+    if (!st) return '<b>Backup cifrato fuori sede</b><p class="hint" style="margin:6px 0 0">Stato non disponibile in questo momento.</p>';
+    var warn = Number(st.warnHours) || 36;
+    var stop = Number(st.stopHours) || 72;
+    var badge, body;
+    if (!st.at) {
+      badge = '<span class="badge bad">mai eseguito</span>';
+      body = 'Nessun backup cifrato fuori sede è ancora stato registrato.';
+    } else {
+      var h = Number(st.hours) || 0;
+      badge = st.stale ? '<span class="badge bad">' + esc(h) + ' ore</span>'
+        : (st.recent ? '<span class="badge ok">' + esc(h) + ' ore</span>'
+          : '<span class="badge warn">' + esc(h) + ' ore</span>');
+      body = 'Ultimo backup cifrato fuori sede: ' + esc(when(st.at)) + ' · ' + esc(h) + ' ' + plur(h, 'ora', 'ore') + ' fa.';
+    }
+    return '<b>Backup cifrato fuori sede</b> ' + badge +
+      '<p class="hint" style="margin:6px 0 0">' + body +
+      ' Avviso oltre ' + esc(warn) + ' ore, allarme oltre ' + esc(stop) + ' ore (sonda <code>/opsz</code>).' +
+      ' Se è fermo, avvia «Backup dati» da GitHub → Actions → Run workflow.</p>';
+  }
+
   /* Backup: raggiungibile dalla barra laterale e dal menu "Altro" su telefono. */
   function backupModal() {
     if (!isStaff() || !S) return;
     openModal(
       '<h2>Backup dei dati</h2>' +
+      '<div class="notice" id="bkOffsite" style="margin-bottom:10px">' + backupAgeHtml(null) + '</div>' +
       '<p class="hint">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
       '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
       '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px">' +
@@ -3875,6 +3899,13 @@
       '</div>'
     );
     $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
+    api('GET', '/api/backup-status').then(function (st) {
+      var box = $('#bkOffsite');
+      if (box) box.innerHTML = backupAgeHtml(st);
+    }).catch(function () {
+      var box = $('#bkOffsite');
+      if (box) box.innerHTML = backupAgeHtml(null);
+    });
     $('#bkCopy').addEventListener('click', function () {
       $('#bkText').select();
       try { document.execCommand('copy'); toast('Copiato'); } catch (e) { toast('Copia manuale', true); }
@@ -3932,6 +3963,7 @@
     users: null,
     sessions: null,
     backups: null,
+    backupStatus: null,
     audit: null,
     settings: null,
     integrity: null
@@ -3963,7 +3995,7 @@
     if (ADMIN_TAB === 'panoramica') ADMIN_DATA.overview = null;
     if (ADMIN_TAB === 'utenti') ADMIN_DATA.users = null;
     if (ADMIN_TAB === 'sessioni') ADMIN_DATA.sessions = null;
-    if (ADMIN_TAB === 'backup') ADMIN_DATA.backups = null;
+    if (ADMIN_TAB === 'backup') { ADMIN_DATA.backups = null; ADMIN_DATA.backupStatus = null; }
     if (ADMIN_TAB === 'registro') ADMIN_DATA.audit = null;
     if (ADMIN_TAB === 'impostazioni') ADMIN_DATA.settings = null;
     if (ADMIN_TAB === 'integrita') ADMIN_DATA.integrity = null;
@@ -3977,7 +4009,13 @@
     } else if (ADMIN_TAB === 'sessioni') {
       request = api('GET', '/api/admin/sessions').then(function (d) { ADMIN_DATA.sessions = d; });
     } else if (ADMIN_TAB === 'backup') {
-      request = api('GET', '/api/admin/backups').then(function (d) { ADMIN_DATA.backups = d; });
+      /* Due letture: le copie dentro l'archivio e l'età del backup cifrato
+         fuori sede, che è quella che fa scattare la sonda. */
+      request = Promise.all([
+        api('GET', '/api/admin/backups').then(function (d) { ADMIN_DATA.backups = d; }),
+        api('GET', '/api/backup-status').then(function (d) { ADMIN_DATA.backupStatus = d; })
+          .catch(function () { ADMIN_DATA.backupStatus = null; })
+      ]);
     } else if (ADMIN_TAB === 'impostazioni') {
       request = api('GET', '/api/admin/settings').then(function (d) { ADMIN_DATA.settings = d; });
     } else if (ADMIN_TAB === 'registro') {
@@ -4121,8 +4159,9 @@
   function adminBackups() {
     var d = ADMIN_DATA.backups;
     if (!d) return '';
+    var offsite = '<div class="notice" style="margin-bottom:10px">' + backupAgeHtml(ADMIN_DATA.backupStatus) + '</div>';
     if (!d.available) {
-      return '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
+      return offsite + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
         '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>';
     }
     var rows = (d.backups || []).map(function (b) {
@@ -4143,7 +4182,8 @@
       ? '<div class="notice" style="margin-bottom:10px"><b>Tipo di copia non disponibile</b>' +
         '<p class="hint" style="margin:6px 0 0">Il database non ha la colonna dell\'etichetta, quindi ogni copia appare «automatica». Per attivarla, esegui nel SQL Editor di Supabase: <code>alter table fuel_state_history add column if not exists label text;</code></p></div>'
       : '';
-    return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
+    return offsite +
+      '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
       labelHint +

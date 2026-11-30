@@ -3,6 +3,16 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.14.0] — 2026-11-30
+
+- Il pannello **Backup** (admin e finestra «Backup dei dati» del coach) mostra
+  l'età dell'ultimo backup cifrato fuori sede, con avviso oltre 36 ore e
+  allarme oltre 72: un fermo dei job pianificati si nota prima della sonda.
+- Nuova rotta `GET /api/backup-status` (solo staff): data, ore trascorse,
+  `recent`, `stale` e le due soglie. Nessun dato personale.
+- Test HTTP: 401 senza sessione, `mai eseguito` prima della ricevuta, età zero
+  subito dopo.
+
 ## [4.13.1] — 2026-11-30
 
 - Il backup cifrato fuori sede torna a far scattare `/opsz`: una copia troppo

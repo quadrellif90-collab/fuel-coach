@@ -69,6 +69,27 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal(first.body.snapshot, false, 'archivio su file: nessuna copia remota');
   assert.equal(first.status, 503, 'senza backup fuori sede la sonda resta in allarme');
 
+  /* Il pannello Backup del coach mostra la stessa età, prima della soglia. */
+  const unauth = await fetch(base + '/api/backup-status');
+  assert.equal(unauth.status, 401, 'lo stato del backup richiede una sessione');
+  const login = await fetch(base + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach' },
+    body: JSON.stringify({ user: 'coach', pass })
+  });
+  const coachToken = (await login.json()).token;
+  assert.ok(coachToken, 'login coach non riuscito');
+  const asCoach = async (url) => {
+    const r = await fetch(base + url, {
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach', Authorization: 'Bearer ' + coachToken }
+    });
+    return { status: r.status, body: await r.json() };
+  };
+  const empty = await asCoach('/api/backup-status');
+  assert.equal(empty.status, 200);
+  assert.deepEqual([empty.body.at, empty.body.hours, empty.body.recent, empty.body.stale], [null, null, false, true]);
+  assert.deepEqual([empty.body.warnHours, empty.body.stopHours], [36, 72]);
+
   const receipt = await fetch(base + '/api/ops/backup-receipt', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach', 'x-backup-token': token },
@@ -85,6 +106,13 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
+
+  const fresh = await asCoach('/api/backup-status');
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.body.hours, 0, 'la ricevuta appena registrata ha età zero');
+  assert.equal(fresh.body.recent, true);
+  assert.equal(fresh.body.stale, false);
+  assert.ok(fresh.body.at > 0, 'la data dell’ultimo backup deve essere nota');
 });
 
 /* Regole pure: la copia dentro l'archivio non tiene verde la sonda quando il
