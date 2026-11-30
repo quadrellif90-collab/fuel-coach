@@ -38,6 +38,7 @@ function opsStatus(input) {
   const cron = now - workAt < OPS_WINDOWS.workMs ||
     (!!opts.jobsEnabled && bootAt > 0 && now - bootAt < OPS_WINDOWS.bootMs);
   const backupAge = backupAt > 0 ? now - backupAt : Infinity;
+  const workAge = workAt > 0 ? now - workAt : Infinity;
   const backup = backupAge <= OPS_WINDOWS.backupMaxAgeMs;
   return {
     ok: ready && cron && backup,
@@ -46,6 +47,9 @@ function opsStatus(input) {
     backup: backup,
     backupRecent: backupAge <= OPS_WINDOWS.backupRecentMs,
     backupHours: Number.isFinite(backupAge) ? Math.round(backupAge / 3600000) : null,
+    /* L'età del lavoro periodico concluso: con una sveglia che funziona resta
+       bassa; se cresce, la sveglia non sta svegliando il servizio. */
+    workMinutes: Number.isFinite(workAge) ? Math.round(workAge / 60000) : null,
     snapshot: snapshotAt > 0 && now - snapshotAt <= OPS_WINDOWS.snapshotMs
   };
 }

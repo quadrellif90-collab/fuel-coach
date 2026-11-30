@@ -1,29 +1,54 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.6 (piattaforma allineata e verificata).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.7 (audit dei pannelli: Render, Supabase, GitHub, Resend).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.6)
+## Stato attuale (4.17.7)
+
+- **Pubblicato**: **4.17.7** — `/opsz` espone `workMinutes` (età del lavoro
+  periodico concluso): la sveglia che non sveglia si misura senza pannelli.
+  RUNBOOK/ADMIN riallineati alla realtà misurata (`/opsz` è pubblica; GitHub
+  pianifica una corsa al giorno, non 144). Audit dei pannelli nel blocco sotto.
 
 - **Stato di piattaforma al 01/12/2026** (letto dalle sonde pubbliche, non dai
   pannelli):
-  - **Render**: `main` con auto-deploy, `/healthz` risponde con la versione
-    pubblicata; il servizio dorme dopo 15 minuti di inattività (piano gratuito).
-  - **Supabase**: archivio `supabase`, schema **17 = 17**, nessun errore di
-    archiviazione; tabelle `fuel_state`, `fuel_state_history` (con `label`),
-    bucket privato `fuel-attachments`; RLS attiva senza policy (voluto: si usa la
-    chiave di servizio).
-  - **Sveglia**: GitHub `keepalive.yml` ogni 10 minuti su `/readyz` e
-    `/api/cron/tick`; `/api/ping` fa anche coda, promemoria, scadenze e
-    riepilogo, quindi va bene pure come pinger esterno.
-  - **Backup**: copia fuori sede presente (`opsz.backupRecent`), artefatto cifrato
-    del workflow notturno; copie orarie nell'archivio.
-  - **Resend**: **non configurato** (`login-info.email.configured` falso: mancano
-    `RESEND_API_KEY` e `EMAIL_FROM`). Le notifiche restano in app finché non si
-    inseriscono dal pannello *Email del sito*.
+  - **Render**: servizio `fuel-coach`, Docker, **piano Free**, Frankfurt,
+    health check `/readyz`, auto-deploy on commit su `main`, zero dischi e cron
+    (lo stato sta in Supabase). **Log delle ultime 24 ore: 0 righe di errore**
+    (filtri `error`/`fail`/`warn` senza risultati). Variabili d'ambiente (7):
+    `ADMIN_PASSWORD`, `BACKUP_TOKEN`, `COACH_PASSWORD`, `CRON_SECRET`, `PORT`,
+    `SUPABASE_SERVICE_KEY`, `SUPABASE_URL`. `ADMIN_PASSWORD` e `COACH_PASSWORD`
+    sono **inerti** (le password scelte dall'app prevalgono): si possono
+    rimuovere. Mancano `FC_SECRET_KEY` (deriva da Supabase), email e Telegram.
+    Consumo: 55/750 ore istanza, 129 MB/5 GB di banda.
+  - **Supabase**: piano Free, Londra, Healthy, disco 0/2 GB. Tabelle
+    `fuel_state` (1 riga, 256 kB) e `fuel_state_history` (61 righe, 1,9 MB,
+    solo ~2 giorni di copie orarie: il servizio dorme), RLS attiva con 0 policy
+    (voluto: si usa la chiave di servizio), bucket privato `fuel-attachments`
+    vuoto con limite 6 MB. Estensioni attive: uuid-ossp, pgcrypto, plpgsql,
+    pg_stat_statements. **Limiti del piano Free**: nessun backup automatico né
+    PITR, log retention 1 giorno. Compensazioni dell'app: copie orarie
+    nell'archivio e artefatto cifrato notturno su GitHub.
+  - **Sveglia**: **misurato**: le corse pianificate di `keepalive.yml` arrivano
+    **una al giorno** (21:32, 01:26, 19:12; l'ultima #22 alle 21:32 del 30/11,
+    verde, 9 s) invece di 144, e Render si è riavviato da freddo 13 volte in 24
+    ore, con buchi fino a 4 ore e mezza. Il cron di GitHub sveglia il servizio
+    quando parte ma **non garantisce la puntualità**: la via che funziona è un
+    pinger esterno su `/api/ping` ogni 5 minuti o un'istanza sempre accesa.
+    `GET /opsz` espone da questa versione `workMinutes`, l'età dell'ultimo giro:
+    cresce quando la sveglia non sveglia.
+  - **Backup**: copia fuori sede presente (`opsz.backupRecent`, artefatto cifrato
+    del workflow notturno) e copie orarie nell'archivio (61, ~2 giorni per via
+    del sonno del servizio). L'ultima corsa **pianificata** del backup è fallita
+    il 28/11 con «HTTP 401» perché allora usava `ADMIN_PASSWORD`; il workflow
+    ora usa `BACKUP_TOKEN` e le corse manuali sono verdi.
+  - **Resend**: **nessun account**: resend.com chiede il login (nessuna sessione
+    nel browser). È l'unico blocco esterno dell'invio email: dopo l'iscrizione
+    servono `RESEND_API_KEY` ed `EMAIL_FROM`, da inserire dal pannello *Email
+    del sito* o su Render. Le notifiche restano in app finché non è configurato.
   - **Assenti**: Telegram (manca `TELEGRAM_BOT_TOKEN`), WhatsApp, Strava e le
     credenziali OAuth; Garmin funziona con la chiave personale dell'atleta.
   - **Password**: coach e amministratore reimpostate il 01/12/2026 con il

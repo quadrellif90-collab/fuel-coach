@@ -9,7 +9,7 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 | --- | --- |
 | Applicazione | `https://fuel-coach.onrender.com` |
 | Versione in esecuzione | `GET /healthz` → `version`, e Amministrazione → Panoramica |
-| Stato del lavoro periodico | `GET /opsz` (richiede il token di backup) |
+| Stato del lavoro periodico | `GET /opsz` — pubblica: `workMinutes` è l'età dell'ultimo giro concluso; se cresce, la sveglia non sveglia più il servizio |
 | Copie di sicurezza | Amministrazione → Backup (+ prova di ripristino) |
 | Database | Supabase, tabella `fuel_state` (stato) e `fuel_state_history` (copie) |
 | Log del servizio | Render → il servizio → Logs |

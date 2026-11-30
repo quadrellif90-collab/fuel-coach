@@ -100,12 +100,13 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   const after = await get('/opsz');
   assert.equal(after.status, 200);
   assert.deepEqual(Object.keys(after.body).sort(),
-    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'ready', 'snapshot']);
+    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'ready', 'snapshot', 'workMinutes']);
   assert.equal(after.body.ok, true);
   assert.equal(after.body.backup, true);
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
+  assert.equal(after.body.workMinutes, 0, 'il lavoro appena concluso ha età zero');
 
   const fresh = await asCoach('/api/backup-status');
   assert.equal(fresh.status, 200);

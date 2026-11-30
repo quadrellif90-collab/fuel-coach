@@ -534,20 +534,28 @@ calorie, acqua, peso, FC a riposo, HRV).
 ### 14.4 Lavoro periodico e sveglia
 
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia
-sveglio. Con Render Free il servizio dorme dopo 15 minuti di inattività:
+sveglio. Con Render Free il servizio dorme dopo 15 minuti di inattività.
+
+**Misurato il 01/12/2026** (storia dei run di GitHub e dei riavvii di Render):
+le corse *pianificate* di `keepalive.yml` sono arrivate **una al giorno**
+(21:32, 01:26, 19:12) invece di 144, e il servizio si è riavviato da freddo
+**13 volte in 24 ore**, con buchi fino a quattro ore e mezza. Il cron di GitHub
+sveglia il servizio quando parte, ma **non si può contare sulla sua
+puntualità**: GitHub dichiara che i job pianificati vengono ritardati o scartati
+nei periodi di carico.
 
 - **consigliato**: un pinger esterno gratuito (cron-job.org, UptimeRobot) su
-  `https://tuo-sito/api/ping` ogni 10 minuti: il ping fa partire anche coda,
+  `https://tuo-sito/api/ping` ogni 5 minuti: il ping fa partire anche coda,
   promemoria, scadenze e riepilogo, quindi tiene il servizio sveglio **e**
   aggiornato;
-- **in alternativa**: il workflow `keepalive.yml` incluso, che usa i minuti di
-  GitHub Actions (una corsa ogni 10 minuti, `7,17,27,37,47,57`, circa 440
-  minuti al mese). Chiama `/readyz` e, con `CRON_SECRET` impostato su Render e
-  come secret del repository, anche `POST /api/cron/tick`.
+- **in alternativa**: il workflow `keepalive.yml` incluso, che chiama `/readyz`
+  e, con `CRON_SECRET` su Render e nei secret GitHub, anche
+  `POST /api/cron/tick` — meglio di niente, ma con la frequenza misurata sopra;
+- **unica garanzia**: istanza sempre accesa (piano a pagamento di Render).
 
-GitHub può ritardare o saltare i job pianificati: il workflow da solo non
-garantisce la puntualità di un promemoria. Un servizio sempre acceso (piano a
-pagamento) o un pinger esterno molto frequente sono l'unica garanzia.
+La lacuna si vede da sola: `GET /opsz` (pubblica) riporta `workMinutes`, l'età
+del lavoro periodico concluso più di recente. Con un pinger regolare resta
+bassa; se cresce, la sveglia non sta svegliando il servizio.
 
 ## 15. Integrazioni e cifratura
 

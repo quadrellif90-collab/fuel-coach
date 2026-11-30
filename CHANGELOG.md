@@ -3,6 +3,27 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.7] — 2026-12-01
+
+### Aggiunto — la lacuna della sveglia si misura, non si indovina
+- **`GET /opsz` espone `workMinutes`**: l'età del lavoro periodico concluso più
+  di recente. L'audit nei pannelli ha mostrato il difetto vero: Render si è
+  riavviato da freddo **13 volte in 24 ore** con buchi fino a 4 ore e mezza, e
+  le corse *pianificate* di GitHub sono arrivate **una al giorno** (21:32,
+  01:26, 19:12) invece di 144, tutte verdi. Il cron di GitHub sveglia il
+  servizio quando parte, ma non si può contare sulla sua puntualità: ora lo si
+  vede senza aprire nulla.
+- **`RUNBOOK.md` corretto**: diceva che `/opsz` «richiede il token di backup» —
+  è pubblica. Ora la tabella dei numeri la cita con `workMinutes`.
+- **`ADMIN.md`**: la sezione della sveglia riporta i numeri misurati e le tre
+  vie possibili (pinger esterno su `/api/ping` consigliato, workflow di GitHub,
+  istanza sempre accesa).
+- **Audit completo dei pannelli scritto in `WORKLOG.md`**: variabili d'ambiente
+  di Render (7, di cui due inerti), limiti del piano Free di Supabase (nessun
+  backup automatico né PITR, log un giorno, copie orarie ridotte dal sonno del
+  servizio: 61 righe), Resend senza account. Nessuna modifica all'archivio:
+  **schema 17** invariato.
+
 ## [4.17.6] — 2026-12-01
 
 ### Allineato — Render, Supabase, sveglia, email e GitHub
