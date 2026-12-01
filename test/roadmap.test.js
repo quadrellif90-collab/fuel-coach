@@ -21,9 +21,32 @@ test('ogni milestone ha passi e ogni passo ha una regola', function () {
   assert.deepStrictEqual(parsed.orphans, []);
 });
 
-test('il testo della roadmap usato nel confronto è la versione allineata', function () {
-  const aligned = roadmap.apply(markdown, io);
-  assert.equal(aligned.markdown, markdown, 'passi da allineare: ' + aligned.changed.join(', '));
+test('il calcolo accende una casella quando la prova compare e la spegne quando scompare', function () {
+  /* Non confrontiamo il file con sé stesso: il workflow Roadmap lo allinea nel
+     commit successivo, che gira con [skip ci]. Qui si prova il comportamento.
+     Una regola vera con un io finto dimostra che il passo dipende dal codice. */
+  const sample = [
+    '# Roadmap',
+    '## M1 — Prova',
+    '<!-- stato: 0/1 chiusi -->',
+    '- [ ] **M1-02** passo di prova',
+    '  - *Prova che manca*: marcatore assente.',
+    ''
+  ].join('\n');
+  const absent = { exists: () => false, read: () => '' };
+  const present = { exists: (f) => f === 'modulo.js', read: () => 'marcatore' };
+  const rule = { id: 'M1-02', evidence: [{ file: 'modulo.js', has: 'marcatore' }] };
+  const original = roadmap.ruleOf('M1-02');
+  roadmap.RULES[roadmap.RULES.indexOf(original)] = rule;
+  try {
+    assert.equal(roadmap.compute(sample, absent).milestones[0].steps[0].done, false);
+    const aligned = roadmap.apply(sample, present);
+    assert.match(aligned.markdown, /- \[x\] \*\*M1-02\*\*/);
+    assert.match(aligned.markdown, /<!-- stato: 1\/1 chiusi -->/);
+    assert.match(aligned.markdown, /<!-- riepilogo: 1\/1 chiusi · 100% -->/);
+  } finally {
+    roadmap.RULES[roadmap.RULES.indexOf(rule)] = original;
+  }
 });
 
 test('le caselle aperte dichiarano la prova che manca, quelle chiuse la dichiarano come prova', function () {
