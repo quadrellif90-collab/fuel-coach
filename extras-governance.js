@@ -60,7 +60,7 @@
       '<div class="grid g2">' +
         '<label class="field"><span>Nome e cognome</span><input class="input" id="govStaffName" maxlength="80" placeholder="es. Giulia Rossi"></label>' +
         '<label class="field"><span>Nome utente</span><input class="input" id="govStaffUser" maxlength="40" placeholder="es. giulia.rossi" autocapitalize="none"></label>' +
-        '<label class="field"><span>Ruolo</span><select class="input" id="govStaffRole"><option value="coach">Coach</option><option value="admin">Amministratore</option></select></label>' +
+        '<label class="field"><span>Ruolo</span><select class="input" id="govStaffRole"><option value="coach">Coach</option><option value="nutrizionista">Nutrizionista</option><option value="admin">Amministratore</option></select></label>' +
       '</div>' +
       '<button class="btn primary" data-gov="staff-create">Crea accesso</button>' +
       '<p class="err" id="govStaffErr"></p>' +

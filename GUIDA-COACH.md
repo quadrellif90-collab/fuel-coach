@@ -2,7 +2,7 @@
 
 Questa guida serve a **usare** l'app, non a svilupparla. Dice cosa fare, in che
 ordine, cosa manca ancora e cosa non promettere a un atleta. È aggiornata alla
-versione **4.18.0**.
+versione **4.19.1**.
 
 > **Le password non stanno in questo file.** Un file nel repository lo leggerebbe
 > chiunque abbia accesso al codice, e le credenziali si cambiano senza toccarlo.
@@ -112,6 +112,37 @@ consenso, altrimenti il check-in non passa.
 - **Analytics** — numeri di utilizzo.
 - **Integrazioni** — servizi di allenamento e nutrizionali, con stato e costo.
 - **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica.
+
+---
+
+## 5-bis. Allenamento, dieta e spesa (chi decide cosa)
+
+| Cosa | Chi lo decide | Dove |
+|---|---|---|
+| Piano di allenamento (sedute, calendario) | **Coach**; l'**atleta** può cambiare il proprio carico | Calendario · «Come ti alleni» in Piano |
+| Dieta (schemi, grammature) e **predefiniti per carico** | **Nutrizionista** | scheda atleta → Piano → «Nutrizione guidata dall'allenamento» |
+| Se la dieta segue l'allenamento («automatica») o resta fissata | **Nutrizionista**, per ogni atleta | stesso riquadro, tendina «Chi decide la dieta» |
+| Dati di salute (misure, esami, visite, infortuni) | **Nutrizionista** (il coach legge) | scheda atleta → Salute |
+| Lista della spesa | la **vede l'atleta** (e lo staff) | Piano → «Lista della spesa», con «Copia la lista» |
+
+**Come funziona in pratica.** Il nutrizionista decide, per ogni carico
+(riposo, leggero, moderato, intenso, molto, gara), quale schema vale. Se per un
+atleta sceglie «automatica», quando il coach o l'atleta cambiano il carico di un
+giorno la dieta di quel giorno segue il predefinito; se sceglie «fissata», la
+dieta resta quella assegnata e il carico cambia solo l'allenamento. In entrambi i
+casi il cambiamento è **detto a tutti**: notifica al coach e all'atleta e una
+riga nella coda delle comunicazioni, quindi nel recap.
+
+La **lista della spesa** somma le grammature dei sette giorni della settimana
+effettiva (dieta + allenamenti), divisa per reparto. Se un alimento non è più in
+libreria la lista lo dice invece di inventarlo.
+
+**Creare il nutrizionista.** Amministrazione → Staff → *Crea accesso*, ruolo
+**Nutrizionista**, poi consegna nome utente e password una volta sola. Solo dopo
+averlo creato conviene accendere **«Separazione dei compiti»** in Impostazioni:
+da quel momento il coach non modifica più schemi, alimenti e ricette, e il
+nutrizionista non modifica il carico di allenamento. Accesa prima, il coach
+perderebbe la modifica degli schemi senza che nessuno la riprenda.
 
 ---
 

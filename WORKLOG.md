@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.0 (nutrizionista, dieta guidata, lista della spesa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.1 (ciclo del client corretto, ruolo nel modulo Staff).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,31 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.19.0)
+## Stato attuale (4.19.1)
+
+- **Pubblicato**: **4.19.1** — corretti i tre difetti trovati dalla CI dopo la
+  4.19.0:
+  - **ciclo senza fine nel client** («Come ti alleni» e «Lista della spesa»
+    chiedevano i dati a ogni disegno: con la rotta che non risponde la scheda
+    ridisegnava e richiedeva, e la CI del browser è arrivata a 12 minuti). Ora
+    una richiesta sola, un errore ferma i tentativi per 30 secondi, «Riprova»
+    esplicito. Il limite del lavoro browser è passato a 20 minuti.
+  - `extras-nutrition.js` mancava dal precarico del service worker (senza rete
+    la scheda nuova non si caricava).
+  - il ruolo **Nutrizionista** mancava dalla tendina del modulo Staff: il server
+    lo accettava ma dall'app non si poteva creare.
+  - un mio test sbagliato sul predefinito verso uno schema sparito.
+- **Stato dei ruoli**: admin (tutto), coach (allenamento + nutrizione finché la
+  separazione è spenta), nutrizionista (nutrizione, predefiniti, salute, spesa),
+  atleta (proprio piano, diario, check-in con consenso, spesa, feed del
+  calendario, stampa settimana). `separationOfDuties` resta **spenta** finché non
+  esiste un account di nutrizionista.
+- **Da fare tu**: creare l'account del nutrizionista, poi accendere la
+  separazione; cambiare la password di collaudo di `mattia.collinucci`; dominio
+  Resend per scrivere agli atleti; pinger esterno; DPIA e supporto se ospiti
+  dati di altre persone.
+
+## Stato precedente (4.19.0)
 
 - **Pubblicato**: **4.19.0** — nutrizionista come ruolo a sé, dieta guidata
   dall'allenamento, lista della spesa dell'atleta.

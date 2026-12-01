@@ -43,13 +43,16 @@ test('in manuale la dieta resta quella fissata dal nutrizionista', function () {
 
 test('un predefinito verso uno schema che non esiste più viene ignorato', function () {
   const presets = N.normalizePresets({ intenso: 's_sparito', gara: 's_gara' }, schemes);
-  assert.equal(presets.intenso, '');
+  assert.equal(presets.intenso, '', 'lo schema sparito non resta nel predefinito');
   assert.equal(presets.gara, 's_gara');
-  const who = athlete({ dayLoad: ['gara', 'gara', 'gara', 'gara', 'gara', 'gara', 'gara'] });
-  /* Senza predefinito per il carico, resta la settimana già assegnata: non si
-     svuota la dieta di nessuno. */
+  /* Con il carico «intenso» e nessun predefinito valido resta la settimana già
+     assegnata: non si svuota la dieta di nessuno. */
+  const who = athlete({ dayLoad: ['intenso', 'intenso', 'intenso', 'intenso', 'intenso', 'intenso', 'intenso'] });
   const week = N.effectiveWeek(who, schemes, presets);
   assert.deepEqual(week.slice(0, 2), [who.week[0], who.week[1]]);
+  /* Con il carico «gara» il predefinito valido si applica a tutti i giorni. */
+  const race = athlete({ dayLoad: ['gara', 'gara', 'gara', 'gara', 'gara', 'gara', 'gara'] });
+  assert.deepEqual(N.effectiveWeek(race, schemes, presets).slice(0, 2), ['s_gara', 's_gara']);
 });
 
 test('cambiare il carico dice se è cambiato e se è rilevante per la dieta', function () {

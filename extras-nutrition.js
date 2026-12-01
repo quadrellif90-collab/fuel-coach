@@ -25,17 +25,26 @@
   function state() { return FC.getState ? FC.getState() : null; }
   function toast(text, bad) { if (FC.util.toast) FC.util.toast(text, bad); }
 
-  var cache = { key: '', plan: null, shopping: null, loading: false };
+  /* Una richiesta sola per atleta, e se non risponde si smette di riprovare per
+     mezzo minuto. Prima il riquadro richiedeva i dati a ogni disegno: con la
+     rotta che non risponde, ogni risposta faceva ridisegnare la scheda e la
+     scheda faceva una nuova richiesta — un ciclo senza fine (la CI del browser
+     è arrivata a 12 minuti). */
+  var RETRY_MS = 30000;
+  var cache = { key: '', plan: null, shopping: null, loading: false, planFailedAt: 0, shopFailedAt: 0 };
+  var loadingShopping = false;
 
   function loadPlan(athleteId, force) {
     var key = String(athleteId || '');
     if (!key) return Promise.resolve(null);
+    var now = Date.now();
     if (!force && cache.key === key && cache.plan) return Promise.resolve(cache.plan);
+    if (!force && cache.key === key && cache.planFailedAt && now - cache.planFailedAt < RETRY_MS) return Promise.resolve(null);
     cache.key = key;
     cache.loading = true;
     return api('GET', '/api/athlete/plan' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(key)))
-      .then(function (data) { cache.plan = data; cache.loading = false; return data; })
-      .catch(function () { cache.loading = false; cache.plan = null; return null; });
+      .then(function (data) { cache.plan = data; cache.planFailedAt = 0; cache.loading = false; return data; })
+      .catch(function () { cache.loading = false; cache.plan = null; cache.planFailedAt = Date.now(); return null; });
   }
 
   /* ---------------- atleta: come ti alleni ---------------- */
@@ -43,8 +52,17 @@
     if (!a) return '';
     var plan = cache.plan && cache.key === a.id ? cache.plan : null;
     if (!plan) {
-      loadPlan(a.id).then(function () { if (FC.util.render) FC.util.render(); });
-      return '<div class="card"><div class="card-head"><h2>Come ti alleni</h2></div><div class="hint">Caricamento…</div></div>';
+      if (!cache.planFailedAt || Date.now() - cache.planFailedAt >= RETRY_MS) {
+        loadPlan(a.id).then(function (data) {
+          if (data && FC.util.render) FC.util.render();
+        });
+      }
+      return '<div class="card"><div class="card-head"><h2>Come ti alleni</h2></div>' +
+        '<div class="hint">' + (cache.planFailedAt
+          ? 'Piano non disponibile in questo momento.'
+          : 'Caricamento…') + '</div>' +
+        (cache.planFailedAt ? '<button class="btn sm ghost" data-x-plan-retry="' + esc(a.id) + '">Riprova</button>' : '') +
+        '</div>';
     }
     var auto = plan.mode === 'auto';
     var rows = plan.week.map(function (day) {
@@ -85,12 +103,24 @@
     if (!a) return '';
     var list = cache.shopping && cache.shopping.key === a.id ? cache.shopping.data : null;
     if (!list) {
-      api('GET', '/api/athlete/shopping' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(a.id)))
-        .then(function (data) {
-          cache.shopping = { key: a.id, data: data };
-          if (FC.util.render) FC.util.render();
-        }).catch(function () { /* resta il riquadro vuoto */ });
-      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div><div class="hint">Calcolo…</div></div>';
+      if (!cache.shopFailedAt || Date.now() - cache.shopFailedAt >= RETRY_MS) {
+        loadingShopping = true;
+        api('GET', '/api/athlete/shopping' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(a.id)))
+          .then(function (data) {
+            cache.shopping = { key: a.id, data: data };
+            cache.shopFailedAt = 0;
+            loadingShopping = false;
+            if (FC.util.render) FC.util.render();
+          }).catch(function () {
+            cache.shopFailedAt = Date.now();
+            loadingShopping = false;
+            if (FC.util.render) FC.util.render();
+          });
+      }
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
+        '<div class="hint">' + (cache.shopFailedAt ? 'Lista non disponibile in questo momento.' : 'Calcolo…') + '</div>' +
+        (cache.shopFailedAt ? '<button class="btn sm ghost" data-x-shopping-retry="' + esc(a.id) + '">Riprova</button>' : '') +
+        '</div>';
     }
     if (!list.items || !list.items.length) {
       return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
@@ -209,6 +239,20 @@
     if (!el || !el.closest) return;
     var copy = el.closest('[data-x-shopping-copy]');
     if (copy) { copyShopping(copy.getAttribute('data-x-shopping-copy')); return; }
+    var planRetry = el.closest('[data-x-plan-retry]');
+    if (planRetry) {
+      loadPlan(planRetry.getAttribute('data-x-plan-retry'), true).then(function () {
+        if (FC.util.render) FC.util.render();
+      });
+      return;
+    }
+    var shopRetry = el.closest('[data-x-shopping-retry]');
+    if (shopRetry) {
+      cache.shopFailedAt = 0;
+      cache.shopping = null;
+      if (FC.util.render) FC.util.render();
+      return;
+    }
     var refresh = el.closest('[data-x-shopping-refresh]');
     if (refresh) {
       cache.shopping = null;

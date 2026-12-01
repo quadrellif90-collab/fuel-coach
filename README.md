@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.19.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.19.1** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -387,8 +387,10 @@ Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX
 
 ## Ruoli e funzionalità
 
-- **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach.
-- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta.
+- **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach e del nutrizionista.
+- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta. Decide il **piano di allenamento** (calendario e sedute).
+- **Nutrizionista**: decide **nutrizione, predefiniti per carico e dati di salute** (misure, esami, visite, infortuni, referti), assegnazione degli schemi e scelta se la dieta segue l'allenamento o resta fissata. Non decide il piano di allenamento e non entra in Amministrazione.
+- **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive schemi/alimenti/ricette e il nutrizionista non scrive il carico di allenamento. Spenta finché una sola persona copre i due ruoli.
 - **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.

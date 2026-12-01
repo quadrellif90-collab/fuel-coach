@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.19.1] — 2026-12-01
+
+### Corretti i difetti che la CI e il browser hanno trovato
+- **Ciclo senza fine nel client nuovo**: «Come ti alleni» e «Lista della spesa»
+  chiedevano i dati **a ogni disegno**; quando la rotta non rispondeva, la
+  risposta faceva ridisegnare la scheda e la scheda faceva una nuova richiesta.
+  La CI del browser è arrivata a **12 minuti** e il lavoro è stato annullato. Ora
+  si chiede una volta sola, un errore ferma i tentativi per 30 secondi e compare
+  «Riprova» invece di riprovare all'infinito.
+- **`extras-nutrition.js` non era nella cache del service worker**: il test
+  «ogni script HTML usa la versione del rilascio» aveva ragione — con la rete
+  assente la scheda nuova non si sarebbe caricata. Aggiunto al precarico.
+- **Un mio test sbagliato**: il caso «un predefinito verso uno schema sparito»
+  usava un carico il cui predefinito era sparito *e* un altro valido, e si
+  aspettava la settimana vecchia. Ora prova i due casi separatamente (carico
+  senza predefinito → resta la dieta; carico con predefinito → si applica).
+- **Ruolo nutrizionista assente dal modulo Staff**: il server lo accettava ma la
+  tendina offriva solo coach e amministratore, quindi **non si poteva creare**
+  un account di nutrizionista dal pannello. Aggiunto.
+
 ## [4.19.0] — 2026-12-01
 
 ### Ruolo nutrizionista, dieta guidata dall'allenamento e lista della spesa

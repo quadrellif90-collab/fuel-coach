@@ -117,7 +117,10 @@ jobs:
   browser:
     # Allineato alla piattaforma supportata dalla versione Playwright bloccata.
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # Quattro scenari per due browser: con un client che riprova all'infinito il
+    # lavoro è arrivato a 12 minuti. Il limite lascia margine, il ciclo è stato
+    # corretto nel client.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
