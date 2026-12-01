@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.27.0] — 2026-12-02
+
+### Allergeni in interfaccia
+- **Rotte** (`routes/coaching.js`): `GET /api/coaching/allergens?athleteId=`
+  restituisce allergeni dichiarati, elenco disponibile e conflitti sugli schemi
+  della settimana effettiva — con gli alimenti che **non dichiarano** allergeni
+  elencati a parte, perché non sono «sicuri». `POST /api/coaching/allergens` li
+  salva (`coaching.allergens` nel registro) e richiede `canWriteNutrition`:
+  con la separazione accesa li decide solo il nutrizionista.
+- **Riquadro** (`extras-nutrition.js`, `allergensCard`): gli allergeni si
+  spuntano e si salvano dalla scheda dell'atleta, i conflitti mostrano alimento,
+  schema e pasto, e gli alimenti senza dichiarazione sono scritti sotto. Una
+  richiesta per atleta con attesa di 30 s dopo un errore, come le altre schede.
+- **Roadmap**: nuova milestone **M10** — quello che c'è, in interfaccia. Primo
+  passo chiuso (allergeni); aperti RPE dalla scheda allenamenti, coda del coach
+  in Panoramica, zone/blocchi/libreria dal calendario. Totale 47/60.
+
 ## [4.26.0] — 2026-12-02
 
 ### Condivisione dal browser verso l'app

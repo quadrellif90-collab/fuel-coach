@@ -195,7 +195,62 @@
         (nutrition ? '<button class="btn sm" data-x-preset-save="1">Salva i predefiniti</button>' : '') + '</div>' +
       modeRow +
       '<p class="hint" style="margin:0 0 8px">Per ogni carico della giornata, lo schema che vale quando la dieta è automatica. Vuoto significa «nessun cambio»: resta la dieta già assegnata.</p>' +
-      '<div class="grid g2">' + presetRows + '</div></div>';
+      '<div class="grid g2">' + presetRows + '</div></div>' + allergensCard(a);
+  }
+
+  /* ---------------- staff: allergeni dell'atleta ---------------- */
+  var allergenCache = { key: '', data: null, failedAt: 0 };
+
+  function allergensCard(a) {
+    if (!a) return '';
+    var right = can('nutrition:presets');
+    var data = allergenCache.key === a.id ? allergenCache.data : null;
+    if (!data) {
+      if (!allergenCache.failedAt || Date.now() - allergenCache.failedAt >= RETRY_MS) {
+        api('GET', '/api/coaching/allergens?athleteId=' + encodeURIComponent(a.id)).then(function (res) {
+          allergenCache = { key: a.id, data: res, failedAt: 0 };
+          if (FC.util.render) FC.util.render();
+        }).catch(function () {
+          allergenCache = { key: a.id, data: null, failedAt: Date.now() };
+          if (FC.util.render) FC.util.render();
+        });
+      }
+      return '<div class="card"><div class="card-head"><h2>Allergeni</h2></div>' +
+        '<div class="hint">' + (allergenCache.failedAt ? 'Allergeni non disponibili in questo momento.' : 'Caricamento…') + '</div></div>';
+    }
+    var chosen = data.allergens || [];
+    var boxes = (data.available || []).map(function (name) {
+      return '<label class="field" style="flex-direction:row;align-items:center;gap:8px">' +
+        '<input type="checkbox" data-x-allergen="' + esc(name) + '"' + (chosen.indexOf(name) >= 0 ? ' checked' : '') + (right ? '' : ' disabled') + '>' +
+        '<span style="margin:0">' + esc(name) + '</span></label>';
+    }).join('');
+    var rows = ((data.conflicts && data.conflicts.rows) || []).map(function (row) {
+      return '<div class="list-row"><div class="grow">' + esc(row.name) +
+        '<div class="hint" style="margin:0">' + esc(row.scheme) + ' · ' + esc(row.meal) + '</div></div>' +
+        '<span class="chip">' + esc(row.allergen) + '</span></div>';
+    }).join('');
+    var unknown = (data.conflicts && data.conflicts.unknown) || [];
+    return '<div class="card"><div class="card-head"><h2>Allergeni</h2>' +
+        (right ? '<button class="btn sm" data-x-allergen-save="' + esc(a.id) + '">Salva gli allergeni</button>' : '') + '</div>' +
+      '<p class="hint" style="margin:0 0 8px">Quello che l’atleta dichiara. L’app dice quali alimenti dello schema li contengono; quello che un alimento non dichiara resta da controllare sull’etichetta: non è una garanzia.</p>' +
+      '<div class="grid g2">' + boxes + '</div>' +
+      (rows ? '<div class="section-title" style="margin:12px 0 6px">Alimenti dello schema che li contengono</div>' + rows
+            : '<div class="hint" style="margin-top:10px">Nessun conflitto negli schemi della settimana.</div>') +
+      (unknown.length ? '<div class="hint" style="margin-top:8px">Senza allergeni dichiarati: ' + esc(unknown.join(', ')) + '</div>' : '') +
+      '</div>';
+  }
+
+  function saveAllergens(athleteId) {
+    var picked = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-allergen]'), function (box) {
+      if (box.checked) picked.push(box.getAttribute('data-x-allergen'));
+    });
+    api('POST', '/api/coaching/allergens', { athleteId: athleteId, allergens: picked }).then(function (res) {
+      allergenCache = { key: athleteId, data: null, failedAt: 0 };
+      toast(picked.length ? 'Allergeni salvati: ' + picked.length : 'Allergeni tolti');
+      if (FC.util.render) FC.util.render();
+      void res;
+    }).catch(function (error) { toast((error && error.message) || 'Allergeni non salvati', true); });
   }
 
   function readPresets() {
@@ -261,13 +316,16 @@
     }
     var save = el.closest('[data-x-preset-save]');
     if (save) { savePresets(); return; }
+    var allergenSave = el.closest('[data-x-allergen-save]');
+    if (allergenSave) { saveAllergens(allergenSave.getAttribute('data-x-allergen-save')); return; }
   });
 
   window.FCNutrition = {
     trainingCard: trainingCard,
     shoppingCard: shoppingCard,
     staffCard: staffCard,
+    allergensCard: allergensCard,
     loadPlan: loadPlan,
-    reset: function () { cache.plan = null; cache.shopping = null; }
+    reset: function () { cache.plan = null; cache.shopping = null; allergenCache = { key: '', data: null, failedAt: 0 }; }
   };
 })();

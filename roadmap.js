@@ -244,7 +244,19 @@ const RULES = [
     { file: 'manifest.json', has: 'share_target' },
     { file: 'test/share.test.js' }
   ] },
-  { id: 'M9-10', evidence: [{ file: 'test/contrast.test.js' }] }
+  { id: 'M9-10', evidence: [{ file: 'test/contrast.test.js' }] },
+
+  /* ---------- M10 — quello che c'è, in interfaccia ----------
+     I moduli sopra hanno la prova e i test, ma metà non ha ancora un riquadro:
+     qui si porta quello che esiste davanti alle persone. */
+  { id: 'M10-01', evidence: [
+    { file: 'extras-nutrition.js', has: 'allergensCard' },
+    { file: 'routes/coaching.js', has: '/api/coaching/allergens' },
+    { file: 'test/allergens.test.js', has: 'allergenConflicts' }
+  ] },
+  { id: 'M10-02', evidence: [{ file: 'extras-coaching.js', has: 'data-x-review' }] },
+  { id: 'M10-03', evidence: [{ file: 'app.js', has: 'attentionQueue' }] },
+  { id: 'M10-04', evidence: [{ file: 'extras-calendar.js', has: 'sessionLibrary' }] }
 ];
 
 function ruleOf(id) {

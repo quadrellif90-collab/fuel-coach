@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.26.0 (condivisione dal browser; M9 chiusa 10/10).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.27.0 (allergeni in interfaccia; M10 aperta 1/4).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.26.0)
+## Stato attuale (4.27.0)
+
+- **Pubblicato**: **4.27.0** — prima cosa di M10 in interfaccia:
+  - `routes/coaching.js`: `GET /api/coaching/allergens?athleteId=` (dichiarati,
+    elenco disponibile, conflitti sugli schemi della settimana effettiva,
+    alimenti senza dichiarazione a parte) e `POST` (richiede
+    `canWriteNutrition`, registro `coaching.allergens`).
+  - `extras-nutrition.js`: `allergensCard` nella scheda dell'atleta — spunte,
+    elenco dei conflitti con schema e pasto, riga per gli alimenti senza
+    allergeni dichiarati, salvataggio con una richiesta per atleta.
+  - Roadmap: **M10 aperta 1/4**, totale 47/60. Aperti: RPE dalla scheda
+    allenamenti, coda del coach in Panoramica, zone/blocchi/libreria dal
+    calendario; i manuali di M0–M9 restano come sono.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; il riquadro degli allergeni in
+  un browser reale (la prova è il test puro dei conflitti e `node --check`).
+
+## Stato precedente (4.26.0)
 
 - **Pubblicato**: **4.26.0** — **M9 chiusa 10/10**:
   - `manifest.json`: `share_target` (GET su `/index.html` con `share_title`,

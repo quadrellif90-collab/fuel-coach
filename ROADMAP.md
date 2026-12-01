@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 46/56 chiusi · 82% -->
+<!-- riepilogo: 47/60 chiusi · 78% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -259,3 +259,25 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [x] **M9-10** Il contrasto dei tre temi si misura (P1)
   - *Prova*: `test/contrast.test.js`, che legge `theme.js` e calcola il rapporto WCAG sulle coppie garantite dai due temi.
   - *Accetta quando*: ogni coppia testo/sfondo che il tema garantisce supera il rapporto 4,5:1 anche con una tavolozza difficile, e un colore che scende sotto la soglia rende la CI rossa.
+
+
+## M10 — Quello che c'è, in interfaccia
+
+<!-- stato: 1/4 chiusi -->
+
+I moduli costruiti finora hanno la prova e i test, ma metà non ha ancora un
+riquadro: il codice c'è e nessuno lo vede. Qui si porta davanti alle persone,
+senza aggiungere funzioni nuove.
+
+- [x] **M10-01** Gli allergeni si dichiarano e i conflitti si vedono (P1)
+  - *Prova*: `extras-nutrition.js` (`allergensCard`), `GET`/`POST /api/coaching/allergens`, `test/allergens.test.js`.
+  - *Accetta quando*: nella scheda dell'atleta il nutrizionista spunta gli allergeni, salva, e vede quali alimenti degli schemi della settimana li contengono e quali non dichiarano niente.
+- [ ] **M10-02** «Come è andata» si compila dalla scheda allenamenti (P1)
+  - *Prova che manca*: `extras-coaching.js` con `data-x-review` e la sua chiamata a `POST /api/coaching/review`.
+  - *Accetta quando*: l'atleta registra sforzo e sensazioni dalla sua scheda, li vede il giorno stesso, e il coach li legge accanto ai file caricati.
+- [ ] **M10-03** La coda del coach è la prima cosa che vede (P1)
+  - *Prova che manca*: `app.js` che disegna `attentionQueue` nella Panoramica.
+  - *Accetta quando*: aprendo l'app il coach vede chi ha bisogno di lui, con il motivo, invece di un elenco di atleti da aprire uno per uno.
+- [ ] **M10-04** Zone, blocchi e libreria si usano dal calendario (P2)
+  - *Prova che manca*: `extras-calendar.js` con `sessionLibrary` e i blocchi.
+  - *Accetta quando*: una seduta salvata si mette in calendario con un click su un altro atleta, e un blocco 3:1 si vede prima di applicarlo.

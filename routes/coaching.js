@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const C = require('../coaching');
 const D = require('../diary.js');
+const nutritionBook = require('../nutrition.js');
 const commsBook = require('../comms.js');
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
 const list = value => Array.isArray(value) ? value : [];
@@ -100,6 +101,37 @@ async function handle(ctx) {
     });
     if (changed.error) return ctx.json(ctx.res, 404, { error: changed.error });
     changes = { foodLog: changed.entries }; action = 'coaching.meal-note';
+  } else if (ctx.pathname === '/api/coaching/allergens' && method === 'GET') {
+    /* Allergeni e conflitti negli schemi della settimana effettiva: si dice
+       anche quali alimenti non dichiarano niente, perché quelli vanno
+       controllati sull'etichetta e non sono «sicuri». */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'gli allergeni li gestisce lo staff' });
+    const who = ctx.athlete(String(ctx.params.get('athleteId') || ''));
+    if (!who) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const week = nutritionBook.effectiveWeek(who, ctx.state.schemes, ctx.state.nutritionPresets);
+    const seen = {};
+    const rows = [];
+    const unknown = [];
+    week.forEach(function (schemeId) {
+      const scheme = list(ctx.state.schemes).find(row => row && row.id === schemeId);
+      if (!scheme || seen[scheme.id]) return;
+      seen[scheme.id] = true;
+      const found = nutritionBook.allergenConflicts(scheme, ctx.state.foods, who.allergens);
+      found.rows.forEach(function (row) {
+        rows.push(Object.assign({ scheme: String(scheme.name || scheme.id) }, row));
+      });
+      found.unknown.forEach(function (name) { if (unknown.indexOf(name) < 0) unknown.push(name); });
+    });
+    return ctx.json(ctx.res, 200, {
+      athleteId: who.id,
+      allergens: nutritionBook.normalizeAllergens(who.allergens),
+      available: nutritionBook.ALLERGENS,
+      conflicts: { rows: rows.slice(0, 40), unknown: unknown.slice(0, 40) }
+    });
+  } else if (ctx.pathname === '/api/coaching/allergens' && method === 'POST') {
+    if (!ctx.canWriteNutrition) return ctx.json(ctx.res, 403, { error: 'gli allergeni li decide il nutrizionista', code: 'nutrition-role-required' });
+    changes = { allergens: nutritionBook.normalizeAllergens(body.allergens) };
+    action = 'coaching.allergens';
   } else if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
     /* Riepilogo settimanale del coach: si legge quando serve, senza aspettare
        un invio. Conta chi non ha compilato, non valuta l'atleta. */
