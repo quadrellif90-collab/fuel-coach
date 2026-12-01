@@ -39,7 +39,7 @@ jobs:
           path: backup.json.gpg
           retention-days: 7
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: fuel-state-${{ github.run_id }}
           path: restore-check
