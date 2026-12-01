@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 20/36 chiusi · 56% -->
+<!-- riepilogo: 26/36 chiusi · 72% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -89,7 +89,7 @@ persone che scrivono.
 
 ## M3 — Prodotto quotidiano
 
-<!-- stato: 4/6 chiusi -->
+<!-- stato: 5/6 chiusi -->
 
 Le cose che un atleta usa ogni giorno. Le prime tre sono chiuse e dimostrate;
 le altre tre sono i buchi reali rispetto a un servizio che si vende.
@@ -111,7 +111,7 @@ le altre tre sono i buchi reali rispetto a un servizio che si vende.
 
 ## M4 — Conformità
 
-<!-- stato: 1/4 chiusi -->
+<!-- stato: 2/4 chiusi -->
 
 Qui il codice non basta: per i dati sanitari servono prova e documenti.
 
@@ -128,7 +128,7 @@ Qui il codice non basta: per i dati sanitari servono prova e documenti.
 
 ## M5 — Servizio a pagamento
 
-<!-- stato: 0/5 chiusi -->
+<!-- stato: 1/5 chiusi -->
 
 Non è codice, nella maggior parte dei casi. Sono le condizioni per incassare
 senza promettere una cosa che il servizio non regge.
@@ -148,7 +148,7 @@ senza promettere una cosa che il servizio non regge.
 
 ## M6 — Qualità misurabile
 
-<!-- stato: 3/6 chiusi -->
+<!-- stato: 6/6 chiusi -->
 
 La CI oggi controlla la logica pura e la sintassi; quasi tutti i difetti visti
 in uso sono arrivati dopo il rilascio. Questi passi rendono visibili le
