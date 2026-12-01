@@ -262,7 +262,11 @@ const RULES = [
     { file: 'extras-product.js', has: 'attentionQueue' },
     { file: 'app.js', has: 'FCProductView.attention' }
   ] },
-  { id: 'M10-04', evidence: [{ file: 'extras-calendar.js', has: 'sessionLibrary' }] }
+  { id: 'M10-04', evidence: [
+    { file: 'extras-calendar.js', has: 'sessionLibrary' },
+    { file: 'extras-calendar.js', has: 'periodizationBlocks' },
+    { file: 'test/session-library.test.js' }
+  ] }
 ];
 
 function ruleOf(id) {

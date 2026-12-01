@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.29.0 (coda del coach nell'Inbox; M10 3/4).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.30.0 (blocchi e libreria dal calendario; M10 chiusa 4/4).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.29.0)
+## Stato attuale (4.30.0)
+
+- **Pubblicato**: **4.30.0** — ultima cosa di M10 in interfaccia:
+  - `extras-calendar.js`: riquadro «Libreria e blocchi». La libreria sono le
+    sedute già in calendario (senza doppioni per titolo e durata); «Metti in
+    calendario» usa `sessionLibrary` per copiare una seduta sull'atleta scelto
+    e nella data in alto. Il blocco si legge con `periodizationBlocks`
+    settimana per settimana: è un'anteprima, non si applica da qui.
+  - Roadmap: **M10 chiusa 4/4**, totale **50/60**. I dieci passi che restano
+    sono tutti **manuali**: monitor esterno, ripristino su secondo ambiente,
+    DPIA, registro dei trattamenti, modello di vendita, pagamenti, supporto.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; il riquadro del calendario in un
+  browser reale. Le prove sono `test/session-library.test.js`,
+  `test/blocks.test.js`, `node --check` e lo scenario browser della CI, che non
+  apre quella scheda.
+
+## Stato precedente (4.29.0)
 
 - **Pubblicato**: **4.29.0** — terza cosa di M10 in interfaccia:
   - `extras-product.js`: nell'Inbox, sopra l'elenco completo, «Da dove

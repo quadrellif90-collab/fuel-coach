@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.30.0] — 2026-12-02
+
+### Blocchi e libreria dal calendario
+- **Riquadro «Libreria e blocchi»** (`extras-calendar.js`, `toolsCard`): le
+  sedute già in calendario diventano la libreria (senza doppioni per titolo e
+  durata); «Metti in calendario» copia una seduta sull'atleta scelto e nella
+  data in alto con `sessionLibrary` — la copia ha un identificativo nuovo ed è
+  una seduta a sé. Senza atleta scelto lo dice invece di indovinare.
+- **Blocchi**: si dichiarano il lunedì di partenza e le settimane, e
+  `periodizationBlocks` mostra il blocco settimana per settimana con lo scarico
+  ogni terza. È un'anteprima: non si applica dal calendario, perché un blocco
+  sbagliato costa più di un click in più.
+- **Roadmap**: **M10 chiusa 4/4**, totale 50/60. Restano solo i passi
+  **manuali** di M0–M9.
+
 ## [4.29.0] — 2026-12-02
 
 ### La coda del coach apre l'Inbox

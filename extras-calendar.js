@@ -12,6 +12,9 @@
   var esc = X.esc;
   var api = FC.util.api;
   var view = { mode: 'mese', anchor: X.today(), athleteId: '', type: '', editing: '' };
+  /* Ultimo blocco letto: resta a schermo finché non si cambiano i parametri.
+     È un'anteprima, non un'applicazione: il blocco si guarda prima. */
+  var blockRows = null;
 
   function events() {
     var s = X.state();
@@ -230,6 +233,63 @@
     }).join('');
   }
 
+  /* Libreria delle sedute e blocchi di periodizzazione, dal calendario.
+     La libreria sono le sedute già in calendario, senza doppioni: una seduta si
+     ricopia su un altro atleta con una data nuova (e diventa una seduta a sé).
+     Il blocco si legge settimana per settimana: non si applica da qui, perché
+     un blocco sbagliato è più caro di un click in più. */
+  function libraryOf() {
+    var seen = {};
+    return events().filter(function (event) {
+      if (!event || !event.title) return false;
+      var key = String(event.title) + '|' + (Number(event.minutes) || 0);
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    }).slice(-40).map(function (event) {
+      return {
+        id: String(event.id),
+        title: String(event.title),
+        type: String(event.type || 'allenamento'),
+        sport: String(event.sport || ''),
+        minutes: Number(event.minutes) || 0,
+        load: String(event.load || ''),
+        note: String(event.note || '')
+      };
+    });
+  }
+
+  function blockPreview() {
+    if (!blockRows) return '';
+    if (blockRows.error) return '<p class="hint">' + esc(blockRows.error) + '</p>';
+    return blockRows.rows.map(function (row) {
+      return '<div class="list-row"><div class="grow"><b>Settimana ' + esc(row.week) + '</b>' +
+        '<div class="hint" style="margin:0">dal ' + esc(row.startDate) + '</div></div>' +
+        '<span class="chip">' + esc(row.role) + '</span></div>';
+    }).join('');
+  }
+
+  function toolsCard() {
+    var rows = libraryOf().map(function (session) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(session.title) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(C.typeLabel(session.type)) +
+        (session.sport ? ' · ' + esc(session.sport) : '') +
+        (session.minutes ? ' · ' + esc(session.minutes) + ' min' : '') +
+        (session.load ? ' · ' + esc(session.load) : '') + '</div></div>' +
+        '<button class="btn sm" data-cal-copy="' + esc(session.id) + '">Metti in calendario</button></div>';
+    }).join('') || '<p class="hint">Nessuna seduta in calendario da riusare: crea un evento e tornerà qui come seduta salvata.</p>';
+    return '<div class="card"><div class="card-head"><h2>Libreria e blocchi</h2></div>' +
+      '<p class="hint" style="margin:0 0 8px">«Metti in calendario» copia una seduta già fatta sull’atleta scelto e nella data in alto: la copia è una seduta nuova, modificarla non cambia l’originale.</p>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Inizio blocco (lunedì)</span><input class="input" type="date" id="calBlockStart" value="' + esc(view.anchor) + '"></label>' +
+        '<label class="field"><span>Settimane del blocco</span><input class="input" type="number" id="calBlockWeeks" value="4" min="1" max="52"></label>' +
+      '</div>' +
+      '<button class="btn sm" data-cal-block="1">Leggi il blocco</button>' +
+      (blockRows ? '<div style="margin-top:10px">' + blockPreview() + '</div>' : '') +
+      '<div class="section-title" style="margin:14px 0 6px">Sedute in calendario</div>' + rows +
+      '</div>';
+  }
+
   function render(host) {
     if (!host) return;
     host.innerHTML =
@@ -237,7 +297,7 @@
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
       '</div></div>' +
       toolbar() +
-      (view.mode === 'mese' ? monthView() : listView());
+      (view.mode === 'mese' ? monthView() : listView()) + toolsCard();
   }
 
   /* ---------------- finestra evento ---------------- */
@@ -386,6 +446,37 @@
     if (moveSave) { applyMove(moveSave.getAttribute('data-cal-move-save')); return; }
     var create = t.closest('[data-cal-new]');
     if (create) { openEvent(''); return; }
+    /* Anteprima del blocco: si legge, non si applica. */
+    var block = t.closest('[data-cal-block]');
+    if (block) {
+      var startEl = document.getElementById('calBlockStart');
+      var weeksEl = document.getElementById('calBlockWeeks');
+      blockRows = C.periodizationBlocks(startEl ? startEl.value : view.anchor, {
+        weeks: weeksEl ? weeksEl.value : 4,
+        loadWeeks: 3
+      });
+      FC.util.render();
+      return;
+    }
+    /* Copia di una seduta su un altro atleta: la copia è una seduta a sé. */
+    var copyBtn = t.closest('[data-cal-copy]');
+    if (copyBtn) {
+      if (!view.athleteId) { X.toast('Scegli prima l’atleta nel filtro', true); return; }
+      var copied = C.sessionLibrary(libraryOf(), 'copia', {
+        id: copyBtn.getAttribute('data-cal-copy'),
+        eventId: 'ev_' + Date.now().toString(36),
+        startDate: view.anchor,
+        athleteIds: [view.athleteId]
+      });
+      if (copied.error) { X.toast(copied.error, true); return; }
+      api('POST', '/api/calendar/events', copied.event).then(function (result) {
+        var s = X.state();
+        if (s && s.calendar && result && result.event) s.calendar.events = (s.calendar.events || []).concat(result.event);
+        X.toast('Seduta copiata al ' + view.anchor);
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non copiata', true); });
+      return;
+    }
     var save = t.closest('[data-cal-save]');
     if (save) { saveEvent(save.getAttribute('data-cal-save') || ''); return; }
     var del = t.closest('[data-cal-delete]');
