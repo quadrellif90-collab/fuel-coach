@@ -21,6 +21,17 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   ~20 ore invece di una ogni 10 minuti; e la storia delle copie orarie su
   Supabase mostra che il servizio ha dormito in passato (61 righe ≈ 2 giorni),
   ma non si può datarne il sonno di ieri dai pannelli.
+- **Verifica dopo il deploy della 4.17.8** (`/opsz`, 01/12/2026):
+  `uptimeMinutes: 438` (7h18m senza riavvii), `probes: {readyz: 6221, opsz: 87,
+  healthz: 0, ping: 0}`, `workMinutes: 0`, `backupHours: 24`, `snapshot: true`.
+  Lettura: **Render interroga `/readyz` ogni ~4 secondi** (è il suo health check,
+  e tiene l'istanza sveglia), **UptimeRobot chiama `/opsz` ogni 5 minuti**,
+  **`/api/ping` non è usato da nessuno**, e la corsa **pianificata** del backup
+  delle 02:23 è passata: la correzione a `BACKUP_TOKEN` vale anche di notte.
+- **Da decidere (non fatto)**: 18 branch remoti vecchi (`release/2.x`…`4.17.1`,
+  `fix/*`, `feat/*`, `feature/*`) e 7 locali: sono storia, non servono più al
+  lavoro quotidiano. Non li ho cancellati perché non richiesto; i sei pull
+  request sono tutti **merged** e non c'è nulla aperto.
 
 - **Pubblicato**: **4.17.7** — `/opsz` espone `workMinutes` (età del lavoro
   periodico concluso): la sveglia che non sveglia si misura senza pannelli.

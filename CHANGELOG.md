@@ -33,6 +33,34 @@ commit rilasciato, così è possibile tornare indietro senza cercare un hash.
   `/readyz` viene contato, `lastPath` è `/opsz` e `uptimeMinutes` è 0 in un
   server appena avviato.
 
+### Verificato dopo il deploy — la sveglia, con i numeri
+`GET /opsz` (01/12/2026, live 4.17.8):
+
+```
+uptimeMinutes: 438
+probes: { healthz: 0, readyz: 6221, opsz: 87, ping: 0, lastPath: "/opsz" }
+workMinutes: 0        backupHours: 24        snapshot: true
+```
+
+- **438 minuti** di processo senza riavvii: nessuna sospensione da quando è
+  stato pubblicato (7 ore e 18 minuti).
+- **6221 chiamate a `/readyz` in 438 minuti** ≈ una ogni 4 secondi: è il
+  **health check di Render** (`/readyz`), che quindi tiene l'istanza sveglia.
+- **87 chiamate a `/opsz`** ≈ una ogni 5 minuti: sono i monitor di
+  UptimeRobot documentati in `ADMIN.md`.
+- **`ping: 0`**: `/api/ping` non è chiamato da nessuno; la sveglia funziona
+  grazie a Render e ai monitor, non al ping.
+- **`backupHours: 24`**: la corsa **pianificata** del backup (02:23) è passata:
+  la correzione a `BACKUP_TOKEN` ha risolto anche le corse notturne.
+
+### Corretto — CI rossa e messaggi di GitHub
+- **README indietro di una versione**: diceva 4.17.7 mentre il codice era alla
+  4.17.8, e il test che confronta README e versione è diventato rosso su Node
+  22. Allineato.
+- **Deprecazione delle azioni**: `actions/checkout@v4` e `actions/setup-node@v4`
+  giravano su Node 20, che GitHub ha deprecato (avviso in ogni corsa). Portate a
+  `@v5` in `ci.yml` e `backup.yml`.
+
 ## [4.17.7] — 2026-12-01
 
 ### Aggiunto — la lacuna della sveglia si misura, non si indovina

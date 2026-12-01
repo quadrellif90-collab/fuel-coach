@@ -14,8 +14,8 @@ jobs:
       BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
       SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Scarica e cifra con credenziale tecnica
