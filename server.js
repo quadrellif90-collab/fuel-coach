@@ -41,7 +41,7 @@ const clientErrorsBook = require('./client-errors.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.18.4';
+let APP_VERSION = '4.18.5';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3099,8 +3099,10 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
-  /* Consenso ai dati sanitari: esplicito, separato e revocabile. Il client lo
-     legge e lo scrive da qui; senza, le rotte della salute rifiutano. */
+  /* Consenso ai dati sanitari: esplicito, separato e revocabile. È l'**unica**
+     rotta del consenso: prima ne esisteva una seconda (`/api/me/consent`) che
+     scriveva lo stesso storico e poteva contraddire questa. Il client manda
+     `accept`; il vecchio nome `granted` resta accettato per compatibilità. */
   if (pathname === '/api/me/health-consent' && req.method === 'GET') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
@@ -3109,24 +3111,34 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/me/health-consent' && req.method === 'POST') {
-    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (sess.role !== 'atleta') return sendJson(res, 403, {
+      error: 'il consenso è personale dell’atleta: il coach non può darlo né revocarlo'
+    });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
     const body = (await bodyJson(req)) || {};
-    if (typeof body.accept !== 'boolean') return sendJson(res, 400, { error: 'serve accept: true o false' });
+    const accept = typeof body.accept === 'boolean' ? body.accept : body.granted;
+    if (typeof accept !== 'boolean') return sendJson(res, 400, { error: 'serve accept: true o false' });
     /* Lo storico vive in `privacy.js`: per annullare un salvataggio non riuscito
        si toglie l'ultima riga, invece di tenere due copie del consenso. */
     const beforeAthlete = Array.isArray(me.consents) ? me.consents.length : 0;
     const beforeState = Array.isArray(state.consents) ? state.consents.length : 0;
-    recordHealthConsent(me, body.accept, req);
+    recordHealthConsent(me, accept, req);
     state.updatedAt = Date.now();
     if (!(await persist())) {
       if (Array.isArray(me.consents)) me.consents = me.consents.slice(0, beforeAthlete);
       if (Array.isArray(state.consents)) state.consents = state.consents.slice(0, beforeState);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
-    audit(auditFrom(req, sess, body.accept ? 'health-consent.grant' : 'health-consent.revoke', me.id, { version: HEALTH_CONSENT_VERSION }));
+    audit(auditFrom(req, sess, accept ? 'health-consent.grant' : 'health-consent.revoke', me.id, { version: HEALTH_CONSENT_VERSION }));
+    /* Se l'atleta revoca, il coach lo deve sapere: non è un permesso, è
+       un'informazione per non inserire nuovi dati clinici senza parlarne. */
+    if (!accept) {
+      pushNotificationTo('consent', 'coach',
+        (me.name || 'Un atleta') + ' ha revocato il consenso ai dati sanitari: non inserire nuovi dati clinici senza parlarne.',
+        { athleteId: me.id });
+    }
     return sendJson(res, 200, { ok: true, consent: healthConsentOf(me) });
   }
 
@@ -3686,28 +3698,6 @@ async function api(req, res, pathname, searchParams) {
       receipt: removed.receipt,
       message: 'Dati eliminati. La ricevuta resta disponibile all’amministratore.'
     });
-  }
-
-  if (pathname === '/api/me/consent') {
-    let athleteId = sess.role === 'atleta' ? sess.athleteId : (sess.role === 'admin' ? String((searchParams && searchParams.get('athleteId')) || '') : '');
-    if (!athleteId) return sendJson(res, 403, { error: 'accesso non consentito' });
-    const athlete = state.athletes.find(function (a) { return a.id === athleteId; });
-    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
-    if (req.method === 'GET') {
-      return sendJson(res, 200, { consent: privacyBook.activeConsent(state, athlete), version: privacyBook.HEALTH_CONSENT_VERSION });
-    }
-    if (req.method !== 'POST') return sendJson(res, 405, { error: 'metodo non consentito' });
-    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    const body = (await bodyJson(req)) || {};
-    if (typeof body.granted !== 'boolean') return sendJson(res, 400, { error: 'indica se il consenso è concesso o revocato' });
-    /* La revoca spetta solo all'atleta: il coach non può rimetterla. */
-    if (body.granted === false && sess.role !== 'atleta') return sendJson(res, 403, { error: 'la revoca spetta all’atleta' });
-    const row = privacyBook.recordConsent(state, { athlete: athlete, subject: athleteId, granted: body.granted, ip: clientIp(req), at: Date.now() });
-    state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'consenso non salvato' });
-    audit(auditFrom(req, sess, 'me.consent', athleteId, { granted: body.granted }));
-    if (!body.granted) pushNotificationTo('consent', 'coach', (athlete.name || 'Un atleta') + ' ha revocato il consenso ai dati sanitari: non inserire nuovi dati clinici senza parlarne.', { athleteId: athleteId });
-    return sendJson(res, 200, { ok: true, consent: privacyBook.activeConsent(state, athlete), record: row });
   }
 
   if (pathname === '/api/note' && req.method === 'POST') {

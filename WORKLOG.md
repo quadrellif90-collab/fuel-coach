@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.4 (invio email attivo).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.5 (un solo consenso, una sola rotta).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.4)
+## Stato attuale (4.18.5)
+
+- **Pubblicato**: **4.18.5** — una sola rotta del consenso ai dati di salute
+  (`/api/me/health-consent`); la storica `/api/me/consent` è stata rimossa
+  perché scriveva lo stesso storico e poteva contraddirla. Nulla perso: la
+  notifica al coach sulla revoca e il divieto per il coach di dare o revocare il
+  consenso stanno nella rotta che resta; il campo `granted` è ancora accettato
+  per le pagine già aperte. Test di regressione in `test/tombstone.test.js`.
+- **Invio email attivo** dal 01/12/2026 con chiave di solo invio e mittente
+  `onboarding@resend.dev`; la prova arriva. **Limite**: senza dominio
+  verificato Resend consegna solo all'indirizzo del titolare, quindi agli atleti
+  serve un dominio con i record DNS.
+- **Verificato** live 4.18.4: `/healthz` ok, schema 17 = 17, `email.configured:
+  true`, `missing: []`. CI sulla 4.18.3 verde; sulla 4.18.4 `secrets` era rosso
+  per un mio valore finto con forma di chiave (corretto), `browser` in corso.
+- **Resta a te**: cambiare la password di collaudo di `mattia.collinucci`,
+  verificare un dominio Resend, pinger esterno, DPIA, supporto, pagamenti,
+  ripristino su un ambiente di prova, secondo fattore obbligatorio quando serve.
+
+## Stato precedente (4.18.4)
 
 - **Invio email ATTIVO** dal 01/12/2026: Resend configurato dal pannello con
   chiave di **solo invio** (salvata cifrata nell'archivio, il pannello ne mostra

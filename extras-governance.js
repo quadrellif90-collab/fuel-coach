@@ -405,7 +405,9 @@
     }
 
     if (action === 'consent-grant' || action === 'consent-revoke') {
-      api('POST', '/api/me/consent', { granted: action === 'consent-grant' }).then(function () {
+      /* Una sola rotta del consenso: quella che il server protegge con il
+         consenso esplicito (art. 9). */
+      api('POST', '/api/me/health-consent', { accept: action === 'consent-grant' }).then(function () {
         notice(action === 'consent-grant' ? 'Consenso registrato' : 'Consenso revocato');
         if (FC.util.render) FC.util.render();
       }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });

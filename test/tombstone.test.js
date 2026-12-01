@@ -69,3 +69,19 @@ test('la cancellazione registra la pietra tombale e il ripristino la rispetta', 
   assert.match(restore, /applyTombstones\(restored/, 'il ripristino deve rispettare le pietre tombali');
   assert.match(restore, /tombstoned:/, 'la risposta deve dire quanti atleti sono rimasti cancellati');
 });
+
+
+test('il consenso ai dati di salute ha una sola rotta e un solo posto nel client', function () {
+  /* Due rotte per lo stesso consenso scrivono lo stesso storico e possono
+     contraddirsi: la seconda non deve tornare. */
+  const server = read('server.js');
+  assert.doesNotMatch(server, /pathname === '\/api\/me\/consent'/, 'la rotta doppia del consenso è tornata');
+  assert.match(server, /pathname === '\/api\/me\/health-consent' && req\.method === 'POST'/);
+  /* Il vecchio nome del campo resta accettato per compatibilità. */
+  assert.match(server, /body\.accept === 'boolean' \? body\.accept : body\.granted/,
+    'il client vecchio manda `granted`: va accettato');
+  const governance = read('extras-governance.js');
+  assert.match(governance, /api\('POST', '\/api\/me\/health-consent', \{ accept:/,
+    'il client deve usare l’unica rotta');
+  assert.doesNotMatch(governance, /\/api\/me\/consent/, 'nessun client deve chiamare la rotta rimossa');
+});

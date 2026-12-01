@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.18.5] — 2026-12-01
+
+### Un solo consenso, una sola rotta
+- Esistevano **due rotte** per lo stesso consenso: `/api/me/consent` (storica,
+  campo `granted`) e `/api/me/health-consent` (nuova, campo `accept`). Entrambe
+  scrivevano lo stesso storico: due strade per la stessa cosa si possono
+  contraddire, e chi legge il codice non sa quale vale. Ora resta **una sola**,
+  `/api/me/health-consent`; il campo `granted` è ancora accettato per le pagine
+  già aperte, e il client (compreso «I tuoi dati») usa l'unica rotta.
+- Nulla è andato perso nel passaggio: la notifica al coach quando l'atleta revoca
+  e il divieto per il coach di dare o revocare il consenso erano nella rotta
+  rimossa e ora stanno in quella che resta.
+- Test di regressione in `test/tombstone.test.js`: la rotta doppia non deve
+  tornare, il vecchio campo deve restare accettato, e nessun client deve
+  chiamare la rotta rimossa.
+
 ## [4.18.4] — 2026-12-01
 
 ### L'invio email è attivo (e la verifica non lo nega più)
