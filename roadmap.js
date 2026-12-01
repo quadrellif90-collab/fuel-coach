@@ -310,6 +310,11 @@ const RULES = [
     { file: 'app.js', has: '/api/athlete/report?athleteId=' },
     { file: 'report.js', has: 'function buildReport' },
     { file: 'test/insights.test.js', has: 'buildReport' }
+  ] },
+  { id: 'M11-11', evidence: [
+    { file: 'repair.js', has: 'function plan' },
+    { file: 'server.js', has: "'/api/admin/repairs'" },
+    { file: 'test/repairs.test.js' }
   ] }
 ];
 

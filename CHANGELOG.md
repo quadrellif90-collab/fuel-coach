@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.37.0] — 2026-12-02
+
+### Riparazioni guidate
+- **Anteprima** (`repair.js`, `plan`): elenca cosa è rotto e quanto è grande —
+  notifiche e inviti di atleti che non ci sono più, giorni con uno schema sparito,
+  allegati senza file — **senza modificare niente**.
+- **Applicazione** (`apply`, `POST /api/admin/repairs`): si ripara **solo quello
+  scelto** e **solo con `confirm: true`**. Un giorno con uno schema sparito
+  torna «nessuno schema» e l'atleta resta; un allegato senza file si toglie dalla
+  voce; un dato buono non si tocca. Se il salvataggio non riesce, `athletes`,
+  `notifications` e `invites` tornano com'erano e la rotta risponde `503`.
+  Il registro scrive `admin.repairs` con i conteggi.
+- **Roadmap**: **M11 11/11**, totale **61/71**.
+
 ## [4.36.0] — 2026-12-02
 
 ### Il report del mese si scarica dalla scheda atleta

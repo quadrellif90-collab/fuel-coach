@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 60/70 chiusi · 86% -->
+<!-- riepilogo: 61/71 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 10/10 chiusi -->
+<!-- stato: 11/11 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -326,3 +326,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-10** Il report del mese si scarica dalla scheda atleta (P1)
   - *Prova*: `app.js` (collegamento a `/api/athlete/report?athleteId=…`), `report.js` (`buildReport`/`buildPdf`), `test/insights.test.js`.
   - *Accetta quando*: dalla scheda atleta si scarica il PDF del mese (per impostazione il mese corrente) senza passare da un altro pannello, e senza credenziali nel file.
+
+- [x] **M11-11** Le riparazioni guidate si vedono prima e si confermano (P2)
+  - *Prova*: `repair.js` (`plan`, `apply`), `GET`/`POST /api/admin/repairs`, `test/repairs.test.js`.
+  - *Accetta quando*: l'anteprima elenca cosa è rotto e quanto, non modifica niente, si ripara solo quello scelto e solo con `confirm: true`, e nessun dato buono viene toccato; se il salvataggio non riesce, l'archivio torna indietro.

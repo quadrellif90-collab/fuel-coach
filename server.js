@@ -29,6 +29,7 @@ const drillBook = require('./restore-drill.js');
 const engagementBook = require('./engagement.js');
 const adaptationBook = require('./adaptation.js');
 const reportBook = require('./report.js');
+const repairBook = require('./repair.js');
 const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
@@ -43,7 +44,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.36.0';
+let APP_VERSION = '4.37.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6119,6 +6120,34 @@ async function api(req, res, pathname, searchParams) {
       issues: issues.slice(0, 200),
       totalIssues: issues.length
     });
+  }
+
+  /* Riparazioni guidate: prima l'anteprima di cosa è rotto e quanto è grande,
+     poi si applica solo quello scelto e solo con una conferma. La riparazione
+     non tocca i dati buoni e, se il salvataggio non riesce, torna indietro. */
+  if (pathname === '/api/admin/repairs' && req.method === 'GET') {
+    return sendJson(res, 200, repairBook.plan(state));
+  }
+
+  if (pathname === '/api/admin/repairs' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const before = JSON.parse(JSON.stringify({ athletes: state.athletes, notifications: state.notifications, invites: state.invites }));
+    const fixed = repairBook.apply(state, {
+      ids: Array.isArray(body.ids) ? body.ids : [],
+      confirm: body.confirm === true
+    });
+    if (fixed.error) return sendJson(res, 400, { error: fixed.error });
+    const beforeTime = state.updatedAt;
+    state.updatedAt = Date.now();
+    if (storageReady && !(await persist())) {
+      state.athletes = before.athletes;
+      state.notifications = before.notifications;
+      state.invites = before.invites;
+      state.updatedAt = beforeTime;
+      return sendJson(res, 503, { error: 'riparazione non salvata: nessuna modifica applicata' });
+    }
+    audit(auditFrom(req, sess, 'admin.repairs', 'state', fixed.counts));
+    return sendJson(res, 200, { ok: true, fixed: fixed.fixed, counts: fixed.counts, plan: repairBook.plan(state) });
   }
 
   if (pathname === '/api/admin/cleanup' && req.method === 'POST') {

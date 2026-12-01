@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.36.0 (report del mese dalla scheda atleta; M11 10/10).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.37.0 (riparazioni guidate; M11 11/11).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,25 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.36.0)
+## Stato attuale (4.37.0)
+
+- **Pubblicato**: **4.37.0** — riparazioni guidate:
+  - `repair.js` (puro): `plan` (cosa è rotto e quanto, senza modificare niente)
+    e `apply` (solo quello scelto, solo con `confirm: true`).
+  - Rotte `GET`/`POST /api/admin/repairs` con rollback e registro
+    `admin.repairs`; `test/repairs.test.js`.
+  - Roadmap: **M11 11/11**, totale **61/71**.
+- **Cosa resta dei quattordici** (codice): quote per coach, pagina «stato del
+  sistema», webhook Strava/Intervals, API documentata, passkey, dispositivi
+  collegati con revoca, cifratura dei campi sanitari, estrazione di parti di
+  `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e sulle precedenti in coda; le rotte
+  nuove non le ho viste girare in un browser reale.
+
+## Stato precedente (4.36.0)
 
 - **Pubblicato**: **4.36.0** — report del mese dalla scheda atleta:
   - `app.js`: collegamento «Report del mese» accanto a «Stampa settimana», verso
