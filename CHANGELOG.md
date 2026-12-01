@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.19.4] — 2026-12-02
+
+### L'amministratore elimina e cambia ruolo, gli altri no
+- **Account staff eliminabili**: `staff.canRemove` / `staff.remove` con due
+  guardie — non si toglie l'ultimo amministratore (nessuno entrerebbe più nel
+  pannello) e non ci si toglie il ruolo da soli. Nuova rotta
+  `POST /api/admin/staff/remove`: solo l'amministratore, mai il proprio accesso;
+  le sessioni di quella persona si chiudono subito, il registro delle sue
+  operazioni resta. Nella scheda Staff ogni riga ha la tendina del ruolo,
+  «Nuova password» e «Elimina» (con conferma).
+- **Il ruolo si cambia senza ricreare l'account**:
+  `POST /api/admin/staff/update` accetta `role` con le stesse due guardie, e
+  cambiarlo chiude le sessioni aperte di quella persona.
+- **Eliminare un atleta resta del coach e dell'amministratore**: il nutrizionista
+  ha gli atleti in sola lettura, e il server rifiuta la cancellazione con 403
+  `athletes-role-required` in entrambi i formati di salvataggio (voci cambiate e
+  archivio intero); nella scheda atleta il pulsante «Elimina» compare solo con
+  `athletes:write`.
+- `test/staff-roles.test.js`: creazione dei tre ruoli, ruolo inventato rifiutato,
+  cambio di ruolo, ultimo amministratore, eliminazione di coach e nutrizionista,
+  disattivare diverso da eliminare.
+
 ## [4.19.3] — 2026-12-01
 
 ### Audit dei segreti e protezione dei sorgenti

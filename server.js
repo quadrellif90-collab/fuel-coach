@@ -42,7 +42,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.19.3';
+let APP_VERSION = '4.19.4';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2339,6 +2339,18 @@ function cleanupRemovedAthletes(previous) {
   }
 }
 
+/* Quali atleti un invio toglie: il formato a voci cambiate lo dice con `remove`,
+   il formato intero consegna l'elenco completo, e chi non compare è eliminato. */
+function removesAthletes(body) {
+  const cols = body && body.collections;
+  if (cols && typeof cols === 'object') {
+    return Array.isArray(cols.athletes && cols.athletes.remove) && cols.athletes.remove.length > 0;
+  }
+  if (!Array.isArray(body && body.athletes)) return false;
+  const incoming = new Set(body.athletes.map(function (a) { return a && a.id; }));
+  return (state.athletes || []).some(function (a) { return a && !incoming.has(a.id); });
+}
+
 async function applyStatePatch(res, sess, req, body) {
   /* Separazione dei compiti, quando è accesa: il coach non scrive la nutrizione
      (schemi, alimenti, ricette) e il nutrizionista non scrive l'allenamento, che
@@ -2354,6 +2366,15 @@ async function applyStatePatch(res, sess, req, body) {
         code: 'nutrition-role-required'
       });
     }
+  }
+  /* Eliminare un atleta non è nutrizione e non dipende dalla separazione dei
+     compiti: il nutrizionista ha gli atleti in sola lettura, quindi non li toglie
+     mai. Il divieto vale per entrambi i formati che il client può mandare. */
+  if (!access.can(sess.role, 'athletes:write') && removesAthletes(body)) {
+    return sendJson(res, 403, {
+      error: 'eliminare un atleta spetta al coach o all’amministratore',
+      code: 'athletes-role-required'
+    });
   }
   /* L'unione è in statepatch.js: logica pura, provata dai test. Qui si
      applicano le regole di conservazione del server e si salva. */
@@ -3533,6 +3554,15 @@ async function api(req, res, pathname, searchParams) {
     if (!body || !Array.isArray(body.foods) || !Array.isArray(body.schemes) || !Array.isArray(body.athletes) ||
         (body.savedStudies !== undefined && !Array.isArray(body.savedStudies))) {
       return sendJson(res, 400, { error: 'formato non valido' });
+    }
+
+    /* Il divieto vale anche qui: chi non scrive gli atleti non li toglie
+       mandando la propria copia intera dello stato. */
+    if (!access.can(sess.role, 'athletes:write') && removesAthletes(body)) {
+      return sendJson(res, 403, {
+        error: 'eliminare un atleta spetta al coach o all’amministratore',
+        code: 'athletes-role-required'
+      });
     }
 
     const beforeWrite = JSON.parse(JSON.stringify(state));
@@ -5859,6 +5889,18 @@ async function api(req, res, pathname, searchParams) {
     if (sess.staffId && String(body.id || '') === sess.staffId && body.disabled === true) {
       return sendJson(res, 400, { error: 'non puoi disattivare il tuo stesso accesso' });
     }
+    /* Due guardie sul ruolo: non si toglie l'ultimo amministratore e non ci si
+       toglie il ruolo da soli, o si resta fuori dalla stanza da cui si decide. */
+    const target = staffBook.byId(state, body.id);
+    if (!target) return sendJson(res, 404, { error: 'account non trovato' });
+    if (body.role !== undefined && String(body.role) !== target.role) {
+      if (sess.staffId && target.id === sess.staffId) {
+        return sendJson(res, 400, { error: 'non puoi cambiare il tuo stesso ruolo' });
+      }
+      if (target.role === 'admin' && staffBook.adminsCount(state, target.id) < 1) {
+        return sendJson(res, 400, { error: 'è l’ultimo amministratore: nominane un altro prima di cambiargli ruolo' });
+      }
+    }
     const previous = JSON.parse(JSON.stringify(state.staff || []));
     const changed = staffBook.update(state, body, { by: sess.staffId || 'admin' });
     if (changed.error) return sendJson(res, 400, { error: changed.error });
@@ -5866,12 +5908,33 @@ async function api(req, res, pathname, searchParams) {
     if (!(await persist())) { state.staff = previous; return sendJson(res, 503, { error: 'modifica non salvata' }); }
     /* Disattivare o cambiare password chiude subito le sessioni di quella
        persona: l'accesso revocato non resta aperto su un telefono. */
-    if (body.disabled === true || body.resetPassword === true || body.password) {
+    if (body.disabled === true || body.resetPassword === true || body.password || body.role !== undefined) {
       revokeStaffSessions(changed.staff.id);
       if (storageReady) void persist();
     }
-    audit(auditFrom(req, sess, 'staff-update', changed.staff.id, { disabled: changed.staff.disabled }));
+    audit(auditFrom(req, sess, 'staff-update', changed.staff.id, { disabled: changed.staff.disabled, role: changed.staff.role }));
     return sendJson(res, 200, { ok: true, staff: changed.staff, password: changed.password || null, staffList: staffBook.list(state).map(staffBook.publicRow) });
+  }
+
+  /* Eliminare un account staff: solo l'amministratore, mai il proprio, e non
+     l'ultimo amministratore (nessuno potrebbe più entrare nel pannello).
+     L'accesso principale «coach» e «admin» non sono account staff: restano. */
+  if (pathname === '/api/admin/staff/remove' && req.method === 'POST') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = await bodyJson(req);
+    const id = String((body && body.id) || '');
+    if (sess.staffId && id === sess.staffId) return sendJson(res, 400, { error: 'non puoi eliminare il tuo accesso' });
+    const checked = staffBook.canRemove(state, id);
+    if (checked.error) return sendJson(res, 400, { error: checked.error });
+    const previous = JSON.parse(JSON.stringify(state.staff || []));
+    const removed = staffBook.remove(state, id);
+    if (removed.error) return sendJson(res, 400, { error: removed.error });
+    revokeStaffSessions(id);
+    state.updatedAt = Date.now();
+    if (!(await persist())) { state.staff = previous; return sendJson(res, 503, { error: 'eliminazione non salvata' }); }
+    audit(auditFrom(req, sess, 'staff-remove', id, { role: removed.removed.role }));
+    return sendJson(res, 200, { ok: true, removed: removed.removed, staffList: staffBook.list(state).map(staffBook.publicRow) });
   }
 
   if (pathname === '/api/admin/restore' && req.method === 'POST') {

@@ -38,8 +38,16 @@
           '<div class="hint">' + esc(s.user) + ' · ultimo accesso ' + esc(when(s.lastLoginAt)) + '</div>' +
         '</div>' +
         '<div class="row wrap" style="gap:6px;justify-content:flex-start;flex:0 0 auto">' +
+          /* Il ruolo si cambia da qui: l'amministratore può trasformare un
+             coach in nutrizionista (e viceversa) senza ricreare l'account. */
+          '<select class="input" style="width:auto;min-width:130px" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
+            [['coach', 'Coach'], ['nutrizionista', 'Nutrizionista'], ['admin', 'Amministratore']].map(function (pair) {
+              return '<option value="' + pair[0] + '"' + (s.role === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+            }).join('') +
+          '</select>' +
           '<button class="btn sm ghost" data-gov="staff-toggle" data-id="' + esc(s.id) + '" data-disabled="' + (s.disabled ? '1' : '0') + '">' + (s.disabled ? 'Riattiva' : 'Disattiva') + '</button>' +
           '<button class="btn sm ghost" data-gov="staff-reset" data-id="' + esc(s.id) + '">Nuova password</button>' +
+          '<button class="btn sm ghost danger" data-gov="staff-remove" data-id="' + esc(s.id) + '" data-name="' + esc(s.name) + '">Elimina</button>' +
         '</div></div>';
     }).join('') || '<p class="empty" style="padding:10px 0;border-top:1px solid var(--line)">Nessun account personale: c’è solo l’accesso principale del coach.</p>';
     var created = DATA.created
@@ -284,9 +292,30 @@
     if (FC.util.toast) FC.util.toast(message, !!bad);
   }
 
+  /* Il ruolo si cambia da una tendina: un «change», non un click. */
+  document.addEventListener('change', function (event) {
+    var el = event.target;
+    if (!el || !el.getAttribute || el.getAttribute('data-gov') !== 'staff-role') return;
+    api('POST', '/api/admin/staff/update', { id: el.getAttribute('data-id'), role: el.value }).then(function (res) {
+      DATA.staff = { staff: res.staffList || [], max: (DATA.staff && DATA.staff.max) || 10, legacy: (DATA.staff && DATA.staff.legacy) || { coach: 'coach' } };
+      var box = host('govStaffHost');
+      if (box) box.innerHTML = staffHostHtml();
+      notice('Ruolo aggiornato: le sessioni di quella persona sono state chiuse');
+    }).catch(function (e) {
+      /* La tendina mostra già il ruolo nuovo: se il server rifiuta, si ridisegna
+         la riga con il ruolo vero, o resterebbe scritto qualcosa che non è. */
+      var box = host('govStaffHost');
+      if (box) box.innerHTML = staffHostHtml();
+      notice((e && (e.message || e.error)) || 'Ruolo non cambiato', true);
+    });
+  });
+
   document.addEventListener('click', function (event) {
     var el = event.target.closest && event.target.closest('[data-gov]');
     if (!el) return;
+    /* La tendina del ruolo non è un pulsante: il preventDefault del click
+       impedirebbe di aprirla, e il cambio arriva dal «change» qui sopra. */
+    if (el.tagName === 'SELECT') return;
     var action = el.getAttribute('data-gov');
     event.preventDefault();
 
@@ -325,6 +354,22 @@
         if (box) box.innerHTML = staffHostHtml();
         notice('Aggiornato');
       }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non riuscito', true); });
+      return;
+    }
+
+    /* Eliminare un account staff: serve una conferma scritta, perché le sessioni
+       di quella persona si chiudono subito e l'account non torna. */
+    if (action === 'staff-remove') {
+      var id = el.getAttribute('data-id');
+      var name = el.getAttribute('data-name') || 'questa persona';
+      (FC.util.confirmDialog ? FC.util.confirmDialog('Eliminare l’accesso di ' + name + '?', 'Le sue sessioni si chiudono subito e l’account non si recupera. Il registro delle sue operazioni resta.', 'Elimina', function () {
+        api('POST', '/api/admin/staff/remove', { id: id }).then(function (res) {
+          DATA.staff = { staff: res.staffList || [], max: (DATA.staff && DATA.staff.max) || 10, legacy: (DATA.staff && DATA.staff.legacy) || { coach: 'coach' } };
+          var box = host('govStaffHost');
+          if (box) box.innerHTML = staffHostHtml();
+          notice('Accesso eliminato');
+        }).catch(function (e) { notice((e && (e.message || e.error)) || 'Non eliminato', true); });
+      }) : null);
       return;
     }
 

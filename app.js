@@ -1092,7 +1092,9 @@
         '<div class="head-tools">' +
           '<button class="btn" data-act="x-invite" data-id="' + esc(a.id) + '">Invito</button>' +
           '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
-          '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' +
+          /* Eliminare un atleta non è nutrizione: il pulsante non compare a chi
+             ha solo la lettura degli atleti. */
+          (can('athletes:write') ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '') +
         '</div>' +
       '</div>' +
       '<div class="tabs" style="margin-bottom:14px">' + tabHtml + '</div>' +

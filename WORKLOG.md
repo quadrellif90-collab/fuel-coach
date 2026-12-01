@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.3 (audit segreti, licenza rafforzata, impronta dei sorgenti).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.19.4 (account staff eliminabili, ruoli modificabili, atleti al solo coach).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,28 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.19.3)
+## Stato attuale (4.19.4)
+
+- **Pubblicato**: **4.19.4** — l'amministratore elimina e cambia ruolo, gli altri
+  no:
+  - `staff.remove` + `POST /api/admin/staff/remove` (solo admin, mai il proprio
+    accesso, mai l'ultimo amministratore; sessioni revocate, registro intatto).
+  - `POST /api/admin/staff/update` accetta `role`: cambiarlo chiude le sessioni di
+    quella persona. Nella scheda Staff ogni riga ha tendina ruolo, «Nuova
+    password» e «Elimina» con conferma.
+  - `applyStatePatch` e il formato intero rifiutano con 403
+    `athletes-role-required` la cancellazione di un atleta da chi non ha
+    `athletes:write` (il nutrizionista); il pulsante «Elimina» nella scheda atleta
+    compare solo con quel permesso.
+  - `test/staff-roles.test.js` nuovo.
+- **Da fare tu** (invariato): cambiare la password di collaudo di
+  `mattia.collinucci`; creare l'account del nutrizionista e solo dopo accendere
+  `separationOfDuties`; verificare un dominio Resend; pinger esterno su
+  `/api/ping`; DPIA e indirizzo di supporto.
+- **Non verificato**: la CI su questa versione (né il pannello Staff in un
+  browser vero: le prove restano i test e `node --check`).
+
+## Stato precedente (4.19.3)
 
 - **Pubblicato**: **4.19.3** — audit dei segreti e protezione dei sorgenti:
   - **fuga trovata e rimossa**: la password di collaudo di un atleta era scritta

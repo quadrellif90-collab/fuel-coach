@@ -121,6 +121,34 @@ function markLogin(staff, at) {
   staff.lastLoginAt = Number(at) || Date.now();
 }
 
+/* Ruolo e cancellazione di un account. Due guardie che valgono più di ogni
+   comodità: non si toglie l'ultimo amministratore (nessuno potrebbe più
+   entrare nel pannello) e non ci si toglie il ruolo da soli (si resterebbe
+   fuori dalla stanza da cui si decide). Il controllo su «chi sono io» resta al
+   server, che conosce la sessione; qui si contano gli amministratori. */
+function adminsCount(state, exceptId) {
+  return list(state).filter(function (row) {
+    return row && row.role === 'admin' && !row.disabled && row.id !== String(exceptId || '');
+  }).length;
+}
+
+function canRemove(state, id) {
+  const row = byId(state, id);
+  if (!row) return { error: 'account non trovato' };
+  if (row.role === 'admin' && adminsCount(state, row.id) < 1) {
+    return { error: 'è l’ultimo amministratore: nominane un altro prima di eliminarlo' };
+  }
+  return { value: row };
+}
+
+function remove(state, id) {
+  const checked = canRemove(state, id);
+  if (checked.error) return checked;
+  const row = checked.value;
+  state.staff = list(state).filter(function (item) { return item && item.id !== row.id; });
+  return { removed: publicRow(row) };
+}
+
 module.exports = {
   MAX_STAFF: MAX_STAFF,
   ROLES: ROLES,
@@ -131,6 +159,9 @@ module.exports = {
   publicRow: publicRow,
   create: create,
   update: update,
+  adminsCount: adminsCount,
+  canRemove: canRemove,
+  remove: remove,
   verify: verify,
   markLogin: markLogin
 };
