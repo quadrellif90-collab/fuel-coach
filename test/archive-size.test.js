@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const crypto = require('node:crypto');
@@ -13,7 +14,7 @@ const { once } = require('node:events');
 
 test('HTTP: la panoramica dichiara la dimensione dell’archivio e le soglie', { timeout: 30000 }, async (t) => {
   const root = path.join(__dirname, '..');
-  const dir = fs.mkdtempSync(path.join(root, 'artifacts', 'size-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-size-'));
   const socket = net.createServer();
   socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
   const port = socket.address().port; await new Promise((resolve) => socket.close(resolve));
