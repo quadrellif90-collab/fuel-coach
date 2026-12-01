@@ -70,7 +70,9 @@ const RULES = [
     { file: 'server.js', has: 'wakeScheduledWork', min: 3 }
   ] },
   { id: 'M1-02', evidence: [
-    { file: 'server.js', has: 'If-None-Match' }
+    { file: 'server.js', has: 'sendStateJson', min: 2 },
+    { file: 'app.js', has: 'If-None-Match' },
+    { file: 'test/state-etag.test.js' }
   ] },
   { id: 'M1-03', manual: 'un monitor esterno su /opsz con un avviso: non è nel repository' },
   { id: 'M1-04', manual: 'serve un secondo ambiente (Supabase e Render di prova)' },

@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.11 (roadmap M1-01 chiusa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.12 (roadmap M1-02 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,17 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.11)
+## Stato attuale (4.17.12)
+
+- **Pubblicato**: **4.17.12** — seconda milestone chiusa dalla roadmap.
+  - `GET /api/state` calcola un ETag SHA-256 sul corpo sanitizzato e risponde
+    304 senza corpo a una richiesta con lo stesso `If-None-Match`.
+  - `app.js` manda l'hash nel polling e non ridisegna sul 304; l'etag è
+    specifico per ruolo e cambia a ogni scrittura.
+  - Test HTTP dedicato `test/state-etag.test.js`.
+  - La roadmap chiude M1-02 da sé al ricalcolo (17/36).
+
+## Stato precedente (4.17.11)
 
 - **Pubblicato**: **4.17.11** — prima milestone chiusa dalla roadmap.
   - `/readyz` chiama `wakeScheduledWork()` oltre a `/api/ping`: il health check

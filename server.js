@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.11';
+let APP_VERSION = '4.17.12';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -901,6 +901,26 @@ function sendJson(res, code, obj) {
   res.writeHead(code, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(body)
+  });
+  res.end(body);
+}
+
+/* L'archivio viene riletto dal browser ogni due minuti: senza una risposta
+   condizionale, ogni scheda scarica e rielabora l'intero documento anche quando
+   non è cambiato. L'hash è del corpo già sanitizzato, quindi due ruoli diversi
+   hanno etag diversi e non possono scambiarsi dati privati. */
+function sendStateJson(req, res, obj) {
+  const body = JSON.stringify(obj);
+  const etag = '"' + require('node:crypto').createHash('sha256').update(body).digest('hex') + '"';
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { 'ETag': etag, 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'ETag': etag,
     'Content-Length': Buffer.byteLength(body)
   });
   res.end(body);
@@ -2996,11 +3016,11 @@ async function api(req, res, pathname, searchParams) {
            impostazioni si legge solo da /api/admin/settings. */
         settings: { theme: access.normalizeTheme(settings().theme) }
       });
-      return sendJson(res, 200, sanitized);
+      return sendStateJson(req, res, sanitized);
     }
     const st = athleteState(sess.athleteId);
     if (!st) return sendJson(res, 404, { error: 'atleta non trovato' });
-    return sendJson(res, 200, sanitizeStateForClient(st));
+    return sendStateJson(req, res, sanitizeStateForClient(st));
   }
 
   if (pathname === '/api/state' && req.method === 'PUT') {

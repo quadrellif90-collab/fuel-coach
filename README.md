@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.17.11** (vedi `CHANGELOG.md`).
+Versione corrente: **4.17.12** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -302,7 +302,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `GET /api/login-info` — info login (versione, stato archivio)
 
 ### Stato e atleti
-- `GET /api/state` — stato completo (richiede sessione)
+- `GET /api/state` — stato completo (richiede sessione); con `If-None-Match` risponde 304 se non è cambiato
 - `POST /api/athlete` — crea/modifica atleta
 - `POST /api/athlete/delete` — elimina atleta
 - `POST /api/athlete/password` — modifica password atleta

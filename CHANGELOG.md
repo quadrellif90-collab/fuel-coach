@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.17.12] — 2026-12-01 — roadmap M1-02
+
+- **L'archivio non viene più riscaricato a vuoto**: `GET /api/state` restituisce
+  un `ETag` calcolato sul corpo già sanitizzato e risponde **304 senza corpo**
+  quando il client rimanda lo stesso hash. Il polling del browser (due minuti)
+  non rielabora più l'intero documento se non è cambiato.
+- L'etag è legato al corpo di quel ruolo: coach e atleta non possono scambiarlo.
+  Una scrittura cambia l'hash, quindi una copia vecchia non resta "fresca" per
+  sbaglio. Test HTTP in `test/state-etag.test.js` (304, corpo vuoto, invalidazione
+  dopo PUT, isolamento fra ruoli).
+- `api()` del client restituisce `null` sul 304 e `refresh()` esce senza
+  ridisegnare; le altre chiamate non cambiano.
+
 ## [4.17.11] — 2026-12-01 — roadmap M1-01
 
 - **Il lavoro periodico non dipende più da `/api/ping`**: la sonda `/readyz`

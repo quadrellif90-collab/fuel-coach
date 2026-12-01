@@ -52,6 +52,7 @@
   var pickCb = null;
   var HEALTH = null;
   var LOGIN_INFO = null;
+  var stateEtag = '';
   var LOGIN_RETRY = null;
   var CACHE_KEY = 'fuelcoach.cache.v1';
   var TOKEN_KEY = 'fuelcoach.token';
@@ -149,7 +150,7 @@
     try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* nulla */ }
   }
 
-  function api(method, url, payload) {
+  function api(method, url, payload, options) {
     var headers = {};
     if (payload) headers['Content-Type'] = 'application/json';
     /* Segnala al server che la richiesta arriva dal client dell'app: dietro
@@ -158,6 +159,9 @@
     if (String(method || 'GET').toUpperCase() !== 'GET') headers['X-Requested-With'] = 'fuel-coach';
     var tk = token();
     if (tk) headers.Authorization = 'Bearer ' + tk;
+    /* Il polling di /api/state manda l'hash della copia già letta: se non è
+       cambiata il server risponde 304 senza rimandare l'archivio intero. */
+    if (options && options.etag) headers['If-None-Match'] = options.etag;
 
     return fetch(url, {
       method: method,
@@ -165,12 +169,17 @@
       headers: headers,
       body: payload ? JSON.stringify(payload) : undefined
     }).then(function (r) {
+      if (r.status === 304) return null;
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (!r.ok) {
           if (r.status === 401 && url !== '/api/login') { setToken(''); if (window.FCDevice) void window.FCDevice.purge(); }
           var e = new Error((d && d.error) ? d.error : 'errore di rete');
           e.status = r.status;
           throw e;
+        }
+        /* L'etag viaggia con i dati, non serve memorizzarlo altrove. */
+        if (options && options.etagSink && r.headers.get('ETag')) {
+          try { options.etagSink(r.headers.get('ETag')); } catch (e) { /* nulla */ }
         }
         return d;
       });
@@ -4340,7 +4349,11 @@
   }
 
   function refresh() {
-    return api('GET', '/api/state').then(function (st) {
+    var options = stateEtag ? { etag: stateEtag, etagSink: function (v) { stateEtag = v; } } : { etagSink: function (v) { stateEtag = v; } };
+    return api('GET', '/api/state', null, options).then(function (st) {
+      /* 304: l'archivio è identico a quello già in memoria. Nessun ricalcolo,
+         nessun ridisegno: è il caso normale del polling ogni due minuti. */
+      if (!st) return;
       if (isStaff()) {
         adoptServerData(st.athletes || []);
         if (st.auth) S.auth = st.auth;

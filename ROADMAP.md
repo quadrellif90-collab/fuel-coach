@@ -60,8 +60,8 @@ il processo sveglio, non perché qualcuno l'abbia garantito.
 - [x] **M1-01** La sonda di prontezza fa ripartire il lavoro periodico (P0)
   - *Prova*: `server.js` contiene `wakeScheduledWork` in definizione, `/api/ping` e `/readyz`; test HTTP con timer disattivato.
   - *Accetta quando*: con il solo health check di Render, promemoria, scadenze e riepilogo girano lo stesso.
-- [ ] **M1-02** L'archivio non viene riscaricato se non è cambiato (P1)
-  - *Prova che manca*: `server.js` non gestisce `If-None-Match`.
+- [x] **M1-02** L'archivio non viene riscaricato se non è cambiato (P1)
+  - *Prova*: `server.js` definisce e usa `sendStateJson`, `app.js` manda l'header `If-None-Match`, test HTTP dedicato.
   - *Accetta quando*: `/api/state` risponde 304 su una richiesta condizionale e il client non rielabora 256 kB ogni due minuti.
 - [ ] **M1-03** Una sosta del servizio non passa inosservata (P0) — **manuale**
   - *Accetta quando*: un monitor esterno avvisa se `workMinutes` cresce o `uptimeMinutes` riparte senza un deploy.
