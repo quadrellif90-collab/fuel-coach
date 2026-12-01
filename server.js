@@ -2915,11 +2915,17 @@ async function api(req, res, pathname, searchParams) {
     state.updatedAt = Date.now();
     if (!(await persist())) { delete athlete.integrations.ics; return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'ics.generate', athlete.id, {}));
+    const origin = publicOriginOf(req) || '';
+    const feedUrl = origin + '/api/calendar/' + token + '.ics';
+    /* `webcal:` è la forma che iPhone apre nel calendario. Vale solo con https:
+       su un servizio locale in http sarebbe un indirizzo che non funziona,
+       quindi si omette invece di restituirlo sbagliato. */
+    const webcalUrl = /^https:/.test(origin) ? origin.replace(/^https:/, 'webcal:') + '/api/calendar/' + token + '.ics' : '';
     return sendJson(res, 200, {
       ok: true,
       token: token,
-      url: publicOriginOf(req) + '/api/calendar/' + token + '.ics',
-      webcal: (publicOriginOf(req) || '').replace(/^https:/, 'webcal:') + '/api/calendar/' + token + '.ics',
+      url: feedUrl,
+      webcal: webcalUrl,
       note: 'Incolla l’indirizzo nel calendario del telefono una volta sola: si aggiorna da sé.'
     });
   }

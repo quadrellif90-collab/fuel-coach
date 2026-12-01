@@ -615,8 +615,9 @@
       var host = X.byId('xIcsResult');
       if (host) {
         host.innerHTML = '<div class="notice"><b>Copia ora l’indirizzo</b><br>' +
-          '<code style="word-break:break-all">' + esc(r.url) + '</code><br>' +
-          'Abilità «webcal» per il calendario di iPhone: <code style="word-break:break-all">' + esc(r.webcal) + '</code></div>';
+          '<code style="word-break:break-all">' + esc(r.url) + '</code>' +
+          (r.webcal ? '<br>Abilità «webcal» per il calendario di iPhone: <code style="word-break:break-all">' + esc(r.webcal) + '</code>' : '') +
+          '</div>';
       }
       X.toast('Indirizzo del calendario generato');
     }).catch(function (error) { X.toast((error && error.message) || 'Non generato', true); });

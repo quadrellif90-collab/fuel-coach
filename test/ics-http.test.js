@@ -109,7 +109,9 @@ test('HTTP: feed iCalendar dell’atleta, con token revocabile e senza dati clin
   const tokenBody = await generated.json();
   assert.match(tokenBody.token, /^ics_[a-f0-9]{36}$/);
   assert.match(tokenBody.url, /\/api\/calendar\/ics_[a-f0-9]{36}\.ics$/);
-  assert.match(tokenBody.webcal, /^webcal:/);
+  /* Su un servizio in http il «webcal» non si restituisce: sarebbe un indirizzo
+     che non funziona. Con https è la forma che apre il calendario di iPhone. */
+  assert.equal(tokenBody.webcal, '', 'in http non deve esserci un indirizzo webcal');
 
   const feed = await fetch(tokenBody.url);
   assert.equal(feed.status, 200);
