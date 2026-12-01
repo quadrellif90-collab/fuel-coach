@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 61/71 chiusi · 86% -->
+<!-- riepilogo: 62/72 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 11/11 chiusi -->
+<!-- stato: 12/12 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -330,3 +330,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-11** Le riparazioni guidate si vedono prima e si confermano (P2)
   - *Prova*: `repair.js` (`plan`, `apply`), `GET`/`POST /api/admin/repairs`, `test/repairs.test.js`.
   - *Accetta quando*: l'anteprima elenca cosa è rotto e quanto, non modifica niente, si ripara solo quello scelto e solo con `confirm: true`, e nessun dato buono viene toccato; se il salvataggio non riesce, l'archivio torna indietro.
+
+- [x] **M11-12** Le quote dicono quanto si sta usando di ogni tetto (P2)
+  - *Prova*: `access.quotas`, `GET /api/admin/quotas`, `test/quotas.test.js`.
+  - *Accetta quando*: atleti, staff, alimenti, notifiche e proposte in attesa si leggono con il tetto dichiarato; all'80% lo stato è «attenzione», al tetto «pieno», e un tetto più alto si può dare da fuori senza toccare la regola.

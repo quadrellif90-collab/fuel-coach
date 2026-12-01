@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.37.0 (riparazioni guidate; M11 11/11).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.38.0 (quote per coach; M11 12/12).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,25 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.37.0)
+## Stato attuale (4.38.0)
+
+- **Pubblicato**: **4.38.0** — quote per coach:
+  - `access.js`: `quotas` e `QUOTA_DEFAULTS` (atleti 50, staff 10, alimenti 8000,
+    notifiche 500, proposte 40), stato «attenzione» all'80% e «pieno» al tetto.
+  - `GET /api/admin/quotas` (solo admin, `maxAthletes` alza il tetto senza
+    toccare la regola); `test/quotas.test.js`.
+  - Roadmap: **M11 12/12**, totale **62/72**.
+- **Cosa resta dei quattordici** (codice): pagina «stato del sistema», webhook
+  Strava/Intervals al posto del polling, API documentata, passkey, dispositivi
+  collegati con revoca, cifratura dei campi sanitari, estrazione di parti di
+  `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e sulle due precedenti (non l'ho
+  vista finire); le rotte nuove non le ho viste girare in un browser reale.
+
+## Stato precedente (4.37.0)
 
 - **Pubblicato**: **4.37.0** — riparazioni guidate:
   - `repair.js` (puro): `plan` (cosa è rotto e quanto, senza modificare niente)

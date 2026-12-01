@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.38.0] — 2026-12-02
+
+### Le quote dicono quanto si sta usando di ogni tetto
+- **Quote** (`access.js`, `quotas`): atleti, account staff, alimenti in libreria,
+  notifiche conservate e proposte AI in attesa, ognuno con **numero in uso e
+  tetto dichiarato**. All'80% lo stato è «attenzione», al tetto «pieno», e
+  `alarmed`/`full` contano quante quote sono fuori posto.
+- **`GET /api/admin/quotas`** (solo amministratore): `maxAthletes` alza il tetto
+  passando un parametro, quindi un'installazione più grande non deve cambiare il
+  codice e la regola resta la stessa. `QUOTA_DEFAULTS` dichiara i tetti di
+  partenza. Prova in `test/quotas.test.js`.
+- **Roadmap**: **M11 12/12**, totale **62/72**.
+
 ## [4.37.0] — 2026-12-02
 
 ### Riparazioni guidate

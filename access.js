@@ -446,7 +446,46 @@ function auditCsv(rows, options) {
   return { csv: lines.join('\n') + '\n', count: list.length, total: source.length };
 }
 
+/* Quote: quanto si sta usando di ogni tetto. Non è una pagella: numero in uso e
+   tetto dichiarato, «attenzione» all'80% e «pieno» al tetto. I tetti arrivano
+   dai parametri, così un'installazione più grande li alza senza toccare la
+   regola e i test provano il confine (79/80/100%). */
+const QUOTA_DEFAULTS = { athletes: 50, staff: 10, foods: 8000, notifications: 500, proposals: 40 };
+
+function quotas(state, options) {
+  const s = state && typeof state === 'object' ? state : {};
+  const opts = options && typeof options === 'object' ? options : {};
+  const max = Object.assign({}, QUOTA_DEFAULTS, opts.max && typeof opts.max === 'object' ? opts.max : {});
+  const used = {
+    athletes: Array.isArray(s.athletes) ? s.athletes.length : 0,
+    staff: Array.isArray(s.staff) ? s.staff.length : 0,
+    foods: Array.isArray(s.foods) ? s.foods.length : 0,
+    notifications: Array.isArray(s.notifications) ? s.notifications.length : 0,
+    proposals: (Array.isArray(s.aiProposals) ? s.aiProposals : []).filter(function (row) { return row && row.status === 'proposta'; }).length
+  };
+  const labels = { athletes: 'Atleti', staff: 'Account staff', foods: 'Alimenti in libreria', notifications: 'Notifiche conservate', proposals: 'Proposte AI in attesa' };
+  const rows = Object.keys(labels).map(function (key) {
+    const limit = Number(max[key]) > 0 ? Math.round(Number(max[key])) : QUOTA_DEFAULTS[key];
+    const share = limit ? used[key] / limit : 0;
+    return {
+      key: key,
+      label: labels[key],
+      used: used[key],
+      max: limit,
+      percent: Math.round(share * 100),
+      state: used[key] >= limit ? 'pieno' : (share >= 0.8 ? 'attenzione' : 'ok')
+    };
+  });
+  return {
+    rows: rows,
+    alarmed: rows.filter(function (row) { return row.state !== 'ok'; }).length,
+    full: rows.filter(function (row) { return row.state === 'pieno'; }).length
+  };
+}
+
 module.exports = {
+  QUOTA_DEFAULTS,
+  quotas,
   auditCsv,
   ROLES,
   PERMISSIONS,

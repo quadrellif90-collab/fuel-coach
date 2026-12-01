@@ -315,6 +315,11 @@ const RULES = [
     { file: 'repair.js', has: 'function plan' },
     { file: 'server.js', has: "'/api/admin/repairs'" },
     { file: 'test/repairs.test.js' }
+  ] },
+  { id: 'M11-12', evidence: [
+    { file: 'access.js', has: 'function quotas' },
+    { file: 'server.js', has: "'/api/admin/quotas'" },
+    { file: 'test/quotas.test.js' }
   ] }
 ];
 

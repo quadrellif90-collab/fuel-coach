@@ -44,7 +44,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.37.0';
+let APP_VERSION = '4.38.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5711,6 +5711,17 @@ async function api(req, res, pathname, searchParams) {
       return true;
     }
     return sendJson(res, 200, { entries: all.slice(0, limit), total: all.length, cap: access.AUDIT_CAP });
+  }
+
+  /* Quote: quanto si sta usando di ogni tetto, con «attenzione» all'80% e
+     «pieno» al tetto. I tetti si possono alzare da qui, senza toccare la
+     regola: un'installazione più grande non deve cambiare il codice. */
+  if (pathname === '/api/admin/quotas' && req.method === 'GET') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    const wanted = String((searchParams && searchParams.get('maxAthletes')) || '');
+    const overrides = {};
+    if (Number(wanted) > 0) overrides.athletes = Number(wanted);
+    return sendJson(res, 200, access.quotas(state, { max: overrides }));
   }
 
   if (pathname === '/api/admin/settings' && req.method === 'GET') {
