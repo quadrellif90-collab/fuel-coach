@@ -83,7 +83,7 @@
   };
 
   /* ===================== utilità ===================== */
-  function isStaff() { return ROLE === 'coach' || ROLE === 'admin'; }
+  function isStaff() { return ROLE === 'coach' || ROLE === 'admin' || ROLE === 'nutrizionista'; }
   function isAdmin() { return ROLE === 'admin'; }
   /* I permessi arrivano dal server con la sessione: qui servono solo a non
      mostrare comandi che verrebbero comunque rifiutati. */
@@ -1061,6 +1061,7 @@
 
     if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
     if (window.FCGovernance && UI.tab === 'piano') body += window.FCGovernance.planCards(a);
+    if (window.FCNutrition && UI.tab === 'piano') body += window.FCNutrition.staffCard(a);
     if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     host.innerHTML =
       '<div class="page-head">' +

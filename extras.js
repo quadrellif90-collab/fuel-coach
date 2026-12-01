@@ -476,14 +476,15 @@
   function tabPiano(a) {
     var index = view.day || 0;
     if (FC.getDay) index = FC.getDay();
+    var extra = (window.FCNutrition ? window.FCNutrition.trainingCard(a) + window.FCNutrition.shoppingCard(a) : '');
     var sc = dayScheme(a, index);
     if (!sc) {
       return planMonth(a) +
         '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
           '<span class="chip">giorno libero</span></div>' +
-          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>';
+          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>' + extra;
     }
-    return planMonth(a) + FC.render.roDay(a, sc, index);
+    return planMonth(a) + FC.render.roDay(a, sc, index) + extra;
   }
 
   /* ---- scheda: diario ---- */

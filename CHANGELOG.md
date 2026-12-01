@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.19.0] — 2026-12-01
+
+### Ruolo nutrizionista, dieta guidata dall'allenamento e lista della spesa
+- **Nuovo ruolo `nutrizionista`** (`access.js`, `staff.js`, creazione account in
+  Amministrazione → Staff): decide nutrizione, predefiniti per carico, controlli e
+  dati di salute; **non** decide il piano di allenamento, che resta del coach.
+  Permessi suoi: `plans:write`, `nutrition:presets`, `health:write`,
+  `tests:write`, `shopping:read`. Non entra in Amministrazione.
+- **Separazione dei compiti** (`separationOfDuties`, Impostazioni): accesa, il
+  coach non scrive schemi/alimenti/ricette (`403 nutrition-role-required`) e il
+  nutrizionista non scrive il carico di allenamento (`training-role-required`).
+  Spenta di proposito finché una sola persona copre i due ruoli (il pilota): senza
+  l'impostazione nessuna funzione toglie niente a chi la usa oggi.
+- **`nutrition.js`** (logica pura): predefiniti per carico, settimana effettiva,
+  cambio di carico con la rilevanza, lista della spesa aggregata per reparto.
+- **L'atleta cambia il proprio allenamento**: nel Piano, una tendina per ogni
+  giorno («Come ti alleni»). Con la dieta **automatica** lo schema del giorno
+  segue il predefinito del nuovo carico; con la dieta **manuale** resta quello
+  fissato dal nutrizionista — e il cambiamento è comunque detto a tutti.
+- **Il nutrizionista decide chi decide la dieta**: per ogni atleta «automatica:
+  segue il carico» oppure «fissata dal nutrizionista», e i sei predefiniti per
+  carico (riposo…gara). Un predefinito verso uno schema cancellato si ignora e
+  non svuota la dieta di nessuno.
+- **Lista della spesa dell'atleta**: somma le grammature della settimana
+  effettiva (dieta del nutrizionista + allenamenti del coach), divisa per
+  reparto, con «Copia la lista». Un alimento non più in libreria si segnala, non
+  si inventa.
+- **Avvisi sui cambiamenti rilevanti**: notifica al coach e all'atleta e una riga
+  nella coda delle comunicazioni (quindi nel recap), con la registrazione nel
+  registro (`training.load`, `nutrition.presets`, `nutrition.mode`).
+
 ## [4.18.5] — 2026-12-01
 
 ### Un solo consenso, una sola rotta

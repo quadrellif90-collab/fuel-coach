@@ -1,0 +1,118 @@
+'use strict';
+/* Regola del prodotto: il nutrizionista decide la dieta per ogni carico, il coach
+   decide l'allenamento, l'atleta cambia il proprio allenamento e la dieta segue i
+   predefiniti. Qui si prova la regola, senza server. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const N = require('../nutrition.js');
+
+const schemes = [
+  { id: 's_riposo', name: 'Riposo', load: 'riposo', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }, { foodId: 'f2', grams: 50 }] }] },
+  { id: 's_leggero', name: 'Leggero', load: 'leggero', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 150 }] }] },
+  { id: 's_intenso', name: 'Intenso', load: 'intenso', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 200 }, { foodId: 'f3', grams: 80 }] }] },
+  { id: 's_gara', name: 'Gara', load: 'gara', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 250 }] }] }
+];
+const foods = [
+  { id: 'f1', name: 'Pasta', category: 'Cereali', unit: 'g' },
+  { id: 'f2', name: 'Petto di pollo', category: 'Carne', unit: 'g' },
+  { id: 'f3', name: 'Gel', category: 'Integratori', unit: 'g' }
+];
+
+function athlete(extra) {
+  return Object.assign({
+    id: 'a1',
+    name: 'Anna',
+    week: ['s_riposo', 's_leggero', 's_intenso', '', '', '', 's_gara'],
+    nutritionMode: 'auto'
+  }, extra || {});
+}
+
+test('in automatico la dieta di ogni giorno segue il carico secondo i predefiniti', function () {
+  const presets = N.normalizePresets({ riposo: 's_riposo', leggero: 's_leggero', moderato: 's_leggero', intenso: 's_intenso', molto: 's_gara', gara: 's_gara' }, schemes);
+  const who = athlete({ dayLoad: ['riposo', 'leggero', 'intenso', 'intenso', 'moderato', 'gara', 'gara'] });
+  const week = N.effectiveWeek(who, schemes, presets);
+  assert.deepEqual(week, ['s_riposo', 's_leggero', 's_intenso', 's_intenso', 's_leggero', 's_gara', 's_gara']);
+});
+
+test('in manuale la dieta resta quella fissata dal nutrizionista', function () {
+  const presets = N.normalizePresets({ intenso: 's_intenso' }, schemes);
+  const who = athlete({ nutritionMode: 'manuale', dayLoad: ['intenso', 'intenso', 'intenso', 'intenso', 'intenso', 'intenso', 'intenso'] });
+  const week = N.effectiveWeek(who, schemes, presets);
+  assert.deepEqual(week, who.week, 'il carico non deve cambiare la dieta in manuale');
+});
+
+test('un predefinito verso uno schema che non esiste più viene ignorato', function () {
+  const presets = N.normalizePresets({ intenso: 's_sparito', gara: 's_gara' }, schemes);
+  assert.equal(presets.intenso, '');
+  assert.equal(presets.gara, 's_gara');
+  const who = athlete({ dayLoad: ['gara', 'gara', 'gara', 'gara', 'gara', 'gara', 'gara'] });
+  /* Senza predefinito per il carico, resta la settimana già assegnata: non si
+     svuota la dieta di nessuno. */
+  const week = N.effectiveWeek(who, schemes, presets);
+  assert.deepEqual(week.slice(0, 2), [who.week[0], who.week[1]]);
+});
+
+test('cambiare il carico dice se è cambiato e se è rilevante per la dieta', function () {
+  const presets = N.normalizePresets({ riposo: 's_riposo', leggero: 's_leggero', intenso: 's_intenso' }, schemes);
+  const who = athlete({ dayLoad: ['riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo'] });
+  const same = N.changeLoad(who, schemes, presets, { index: 0, load: 'riposo' });
+  assert.equal(same.changed, false);
+  const up = N.changeLoad(who, schemes, presets, { index: 0, load: 'intenso' });
+  assert.equal(up.changed, true);
+  assert.equal(up.significant, true, 'la dieta cambia: lo schema passa da riposo a intenso');
+  assert.equal(up.schemeBefore, 's_riposo');
+  assert.equal(up.schemeAfter, 's_intenso');
+  assert.equal(up.loads[0], 'intenso');
+});
+
+test('cambiare il carico in manuale è rilevante ma non tocca la dieta', function () {
+  const presets = N.normalizePresets({ riposo: 's_riposo', intenso: 's_intenso' }, schemes);
+  const who = athlete({ nutritionMode: 'manuale', dayLoad: ['riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo'] });
+  const result = N.changeLoad(who, schemes, presets, { index: 3, load: 'intenso' });
+  assert.equal(result.changed, true);
+  assert.equal(result.significant, true, 'l\'allenamento è cambiato: va detto a tutti');
+  assert.equal(result.week[3], who.week[3], 'la dieta in manuale non si muove');
+});
+
+test('un giorno o un carico non validi sono rifiutati', function () {
+  assert.ok(N.changeLoad(athlete(), schemes, {}, { index: 9, load: 'riposo' }).error);
+  assert.ok(N.changeLoad(athlete(), schemes, {}, { index: 0, load: 'maratona' }).error);
+});
+
+test('la lista della spesa somma le grammature della settimana effettiva', function () {
+  const presets = N.normalizePresets({ riposo: 's_riposo', leggero: 's_leggero', intenso: 's_intenso', gara: 's_gara' }, schemes);
+  const who = athlete({ dayLoad: ['riposo', 'leggero', 'intenso', 'intenso', 'leggero', 'gara', 'gara'] });
+  const list = N.shoppingList(who, schemes, foods, { presets: presets });
+  assert.equal(list.days, 7, 'sette giorni con uno schema');
+  const pasta = list.items.find(function (i) { return i.foodId === 'f1'; });
+  /* 100 (riposo) + 150 (leggero) + 200 + 200 (intenso) + 150 (leggero) + 250 + 250 (gara) */
+  assert.equal(pasta.grams, 1300);
+  const chicken = list.items.find(function (i) { return i.foodId === 'f2'; });
+  assert.equal(chicken.grams, 50, 'solo il giorno di riposo lo prevede');
+  const gel = list.items.find(function (i) { return i.foodId === 'f3'; });
+  assert.equal(gel.grams, 160, 'due giorni intensi da 80 g');
+  assert.ok(list.groups.Cereali && list.groups.Cereali.length === 1, 'la lista è divisa per reparto');
+});
+
+test('un alimento non più in libreria non si inventa: si segnala', function () {
+  const who = athlete({ week: ['s_riposo', '', '', '', '', '', ''] });
+  const list = N.shoppingList(who, schemes, [{ id: 'f1', name: 'Pasta', category: 'Cereali' }], {});
+  assert.deepEqual(list.unknown, ['f2'], 'il pollo non c\'è in libreria');
+  assert.ok(list.items.some(function (i) { return i.foodId === 'f1'; }));
+});
+
+test('la lista vuota dice perché è vuota', function () {
+  const list = N.shoppingList(athlete({ week: ['', '', '', '', '', '', ''] }), schemes, foods, {});
+  assert.equal(list.items.length, 0);
+  assert.equal(list.days, 0);
+  assert.match(N.shoppingText(list), /nessun giorno di piano/i);
+});
+
+test('la lista si copia come testo, per reparto', function () {
+  const who = athlete({ week: ['s_riposo', '', '', '', '', '', ''] });
+  const list = N.shoppingList(who, schemes, foods, {});
+  const text = N.shoppingText(list);
+  assert.match(text, /CEREALI/);
+  assert.match(text, /Pasta — 100 g/);
+  assert.match(text, /CARNE/);
+});

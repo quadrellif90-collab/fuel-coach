@@ -38,10 +38,11 @@ const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
 const clientErrorsBook = require('./client-errors.js');
+const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.18.5';
+let APP_VERSION = '4.19.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -982,8 +983,11 @@ function sessionInfo(s) {
   const permissions = s ? access.permissionsFor(s.role) : [];
   if (!s) return { role: null, permissions: permissions };
   const staffRow = s.staffId ? staffBook.byId(state.staff, s.staffId) : null;
+  /* Ogni ruolo dello staff ha il suo nome e i suoi permessi. Il nutrizionista è
+     un ruolo a sé: senza questo ramo la sua sessione cadeva nel ramo atleta. */
   if (s.role === 'admin') return { role: 'admin', name: staffRow ? staffRow.name : 'Amministratore', staffId: s.staffId || null, user: s.userName || '', permissions: permissions, termsAccepted: termsAcceptedFor('admin', '') };
   if (s.role === 'coach') return { role: 'coach', name: staffRow ? staffRow.name : 'Coach', staffId: s.staffId || null, user: s.userName || '', permissions: permissions, termsAccepted: termsAcceptedFor('coach', '') };
+  if (s.role === 'nutrizionista') return { role: 'nutrizionista', name: staffRow ? staffRow.name : 'Nutrizionista', staffId: s.staffId || null, user: s.userName || '', permissions: permissions, termsAccepted: termsAcceptedFor('nutrizionista', '') };
   const a = state.athletes.find((x) => x.id === s.athleteId);
   return {
     role: 'atleta',
@@ -2328,6 +2332,21 @@ function cleanupRemovedAthletes(previous) {
 }
 
 async function applyStatePatch(res, sess, req, body) {
+  /* Separazione dei compiti, quando è accesa: il coach non scrive la nutrizione
+     (schemi, alimenti, ricette) e il nutrizionista non scrive l'allenamento, che
+     vive negli eventi del calendario. Spenta, ognuno fa il suo come prima: c'è
+     una sola persona che copre entrambi i ruoli nel pilota. */
+  if (settings().separationOfDuties) {
+    const touched = Object.keys(body && body.collections && typeof body.collections === 'object' ? body.collections : {});
+    const nutritionCollections = ['schemes', 'foods', 'recipes'];
+    const wantsNutrition = touched.some(function (name) { return nutritionCollections.indexOf(name) >= 0; });
+    if (wantsNutrition && !access.isNutritionist(sess.role)) {
+      return sendJson(res, 403, {
+        error: 'la nutrizione la modifica il nutrizionista: questo coach non può',
+        code: 'nutrition-role-required'
+      });
+    }
+  }
   /* L'unione è in statepatch.js: logica pura, provata dai test. Qui si
      applicano le regole di conservazione del server e si salva. */
   const beforeWrite = JSON.parse(JSON.stringify(state));
@@ -3108,6 +3127,167 @@ async function api(req, res, pathname, searchParams) {
     const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
     return sendJson(res, 200, { consent: healthConsentOf(me), version: HEALTH_CONSENT_VERSION });
+  }
+
+  /* ==================== allenamento, nutrizione e spesa ==================== */
+  /* Regola del prodotto: il coach decide l'allenamento, il nutrizionista decide
+     nutrizione e predefiniti per carico, l'atleta può cambiare il proprio
+     allenamento — e se il nutrizionista ha scelto «automatico» la sua dieta segue
+     i predefiniti. Con la separazione dei compiti accesa, il coach non scrive la
+     nutrizione e il nutrizionista non scrive l'allenamento. */
+  const planAthlete = function (wanted) {
+    if (sess.role === 'atleta') return state.athletes.find(function (x) { return x.id === sess.athleteId; }) || null;
+    const id = String(wanted || (searchParams && searchParams.get('athleteId')) || '');
+    return id ? (state.athletes.find(function (x) { return x.id === id; }) || null) : null;
+  };
+  const planView = function (athlete) {
+    const presets = nutritionBook.normalizePresets(state.nutritionPresets, state.schemes);
+    const loads = nutritionBook.dayLoads(athlete, state.schemes);
+    const week = nutritionBook.effectiveWeek(athlete, state.schemes, presets);
+    const mode = nutritionBook.isMode(athlete.nutritionMode) ? athlete.nutritionMode : 'manuale';
+    const names = {};
+    (state.schemes || []).forEach(function (s) { if (s && s.id) names[s.id] = s.name; });
+    return {
+      ok: true,
+      athleteId: athlete.id,
+      mode: mode,
+      loads: loads,
+      week: week.map(function (id, index) {
+        return { index: index, schemeId: id || '', schemeName: id ? (names[id] || '') : '', load: loads[index] };
+      }),
+      presets: presets
+    };
+  };
+  const planNotify = function (kind, text, athlete, extra) {
+    /* «Messaggi e recap a tutti»: al coach (che ha assegnato l'allenamento),
+       all'atleta e nella coda delle comunicazioni per il riepilogo. */
+    pushNotificationTo(kind, 'coach', text, Object.assign({ athleteId: athlete.id }, extra || {}));
+    pushNotificationTo(kind, athlete.id, text, extra || {});
+    if (state.comms && Array.isArray(state.comms.queue)) {
+      state.comms.queue.push({
+        id: 'cq_' + crypto.randomBytes(6).toString('hex'),
+        at: Date.now(),
+        kind: 'recap',
+        to: [athlete.id, 'coach'],
+        text: text,
+        reason: kind
+      });
+      if (state.comms.queue.length > 2000) state.comms.queue = state.comms.queue.slice(-2000);
+    }
+  };
+
+  if (pathname === '/api/athlete/plan' && req.method === 'GET') {
+    const athlete = planAthlete();
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, planView(athlete));
+  }
+
+  if (pathname === '/api/athlete/shopping' && req.method === 'GET') {
+    const athlete = planAthlete();
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const list = nutritionBook.shoppingList(athlete, state.schemes, state.foods, {
+      presets: nutritionBook.normalizePresets(state.nutritionPresets, state.schemes)
+    });
+    return sendJson(res, 200, Object.assign({ ok: true, athleteId: athlete.id }, list, {
+      text: nutritionBook.shoppingText(list)
+    }));
+  }
+
+  /* Il carico di un giorno: lo cambia l'atleta (il proprio) o il coach; con la
+     separazione accesa il nutrizionista non lo cambia, perché è allenamento. */
+  if (pathname === '/api/athlete/training' && req.method === 'POST') {
+    if (!access.isStaff(sess.role) && sess.role !== 'atleta') return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (settings().separationOfDuties && sess.role === 'nutrizionista') {
+      return sendJson(res, 403, { error: 'il piano di allenamento è del coach: il nutrizionista non lo cambia', code: 'training-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const athlete = planAthlete(body.athleteId);
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const presets = nutritionBook.normalizePresets(state.nutritionPresets, state.schemes);
+    const result = nutritionBook.changeLoad(athlete, state.schemes, presets, { index: body.index, load: body.load });
+    if (result.error) return sendJson(res, 400, { error: result.error });
+    if (!result.changed) return sendJson(res, 200, Object.assign(planView(athlete), { changed: false }));
+    const before = athlete.dayLoad && Array.isArray(athlete.dayLoad) ? athlete.dayLoad.slice() : null;
+    athlete.dayLoad = result.loads;
+    /* In «automatico» la dieta segue il predefinito del nuovo carico: si salva
+       la settimana effettiva, così quello che l'atleta legge è quello che mangia. */
+    const previousWeek = Array.isArray(athlete.week) ? athlete.week.slice() : [];
+    athlete.week = result.week;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      athlete.dayLoad = before;
+      athlete.week = previousWeek;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    const day = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][Number(body.index)] || 'giorno';
+    audit(auditFrom(req, sess, 'training.load', athlete.id, { day: day, from: result.before, to: result.after, nutrition: result.significant }));
+    if (result.significant) {
+      const mode = nutritionBook.isMode(athlete.nutritionMode) ? athlete.nutritionMode : 'manuale';
+      const text = (athlete.name || 'Un atleta') + ': ' + day + ' da «' + result.before + '» a «' + result.after + '»' +
+        (mode === 'auto' ? ' — la dieta segue il predefinito del nutrizionista' : ' — la dieta resta quella fissata dal nutrizionista');
+      planNotify('training-change', text, athlete, { day: day });
+    }
+    return sendJson(res, 200, Object.assign(planView(athlete), {
+      changed: true,
+      significant: result.significant,
+      schemeBefore: result.schemeBefore,
+      schemeAfter: result.schemeAfter
+    }));
+  }
+
+  /* Predefiniti del nutrizionista: per ogni carico, lo schema che vale. */
+  if (pathname === '/api/nutrition/presets' && req.method === 'POST') {
+    if (!access.isNutritionist(sess.role)) {
+      return sendJson(res, 403, { error: 'i predefiniti li decide il nutrizionista', code: 'nutrition-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const before = JSON.parse(JSON.stringify(state.nutritionPresets || {}));
+    state.nutritionPresets = nutritionBook.normalizePresets(body.presets, state.schemes);
+    state.updatedAt = Date.now();
+    if (!(await persist())) { state.nutritionPresets = before; return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    audit(auditFrom(req, sess, 'nutrition.presets', 'presets', { set: Object.keys(state.nutritionPresets).filter(function (k) { return !!state.nutritionPresets[k]; }).length }));
+    /* Un predefinito nuovo cambia la dieta di chi è in «automatico»: lo si dice
+       a tutti, con un riepilogo nella coda delle comunicazioni. */
+    const affected = (state.athletes || []).filter(function (a) {
+      return a && (nutritionBook.isMode(a.nutritionMode) ? a.nutritionMode : 'manuale') === 'auto';
+    });
+    if (affected.length) {
+      const text = 'Nuovi predefiniti di nutrizione: ' + affected.length + ' atleti in automatico cambiano la dieta secondo il carico di allenamento.';
+      pushNotificationTo('nutrition-presets', 'coach', text, { athletes: affected.length });
+      if (state.comms && Array.isArray(state.comms.queue)) {
+        state.comms.queue.push({ id: 'cq_' + crypto.randomBytes(6).toString('hex'), at: Date.now(), kind: 'recap', to: ['coach'], text: text, reason: 'nutrition-presets' });
+      }
+    }
+    return sendJson(res, 200, { ok: true, presets: state.nutritionPresets, affected: affected.length });
+  }
+
+  /* Chi decide la dieta: «automatico» segue l'allenamento, «manuale» resta
+     quella fissata dal nutrizionista. */
+  if (pathname === '/api/athlete/nutrition-mode' && req.method === 'POST') {
+    if (!access.isNutritionist(sess.role)) {
+      return sendJson(res, 403, { error: 'la dieta la decide il nutrizionista', code: 'nutrition-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    if (!nutritionBook.isMode(body.mode)) return sendJson(res, 400, { error: 'modalità non valida: auto o manuale' });
+    const athlete = planAthlete(body.athleteId);
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const before = { mode: athlete.nutritionMode, week: Array.isArray(athlete.week) ? athlete.week.slice() : [] };
+    athlete.nutritionMode = String(body.mode);
+    athlete.week = nutritionBook.effectiveWeek(athlete, state.schemes, state.nutritionPresets);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      athlete.nutritionMode = before.mode;
+      athlete.week = before.week;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'nutrition.mode', athlete.id, { mode: athlete.nutritionMode }));
+    planNotify('nutrition-mode',
+      (athlete.name || 'Un atleta') + ': dieta ' + (athlete.nutritionMode === 'auto' ? 'automatica sul carico di allenamento' : 'fissata dal nutrizionista'),
+      athlete, { mode: athlete.nutritionMode });
+    return sendJson(res, 200, planView(athlete));
   }
 
   if (pathname === '/api/me/health-consent' && req.method === 'POST') {
@@ -5881,6 +6061,7 @@ const STATIC = {
   '/device.js': ['device.js', 'application/javascript; charset=utf-8'],
   '/extras-security.js': ['extras-security.js', 'application/javascript; charset=utf-8'],
   '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],
+  '/extras-nutrition.js': ['extras-nutrition.js', 'application/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],

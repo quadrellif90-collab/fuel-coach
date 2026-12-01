@@ -7,7 +7,7 @@
 
 const crypto = require('crypto');
 
-const ROLES = ['admin', 'coach', 'atleta'];
+const ROLES = ['admin', 'coach', 'nutrizionista', 'atleta'];
 
 /* Permessi in forma "risorsa:azione".
    `*` è riservato all'amministratore del sito. */
@@ -66,7 +66,43 @@ const PERMISSIONS = {
     'health:self',
     'calendar:self',
     'comms:self',
-    'connections:self'
+    'connections:self',
+    /* Il piano di allenamento lo cambia l'atleta (il coach lo assegna): da quel
+       carico, se il nutrizionista ha scelto «automatico», segue la dieta. */
+    'training:self',
+    'shopping:self'
+  ],
+  /* Nutrizionista: decide nutrizione, predefiniti per carico, controlli e dati
+     di salute. Non decide il piano di allenamento (è del coach) e non amministra
+     il sito. La separazione dai compiti del coach si accende con l'impostazione
+     `separationOfDuties`. */
+  nutrizionista: [
+    'state:read',
+    'athletes:read',
+    'plans:write',
+    'nutrition:presets',
+    'foods:read',
+    'foods:write',
+    'foods:search',
+    'research:search',
+    'groups:read',
+    'notify:send',
+    'recipes:read',
+    'recipes:write',
+    'recipes:publish',
+    'analytics:read',
+    'email:send',
+    'messages:read',
+    'messages:write',
+    'tests:write',
+    'health:read',
+    'health:write',
+    'calendar:read',
+    'comms:read',
+    'comms:write',
+    'shopping:read',
+    'channels:self',
+    'password:self'
   ]
 };
 
@@ -97,6 +133,16 @@ function can(role, action) {
 
 /* Chi entra nel gestionale vero e proprio (piani, atleti, messaggi). */
 function isStaff(role) {
+  return role === 'admin' || role === 'coach' || role === 'nutrizionista';
+}
+
+/* Chi decide la nutrizione: il nutrizionista (e l'amministratore del sito). */
+function isNutritionist(role) {
+  return role === 'admin' || role === 'nutrizionista';
+}
+
+/* Chi decide l'allenamento: il coach (e l'amministratore del sito). */
+function isCoachRole(role) {
   return role === 'admin' || role === 'coach';
 }
 
@@ -159,6 +205,10 @@ function normalizeTheme(raw) {
 const DEFAULT_SETTINGS = Object.freeze({
   maintenance: false,
   mfaRequiredForStaff: false,
+  /* Separazione dei compiti: accesa, il coach non scrive la nutrizione e il
+     nutrizionista non scrive il piano di allenamento. Spenta di proposito
+     finché c'è una sola persona che copre entrambi i ruoli (il pilota). */
+  separationOfDuties: false,
   loginMaxFailures: 8,
   rateLimitMax: 180,
   snapshotIntervalMinutes: 60,
@@ -201,6 +251,8 @@ function normalizeSettings(raw) {
      preferenza della persona. Chi non lo ha ancora attivato entra ma può solo
      attivarlo, così nessuno resta chiuso fuori. */
   if (typeof raw.mfaRequiredForStaff === 'boolean') out.mfaRequiredForStaff = raw.mfaRequiredForStaff;
+  /* Separazione dei compiti fra coach e nutrizionista. */
+  if (typeof raw.separationOfDuties === 'boolean') out.separationOfDuties = raw.separationOfDuties;
   Object.keys(SETTINGS_BOUNDS).forEach(function (key) {
     const value = Number(raw[key]);
     if (!Number.isFinite(value)) return;
@@ -225,6 +277,10 @@ function applySettingsPatch(current, patch) {
   if (patch.mfaRequiredForStaff !== undefined) {
     if (typeof patch.mfaRequiredForStaff !== 'boolean') errors.push('mfaRequiredForStaff deve essere vero o falso');
     else next.mfaRequiredForStaff = patch.mfaRequiredForStaff;
+  }
+  if (patch.separationOfDuties !== undefined) {
+    if (typeof patch.separationOfDuties !== 'boolean') errors.push('separationOfDuties deve essere vero o falso');
+    else next.separationOfDuties = patch.separationOfDuties;
   }
   if (patch.reminders !== undefined) {
     if (!patch.reminders || typeof patch.reminders !== 'object') {
@@ -336,6 +392,8 @@ module.exports = {
   can,
   isStaff,
   isAdmin,
+  isNutritionist,
+  isCoachRole,
   hashPassword,
   makePassword,
   verifyPassword,

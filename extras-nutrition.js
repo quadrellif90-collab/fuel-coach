@@ -1,0 +1,229 @@
+/* Fuel Coach — allenamento che guida la dieta, lista della spesa e predefiniti del
+   nutrizionista. Tre cose in un modulo solo, perché sono la stessa regola vista
+   da tre persone: l'atleta cambia il carico, il nutrizionista decide i
+   predefiniti, il coach legge cosa cambia nella dieta. */
+(function () {
+  'use strict';
+  var FC = window.FC;
+  if (!FC) return;
+  var esc = FC.util.esc;
+  var api = FC.util.api;
+
+  var LOADS = [
+    ['riposo', 'Riposo'],
+    ['leggero', 'Leggero'],
+    ['moderato', 'Moderato'],
+    ['intenso', 'Intenso'],
+    ['molto', 'Molto'],
+    ['gara', 'Gara']
+  ];
+  var DAY_NAMES = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+
+  function can(action) { return !!(FC.can && FC.can(action)); }
+  function role() { return FC.getRole ? FC.getRole() : ''; }
+  function me() { return FC.getMe ? FC.getMe() : {}; }
+  function state() { return FC.getState ? FC.getState() : null; }
+  function toast(text, bad) { if (FC.util.toast) FC.util.toast(text, bad); }
+
+  var cache = { key: '', plan: null, shopping: null, loading: false };
+
+  function loadPlan(athleteId, force) {
+    var key = String(athleteId || '');
+    if (!key) return Promise.resolve(null);
+    if (!force && cache.key === key && cache.plan) return Promise.resolve(cache.plan);
+    cache.key = key;
+    cache.loading = true;
+    return api('GET', '/api/athlete/plan' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(key)))
+      .then(function (data) { cache.plan = data; cache.loading = false; return data; })
+      .catch(function () { cache.loading = false; cache.plan = null; return null; });
+  }
+
+  /* ---------------- atleta: come ti alleni ---------------- */
+  function trainingCard(a) {
+    if (!a) return '';
+    var plan = cache.plan && cache.key === a.id ? cache.plan : null;
+    if (!plan) {
+      loadPlan(a.id).then(function () { if (FC.util.render) FC.util.render(); });
+      return '<div class="card"><div class="card-head"><h2>Come ti alleni</h2></div><div class="hint">Caricamento…</div></div>';
+    }
+    var auto = plan.mode === 'auto';
+    var rows = plan.week.map(function (day) {
+      var options = LOADS.map(function (pair) {
+        return '<option value="' + pair[0] + '"' + (day.load === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+      }).join('');
+      return '<div class="list-row"><div class="grow"><b>' + esc(DAY_NAMES[day.index]) + '</b>' +
+        '<div class="hint" style="margin:0">' +
+        (day.schemeName ? esc(day.schemeName) : 'nessuno schema assegnato') +
+        (auto ? ' · segue il carico' : ' · dieta fissata dal nutrizionista') + '</div></div>' +
+        '<select class="input" style="max-width:150px" data-x-load="' + day.index + '" aria-label="Carico di ' + esc(DAY_NAMES[day.index]) + '">' + options + '</select></div>';
+    }).join('');
+    return '<div class="card"><div class="card-head"><h2>Come ti alleni</h2>' +
+        '<span class="chip">' + (auto ? 'dieta automatica' : 'dieta dal nutrizionista') + '</span></div>' +
+      '<p class="hint" style="margin:0 0 10px">Il piano di allenamento lo assegni o lo cambi tu: se il nutrizionista ha scelto «automatico», la dieta del giorno segue il carico che scegli qui.</p>' +
+      rows + '</div>';
+  }
+
+  function setLoad(index, load) {
+    var a = state() && state().athletes ? null : null;
+    void a;
+    api('POST', '/api/athlete/training', { index: Number(index), load: load }).then(function (r) {
+      cache.plan = r;
+      if (r && r.significant) {
+        toast('Allenamento cambiato: ' + (r.schemeAfter ? 'la dieta passa a ' + r.schemeAfter : 'la dieta non cambia'));
+      } else if (r && r.changed) {
+        toast('Carico aggiornato');
+      }
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) {
+      toast((error && error.message) || 'Carico non cambiato', true);
+      if (FC.util.render) FC.util.render();
+    });
+  }
+
+  /* ---------------- atleta: lista della spesa ---------------- */
+  function shoppingCard(a) {
+    if (!a) return '';
+    var list = cache.shopping && cache.shopping.key === a.id ? cache.shopping.data : null;
+    if (!list) {
+      api('GET', '/api/athlete/shopping' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(a.id)))
+        .then(function (data) {
+          cache.shopping = { key: a.id, data: data };
+          if (FC.util.render) FC.util.render();
+        }).catch(function () { /* resta il riquadro vuoto */ });
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div><div class="hint">Calcolo…</div></div>';
+    }
+    if (!list.items || !list.items.length) {
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
+        '<div class="empty-box">Nessun alimento da comprare: nessun giorno di piano assegnato.</div></div>';
+    }
+    var groups = Object.keys(list.groups || {}).map(function (category) {
+      return '<div class="section-title" style="margin:12px 0 6px">' + esc(category) + '</div>' +
+        list.groups[category].map(function (item) {
+          return '<div class="list-row"><div class="grow">' + esc(item.name) + '</div>' +
+            '<b style="white-space:nowrap">' + esc(item.grams) + ' ' + esc(item.unit) + '</b></div>';
+        }).join('');
+    }).join('');
+    return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2>' +
+        '<span class="chip">' + esc(list.items.length) + ' alimenti · ' + esc(list.days) + ' giorni</span></div>' +
+      '<p class="hint" style="margin:0 0 6px">Dalla dieta del nutrizionista e dagli allenamenti della settimana. Se un alimento non è più in libreria, la lista lo dice invece di inventarlo' +
+      (list.unknown && list.unknown.length ? ': mancano ' + esc(list.unknown.length) + ' voci' : '') + '.</p>' +
+      groups +
+      '<div class="row wrap" style="gap:8px;margin-top:12px">' +
+        '<button class="btn sm" data-x-shopping-copy="' + esc(a.id) + '">Copia la lista</button>' +
+        '<button class="btn sm ghost" data-x-shopping-refresh="' + esc(a.id) + '">Ricalcola</button>' +
+      '</div></div>';
+  }
+
+  function copyShopping(athleteId) {
+    var list = cache.shopping && cache.shopping.key === athleteId ? cache.shopping.data : null;
+    if (!list) return;
+    var text = list.text || '';
+    var done = function () { toast('Lista copiata'); };
+    var failed = function () { toast('Copia non consentita: seleziona il testo', true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(failed);
+      return;
+    }
+    try {
+      var area = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+      done();
+    } catch (e) { failed(); }
+  }
+
+  /* ---------------- staff: predefiniti del nutrizionista ---------------- */
+  function staffCard(a) {
+    if (!a) return '';
+    var nutrition = can('nutrition:presets');
+    var plan = cache.plan && cache.key === a.id ? cache.plan : null;
+    if (!plan) {
+      loadPlan(a.id).then(function () { if (FC.util.render) FC.util.render(); });
+      return '';
+    }
+    var schemes = (state() && state().schemes) || [];
+    var presetRows = LOADS.map(function (pair) {
+      var options = '<option value="">— nessuno —</option>' + schemes.filter(function (s) {
+        return s && s.load === pair[0];
+      }).map(function (s) {
+        return '<option value="' + esc(s.id) + '"' + (plan.presets && plan.presets[pair[0]] === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+      }).join('');
+      return '<label class="field"><span>' + esc(pair[1]) + '</span>' +
+        '<select class="input" data-x-preset="' + pair[0] + '"' + (nutrition ? '' : ' disabled') + '>' + options + '</select></label>';
+    }).join('');
+    var modeRow = nutrition
+      ? '<label class="field"><span>Chi decide la dieta</span>' +
+        '<select class="input" data-x-nutrition-mode="' + esc(a.id) + '">' +
+          '<option value="auto"' + (plan.mode === 'auto' ? ' selected' : '') + '>Automatica: segue il carico di allenamento</option>' +
+          '<option value="manuale"' + (plan.mode === 'manuale' ? ' selected' : '') + '>Fissata dal nutrizionista</option>' +
+        '</select></label>'
+      : '<p class="hint" style="margin:0 0 10px">La dieta e i predefiniti li decide il nutrizionista; tu assegni l\'allenamento.</p>';
+    return '<div class="card"><div class="card-head"><h2>Nutrizione guidata dall\'allenamento</h2>' +
+        (nutrition ? '<button class="btn sm" data-x-preset-save="1">Salva i predefiniti</button>' : '') + '</div>' +
+      modeRow +
+      '<p class="hint" style="margin:0 0 8px">Per ogni carico della giornata, lo schema che vale quando la dieta è automatica. Vuoto significa «nessun cambio»: resta la dieta già assegnata.</p>' +
+      '<div class="grid g2">' + presetRows + '</div></div>';
+  }
+
+  function readPresets() {
+    var presets = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-preset]'), function (el) {
+      presets[el.getAttribute('data-x-preset')] = el.value || '';
+    });
+    return presets;
+  }
+
+  function savePresets() {
+    api('POST', '/api/nutrition/presets', { presets: readPresets() }).then(function (r) {
+      toast(r && r.affected ? 'Predefiniti salvati: ' + r.affected + ' atleti in automatico' : 'Predefiniti salvati');
+      cache.plan = null;
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) { toast((error && error.message) || 'Non salvati', true); });
+  }
+
+  function setMode(athleteId, mode) {
+    api('POST', '/api/athlete/nutrition-mode', { athleteId: athleteId, mode: mode }).then(function (r) {
+      cache.plan = r && r.athleteId ? r : null;
+      toast(mode === 'auto' ? 'La dieta segue il carico di allenamento' : 'Dieta fissata dal nutrizionista');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) { toast((error && error.message) || 'Non cambiato', true); });
+  }
+
+  document.addEventListener('change', function (event) {
+    var el = event.target;
+    if (!el || !el.getAttribute) return;
+    if (el.getAttribute('data-x-load') !== null && el.getAttribute('data-x-load') !== undefined) {
+      setLoad(el.getAttribute('data-x-load'), el.value);
+      return;
+    }
+    if (el.getAttribute('data-x-nutrition-mode')) {
+      setMode(el.getAttribute('data-x-nutrition-mode'), el.value);
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    var el = event.target;
+    if (!el || !el.closest) return;
+    var copy = el.closest('[data-x-shopping-copy]');
+    if (copy) { copyShopping(copy.getAttribute('data-x-shopping-copy')); return; }
+    var refresh = el.closest('[data-x-shopping-refresh]');
+    if (refresh) {
+      cache.shopping = null;
+      if (FC.util.render) FC.util.render();
+      return;
+    }
+    var save = el.closest('[data-x-preset-save]');
+    if (save) { savePresets(); return; }
+  });
+
+  window.FCNutrition = {
+    trainingCard: trainingCard,
+    shoppingCard: shoppingCard,
+    staffCard: staffCard,
+    loadPlan: loadPlan,
+    reset: function () { cache.plan = null; cache.shopping = null; }
+  };
+})();

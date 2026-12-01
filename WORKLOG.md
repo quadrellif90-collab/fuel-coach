@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.5 (un solo consenso, una sola rotta).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.0 (nutrizionista, dieta guidata, lista della spesa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,39 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.5)
+## Stato attuale (4.19.0)
+
+- **Pubblicato**: **4.19.0** — nutrizionista come ruolo a sé, dieta guidata
+  dall'allenamento, lista della spesa dell'atleta.
+  - `access.js`/`staff.js`: ruolo `nutrizionista` con i suoi permessi
+    (`plans:write`, `nutrition:presets`, `health:write`, `tests:write`,
+    `shopping:read`), `isNutritionist`, `isCoachRole`; `isStaff` include i tre
+    ruoli dello staff; `sessionInfo` ha il ramo del nutrizionista (prima la sua
+    sessione cadeva nel ramo atleta).
+  - `nutrition.js` (pure, 11 test in `test/nutrition.test.js`): predefiniti per
+    carico, settimana effettiva (auto = segue il carico, manuale = fissata),
+    `changeLoad` con la rilevanza, lista della spesa per reparto.
+  - Rotte: `GET /api/athlete/plan`, `POST /api/athlete/training`,
+    `POST /api/nutrition/presets`, `POST /api/athlete/nutrition-mode`,
+    `GET /api/athlete/shopping`. Notifiche al coach e all'atleta più una riga
+    nella coda delle comunicazioni per il recap.
+  - `separationOfDuties` (Impostazioni): accesa, il coach non scrive
+    schemi/alimenti/ricette e il nutrizionista non scrive il carico di
+    allenamento. **Spenta di proposito**: oggi una sola persona copre i due ruoli.
+  - Client: `extras-nutrition.js` — «Come ti alleni» (tendina per giorno),
+    «Lista della spesa» con «Copia la lista», «Nutrizione guidata
+    dall'allenamento» con i sei predefiniti e la scelta auto/manuale.
+- **Da fare tu**: creare l'account del nutrizionista in Amministrazione → Staff
+  (ruolo «Nutrizionista») quando c'è una persona; accendere
+  `separationOfDuties` solo dopo, altrimenti il coach perde la modifica degli
+  schemi.
+- **Limiti onesti**: la separazione è imposta sulle rotte nuove e sulle
+  collezioni di nutrizione nel salvataggio per differenza; i *testi* delle
+  schermate coach restano visibili a entrambi i ruoli (il server rifiuta le
+  scritture, non le letture). Il nutrizionista non ha una casella propria: gli
+  avvisi vanno nella coda e nell'inbox del coach.
+
+## Stato precedente (4.18.5)
 
 - **Pubblicato**: **4.18.5** — una sola rotta del consenso ai dati di salute
   (`/api/me/health-consent`); la storica `/api/me/consent` è stata rimossa

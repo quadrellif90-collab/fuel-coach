@@ -9,7 +9,9 @@ const crypto = require('crypto');
 const access = require('./access.js');
 
 const MAX_STAFF = 10;
-const ROLES = ['coach', 'admin'];
+/* Il nutrizionista è un ruolo a sé: decide nutrizione, predefiniti e salute, e
+   non il piano di allenamento, che resta del coach. */
+const ROLES = ['coach', 'nutrizionista', 'admin'];
 const USER_RE = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 
 function normalizeUser(value) {
