@@ -867,12 +867,25 @@
       renderAdmin();
       if (!ADMIN_DATA.overview && !ADMIN_DATA.loading) adminLoad('panoramica');
     }
-    else if (UI.view === 'schemi') { show('schemi'); renderSchemi(); }
-    else if (UI.view === 'alimenti') { show('alimenti'); renderAlimenti(); }
+    else if (UI.view === 'schemi') {
+      show('schemi');
+      renderSchemi();
+      // Chi non scrive la nutrizione la legge con la spiegazione, non con un 403.
+      var noteSchemi = $('#view-schemi');
+      if (noteSchemi && !can('plans:write')) noteSchemi.insertAdjacentHTML('afterbegin', readOnlyNote('plans:write', 'Gli schemi li modifica il nutrizionista: qui li puoi leggere.'));
+    }
+    else if (UI.view === 'alimenti') {
+      show('alimenti');
+      renderAlimenti();
+      var noteAlimenti = $('#view-alimenti');
+      if (noteAlimenti && !can('foods:write')) noteAlimenti.insertAdjacentHTML('afterbegin', readOnlyNote('foods:write', 'La libreria la modifica il nutrizionista: qui la puoi leggere.'));
+    }
     else if (UI.view === 'ricette') {
       show('ricette');
       if (window.FCStaffRecipes && window.FCStaffRecipes.render) window.FCStaffRecipes.render($('#view-ricette'));
       else renderRicette();
+      var noteRicette = $('#view-ricette');
+      if (noteRicette && !can('recipes:write')) noteRicette.insertAdjacentHTML('afterbegin', readOnlyNote('recipes:write', 'Le ricette le modifica il nutrizionista: qui le puoi leggere.'));
     }
     else if (UI.view === 'calendario') {
       show('calendario');
@@ -1083,6 +1096,9 @@
         '</div>' +
       '</div>' +
       '<div class="tabs" style="margin-bottom:14px">' + tabHtml + '</div>' +
+      (UI.tab === 'clinica' && !can('health:write')
+        ? readOnlyNote('health:write', 'I dati di salute li modifica il nutrizionista: qui li puoi leggere.')
+        : '') +
       body;
   }
 
@@ -1429,6 +1445,14 @@
 
 
   /* ===================== vista: schemi ===================== */
+  /* Chi legge tutto ma non scrive una parte la vede con la spiegazione: senza,
+     un pulsante che risponde 403 sembra un guasto. */
+  function readOnlyNote(action, text) {
+    if (can(action)) return '';
+    return '<div class="notice" style="margin-bottom:12px"><b>Sola lettura</b>' +
+      '<p class="hint" style="margin:6px 0 0">' + esc(text) + '</p></div>';
+  }
+
   function renderSchemi() {
     var host = $('#view-schemi');
     var sc = schemeById(UI.schemeId);

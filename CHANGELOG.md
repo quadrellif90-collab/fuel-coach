@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.19.2] — 2026-12-01
+
+### Tutti vedono tutto, ognuno modifica ciò che gli compete
+- **Letture per tutti, scritture per ruolo.** `access.effectivePermissions(role,
+  separationOn)` restituisce i permessi veri: le **letture non si tolgono mai**;
+  con la separazione dei compiti accesa il **coach** perde solo le quattro
+  scritture di nutrizione (`plans:write`, `nutrition:presets`, `health:write`,
+  `tests:write`) e conserva allenamento, atleti, calendario, gruppi, comunicazioni
+  e messaggi. L'amministratore e il nutrizionista non perdono niente.
+- **Il client non indovina più**: la sessione porta i permessi **effettivi**, e
+  `can()` nasconde o spiega ciò che non compete. Le schermate in sola lettura
+  (schemi, alimenti, ricette, salute) dicono «Sola lettura — lo modifica il
+  nutrizionista» invece di far trovare un rifiuto.
+- **Guardie nel server, non solo nel client**: `routes/health.js` rifiuta le
+  scritture di salute senza `canWriteNutrition` (403 `nutrition-role-required`);
+  `routes/planning.js` rifiuta la modifica degli allenamenti senza
+  `canWriteTraining`, ma **lascia al nutrizionista mettere in calendario visite e
+  scadenze** — quelle sono salute, non allenamento.
+- **Il nutrizionista ha gruppi e comunicazioni**: aggiunto `groups:write`; aveva
+  già `comms:write`, `messages:write`, `notify:send`. La separazione riguarda
+  nutrizione contro allenamento, non i messaggi.
+- Test in `test/access.test.js`: ruolo nutrizionista, letture intatte, quattro
+  scritture tolte al coach e niente tolto agli altri.
+
 ## [4.19.1] — 2026-12-01
 
 ### Corretti i difetti che la CI e il browser hanno trovato

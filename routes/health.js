@@ -96,6 +96,15 @@ async function handle(ctx) {
       code: 'health-consent'
     });
   }
+  /* Tutti leggono la salute; a **scriverla** è chi ne ha il permesso. Con la
+     separazione dei compiti accesa il coach non modifica i dati di salute,
+     nemmeno quelli che ha in cura. */
+  if (ctx.req.method !== 'GET' && WRITES.indexOf(path) >= 0 && ctx.canWriteNutrition === false) {
+    return ctx.json(ctx.res, 403, {
+      error: 'i dati di salute li modifica il nutrizionista',
+      code: 'nutrition-role-required'
+    });
+  }
 
   if (path === '/api/health/summary' && ctx.req.method === 'GET') {
     if (!onlySelfOrStaff(ctx)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });

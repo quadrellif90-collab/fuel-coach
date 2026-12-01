@@ -129,3 +129,59 @@ test('appendAudit non conserva i campi non previsti', function () {
   const raw = JSON.stringify(state.audit[0]);
   assert.strictEqual(raw.indexOf('segreta'), -1, 'la password non deve finire nel registro');
 });
+
+
+test('il nutrizionista è un ruolo con nutrizione, salute, gruppi e comunicazioni', function () {
+  const list = access.permissionsFor('nutrizionista');
+  ['plans:write', 'nutrition:presets', 'health:read', 'health:write', 'tests:write', 'shopping:read'].forEach(function (action) {
+    assert.ok(list.indexOf(action) >= 0, 'manca ' + action);
+  });
+  /* Ha anche gruppi e comunicazioni: la separazione riguarda nutrizione contro
+     allenamento, non i messaggi. */
+  ['groups:read', 'groups:write', 'comms:read', 'comms:write', 'messages:write', 'notify:send'].forEach(function (action) {
+    assert.ok(list.indexOf(action) >= 0, 'manca ' + action);
+  });
+  assert.ok(access.isStaff('nutrizionista'), 'entra nel gestionale');
+  assert.ok(!access.isAdmin('nutrizionista'), 'non amministra il sito');
+  assert.ok(access.isNutritionist('nutrizionista'), 'decide la nutrizione');
+  assert.ok(!access.isCoachRole('nutrizionista'), 'non decide l’allenamento');
+});
+
+test('tutti vedono tutto: i permessi di lettura non si tolgono a nessuno', function () {
+  const reads = function (list) {
+    return list.filter(function (action) { return /:read$/.test(action); });
+  };
+  ['coach', 'nutrizionista', 'admin'].forEach(function (role) {
+    assert.deepEqual(
+      reads(access.effectivePermissions(role, true)),
+      reads(access.permissionsFor(role)),
+      role + ': le letture non devono cambiare'
+    );
+    assert.ok(reads(access.permissionsFor(role)).length > 0, role + ': deve avere letture');
+  });
+});
+
+test('con la separazione accesa il coach non scrive nutrizione né salute, e il resto resta', function () {
+  const before = access.permissionsFor('coach');
+  const after = access.effectivePermissions('coach', true);
+  assert.ok(before.indexOf('plans:write') >= 0, 'senza separazione il coach scrive i piani');
+  ['plans:write', 'health:write', 'tests:write'].forEach(function (action) {
+    assert.ok(before.indexOf(action) >= 0, 'il coach oggi ha ' + action);
+    assert.ok(after.indexOf(action) < 0, 'con la separazione non deve più avere ' + action);
+  });
+  /* Quello che non riguarda la nutrizione resta: allenamento, atleti, gruppi,
+     messaggi, comunicazioni. */
+  ['state:write', 'athletes:write', 'activities:review', 'calendar:write', 'groups:write', 'comms:write', 'messages:write'].forEach(function (action) {
+    assert.ok(after.indexOf(action) >= 0, 'deve conservare ' + action);
+  });
+  /* Si toglie solo ciò che il coach aveva davvero fra le scritture di nutrizione. */
+  const removed = before.filter(function (action) { return access.NUTRITION_WRITES.indexOf(action) >= 0; });
+  assert.equal(after.length, before.length - removed.length, 'si tolgono solo le scritture di nutrizione presenti');
+  assert.equal(removed.length, 3, 'coach: piani, salute e test');
+});
+
+test('la separazione non toglie niente al nutrizionista e all’amministratore', function () {
+  assert.deepStrictEqual(access.effectivePermissions('nutrizionista', true), access.permissionsFor('nutrizionista'));
+  assert.deepStrictEqual(access.effectivePermissions('admin', true), access.permissionsFor('admin'));
+  assert.deepStrictEqual(access.effectivePermissions('coach', false), access.permissionsFor('coach'));
+});

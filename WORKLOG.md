@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.1 (ciclo del client corretto, ruolo nel modulo Staff).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.2 (letture per tutti, scritture per ruolo).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,27 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.19.1)
+## Stato attuale (4.19.2)
+
+- **Pubblicato**: **4.19.2** — regola dei permessi resa effettiva:
+  - `access.effectivePermissions(role, separazione)`: le letture non si tolgono
+    mai; con la separazione accesa il coach perde **solo** `plans:write`,
+    `nutrition:presets`, `health:write`, `tests:write` e conserva allenamento,
+    atleti, calendario, gruppi, comunicazioni, messaggi. Nutrizionista e
+    amministratore non perdono niente.
+  - La sessione porta i permessi **effettivi** (una sola fonte: il client usa
+    quelli che il server applica) e le schermate in sola lettura lo dicono.
+  - Guardie nel server: `routes/health.js` (scritture di salute) e
+    `routes/planning.js` (allenamenti; il nutrizionista può comunque mettere in
+    calendario **visite e scadenze**).
+  - Il nutrizionista ha `groups:write`, oltre a comunicazioni e messaggi.
+- **Da fare tu**: creare l'account del nutrizionista e solo dopo accendere
+  `separationOfDuties`; cambiare la password di collaudo di `mattia.collinucci`;
+  dominio Resend; pinger esterno; DPIA e supporto se ospiti dati di altri.
+- **Non verificato**: la CI su `affdf33` era in esecuzione (non dichiarata
+  verde); le schermate non le ho viste in un browser.
+
+## Stato precedente (4.19.1)
 
 - **Pubblicato**: **4.19.1** — corretti i tre difetti trovati dalla CI dopo la
   4.19.0:

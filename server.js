@@ -42,7 +42,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.19.1';
+let APP_VERSION = '4.19.2';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -980,7 +980,10 @@ function sessionOf(req) {
 }
 
 function sessionInfo(s) {
-  const permissions = s ? access.permissionsFor(s.role) : [];
+  /* I permessi **effettivi**: con la separazione dei compiti accesa il coach non
+     scrive la nutrizione e i dati di salute, e il client lo sa dallo stesso
+     elenco che il server usa per decidere (una sola fonte di verità). */
+  const permissions = s ? access.effectivePermissions(s.role, settings().separationOfDuties) : [];
   if (!s) return { role: null, permissions: permissions };
   const staffRow = s.staffId ? staffBook.byId(state.staff, s.staffId) : null;
   /* Ogni ruolo dello staff ha il suo nome e i suoi permessi. Il nutrizionista è
@@ -2220,6 +2223,11 @@ function routeContext(req, res, sess, pathname, searchParams) {
     selfId: sess && sess.athleteId ? sess.athleteId : '',
     isStaff: !!(sess && access.isStaff(role)),
     ready: storageReady,
+    /* Chi può **scrivere** cosa, con la separazione dei compiti accesa: le
+       letture restano a tutti, le modifiche solo a chi compete. Le rotte in
+       routes/ leggono questi due valori invece di ripetere la regola. */
+    canWriteTraining: !settings().separationOfDuties || access.isCoachRole(role),
+    canWriteNutrition: !settings().separationOfDuties || access.isNutritionist(role),
     /* Consenso ai dati sanitari: le rotte della salute lo leggono per rifiutare
        le scritture dell'atleta finché non c'è. Per lo staff non si applica: il
        coach registra per conto dell'atleta e ne risponde lui. */

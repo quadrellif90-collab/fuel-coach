@@ -86,6 +86,9 @@ const PERMISSIONS = {
     'foods:search',
     'research:search',
     'groups:read',
+    /* Anche il nutrizionista scrive gruppi e comunicazioni: la separazione dei
+       compiti riguarda nutrizione contro allenamento, non i messaggi. */
+    'groups:write',
     'notify:send',
     'recipes:read',
     'recipes:write',
@@ -129,6 +132,24 @@ function can(role, action) {
   const list = PERMISSIONS[role] || [];
   if (list.indexOf('*') >= 0) return true;
   return list.indexOf(action) >= 0;
+}
+
+/* I permessi **effettivi** di una persona: quelli del suo ruolo, meno le
+   scritture che la separazione dei compiti toglie. Regola del prodotto: **tutti
+   vedono tutto**, e ognuno modifica solo ciò che gli compete.
+   - con la separazione accesa, il coach non scrive nutrizione né dati di salute;
+   - il nutrizionista non scrive il piano di allenamento (non ne ha il permesso);
+   - gruppi, comunicazioni e messaggi restano a entrambi.
+   Le letture non si tolgono mai: la separazione riguarda le modifiche. */
+const NUTRITION_WRITES = ['plans:write', 'nutrition:presets', 'health:write', 'tests:write'];
+
+function effectivePermissions(role, separationOn) {
+  const list = permissionsFor(role);
+  if (!separationOn) return list;
+  if (role === 'coach') {
+    return list.filter(function (action) { return NUTRITION_WRITES.indexOf(action) < 0; });
+  }
+  return list;
 }
 
 /* Chi entra nel gestionale vero e proprio (piani, atleti, messaggi). */
@@ -394,6 +415,8 @@ module.exports = {
   isAdmin,
   isNutritionist,
   isCoachRole,
+  effectivePermissions,
+  NUTRITION_WRITES,
   hashPassword,
   makePassword,
   verifyPassword,

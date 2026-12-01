@@ -76,6 +76,22 @@ async function handle(ctx) {
   const path = ctx.pathname;
   ensureState(state);
 
+  /* Tutti leggono il calendario; a **modificare gli allenamenti** è il coach.
+     Con la separazione dei compiti accesa il nutrizionista non cambia le sedute,
+     ma può mettere in calendario visite e scadenze: quelle riguardano la salute,
+     che è sua. */
+  if ((path === '/api/calendar/events' || path === '/api/calendar/events/move') &&
+      ctx.req.method !== 'GET' && ctx.canWriteTraining === false) {
+    const body = (await ctx.body(ctx.req)) || {};
+    const type = String(body.type || '');
+    if (['visita', 'scadenza'].indexOf(type) < 0) {
+      return ctx.json(ctx.res, 403, {
+        error: 'il piano di allenamento è del coach: il nutrizionista mette in calendario visite e scadenze',
+        code: 'training-role-required'
+      });
+    }
+  }
+
   /* ==================== calendario ==================== */
   if (path === '/api/calendar' && ctx.req.method === 'GET') {
     const from = String(ctx.params.get('from') || '');
