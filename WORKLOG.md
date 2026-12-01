@@ -1,12 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.7 (audit dei pannelli: Render, Supabase, GitHub, Resend).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.8 (contatori della sveglia su `/opsz` e correzione di un mio errore).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.7)
+## Stato attuale (4.17.8)
+
+- **Pubblicato**: **4.17.8** — `/opsz` espone anche `uptimeMinutes` e `probes`
+  (quante chiamate alle sonde ha ricevuto il processo in vita): con `workMinutes`
+  le tre cifre misurano davvero la sveglia. Schema 17 invariato.
+- **Correzione di un errore mio**: i «13 riavvii da freddo in 24 ore» non
+  esistono. Riletto il pannello Render, la scheda *Events* contiene **solo
+  eventi di deploy**, nessuno spegnimento: quei riavvii erano i miei push, non
+  risvegli, e i deploy erano una decina nelle ultime 21 ore. La conclusione sul
+  sonno era un'inferenza presentata come misura; i documenti che la dicevano
+  (4.17.7, `ADMIN.md`, blocco sotto) sono stati corretti. Restano fatti misurati:
+  le corse pianificate di GitHub sono 12 in tutto lo storico, con distanze di
+  ~20 ore invece di una ogni 10 minuti; e la storia delle copie orarie su
+  Supabase mostra che il servizio ha dormito in passato (61 righe ≈ 2 giorni),
+  ma non si può datarne il sonno di ieri dai pannelli.
 
 - **Pubblicato**: **4.17.7** — `/opsz` espone `workMinutes` (età del lavoro
   periodico concluso): la sveglia che non sveglia si misura senza pannelli.
@@ -34,12 +48,12 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
     nell'archivio e artefatto cifrato notturno su GitHub.
   - **Sveglia**: **misurato**: le corse pianificate di `keepalive.yml` arrivano
     **una al giorno** (21:32, 01:26, 19:12; l'ultima #22 alle 21:32 del 30/11,
-    verde, 9 s) invece di 144, e Render si è riavviato da freddo 13 volte in 24
-    ore, con buchi fino a 4 ore e mezza. Il cron di GitHub sveglia il servizio
-    quando parte ma **non garantisce la puntualità**: la via che funziona è un
-    pinger esterno su `/api/ping` ogni 5 minuti o un'istanza sempre accesa.
-    `GET /opsz` espone da questa versione `workMinutes`, l'età dell'ultimo giro:
-    cresce quando la sveglia non sveglia.
+    verde, 9 s) invece di 144 — 12 in tutto lo storico del workflow. Il cron di
+    GitHub sveglia il servizio quando parte ma **non garantisce la puntualità**.
+    Sui risvegli: la scheda *Events* di Render non ne registra; i «13 riavvii da
+    freddo» di una prima stesura erano **deploy** (vedi la correzione nella
+    4.17.8). Ora si misura con `GET /opsz`: `uptimeMinutes` (riparte = sonno),
+    `probes` (ferme = nessun pinger), `workMinutes` (cresce = lavoro fermo).
   - **Backup**: copia fuori sede presente (`opsz.backupRecent`, artefatto cifrato
     del workflow notturno) e copie orarie nell'archivio (61, ~2 giorni per via
     del sonno del servizio). L'ultima corsa **pianificata** del backup è fallita

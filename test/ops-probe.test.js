@@ -100,13 +100,20 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   const after = await get('/opsz');
   assert.equal(after.status, 200);
   assert.deepEqual(Object.keys(after.body).sort(),
-    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'ready', 'snapshot', 'workMinutes']);
+    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'probes', 'ready', 'snapshot', 'uptimeMinutes', 'workMinutes']);
   assert.equal(after.body.ok, true);
   assert.equal(after.body.backup, true);
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
   assert.equal(after.body.workMinutes, 0, 'il lavoro appena concluso ha età zero');
+  /* La sveglia si misura, non si indovina: questo processo è appena nato e ha
+     già ricevuto le sonde del test. */
+  assert.equal(after.body.uptimeMinutes, 0, 'processo appena avviato');
+  assert.ok(after.body.probes.readyz >= 1, 'il polling su /readyz deve essere contato');
+  assert.ok(after.body.probes.opsz >= 2, 'ogni lettura di /opsz si conta');
+  assert.equal(after.body.probes.lastPath, '/opsz');
+  assert.ok(Number.isFinite(after.body.probes.lastMinutes));
 
   const fresh = await asCoach('/api/backup-status');
   assert.equal(fresh.status, 200);

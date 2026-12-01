@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.7';
+let APP_VERSION = '4.17.8';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1953,6 +1953,33 @@ let lastWorkAt = 0;
 let lastWorkOkAt = 0;
 const WAKE_MIN_INTERVAL_MS = 55 * 1000;
 
+/* Contatori delle sonde pubbliche, tenuti in memoria (nessuna scrittura
+   sull'archivio, nessun dato personale). Rispondono a una domanda che i pannelli
+   non sanno rispondere: «il pinger esterno sta davvero chiamando il servizio?».
+   Insieme a `uptimeMinutes` distinguono una sveglia che funziona da un processo
+   appena nato: se l'uptime torna a zero senza un deploy, il servizio è stato
+   sospeso e risvegliato; se `readyz` cresce di circa 12 l'ora, qualcuno lo
+   chiama ogni cinque minuti. */
+const PROBE_HITS = { healthz: 0, readyz: 0, opsz: 0, ping: 0, lastAt: 0, lastPath: '' };
+
+function noteProbe(name, path) {
+  if (PROBE_HITS[name] === undefined) return;
+  PROBE_HITS[name] += 1;
+  PROBE_HITS.lastAt = Date.now();
+  PROBE_HITS.lastPath = String(path || '');
+}
+
+function probesSnapshot() {
+  return {
+    healthz: PROBE_HITS.healthz,
+    readyz: PROBE_HITS.readyz,
+    opsz: PROBE_HITS.opsz,
+    ping: PROBE_HITS.ping,
+    lastPath: PROBE_HITS.lastPath,
+    lastMinutes: PROBE_HITS.lastAt ? Math.round((Date.now() - PROBE_HITS.lastAt) / 60000) : null
+  };
+}
+
 /* La sveglia esterna (ping, monitor, cron-job.org) approfitta per fare anche il
    lavoro periodico: senza, su un piano che sospende il processo i promemoria
    arriverebbero solo se il timer fosse sveglio. Non blocca la risposta e non
@@ -2325,6 +2352,7 @@ async function api(req, res, pathname, searchParams) {
      sveglio il servizio quando il piano lo sospende per inattività. La sonda
      per il proxy è /healthz, gestita prima dei file statici. */
   if (pathname === '/api/ping' && req.method === 'GET') {
+    noteProbe('ping', pathname);
     /* Ogni sveglia esterna è anche un'occasione per il lavoro periodico: così
        i promemoria e il riepilogo non dipendono dal timer di un processo che
        il piano gratuito sospende. Il lavoro non blocca la risposta. */
@@ -5601,6 +5629,7 @@ const server = http.createServer((req, res) => {
      processo vivo, anche mentre l'archivio carica. Deve stare prima dei file
      statici, che per ogni altro percorso ripiegano su index.html. */
   if (pathname === '/healthz') {
+    noteProbe('healthz', pathname);
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store'
@@ -5609,6 +5638,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/readyz' || pathname === '/opsz') {
+    noteProbe(pathname === '/readyz' ? 'readyz' : 'opsz', pathname);
     void (async function () {
       const ready = storageReady && !storageBlocker() && await storageProbe();
       const ops = state && state.ops || {};
@@ -5628,7 +5658,14 @@ const server = http.createServer((req, res) => {
       });
       const ok = pathname === '/readyz' ? status.ready : status.ok;
       res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(pathname === '/readyz' ? { ok, ready: status.ready } : Object.assign({ ok }, status)));
+      res.end(JSON.stringify(pathname === '/readyz'
+        ? { ok, ready: status.ready }
+        : Object.assign({ ok }, status, {
+          /* Quanto è vivo questo processo e quante volte le sonde l'hanno
+             chiamato: è la misura della sveglia, non un'ipotesi. */
+          uptimeMinutes: Math.round((Date.now() - BOOTED_AT) / 60000),
+          probes: probesSnapshot()
+        })));
     })();
     return;
   }

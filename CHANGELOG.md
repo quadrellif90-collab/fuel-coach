@@ -3,16 +3,46 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.8] — 2026-12-01
+
+### Corretto — un dato sbagliato che avevo scritto io
+- **I «13 riavvii da freddo in 24 ore» non esistono.** Riletto il pannello
+  Render: la scheda *Events* contiene **solo eventi di deploy**, nessuno
+  spegnimento o riavvio per inattività, e i deploy sono quelli dei miei push
+  (≈10 in 21 ore). Quei riavvii erano **deploy**, non risvegli. La conclusione
+  sul sonno del servizio non era dimostrata: era un'inferenza presentata come
+  misura. Corretta in `CHANGELOG` 4.17.7, `ADMIN.md` e `WORKLOG.md`.
+- **Le corse pianificate di GitHub restano un fatto misurato**: 12 in tutto lo
+  storico del workflow, con distanze di ~20 ore, invece di una ogni 10 minuti.
+
+### Aggiunto — la sveglia si misura, non si deduce
+- **`GET /opsz` espone due misure nuove**, senza toccare l'archivio e senza dati
+  personali:
+  - `uptimeMinutes`: da quanti minuti è vivo questo processo. Se torna a zero
+    senza un deploy, il servizio è stato sospeso e risvegliato.
+  - `probes`: quante volte `/healthz`, `/readyz`, `/opsz` e `/api/ping` sono
+    state chiamate da quando il processo è partito, con l'ultima rotta e quanti
+    minuti fa. Con un pinger ogni cinque minuti `readyz` cresce di ~12 l'ora; se
+    resta a zero, nessuno sta svegliando il servizio.
+- Insieme a `workMinutes` (4.17.7) le tre cifre bastano: **uptime che riparte =
+  sonno; `probes` ferme = nessun pinger; `workMinutes` che cresce = lavoro
+  periodico fermo.**
+
+### Test
+- `test/ops-probe.test.js`: la sonda espone i campi nuovi, il polling su
+  `/readyz` viene contato, `lastPath` è `/opsz` e `uptimeMinutes` è 0 in un
+  server appena avviato.
+
 ## [4.17.7] — 2026-12-01
 
 ### Aggiunto — la lacuna della sveglia si misura, non si indovina
 - **`GET /opsz` espone `workMinutes`**: l'età del lavoro periodico concluso più
-  di recente. L'audit nei pannelli ha mostrato il difetto vero: Render si è
-  riavviato da freddo **13 volte in 24 ore** con buchi fino a 4 ore e mezza, e
-  le corse *pianificate* di GitHub sono arrivate **una al giorno** (21:32,
-  01:26, 19:12) invece di 144, tutte verdi. Il cron di GitHub sveglia il
-  servizio quando parte, ma non si può contare sulla sua puntualità: ora lo si
+  di recente. Le corse *pianificate* di GitHub sono arrivate **una al giorno**
+  (21:32, 01:26, 19:12) invece di 144, tutte verdi: il cron di GitHub sveglia il
+  servizio quando parte, ma non si può contare sulla sua puntualità. Ora lo si
   vede senza aprire nulla.
+  *La frase sui riavvii da freddo della prima stesura era sbagliata: vedi la
+  correzione nella 4.17.8.*
 - **`RUNBOOK.md` corretto**: diceva che `/opsz` «richiede il token di backup» —
   è pubblica. Ora la tabella dei numeri la cita con `workMinutes`.
 - **`ADMIN.md`**: la sezione della sveglia riporta i numeri misurati e le tre

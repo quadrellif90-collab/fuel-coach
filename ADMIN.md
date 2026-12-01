@@ -536,13 +536,18 @@ calorie, acqua, peso, FC a riposo, HRV).
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia
 sveglio. Con Render Free il servizio dorme dopo 15 minuti di inattività.
 
-**Misurato il 01/12/2026** (storia dei run di GitHub e dei riavvii di Render):
+**Misurato il 01/12/2026** (storia dei run di GitHub e scheda *Events* di Render):
 le corse *pianificate* di `keepalive.yml` sono arrivate **una al giorno**
-(21:32, 01:26, 19:12) invece di 144, e il servizio si è riavviato da freddo
-**13 volte in 24 ore**, con buchi fino a quattro ore e mezza. Il cron di GitHub
-sveglia il servizio quando parte, ma **non si può contare sulla sua
-puntualità**: GitHub dichiara che i job pianificati vengono ritardati o scartati
-nei periodi di carico.
+(21:32, 01:26, 19:12) invece di 144. Il cron di GitHub sveglia il servizio quando
+parte, ma **non si può contare sulla sua puntualità**: GitHub dichiara che i job
+pianificati vengono ritardati o scartati nei periodi di carico.
+
+Sul sonno del servizio: la scheda *Events* di Render contiene **solo eventi di
+deploy** (una decina nelle ultime 21 ore, tutti da push su `main`), nessuno
+spegnimento registrato. I riavvii attribuiti all'inattività in una prima stesura
+di questo documento erano quindi **deploy**, non risvegli: il sonno non è
+dimostrato dai pannelli, e per misurarlo servono le tre cifre di `/opsz` qui
+sotto.
 
 - **consigliato**: un pinger esterno gratuito (cron-job.org, UptimeRobot) su
   `https://tuo-sito/api/ping` ogni 5 minuti: il ping fa partire anche coda,
@@ -553,9 +558,13 @@ nei periodi di carico.
   `POST /api/cron/tick` — meglio di niente, ma con la frequenza misurata sopra;
 - **unica garanzia**: istanza sempre accesa (piano a pagamento di Render).
 
-La lacuna si vede da sola: `GET /opsz` (pubblica) riporta `workMinutes`, l'età
-del lavoro periodico concluso più di recente. Con un pinger regolare resta
-bassa; se cresce, la sveglia non sta svegliando il servizio.
+La lacuna si vede da sola, con tre cifre in `GET /opsz` (pubblica):
+
+| Campo | Cosa dice | Come si legge |
+|---|---|---|
+| `uptimeMinutes` | da quanti minuti è vivo il processo | se torna a zero **senza un deploy**, il servizio è stato sospeso e risvegliato |
+| `probes` | quante chiamate a `/healthz`, `/readyz`, `/opsz`, `/api/ping` da quando è partito | con un pinger ogni 5 minuti `readyz` cresce di ~12 l'ora; se resta a zero, nessuno sveglia il servizio |
+| `workMinutes` | età dell'ultimo giro di coda, promemoria e riepilogo concluso | se cresce oltre 25 minuti, il lavoro periodico non gira |
 
 ## 15. Integrazioni e cifratura
 
