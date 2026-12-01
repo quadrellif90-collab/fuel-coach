@@ -20,6 +20,7 @@ const DOMAINS = ['nutrition', 'training'];
 const DAYS = 7;
 const MAX_MEALS = 6;
 const MAX_ITEMS = 12;
+const MAX_NEW_FOODS = 10;
 const MAX_SESSIONS = 7;
 const MAX_SAVED = 40;
 const SPORTS = ['ciclismo', 'corsa', 'nuoto', 'palestra', 'altro'];
@@ -90,7 +91,8 @@ function buildContext(state, athlete, domain) {
 function schemaOf(domain) {
   if (domain === 'nutrition') {
     return '{ "title": "nome breve del piano", "load": "riposo|leggero|moderato|intenso|molto|gara", ' +
-      '"meals": [ { "name": "uno dei pasti ammessi", "items": [ { "foodId": "identificativo dell\'elenco", "grams": 120 } ] } ], ' +
+      '"meals": [ { "name": "uno dei pasti ammessi", "items": [ { "foodId": "identificativo dell\'elenco oppure new:<chiave>", "grams": 120 } ] } ], ' +
+      '"newFoods": [ { "key": "riso", "name": "Riso basmati", "category": "Cereali", "unit": "g", "kcal": 350, "p": 8, "c": 78, "fat": 1 } ], ' +
       '"assignDay": 0, "asPreset": false, "note": "perché, in una o due righe" }';
   }
   return '{ "title": "nome breve della settimana", "sessions": [ { "day": 0, "title": "seduta", "sport": "ciclismo", ' +
@@ -110,6 +112,8 @@ function buildMessages(input) {
     'Proponi, non decidi: una persona (' + who + ') legge la proposta e la approva o la rifiuta, e solo la sua approvazione la applica.',
     'Rispondi esclusivamente con un oggetto JSON valido: nessun testo prima o dopo, nessun commento, nessun blocco di codice.',
     'Usa solo gli identificativi presenti negli elenchi: non inventare alimenti, schemi, giorni o sport.',
+    'Puoi proporre alimenti nuovi (newFoods) con i valori per 100 g, ma entrano nella libreria solo dopo l\'approvazione: preferisci quelli esistenti e dichiara valori che conosci.',
+    'Per citare un alimento nuovo dentro un pasto usa "new:<chiave>", dove <chiave> è la chiave del newFoods.',
     'Se un dato manca, scegli un valore prudente e spiegalo nella nota.',
     'Niente consigli medici, diagnosi o integrazione farmacologica.'
   ].join(' ');
@@ -175,8 +179,123 @@ function jsonOf(value) {
   try { return JSON.parse(candidate.slice(start, end + 1)); } catch (e) { return null; }
 }
 
+function round1(value) {
+  return Math.round(Number(value) * 10) / 10 || 0;
+}
+
+function normName(value) {
+  return diary.normalizeName(value).join(' ');
+}
+
+/* Se l'alimento proposto è lo stesso che è già in libreria, non si duplica:
+   si usa quello che c'è. Solo un nome identico (o quasi) vale, per non
+   fondere due alimenti diversi in uno. */
+function matchExistingFood(foods, name) {
+  const wanted = normName(name);
+  if (!wanted) return null;
+  let best = null;
+  let bestScore = 0;
+  (Array.isArray(foods) ? foods : []).forEach(function (food) {
+    if (!food || !food.name) return;
+    if (normName(food.name) === wanted) { best = food; bestScore = 1; return; }
+    if (bestScore >= 1) return;
+    const score = diary.nameScore(name, food.name);
+    if (score > bestScore) { bestScore = score; best = food; }
+  });
+  return bestScore >= 0.9 ? best : null;
+}
+
+function keyOf(value, fallback) {
+  const key = String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return key || String(fallback || '');
+}
+
+function macro(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(100, n);
+}
+
+/* Valori di un alimento nuovo: si accettano solo numeri sensati; se le calorie
+   mancano o sono fuori scala si calcolano dai macro (4/4/9). Un alimento con
+   tutti i macro a zero non serve a nessuno e si scarta. */
+function cleanMacros(row) {
+  const p = macro(row && row.p);
+  const c = macro(row && row.c);
+  const fat = macro(row && row.fat);
+  if (p === null && c === null && fat === null) return null;
+  const protein = p || 0;
+  const carbs = c || 0;
+  const fats = fat || 0;
+  if (protein + carbs + fats <= 0) return null;
+  let kcal = Number(row && row.kcal);
+  if (!Number.isFinite(kcal) || kcal <= 0 || kcal > 900) kcal = protein * 4 + carbs * 4 + fats * 9;
+  return {
+    kcal: Math.round(Math.min(900, Math.max(0, kcal))),
+    p: round1(protein),
+    c: round1(carbs),
+    fat: round1(fats)
+  };
+}
+
 function cleanNutrition(raw, ctx, report) {
   const wanted = load(raw && raw.load);
+  /* Alimenti nuovi: l'AI può proporli, ma restano nella proposta finché la
+     persona non li approva. Un nome che esiste già non si duplica, un alimento
+     senza valori utilizzabili non entra, e le calorie incoerenti si ricalcolano
+     invece di essere prese per buone. */
+  const foods = [];
+  const byKey = {};
+  (Array.isArray(raw && raw.newFoods) ? raw.newFoods : []).slice(0, MAX_NEW_FOODS).forEach(function (row) {
+    const name = text(row && row.name, 80);
+    if (name.length < 2) return;
+    const key = keyOf((row && row.key) || name, 'f' + (foods.length + 1));
+    if (byKey[key]) return;
+    const existing = matchExistingFood(ctx.foods, name);
+    if (existing) {
+      byKey[key] = { foodId: String(existing.id) };
+      if (report.mapped) report.mapped.push(name);
+      return;
+    }
+    const macros = cleanMacros(row);
+    if (!macros) {
+      if (report.unknown) report.unknown.push(name);
+      return;
+    }
+    const food = {
+      key: key,
+      name: name,
+      category: text(row && row.category, 40) || 'Altro',
+      unit: String(row && row.unit) === 'ml' ? 'ml' : 'g',
+      kcal: macros.kcal,
+      p: macros.p,
+      c: macros.c,
+      fat: macros.fat
+    };
+    byKey[key] = { food: food };
+    foods.push(food);
+  });
+  /* Un alimento si cita con l'identificativo della libreria, con `new:<chiave>`
+     (uno di quelli proposti) oppure per nome: in tutti i casi deve esistere
+     qualcosa, altrimenti la voce si scarta e si conta. */
+  const resolve = function (item) {
+    const given = String((item && item.foodId) || '');
+    if ((ctx.foodIds || []).indexOf(given) >= 0) return given;
+    const key = given.indexOf('new:') === 0 ? keyOf(given.slice(4), '') : '';
+    if (key && byKey[key]) {
+      const hit = byKey[key];
+      return hit.foodId ? hit.foodId : 'new:' + hit.food.key;
+    }
+    const byName = String((item && item.foodName) || '');
+    if (byName) {
+      const proposed = foods.find(function (food) { return normName(food.name) === normName(byName); });
+      if (proposed) return 'new:' + proposed.key;
+      const existing = matchExistingFood(ctx.foods, byName);
+      if (existing) return String(existing.id);
+    }
+    return '';
+  };
   const meals = [];
   (Array.isArray(raw && raw.meals) ? raw.meals : []).slice(0, MAX_MEALS).forEach(function (entry) {
     const name = diary.normalizeMeal(entry && entry.name);
@@ -184,11 +303,11 @@ function cleanNutrition(raw, ctx, report) {
     if (meals.some(function (meal) { return meal.name === name; })) return;
     const items = [];
     (Array.isArray(entry && entry.items) ? entry.items : []).slice(0, MAX_ITEMS).forEach(function (item) {
-      const foodId = String((item && item.foodId) || '');
+      const foodId = resolve(item);
       const amount = grams(item && item.grams);
       if (!amount) return;
-      if ((ctx.foodIds || []).indexOf(foodId) < 0) {
-        report.unknown.push(foodId || '(vuoto)');
+      if (!foodId) {
+        if (report.unknown) report.unknown.push(String((item && item.foodId) || (item && item.foodName) || '(vuoto)'));
         return;
       }
       if (items.some(function (row) { return row.foodId === foodId; })) return;
@@ -197,7 +316,7 @@ function cleanNutrition(raw, ctx, report) {
     if (items.length) meals.push({ name: name, items: items });
   });
   if (!meals.length) {
-    return { error: 'la proposta non contiene alimenti della libreria: nessun alimento inventato viene accettato' };
+    return { error: 'la proposta non contiene alimenti riconoscibili: nessun alimento inventato senza valori viene accettato' };
   }
   return {
     value: {
@@ -205,6 +324,7 @@ function cleanNutrition(raw, ctx, report) {
       title: text(raw && raw.title, 120) || 'Proposta di piano',
       load: wanted || 'moderato',
       meals: meals,
+      foods: foods,
       assignDay: dayIndex(raw && raw.assignDay),
       asPreset: !!(raw && raw.asPreset === true && wanted),
       note: text(raw && raw.note, 600)
@@ -252,10 +372,10 @@ function parseProposal(value, options) {
   const ctx = opts.context || {};
   const raw = jsonOf(value);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'la risposta non è un JSON valido' };
-  const report = { unknown: [] };
+  const report = { unknown: [], mapped: [] };
   const cleaned = domain === 'nutrition' ? cleanNutrition(raw, ctx, report) : cleanTraining(raw, ctx, report);
   if (cleaned.error) return cleaned;
-  return { value: cleaned.value, unknown: report.unknown.slice(0, 20) };
+  return { value: cleaned.value, unknown: report.unknown.slice(0, 20), mapped: report.mapped.slice(0, 20) };
 }
 
 /* Riga leggibile per la scheda: dice cosa contiene la proposta, non la loda. */
@@ -264,6 +384,7 @@ function summary(proposal) {
   if (proposal.kind === 'nutrition') {
     const items = proposal.meals.reduce(function (total, meal) { return total + meal.items.length; }, 0);
     const parts = [proposal.meals.length + ' pasti', items + ' alimenti', 'carico ' + proposal.load];
+    if (Array.isArray(proposal.foods) && proposal.foods.length) parts.push('+' + proposal.foods.length + ' alimenti nuovi');
     if (proposal.assignDay !== null && proposal.assignDay !== undefined) parts.push('giorno ' + (Number(proposal.assignDay) + 1));
     if (proposal.asPreset) parts.push('predefinito del carico');
     return parts.join(' · ');
@@ -330,9 +451,54 @@ function applyProposal(state, proposal, options) {
       : null;
     if (replaceId && !target) return { error: 'lo schema da modificare non esiste più: ricarica la scheda' };
     const schemeId = target ? target.id : maker('scheme');
-    const meals = proposal.meals.map(function (meal) {
-      return { name: meal.name, items: meal.items.map(function (item) { return { foodId: item.foodId, grams: item.grams }; }) };
+    /* Alimenti nuovi: si controlla prima che resti qualcosa da applicare, poi
+       si creano in libreria e i pasti puntano agli identificativi veri. Se non
+       resta nessun alimento la proposta non si applica e l'archivio non cambia. */
+    const providedFoods = Array.isArray(proposal.foods) ? proposal.foods : [];
+    const wantedMeals = proposal.meals.map(function (meal) {
+      return {
+        name: meal.name,
+        items: meal.items.map(function (item) {
+          return { foodId: String(item.foodId || ''), grams: item.grams };
+        }).filter(function (item) {
+          return item.foodId && (item.foodId.indexOf('new:') !== 0 ||
+            providedFoods.some(function (food) { return food.key === item.foodId.slice(4); }));
+        })
+      };
+    }).filter(function (meal) { return meal.items.length; });
+    if (!wantedMeals.length) return { error: 'la proposta non contiene alimenti applicabili' };
+    if (!Array.isArray(state.foods)) state.foods = [];
+    const createdFoods = [];
+    const foodIdByKey = {};
+    providedFoods.forEach(function (food) {
+      const foodId = maker('food');
+      state.foods.push({
+        id: foodId,
+        name: food.name,
+        category: food.category || 'Altro',
+        unit: food.unit === 'ml' ? 'ml' : 'g',
+        kcal: food.kcal,
+        p: food.p,
+        c: food.c,
+        fat: food.fat,
+        source: 'ai',
+        verified: false,
+        createdAt: stamp,
+        createdBy: by
+      });
+      foodIdByKey[food.key] = foodId;
+      createdFoods.push({ id: foodId, name: food.name, kcal: food.kcal });
     });
+    const meals = wantedMeals.map(function (meal) {
+      return {
+        name: meal.name,
+        items: meal.items.map(function (item) {
+          const resolved = item.foodId.indexOf('new:') === 0 ? foodIdByKey[item.foodId.slice(4)] : item.foodId;
+          return resolved ? { foodId: resolved, grams: item.grams } : null;
+        }).filter(Boolean)
+      };
+    }).filter(function (meal) { return meal.items.length; });
+    if (!meals.length) return { error: 'la proposta non contiene alimenti applicabili' };
     const wantedLoad = load(proposal.load) || 'moderato';
     if (target) {
       target.meals = meals;
@@ -363,7 +529,7 @@ function applyProposal(state, proposal, options) {
       if (!state.nutritionPresets || typeof state.nutritionPresets !== 'object') state.nutritionPresets = {};
       state.nutritionPresets[wantedLoad] = schemeId;
     }
-    return { kind: 'nutrition', athleteId: athlete.id, schemeId: schemeId, replaced: !!target, day: day, preset: !!proposal.asPreset };
+    return { kind: 'nutrition', athleteId: athlete.id, schemeId: schemeId, replaced: !!target, day: day, preset: !!proposal.asPreset, foods: createdFoods };
   }
 
   const today = String(opts.today || '');
@@ -418,6 +584,7 @@ module.exports = {
   DOMAINS: DOMAINS,
   DAYS: DAYS,
   MAX_SAVED: MAX_SAVED,
+  MAX_NEW_FOODS: MAX_NEW_FOODS,
   SPORTS: SPORTS,
   config: config,
   domainsFor: domainsFor,

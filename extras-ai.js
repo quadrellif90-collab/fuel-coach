@@ -98,9 +98,18 @@
     var unknown = row.unknown ? '<span class="chip">' + esc(row.unknown) + ' voci scartate</span>' : '';
     var day = row.payload && row.payload.assignDay !== null && row.payload.assignDay !== undefined
       ? '<span class="chip">' + esc(DAYS[row.payload.assignDay] || '') + '</span>' : '';
+    /* Alimenti nuovi: restano nella proposta finché non si approva. I valori
+       sono proposti, non verificati: la scheda lo dice, non lo nasconde. */
+    var newFoods = row.payload && Array.isArray(row.payload.foods) ? row.payload.foods : [];
+    var foods = newFoods.length
+      ? '<div class="hint" style="margin:4px 0 0">Alimenti nuovi, in libreria solo se approvi: ' +
+        newFoods.map(function (food) {
+          return esc(food.name) + ' (' + esc(food.kcal) + ' kcal · P ' + esc(food.p) + ' · C ' + esc(food.c) + ' · G ' + esc(food.fat) + ')';
+        }).join(' · ') + '. Valori proposti: controllali.</div>'
+      : '';
     return '<div class="list-row" style="align-items:flex-start">' +
         '<div class="grow"><b>' + esc(title) + '</b>' +
-          '<div class="hint" style="margin:0">' + esc(row.summary) + '</div>' + note + '</div>' +
+          '<div class="hint" style="margin:0">' + esc(row.summary) + '</div>' + note + foods + '</div>' +
         '<div class="row wrap" style="gap:6px;justify-content:flex-end;flex:0 0 auto">' + day + unknown +
           '<button class="btn sm" data-ai="approve" data-id="' + esc(row.id) + '">Approva</button>' +
           '<button class="btn sm ghost" data-ai="reject" data-id="' + esc(row.id) + '">Rifiuta</button>' +
@@ -134,7 +143,7 @@
     var schemeOptions = '<option value="">— crea uno schema nuovo —</option>' + schemes.map(function (scheme) {
       return '<option value="' + esc(scheme.id) + '">' + esc(scheme.name || scheme.id) + (scheme.load ? ' · ' + esc(scheme.load) : '') + '</option>';
     }).join('');
-    return '<p class="hint" style="margin:0 0 8px">Scrivi cosa ti serve. L’assistente usa solo gli alimenti e i giorni che esistono: quello che inventa viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
+    return '<p class="hint" style="margin:0 0 8px">Scrivi cosa ti serve. L’assistente usa gli alimenti e i giorni che esistono e può <b>proporre alimenti nuovi</b> con i valori per 100 g: quelli entrano in libreria solo se approvi, segnati come non verificati. Quello che propone senza valori viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
       '<div class="grid g2">' +
         '<label class="field"><span>Ambito</span><select class="input" data-ai-kind>' + kindOptions + '</select></label>' +
         '<label class="field"><span>Giorno da assegnare</span><select class="input" data-ai-day>' + dayOptions + '</select></label>' +
@@ -204,9 +213,12 @@
   }
 
   function decide(kind, proposalId) {
+    var row = (cache.proposals || []).filter(function (item) { return item.id === proposalId; })[0] || null;
+    var fresh = row && row.payload && Array.isArray(row.payload.foods) ? row.payload.foods.length : 0;
     var ask = kind === 'approve'
-      ? 'Approvare la proposta? Da questo momento entra nel piano dell’atleta.'
-      : 'Rifiutare la proposta? Nessun piano cambia.';
+      ? 'Approvare la proposta? Da questo momento entra nel piano dell’atleta.' +
+        (fresh ? ' Verranno aggiunti ' + fresh + ' alimenti alla libreria, con i valori proposti: controllali.' : '')
+      : 'Rifiutare la proposta? Nessun piano e nessun alimento cambia.';
     var go = function () {
       api('POST', '/api/ai/proposal/' + kind, { id: proposalId }).then(function () {
         cache.proposals = (cache.proposals || []).filter(function (row) { return row.id !== proposalId; });

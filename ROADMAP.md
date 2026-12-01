@@ -183,9 +183,9 @@ dimostrare (un alimento, un giorno, un atleta) non entra.
 - [x] **M7-01** L'AI propone solo nel proprio ambito e solo l'approvazione la applica (P1)
   - *Prova*: `ai.js` (`applyProposal`), `routes/ai.js` (`/api/ai/proposal/approve`), `test/ai.test.js`.
   - *Accetta quando*: il nutrizionista non può proporre allenamento, il coach non può proporre nutrizione, e finché non si approva nessun piano cambia.
-- [x] **M7-02** L'AI non inventa alimenti: quelli fuori libreria si scartano e si contano (P1)
-  - *Prova*: `ai.js` (`report.unknown.push`), `test/ai.test.js` con un identificativo inventato.
-  - *Accetta quando*: una proposta con un alimento che non esiste entra senza quell'alimento (o viene rifiutata se non ne resta nessuno), e il numero degli scarti è visibile.
+- [x] **M7-02** Un alimento proposto dall'AI entra in libreria solo se approvato, marcato come non verificato (P1)
+  - *Prova*: `ai.js` (`source: 'ai'`, `verified: false`) e `test/ai.test.js` con `new:quinoa`, un nome che esiste già e un alimento senza valori.
+  - *Accetta quando*: un alimento nuovo resta nella proposta finché la persona non l'approva, non duplica un nome già in libreria, non entra senza valori utilizzabili, e una volta approvato si sa che è proposto e non verificato.
 - [x] **M7-03** Senza chiave l'assistente è spento e lo dice (P1)
   - *Prova*: `routes/ai.js` (`ai-not-configured`), `extras-ai.js` («Assistente non configurato»).
   - *Accetta quando*: senza `AI_API_KEY` la generazione non compare e il riquadro spiega come accenderla; i conti del giorno funzionano lo stesso.

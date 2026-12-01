@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.20.0 (assistente AI con approvazione, conti del giorno calcolati).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.21.0 (l'assistente propone alimenti nuovi, che entrano in libreria solo se approvati).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,35 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.20.0)
+## Stato attuale (4.21.0)
+
+- **Pubblicato**: **4.21.0** — l'assistente può proporre **alimenti nuovi**, che
+  entrano in libreria solo con l'approvazione:
+  - `ai.js`: `newFoods` fino a 10 per proposta (`key`, `name`, `category`,
+    `unit`, `kcal`, `p`, `c`, `fat`), citabili nei pasti come `new:<chiave>` o
+    per nome. `cleanMacros` ricalcola le calorie dai macro quando sono fuori
+    scala (4/4/9), ferma i macro a 0–100 e scarta un alimento con tutti i macro
+    a zero. `matchExistingFood` non duplica un nome già in libreria (finisce in
+    `mapped`). `applyProposal` crea gli alimenti **solo** durante
+    l'approvazione con `source: 'ai'` e `verified: false`, e riscrive gli
+    identificativi dei pasti su quelli veri; se dopo i controlli non resta
+    nessun alimento la proposta non si applica.
+  - `routes/ai.js`: tetto di libreria (8.000 voci) con `409 ai-library-full`,
+    `newFoods` nel registro di `ai.approve`.
+  - `extras-ai.js`: gli alimenti nuovi sono elencati nella proposta con i
+    valori, la conferma dice quanti ne entreranno in libreria, e il modulo
+    avvisa che sono proposti e non verificati.
+  - Roadmap: **M7-02** riscritto (alimento proposto → in libreria solo se
+    approvato), prova aggiornata; totale invariato 31/46.
+- **Da fare tu** (invariato): registrare `AI_API_KEY` per accendere
+  l'assistente; password di collaudo di `mattia.collinucci`; account del
+  nutrizionista prima di `separationOfDuties`; dominio Resend; pinger esterno;
+  DPIA e supporto.
+- **Non verificato**: la CI su questa versione, la generazione con un fornitore
+  vero e il riquadro in un browser reale. Le prove sono `test/ai.test.js` e
+  `test/auto.test.js`.
+
+## Stato precedente (4.20.0)
 
 - **Pubblicato**: **4.20.0** — assistente AI che propone e non decide, più i
   conti del giorno calcolati per ogni atleta:

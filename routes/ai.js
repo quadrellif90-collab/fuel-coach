@@ -208,6 +208,12 @@ async function handle(ctx) {
     if (!A.allowed(role, row.kind)) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta la decide chi ha quell’ambito', code: 'ai-domain' });
     }
+    /* Alimenti nuovi: entrano in libreria solo con l'approvazione, quindi il
+       tetto si controlla qui, prima di toccare l'archivio. */
+    const newFoods = row.payload && Array.isArray(row.payload.foods) ? row.payload.foods.length : 0;
+    if (newFoods && list(ctx.state.foods).length + newFoods > 8000) {
+      return ctx.json(ctx.res, 409, { error: 'libreria alimenti piena: elimina qualche voce prima di approvare', code: 'ai-library-full' });
+    }
     const before = JSON.parse(JSON.stringify({
       athletes: ctx.state.athletes,
       schemes: ctx.state.schemes,
@@ -243,7 +249,7 @@ async function handle(ctx) {
       delete row.decidedAt; delete row.decidedBy; delete row.applied;
       return ctx.json(ctx.res, 503, { error: 'approvazione non salvata: nessuna modifica applicata', code: 'ai-save' });
     }
-    ctx.audit('ai.approve', row.id, { kind: row.kind, athleteId: row.athleteId });
+    ctx.audit('ai.approve', row.id, { kind: row.kind, athleteId: row.athleteId, newFoods: Array.isArray(applied.foods) ? applied.foods.length : 0 });
     return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), applied: applied });
   }
 

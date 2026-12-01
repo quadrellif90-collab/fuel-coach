@@ -1,5 +1,30 @@
 # Changelog
 
+## [4.21.0] — 2026-12-02
+
+### L'assistente può proporre alimenti nuovi, e entrano in libreria solo se approvi
+- **Nuovo schema della proposta**: oltre ai pasti, l'AI può restituire
+  `newFoods` (nome, categoria, unità, kcal, proteine, carboidrati, grassi per
+  100 g) e citarli nei pasti come `new:<chiave>` (o per nome). Massimo 10 per
+  proposta.
+- **Niente si scrive prima dell'approvazione**: gli alimenti nuovi vivono nella
+  proposta; `applyProposal` li crea in `state.foods` solo durante
+  l'approvazione, con `source: 'ai'` e `verified: false`, e i pasti dello schema
+  puntano agli identificativi veri. Una proposta mai approvata non tocca la
+  libreria.
+- **Difese sui valori**: kcal fuori scala (≤ 0 o > 900) si ricalcolano dai macro
+  (proteine 4, carboidrati 4, grassi 9); i macro si fermano a 0–100 g per 100 g;
+  un alimento con tutti i macro a zero non entra.
+- **Niente doppioni**: se il nome coincide (o quasi) con un alimento già in
+  libreria, si usa quello che c'è e il nome finisce in `mapped`, invece di
+  creare un secondo «Pasta».
+- **La scheda lo dice**: gli alimenti nuovi sono elencati nella proposta con i
+  loro valori, la conferma dichiara quanti ne entreranno in libreria, e il
+  registro scrive `newFoods` in `ai.approve`. Se la libreria è oltre 8.000 voci
+  l'approvazione si ferma con `409 ai-library-full`.
+- Roadmap: passo **M7-02** riscritto — «un alimento proposto entra in libreria
+  solo se approvato, marcato come non verificato» — con la prova aggiornata.
+
 ## [4.20.0] — 2026-12-02
 
 ### Assistente AI: propone, la persona approva

@@ -183,10 +183,11 @@ const RULES = [
     { file: 'test/ai.test.js' }
   ] },
   { id: 'M7-02', evidence: [
-    /* Un alimento fuori libreria si scarta e si conta: la prova è che il
-       conteggio esista e che il test usi un identificativo inventato. */
-    { file: 'ai.js', has: 'report.unknown.push' },
-    { file: 'test/ai.test.js', has: 'f_inventato' }
+    /* Un alimento proposto entra in libreria solo dall'approvazione, e si sa
+       che è proposto: `source` e `verified` sono la prova nel codice. */
+    { file: 'ai.js', has: "source: 'ai'" },
+    { file: 'ai.js', has: 'verified: false' },
+    { file: 'test/ai.test.js', has: 'new:quinoa' }
   ] },
   { id: 'M7-03', evidence: [
     { file: 'routes/ai.js', has: 'ai-not-configured' },

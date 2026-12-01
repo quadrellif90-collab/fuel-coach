@@ -199,6 +199,70 @@ test('se lo schema da modificare è sparito la proposta non si applica', functio
   assert.equal(state.schemes.length, 1, 'lo schema esistente resta com’era');
 });
 
+test('l’AI può proporre un alimento nuovo, con le calorie ricalcolate dai macro', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const answer = JSON.stringify({
+    title: 'Con quinoa',
+    load: 'moderato',
+    newFoods: [{ key: 'quinoa', name: 'Quinoa', category: 'Cereali', unit: 'g', kcal: 5000, p: 14, c: 64, fat: 6 }],
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'new:quinoa', grams: 100 }] }]
+  });
+  const parsed = A.parseProposal(answer, { domain: 'nutrition', context: context });
+  assert.ok(parsed.value, parsed.error || '');
+  assert.equal(parsed.value.foods.length, 1, 'l’alimento nuovo resta nella proposta');
+  /* 5000 kcal non è credibile: si ricalcola dai macro (4/4/9) invece di accettarlo. */
+  assert.equal(parsed.value.foods[0].kcal, 14 * 4 + 64 * 4 + 6 * 9);
+  assert.deepEqual(parsed.value.meals[0].items, [{ foodId: 'new:quinoa', grams: 100 }]);
+  assert.match(A.summary(parsed.value), /\+1 alimenti nuovi/);
+});
+
+test('un alimento che esiste già non viene duplicato in libreria', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const answer = JSON.stringify({
+    newFoods: [{ key: 'pasta', name: 'pasta', kcal: 300, p: 10, c: 60, fat: 1 }],
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'new:pasta', grams: 100 }] }]
+  });
+  const parsed = A.parseProposal(answer, { domain: 'nutrition', context: context });
+  assert.ok(parsed.value, parsed.error || '');
+  assert.equal(parsed.value.foods.length, 0, 'niente doppioni');
+  assert.deepEqual(parsed.value.meals[0].items, [{ foodId: 'f1', grams: 100 }], 'si usa la pasta che c’è');
+  assert.deepEqual(parsed.mapped, ['pasta']);
+});
+
+test('approvare aggiunge gli alimenti nuovi alla libreria, segnati come non verificati', function () {
+  const state = archive();
+  const proposal = {
+    kind: 'nutrition',
+    title: 'Con quinoa',
+    load: 'moderato',
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'new:quinoa', grams: 100 }] }],
+    foods: [{ key: 'quinoa', name: 'Quinoa', category: 'Cereali', unit: 'g', kcal: 366, p: 14, c: 64, fat: 6 }],
+    assignDay: null,
+    asPreset: false,
+    note: ''
+  };
+  const applied = A.applyProposal(state, proposal, { athleteId: 'a1', by: 'st_n', at: 3, idFor: prefix => prefix + '_9' });
+  assert.equal(applied.foods.length, 1);
+  const food = state.foods.filter(row => row.id === applied.foods[0].id)[0];
+  assert.equal(food.name, 'Quinoa');
+  assert.equal(food.kcal, 366);
+  assert.equal(food.source, 'ai', 'si sa da dove arriva');
+  assert.equal(food.verified, false, 'i valori sono proposti, non verificati');
+  const scheme = state.schemes.filter(row => row.id === applied.schemeId)[0];
+  assert.deepEqual(scheme.meals[0].items, [{ foodId: food.id, grams: 100 }], 'lo schema punta all’alimento vero');
+});
+
+test('un alimento nuovo senza valori non entra e la proposta resta senza alimenti', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const answer = JSON.stringify({
+    newFoods: [{ key: 'x', name: 'Prodotto misterioso' }],
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'new:x', grams: 100 }] }]
+  });
+  const parsed = A.parseProposal(answer, { domain: 'nutrition', context: context });
+  assert.ok(parsed.error, 'senza valori non c’è niente da aggiungere');
+  assert.match(parsed.error, /inventat/);
+});
+
 test('la riga per il client non porta dentro la chiave né campi interni', function () {
   const row = A.publicRow({
     id: 'ai_1', kind: 'training', athleteId: 'a1', status: 'proposta', createdAt: 1,
