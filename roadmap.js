@@ -296,6 +296,10 @@ const RULES = [
   { id: 'M11-07', evidence: [
     { file: 'extras-product.js', has: 'data-product-digest' },
     { file: 'routes/coaching.js', has: '/api/coaching/digest' }
+  ] },
+  { id: 'M11-08', evidence: [
+    { file: 'extras.js', has: 'data-coach-note-save' },
+    { file: 'routes/coaching.js', has: '/api/coaching/meal-note' }
   ] }
 ];
 

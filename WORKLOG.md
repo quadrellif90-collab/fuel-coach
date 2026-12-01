@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.33.0 (primo accesso in «Oggi», riepilogo dall'Inbox; M11 7/7).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.34.0 (commento del coach sul singolo pasto; M11 8/8).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,27 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.33.0)
+## Stato attuale (4.34.0)
+
+- **Pubblicato**: **4.34.0** — il coach commenta il singolo pasto:
+  - `extras.js`: pulsante «Commenta» su ogni voce del diario del coach e nota
+    visibile (`Il tuo commento: …`); `data-coach-note-save` con il modulo, e la
+    nota si legge anche nel diario dell'atleta (`dal coach: …`).
+  - Rotta `POST /api/coaching/meal-note` (provata da `test/meal-note.test.js`);
+    il client aggiorna la voce in memoria dopo il successo, senza aspettarsi un
+    formato di risposta che non c'è.
+  - Roadmap: **M11 8/8**, totale **58/68**.
+- **Cosa resta dei quattordici** (codice): coda con presa in carico, report
+  mensile, riparazioni guidate, quote, pagina «stato del sistema», webhook, API
+  documentata, passkey, dispositivi collegati, cifratura dei campi sanitari,
+  estrazione di `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e su 4.33.0; il modulo nell'app in
+  un browser reale.
+
+## Stato precedente (4.33.0)
 
 - **Pubblicato**: **4.33.0** — due riquadri in più, entrambi sopra moduli già
   provati:

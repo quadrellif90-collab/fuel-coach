@@ -510,7 +510,8 @@
         '<div class="hint" style="margin:0">' + (Number(l.kcal) || 0) + ' kcal · P ' +
         FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
         (l.review ? ' · da rivedere' : '') +
-        (l.source ? ' · ' + esc(l.source) : '') + '</div></div>' +
+        (l.source ? ' · ' + esc(l.source) : '') +
+        (l.coachNote && l.coachNote.text ? ' · <b>dal coach:</b> ' + esc(l.coachNote.text) : '') + '</div></div>' +
         '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi" style="max-width:78px">' +
         '<span class="hint" style="margin:0 4px">g</span>' +
         '<button class="btn ghost sm" data-x-foodlog-save="' + esc(l.id) + '">Salva</button>' +
@@ -680,7 +681,11 @@
         items.map(function (l) {
           return '<div class="list-row" style="padding:6px 0"><div class="grow"><b>' + esc(l.foodName || 'alimento') + '</b>' +
             '<div class="hint" style="margin:0">' + (l.grams ? esc(l.grams) + ' g · ' : '') + (Number(l.kcal) || 0) + ' kcal' +
-            (l.source ? ' · ' + esc(l.source) : '') + '</div></div></div>';
+            (l.source ? ' · ' + esc(l.source) : '') + '</div>' +
+            (l.coachNote && l.coachNote.text ? '<div class="hint" style="margin:0"><b>Il tuo commento:</b> ' + esc(l.coachNote.text) + '</div>' : '') +
+            '</div>' +
+            '<button class="btn ghost sm" data-coach-note="' + esc(l.id) + '" data-coach-note-athlete="' + esc(a.id) + '">' +
+              (l.coachNote && l.coachNote.text ? 'Cambia' : 'Commenta') + '</button></div>';
         }).join('') + '</div>';
     }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
 
@@ -747,6 +752,49 @@
         : '<div class="empty">Nessuna attività registrata.</div>') +
     '</div>';
   }
+
+  /* Commento del coach su un singolo pasto: resta attaccato a quella voce, e
+     una nota vuota toglie il commento senza togliere il pasto. */
+  document.addEventListener('click', function (event) {
+    var el = event.target && event.target.closest ? event.target.closest('[data-coach-note]') : null;
+    if (!el) return;
+    event.preventDefault();
+    var athleteId = el.getAttribute('data-coach-note-athlete');
+    var entryId = el.getAttribute('data-coach-note');
+    var athlete = (FC.getState().athletes || []).filter(function (a) { return a.id === athleteId; })[0];
+    var entry = athlete && (athlete.foodLog || []).filter(function (l) { return l.id === entryId; })[0];
+    var current = entry && entry.coachNote ? entry.coachNote.text : '';
+    FC.util.openModal('<h2>Commento sul pasto</h2>' +
+      '<p class="hint">' + esc(entry ? entry.foodName : '') + (entry && entry.meal ? ' · ' + esc(entry.meal) : '') + '</p>' +
+      '<label class="field"><span>Commento per l’atleta</span><textarea class="input" id="coachNoteText" rows="3" maxlength="500">' + esc(current) + '</textarea></label>' +
+      '<p class="hint">Il commento resta su quel pasto, non sul giorno intero. Una nota vuota lo toglie; il pasto resta.</p>' +
+      '<div class="row wrap" style="gap:8px;margin-top:12px">' +
+        '<button class="btn" data-coach-note-save="' + esc(entryId) + '" data-coach-note-athlete="' + esc(athleteId) + '">Salva</button>' +
+        '<button class="btn ghost" data-close>Chiudi</button>' +
+      '</div>');
+  });
+  document.addEventListener('click', function (event) {
+    var el = event.target && event.target.closest ? event.target.closest('[data-coach-note-save]') : null;
+    if (!el) return;
+    event.preventDefault();
+    var athleteId = el.getAttribute('data-coach-note-athlete');
+    var entryId = el.getAttribute('data-coach-note-save');
+    var noteEl = document.getElementById('coachNoteText');
+    var text = noteEl ? String(noteEl.value || '') : '';
+    api('POST', '/api/coaching/meal-note', { athleteId: athleteId, id: entryId, note: text })
+      .then(function () {
+        FC.util.closeModal();
+        var a = (FC.getState().athletes || []).filter(function (row) { return row.id === athleteId; })[0];
+        var entry = a && (a.foodLog || []).filter(function (l) { return l.id === entryId; })[0];
+        if (entry) {
+          var clean = text.trim().slice(0, 500);
+          if (clean) entry.coachNote = { text: clean, by: 'coach', at: Date.now() };
+          else delete entry.coachNote;
+        }
+        X.toast('Commento salvato');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Commento non salvato', true); });
+  });
 
   window.FCCoachViews = {
     diary: coachDiary,

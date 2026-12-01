@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.34.0] — 2026-12-02
+
+### Il coach commenta il singolo pasto del diario
+- **Diario del coach** (`extras.js`, `coachDiary`): ogni voce di oggi ha il
+  pulsante «Commenta» che apre il modulo con la nota; il commento del coach si
+  legge sotto la voce (`Il tuo commento: …`).
+- **Diario dell'atleta** (`extras.js`, `diaryEntryRow`): la nota del coach
+  compare sotto il pasto (`dal coach: …`), quindi l'atleta la legge nel giorno in
+  cui ha mangiato. Il commento resta legato a quel pasto, non al giorno intero, e
+  una nota vuota lo toglie senza togliere il pasto.
+- Salvataggio su `POST /api/coaching/meal-note` (rotta provata da
+  `test/meal-note.test.js`); il client aggiorna la voce in memoria dopo il
+  successo, senza aspettare un formato di risposta che non c'è.
+- **Roadmap**: **M11 8/8**, totale **58/68**.
+
 ## [4.33.0] — 2026-12-02
 
 ### Primo accesso nella giornata e riepilogo dall'Inbox
