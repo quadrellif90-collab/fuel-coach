@@ -3,6 +3,46 @@
 Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
 commit rilasciato, così è possibile tornare indietro senza cercare un hash.
 
+## [4.17.9] — 2026-12-01
+
+### GitHub — cosa c'era nei messaggi e cosa ho fatto
+Lettura di notifiche, sicurezza, issue, pull request, branch e corse dei quattro
+workflow, con la sessione aperta.
+
+**Trovato e corretto**
+- **CI #146 rossa** (`60b53ed`): un solo test, `README dichiara la versione e lo
+  schema in esecuzione`, perché il README diceva 4.17.7 con il codice alla
+  4.17.8. Corretta: **CI #147 su `b9bb8f4` è verde** su tutti e 7 i controlli.
+- **Avviso di deprecazione in ogni corsa**: le azioni giravano su Node 20.
+  `actions/checkout` e `actions/setup-node` sono passate a `@v5` in `ci.yml` e
+  `backup.yml`.
+- **Aggiornamenti delle azioni a mano**: aggiunto
+  [`.github/dependabot.yml`](.github/dependabot.yml) (azioni, una volta a
+  settimana, massimo 5 proposte) perché la prossima deprecazione non arrivi
+  come sorpresa.
+- **Backup pianificato fragile**: la corsa delle 02:23 del 29/11 è partita alle
+  10:57 e le corse pianificate #9, #6, #5, #4, #3 sono rosse (storico, prima
+  della credenziale `BACKUP_TOKEN`). Aggiunta una **seconda corsa al giorno**
+  (14:23): GitHub può ritardare o saltare i job pianificati, due occasioni
+  tengono la copia dentro le 36 ore della sonda `/opsz`.
+
+**Trovato e lasciato com'era (richiede una tua decisione)**
+- **29 notifiche non lette** (su 47): tutte esiti di workflow, nessuna novità
+  operativa: l'ultima è la CI #146, già corretta. Diventano rumore.
+- **Sicurezza: 0 avvisi aperti, ma i controlli sono spenti** — Dependabot
+  alerts **disattivati**, code scanning **disattivato** («Advanced Security is
+  only available for Organizations»), secret scanning non disponibile sul piano
+  personale. «0 avvisi» quindi non significa «nessuna vulnerabilità»: significa
+  che nessuno sta guardando. Il progetto non ha dipendenze npm, quindi il valore
+  di Dependabot qui è quasi solo sulle azioni (già coperto dal nuovo file).
+- **Issue: 0 aperte, 0 chiuse.** **Pull request: 6, tutte merged**, nessuna
+  aperta.
+- **Branch vecchi**: 18 remoti (`release/2.x`…`4.17.1`, `fix/*`, `feat/*`,
+  `feature/*`) e 7 locali. Sono storia: non li ho cancellati perché non
+  richiesto.
+- **Reimposta password #1 rossa** (la versione che falliva apposta): dalla #2 in
+  poi le corse sono «skipped», che è il comportamento voluto.
+
 ## [4.17.8] — 2026-12-01
 
 ### Corretto — un dato sbagliato che avevo scritto io

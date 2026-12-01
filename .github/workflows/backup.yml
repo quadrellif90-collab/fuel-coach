@@ -1,7 +1,11 @@
 name: Backup dati
 on:
   schedule:
+    # Due occasioni al giorno: GitHub ritarda o salta i job pianificati (la
+    # corsa delle 02:23 del 29/11 è partita alle 10:57), quindi una sola non
+    # basta a tenere la copia fuori sede entro le 36 ore della sonda /opsz.
     - cron: '23 2 * * *'
+    - cron: '23 14 * * *'
   workflow_dispatch:
 permissions:
   contents: read

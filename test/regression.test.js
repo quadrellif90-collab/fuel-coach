@@ -385,8 +385,17 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   const keepalive = read('.github/workflows/keepalive.yml');
   assert.match(keepalive, /cron: '7,17,27,37,47,57 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti, fuori dallo scatto dell\'ora');
   assert.doesNotMatch(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia non deve tornare allo scatto dell\'ora');
-  const backupCron = (read('.github/workflows/backup.yml').match(/cron: '([^']+)'/) || [])[1] || '';
-  assert.equal(backupCron, '23 2 * * *', 'il backup notturno deve evitare il minuto di punta');
+  const backupYml = read('.github/workflows/backup.yml');
+  assert.match(backupYml, /cron: '23 2 \* \* \*'/, 'manca la corsa notturna del backup');
+  assert.match(backupYml, /cron: '23 14 \* \* \*'/,
+    'serve una seconda corsa: GitHub ritarda o salta i job pianificati');
+});
+
+test('gli aggiornamenti delle azioni arrivano da soli', function () {
+  const dependabot = read('.github/dependabot.yml');
+  assert.match(dependabot, /package-ecosystem: github-actions/, 'Dependabot deve seguire le GitHub Actions');
+  assert.match(dependabot, /interval: weekly/, 'un controllo a settimana basta');
+  assert.match(dependabot, /open-pull-requests-limit: 5/, 'le proposte non devono diventare una raffica');
 });
 
 test('la sveglia funziona anche senza CRON_SECRET', function () {

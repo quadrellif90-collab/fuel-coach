@@ -1,0 +1,13 @@
+# Aggiornamenti delle GitHub Actions, una volta a settimana.
+# Serve perché la deprecazione di Node 20 nelle azioni è arrivata come avviso in
+# ogni corsa: senza questo file le versioni restano ferme finché non si nota.
+# Le proposte sono pull request: non cambiano nulla da sole.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci

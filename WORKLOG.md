@@ -1,12 +1,24 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.8 (contatori della sveglia su `/opsz` e correzione di un mio errore).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.9 (audit di GitHub: notifiche, sicurezza, corse).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.8)
+## Stato attuale (4.17.9)
+
+- **Pubblicato**: **4.17.9** — audit di GitHub con la sessione aperta:
+  - corretto il rosso della **CI #146** (README a 4.17.7 con il codice a
+    4.17.8): il run #147 su `b9bb8f4` è **verde**, 7 controlli su 7;
+  - azioni portate a `@v5` (Node 20 deprecato) e nuovo
+    `.github/dependabot.yml` per gli aggiornamenti delle azioni;
+  - **seconda corsa giornaliera del backup** (14:23): le corse pianificate
+    vengono ritardate (la 02:23 del 29/11 è partita alle 10:57) o saltate.
+  - **Non fatto perché serve una tua decisione**: 29 notifiche non lette (tutte
+    esiti di workflow, rumore storico), **Dependabot alerts e code scanning
+    disattivati** (0 avvisi perché nessuno guarda), 18 branch remoti e 7 locali
+    vecchi, 0 issue aperte, 6 pull request tutte merged.
 
 - **Pubblicato**: **4.17.8** — `/opsz` espone anche `uptimeMinutes` e `probes`
   (quante chiamate alle sonde ha ricevuto il processo in vita): con `workMinutes`
