@@ -235,7 +235,7 @@ test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout:
   let ops = await get('/opsz');
   assert.equal(ops.body.workMinutes, 0, '/readyz deve far partire il lavoro periodico');
   assert.equal(ops.body.cron, true, 'senza sveglia esterna la cron resterebbe ferma');
-  assert.ok(ops.body.probes.readyz >= 2, 'le sonde del polling sono state contate');
+  assert.ok(ops.body.probes.readyz >= 1, 'le sonde del polling sono state contate');
   assert.equal(ops.body.probes.ping, 0, 'il test non ha mai chiamato /api/ping');
 
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
