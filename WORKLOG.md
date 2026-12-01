@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.2 (verifica visiva nei tre lati).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.3 (ultimi due difetti della verifica).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,24 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.2)
+## Stato attuale (4.18.3)
+
+- **Pubblicato**: **4.18.3** — chiusi anche gli ultimi due difetti visti nella
+  verifica:
+  - **prova di ripristino**: gli avvisi non bloccanti hanno ⚠ e non ✕ (le sessioni
+    nella copia si scartano al ripristino; un archivio dimostrativo non ha
+    registrazioni recenti), e se la prova ha più di 24 ore il pannello invita a
+    ripeterla invece di mostrare un esito vecchio come attuale;
+  - **pulizia**: «Esegui pulizia» toglie anche le notifiche destinate a un atleta
+    non più presente (solo quelle con identificativo `a_…`), che comparivano in
+    Integrità come quattro note.
+- **Resta manuale o esterno**: invio email (nessun account Resend: la pagina
+  chiede il login), pinger esterno, DPIA, supporto, pagamenti, ripristino su
+  un'istanza di prova, isolamento per cliente, notifiche push fuori dall'app.
+- **Da fare prima di consegnare un accesso a un atleta**: cambiare la password di
+  collaudo di `mattia.collinucci` impostata durante la verifica.
+
+## Stato precedente (4.18.2)
 
 - **Verificato nei tre lati (coach, amministratore, atleta)** con la sessione
   reale del browser il 01/12/2026, versione live 4.18.1:

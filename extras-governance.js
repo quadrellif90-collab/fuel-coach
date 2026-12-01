@@ -91,14 +91,22 @@
         '<button class="btn sm primary" data-gov="drill-run">Esegui la prova adesso</button>';
     }
     var checks = (drill.checks || []).map(function (c) {
-      return '<li style="margin:4px 0">' + (c.ok ? '✔' : '✕') + ' <b>' + esc(c.label) + '</b>' +
+      /* Un controllo non bloccante che non passa è un **avviso** (⚠), non un
+         errore: la copia si ripristina lo stesso. Con la ✕ su tutto, una copia
+         «ripristinabile» sembrava rotta. */
+      var mark = c.ok ? '✔' : (c.blocking ? '✕' : '⚠');
+      return '<li style="margin:4px 0">' + mark + ' <b>' + esc(c.label) + '</b>' +
         (c.detail ? ' <span class="hint">— ' + esc(c.detail) + '</span>' : '') + '</li>';
     }).join('');
     var counts = drill.counts || {};
+    var ageHours = drill.at ? Math.round((Date.now() - Number(drill.at)) / 3600000) : null;
     return '<div class="row between wrap" style="gap:8px;margin-bottom:8px">' +
         '<div>' + badge(drill.ok, drill.ok ? 'copia ripristinabile' : 'da controllare') +
         ' <span class="hint">' + esc(when(drill.at)) + ' · ' + esc(drill.source || '') + '</span></div>' +
         '<button class="btn sm ghost" data-gov="drill-run">Ripeti la prova</button></div>' +
+      (ageHours != null && ageHours > 24
+        ? '<p class="hint" style="margin:0 0 8px">La prova è di ' + esc(ageHours) + ' ore fa: ripetila per sapere se la copia di adesso si apre.</p>'
+        : '') +
       '<p class="hint" style="margin:0 0 8px">' + esc(counts.athletes || 0) + ' atleti, ' + esc(counts.foods || 0) + ' alimenti, ' +
       esc(counts.activities || 0) + ' attività, ultima registrazione ' + esc(drill.latestDay || '—') + '. Tempo di apertura ' + esc(drill.ms || 0) + ' ms.</p>' +
       '<ul style="margin:0;padding-left:16px">' + checks + '</ul>' +

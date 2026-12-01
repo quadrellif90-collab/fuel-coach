@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.18.3] — 2026-12-01
+
+### Corretto — ciò che restava dalla verifica visiva
+- **La prova di ripristino sembrava rotta**: una copia «ripristinabile» mostrava
+  due ✕ (sessioni nella copia e nessuna registrazione recente), che però sono
+  **avvisi**: le sessioni si scartano al ripristino e con un archivio dimostrativo
+  non ci sono registrazioni. Ora gli avvisi hanno ⚠ e solo i controlli bloccanti
+  hanno ✕; se la prova ha più di 24 ore il pannello dice di ripeterla (prima
+  mostrava un esito di sei giorni prima come se fosse di adesso).
+- **Pulizia: notifiche senza destinatario.** «Esegui pulizia» toglieva solo le
+  notifiche oltre 500 e chiudeva le sessioni scadute: restavano quelle destinate
+  a un atleta cancellato, che comparivano in Integrità come quattro note. Ora la
+  pulizia le rimuove (solo quelle con identificativo `a_…`; le notifiche di
+  gruppo e del coach non si toccano) e il numero è nel registro.
+
 ## [4.18.2] — 2026-12-01
 
 ### Verifica visiva nei tre lati — difetti trovati e corretti

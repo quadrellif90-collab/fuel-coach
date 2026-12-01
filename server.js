@@ -41,7 +41,7 @@ const clientErrorsBook = require('./client-errors.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.18.2';
+let APP_VERSION = '4.18.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5858,6 +5858,18 @@ async function api(req, res, pathname, searchParams) {
     if (Array.isArray(state.notifications) && state.notifications.length > 500) {
       state.notifications = state.notifications.slice(-500);
     }
+    /* Una notifica destinata a un atleta che non c'è più non serve a nessuno e
+       resta a sporcare l'Integrità come avviso. Si tolgono solo quelle con un
+       identificativo di atleta (a_…): le notifiche di gruppo e del coach non si
+       toccano. */
+    const liveIds = {};
+    (state.athletes || []).forEach(function (a) { if (a && a.id) liveIds[a.id] = true; });
+    state.notifications = (state.notifications || []).filter(function (n) {
+      if (!n || typeof n !== 'object') return false;
+      const to = String(n.to || '');
+      if (!to || to === 'coach' || !/^a_/.test(to)) return true;
+      return !!liveIds[to];
+    });
     const removedNotifications = before - (state.notifications || []).length;
     state.updatedAt = Date.now();
     if (storageReady && !(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
