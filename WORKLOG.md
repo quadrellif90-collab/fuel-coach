@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.3 (ultimi due difetti della verifica).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.4 (invio email attivo).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.3)
+## Stato attuale (4.18.4)
+
+- **Invio email ATTIVO** dal 01/12/2026: Resend configurato dal pannello con
+  chiave di **solo invio** (salvata cifrata nell'archivio, il pannello ne mostra
+  solo le ultime quattro lettere) e mittente `Fuel Coach <onboarding@resend.dev>`.
+  Prova di invio **riuscita** verso l'indirizzo del titolare.
+- **Limite del piano gratuito**: senza dominio verificato Resend consegna **solo
+  all'indirizzo del titolare**. Per scrivere agli atleti serve un dominio con i
+  record DNS (SPF/DKIM) e un mittente su quel dominio: modifica al dominio, non
+  al codice. Finché manca, le notifiche agli atleti restano in app.
+- **Corretti due difetti della verifica** (4.18.4): una chiave con permesso di
+  solo invio veniva chiamata «rifiutata» (Resend risponde 401
+  `restricted_api_key` all'endpoint dei domini: è il permesso giusto), e il
+  messaggio del fornitore era tagliato a 160 caratteri proprio dove spiega cosa
+  fare. Test dedicati in `test/mailer.test.js`.
+- **Resta da fare tu**: verificare un dominio Resend (per gli atleti), pinger
+  esterno se vuoi promemoria puntuali, DPIA se gestisci dati di altre persone,
+  cambiare la password di collaudo di `mattia.collinucci`.
+
+## Stato precedente (4.18.3)
 
 - **Pubblicato**: **4.18.3** — chiusi anche gli ultimi due difetti visti nella
   verifica:

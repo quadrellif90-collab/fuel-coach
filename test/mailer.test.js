@@ -154,3 +154,48 @@ test('l’elenco dei fornitori è completo e indica le variabili', function () {
   assert.strictEqual(mailer.splitFrom('Nome <a@b.it>').name, 'Nome');
   assert.strictEqual(mailer.splitFrom('a@b.it').email, 'a@b.it');
 });
+
+
+test('una chiave con permesso di solo invio è valida, non rifiutata', async function () {
+  /* Resend risponde 401 `restricted_api_key` all'endpoint che legge i domini,
+     ma la chiave è **giusta**: dire «rifiutata» manderebbe chi amministra a
+     crearne una più larga senza motivo (e una chiave più larga è un rischio). */
+  const result = await mailer.verify({
+    env: { RESEND_API_KEY: 're_solo_invio', EMAIL_FROM: 'Fuel Coach <onboarding@resend.dev>' },
+    fetch: function () {
+      return Promise.resolve({
+        ok: false,
+        status: 401,
+        text: function () {
+          return Promise.resolve(JSON.stringify({
+            statusCode: 401,
+            message: 'This API key is restricted to only send emails',
+            name: 'restricted_api_key'
+          }));
+        }
+      });
+    }
+  });
+  assert.strictEqual(result.ok, true, 'la chiave deve risultare valida');
+  assert.strictEqual(result.configured, true);
+  assert.strictEqual(result.restricted, true);
+  assert.ok(/solo invio/.test(result.detail), 'deve dire che il permesso è quello giusto');
+  assert.ok(!result.error, 'non deve esserci un errore');
+});
+
+test('un errore del fornitore si riporta intero, non a metà frase', async function () {
+  const longText = 'You can only send testing emails to your own email address (titolare@esempio.it). To send emails to other recipients, please verify a domain at resend.com/domains, and change the from address.';
+  const result = await mailer.verify({
+    env: { RESEND_API_KEY: 'k', EMAIL_FROM: 'Fuel Coach <onboarding@resend.dev>' },
+    fetch: function () {
+      return Promise.resolve({
+        ok: false,
+        status: 403,
+        text: function () { return Promise.resolve(JSON.stringify({ message: longText })); }
+      });
+    }
+  });
+  assert.strictEqual(result.ok, false);
+  assert.ok(result.error.indexOf('resend.com/domains') >= 0, 'la parte che spiega cosa fare non deve sparire');
+  assert.ok(result.error.length > 160, 'prima si tagliava a 160 caratteri');
+});

@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.18.4] — 2026-12-01
+
+### L'invio email è attivo (e la verifica non lo nega più)
+Configurato Resend dal pannello: chiave con permesso di **solo invio**, mittente
+`Fuel Coach <onboarding@resend.dev>`, prova **partita** verso l'indirizzo del
+titolare. Due difetti trovati provando:
+
+- **La verifica diceva «chiave rifiutata» per una chiave valida.** Resend
+  risponde `401 restricted_api_key` all'endpoint che legge i domini: è il
+  **permesso giusto** (solo invio), non una chiave sbagliata. Dire il contrario
+  mandava a crearne una più larga, che è un rischio. Ora una chiave ristretta
+  risulta **valida** con la nota «permesso di solo invio: è quello giusto».
+- **Il messaggio del fornitore era tagliato a metà frase** (160 caratteri): la
+  parte che spiega cosa fare («verifica un dominio su resend.com/domains») non si
+  leggeva. Ora il testo arriva fino a 400 caratteri.
+
+### Limite del piano gratuito, da sapere
+Senza un **dominio verificato** Resend consegna **solo all'indirizzo del
+titolare dell'account**: la prova funziona, i promemoria agli atleti no. Per
+quelli serve un dominio tuo con i record DNS (SPF/DKIM) e un mittente su quel
+dominio. Non è codice: è una modifica al dominio.
+
 ## [4.18.3] — 2026-12-01
 
 ### Corretto — ciò che restava dalla verifica visiva

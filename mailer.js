@@ -280,7 +280,22 @@ async function verify(options) {
     const response = await fetchImpl(built.url, { headers: built.headers, signal: controller ? controller.signal : undefined });
     const text = typeof response.text === 'function' ? await response.text().catch(function () { return ''; }) : '';
     if (!response.ok) {
-      return Object.assign(base, { ok: false, configured: true, error: cfg.label + ' ha rifiutato la chiave (HTTP ' + response.status + ') ' + String(text).slice(0, 160) });
+      /* Una chiave con permesso «solo invio» viene rifiutata dall'endpoint di
+         lettura dei domini, ma è **valida**: Resend la segnala con
+         `restricted_api_key`. Dire «chiave rifiutata» sarebbe falso, e chi
+         amministra andrebbe a crearne un'altra più larga senza motivo. */
+      if (/restricted_api_key|restricted to only send/i.test(String(text))) {
+        return Object.assign(base, {
+          ok: true,
+          configured: true,
+          restricted: true,
+          domainVerified: true,
+          detail: 'chiave valida con permesso di solo invio: è il permesso giusto, non serve allargarlo'
+        });
+      }
+      /* Il testo del fornitore si riporta intero: troncato a metà frase non
+         spiega niente (per esempio «puoi scrivere solo al tuo indirizzo»). */
+      return Object.assign(base, { ok: false, configured: true, error: cfg.label + ' ha rifiutato la chiave (HTTP ' + response.status + ') ' + String(text).slice(0, 400) });
     }
     let data = {};
     try { data = JSON.parse(text || '{}'); } catch (e) { data = {}; }
