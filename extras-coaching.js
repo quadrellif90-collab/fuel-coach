@@ -89,6 +89,19 @@
     }).catch(function (e) { X.toast(e.message, true); });
   }
   function welcome(a) { return a.coachingIntro ? card('Le indicazioni del tuo coach', '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.coachingIntro) + '</p>') : ''; }
+  /* Primo accesso: tre passi con la prova nei dati, nessun blocco. Quando è
+     tutto completo la scheda sparisce: non serve ripetere quello che c'è. */
+  function onboardingCard(a) {
+    if (!a) return '';
+    var state = C.onboardingSteps(a);
+    if (state.ready) return '';
+    return card('Primo accesso', '<p class="hint">Tre cose perché il piano sia comprensibile. Non bloccano niente: puoi proseguire lo stesso, e la scheda sparisce quando sono complete.</p>' +
+      state.steps.map(function (step) {
+        return '<div class="list-row"><div class="grow"><b>' + esc(step.label) + '</b></div>' +
+          '<span class="chip">' + (step.done ? 'fatto' : 'da fare') + '</span></div>';
+      }).join('') +
+      '<p class="hint">' + esc(state.done) + ' di ' + esc(state.total) + ' completati.</p>');
+  }
   function staffPanel(a) {
     return (window.FCProductView ? FCProductView.weekly(a, true) + FCProductView.races(a, true) : '') + requestCard(a, true) + versionsCard(a, true) + reviewCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
   }
@@ -125,7 +138,7 @@
     else if (action === 'plan-new') open('Registra la versione del piano', textarea('Cosa cambia e perché?', 'coachingPlanReason') + '<p class="hint">Prima salva le modifiche del piano. La versione fotografa la settimana salvata sul server e resta consultabile dall’atleta.</p>', 'plan-save', a);
     else if (action === 'plan-save') save('POST', 'plan-versions', { athleteId: a.id, reason: value('coachingPlanReason'), plan: C.planSnapshot(FC.getState(), a) }, el);
   });
-  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome,
+  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
     inviteCheck: function (a) { var checks = C.readiness(FC.getState(), a); var missing = checks.filter(function (r) { return !r.ok; }); return '<div class="notice">' + (missing.length ? 'Prima dell’invito: ' + missing.map(function (r) { return esc(r.label); }).join(' · ') : 'I controlli del primo accesso sono completi.') + '<div style="margin-top:8px">' + button('preview', 'Verifica primo accesso', a) + '</div></div>'; }
   };
 })();

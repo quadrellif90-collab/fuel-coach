@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.33.0] — 2026-12-02
+
+### Primo accesso nella giornata e riepilogo dall'Inbox
+- **Primo accesso dell'atleta** (`extras-coaching.js`, `onboardingCard`, montata
+  in `extras.js` nel tab «Oggi»): i tre passi (peso e fabbisogno, obiettivo,
+  canale) con «fatto» e «da fare» e il conteggio. Non blocca niente e la scheda
+  sparisce quando sono tutti completi: un invito, non un cancello.
+- **Riepilogo settimanale dall'Inbox** (`extras-product.js`,
+  `data-product-digest`): il coach lo chiede con un pulsante e lo legge in una
+  finestra, con nomi e conteggi e la riga che dice che **non è una valutazione
+  dell'atleta**. La rotta era già `/api/coaching/digest`, provata da
+  `test/digest.test.js`.
+- **Roadmap**: **M11 7/7**, totale **57/67**.
+
 ## [4.32.0] — 2026-12-02
 
 ### Baratto e aderenza nella scheda dell'atleta

@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.32.0 (baratto e aderenza nella scheda atleta; M11 5/5).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.33.0 (primo accesso in «Oggi», riepilogo dall'Inbox; M11 7/7).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,29 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.32.0)
+## Stato attuale (4.33.0)
+
+- **Pubblicato**: **4.33.0** — due riquadri in più, entrambi sopra moduli già
+  provati:
+  - `extras-coaching.js`: `onboardingCard` (tre passi con «fatto»/«da fare»,
+    nessun blocco, sparisce quando è completo), montata in `extras.js` nel tab
+    «Oggi» dell'atleta.
+  - `extras-product.js`: pulsante «Riepilogo settimanale» nell'Inbox
+    (`data-product-digest`) che legge `GET /api/coaching/digest` e lo mostra in
+    una finestra, con la riga «non è una valutazione dell'atleta».
+  - Roadmap: **M11 7/7**, totale **57/67**.
+- **Cosa resta dei quattordici** (codice): commento del pasto nel diario
+  dell'atleta, coda con presa in carico, report mensile, riparazioni guidate,
+  quote, pagina «stato del sistema», webhook, API documentata, passkey,
+  dispositivi collegati, cifratura dei campi sanitari, estrazione di
+  `server.js`, JSDoc. Le voci non di codice restano tue.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su 4.32.0 e su questa versione (non l'ho vista
+  finire); i riquadri in un browser reale. Le prove sono i test puri.
+
+## Stato precedente (4.32.0)
 
 - **Pubblicato**: **4.32.0** — baratto e aderenza in interfaccia:
   - `routes/coaching.js`: `POST /api/coaching/equivalents` (baratto calcolato dal

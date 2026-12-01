@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 55/65 chiusi · 85% -->
+<!-- riepilogo: 57/67 chiusi · 85% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 5/5 chiusi -->
+<!-- stato: 7/7 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -307,3 +307,10 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-05** L'aderenza si legge dove si è rotta (P1)
   - *Prova*: `extras-nutrition.js` (`adherenceBlock`), `GET /api/auto/adherence`.
   - *Accetta quando*: per ogni giorno con schema si leggono calorie registrate, calorie mancanti e pasti vuoti, e senza schema l'app dice che non c'è aderenza da calcolare invece di mostrare zero.
+
+- [x] **M11-06** Il primo accesso si vede nella giornata dell'atleta (P1)
+  - *Prova*: `extras-coaching.js` (`onboardingCard`), montata in `extras.js` nel tab «Oggi».
+  - *Accetta quando*: i tre passi compaiono come elenco con «fatto» e «da fare», non bloccano niente e la scheda sparisce quando sono tutti completi.
+- [x] **M11-07** Il riepilogo settimanale si chiede dall'Inbox (P1)
+  - *Prova*: `extras-product.js` (`data-product-digest`), `GET /api/coaching/digest`, `test/digest.test.js`.
+  - *Accetta quando*: il coach legge il riepilogo in una finestra, con nomi e conteggi, e una riga dice che non è una valutazione dell'atleta.
