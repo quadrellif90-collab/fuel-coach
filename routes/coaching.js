@@ -132,6 +132,19 @@ async function handle(ctx) {
     if (!ctx.canWriteNutrition) return ctx.json(ctx.res, 403, { error: 'gli allergeni li decide il nutrizionista', code: 'nutrition-role-required' });
     changes = { allergens: nutritionBook.normalizeAllergens(body.allergens) };
     action = 'coaching.allergens';
+  } else if (ctx.pathname === '/api/coaching/equivalents' && method === 'POST') {
+    /* Baratto alimentare: la stessa energia con un altro alimento. Sta nel
+       server perché la regola è una sola, provata da `test/equivalents.test.js`. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'il baratto alimentare è dello staff' });
+    const food = list(ctx.state.foods).find(row => row && row.id === String(body.foodId || ''));
+    if (!food) return ctx.json(ctx.res, 404, { error: 'alimento non trovato' });
+    const found = nutritionBook.equivalents(food, ctx.state.foods, {
+      grams: Number(body.grams) || 100,
+      sameCategory: body.sameCategory !== false,
+      limit: 8
+    });
+    if (found.error) return ctx.json(ctx.res, 400, { error: found.error });
+    return ctx.json(ctx.res, 200, found);
   } else if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
     /* Riepilogo settimanale del coach: si legge quando serve, senza aspettare
        un invio. Conta chi non ha compilato, non valuta l'atleta. */

@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.32.0] — 2026-12-02
+
+### Baratto e aderenza nella scheda dell'atleta
+- **Baratto alimentare in interfaccia** (`extras-nutrition.js`, `swapBlock`): si
+  sceglie alimento e grammi, e la scheda mostra le alternative della stessa
+  categoria con grammatura e calorie, dicendo che tengono **le calorie, non gli
+  stessi macro**. Il calcolo resta nel server (`POST /api/coaching/equivalents`).
+- **Aderenza dove si è rotta** (`adherenceBlock`, `GET /api/auto/adherence`): per
+  ogni giorno con schema si leggono calorie registrate, calorie mancanti e pasti
+  rimasti vuoti, con la media dei giorni con schema. Senza schema l'app dice che
+  non c'è aderenza da calcolare, invece di mostrare zero.
+- **Roadmap**: **M11 5/5**, totale **55/65**.
+
 ## [4.31.0] — 2026-12-02
 
 ### Baratto alimentare, modifiche in blocco, aderenza col punto di rottura

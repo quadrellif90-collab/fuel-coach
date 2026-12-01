@@ -127,6 +127,20 @@ async function handle(ctx) {
   if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'accesso riservato allo staff', code: 'ai-staff-only' });
 
   /* Le proposte in attesa, solo degli ambiti di chi guarda. */
+  /* Aderenza col punto di rottura: per ogni giorno con schema dice quanto
+     manca e quali pasti sono rimasti vuoti. Non è una percentuale. */
+  if (path === '/api/auto/adherence' && method === 'GET') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’aderenza la legge lo staff' });
+    const who = ctx.athlete(String(ctx.params.get('athleteId') || ''));
+    if (!who) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const found = AUTO.adherenceBreak(who, ctx.state, {
+      today: ctx.today,
+      days: Number(ctx.params.get('days')) || 7
+    });
+    if (found.error) return ctx.json(ctx.res, 400, { error: found.error });
+    return ctx.json(ctx.res, 200, found);
+  }
+
   if (path === '/api/ai/proposals' && method === 'GET') {
     return ctx.json(ctx.res, 200, {
       status: statusFor(role, config),

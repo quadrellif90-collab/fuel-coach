@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.31.0 (baratto alimentare, modifiche in blocco, aderenza col punto di rottura; M11 chiusa).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.32.0 (baratto e aderenza nella scheda atleta; M11 5/5).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,29 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.31.0)
+## Stato attuale (4.32.0)
+
+- **Pubblicato**: **4.32.0** — baratto e aderenza in interfaccia:
+  - `routes/coaching.js`: `POST /api/coaching/equivalents` (baratto calcolato dal
+    server, staff).
+  - `routes/ai.js`: `GET /api/auto/adherence?athleteId=` (staff, giorni
+    configurabili).
+  - `extras-nutrition.js`: riquadro «Baratto e aderenza» nella scheda atleta —
+    alimento e grammi, alternative con grammatura e calorie, e aderenza con
+    calorie mancanti e pasti vuoti per giorno. Una richiesta per atleta.
+  - Roadmap: **M11 5/5**, totale **55/65**.
+- **Cosa resta dei quattordici** (codice): commento del pasto nel diario
+  dell'atleta, primo accesso in dashboard, pulsante del riepilogo settimanale,
+  coda con presa in carico, report mensile, riparazioni guidate, quote, pagina
+  «stato del sistema», webhook e API documentata, passkey, dispositivi
+  collegati, cifratura dei campi sanitari, estrazione di `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; i due riquadri in un browser
+  reale (le prove sono i test puri di equivalenze e aderenza).
+
+## Stato precedente (4.31.0)
 
 - **Pubblicato**: **4.31.0** — tre cose dei quattordici ambiti, con la prova:
   - `nutrition.js`: `equivalents` (baratto alimentare a parità di calorie,

@@ -195,7 +195,7 @@
         (nutrition ? '<button class="btn sm" data-x-preset-save="1">Salva i predefiniti</button>' : '') + '</div>' +
       modeRow +
       '<p class="hint" style="margin:0 0 8px">Per ogni carico della giornata, lo schema che vale quando la dieta è automatica. Vuoto significa «nessun cambio»: resta la dieta già assegnata.</p>' +
-      '<div class="grid g2">' + presetRows + '</div></div>' + allergensCard(a);
+      '<div class="grid g2">' + presetRows + '</div></div>' + allergensCard(a) + toolsCard(a);
   }
 
   /* ---------------- staff: allergeni dell'atleta ---------------- */
@@ -251,6 +251,75 @@
       if (FC.util.render) FC.util.render();
       void res;
     }).catch(function (error) { toast((error && error.message) || 'Allergeni non salvati', true); });
+  }
+
+  /* ---------------- staff: baratto alimentare e aderenza ---------------- */
+  var toolsCache = { key: '', adherence: null, swap: null, failedAt: 0, loading: false };
+
+  function loadAdherence(a) {
+    var key = String(a.id || '');
+    if (toolsCache.key !== key) toolsCache = { key: key, adherence: null, swap: null, failedAt: 0, loading: false };
+    if (toolsCache.loading || toolsCache.adherence) return;
+    if (toolsCache.failedAt && Date.now() - toolsCache.failedAt < RETRY_MS) return;
+    toolsCache.loading = true;
+    api('GET', '/api/auto/adherence?athleteId=' + encodeURIComponent(key)).then(function (res) {
+      toolsCache.adherence = res || null;
+      toolsCache.failedAt = 0;
+    }).catch(function () {
+      toolsCache.failedAt = Date.now();
+    }).then(function () {
+      toolsCache.loading = false;
+      if (FC.util.render) FC.util.render();
+    });
+  }
+
+  function swapBlock(a) {
+    var foods = (state() && state().foods) || [];
+    var options = foods.slice(0, 120).map(function (food) {
+      return '<option value="' + esc(food.id) + '">' + esc(food.name) + '</option>';
+    }).join('');
+    var swap = toolsCache.swap;
+    var rows = swap && swap.items ? swap.items.map(function (item) {
+      return '<div class="list-row"><div class="grow">' + esc(item.name) +
+        '<div class="hint" style="margin:0">' + esc(item.grams) + ' g · ' + esc(item.kcal) + ' kcal</div></div>' +
+        '<span class="chip">' + esc(item.category || '') + '</span></div>';
+    }).join('') : '';
+    return '<div class="section-title" style="margin:14px 0 6px">Baratto alimentare</div>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Alimento</span><select class="input" data-x-swap-food>' + options + '</select></label>' +
+        '<label class="field"><span>Grammi della porzione</span><input class="input" type="number" data-x-swap-grams value="100" min="5" max="2000"></label>' +
+      '</div>' +
+      '<button class="btn sm" data-x-swap-run="' + esc(a.id) + '">Trova gli equivalenti</button>' +
+      (swap && swap.from ? '<p class="hint" style="margin:8px 0 0">' + esc(swap.from.grams) + ' g di ' + esc(swap.from.name) + ' = ' + esc(swap.from.kcal) + ' kcal: le alternative tengono quelle calorie, non gli stessi macro.</p>' : '') +
+      (rows || (swap && swap.error ? '<p class="hint">' + esc(swap.error) + '</p>' : ''));
+  }
+
+  function adherenceBlock() {
+    var data = toolsCache.adherence;
+    if (!data) {
+      return '<div class="section-title" style="margin:14px 0 6px">Aderenza</div>' +
+        '<div class="hint">' + (toolsCache.failedAt ? 'Aderenza non disponibile in questo momento.' : 'Calcolo l’aderenza…') + '</div>';
+    }
+    if (data.state === 'dato mancante') {
+      return '<div class="section-title" style="margin:14px 0 6px">Aderenza</div>' +
+        '<div class="hint">Nessuno schema negli ultimi giorni: non c’è aderenza da calcolare.</div>';
+    }
+    var rows = (data.days || []).map(function (day) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(day.date) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(day.scheme) + ' · ' + esc(day.loggedKcal) + ' su ' + esc(day.targetKcal) + ' kcal' +
+        (day.emptyMeals && day.emptyMeals.length ? ' · pasti vuoti: ' + esc(day.emptyMeals.join(', ')) : '') + '</div></div>' +
+        '<span class="chip">−' + esc(day.missingKcal) + ' kcal</span></div>';
+    }).join('');
+    return '<div class="section-title" style="margin:14px 0 6px">Aderenza: dove si è rotta</div>' +
+      '<p class="hint" style="margin:0 0 6px">Non è una percentuale: sono le calorie che mancano e i pasti rimasti vuoti, giorno per giorno. Media ' +
+      esc(data.averageMissingKcal) + ' kcal al giorno su ' + esc(data.plannedDays) + ' giorni con schema.</p>' + rows;
+  }
+
+  function toolsCard(a) {
+    if (!a) return '';
+    loadAdherence(a);
+    return '<div class="card"><div class="card-head"><h2>Baratto e aderenza</h2></div>' +
+      swapBlock(a) + adherenceBlock() + '</div>';
   }
 
   function readPresets() {
@@ -318,6 +387,21 @@
     if (save) { savePresets(); return; }
     var allergenSave = el.closest('[data-x-allergen-save]');
     if (allergenSave) { saveAllergens(allergenSave.getAttribute('data-x-allergen-save')); return; }
+    var swapRun = el.closest('[data-x-swap-run]');
+    if (swapRun) {
+      var foodEl = document.querySelector('[data-x-swap-food]');
+      var gramsEl = document.querySelector('[data-x-swap-grams]');
+      api('POST', '/api/coaching/equivalents', {
+        foodId: foodEl ? foodEl.value : '',
+        grams: gramsEl ? Number(gramsEl.value) : 100
+      }).then(function (res) {
+        toolsCache.swap = res;
+        var many = res && res.items ? res.items.length : 0;
+        toast(many ? many + ' alternative nella stessa categoria' : 'Nessuna alternativa nella stessa categoria', !many);
+        if (FC.util.render) FC.util.render();
+      }).catch(function (error) { toast((error && error.message) || 'Baratto non disponibile', true); });
+      return;
+    }
   });
 
   window.FCNutrition = {
@@ -325,7 +409,8 @@
     shoppingCard: shoppingCard,
     staffCard: staffCard,
     allergensCard: allergensCard,
+    toolsCard: toolsCard,
     loadPlan: loadPlan,
-    reset: function () { cache.plan = null; cache.shopping = null; allergenCache = { key: '', data: null, failedAt: 0 }; }
+    reset: function () { cache.plan = null; cache.shopping = null; allergenCache = { key: '', data: null, failedAt: 0 }; toolsCache = { key: '', adherence: null, swap: null, failedAt: 0, loading: false }; }
   };
 })();

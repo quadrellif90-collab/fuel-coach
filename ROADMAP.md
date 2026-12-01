@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 53/63 chiusi · 84% -->
+<!-- riepilogo: 55/65 chiusi · 85% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 3/3 chiusi -->
+<!-- stato: 5/5 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -300,3 +300,10 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-03** L'aderenza dice dove si è rotta, non solo quanto (P1)
   - *Prova*: `auto.js` (`adherenceBreak`), `test/adherence.test.js`.
   - *Accetta quando*: per ogni giorno con schema si legge quanto manca e quali pasti sono rimasti vuoti, e un giorno senza schema non entra nel conto invece di risultare perfetto.
+
+- [x] **M11-04** Il baratto alimentare si usa dalla scheda dell'atleta (P1)
+  - *Prova*: `extras-nutrition.js` (`swapBlock`), `POST /api/coaching/equivalents`.
+  - *Accetta quando*: si sceglie alimento e grammi, e si legge l'elenco delle alternative con grammatura e calorie; la scheda dice che tiene le calorie, non gli stessi macro.
+- [x] **M11-05** L'aderenza si legge dove si è rotta (P1)
+  - *Prova*: `extras-nutrition.js` (`adherenceBlock`), `GET /api/auto/adherence`.
+  - *Accetta quando*: per ogni giorno con schema si leggono calorie registrate, calorie mancanti e pasti vuoti, e senza schema l'app dice che non c'è aderenza da calcolare invece di mostrare zero.

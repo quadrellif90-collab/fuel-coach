@@ -280,6 +280,14 @@ const RULES = [
   { id: 'M11-03', evidence: [
     { file: 'auto.js', has: 'adherenceBreak' },
     { file: 'test/adherence.test.js' }
+  ] },
+  { id: 'M11-04', evidence: [
+    { file: 'extras-nutrition.js', has: 'swapBlock' },
+    { file: 'routes/coaching.js', has: '/api/coaching/equivalents' }
+  ] },
+  { id: 'M11-05', evidence: [
+    { file: 'extras-nutrition.js', has: 'adherenceBlock' },
+    { file: 'routes/ai.js', has: '/api/auto/adherence' }
   ] }
 ];
 
