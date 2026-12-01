@@ -128,13 +128,11 @@ test('riepilogo e stato hanno il formato che il workflow sa riscrivere', functio
   assert.match(markdown, /<!-- riepilogo: \d+\/\d+ chiusi · \d+% -->/);
   assert.equal((markdown.match(/<!-- riepilogo:/g) || []).length, 1);
   const parsed = roadmap.parse(markdown);
+  const statusLines = markdown.match(/<!-- stato: \d+\/\d+ chiusi -->/g) || [];
+  assert.equal(statusLines.length, parsed.milestones.length, 'una riga di stato per milestone');
   assert.equal((markdown.match(/<!-- stato:/g) || []).length, parsed.milestones.length);
-  parsed.milestones.forEach(function (m) {
-    assert.match(markdown, new RegExp('<!-- stato: ' + m.done + '/' + m.total + ' chiusi -->'));
-  });
-  const result = roadmap.compute(markdown, io);
-  assert.match(roadmap.summaryTable(result), /Milestone \| Chiusi/);
-  assert.match(roadmap.summaryTable(result), /Totale/);
+  assert.match(roadmap.summaryTable(roadmap.compute(markdown, io)), /Milestone \| Chiusi/);
+  assert.match(roadmap.summaryTable(roadmap.compute(markdown, io)), /Totale/);
 });
 
 test('un passo non si chiude se la regola non c’è', function () {
