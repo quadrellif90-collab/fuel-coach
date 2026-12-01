@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 15/36 chiusi · 42% -->
+<!-- riepilogo: 16/36 chiusi · 44% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -51,7 +51,7 @@ repository, non promesse.
 
 ## M1 — Affidabilità dell'esecuzione
 
-<!-- stato: 0/4 chiusi -->
+<!-- stato: 1/4 chiusi -->
 
 Quello che deve funzionare anche quando nessuno guarda: promemoria, copie,
 sveglia. Oggi il lavoro periodico parte perché il health check di Render tiene
