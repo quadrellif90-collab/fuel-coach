@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 17/36 chiusi · 47% -->
+<!-- riepilogo: 18/36 chiusi · 50% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -70,7 +70,7 @@ il processo sveglio, non perché qualcuno l'abbia garantito.
 
 ## M2 — Dati e archivio
 
-<!-- stato: 2/4 chiusi -->
+<!-- stato: 3/4 chiusi -->
 
 Il modello attuale è un documento JSON unico. Funziona per il pilota; le
 critiche qui sono quelle che compaiono quando cresce la storia o il numero di
