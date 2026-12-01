@@ -1,0 +1,218 @@
+# Fuel Coach — guida per il coach
+
+Questa guida serve a **usare** l'app, non a svilupparla. Dice cosa fare, in che
+ordine, cosa manca ancora e cosa non promettere a un atleta. È aggiornata alla
+versione **4.18.0**.
+
+> **Le password non stanno in questo file.** Un file nel repository lo leggerebbe
+> chiunque abbia accesso al codice, e le credenziali si cambiano senza toccarlo.
+> Dove trovarle è scritto nella sezione 1.
+
+---
+
+## 1. Entrare
+
+| Cosa | Valore |
+|---|---|
+| Indirizzo | `https://fuel-coach.onrender.com` |
+| Utente coach | `coach` |
+| Utente amministratore | `admin` |
+| Password | **le hai ricevute a parte**; sono state reimpostate il 01/12/2026 e sono gestite dall'app, non più da una variabile di Render |
+
+Al primo accesso compare **Condizioni e privacy**: si legge, si spunta e si
+continua. L'accettazione resta sul server con data, versione e indirizzo; alzare
+la versione delle condizioni la fa ricomparire a tutti.
+
+**Se la password è dimenticata** (una delle due, o entrambe):
+
+1. GitHub → **Actions** → *Reimposta password* → **Run workflow**.
+2. Il servizio genera due password nuove, chiude tutte le sessioni e le scrive nel
+   **riepilogo del run** (tabella «Password reimpostate»). Si leggono una volta
+   sola: copiale subito.
+3. Entra e cambiale: coach → Menù → **Password**; amministratore →
+   Amministrazione → Manutenzione → **Cambia la mia password**.
+
+---
+
+## 2. I primi dieci minuti
+
+1. **Atleti** (menù a sinistra): ci sono 21 atleti dimostrativi. Apri uno e
+   guarda la scheda: Piano, Diario, Allenamenti, Check-in e test, Radar, Salute,
+   Ricette, Profilo, Messaggi, Progressi.
+2. **Invita una persona vera**: nella scheda atleta, pulsante **Invito**. Si
+   crea un indirizzo da mandare all'atleta: lui sceglie la propria password e
+   entra. Nel frattempo la sua password provvisoria si legge in
+   Amministrazione → **Utenti** (serve per consegnarla a voce).
+3. **Schemi**: sono i piani alimentari (8 già presenti). Se ne crea uno nuovo e
+   si assegna ai giorni della settimana dell'atleta.
+4. **Alimenti**: 221 voci con fonti (Open Food Facts, USDA, libreria italiana).
+   La ricerca funziona senza nessuna chiave.
+5. **Calendario**: allenamenti, gare, visite, scadenze. Un evento assegnato
+   all'atleta compare anche nel suo telefono, se ha attivato il feed.
+
+---
+
+## 3. Cosa vede l'atleta
+
+| Schermata | A cosa serve | Da sapere |
+|---|---|---|
+| Oggi | il piano del giorno, calorie e macro | — |
+| Diario | sei pasti, grammature modificabili, ricerca alimenti | importa anche un CSV da MyFitnessPal o simili |
+| Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
+| Allenamenti | attività sincronizzate dai servizi collegati | Garmin, Polar, COROS o Intervals.icu |
+| Radar | confronto fra serie fisiologiche | — |
+| Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
+| Ricette | ricette con ingredienti e macro | — |
+| Messaggi | scrive al coach, riceve risposte | le notifiche sono in app |
+| Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, esci | — |
+
+**Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
+indirizzo privato (`/api/calendar/ics_….ics`) e lo si incolla in Calendario →
+Aggiungi calendario → Aggiungi abbonamento. Si aggiorna da sé e contiene solo
+data, titolo, luogo e note dell'impegno: **nessun** peso, diario o dato di
+salute. Chi ha quell'indirizzo vede gli impegni: va trattato come una password e
+si revoca dallo stesso riquadro.
+
+**Stampa la settimana**: Profilo → *Stampa la settimana* → si apre un foglio con
+i sette giorni, schema, carico, calorie e impegni. È pensato per la borsa o il
+frigorifero, non contiene dati di salute.
+
+---
+
+## 4. Consenso ai dati di salute (importante)
+
+Peso, sonno, bioimpedenza, esami, visite, infortuni e referti sono **dati
+sanitari** (art. 9 GDPR). Per questo c'è un consenso **separato** da quello
+generale:
+
+- senza consenso il server **rifiuta** di registrare quei dati (check-in
+  compreso) e risponde dicendo dove accettarlo;
+- il consenso si dà dal **Profilo** dell'atleta; resta con data e versione, e si
+  può **revocare**;
+- il **coach non può accettarlo al posto dell'atleta**;
+- la lettura dei dati già presenti resta possibile: prima si guarda, poi si
+  decide.
+
+Appena inviti una persona vera, la prima cosa da fargli fare è **questo**
+consenso, altrimenti il check-in non passa.
+
+---
+
+## 5. Cosa vede il coach
+
+- **Atleti** — elenco, scheda atleta, piano della settimana, invio e stampa.
+- **Calendario** — eventi, ricorrenze, conflitti, promemoria (un'ora prima).
+- **Comunicazioni** — modelli, programmazione, coda, esito per destinatario.
+- **Gruppi** — messaggi a più atleti insieme.
+- **Inbox** — messaggi e check-in degli atleti in un unico posto.
+- **Schemi** — piani alimentari con correzione calorie e alternative.
+- **Alimenti** — libreria con fonti e verifica.
+- **Ricette** — ricette condivise con gli atleti.
+- **Evidenze** — articoli scientifici salvati.
+- **Analytics** — numeri di utilizzo.
+- **Integrazioni** — servizi di allenamento e nutrizionali, con stato e costo.
+- **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica.
+
+---
+
+## 6. Amministrazione (utente `admin`)
+
+| Scheda | Cosa fa |
+|---|---|
+| Panoramica | versione, schema, archivio, copie, **dimensione archivio**, **errori del client** |
+| Utenti | atleti, password visibili (per consegnarle), sessioni |
+| Staff | account personali per altre persone (così il registro dice chi ha scritto) |
+| Sessioni | chi è collegato adesso, revoca |
+| Backup | copie orarie, copia manuale, **ripristino**, prova di ripristino |
+| Manutenzione | modalità manutenzione, pulizia, reimpostazione password |
+| Impostazioni | tentativi di accesso, limiti, copie, tema a tre colori, **secondo fattore obbligatorio** |
+| Registro | ultime operazioni, senza password e senza dati clinici |
+| Integrità | controllo di coerenza dei dati |
+
+**Secondo fattore**: se lo attivi per lo staff, chi non lo ha ancora configurato
+entra lo stesso ma vede solo «Sicurezza accesso» finché non lo attiva: nessuno
+resta chiuso fuori e le sessioni già aperte non cadono.
+
+---
+
+## 7. Copie di sicurezza
+
+- **Copie orarie** dentro Supabase, conservate 14 giorni (quando il servizio è
+  sveglio; se dorme, le copie si diradano).
+- **Copia cifrata fuori sede**, ogni notte (02:23) e alle 14:23, caricata come
+  artefatto su GitHub e tenuta 7 giorni. Il workflow la riscarica e la ripristina
+  in isolamento: se una copia non si apre, il run diventa rosso.
+- **Prima di ogni ripristino** il sistema salva una copia «pre-ripristino».
+- **Una cancellazione non torna indietro**: se un atleta ha chiesto la
+  cancellazione, anche ripristinando una copia vecchia non riappare.
+
+Ripristino: Amministrazione → Backup → *Ripristina* su una copia, davanti alla
+conferma scritta. Misurato: 21 atleti e 221 alimenti in circa mezzo secondo.
+
+---
+
+## 8. Cosa manca perché sia pienamente utilizzabile
+
+Nessuna di queste cose blocca l'uso quotidiano con i tuoi atleti; tutte
+riguardano le notifiche fuori dall'app e la vendita.
+
+| Cosa manca | Dove si mette | Cosa cambia |
+|---|---|---|
+| **Invio email (Resend)** | Amministrazione → Canali → *Email*, oppure `RESEND_API_KEY` + `EMAIL_FROM` su Render | senza, i promemoria si vedono **solo aprendo l'app**; niente email |
+| **Telegram** | `TELEGRAM_BOT_TOKEN` su Render, poi Profilo/Canali → collega il bot | messaggi e promemoria su Telegram |
+| **Servizio di allenamento per atleta** | Profilo → Connessioni dell'atleta | Intervals.icu: gratis con la API key personale; Garmin: chiave personale (scade in 30–365 giorni); Strava: serve un abbonamento attivo per creare l'app |
+| **Pinger o istanza sempre accesa** | cron-job.org o UptimeRobot su `/api/ping` ogni 5 minuti, oppure piano Render a pagamento | promemoria puntuali; oggi il servizio è tenuto sveglio dal health check di Render, non da una garanzia |
+| **DPIA e registro dei trattamenti** | documento tuo, non nel codice | condizione per gestire dati sanitari di altre persone |
+| **Indirizzo di supporto** | contratto | promessa di risposta |
+| **Pagamenti e fatturazione** | fornitore + contratto | senza, non c'è modo di incassare |
+
+---
+
+## 9. Cosa non promettere
+
+- **Non è un'app da installare dallo store**: si usa dal browser e si può
+  aggiungere alla schermata Home (Safari → Condividi → Aggiungi a Home).
+- **Non ci sono notifiche quando l'app è chiusa**, finché non c'è l'invio email:
+  quello che si vede è dentro l'app.
+- **Non c'è una consegna garantita al secondo**: se il servizio è sospeso, un
+  promemoria può arrivare in ritardo. Per una gara, il foglio stampato è più
+  affidabile di un promemoria.
+- **Non è multi-cliente**: un archivio, un coach. Due coach insieme
+  richiederebbero un'installazione separata.
+- **Non è un dispositivo medico**: dà stime e suggerimenti, non diagnosi.
+
+---
+
+## 10. Controlli periodici (dieci minuti al mese)
+
+- `GET /healthz`: la versione deve essere quella appena pubblicata.
+- `GET /opsz` (pubblica): `cron` e `backup` verdi; `workMinutes` basso (se
+  cresce, il lavoro periodico non gira); `uptimeMinutes` che riparte senza deploy
+  significa che il servizio è stato sospeso.
+- Amministrazione → Backup: *Prova di ripristino* riuscita, ultima copia fuori
+  sede sotto le 36 ore.
+- Amministrazione → Panoramica: dimensione archivio, errori del client, zero
+  errori di archiviazione.
+- Amministrazione → Staff: nessun accesso che non serve più.
+- Registro: nessun `login` fallito a raffica.
+
+Quando qualcosa non va: `RUNBOOK.md` ha le procedure (sito che non risponde,
+dati che sembrano sbagliati, accesso da revocare, password dimenticate).
+
+---
+
+## 11. Dove sono i documenti
+
+| Documento | Quando serve |
+|---|---|
+| `README.md` | avvio, configurazione, rotte, architettura |
+| `ADMIN.md` | pannello, credenziali, backup, canali, altri host |
+| `RUNBOOK.md` | qualcosa non va: guasti, ripristino, accessi |
+| `SECURITY.md` | modello di sicurezza, cifratura, ruoli |
+| `PRIVACY.md` | informativa e diritti dell'atleta |
+| `COMMERCIAL.md` | servizio a pagamento: cosa manca davvero |
+| `PILOT.md` | prova con atleti reali e criteri per fermarsi |
+| `DESIGN.md` | regole visive: colori, spazi, movimento, accessibilità |
+| `ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale |
+| `WORKLOG.md` | stato e ripresa del lavoro |
+| `LICENSE` | condizioni d'uso proprietarie |

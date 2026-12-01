@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.0 (ultimi passi non manuali della roadmap).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.1 (guida per il coach e tre correzioni di CI).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.0)
+## Stato attuale (4.18.1)
+
+- **Pubblicato**: **4.18.1** — `GUIDA-COACH.md`, la guida per chi usa l'app
+  (accesso, primi dieci minuti, cosa vede l'atleta e il coach, consenso ai dati
+  di salute, copie, cosa manca con dove si mette, cosa non promettere, controlli
+  mensili). Le password non sono nel file: si spiega dove trovarle e come
+  reimpostarle con il workflow.
+- **Corretti tre controlli miei**: il caso «elenco degli errori non cresce»
+  usava firme che la normalizzazione univa; il caso dei passi manuali si
+  appoggiava a M3-05, ora chiuso (la prova sostituisce la regola invece di
+  sperare che un passo resti aperto); la soglia di copertura usava
+  `--test-coverage-lines`, non accettata dalla versione di Node della CI, e ora
+  legge il riepilogo con `SOGLIA_COPERTURA=30`.
+- **Verificato sul servizio (4.18.0)**: `healthz` 4.18.0, schema 17 = 17,
+  `storage: supabase`, `canWrite`, `email.configured: false` con
+  `missing: ["RESEND_API_KEY","EMAIL_FROM"]`, `/opsz` verde con
+  `backupHours: 28`, `workMinutes: 1`, `probes.readyz: 28` in 2 minuti (health
+  check di Render), `ping: 0`.
+
+## Stato precedente (4.18.0)
 
 - **Pubblicato**: **4.18.0** — chiusi gli ultimi passi non manuali:
   - **M6-05**: `client-errors.js` conta gli errori del client per firma;

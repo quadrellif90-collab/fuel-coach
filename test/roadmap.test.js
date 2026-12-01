@@ -101,23 +101,31 @@ test('il conteggio è letterale: i caratteri speciali non diventano espressioni 
 });
 
 test('i passi manuali restano come scritti e non vengono spuntati dal calcolo', function () {
+  /* Non si usa un passo vero «aperto»: con il lavoro fatto, gli aperti sono
+     tutti manuali. Si sostituisce la regola di un passo esistente con una che
+     non può essere soddisfatta, così la prova resta vera qualunque cosa il
+     repository contenga. */
   const sample = [
     '# Roadmap',
     '## M1 — Prova',
-    '- [ ] **M3-05** rimane aperto: foglioSettimana non c’è',
+    '- [ ] **M3-05** passo con una prova che non esiste',
     '- [ ] **M1-03** manuale, da chiudere a mano',
     ''
   ].join('\n');
-  const state = roadmap.compute(sample, roadmap.ioFrom(root));
-  /* M3-05 non è ancora dimostrabile dal repository: resta aperto. M1-03 è
-     manuale: la casella resta vuota qualunque cosa dica il codice. */
-  assert.equal(state.milestones[0].steps[0].manual, false);
-  assert.equal(state.milestones[0].steps[0].done, false);
-  assert.equal(state.milestones[0].steps[1].manual, true);
-  const aligned = roadmap.apply(sample, roadmap.ioFrom(root));
-  assert.match(aligned.markdown, /- \[ \] \*\*M1-03\*\*/);
-  assert.match(aligned.markdown, /<!-- stato: 0\/2 chiusi -->/);
-  assert.match(aligned.markdown, /<!-- riepilogo: 0\/2 chiusi · 0% -->/);
+  const original = roadmap.ruleOf('M3-05');
+  roadmap.RULES[roadmap.RULES.indexOf(original)] = { id: 'M3-05', evidence: [{ file: 'non-esiste.js' }] };
+  try {
+    const state = roadmap.compute(sample, roadmap.ioFrom(root));
+    assert.equal(state.milestones[0].steps[0].manual, false);
+    assert.equal(state.milestones[0].steps[0].done, false, 'la prova manca: resta aperto');
+    assert.equal(state.milestones[0].steps[1].manual, true);
+    const aligned = roadmap.apply(sample, roadmap.ioFrom(root));
+    assert.match(aligned.markdown, /- \[ \] \*\*M1-03\*\*/);
+    assert.match(aligned.markdown, /<!-- stato: 0\/2 chiusi -->/);
+    assert.match(aligned.markdown, /<!-- riepilogo: 0\/2 chiusi · 0% -->/);
+  } finally {
+    roadmap.RULES[roadmap.RULES.indexOf(roadmap.ruleOf('M3-05'))] = original;
+  }
 });
 
 test('riepilogo e stato hanno il formato che il workflow sa riscrivere', function () {

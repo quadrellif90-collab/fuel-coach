@@ -32,13 +32,18 @@ test('errori diversi restano firme diverse', function () {
 });
 
 test('l’elenco non cresce senza limite e tiene i più recenti', function () {
+  /* Le firme tolgono le cifre: per avere sessanta firme diverse servono
+     lettere, non numeri. */
+  const words = (i) => String(i).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]);
   let list = [];
   for (let i = 0; i < 60; i += 1) {
-    list = errors.count(list, { message: 'Errore ' + i, url: '/app.js' }, { now: 1000 + i });
+    list = errors.count(list, { message: 'Errore ' + words(i), url: '/app.js' }, { now: 1000 + i });
   }
   assert.equal(list.length, errors.KEEP);
-  assert.equal(list[0].signature, 'Errore # @ /app.js', 'i numeri non distinguono le firme');
   assert.ok(list.length <= errors.CAP);
+  /* Il più recente resta in cima e il più vecchio esce. */
+  assert.equal(list[0].lastAt, 1059);
+  assert.equal(list[list.length - 1].lastAt, 1020);
 });
 
 test('il riepilogo dà totale, numero di firme e prime per frequenza', function () {

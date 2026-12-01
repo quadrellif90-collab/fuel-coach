@@ -44,10 +44,25 @@ jobs:
       # Soglia minima di copertura: sotto, il controllo diventa rosso. Il numero
       # è basso di proposito (il codice è molto più grande dei test): si alza
       # quando si misura la copertura reale, non si abbassa per far passare.
+      # La soglia si legge dal riepilogo invece di affidarsi a un'opzione di Node
+      # che cambia fra le versioni.
       - name: Copertura dei test (soglia 30% delle righe)
         run: |
-          set -o pipefail
-          node --test --experimental-test-coverage --test-coverage-lines=30 test/*.test.js 2>&1 | tail -45
+          set -euo pipefail
+          SOGLIA_COPERTURA=30
+          node --test --experimental-test-coverage test/*.test.js > coverage.txt 2>&1 || {
+            tail -40 coverage.txt
+            echo "::error::I test sono falliti: la copertura non è stata misurata."
+            exit 1
+          }
+          tail -45 coverage.txt
+          righe=$(grep -E '^# all files' coverage.txt | tail -1 | awk -F'|' '{gsub(/ /,"",$2); print $2}')
+          if [ -z "$righe" ]; then
+            echo "::error::Riga «all files» non trovata nel riepilogo della copertura."
+            exit 1
+          fi
+          awk -v p="$righe" -v s="$SOGLIA_COPERTURA" 'BEGIN { if (p+0 < s+0) { printf "::error::Copertura righe %s%% sotto la soglia %s%%\n", p, s; exit 1 } }'
+          echo "Copertura righe ${righe}% (soglia ${SOGLIA_COPERTURA}%)."
   roadmap:
     runs-on: ubuntu-latest
     steps:

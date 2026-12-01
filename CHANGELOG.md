@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.18.1] — 2026-12-01
+
+### Aggiunto — la guida per chi usa l'app
+- **`GUIDA-COACH.md`**: come entrare e cosa fare al primo accesso, cosa vede
+  l'atleta e cosa il coach, il consenso ai dati di salute, le copie di sicurezza,
+  **cosa manca** (email, Telegram, servizi di allenamento, pinger, DPIA, supporto,
+  pagamenti) con dove si mette ciascuno, **cosa non promettere**, i controlli
+  mensili e l'indice dei documenti. Le password **non** sono nel file: si spiega
+  dove trovarle e come reimpostarle.
+- `README.md` la cita come primo documento.
+
+### Corretto — tre controlli della CI che erano miei
+- **`test/client-errors.test.js`**: il caso «l'elenco non cresce» usava messaggi
+  con numeri, che la firma normalizza: restava una sola riga e il test falliva.
+  Ora usa firme davvero distinte e verifica anche l'ordine per data.
+- **`test/roadmap.test.js`**: il caso dei passi manuali si appoggiava a un passo
+  che nel frattempo è stato chiuso (M3-05). Ora sostituisce la regola con una che
+  non può essere soddisfatta: la prova resta vera qualunque cosa il repository
+  contenga.
+- **Soglia di copertura**: `--test-coverage-lines` non è accettata dalla versione
+  di Node della CI. La soglia ora si legge dal riepilogo (`SOGLIA_COPERTURA=30`),
+  con `awk`: funziona su qualunque versione che produca il rapporto.
+
 ## [4.18.0] — 2026-12-01 — roadmap: ultimi passi non manuali
 
 ### Gli errori degli utenti si contano (M6-05)

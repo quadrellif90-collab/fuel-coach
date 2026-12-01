@@ -155,7 +155,7 @@ const RULES = [
     { file: 'test/browser/ci/reliability.spec.js' }
   ] },
   { id: 'M6-03', evidence: [
-    { file: '.github/workflows/ci.yml', has: 'test-coverage-lines=' }
+    { file: '.github/workflows/ci.yml', has: 'SOGLIA_COPERTURA=30' }
   ] },
   { id: 'M6-04', evidence: [
     /* Il controllo di accessibilità non usa axe: è uno scenario Playwright senza
