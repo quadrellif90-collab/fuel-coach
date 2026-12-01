@@ -127,11 +127,19 @@
     var dayOptions = '<option value="">— nessun giorno</option>' + DAYS.map(function (name, index) {
       return '<option value="' + index + '">' + name + '</option>';
     }).join('');
+    /* Modificare uno schema che esiste è diverso dal crearne uno: la scelta è
+       della persona, e senza approvazione non cambia niente. */
+    var state = FC.getState ? FC.getState() : null;
+    var schemes = state && Array.isArray(state.schemes) ? state.schemes.slice(-60) : [];
+    var schemeOptions = '<option value="">— crea uno schema nuovo —</option>' + schemes.map(function (scheme) {
+      return '<option value="' + esc(scheme.id) + '">' + esc(scheme.name || scheme.id) + (scheme.load ? ' · ' + esc(scheme.load) : '') + '</option>';
+    }).join('');
     return '<p class="hint" style="margin:0 0 8px">Scrivi cosa ti serve. L’assistente usa solo gli alimenti e i giorni che esistono: quello che inventa viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
       '<div class="grid g2">' +
         '<label class="field"><span>Ambito</span><select class="input" data-ai-kind>' + kindOptions + '</select></label>' +
         '<label class="field"><span>Giorno da assegnare</span><select class="input" data-ai-day>' + dayOptions + '</select></label>' +
       '</div>' +
+      '<label class="field"><span>Piano da modificare (nutrizione)</span><select class="input" data-ai-scheme>' + schemeOptions + '</select></label>' +
       '<label class="field"><span>Cosa deve proporre</span><textarea class="input" rows="2" data-ai-brief placeholder="Esempio: una giornata di carico intenso con colazione, pranzo e cena, 60 g di carboidrati all’ora"></textarea></label>' +
       '<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-ai-preset><span style="margin:0">Usa come predefinito del carico (solo nutrizione)</span></label>' +
       '<button class="btn" data-ai="generate"' + (cache.busy ? ' disabled' : '') + '>' + (cache.busy ? 'L’assistente sta scrivendo…' : 'Genera proposta') + '</button>';
@@ -169,12 +177,14 @@
     var brief = String(valueOf('[data-ai-brief]') || '').trim();
     var presetEl = document.querySelector('[data-ai-preset]');
     var dayEl = document.querySelector('[data-ai-day]');
+    var schemeEl = document.querySelector('[data-ai-scheme]');
     var payload = {
       athleteId: athleteId,
       kind: kind,
       brief: brief,
       asPreset: !!(presetEl && presetEl.checked),
-      assignDay: dayEl && dayEl.value !== '' ? Number(dayEl.value) : null
+      assignDay: dayEl && dayEl.value !== '' ? Number(dayEl.value) : null,
+      replaceSchemeId: schemeEl && schemeEl.value ? schemeEl.value : ''
     };
     cache.busy = true;
     if (FC.util.render) FC.util.render();

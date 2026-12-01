@@ -34,9 +34,10 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
     allenamento, admin → entrambi, atleta → nessuno), `buildMessages` con il
     contesto chiuso (id degli alimenti veri, pasti canonici, giorni 0–6),
     `parseProposal` che scarta ciò che non esiste (`unknown`), `applyProposal`
-    come **unico** punto che scrive (schema + giorno + predefinito, oppure
-    eventi di calendario + carico del giorno), `dateForDay` (un giorno passato
-    slitta alla settimana dopo).
+    come **unico** punto che scrive (schema nuovo **o riscrittura di uno schema
+    scelto dalla persona**, giorno e predefinito, oppure eventi di calendario e
+    carico del giorno), `dateForDay` (un giorno passato slitta alla settimana
+    dopo).
   - `auto.js` (puro): `brief` per atleta (carico, schema effettivo,
     fabbisogno, registrato, acqua su obiettivo, peso con differenza a sette
     giorni, minuti, `missing`) e `snapshot` con quanti hanno bisogno di

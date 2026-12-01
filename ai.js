@@ -320,30 +320,50 @@ function applyProposal(state, proposal, options) {
 
   if (proposal.kind === 'nutrition') {
     if (!Array.isArray(state.schemes)) state.schemes = [];
-    const schemeId = maker('scheme');
-    state.schemes.push({
-      id: schemeId,
-      name: text(proposal.title, 120) || 'Piano proposto',
-      load: load(proposal.load) || 'moderato',
-      meals: proposal.meals.map(function (meal) {
-        return { name: meal.name, items: meal.items.map(function (item) { return { foodId: item.foodId, grams: item.grams }; }) };
-      }),
-      source: 'ai',
-      createdAt: stamp,
-      createdBy: by
+    /* «Modificare» e «creare» sono la stessa strada: se la persona ha scelto
+       uno schema esistente, i pasti della proposta lo riscrivono (stesso id,
+       così i giorni che lo usano restano agganciati); altrimenti nasce uno
+       schema nuovo. */
+    const replaceId = String(opts.replaceSchemeId || '');
+    const target = replaceId
+      ? state.schemes.find(function (scheme) { return scheme && scheme.id === replaceId; }) || null
+      : null;
+    if (replaceId && !target) return { error: 'lo schema da modificare non esiste più: ricarica la scheda' };
+    const schemeId = target ? target.id : maker('scheme');
+    const meals = proposal.meals.map(function (meal) {
+      return { name: meal.name, items: meal.items.map(function (item) { return { foodId: item.foodId, grams: item.grams }; }) };
     });
+    const wantedLoad = load(proposal.load) || 'moderato';
+    if (target) {
+      target.meals = meals;
+      target.load = wantedLoad;
+      target.name = text(proposal.title, 120) || target.name || 'Piano modificato';
+      target.updatedAt = stamp;
+      target.updatedBy = by;
+      target.source = target.source || 'ai';
+    } else {
+      state.schemes.push({
+        id: schemeId,
+        name: text(proposal.title, 120) || 'Piano proposto',
+        load: wantedLoad,
+        meals: meals,
+        source: 'ai',
+        createdAt: stamp,
+        createdBy: by
+      });
+    }
     const day = dayIndex(proposal.assignDay);
     if (day !== null) {
       if (!Array.isArray(athlete.week)) athlete.week = [null, null, null, null, null, null, null];
       athlete.week[day] = schemeId;
       if (!Array.isArray(athlete.dayLoad)) athlete.dayLoad = [];
-      athlete.dayLoad[day] = state.schemes[state.schemes.length - 1].load;
+      athlete.dayLoad[day] = wantedLoad;
     }
     if (proposal.asPreset) {
       if (!state.nutritionPresets || typeof state.nutritionPresets !== 'object') state.nutritionPresets = {};
-      state.nutritionPresets[state.schemes[state.schemes.length - 1].load] = schemeId;
+      state.nutritionPresets[wantedLoad] = schemeId;
     }
-    return { kind: 'nutrition', athleteId: athlete.id, schemeId: schemeId, day: day, preset: !!proposal.asPreset };
+    return { kind: 'nutrition', athleteId: athlete.id, schemeId: schemeId, replaced: !!target, day: day, preset: !!proposal.asPreset };
   }
 
   const today = String(opts.today || '');

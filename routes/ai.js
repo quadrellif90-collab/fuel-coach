@@ -152,6 +152,13 @@ async function handle(ctx) {
     }
     const athlete = ctx.athlete(String(body.athleteId || ''));
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    /* Modificare uno schema esistente è una scelta della persona, non del
+       modello: qui si controlla che esista, al momento dell'approvazione si
+       controlla che esista ancora. */
+    const replaceSchemeId = String(body.replaceSchemeId || '');
+    if (replaceSchemeId && !list(ctx.state.schemes).some(row => row && row.id === replaceSchemeId)) {
+      return ctx.json(ctx.res, 404, { error: 'lo schema da modificare non esiste più: ricarica la scheda' });
+    }
     if (!rateHit(ctx.identity)) return ctx.json(ctx.res, 429, { error: 'troppe proposte in un’ora: riprova più tardi', code: 'ai-rate' });
     if (inFlight >= 3) return ctx.json(ctx.res, 429, { error: 'una proposta alla volta: riprova tra poco', code: 'ai-busy' });
 
@@ -178,6 +185,7 @@ async function handle(ctx) {
       createdBy: { role: role, id: ctx.identity },
       source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.PROMPT_VERSION },
       brief: String(body.brief || '').trim().slice(0, 600),
+      replaceSchemeId: replaceSchemeId || '',
       payload: parsed.value,
       summary: A.summary(parsed.value),
       unknown: parsed.unknown.length
@@ -212,6 +220,7 @@ async function handle(ctx) {
       today: ctx.today,
       by: ctx.identity,
       at: Date.now(),
+      replaceSchemeId: row.replaceSchemeId || '',
       idFor: id
     });
     if (applied.error) return ctx.json(ctx.res, 400, { error: applied.error });

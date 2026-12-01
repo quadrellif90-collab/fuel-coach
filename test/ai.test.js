@@ -172,6 +172,33 @@ test('una proposta per un atleta che non esiste non si applica', function () {
   assert.equal(state.schemes.length, 1, 'nulla è stato scritto');
 });
 
+test('approvare può riscrivere uno schema esistente invece di crearne un altro', function () {
+  const state = archive();
+  const proposal = {
+    kind: 'nutrition',
+    title: 'Base più leggera',
+    load: 'leggero',
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'f2', grams: 150 }] }],
+    assignDay: null,
+    asPreset: false,
+    note: ''
+  };
+  const applied = A.applyProposal(state, proposal, { athleteId: 'a1', replaceSchemeId: 's1', by: 'st_n', at: 9, idFor: prefix => prefix + '_2' });
+  assert.equal(applied.replaced, true, 'era una modifica, non una creazione');
+  assert.equal(applied.schemeId, 's1', 'lo schema tiene il suo identificativo: i giorni restano agganciati');
+  assert.equal(state.schemes.length, 1, 'non si aggiunge un secondo schema');
+  assert.deepEqual(state.schemes[0].meals[0].items, [{ foodId: 'f2', grams: 150 }]);
+  assert.equal(state.schemes[0].load, 'leggero');
+  assert.equal(state.schemes[0].updatedBy, 'st_n', 'la modifica lascia scritto chi l’ha approvata');
+});
+
+test('se lo schema da modificare è sparito la proposta non si applica', function () {
+  const state = archive();
+  const applied = A.applyProposal(state, { kind: 'nutrition', title: 'x', load: 'moderato', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }] }] }, { athleteId: 'a1', replaceSchemeId: 's_sparito' });
+  assert.ok(applied.error);
+  assert.equal(state.schemes.length, 1, 'lo schema esistente resta com’era');
+});
+
 test('la riga per il client non porta dentro la chiave né campi interni', function () {
   const row = A.publicRow({
     id: 'ai_1', kind: 'training', athleteId: 'a1', status: 'proposta', createdAt: 1,

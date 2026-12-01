@@ -11,9 +11,13 @@
   `aiProposals` con stato «proposta»; solo `POST /api/ai/proposal/approve` la
   applica — schema nuovo + giorno assegnato + eventuale predefinito del carico
   per la nutrizione, eventi di calendario e carico del giorno per l'allenamento.
-  `POST /api/ai/proposal/reject` la chiude senza toccare nulla. Il registro
-  scrive `ai.proposal`, `ai.approve`, `ai.reject` con chi ha proposto e chi ha
-  deciso.
+- **Creare o modificare**: con uno schema scelto nel modulo, l'approvazione
+  **riscrive quel piano** (stesso identificativo, quindi i giorni restano
+  agganciati) invece di crearne un altro; se lo schema è sparito nel frattempo,
+  la proposta non si applica e la scheda lo dice.
+- **Rifiutare**: `POST /api/ai/proposal/reject` chiude la proposta senza
+  toccare niente. Il registro scrive `ai.proposal`, `ai.approve` e `ai.reject`
+  con chi ha proposto e chi ha deciso.
 - **L'AI non inventa dati**: usa solo alimenti che esistono nella libreria e
   giorni 0–6; i riferimenti sconosciuti si scartano e si contano (`unknown`), e
   una proposta senza alimenti veri viene rifiutata invece di creare uno schema
@@ -32,9 +36,9 @@
   diventa una stima; `snapshot` dice quanti atleti hanno qualcosa da fare.
 - Client: `extras-ai.js`, riquadro nella scheda atleta del piano (una richiesta
   per atleta, attesa di 30 s dopo un errore, come le altre schede).
-- Rotte nuove in `routes/ai.js`; `test/ai.test.js` e `test/auto.test.js` (21
-  prove) coprono ambiti, identificativi inventati, grammature, applicazione
-  dopo approvazione, date della settimana e conti del giorno.
+- Rotte nuove in `routes/ai.js`; `test/ai.test.js` e `test/auto.test.js`
+  coprono ambiti, identificativi inventati, grammature, creazione e modifica dei
+  piani, date della settimana e conti del giorno.
 - Roadmap: nuova milestone **M7** con cinque passi, tutti con la prova nel
   codice (31/41).
 
