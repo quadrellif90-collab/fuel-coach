@@ -405,7 +405,49 @@ function appendAudit(state, entry) {
   return item;
 }
 
+/* Registro esportabile: le stesse righe del pannello, in un formato che si apre
+   con un foglio di calcolo. Filtra per persona, azione e periodo; non aggiunge
+   niente che il registro non conservi già (niente password, niente contenuti
+   sanitari: il registro non li ha). */
+function auditCsv(rows, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const who = String(opts.who || '').toLowerCase();
+  const action = String(opts.action || '').toLowerCase();
+  const from = Number(opts.from) || 0;
+  const to = Number(opts.to) || 0;
+  const limit = Number(opts.limit) > 0 ? Math.min(5000, Number(opts.limit)) : 5000;
+  const source = Array.isArray(rows) ? rows : [];
+  const cell = function (value) {
+    const text = String(value == null ? '' : value).slice(0, 200);
+    const guarded = /^[=+\-@]/.test(text) ? "'" + text : text;
+    return '"' + guarded.replace(/"/g, '""') + '"';
+  };
+  const list = source.filter(function (row) {
+    if (!row) return false;
+    if (from && Number(row.at) < from) return false;
+    if (to && Number(row.at) > to) return false;
+    if (who) {
+      const person = String(row.user || '').toLowerCase();
+      const role = String(row.role || '').toLowerCase();
+      if (person.indexOf(who) < 0 && role.indexOf(who) < 0) return false;
+    }
+    if (action && String(row.action || '').toLowerCase().indexOf(action) < 0) return false;
+    return true;
+  }).slice(-limit);
+  const lines = ['data,ruolo,persona,azione,bersaglio,esito,dettagli'];
+  list.forEach(function (row) {
+    const at = Number(row.at) || 0;
+    const date = at > 0 ? new Date(at).toISOString().slice(0, 19).replace('T', ' ') : '';
+    lines.push([
+      cell(date), cell(row.role), cell(row.user), cell(row.action), cell(row.target),
+      cell(row.ok === false ? 'no' : 'sì'), cell(row.meta ? JSON.stringify(row.meta) : '')
+    ].join(','));
+  });
+  return { csv: lines.join('\n') + '\n', count: list.length, total: source.length };
+}
+
 module.exports = {
+  auditCsv,
   ROLES,
   PERMISSIONS,
   ADMIN_ONLY,

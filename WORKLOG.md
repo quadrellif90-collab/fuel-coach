@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.23.0 (HRV con baseline, commento sul pasto, coda del coach, contrasto misurato; M9 4/10).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.24.0 (zone dai test, blocchi di periodizzazione, registro esportabile; M9 7/10).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.23.0)
+## Stato attuale (4.24.0)
+
+- **Pubblicato**: **4.24.0** — tre passi di M9 chiusi:
+  - `physio.js`: `trainingZones` (FTP e soglia cardiaca → watt e battiti per
+    zona, limiti concatenati, «dato mancante» senza test).
+  - `calendar.js`: `periodizationBlocks` (blocco settimana per settimana, scarico
+    ogni terza, gara al posto dell'ultimo scarico, blocchi assurdi rifiutati).
+  - `access.auditCsv` + `GET /api/admin/audit?format=csv` (filtro per persona,
+    ruolo, azione e periodo; celle che iniziano con «=» neutralizzate).
+  - Roadmap: **M9 7/10**, totale 43/56. Prove nuove: `test/zones.test.js`,
+    `test/blocks.test.js`, `test/audit-csv.test.js`.
+- **Cosa resta di M9** (tre passi): libreria di sedute riutilizzabili, primo
+  accesso guidato dell'atleta, condivisione verso l'app.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; le nuove rotte e i riquadri in
+  un browser reale. Le prove sono i test puri.
+
+## Stato precedente (4.23.0)
 
 - **Pubblicato**: **4.23.0** — quattro passi di M9 chiusi con il codice:
   - `auto.js`: `hrvBaseline` (media 7 e 28 giorni, soglia dichiarata 3 ms o 8%,

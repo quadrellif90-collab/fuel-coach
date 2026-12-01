@@ -302,8 +302,32 @@
     return BY_TYPE[key] ? BY_TYPE[key].color : 'var(--muted)';
   }
 
+  /* Blocchi di periodizzazione: si dichiara il lunedì di partenza, quante
+     settimane di carico e quante in tutto; il risultato è l'elenco delle
+     settimane con il loro ruolo, così un blocco si legge prima di applicarlo.
+     Un lunedì che non esiste o un blocco assurdo non producono niente. */
+  function periodizationBlocks(startDate, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    if (!isDate(startDate)) return { error: 'scegli il lunedì di partenza' };
+    var weeks = opts.weeks === undefined ? 4 : Math.round(Number(opts.weeks));
+    if (!(weeks >= 1) || weeks > 52) return { error: 'un blocco va da 1 a 52 settimane' };
+    var load = opts.loadWeeks === undefined ? 3 : Math.round(Number(opts.loadWeeks));
+    if (!(load >= 1) || load > weeks) return { error: 'le settimane di carico vanno da 1 al numero di settimane' };
+    var raceWeek = opts.raceWeek === true;
+    var rows = [];
+    for (var index = 0; index < weeks; index += 1) {
+      var role = (index + 1) % load === 0 ? 'scarico' : 'carico';
+      if (raceWeek && index === weeks - 1) role = 'gara';
+      var at = new Date(String(startDate) + 'T12:00:00Z');
+      at.setUTCDate(at.getUTCDate() + index * 7);
+      rows.push({ week: index + 1, startDate: at.toISOString().slice(0, 10), role: role });
+    }
+    return { weeks: weeks, loadWeeks: load, rows: rows };
+  }
+
   return {
     TYPES: TYPES,
+    periodizationBlocks: periodizationBlocks,
     BY_TYPE: BY_TYPE,
     FREQUENCIES: FREQUENCIES,
     WEEKDAYS: WEEKDAYS,

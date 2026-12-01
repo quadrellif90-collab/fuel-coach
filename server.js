@@ -43,7 +43,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.23.0';
+let APP_VERSION = '4.24.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5683,6 +5683,32 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/audit' && req.method === 'GET') {
     const limit = Math.min(200, Math.max(1, Number(searchParams && searchParams.get('limit')) || 100));
     const all = Array.isArray(state.audit) ? state.audit.slice().reverse() : [];
+    /* Registro esportabile: le stesse righe del pannello, filtrabili per
+       persona, azione e periodo. Il file non contiene niente che il registro
+       non conservi già. */
+    if (String((searchParams && searchParams.get('format')) || '') === 'csv') {
+      const stamp = function (value, fallback) {
+        const text = String(value || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return fallback;
+        return Date.parse(text + 'T00:00:00Z');
+      };
+      const out = access.auditCsv(state.audit, {
+        who: String((searchParams && searchParams.get('who')) || ''),
+        action: String((searchParams && searchParams.get('action')) || ''),
+        from: stamp((searchParams && searchParams.get('from')), 0),
+        to: stamp((searchParams && searchParams.get('to')), 0) + (stamp((searchParams && searchParams.get('to')), 0) ? 86399999 : 0),
+        limit: 5000
+      });
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="fuel-coach-registro-' + today() + '.csv"',
+        'Cache-Control': 'no-store',
+        'Content-Length': Buffer.byteLength(out.csv)
+      });
+      res.end(out.csv);
+      audit(auditFrom(req, sess, 'audit-export', 'audit', { rows: out.count }));
+      return true;
+    }
     return sendJson(res, 200, { entries: all.slice(0, limit), total: all.length, cap: access.AUDIT_CAP });
   }
 

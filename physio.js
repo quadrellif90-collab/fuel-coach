@@ -522,6 +522,54 @@
     return { weight: weight, fat: fat, lean: lean, vo2max: vo2, restingHr: rhr, hrv: hrv, sleep: sleep };
   }
 
+  /* Zone prescrittive dai test: il FTP e la soglia cardiaca diventano watt e
+     battiti per zona, così il piano dice «3×10' a 240–260 W» invece di «Z4».
+     Senza un test non si inventano: il risultato è «dato mancante». */
+  function trainingZones(input) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var ftp = Number(raw.ftp) > 0 ? Number(raw.ftp) : 0;
+    var lthr = Number(raw.lthr) > 0 ? Number(raw.lthr) : 0;
+    var power = [];
+    var heart = [];
+    if (ftp) {
+      var bounds = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
+      var names = ['Recupero', 'Endurance', 'Tempo', 'Soglia', 'VO2max', 'Anaerobico'];
+      var before = 0;
+      bounds.forEach(function (share, index) {
+        power.push({
+          zone: index + 1,
+          name: names[index],
+          fromW: Math.round(ftp * before),
+          toW: Math.round(ftp * share),
+          share: Math.round(before * 100) + '–' + Math.round(share * 100) + '%'
+        });
+        before = share;
+      });
+    }
+    if (lthr) {
+      var hrBounds = [0.68, 0.83, 0.94, 1.05];
+      var hrNames = ['Recupero', 'Aerobico', 'Tempo', 'Soglia'];
+      var hrBefore = 0;
+      hrBounds.forEach(function (share, index) {
+        heart.push({
+          zone: index + 1,
+          name: hrNames[index],
+          fromBpm: Math.round(lthr * hrBefore),
+          toBpm: Math.round(lthr * share)
+        });
+        hrBefore = share;
+      });
+    }
+    return {
+      ftp: ftp || null,
+      lthr: lthr || null,
+      power: power,
+      heart: heart,
+      state: ftp || lthr ? 'calcolate' : 'dato mancante',
+      source: String(raw.source || '').slice(0, 120)
+    };
+  }
+
   return {
     trend: trend,
     series: series,
@@ -529,6 +577,7 @@
     dayNumber: dayNumber,
     lactateAnalysis: lactateAnalysis,
     zones: zones,
+    trainingZones: trainingZones,
     weeklyVolume: weeklyVolume,
     weekStart: weekStart,
     dailyLoad: dailyLoad,

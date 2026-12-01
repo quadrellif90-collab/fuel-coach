@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.23.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.24.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -69,6 +69,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Atleti**: anagrafica, peso, composizione corporea, accessi
 - **Check-in e test**: bioimpedenziometria, test del lattato con LT1/LT2/Dmax, VO2max, soglie, grafici con interpolazione, lettura automatica, obiettivo peso e periodizzazione dei carboidrati (solo coach)
 - **Seduta e riepilogo**: «come è andata» con sforzo percepito 1–10 e sensazioni (`POST /api/coaching/review`, il carico interno per chi non ha misuratori) e il riepilogo settimanale del coach con chi non ha compilato, chi ha solo il check-in e le richieste aperte (`GET /api/coaching/digest`)
+- **Zone e blocchi**: `physio.trainingZones` trasforma FTP e soglia cardiaca in watt e battiti per zona (senza test: «dato mancante», non numeri inventati); `calendar.periodizationBlocks` legge un blocco 3:1 settimana per settimana, con lo scarico ogni terza e la gara al posto dell'ultimo scarico
 - **Chi ha bisogno di me**: `product.attentionQueue` raggruppa in una riga per atleta gli stessi motivi di `product.attention` (richieste aperte, messaggi da leggere, check-in fermi, peso in calo, FC a riposo, diario incompleto, controlli medici), ordinati per urgenza, con i tab da aprire
 - **Commento sul pasto**: `diary.attachCoachNote` e `POST /api/coaching/meal-note` legano il commento del coach a quel singolo pasto (nota vuota = toglierlo)
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
@@ -388,7 +389,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `GET /api/admin/sessions` · `POST /api/admin/sessions/revoke` — sessioni attive e revoca
 - `GET /api/admin/settings` · `POST /api/admin/settings` — impostazioni operative
 - `GET /api/admin/backups` · `POST /api/admin/backups/create` · `GET /api/admin/backups/get?id=` · `POST /api/admin/restore` — copie e ripristino
-- `GET /api/admin/audit` — registro delle operazioni
+- `GET /api/admin/audit` — registro delle operazioni (`?format=csv` con `who`, `action`, `from`, `to`: file scaricabile, senza formule)
 - `GET /api/admin/integrity` — controllo coerenza dati
 - `POST /api/admin/cleanup` — pulizia sessioni e notifiche
 - `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`

@@ -1,5 +1,26 @@
 # Changelog
 
+## [4.24.0] — 2026-12-02
+
+### Zone dai test, blocchi di periodizzazione e registro esportabile
+- **Zone prescrittive** (`physio.js`): `trainingZones` trasforma FTP e soglia
+  cardiaca in watt e battiti per zona (55/75/90/105/120/150% e 68/83/94/105%),
+  con il limite di una zona che è l'inizio della successiva. Senza un test il
+  risultato è «dato mancante»: niente numeri inventati.
+- **Blocchi di periodizzazione** (`calendar.js`): `periodizationBlocks` legge un
+  blocco settimana per settimana con le date vere, lo scarico ogni terza
+  settimana di carico e la possibilità di mettere la gara al posto dell'ultimo
+  scarico. Un lunedì che non esiste o un blocco assurdo (0 o 60 settimane, più
+  carico che settimane) viene rifiutato.
+- **Registro esportabile** (`access.auditCsv`, `GET /api/admin/audit?format=csv`):
+  le stesse righe del pannello in CSV, filtrabili per persona, ruolo, azione e
+  periodo; una cella che inizia con «=», «+», «-» o «@» viene neutralizzata,
+  così il foglio di calcolo non esegue niente. Il registro non contiene
+  password: non è cambiato niente in quel senso.
+- **Roadmap**: **M9 7/10** (zone, blocchi, registro). Totale 43/56.
+- Prove nuove: `test/zones.test.js`, `test/blocks.test.js`,
+  `test/audit-csv.test.js`.
+
 ## [4.23.0] — 2026-12-02
 
 ### HRV, commento sul pasto, coda del coach e contrasto misurato

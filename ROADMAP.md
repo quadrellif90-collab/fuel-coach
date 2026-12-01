@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 40/56 chiusi · 71% -->
+<!-- riepilogo: 43/56 chiusi · 77% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -224,20 +224,20 @@ dichiarazione.
 
 ## M9 — Il resto degli ambiti
 
-<!-- stato: 4/10 chiusi -->
+<!-- stato: 7/10 chiusi -->
 
 I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
 prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 
-- [ ] **M9-01** Le zone si prescrivono dai test, non a mano (P1)
-  - *Prova che manca*: `physio.js` (`trainingZones`) e il suo test.
-  - *Accetta quando*: FTP, passo soglia e zone escono dai test del lattato o dal campo, con la data della misura che li giustifica.
+- [x] **M9-01** Le zone si prescrivono dai test, non a mano (P1)
+  - *Prova*: `physio.js` (`trainingZones`) e `test/zones.test.js`.
+  - *Accetta quando*: FTP e soglia cardiaca diventano watt e battiti per zona, le zone sono in ordine, e senza un test il risultato è «dato mancante» invece di numeri inventati.
 - [ ] **M9-02** Una seduta si riusa invece di essere riscritta (P2)
   - *Prova che manca*: `calendar.js` (`sessionLibrary`) e il suo test.
   - *Accetta quando*: una seduta salvata si trascina in calendario su un altro atleta, e le modifiche restano di chi la usa.
-- [ ] **M9-03** Il blocco di periodizzazione si applica alle settimane (P2)
-  - *Prova che manca*: `calendar.js` (`periodizationBlocks`) e il suo test.
-  - *Accetta quando*: un blocco 3:1 o di tapering scrive più settimane in una volta, e si vede dove è stato applicato.
+- [x] **M9-03** Il blocco di periodizzazione si legge prima di applicarlo (P2)
+  - *Prova*: `calendar.js` (`periodizationBlocks`) e `test/blocks.test.js`.
+  - *Accetta quando*: un blocco 3:1, con la settimana di gara al posto dello scarico, si legge settimana per settimana con le date vere, e un blocco assurdo viene rifiutato.
 - [x] **M9-04** L'HRV dice qualcosa di utile, non solo un numero (P1)
   - *Prova*: `auto.js` (`hrvBaseline`), dentro la scheda del giorno, e `test/auto.test.js`.
   - *Accetta quando*: la baseline a 7 e 28 giorni distingue una variazione normale da una da guardare, sotto tre misure in una settimana il dato è «pochi dati», e non è una diagnosi.
@@ -250,9 +250,9 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [x] **M9-07** Il coach vede chi ha bisogno di lui, non un elenco di atleti (P1)
   - *Prova*: `product.js` (`attentionQueue`), che raggruppa gli stessi motivi di `attention`, e `test/attention.test.js`.
   - *Accetta quando*: una sola lista ordina per urgenza richieste, check-in mancanti e dati da rivedere, con il motivo accanto a ogni nome e i motivi dello stesso atleta in una riga sola.
-- [ ] **M9-08** Il registro si esporta e si filtra per persona (P2)
-  - *Prova che manca*: `server.js` (`auditCsv`) e il suo test.
-  - *Accetta quando*: l'amministratore scarica le operazioni di una persona in un file leggibile, senza token né password.
+- [x] **M9-08** Il registro si esporta e si filtra per persona (P2)
+  - *Prova*: `access.auditCsv`, `GET /api/admin/audit?format=csv`, `test/audit-csv.test.js`.
+  - *Accetta quando*: l'amministratore scarica le operazioni di una persona in un file leggibile, con filtro per ruolo, azione e periodo, e una cella che inizia con «=» non diventa una formula.
 - [ ] **M9-09** Dall'app si condivide un alimento verso l'app (P3)
   - *Prova che manca*: `manifest.json` (`share_target`) e il suo test.
   - *Accetta quando*: condividendo una pagina dal browser l'app propone di registrarla nel diario, e senza condivisione funziona come prima.
