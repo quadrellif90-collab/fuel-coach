@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 36/56 chiusi · 64% -->
+<!-- riepilogo: 40/56 chiusi · 71% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -224,7 +224,7 @@ dichiarazione.
 
 ## M9 — Il resto degli ambiti
 
-<!-- stato: 0/10 chiusi -->
+<!-- stato: 4/10 chiusi -->
 
 I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
 prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
@@ -238,24 +238,24 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [ ] **M9-03** Il blocco di periodizzazione si applica alle settimane (P2)
   - *Prova che manca*: `calendar.js` (`periodizationBlocks`) e il suo test.
   - *Accetta quando*: un blocco 3:1 o di tapering scrive più settimane in una volta, e si vede dove è stato applicato.
-- [ ] **M9-04** L'HRV dice qualcosa di utile, non solo un numero (P1)
-  - *Prova che manca*: `auto.js` (`hrvBaseline`) e il suo test.
-  - *Accetta quando*: la baseline a 7 e 28 giorni distingue una variazione normale da una da guardare, senza trasformarla in una diagnosi.
-- [ ] **M9-05** Il coach commenta il singolo pasto (P2)
-  - *Prova che manca*: `diary.js` (`coachNote`) e il suo test.
-  - *Accetta quando*: il commento resta attaccato a quel pasto e l'atleta lo legge nel diario di quel giorno.
+- [x] **M9-04** L'HRV dice qualcosa di utile, non solo un numero (P1)
+  - *Prova*: `auto.js` (`hrvBaseline`), dentro la scheda del giorno, e `test/auto.test.js`.
+  - *Accetta quando*: la baseline a 7 e 28 giorni distingue una variazione normale da una da guardare, sotto tre misure in una settimana il dato è «pochi dati», e non è una diagnosi.
+- [x] **M9-05** Il coach commenta il singolo pasto (P2)
+  - *Prova*: `diary.js` (`attachCoachNote`), `POST /api/coaching/meal-note`, `test/meal-note.test.js`.
+  - *Accetta quando*: il commento resta attaccato a quel pasto, l'atleta lo legge nel diario di quel giorno, e una nota vuota lo toglie senza togliere il pasto.
 - [ ] **M9-06** Il primo accesso dell'atleta è guidato (P1)
   - *Prova che manca*: `extras.js` (`onboardingSteps`) e il suo test.
   - *Accetta quando*: dati, obiettivo e canali si chiedono una volta sola, e si può saltare per non bloccare nessuno.
-- [ ] **M9-07** Il coach vede chi ha bisogno di lui, non un elenco di atleti (P1)
-  - *Prova che manca*: `product.js` (`attentionQueue`) e il suo test.
-  - *Accetta quando*: una sola lista ordina per urgenza richieste, check-in mancanti e dati da rivedere, con il motivo accanto a ogni nome.
+- [x] **M9-07** Il coach vede chi ha bisogno di lui, non un elenco di atleti (P1)
+  - *Prova*: `product.js` (`attentionQueue`), che raggruppa gli stessi motivi di `attention`, e `test/attention.test.js`.
+  - *Accetta quando*: una sola lista ordina per urgenza richieste, check-in mancanti e dati da rivedere, con il motivo accanto a ogni nome e i motivi dello stesso atleta in una riga sola.
 - [ ] **M9-08** Il registro si esporta e si filtra per persona (P2)
   - *Prova che manca*: `server.js` (`auditCsv`) e il suo test.
   - *Accetta quando*: l'amministratore scarica le operazioni di una persona in un file leggibile, senza token né password.
 - [ ] **M9-09** Dall'app si condivide un alimento verso l'app (P3)
   - *Prova che manca*: `manifest.json` (`share_target`) e il suo test.
   - *Accetta quando*: condividendo una pagina dal browser l'app propone di registrarla nel diario, e senza condivisione funziona come prima.
-- [ ] **M9-10** Il contrasto dei tre temi si misura (P1)
-  - *Prova che manca*: `test/contrast.test.js`.
-  - *Accetta quando*: ogni coppia testo/sfondo dei tre temi supera il rapporto 4,5:1, e un colore che scende sotto la soglia rende la CI rossa.
+- [x] **M9-10** Il contrasto dei tre temi si misura (P1)
+  - *Prova*: `test/contrast.test.js`, che legge `theme.js` e calcola il rapporto WCAG sulle coppie garantite dai due temi.
+  - *Accetta quando*: ogni coppia testo/sfondo che il tema garantisce supera il rapporto 4,5:1 anche con una tavolozza difficile, e un colore che scende sotto la soglia rende la CI rossa.

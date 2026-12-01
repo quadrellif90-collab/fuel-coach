@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 const C = require('../coaching');
+const D = require('../diary.js');
 const commsBook = require('../comms.js');
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
 const list = value => Array.isArray(value) ? value : [];
@@ -87,6 +88,18 @@ async function handle(ctx) {
     if (list(a.sessionReviews).length >= 500) return ctx.json(ctx.res, 409, { error: 'raggiunte 500 sedute registrate: elimina una registrazione precedente' });
     changes = { sessionReviews: list(a.sessionReviews).concat(Object.assign({ id: id('rev'), createdAt: Date.now() }, cleaned.value)) };
     action = 'coaching.review';
+  } else if (ctx.pathname === '/api/coaching/meal-note' && method === 'POST') {
+    /* Commento su un singolo pasto: resta attaccato a quella voce, così
+       l'atleta lo legge nel giorno in cui ha mangiato. Nota vuota = toglierlo. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'il commento sul pasto è del coach' });
+    const changed = D.attachCoachNote(list(a.foodLog), {
+      id: String(body.id || ''),
+      note: String(body.note == null ? '' : body.note),
+      by: ctx.identity,
+      at: Date.now()
+    });
+    if (changed.error) return ctx.json(ctx.res, 404, { error: changed.error });
+    changes = { foodLog: changed.entries }; action = 'coaching.meal-note';
   } else if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
     /* Riepilogo settimanale del coach: si legge quando serve, senza aspettare
        un invio. Conta chi non ha compilato, non valuta l'atleta. */

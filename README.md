@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.22.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.23.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -69,6 +69,8 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Atleti**: anagrafica, peso, composizione corporea, accessi
 - **Check-in e test**: bioimpedenziometria, test del lattato con LT1/LT2/Dmax, VO2max, soglie, grafici con interpolazione, lettura automatica, obiettivo peso e periodizzazione dei carboidrati (solo coach)
 - **Seduta e riepilogo**: «come è andata» con sforzo percepito 1–10 e sensazioni (`POST /api/coaching/review`, il carico interno per chi non ha misuratori) e il riepilogo settimanale del coach con chi non ha compilato, chi ha solo il check-in e le richieste aperte (`GET /api/coaching/digest`)
+- **Chi ha bisogno di me**: `product.attentionQueue` raggruppa in una riga per atleta gli stessi motivi di `product.attention` (richieste aperte, messaggi da leggere, check-in fermi, peso in calo, FC a riposo, diario incompleto, controlli medici), ordinati per urgenza, con i tab da aprire
+- **Commento sul pasto**: `diary.attachCoachNote` e `POST /api/coaching/meal-note` legano il commento del coach a quel singolo pasto (nota vuota = toglierlo)
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
 - **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load

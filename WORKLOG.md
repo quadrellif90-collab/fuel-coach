@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.22.0 (allergeni, riepilogo settimanale, sforzo percepito; M8 chiuso, M9 aperto).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.23.0 (HRV con baseline, commento sul pasto, coda del coach, contrasto misurato; M9 4/10).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,32 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.22.0)
+## Stato attuale (4.23.0)
+
+- **Pubblicato**: **4.23.0** — quattro passi di M9 chiusi con il codice:
+  - `auto.js`: `hrvBaseline` (media 7 e 28 giorni, soglia dichiarata 3 ms o 8%,
+    stati «normale», «da guardare», «pochi dati», «dato mancante»), dentro la
+    scheda del giorno come `hrv`.
+  - `diary.js`: `attachCoachNote` — commento attaccato a quella voce, originale
+    intatto, nota vuota toglie il commento e non il pasto; `POST
+    /api/coaching/meal-note` lo salva.
+  - `product.js`: `attentionQueue` — una riga per atleta, priorità più urgente
+    davanti, motivi e tab, limite sull'elenco e non sul totale.
+  - `test/contrast.test.js` — rapporto WCAG dalle coppie che il tema garantisce
+    nei due temi, più tre tavolozze difficili per la validità dei colori.
+  - Roadmap: **M9 4/10**, totale 40/56. Prove nuove: `test/attention.test.js`,
+    `test/meal-note.test.js`, `test/contrast.test.js`, due in `test/auto.test.js`.
+- **Cosa resta di M9** (sei passi, ognuno con la sua prova): zone prescrittive
+  dai test, libreria di sedute, blocchi di periodizzazione, primo accesso
+  guidato, registro esportabile, condivisione verso l'app.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e le rotte nuove in un browser
+  reale; le prove sono i test puri (contrasto compreso: si calcola, non si
+  guarda).
+
+## Stato precedente (4.22.0)
 
 - **Pubblicato**: **4.22.0** — tre cose nuove e la roadmap allineata al codice:
   - `nutrition.js`: `ALLERGENS`, `normalizeAllergens`, `allergenConflicts` —

@@ -115,6 +115,36 @@ function trainingMinutes(athlete, today) {
     }, 0));
 }
 
+/* HRV: l'ultimo valore contro la media dei sette giorni e dei ventotto.
+   La soglia è dichiarata (3 ms o l'8% della media) e non è una diagnosi: dice
+   solo se vale la pena guardare, non cosa fare. Sotto tre misure in una
+   settimana il dato è «pochi dati», non «normale». */
+function hrvBaseline(entries, today) {
+  const empty = { state: 'dato mancante', last: null, date: '', mean7: null, mean28: null, delta: null, days: 0 };
+  if (!isDate(today)) return empty;
+  const rows = (Array.isArray(entries) ? entries : [])
+    .filter(function (row) { return row && isDate(row.date) && row.date <= today && num(row.hrv) > 0; })
+    .map(function (row) { return { date: String(row.date), hrv: num(row.hrv) }; })
+    .sort(function (a, b) { return a.date.localeCompare(b.date); });
+  if (!rows.length) return empty;
+  const from7 = addDays(today, -6);
+  const from28 = addDays(today, -27);
+  const mean = function (from) {
+    const slice = rows.filter(function (row) { return row.date >= from; });
+    if (!slice.length) return null;
+    return round(slice.reduce(function (total, row) { return total + row.hrv; }, 0) / slice.length, 1);
+  };
+  const last = rows[rows.length - 1];
+  const mean7 = mean(from7);
+  const mean28 = mean(from28);
+  const days = rows.filter(function (row) { return row.date >= from7; }).length;
+  const delta = mean7 === null ? null : round(last.hrv - mean7, 1);
+  let state = 'da guardare';
+  if (days < 3) state = 'pochi dati';
+  else if (delta !== null && Math.abs(delta) <= Math.max(3, mean7 * 0.08)) state = 'normale';
+  return { state: state, last: last.hrv, date: last.date, mean7: mean7, mean28: mean28, delta: delta, days: days };
+}
+
 function fluidTarget(athlete, load) {
   const weight = num(athlete && athlete.weight);
   const base = weight > 0 ? weight * 35 : 2000;
@@ -174,6 +204,7 @@ function brief(state, athlete, options) {
     },
     hydration: { ml: water, targetMl: fluidTarget(athlete, load) },
     weight: weight,
+    hrv: hrvBaseline(athlete.log, today),
     trainingMinutes7: minutes,
     missing: missing,
     completeness: { done: Math.max(0, checks - missing.length), total: checks }
@@ -202,6 +233,7 @@ module.exports = {
   addDays: addDays,
   schemeMacros: schemeMacros,
   weightTrend: weightTrend,
+  hrvBaseline: hrvBaseline,
   trainingMinutes: trainingMinutes,
   fluidTarget: fluidTarget,
   brief: brief,

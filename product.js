@@ -57,6 +57,26 @@
    reasons.forEach(function(r){rows.push({athleteId:a.id,name:a.name,priority:r.priority,label:r.label,tab:r.tab});});
   });return rows.sort(function(a,b){return a.priority-b.priority||String(a.name).localeCompare(String(b.name));});
  }
+ /* Coda unica del coach: una riga per atleta, il motivo più urgente davanti e
+    l'elenco accanto. È l'ordine in cui si apre la giornata, non una pagella:
+    i motivi sono gli stessi elenchi di `attention`, solo raggruppati. */
+ function attentionQueue(athletes,today,options) {
+   var opts=options||{},limit=Number(opts.limit)>0?Math.min(200,Number(opts.limit)):50,grouped={};
+   attention(athletes,today).forEach(function(row){
+     var key=String(row.athleteId||'');
+     if(!key)return;
+     if(!grouped[key])grouped[key]={athleteId:key,name:String(row.name||''),priority:row.priority,labels:[],tabs:[]};
+     var item=grouped[key];
+     if(row.priority<item.priority)item.priority=row.priority;
+     if(item.labels.indexOf(row.label)<0)item.labels.push(row.label);
+     if(item.tabs.indexOf(row.tab)<0)item.tabs.push(row.tab);
+   });
+   var rows=Object.keys(grouped).map(function(key){
+     var item=grouped[key];
+     return {athleteId:item.athleteId,name:item.name,priority:item.priority,reasons:item.labels.slice(0,6),tabs:item.tabs.slice(0,4),count:item.labels.length};
+   }).sort(function(a,b){return a.priority-b.priority||String(a.name).localeCompare(String(b.name));});
+   return {rows:rows.slice(0,limit),total:rows.length,athletes:list(athletes).length};
+ }
  function quality(food,restrictions) {
   var f=food||{},source=typeof f.source==='object'?(f.source.label||f.source.type||'Non indicata'):f.source||'Non indicata';
   var missing=['kcal','p','c','fat'].filter(function(k){return f[k]==null||!Number.isFinite(Number(f[k]));});
@@ -75,5 +95,5 @@
   return {value:{title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,rows:result,note:String(body.note||'').slice(0,1000)}};
  }
  function raceText(plan) {var p=plan||{};return [p.title,p.date+' '+p.start+' · '+(p.status==='approved'?'Approvato dal coach':'Bozza da concordare'),...list(p.rows).map(function(r){return '+'+r.minute+' min · '+r.product+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé');}),p.note||''].join('\n');}
- return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,quality:quality,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+ return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

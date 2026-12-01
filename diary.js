@@ -226,6 +226,30 @@ function migrateUsdaEntries(state, foods, options) {
   return report;
 }
 
+/* Commento del coach su un singolo pasto: resta attaccato a quella voce e non
+   tocca le altre. Una nota vuota toglie il commento, non il pasto. La voce
+   originale non viene modificata: torna una copia dell'elenco. */
+function attachCoachNote(entries, options) {
+  const opts = options || {};
+  const id = String(opts.id || '');
+  const text = String(opts.note == null ? '' : opts.note).trim().slice(0, 500);
+  const list = Array.isArray(entries) ? entries : [];
+  const found = list.filter(function (entry) { return entry && entry.id === id; })[0];
+  if (!found) return { error: 'pasto non trovato' };
+  return {
+    entries: list.map(function (entry) {
+      if (!entry || entry.id !== id) return entry;
+      const next = Object.assign({}, entry);
+      if (!text) {
+        delete next.coachNote;
+        return next;
+      }
+      next.coachNote = { text: text, by: String(opts.by || 'coach'), at: Number(opts.at) || 0 };
+      return next;
+    })
+  };
+}
+
 module.exports = {
   MEALS,
   LEGACY,
@@ -238,5 +262,6 @@ module.exports = {
   nameScore,
   mapToLocal,
   isUsdaEntry,
+  attachCoachNote,
   migrateUsdaEntries
 };

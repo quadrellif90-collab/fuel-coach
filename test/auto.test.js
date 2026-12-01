@@ -108,3 +108,27 @@ test('lunedì è 0 e domenica è 6, come nel piano alimentare', function () {
   assert.equal(AUTO.weekdayIndex('2/12/2026'), null);
   assert.equal(AUTO.addDays('2026-12-02', -7), '2026-11-25');
 });
+
+
+test('l’HRV si confronta con la sua baseline, senza diventare una diagnosi', function () {
+  const log = [
+    { date: '2026-11-30', hrv: 60 },
+    { date: '2026-12-01', hrv: 60 },
+    { date: '2026-12-02', hrv: 60 }
+  ];
+  const flat = AUTO.hrvBaseline(log, TODAY);
+  assert.equal(flat.state, 'normale');
+  assert.equal(flat.mean7, 60);
+  assert.equal(flat.delta, 0);
+  log[2] = { date: '2026-12-02', hrv: 45 };
+  const drop = AUTO.hrvBaseline(log, TODAY);
+  assert.equal(drop.state, 'da guardare');
+  assert.equal(drop.last, 45);
+  assert.ok(drop.delta < 0, 'il calo si vede nel numero');
+});
+
+test('senza HRV il dato è mancante, non un valore zero', function () {
+  assert.equal(AUTO.hrvBaseline([], TODAY).state, 'dato mancante');
+  assert.equal(AUTO.hrvBaseline([{ date: TODAY, hrv: 0 }], TODAY).state, 'dato mancante');
+  assert.equal(AUTO.hrvBaseline([{ date: '2026-11-30', hrv: 58 }], TODAY).state, 'pochi dati', 'una sola misura non è una baseline');
+});

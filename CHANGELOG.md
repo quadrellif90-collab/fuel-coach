@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.23.0] — 2026-12-02
+
+### HRV, commento sul pasto, coda del coach e contrasto misurato
+- **HRV con baseline** (`auto.js`): `hrvBaseline` confronta l'ultimo valore con
+  la media dei sette giorni e dei ventotto e dice solo se vale la pena guardare
+  («normale», «da guardare», «pochi dati», «dato mancante»). La soglia è
+  dichiarata (3 ms o l'8% della media) e non è una diagnosi; sotto tre misure in
+  una settimana non si finge che sia tutto normale. È dentro la scheda del giorno
+  accanto a peso e acqua.
+- **Commento del coach sul singolo pasto** (`diary.js`, `routes/coaching.js`):
+  `attachCoachNote` lega la nota a quella voce, non al giorno; l'elenco originale
+  non viene modificato, una nota vuota toglie il commento e non il pasto.
+  `POST /api/coaching/meal-note` (staff) lo salva.
+- **Coda del coach** (`product.js`): `attentionQueue` raggruppa in una riga per
+  atleta gli stessi motivi di `attention`, con la priorità più urgente davanti,
+  l'elenco dei motivi e i tab da aprire; un limite taglia l'elenco ma non il
+  totale. Nessuna valutazione nuova: sono gli stessi motivi, raggruppati.
+- **Contrasto misurato** (`test/contrast.test.js`): legge `theme.js` e calcola
+  il rapporto WCAG sulle coppie che il tema garantisce nei due temi, più tre
+  tavolozze difficili (rosso ovunque, tutto chiaro, tutto scuro). Un colore che
+  scende sotto 4,5:1 rende la CI rossa.
+- **Roadmap**: **M9 chiuso 4/10** (HRV, commento del pasto, coda del coach,
+  contrasto). Totale 40/56.
+- Prove nuove: `test/contrast.test.js`, `test/attention.test.js`,
+  `test/meal-note.test.js`, più due prove in `test/auto.test.js`.
+
 ## [4.22.0] — 2026-12-02
 
 ### Allergeni, riepilogo del coach e sforzo percepito
