@@ -1,0 +1,171 @@
+# Roadmap — Fuel Coach
+
+<!-- riepilogo: 15/36 chiusi · 42% -->
+
+Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
+stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
+passo, quale prova lo chiude — un file che deve esistere, una riga che deve
+comparire nel codice, una riga che non deve più comparire — e
+`scripts/roadmap.js` rilegge le prove, riallinea le caselle e il riepilogo. Il
+workflow **Roadmap** salva l'allineamento da sé a ogni push su `main`; la CI
+controlla che ogni passo abbia una regola e ogni regola abbia un passo.
+
+Chiudere un passo significa **scrivere il codice**, non barrare una casella.
+
+- `[x]` — chiuso, con la prova nel repository.
+- `[ ]` — aperto; sotto ogni passo aperto c'è la prova che manca.
+- **manuale** — nessun file può dimostrarlo (un account, un documento firmato,
+  un piano a pagamento): la spunta la mette la persona che lo fa.
+- **P0** blocca un uso reale, **P1** serve al pilota, **P2** serve a vendere.
+
+Per aggiungere un passo: una riga `- [ ] **Mx-yy** …` qui e una voce `RULES` in
+`roadmap.js`. Se le due cose non tornano, la CI diventa rossa. Se implementi un
+passo con un marcatore diverso da quello dichiarato nella regola, aggiorna la
+regola insieme al codice: così la casella non si accende per caso.
+
+---
+
+## M0 — Fondamenta già verificate
+
+<!-- stato: 7/7 chiusi -->
+
+Senza queste, ogni passo dopo si appoggia sul vuoto. Sono già dimostrate nel
+repository, non promesse.
+
+- [x] **M0-01** Salvataggio per differenza: il coach manda solo le voci cambiate
+  - *Prova*: `statepatch.js` esiste, `server.js` lo importa, test dedicato.
+  - *Accetta quando*: due persone toccano atleti diversi e nessuna sovrascrive l'altra.
+- [x] **M0-02** Ogni copia fuori sede viene riscaricata e ripristinata in isolamento
+  - *Prova*: `scripts/verify-backup-restore.js` e la sua chiamata nel workflow Backup.
+  - *Accetta quando*: una corsa di backup finisce con un ripristino riuscito, non solo con un file caricato.
+- [x] **M0-03** Licenza proprietaria e copyright su ogni risposta
+  - *Prova*: `LICENSE`, intestazione `X-Copyright` e rotta `/api/license` nel server.
+- [x] **M0-04** Condizioni e privacy accettate al primo accesso, con versione e data
+  - *Prova*: `TERMS_VERSION` nel server, `privacy.js`, registro `terms.accept`.
+- [x] **M0-05** CI su tre versioni di Node, segreti e dipendenze
+  - *Prova*: matrice 20/22/24, controllo segreti, `dependabot.yml`.
+- [x] **M0-06** Regole visive scritte e verificate
+  - *Prova*: `DESIGN.md`, `test/ui.test.js`.
+- [x] **M0-07** Le sonde misurano lavoro, uptime e chiamate ricevute
+  - *Prova*: `workMinutes`, `probesSnapshot` e `uptimeMinutes`.
+
+## M1 — Affidabilità dell'esecuzione
+
+<!-- stato: 0/4 chiusi -->
+
+Quello che deve funzionare anche quando nessuno guarda: promemoria, copie,
+sveglia. Oggi il lavoro periodico parte perché il health check di Render tiene
+il processo sveglio, non perché qualcuno l'abbia garantito.
+
+- [ ] **M1-01** La sonda di prontezza fa ripartire il lavoro periodico (P0)
+  - *Prova che manca*: `server.js` contiene `wakeScheduledWork` due volte (definizione e `/api/ping`); deve contenerne tre, con la chiamata anche in `/readyz`.
+  - *Accetta quando*: con il solo health check di Render, promemoria, scadenze e riepilogo girano lo stesso.
+- [ ] **M1-02** L'archivio non viene riscaricato se non è cambiato (P1)
+  - *Prova che manca*: `server.js` non gestisce `If-None-Match`.
+  - *Accetta quando*: `/api/state` risponde 304 su una richiesta condizionale e il client non rielabora 256 kB ogni due minuti.
+- [ ] **M1-03** Una sosta del servizio non passa inosservata (P0) — **manuale**
+  - *Accetta quando*: un monitor esterno avvisa se `workMinutes` cresce o `uptimeMinutes` riparte senza un deploy.
+- [ ] **M1-04** Ripristino di una copia vecchia su un'installazione di prova (P0) — **manuale**
+  - *Accetta quando*: un secondo ambiente Supabase/Render viene ricreato da uno snapshot vecchio, con il tempo misurato. È il bloccante numero uno di `COMMERCIAL.md`.
+
+## M2 — Dati e archivio
+
+<!-- stato: 2/4 chiusi -->
+
+Il modello attuale è un documento JSON unico. Funziona per il pilota; le
+critiche qui sono quelle che compaiono quando cresce la storia o il numero di
+persone che scrivono.
+
+- [x] **M2-01** Nessuna vista orfana: il codice tolto non resta nel DOM
+  - *Prova*: `index.html` non contiene più `view-spesa`, `app.js` non contiene più `function renderSpesa`.
+- [x] **M2-02** Un conflitto si dice, non si sovrascrive in silenzio
+  - *Prova*: `statepatch.js` e `app.js` gestiscono `conflicts`.
+  - *Accetta quando*: se due persone toccano la stessa voce, vince la versione del server e l'utente lo legge.
+- [ ] **M2-03** Avviso quando l'archivio cresce oltre una soglia (P1)
+  - *Prova che manca*: `server.js` non contiene `archiveSizeWarn`.
+  - *Accetta quando*: superata la soglia, la Panoramica mostra un avviso prima che il salvataggio diventi lento.
+- [ ] **M2-04** Isolamento per cliente (P2) — **manuale**
+  - *Accetta quando*: scelto il modello — installazione dedicata per cliente o archivio con identificativo di inquilino.
+
+## M3 — Prodotto quotidiano
+
+<!-- stato: 3/6 chiusi -->
+
+Le cose che un atleta usa ogni giorno. Le prime tre sono chiuse e dimostrate;
+le altre tre sono i buchi reali rispetto a un servizio che si vende.
+
+- [x] **M3-01** Diario a sei pasti, con grammature modificabili
+  - *Prova*: `diary.js` e test dedicato.
+- [x] **M3-02** Diario unificato, ricercabile e copiabile
+  - *Prova*: `timeline.js` e `extras-timeline.js`.
+- [x] **M3-03** Radar dei profili con confronto fra serie
+  - *Prova*: `radar.js` e `extras-radar.js`.
+- [ ] **M3-04** Il piano arriva nel calendario del telefono (P1)
+  - *Prova che manca*: `server.js` non serve `text/calendar`.
+  - *Accetta quando*: ogni atleta ha un feed ICS personale, con un token revocabile.
+- [ ] **M3-05** Il foglio della settimana è stampabile per l'atleta (P1)
+  - *Prova che manca*: `server.js` non contiene `foglioSettimana`.
+  - *Accetta quando*: l'atleta scarica la settimana corrente in un foglio leggibile, senza aprire l'app.
+- [ ] **M3-06** Le notifiche arrivano fuori dall'app (P0) — **manuale**
+  - *Accetta quando*: `RESEND_API_KEY` ed `EMAIL_FROM` sono configurati e un promemoria arriva per email.
+
+## M4 — Conformità
+
+<!-- stato: 0/4 chiusi -->
+
+Qui il codice non basta: per i dati sanitari servono prova e documenti.
+
+- [ ] **M4-01** Consenso separato ed esplicito per i dati sanitari (P0)
+  - *Prova che manca*: `server.js` non contiene `healthConsent`.
+  - *Accetta quando*: oltre alle condizioni generali, l'atleta accetta un consenso distinto per i dati dell'art. 9, con data, versione, revoca e ricevuta.
+- [ ] **M4-02** La cancellazione vale anche per le copie (P1)
+  - *Prova che manca*: `privacy.js` non contiene `tombstone`.
+  - *Accetta quando*: una «pietra tombale» impedisce che un ripristino di snapshot riporti indietro un atleta cancellato.
+- [ ] **M4-03** DPIA e registro dei trattamenti (P0) — **manuale**
+  - *Accetta quando*: valutazione d'impatto, elenco dei trattamenti e dei responsabili (Supabase, Render, GitHub, fornitori di attività, posta), registro delle violazioni.
+- [ ] **M4-04** Il registro dice chi ha scritto, non solo il ruolo (P2) — **manuale**
+  - *Accetta quando*: scelta la posizione su una domanda concreta — «questo check-in non l'ho scritto io» — togliendo la password leggibile al coach o accettando un'attribuzione più debole.
+
+## M5 — Servizio a pagamento
+
+<!-- stato: 0/5 chiusi -->
+
+Non è codice, nella maggior parte dei casi. Sono le condizioni per incassare
+senza promettere una cosa che il servizio non regge.
+
+- [ ] **M5-01** Modello di vendita scelto e scritto (P2) — **manuale**
+  - *Accetta quando*: scelto fra installazione dedicata, servizio unico multi-inquilino e licenza d'uso.
+- [ ] **M5-02** Istanza sempre accesa con monitoraggio (P2) — **manuale**
+  - *Accetta quando*: piano Render a pagamento o pinger esterno ogni cinque minuti, con avviso se il servizio si ferma.
+- [ ] **M5-03** Secondo fattore obbligatorio per amministratore e coach (P2)
+  - *Prova che manca*: `server.js` non contiene `mfaEnforced` (`mfaRequired` è solo il campo con cui il server chiede il codice, non l'obbligo).
+  - *Accetta quando*: TOTP è richiesto per lo staff e i codici di recupero sono monouso.
+- [ ] **M5-04** Pagamenti, ricevute e fattura elettronica (P2)
+  - *Prova che manca*: `server.js` non contiene `PAYMENT_PROVIDER`.
+  - *Accetta quando*: un abbonamento genera un pagamento, una ricevuta e un "cliente" nel modello.
+- [ ] **M5-05** Supporto con tempo di risposta dichiarato (P2) — **manuale**
+  - *Accetta quando*: esiste un indirizzo di supporto e un tempo di risposta scritto nel contratto.
+
+## M6 — Qualità misurabile
+
+<!-- stato: 3/6 chiusi -->
+
+La CI oggi controlla la logica pura e la sintassi; quasi tutti i difetti visti
+in uso sono arrivati dopo il rilascio. Questi passi rendono visibili le
+regressioni invece di trovarle a mano.
+
+- [x] **M6-01** Test HTTP sulle rotte reali
+  - *Prova*: `test/coaching-http.test.js`, `test/security-http.test.js`, `test/ops-probe.test.js`.
+- [x] **M6-02** Test in browser su due misure (telefono e desktop)
+  - *Prova*: `test/browser/ci/responsive.spec.js` e `reliability.spec.js`.
+- [ ] **M6-03** Soglia di copertura che fa fallire la CI (P1)
+  - *Prova che manca*: `ci.yml` non contiene `coverage-lines`.
+  - *Accetta quando*: un calo di copertura sotto la soglia diventa un controllo rosso, non un numero informativo.
+- [ ] **M6-04** Controllo di accessibilità automatico (P1)
+  - *Prova che manca*: `ci.yml` non contiene `axe`.
+  - *Accetta quando*: axe gira sulle schermate principali e un errore di accessibilità blocca il rilascio.
+- [ ] **M6-05** Errori del client aggregati e visibili (P1)
+  - *Prova che manca*: `server.js` non contiene `clientErrorCount`.
+  - *Accetta quando*: gli errori JavaScript degli utenti sono contati per tipo e visibili in Amministrazione.
+- [x] **M6-06** La roadmap si calcola dal codice e la CI verifica le regole
+  - *Prova*: `roadmap.js`, `scripts/roadmap.js`, questo file, il test, il workflow e la voce nella CI.

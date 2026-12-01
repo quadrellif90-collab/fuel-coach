@@ -46,6 +46,19 @@ jobs:
       - name: Copertura dei test
         run: |
           node --test --experimental-test-coverage test/*.test.js 2>&1 | tail -45
+  roadmap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Roadmap coerente
+        # Il test controlla la definizione; --check ricalcola le prove e stampa
+        # il riepilogo. Non scrive: è il workflow Roadmap a farlo su main.
+        run: |
+          node --test test/roadmap.test.js
+          node scripts/roadmap.js --check
   secrets:
     runs-on: ubuntu-latest
     steps:

@@ -1,5 +1,21 @@
 # Changelog
 
+## [Roadmap] — 2026-12-01 — workflow di lavoro
+
+- **[ROADMAP.md](ROADMAP.md)**: 7 milestone, 36 passi con un obiettivo
+  verificabile e la prova che lo chiude; 15 chiusi al primo calcolo. Le
+  milestone vanno dalle fondamenta già dimostrate all'affidabilità
+  dell'esecuzione, dati, prodotto quotidiano, conformità, servizio a pagamento
+  e qualità misurabile.
+- **Lo stato non si scrive a mano**: `roadmap.js` dichiara le prove,
+  `scripts/roadmap.js` le ricalcola e aggiorna le caselle e il riepilogo; il
+  workflow `.github/workflows/roadmap.yml` salva l'allineamento da sé a ogni
+  push su `main` con un commit `[skip ci]`.
+- **CI**: nuovo controllo `Roadmap coerente` — ogni passo deve avere una regola,
+  ogni regola un passo, e il file salvato deve essere già allineato.
+- `README.md` e `WORKLOG.md` spiegano come aggiungere un passo e come aggiornare
+  lo stato senza ricordarsi i comandi.
+
 Il ritorno a una versione è il commit indicato nella sua voce. Per alcune
 versioni (fino alla 4.17.1) esiste anche un branch `release/<versione>` che punta
 al commit rilasciato, così si torna indietro senza cercare un hash; dalla 4.17.10

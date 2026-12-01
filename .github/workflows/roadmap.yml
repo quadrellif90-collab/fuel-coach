@@ -1,0 +1,42 @@
+name: Roadmap
+
+# Lo stato dei passi non si aggiorna a mano: questo workflow ricalcola le
+# caselle leggendo il codice e salva il risultato. Se il file cambia, il commit
+# porta `[skip ci]` perché la modifica è solo documentale.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roadmap
+  cancel-in-progress: true
+
+jobs:
+  allinea:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Ricalcola lo stato dei passi
+        run: node scripts/roadmap.js
+      - name: Riepilogo del run
+        run: node scripts/roadmap.js --summary >> "$GITHUB_STEP_SUMMARY"
+      - name: Salva solo se cambia qualcosa
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- ROADMAP.md; then
+            echo "Nessun passo da allineare."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ROADMAP.md
+          git commit -m "docs(roadmap): allinea lo stato dei passi al codice [skip ci]"
+          git push

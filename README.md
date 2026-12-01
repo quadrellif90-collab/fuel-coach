@@ -19,7 +19,17 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 | `DESIGN.md` | regole visive: colori, spazi, movimento, accessibilità |
 | `CHANGELOG.md` | cosa è cambiato, versione per versione |
 | `WORKLOG.md` | stato e ripresa del lavoro da un altro modello o computer |
+| `ROADMAP.md` | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
 | `LICENSE` | condizioni d'uso proprietarie |
+
+## Roadmap
+
+[ROADMAP.md](ROADMAP.md) ha 7 milestone e 36 passi con un obiettivo verificabile
+ciascuno. Lo stato non è scritto a mano: `roadmap.js` dichiara per ogni passo la
+prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
+riepilogo, e il workflow **Roadmap** lo salva da sé a ogni push su `main`. La CI
+controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
+roadmap non può restare indietro rispetto al lavoro fatto.
 
 ## Struttura
 

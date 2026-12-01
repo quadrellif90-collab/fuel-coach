@@ -1,8 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.10 (ordine: branch, file, documenti).
+Ultimo aggiornamento: 01/12/2026 — roadmap auto-calcolata (7 milestone, 36 passi).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
+
+---
+
+## Roadmap — come si aggiorna
+
+- [ROADMAP.md](ROADMAP.md) contiene 7 milestone e 36 passi. Ogni passo ha una
+  prova dichiarata in `roadmap.js` (`RULES`): un file che deve esistere, una
+  riga che deve comparire, una riga che non deve più comparire. I passi che
+  nessun file può dimostrare sono segnati «manuale» e la spunta la mette chi li
+  fa.
+- **Aggiornare**: `node scripts/roadmap.js` ricalcola caselle e riepilogo.
+  `--check` controlla senza scrivere (usato dalla CI), `--summary` stampa la
+  tabella, `--json` lo stato completo.
+- **Aggiungere un passo**: una riga `- [ ] **Mx-yy** …` in ROADMAP.md e una
+  voce `RULES` in `roadmap.js`. Se non tornano, `node --test test/roadmap.test.js`
+  diventa rosso.
+- **Autoaggiornamento**: `.github/workflows/roadmap.yml` ricalcola e fa un
+  commit `[skip ci]` su `main` solo se il file cambia. Il riepilogo del run
+  mostra la tabella delle milestone.
+- Stato iniziale calcolato: **15/36 chiusi (42%)**.
 
 ---
 
