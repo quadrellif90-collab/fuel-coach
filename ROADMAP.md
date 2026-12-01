@@ -115,8 +115,8 @@ le altre tre sono i buchi reali rispetto a un servizio che si vende.
 
 Qui il codice non basta: per i dati sanitari servono prova e documenti.
 
-- [ ] **M4-01** Consenso separato ed esplicito per i dati sanitari (P0)
-  - *Prova che manca*: `server.js` non contiene `healthConsent`.
+- [x] **M4-01** Consenso separato ed esplicito per i dati sanitari (P0)
+  - *Prova*: `HEALTH_CONSENT_VERSION` e le rotte `/api/me/health-consent`, il rifiuto in `server.js` e in `routes/health.js`, test HTTP dedicato.
   - *Accetta quando*: oltre alle condizioni generali, l'atleta accetta un consenso distinto per i dati dell'art. 9, con data, versione, revoca e ricevuta.
 - [ ] **M4-02** La cancellazione vale anche per le copie (P1)
   - *Prova che manca*: `privacy.js` non contiene `tombstone`.

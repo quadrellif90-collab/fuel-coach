@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.14 (roadmap M3-04 chiusa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.15 (roadmap M4-01 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,24 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.14)
+## Stato attuale (4.17.15)
+
+- **Pubblicato**: **4.17.15** — quinta milestone (M4-01), consenso separato ai
+  dati di salute.
+  - `HEALTH_CONSENT_VERSION` e `healthConsentOf`/`recordHealthConsent` in
+    `server.js`; rotte `GET`/`POST /api/me/health-consent` (solo atleta).
+  - Senza consenso: `409` con `code: "health-consent"` su `/api/checkin` e sulle
+    scritture di `routes/health.js` (`ctx.healthConsent`); la lettura resta
+    permessa.
+  - `api()` in `app.js` porta il campo `code` al chiamante; riquadro del consenso
+    nel Profilo dell'atleta; `sanitizeStateForClient` toglie l'IP del consenso.
+  - Test `test/health-consent-http.test.js` (invito, blocco, consenso, revoca).
+    Roadmap: M4-01 si chiude da sé (20/36).
+- **Corretto durante la CI della 4.17.14**: su `http` il campo `webcal` restava
+  `http`; ora si restituisce solo con `https:` (su un servizio locale sarebbe un
+  indirizzo che non funziona) e il riquadro mostra la riga solo quando c'è.
+
+## Stato precedente (4.17.14)
 
 - **Pubblicato**: **4.17.14** — quarta milestone della roadmap (M3-04), il piano
   arriva nel calendario del telefono.

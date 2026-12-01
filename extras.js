@@ -856,6 +856,7 @@
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
+      healthConsentCard(a) +
       passwordCard(a) +
       (window.FCGovernance ? window.FCGovernance.athleteData(a) : '') +
       (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
@@ -864,6 +865,33 @@
       '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
         '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>';
+  }
+
+  /* Il consenso ai dati sanitari è separato da quello generale: qui si vede cosa
+     è registrato, si può accettare e revocare. Senza, il server rifiuta peso,
+     sonno, BIA, esami e referti. */
+  function healthConsentCard(a) {
+    var box = (a && a.healthConsent) || {};
+    var granted = box.granted === true && box.version === '2026-11';
+    return '<div class="card"><div class="card-head"><h2>Consenso ai dati di salute</h2>' +
+        (granted ? '<span class="badge ok">concesso</span>' : '<span class="badge warn">manca</span>') + '</div>' +
+      '<p class="hint">Peso, sonno, bioimpedenza, esami del sangue, visite, infarti e referti sono dati dell’art. 9 del GDPR: servono un consenso <b>esplicito e separato</b> dalle condizioni generali. Puoi revocarlo quando vuoi: i dati già registrati restano e puoi cancellarli dal profilo.</p>' +
+      '<p class="hint">' + (granted
+        ? 'Concesso il ' + esc(X.when(box.at)) + ' · versione ' + esc(box.version || '') + '.'
+        : (box.revokedAt ? 'Revocato il ' + esc(X.when(box.revokedAt)) + '. Finché non lo concedi di nuovo, il server non registra nuovi dati di salute.' : 'Nessun consenso registrato: il server rifiuta di registrare dati di salute.')) + '</p>' +
+      '<div class="row wrap" style="gap:8px">' +
+        (granted ? '<button class="btn ghost danger" data-x-health-consent="revoke">Revoca</button>'
+          : '<button class="btn primary" data-x-health-consent="grant">Concedi il consenso</button>') +
+      '</div></div>';
+  }
+
+  function healthConsent(action) {
+    api('POST', '/api/me/health-consent', { accept: action === 'grant' }).then(function (r) {
+      var a = X.athleteById((FC.getMe() || {}).athleteId);
+      if (a) a.healthConsent = r.consent;
+      X.render();
+      X.toast(r.consent && r.consent.granted ? 'Consenso registrato' : 'Consenso revocato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non registrato', true); });
   }
 
   function passwordCard(a) {
@@ -1108,6 +1136,9 @@
 
     var icsBtn = t.closest('[data-x-ics-token]');
     if (icsBtn) { if (window.FCChannels) window.FCChannels.icsModal(); return; }
+
+    var healthConsentBtn = t.closest('[data-x-health-consent]');
+    if (healthConsentBtn) { healthConsent(healthConsentBtn.getAttribute('data-x-health-consent')); return; }
 
     var fromMeal = t.closest('[data-x-recipe-from-meal]');
     if (fromMeal) {

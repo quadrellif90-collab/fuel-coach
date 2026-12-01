@@ -83,6 +83,20 @@ function summaryFor(athlete, today) {
 async function handle(ctx) {
   const path = ctx.pathname;
 
+  /* Consenso ai dati sanitari: senza, l'atleta non scrive nulla di salute
+     (peso, sonno, BIA, esami, visite, infortuni, referti). La lettura resta
+     possibile, così può vedere cosa c'è prima di decidere. */
+  const WRITES = [
+    '/api/health/metrics', '/api/health/blood', '/api/health/visits',
+    '/api/health/injuries', '/api/health/import', '/api/health/attachment'
+  ];
+  if (ctx.role === 'atleta' && ctx.healthConsent === false && ctx.req.method !== 'GET' && WRITES.indexOf(path) >= 0) {
+    return ctx.json(ctx.res, 409, {
+      error: 'serve il consenso ai dati di salute prima di registrarli',
+      code: 'health-consent'
+    });
+  }
+
   if (path === '/api/health/summary' && ctx.req.method === 'GET') {
     if (!onlySelfOrStaff(ctx)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
     const athlete = target(ctx, ctx.params.get('athleteId'));

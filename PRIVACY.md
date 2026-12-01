@@ -120,6 +120,21 @@ sincronizzazione.
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
 
+### Consenso ai dati di salute (art. 9 GDPR)
+
+- Oltre alle condizioni generali, peso, sonno, bioimpedenza, esami del sangue,
+  visite, infortuni e referti richiedono un **consenso esplicito e separato**:
+  non è una casella dentro l'accettazione dei termini.
+- Il consenso si dà dal Profilo dell'atleta (`POST /api/me/health-consent`) e
+  resta nell'archivio con **versione, data e indirizzo**; la revoca resta scritta
+  con la sua data. Alzare `HEALTH_CONSENT_VERSION` lo richiede di nuovo a tutti.
+- **Senza consenso il server rifiuta di registrare** dati di salute (check-in,
+  misure, esami, visite, infortuni, referti): risponde `409` con il codice
+  `health-consent`. La lettura resta possibile, così si può vedere cosa c'è prima
+  di decidere. Revocarlo non cancella i dati già registrati: per quelli c'è
+  l'esportazione e la cancellazione dal Profilo.
+- Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
+
 ### Feed del calendario (iCalendar)
 
 - L'atleta può generare un **indirizzo privato** (`/api/calendar/ics_….ics`) da

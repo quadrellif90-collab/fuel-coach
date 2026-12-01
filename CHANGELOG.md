@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.17.15] — 2026-12-01 — roadmap M4-01
+
+### Il consenso ai dati di salute è separato, esplicito e revocabile
+- **Nuove rotte `GET` e `POST /api/me/health-consent`**: l'atleta concede o
+  revoca il consenso ai dati dell'art. 9 GDPR. Restano nell'archivio versione,
+  data e indirizzo; la revoca lascia la sua data. Alzare
+  `HEALTH_CONSENT_VERSION` lo richiede di nuovo a tutti.
+- **Senza consenso il server rifiuta le scritture di salute**: check-in (peso,
+  sonno, energia), misure, esami, visite, infortuni, import e referti rispondono
+  `409` con `code: "health-consent"`. La **lettura** resta possibile, così si può
+  vedere cosa c'è prima di decidere. Il coach non può accettare al posto
+  dell'atleta.
+- **Client**: riquadro «Consenso ai dati di salute» nel Profilo dell'atleta, con
+  lo stato, la data e i pulsanti *Concedi* / *Revoca*; il check-in rifiutato
+  spiega dove accettare invece di mostrare un errore generico, e `api()` porta
+  ora il campo `code` dell'errore al chiamante.
+- `sanitizeStateForClient` toglie l'indirizzo IP del consenso prima di mandare
+  lo stato al browser: resta nell'archivio e nel registro.
+- Test `test/health-consent-http.test.js`: invito reale, check-in rifiutato
+  prima, consenso, check-in accettato, revoca, check-in rifiutato di nuovo, e la
+  sessione che dichiara lo stato.
+
 ## [4.17.14] — 2026-12-01 — roadmap M3-04
 
 ### Gli allenamenti arrivano nel calendario del telefono
@@ -16,7 +38,8 @@
   diario, check-in o misurazione. Il test HTTP lo verifica sul corpo reale.
 - `ics.js` compone il file secondo RFC 5545: righe sotto 75 ottetti spezzate per
   carattere (le accentate non si rompono a metà), `VALARM` un'ora prima, eventi
-  di giornata con `DTEND` al giorno dopo.
+  di giornata con `DTEND` al giorno dopo. Il campo `webcal` si restituisce solo
+  con `https:`: su `http` sarebbe un indirizzo che non funziona.
 - Test: `test/ics.test.js` (7 casi sul formato) e `test/ics-http.test.js` (invito
   reale, evento del coach, feed, nessun dato clinico, revoca che spegne).
 

@@ -175,6 +175,10 @@
           if (r.status === 401 && url !== '/api/login') { setToken(''); if (window.FCDevice) void window.FCDevice.purge(); }
           var e = new Error((d && d.error) ? d.error : 'errore di rete');
           e.status = r.status;
+          /* Il codice permette al client di reagire a un caso preciso (per
+             esempio il consenso ai dati di salute mancante) invece di mostrare
+             solo il testo. */
+          if (d && d.code) e.code = String(d.code);
           throw e;
         }
         /* L'etag viaggia con i dati, non serve memorizzarlo altrove. */
@@ -3607,7 +3611,15 @@
             checkAchievements(ath);
           }
           render(); toast('Check-in inviato');
-        }).catch(function (error) { toast(error.message || 'Invio non riuscito', true); });
+        }).catch(function (error) {
+          /* Senza consenso ai dati di salute il server rifiuta il check-in: il
+             messaggio dice dove accettarlo, invece di un errore generico. */
+          if (error && error.code === 'health-consent') {
+            toast('Serve il consenso ai dati di salute: è nella scheda Profilo.', true);
+            return;
+          }
+          toast(error.message || 'Invio non riuscito', true);
+        });
         break;
       }
 

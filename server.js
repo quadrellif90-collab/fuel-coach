@@ -40,7 +40,7 @@ const icsBook = require('./ics.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.14';
+let APP_VERSION = '4.17.15';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -991,7 +991,10 @@ function sessionInfo(s) {
     permissions: permissions,
     /* Le condizioni si accettano al primo accesso: senza questo il client non
        sa se deve mostrare la schermata di consenso. */
-    termsAccepted: termsAcceptedFor('atleta', s.athleteId)
+    termsAccepted: termsAcceptedFor('atleta', s.athleteId),
+    /* Il consenso ai dati sanitari è separato: il client lo mostra e il server
+       rifiuta di registrarli senza. */
+    healthConsent: healthConsentOf(a).granted
   };
 }
 
@@ -1020,6 +1023,39 @@ function recordTermsAcceptance(role, athleteId, req) {
     state.terms[role] = item;
   }
   return item;
+}
+
+/* ---------------- consenso ai dati sanitari (art. 9) ---------------- */
+/* Le condizioni generali non bastano: i dati di salute richiedono un consenso
+   esplicito e separato, revocabile. Senza, il server rifiuta di registrare
+   peso, sonno, BIA, esami, visite, infortuni e referti — così un "consenso
+   generico" non diventa un consenso sui dati sanitari. L'accettazione conserva
+   versione, data e indirizzo; la revoca resta scritta nell'archivio. */
+const HEALTH_CONSENT_VERSION = '2026-11';
+
+function healthConsentOf(athlete) {
+  const box = athlete && athlete.healthConsent;
+  if (!box || typeof box !== 'object') return { granted: false, at: 0, version: '' };
+  const granted = box.granted === true && box.version === HEALTH_CONSENT_VERSION;
+  return {
+    granted: granted,
+    at: Number(box.at) || 0,
+    version: String(box.version || ''),
+    revokedAt: Number(box.revokedAt) || 0
+  };
+}
+
+function recordHealthConsent(athlete, granted, req) {
+  if (!athlete) return null;
+  const previous = athlete.healthConsent && typeof athlete.healthConsent === 'object' ? athlete.healthConsent : {};
+  athlete.healthConsent = {
+    granted: !!granted,
+    version: HEALTH_CONSENT_VERSION,
+    at: granted ? Date.now() : Number(previous.at) || 0,
+    ip: clientIp(req),
+    revokedAt: granted ? 0 : Date.now()
+  };
+  return athlete.healthConsent;
 }
 
 /* ---------------- sessioni viste dall'amministratore ---------------- */
@@ -1087,6 +1123,13 @@ function sanitizeStateForClient(stateObj) {
      impronte di token sono attive. */
   delete out.sessions;
   if (Array.isArray(out.athletes)) out.athletes.forEach(a => { delete a.diaryOps; });
+  /* L'indirizzo IP del consenso resta nell'archivio e nel registro, non serve
+     al browser: si toglie prima di mandare lo stato. */
+  if (Array.isArray(out.athletes)) {
+    out.athletes.forEach(function (a) {
+      if (a && a.healthConsent && typeof a.healthConsent === 'object') delete a.healthConsent.ip;
+    });
+  }
   delete out.mfa;
   delete out.ops;
   delete out.attachmentDeletes;
@@ -2078,6 +2121,12 @@ function routeContext(req, res, sess, pathname, searchParams) {
     selfId: sess && sess.athleteId ? sess.athleteId : '',
     isStaff: !!(sess && access.isStaff(role)),
     ready: storageReady,
+    /* Consenso ai dati sanitari: le rotte della salute lo leggono per rifiutare
+       le scritture dell'atleta finché non c'è. Per lo staff non si applica: il
+       coach registra per conto dell'atleta e ne risponde lui. */
+    healthConsent: !sess || role !== 'atleta'
+      ? true
+      : healthConsentOf(state.athletes.find(function (x) { return x.id === sess.athleteId; })).granted,
     /* Chi ha attivato la verifica a due fattori: una persona per volta. */
     mfaKey: sess ? (sess.staffId ? 'staff:' + sess.staffId : role) : '',
     identity: sess ? (role === 'atleta' ? sess.athleteId : (sess.staffId || role)) : '',
@@ -2941,6 +2990,33 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
+  /* Consenso ai dati sanitari: esplicito, separato e revocabile. Il client lo
+     legge e lo scrive da qui; senza, le rotte della salute rifiutano. */
+  if (pathname === '/api/me/health-consent' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { consent: healthConsentOf(me), version: HEALTH_CONSENT_VERSION });
+  }
+
+  if (pathname === '/api/me/health-consent' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const body = (await bodyJson(req)) || {};
+    if (typeof body.accept !== 'boolean') return sendJson(res, 400, { error: 'serve accept: true o false' });
+    const before = me.healthConsent ? JSON.parse(JSON.stringify(me.healthConsent)) : null;
+    const consent = recordHealthConsent(me, body.accept, req);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      me.healthConsent = before || undefined;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, body.accept ? 'health-consent.grant' : 'health-consent.revoke', me.id, { version: HEALTH_CONSENT_VERSION }));
+    return sendJson(res, 200, { ok: true, consent: healthConsentOf(me) });
+  }
+
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {
     return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
@@ -3198,6 +3274,16 @@ async function api(req, res, pathname, searchParams) {
     const body = await bodyJson(req);
     const a = state.athletes.find((x) => x.id === sess.athleteId);
     if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
+
+    /* Il check-in porta peso, sonno ed energia: sono dati di salute, quindi
+       senza il consenso esplicito non si registra nulla. Il client mostra il
+       riquadro del consenso e riprova dopo l'accettazione. */
+    if (!healthConsentOf(a).granted) {
+      return sendJson(res, 409, {
+        error: 'serve il consenso ai dati di salute: aprilo dal profilo e accettalo, poi registra il check-in',
+        code: 'health-consent'
+      });
+    }
 
     const weight = Number(body && body.weight);
     const energyValue = Number(body && body.energy);

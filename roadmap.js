@@ -118,7 +118,10 @@ const RULES = [
 
   /* ---------- M4 — conformità ---------- */
   { id: 'M4-01', evidence: [
-    { file: 'server.js', has: 'healthConsent' }
+    { file: 'server.js', has: 'HEALTH_CONSENT_VERSION' },
+    { file: 'server.js', has: '/api/me/health-consent' },
+    { file: 'routes/health.js', has: 'health-consent' },
+    { file: 'test/health-consent-http.test.js' }
   ] },
   { id: 'M4-02', evidence: [
     { file: 'privacy.js', has: 'tombstone' }
