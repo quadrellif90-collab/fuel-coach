@@ -248,9 +248,10 @@
         '<a class="btn" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
       '</div>' +
       '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
-        (consent.granted === false
-          ? '<button class="btn" data-gov="consent-grant">Ripristina il consenso</button>'
-          : '<button class="btn ghost" data-gov="consent-revoke">Revoca il consenso</button>') +
+        /* Il consenso si concede dal riquadro «Consenso ai dati di salute»
+           (una sola azione per cosa). Qui resta solo la revoca, e solo quando
+           c'è qualcosa da revocare. */
+        (consent.granted === true ? '<button class="btn ghost" data-gov="consent-revoke">Revoca il consenso</button>' : '<span class="hint" style="margin:0">Il consenso si concede o si revoca dal riquadro «Consenso ai dati di salute».</span>') +
       '</div>' +
       '<details style="margin-bottom:8px"><summary class="hint">Cosa vede il coach</summary>' +
         '<ul style="margin:8px 0;padding-left:16px" class="hint">' +

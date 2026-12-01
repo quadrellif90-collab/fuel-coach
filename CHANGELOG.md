@@ -1,5 +1,35 @@
 # Changelog
 
+## [4.18.2] — 2026-12-01
+
+### Verifica visiva nei tre lati — difetti trovati e corretti
+- **Utenti (amministrazione) prometteva una cosa falsa**: «Le password degli
+  atleti sono visibili perché il coach deve poterle consegnare», mentre la
+  tabella mostra «Protetta con hash» per tutte: il server non restituisce mai le
+  password. Ora la nota dice come stanno le cose e indica **Nuova password**, che
+  la mostra una sola volta con il comando registrato.
+- **Registro: «chi» non si leggeva.** L'oggetto e l'autore mostravano
+  identificativi (`a_01`), mentre la scheda Staff promette «nel registro si legge
+  chi ha scritto». Ora il registro risolve l'identificativo nel **nome**
+  dell'atleta.
+- **Due controlli per lo stesso consenso.** «I tuoi dati» offriva «Revoca il
+  consenso» anche quando non c'era nulla da revocare, e duplicava il riquadro
+  «Consenso ai dati di salute». Ora la revoca compare solo se il consenso c'è, e
+  l'azione si fa in un posto solo.
+- **«1 messaggi»** nei Messaggi dell'atleta: ora «1 messaggio».
+- **Sidebar: due voci invisibili a 800 px di altezza.** Con dodici voci,
+  «Analytics» e «Integrazioni» finivano sotto il bordo e la barra di scorrimento
+  era nascosta dal CSS: la voce c'era ma non si vedeva. Ora la barra si vede
+  (sottile) e le voci sono un po' più compatte.
+- **«Archivio e versione» chiedeva di collegare Supabase anche quando è già
+  collegato**: il blocco con le istruzioni SQL compariva sempre. Ora compare
+  solo se l'archivio non è su Supabase o se manca la tabella.
+
+### Corretto — il mio test di accessibilità
+- Lo scenario `a11y` segnalava tre simboli «senza descrizione»: erano le icone
+  dentro `span.mark[aria-hidden="true"]`, cioè già nascoste ai lettori di
+  schermo. Il controllo ora guarda anche i contenitori, come deve.
+
 ## [4.18.1] — 2026-12-01
 
 ### Aggiunto — la guida per chi usa l'app

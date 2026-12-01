@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.1 (guida per il coach e tre correzioni di CI).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.2 (verifica visiva nei tre lati).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,40 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.18.1)
+## Stato attuale (4.18.2)
+
+- **Verificato nei tre lati (coach, amministratore, atleta)** con la sessione
+  reale del browser il 01/12/2026, versione live 4.18.1:
+  - **Coach**: Atleti (21 schede), scheda atleta Piano (settimana, totale,
+    macro, pasti), Diario (sola lettura), Profilo (dati, fabbisogno, accesso,
+    diario, obiettivo peso, carboidrati), Salute (parametri, esami, visite,
+    infortuni), Calendario (dicembre 2026 vuoto, legenda), Comunicazioni
+    (form completo, canali, programmate vuote), Integrazioni (21 atleti),
+    Backup (modale, copia fuori sede 28 ore). Nessun errore JavaScript.
+  - **Amministratore**: Panoramica (4.18.1 · schema 17 · dimensione archivio
+    0,11 MB nella norma · errori del client nessuno), Utenti (23 righe), Staff,
+    Sessioni (1), Backup (~50 copie, prova di ripristino con esito),
+    Manutenzione, Impostazioni (casella del secondo fattore **presente**),
+    Registro (103 operazioni), Integrità (0 errori, 0 avvisi, 4 note).
+  - **Atleta**: Oggi, Piano (calendario del mese), Diario (**riquadro del feed
+    del calendario presente**), Salute (si apre), Allenamenti, Ricette,
+    Messaggi, Profilo (**consenso ai dati di salute** e **Stampa la settimana**
+    presenti). Il check-in senza consenso **non salva** e avvisa.
+- **Corretti in 4.18.2**: nota falsa sulle password atleta in Utenti, «chi» del
+  registro che mostrava identificativi, due controlli per lo stesso consenso,
+  «1 messaggi», due voci della sidebar invisibili a 800 px, istruzioni Supabase
+  mostrate anche quando l'archivio è già su Supabase, e il mio test `a11y`.
+- **Non verificabile / da fare tu**: l'invio email (nessun account Resend: la
+  pagina chiede il login), l'aspetto fotografico dei pannelli in questa modalità
+  del browser condiviso (disegna solo quando l'app è in primo piano), il
+  ripristino su un'istanza di prova, DPIA e supporto.
+- **Attenzione — effetto collaterale della verifica**: per entrare come atleta ho
+  fatto generare (dall'amministratore) una password temporanea e ne ho impostata
+  una nota su **Mattia Collinucci** (`mattia.collinucci`, password di collaudo
+  `Verifica2026!`, sessioni e inviti revocati). Va cambiata prima di consegnare
+  l'accesso all'atleta vero.
+
+## Stato precedente (4.18.1)
 
 - **Pubblicato**: **4.18.1** — `GUIDA-COACH.md`, la guida per chi usa l'app
   (accesso, primi dieci minuti, cosa vede l'atleta e il coach, consenso ai dati

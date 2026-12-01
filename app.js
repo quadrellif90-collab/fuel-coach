@@ -3493,6 +3493,10 @@
                 (h.schemaMissing ? ' Manca la tabella <b>fuel_state</b>: esegui il codice qui sotto nel SQL Editor di Supabase, poi pubblica di nuovo.' : '')
               : 'I dati sono in un file temporaneo sul server: un riavvio o una nuova pubblicazione può ripristinare i dati di esempio. Esporta regolarmente un backup o configura Supabase per conservarli.')) + '</p>' +
           (h.error ? '<p class="hint" style="color:var(--danger)">Ultimo errore Supabase: ' + esc(h.error) + '</p>' : '') +
+          /* Le istruzioni di collegamento servono solo finché l'archivio non è
+             su Supabase: condividerle quando è già collegato confonde chi
+             legge («devo fare qualcosa?»). */
+          (st === 'supabase' && !h.schemaMissing ? '' :
           '<h3 style="margin-top:16px">Collegare Supabase (piano Free)</h3>' +
           '<ol class="hint" style="font-size:13px;line-height:1.6;padding-left:18px;margin:6px 0 10px;color:var(--ink)">' +
             '<li>Crea un progetto su supabase.com e scegli il piano Free.</li>' +
@@ -3502,7 +3506,7 @@
           '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
           '<div class="row wrap" style="gap:8px;margin-top:10px">' +
             (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
-            '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+            '<button class="btn" id="sqlCopy">Copia SQL</button>') +
             '<button class="btn" data-act="changePass">Cambia password</button>' +
             '<button class="btn primary" data-close>Chiudi</button>' +
           '</div>'
@@ -4145,7 +4149,7 @@
     return '<div class="table-wrap"><table class="table"><thead><tr>' +
       '<th>Ruolo</th><th>Utente</th><th>Password</th><th>Ultimo accesso</th><th>Sessioni</th><th></th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="hint" style="margin-top:10px">Le password degli atleti sono visibili perché il coach deve poterle consegnare. Chi non deve vederle non deve avere accesso a questa pagina.</p>';
+      '<p class="hint" style="margin-top:10px">Le password degli atleti sono conservate come <b>hash</b>: non si possono leggere, nemmeno da qui. Per consegnarne una usa <b>Nuova password</b>: viene mostrata una sola volta, con il comando registrato. Chi non deve gestire gli accessi non deve avere accesso a questa pagina.</p>';
   }
 
   function adminSessions() {
@@ -4247,10 +4251,15 @@
   function adminAudit() {
     var d = ADMIN_DATA.audit;
     if (!d) return '';
+    /* Il registro conserva l'identificativo dell'atleta; qui si mostra il nome,
+       così «chi» si legge davvero (era una promessa della scheda Staff). */
+    var names = {};
+    ((S && S.athletes) || []).forEach(function (a) { if (a && a.id) names[a.id] = a.name || a.id; });
+    var label = function (value) { return names[value] || value; };
     var rows = (d.entries || []).map(function (e) {
       var badge = e.ok ? '<span class="badge ok">ok</span>' : '<span class="badge bad">rifiutato</span>';
       return '<tr><td>' + esc(when(e.at)) + '</td><td>' + badge + '</td><td>' + esc(e.action) +
-        '</td><td>' + esc(e.role) + (e.user ? ' · ' + esc(e.user) : '') + '</td><td>' + esc(e.target || '—') +
+        '</td><td>' + esc(e.role) + (e.user ? ' · ' + esc(label(e.user)) : '') + '</td><td>' + esc(label(e.target) || '—') +
         '</td><td>' + esc(e.ip || '—') + '</td></tr>';
     }).join('') || '<tr><td colspan="6" class="empty">Ancora nessuna operazione registrata.</td></tr>';
     return '<div class="hint" style="margin-bottom:8px">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +

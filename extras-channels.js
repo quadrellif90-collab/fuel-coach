@@ -113,7 +113,7 @@
     }
     var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; }).slice(-8).reverse();
     return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach</h2>' +
-        '<div class="hint">' + (unread ? unread + ' nuovi' : messages.length + ' messaggi') + '</div></div>' +
+        '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div>' +
         '<div class="row" style="gap:6px">' +
           '<button class="btn sm ghost" data-act="x-notify-settings">Notifiche</button>' +
           '<button class="btn sm ghost" data-act="x-channels">Canali</button>' +

@@ -57,7 +57,15 @@ test('i simboli decorativi sono nascosti ai lettori di schermo', async ({ page }
   await load(page);
   const exposed = await page.evaluate(() => {
     const svgs = Array.from(document.querySelectorAll('svg'));
-    return svgs.filter((el) => el.getAttribute('aria-hidden') !== 'true' && !el.getAttribute('aria-label') && !el.querySelector('title'))
+    /* Un simbolo è decorativo se lo dice lui **o un suo contenitore**: nel
+       documento il `span.mark` ha `aria-hidden="true"` e dentro ci sta l'icona. */
+    const hidden = (el) => {
+      for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+        if (node.getAttribute && node.getAttribute('aria-hidden') === 'true') return true;
+      }
+      return false;
+    };
+    return svgs.filter((el) => !hidden(el) && !el.getAttribute('aria-label') && !el.querySelector('title'))
       .map((el) => el.parentElement ? el.parentElement.className : 'svg');
   });
   expect(exposed, 'simboli senza descrizione: ' + exposed.join(', ')).toEqual([]);
