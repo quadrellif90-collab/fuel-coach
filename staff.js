@@ -54,7 +54,12 @@ function validate(state, body, options) {
   const body2 = body && typeof body === 'object' ? body : {};
   const user = normalizeUser(body2.user);
   const name = String(body2.name || '').trim().slice(0, 80);
-  const role = ROLES.indexOf(String(body2.role || 'coach')) >= 0 ? String(body2.role || 'coach') : 'coach';
+  /* Un ruolo che non esiste non diventa «coach» in silenzio: chi crea un
+     account si accorgerebbe dell'errore solo quando quella persona entra con i
+     permessi sbagliati. */
+  const wantedRole = String(body2.role || 'coach').trim() || 'coach';
+  if (ROLES.indexOf(wantedRole) < 0) return { error: 'ruolo non valido: coach, nutrizionista o admin' };
+  const role = wantedRole;
   if (!USER_RE.test(user)) return { error: 'nome utente: 3–40 caratteri, lettere minuscole, numeri, punto, trattino' };
   if (!name) return { error: 'scrivi nome e cognome della persona' };
   if (opts.reserved && opts.reserved.indexOf(user) >= 0) return { error: 'questo nome utente è già usato dall’accesso principale' };
