@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.30.0 (blocchi e libreria dal calendario; M10 chiusa 4/4).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.30.1 (guida del coach aggiornata alla 4.30).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,27 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.30.0)
+## Stato attuale (4.30.1)
+
+- **Pubblicato**: **4.30.1** — solo documentazione:
+  - `GUIDA-COACH.md` aggiornata (era alla 4.19.1) con la sezione «Le cose
+    aggiunte nelle versioni 4.20–4.30»: assistente AI e approvazione, alimenti
+    nuovi proposti, conti del giorno, allergeni, «come è andata», riepilogo
+    settimanale, coda dell'Inbox, libreria e blocchi, zone dai test, registro
+    CSV, condivisione dal browser; in fondo «cosa continua a non essere
+    promesso».
+  - Nessuna modifica al comportamento: la CI del commit precedente (34b6150,
+    4.30.0) è **verde su tutto**, browser compreso.
+- **Roadmap**: 50/60 chiusi. I dieci aperti sono tutti manuali (monitor
+  esterno, secondo ambiente, DPIA, registro dei trattamenti, modello di vendita,
+  pagamenti, supporto) e nessuno di questi si chiude da un file.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione (solo documenti e numeri di
+  versione).
+
+## Stato precedente (4.30.0)
 
 - **Pubblicato**: **4.30.0** — ultima cosa di M10 in interfaccia:
   - `extras-calendar.js`: riquadro «Libreria e blocchi». La libreria sono le

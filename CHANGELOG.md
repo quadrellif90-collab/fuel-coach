@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.30.1] — 2026-12-02
+
+### La guida del coach racconta le ultime dieci versioni
+- **`GUIDA-COACH.md`** era ferma alla 4.19.1: ora è aggiornata e ha una sezione
+  nuova — «Le cose aggiunte nelle versioni 4.20–4.30» — con l'assistente AI (ambiti
+  e approvazione, alimenti nuovi proposti e non verificati), i conti del giorno,
+  gli allergeni (compresi gli alimenti che **non dichiarano** niente), «come è
+  andata», il riepilogo settimanale, la coda dell'Inbox, la libreria e i blocchi
+  del calendario, le zone dai test, il registro esportabile e la condivisione dal
+  browser. In fondo resta scritto **cosa non viene promesso**: nessuna notifica
+  quando l'app è chiusa, nessuna diagnosi, nessuna stima al posto di un dato
+  mancante, e i passi che dipendono dalla persona.
+- Solo documentazione: nessuna modifica al comportamento dell'app.
+
 ## [4.30.0] — 2026-12-02
 
 ### Blocchi e libreria dal calendario

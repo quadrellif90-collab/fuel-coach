@@ -2,7 +2,7 @@
 
 Questa guida serve a **usare** l'app, non a svilupparla. Dice cosa fare, in che
 ordine, cosa manca ancora e cosa non promettere a un atleta. È aggiornata alla
-versione **4.19.1**.
+versione **4.30.1**.
 
 > **Le password non stanno in questo file.** Un file nel repository lo leggerebbe
 > chiunque abbia accesso al codice, e le credenziali si cambiano senza toccarlo.
@@ -247,3 +247,79 @@ dati che sembrano sbagliati, accesso da revocare, password dimenticate).
 | `ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale |
 | `WORKLOG.md` | stato e ripresa del lavoro |
 | `LICENSE` | condizioni d'uso proprietarie |
+
+
+---
+
+## 12. Le cose aggiunte nelle versioni 4.20–4.30
+
+Sono le stesse cose che il registro delle versioni (`CHANGELOG.md`) racconta una
+per una. Qui c'è solo **cosa cambia per te**, e cosa continua a non essere
+promesso.
+
+### Assistente AI (scheda atleta → Piano)
+- **Propone solo nel proprio ambito**: il nutrizionista la nutrizione, il coach
+  l'allenamento. Il coach non può generare diete, il nutrizionista non può
+  generare allenamenti: il server rifiuta l'ambito sbagliato.
+- **Niente entra nel piano senza il tuo «Approva»**: una proposta resta in attesa
+  finché non la approvi o la rifiuti. Approvando, la nutrizione diventa uno
+  schema (nuovo, oppure la riscrittura di uno schema che scegli tu) e
+  l'allenamento diventa eventi in calendario.
+- **Può proporre alimenti nuovi**, con i valori per 100 g: entrano in libreria
+  **solo se approvi** e restano segnati come proposti, non verificati. Un nome che
+  esiste già non viene duplicato; un alimento senza valori viene scartato; le
+  calorie incoerenti si ricalcolano dai macro.
+- **Si accende con una chiave**: senza `AI_API_KEY` l'assistente è spento e lo
+  dice. Non è un guasto da segnalare.
+- **Non è un medico**: niente diagnosi, niente integratori prescritti. I numeri
+  restano quelli dei test e delle misurazioni.
+
+### Conti del giorno (senza AI)
+- Carico e schema del giorno, fabbisogno che ne segue, quanto è stato registrato,
+  acqua su obiettivo, peso con la differenza sulle misure di almeno sette giorni,
+  minuti degli ultimi sette giorni e **cosa manca**. Un dato mancante è scritto
+  come mancante: non viene stimato.
+
+### Allergeni (scheda atleta → Piano)
+- Il nutrizionista spunta ciò che l'atleta dichiara. L'app dice quali alimenti
+  degli schemi della settimana li contengono e in quale pasto.
+- Gli alimenti che **non dichiarano** allergeni sono elencati a parte: non sono
+  «sicuri», sono da controllare sull'etichetta. Non sostituisce l'etichetta né una
+  visita.
+
+### «Come è andata» (atleta → Allenamenti; tu la leggi nella scheda atleta)
+- Data, sforzo percepito 1–10, sensazioni e nota. Serve a chi non ha misuratori:
+  il carico interno lo dichiara l'atleta. Il valore 0 non esiste, e senza sforzo
+  e senza nota la registrazione viene rifiutata.
+
+### Riepilogo settimanale del coach
+- Chi non ha dato niente negli ultimi sette giorni, chi ha solo il check-in, chi
+  ha una richiesta di adattamento aperta. Sono **nomi e conteggi**, non una
+  pagella: nessuna valutazione dell'atleta.
+
+### Inbox → «Da dove cominciare»
+- Una riga per atleta con i motivi raggruppati e il più urgente davanti; sotto
+  resta l'elenco completo. Sono gli stessi motivi di prima, riordinati.
+
+### Calendario → «Libreria e blocchi»
+- «Metti in calendario» copia una seduta già fatta sull'atleta scelto e nella
+  data in alto: la copia è una seduta nuova, modificarla non cambia l'originale.
+- Il blocco (lunedì di partenza e settimane) si **legge** settimana per
+  settimana, con lo scarico ogni terza: non si applica da lì, perché un blocco
+  sbagliato costa più di un click in più.
+
+### Altro
+- **Zone dai test** (FTP e soglia cardiaca in watt e battiti): senza un test la
+  risposta è «dato mancante», non numeri inventati.
+- **Registro esportabile**: Amministrazione → registro, con `?format=csv`,
+  filtrabile per persona e periodo. Non contiene password.
+- **Condivisione dal browser**: una pagina condivisa verso l'app si apre in un
+  riquadro con «Copia il testo». L'app **non registra niente da sola**.
+
+### Cosa continua a non essere promesso
+- Nessuna notifica quando l'app è chiusa, se non per email, Telegram o WhatsApp
+  configurati; nessun push del telefono.
+- Nessuna diagnosi, nessuna prescrizione, nessuna stima al posto di un dato che
+  manca.
+- I passi che dipendono da te restano aperti: chiave dell'assistente, dominio
+  Resend per scrivere agli atleti, pinger esterno, DPIA e indirizzo di supporto.
