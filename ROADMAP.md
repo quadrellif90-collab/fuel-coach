@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 18/36 chiusi · 50% -->
+<!-- riepilogo: 19/36 chiusi · 53% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -89,7 +89,7 @@ persone che scrivono.
 
 ## M3 — Prodotto quotidiano
 
-<!-- stato: 3/6 chiusi -->
+<!-- stato: 4/6 chiusi -->
 
 Le cose che un atleta usa ogni giorno. Le prime tre sono chiuse e dimostrate;
 le altre tre sono i buchi reali rispetto a un servizio che si vende.
