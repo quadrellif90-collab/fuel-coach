@@ -2886,7 +2886,10 @@
             enabled: !!($('#setReminderEnabled') || {}).checked,
             checkinHour: num(($('#setReminderHour') || {}).value, 20),
             weeklyWeight: !!($('#setReminderWeight') || {}).checked
-          }
+          },
+          /* Obbligo di secondo fattore per lo staff: policy dell'installazione,
+             non preferenza della persona. */
+          mfaRequiredForStaff: !!($('#setMfaRequired') || {}).checked
         };
         api('POST', '/api/admin/settings', { settings: payload }).then(function () {
           toast('Impostazioni salvate');
@@ -4096,7 +4099,17 @@
       ['Ultima modifica', esc(when(d.updatedAt))],
       ['Manutenzione', d.settings && d.settings.maintenance ? '<span class="badge bad">attiva: solo tu puoi entrare</span>' : '<span class="badge ok">spenta</span>'],
       ['Password amministratore', d.adminPasswordFromEnv ? 'inizializzata da ambiente (modificabile qui)' : 'salvata nell\'archivio (modificabile qui)'],
-      ['Errori archivio', d.storageError || d.lastRemoteError ? '<span style="color:var(--danger)">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno']
+      ['Errori archivio', d.storageError || d.lastRemoteError ? '<span style="color:var(--danger)">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno'],
+      /* Gli errori JavaScript degli utenti, contati per firma: la lista completa
+         resta nel registro, qui basta sapere se stanno crescendo. */
+      ['Errori del client', (function () {
+        var c = d.clientErrorCount || {};
+        var total = Number(c.total) || 0;
+        if (!total) return '<span class="badge ok">nessuno</span>';
+        var top = (c.top || [])[0];
+        return '<span class="badge ' + (total > 20 ? 'bad' : 'warn') + '">' + esc(total) + ' in ' + esc(c.signatures || 0) + ' firme</span>' +
+          (top ? ' <span class="hint" style="margin:0">più frequente: ' + esc(top.signature) + ' (' + esc(top.count) + ')</span>' : '');
+      })()]
     ]);
   }
 
@@ -4222,6 +4235,10 @@
       field('setSessionTtl', 'Durata sessione (giorni)', s.sessionTtlDays, d.bounds.sessionTtlDays[0], d.bounds.sessionTtlDays[1]) +
       (window.FCGovernance ? FCGovernance.remindersFields(s) : '') +
       '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span style="margin:0">L\'atleta può cambiare la propria password</span></label>' +
+      /* Obbligo di secondo fattore: chi non lo ha attivato entra ma può solo
+         attivarlo, così nessuno resta chiuso fuori. */
+      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setMfaRequired"' + (s.mfaRequiredForStaff ? ' checked' : '') + '><span style="margin:0">Richiedi la verifica a due fattori per coach e amministratore</span></label>' +
+      '<p class="hint" style="margin:-6px 0 10px">Chi non l\'ha attivata continua a entrare, ma vede solo «Sicurezza accesso» finché non la configura. Le sessioni già aperte non vengono chiuse.</p>' +
       '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
     '</div>' +
     (window.FCThemeAdmin ? window.FCThemeAdmin.panel(s.theme, d.themeDefaults) : '');

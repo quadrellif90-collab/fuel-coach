@@ -805,6 +805,11 @@ async function handle(ctx) {
     }
     state.notifications = (state.notifications || []).filter(function (n) { return n.to !== target.id; });
     ctx.revokeSessions(target.id);
+    /* La cancellazione non deve poter essere annullata da un ripristino: la
+       pietra tombale resta nell'archivio e i ripristini la rispettano. Non
+       contiene dati sanitari, solo l'identificativo e la data. */
+    const privacyBook = require('../privacy.js');
+    privacyBook.recordTombstone(state, target.id, { by: 'atleta' });
     state.updatedAt = Date.now();
     if (!(await ctx.save())) { Object.keys(state).forEach(key => delete state[key]); Object.assign(state, beforeErase); ctx.restoreSessions(beforeSessions); return ctx.json(ctx.res, 503, { error: 'cancellazione non completata: riprova' }); }
     const pendingDeletes = await deletion.drain(state, ctx.save);

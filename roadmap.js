@@ -137,9 +137,11 @@ const RULES = [
        marcatore è l'obbligo, che oggi non c'è. */
     { file: 'server.js', has: 'mfaEnforced' }
   ] },
-  { id: 'M5-04', evidence: [
-    { file: 'server.js', has: 'PAYMENT_PROVIDER' }
-  ] },
+  /* I pagamenti non sono codice da scrivere in questo repository: servono un
+     fornitore (Stripe o equivalente), un contratto, la fattura elettronica e un
+     «cliente» nel modello. Finché quella scelta non è fatta, un marcatore nel
+     codice direbbe il falso. */
+  { id: 'M5-04', manual: 'fornitore di pagamenti, contratto e fattura elettronica: una decisione, non codice' },
   { id: 'M5-05', manual: 'un indirizzo di supporto con un tempo di risposta dichiarato' },
 
   /* ---------- M6 — qualità misurabile ---------- */
@@ -153,10 +155,14 @@ const RULES = [
     { file: 'test/browser/ci/reliability.spec.js' }
   ] },
   { id: 'M6-03', evidence: [
-    { file: '.github/workflows/ci.yml', has: 'coverage-lines' }
+    { file: '.github/workflows/ci.yml', has: 'test-coverage-lines=' }
   ] },
   { id: 'M6-04', evidence: [
-    { file: '.github/workflows/ci.yml', has: 'axe' }
+    /* Il controllo di accessibilità non usa axe: è uno scenario Playwright senza
+       dipendenze, che legge il documento e verifica etichette, nomi, simboli
+       decorativi, ordine di tabulazione e regioni. */
+    { file: 'test/browser/ci/a11y.spec.js' },
+    { file: '.github/workflows/ci.yml', has: 'a11y' }
   ] },
   { id: 'M6-05', evidence: [
     { file: 'server.js', has: 'clientErrorCount' }

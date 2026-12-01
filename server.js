@@ -37,10 +37,11 @@ const productRoutes = require('./routes/product.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
+const clientErrorsBook = require('./client-errors.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.15';
+let APP_VERSION = '4.18.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1027,35 +1028,114 @@ function recordTermsAcceptance(role, athleteId, req) {
 
 /* ---------------- consenso ai dati sanitari (art. 9) ---------------- */
 /* Le condizioni generali non bastano: i dati di salute richiedono un consenso
-   esplicito e separato, revocabile. Senza, il server rifiuta di registrare
-   peso, sonno, BIA, esami, visite, infortuni e referti — così un "consenso
-   generico" non diventa un consenso sui dati sanitari. L'accettazione conserva
-   versione, data e indirizzo; la revoca resta scritta nell'archivio. */
-const HEALTH_CONSENT_VERSION = '2026-11';
+   esplicito e separato, revocabile. Lo storico vive in `privacy.js`
+   (`state.consents` e `athlete.consents`): qui si legge l'ultima riga e si
+   aggiunge — una sola fonte di verità, non due. Senza consenso il server
+   rifiuta di registrare peso, sonno, BIA, esami, visite, infortuni e referti,
+   così un "consenso generico" non diventa un consenso sui dati sanitari. */
+const HEALTH_CONSENT_VERSION = privacyBook.HEALTH_CONSENT_VERSION;
 
 function healthConsentOf(athlete) {
-  const box = athlete && athlete.healthConsent;
-  if (!box || typeof box !== 'object') return { granted: false, at: 0, version: '' };
-  const granted = box.granted === true && box.version === HEALTH_CONSENT_VERSION;
+  /* `active` è l'ultima riga: se è una revoca, la data della revoca è quella. */
+  const active = privacyBook.activeConsent(state, athlete);
+  const granted = active.granted === true && active.version === HEALTH_CONSENT_VERSION;
   return {
     granted: granted,
-    at: Number(box.at) || 0,
-    version: String(box.version || ''),
-    revokedAt: Number(box.revokedAt) || 0
+    at: granted ? Number(active.at) || 0 : 0,
+    version: String(active.version || ''),
+    revokedAt: granted ? 0 : Number(active.at) || 0,
+    rows: Number(active.rows) || 0
   };
 }
 
 function recordHealthConsent(athlete, granted, req) {
   if (!athlete) return null;
-  const previous = athlete.healthConsent && typeof athlete.healthConsent === 'object' ? athlete.healthConsent : {};
-  athlete.healthConsent = {
+  privacyBook.recordConsent(state, {
+    athlete: athlete,
     granted: !!granted,
-    version: HEALTH_CONSENT_VERSION,
-    at: granted ? Date.now() : Number(previous.at) || 0,
     ip: clientIp(req),
-    revokedAt: granted ? 0 : Date.now()
+    version: HEALTH_CONSENT_VERSION,
+    at: Date.now()
+  });
+  return healthConsentOf(athlete);
+}
+
+/* Foglio della settimana, in HTML stampabile: sette giorni con lo schema
+   assegnato e gli impegni del calendario. Nessun dato di salute (peso, sonno,
+   esami): è un foglio da portare in palestra, non una cartella clinica. */
+function foglioSettimana(athlete) {
+  const start = calendarBook.startOfWeek(today());
+  const events = (state.calendar && Array.isArray(state.calendar.events)) ? state.calendar.events : [];
+  let occurrences = [];
+  try {
+    occurrences = calendarBook.occurrencesIn(events, start, calendarBook.addDays(start, 6), { athleteId: athlete.id });
+  } catch (e) { occurrences = []; }
+  const schemes = {};
+  (state.schemes || []).forEach(function (s) { if (s && s.id) schemes[s.id] = s; });
+  const rows = [];
+  for (let i = 0; i < 7; i += 1) {
+    const date = calendarBook.addDays(start, i);
+    const schemeId = Array.isArray(athlete.week) ? athlete.week[i] : '';
+    const scheme = schemeId && schemes[schemeId] ? schemes[schemeId] : null;
+    const load = scheme ? (LOAD_LABELS[scheme.load] || scheme.load || '') : '';
+    const kcal = scheme ? Math.round(Number(scheme.kcal || scheme.base || 0) * (1 + (Number(scheme.adj) || 0) / 100)) : 0;
+    const dayEvents = occurrences.filter(function (o) { return o.occurrenceDate === date; });
+    rows.push({ date: date, scheme: scheme, load: load, kcal: kcal, events: dayEvents });
+  }
+  const esc = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
   };
-  return athlete.healthConsent;
+  const week = calendarBook.isoWeek(start);
+  return '<!doctype html><html lang="it"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Settimana ' + esc(week) + ' — ' + esc(athlete.name) + '</title>' +
+    '<style>' +
+    'body{font:14px/1.5 -apple-system,system-ui,sans-serif;margin:24px;color:#20211f;background:#fff}' +
+    'h1{font-size:20px;margin:0 0 4px}p.sub{margin:0 0 18px;color:#666}' +
+    'table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid #ddd}' +
+    'th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#666}' +
+    'td.date{white-space:nowrap;font-weight:600}b.kcal{font-variant-numeric:tabular-nums}' +
+    '.ev{display:block;font-size:12px;color:#444}.note{font-size:11px;color:#666;margin-top:18px}' +
+    '@media print{body{margin:0}h1{font-size:18px}}' +
+    '</style></head><body>' +
+    '<h1>Settimana ' + esc(week) + ' · ' + esc(athlete.name) + '</h1>' +
+    '<p class="sub">' + esc(start) + ' → ' + esc(calendarBook.addDays(start, 6)) +
+    (athlete.base ? ' · fabbisogno base ' + esc(athlete.base) + ' kcal' : '') + '</p>' +
+    '<table><thead><tr><th>Giorno</th><th>Piano</th><th>Carico</th><th>kcal</th><th>Impegni</th></tr></thead><tbody>' +
+    rows.map(function (row, i) {
+      return '<tr><td class="date">' + esc(CALENDAR_DAY_NAMES[i]) + ' ' + esc(row.date.slice(8, 10)) + '/' + esc(row.date.slice(5, 7)) + '</td>' +
+        '<td>' + esc(row.scheme ? row.scheme.name : '—') + '</td>' +
+        '<td>' + esc(row.load || '—') + '</td>' +
+        '<td><b class="kcal">' + (row.kcal || '—') + '</b></td>' +
+        '<td>' + (row.events.length
+          ? row.events.map(function (o) { return '<span class="ev">' + esc(o.time || '') + ' ' + esc(o.title) + '</span>'; }).join('')
+          : '—') + '</td></tr>';
+    }).join('') +
+    '</tbody></table>' +
+    '<p class="note">Foglio generato da Fuel Coach il ' + esc(today()) + '. Non contiene dati di salute: peso, sonno ed esami restano nell’app.</p>' +
+    '</body></html>';
+}
+
+const CALENDAR_DAY_NAMES = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+
+/* Obbligo di secondo fattore per lo staff: se l'installazione lo richiede e la
+   persona non lo ha attivato, ogni rotta è chiusa tranne quelle che servono ad
+   attivarlo (e la sessione, il logout e le informazioni di accesso). Così nessuno
+   resta fuori: la via d'uscita è la configurazione, non un blocco. */
+function mfaEnforcedBlocked(sess, pathname) {
+  if (!sess || !access.isStaff(sess.role)) return false;
+  if (!settings().mfaRequiredForStaff) return false;
+  const key = sess.staffId ? 'staff:' + sess.staffId : String(sess.role || '');
+  /* `state.mfa[key]` esiste solo quando la verifica è attiva: è la stessa
+     condizione che `/api/security/mfa` riporta come `enabled`. */
+  const row = state && state.mfa && state.mfa[key];
+  if (row) return false;
+  const allowed = ['/api/session', '/api/logout', '/api/login-info', '/api/terms'];
+  if (allowed.indexOf(pathname) >= 0) return false;
+  if (pathname.indexOf('/api/security/mfa') === 0) return false;
+  return true;
 }
 
 /* ---------------- sessioni viste dall'amministratore ---------------- */
@@ -1123,11 +1203,26 @@ function sanitizeStateForClient(stateObj) {
      impronte di token sono attive. */
   delete out.sessions;
   if (Array.isArray(out.athletes)) out.athletes.forEach(a => { delete a.diaryOps; });
-  /* L'indirizzo IP del consenso resta nell'archivio e nel registro, non serve
-     al browser: si toglie prima di mandare lo stato. */
+  /* Il consenso ai dati di salute viaggia come riepilogo (concesso, data,
+     versione): lo storico con gli indirizzi IP resta nell'archivio. */
   if (Array.isArray(out.athletes)) {
     out.athletes.forEach(function (a) {
-      if (a && a.healthConsent && typeof a.healthConsent === 'object') delete a.healthConsent.ip;
+      if (!a || typeof a !== 'object') return;
+      if (Array.isArray(a.consents)) {
+        a.consents = a.consents.map(function (row) {
+          if (!row || typeof row !== 'object') return row;
+          const clean = Object.assign({}, row);
+          delete clean.ip;
+          return clean;
+        });
+      }
+      const active = privacyBook.activeConsent(null, a);
+      a.healthConsent = {
+        granted: active.granted === true && active.version === HEALTH_CONSENT_VERSION,
+        at: Number(active.at) || 0,
+        version: String(active.version || ''),
+        revokedAt: active.granted === true ? 0 : (Number(active.at) || 0)
+      };
     });
   }
   delete out.mfa;
@@ -2990,6 +3085,20 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
+  /* Foglio della settimana: HTML pronto da stampare, consegnato in JSON perché
+     il browser dell'atleta lo apre con la propria sessione (un semplice link non
+     porterebbe il token) e lo stampa. Serve a chi vuole il piano in mano,
+     senza aprire l'app in palestra. */
+  if (pathname === '/api/athlete/week' && req.method === 'GET' && sess.role === 'atleta') {
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, {
+      ok: true,
+      week: calendarBook.isoWeek(calendarBook.startOfWeek(today())),
+      html: foglioSettimana(athlete)
+    });
+  }
+
   /* Consenso ai dati sanitari: esplicito, separato e revocabile. Il client lo
      legge e lo scrive da qui; senza, le rotte della salute rifiutano. */
   if (pathname === '/api/me/health-consent' && req.method === 'GET') {
@@ -3006,11 +3115,15 @@ async function api(req, res, pathname, searchParams) {
     if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
     const body = (await bodyJson(req)) || {};
     if (typeof body.accept !== 'boolean') return sendJson(res, 400, { error: 'serve accept: true o false' });
-    const before = me.healthConsent ? JSON.parse(JSON.stringify(me.healthConsent)) : null;
-    const consent = recordHealthConsent(me, body.accept, req);
+    /* Lo storico vive in `privacy.js`: per annullare un salvataggio non riuscito
+       si toglie l'ultima riga, invece di tenere due copie del consenso. */
+    const beforeAthlete = Array.isArray(me.consents) ? me.consents.length : 0;
+    const beforeState = Array.isArray(state.consents) ? state.consents.length : 0;
+    recordHealthConsent(me, body.accept, req);
     state.updatedAt = Date.now();
     if (!(await persist())) {
-      me.healthConsent = before || undefined;
+      if (Array.isArray(me.consents)) me.consents = me.consents.slice(0, beforeAthlete);
+      if (Array.isArray(state.consents)) state.consents = state.consents.slice(0, beforeState);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     audit(auditFrom(req, sess, body.accept ? 'health-consent.grant' : 'health-consent.revoke', me.id, { version: HEALTH_CONSENT_VERSION }));
@@ -3020,6 +3133,17 @@ async function api(req, res, pathname, searchParams) {
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {
     return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
+  }
+
+  /* Obbligo di secondo fattore per lo staff. Chi non lo ha ancora attivato entra
+     ma può soltanto attivarlo: la via d'uscita è configurarlo, non restare
+     chiuso fuori — per questo non si rifiuta l'accesso, si limita ciò che si
+     può fare. */
+  if (mfaEnforcedBlocked(sess, pathname)) {
+    return sendJson(res, 403, {
+      error: 'questa installazione richiede la verifica a due fattori: attivala da Sicurezza accesso',
+      code: 'mfa-setup-required'
+    });
   }
 
   /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
@@ -3492,13 +3616,18 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, annotation: row, annotations: athlete.annotations.slice(-100) });
   }
 
-  /* Errori lato client: finiscono nel registro, così un guasto su un telefono
-     vero non resta invisibile. */
+  /* Errori lato client: finiscono nel registro e vengono contati per firma, così
+     un guasto che colpisce dieci volte si vede come dieci e non come dieci righe
+     da leggere in Amministrazione → Panoramica. */
   if (pathname === '/api/client-error' && req.method === 'POST') {
     const body = (await bodyJson(req)) || {};
     const message = String(body.message || '').slice(0, 300);
     if (!message) return sendJson(res, 400, { error: 'messaggio mancante' });
+    const previous = Array.isArray(state.clientErrors) ? JSON.parse(JSON.stringify(state.clientErrors)) : [];
+    state.clientErrors = clientErrorsBook.count(previous, { message: message, url: String(body.url || '').slice(0, 200) });
     audit(auditFrom(req, sess, 'client-error', String(body.url || '').slice(0, 200), { message: message, app: APP_VERSION }));
+    /* Il conteggio non deve far attendere chi ha appena avuto un errore. */
+    if (storageReady) persist().catch(function () { state.clientErrors = previous; });
     return sendJson(res, 200, { ok: true });
   }
 
@@ -5271,6 +5400,9 @@ async function api(req, res, pathname, searchParams) {
       node: process.version,
       memoryMb: Math.round(process.memoryUsage().rss / 1048576),
       archiveSizeWarn: archiveSizeWarn,
+      /* Errori JavaScript degli utenti, contati per firma: la lista vera sta nel
+         registro, qui c'è il numero che serve per accorgersene. */
+      clientErrorCount: clientErrorsBook.summary(state.clientErrors),
       adminUser: ADMIN_USER,
       coachUser: COACH_USER,
       adminPasswordFromEnv: adminPasswordManagedByEnv(),
@@ -5596,6 +5728,11 @@ async function api(req, res, pathname, searchParams) {
     restored.adminPass = state.adminPass;
     restored.settings = state.settings;
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
+    /* Le pietre tombali dell'archivio in uso valgono anche per la copia: chi ha
+       chiesto la cancellazione non torna indietro perché esiste uno snapshot, e
+       la riga sparisce di nuovo con la sua ricevuta. */
+    restored.tombstones = Array.isArray(state.tombstones) ? state.tombstones : [];
+    const tombstoned = privacyBook.applyTombstones(restored, { by: 'ripristino' });
     restored.auth = rebuildAuth(restored.auth || {}, restored.athletes);
     restored.updatedAt = Date.now();
     state = restored;
@@ -5604,12 +5741,14 @@ async function api(req, res, pathname, searchParams) {
     syncSessionsToState();
     state.invites = [];
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato')));
+    audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato'), { tombstoned: tombstoned.removed }));
     return sendJson(res, 200, {
       ok: true,
       athletes: state.athletes.length,
       foods: state.foods.length,
       schemes: state.schemes.length,
+      /* Chi era stato cancellato non è tornato indietro: il numero lo dice. */
+      tombstoned: tombstoned.removed,
       schemaVersion: state.schemaVersion,
       ms: Date.now() - restoreStartedAt
     });

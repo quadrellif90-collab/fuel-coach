@@ -849,6 +849,7 @@
       '</dl>' +
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
         '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
+        '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
         '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
           ['system', 'light', 'dark'].map(function (mode, i) {
             return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
@@ -892,6 +893,21 @@
       X.render();
       X.toast(r.consent && r.consent.granted ? 'Consenso registrato' : 'Consenso revocato');
     }).catch(function (error) { X.toast((error && error.message) || 'Non registrato', true); });
+  }
+
+  /* Foglio della settimana: il server manda l'HTML già composto, qui si apre in
+     una scheda nuova e si stampa. Senza sessione non si scarica nulla: nessun
+     indirizzo pubblico con dentro il piano. */
+  function printWeek() {
+    api('GET', '/api/athlete/week').then(function (r) {
+      if (!r || !r.html) { X.toast('Foglio non disponibile', true); return; }
+      var blob = new Blob([r.html], { type: 'text/html' });
+      var url = URL.createObjectURL(blob);
+      var win = window.open(url, '_blank');
+      if (!win) { X.toast('Il browser ha bloccato la scheda: consenti i popup', true); return; }
+      X.toast('Settimana ' + (r.week || '') + ' pronta da stampare');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }).catch(function (error) { X.toast((error && error.message) || 'Foglio non disponibile', true); });
   }
 
   function passwordCard(a) {
@@ -1139,6 +1155,9 @@
 
     var healthConsentBtn = t.closest('[data-x-health-consent]');
     if (healthConsentBtn) { healthConsent(healthConsentBtn.getAttribute('data-x-health-consent')); return; }
+
+    var weekBtn = t.closest('[data-x-week-sheet]');
+    if (weekBtn) { printWeek(); return; }
 
     var fromMeal = t.closest('[data-x-recipe-from-meal]');
     if (fromMeal) {

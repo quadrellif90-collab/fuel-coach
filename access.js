@@ -158,6 +158,7 @@ function normalizeTheme(raw) {
 
 const DEFAULT_SETTINGS = Object.freeze({
   maintenance: false,
+  mfaRequiredForStaff: false,
   loginMaxFailures: 8,
   rateLimitMax: 180,
   snapshotIntervalMinutes: 60,
@@ -196,6 +197,10 @@ function normalizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return out;
   if (typeof raw.maintenance === 'boolean') out.maintenance = raw.maintenance;
   if (typeof raw.allowAthleteSelfPassword === 'boolean') out.allowAthleteSelfPassword = raw.allowAthleteSelfPassword;
+  /* Obbligo di secondo fattore per lo staff: policy dell'installazione, non
+     preferenza della persona. Chi non lo ha ancora attivato entra ma può solo
+     attivarlo, così nessuno resta chiuso fuori. */
+  if (typeof raw.mfaRequiredForStaff === 'boolean') out.mfaRequiredForStaff = raw.mfaRequiredForStaff;
   Object.keys(SETTINGS_BOUNDS).forEach(function (key) {
     const value = Number(raw[key]);
     if (!Number.isFinite(value)) return;
@@ -216,6 +221,10 @@ function applySettingsPatch(current, patch) {
   if (patch.maintenance !== undefined) {
     if (typeof patch.maintenance !== 'boolean') errors.push('maintenance deve essere vero o falso');
     else next.maintenance = patch.maintenance;
+  }
+  if (patch.mfaRequiredForStaff !== undefined) {
+    if (typeof patch.mfaRequiredForStaff !== 'boolean') errors.push('mfaRequiredForStaff deve essere vero o falso');
+    else next.mfaRequiredForStaff = patch.mfaRequiredForStaff;
   }
   if (patch.reminders !== undefined) {
     if (!patch.reminders || typeof patch.reminders !== 'object') {

@@ -41,11 +41,13 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
-      # Solo informativo: stampa la copertura dei test senza bloccare il
-      # rilascio. Serve a vedere quali aree crescono e quali restano scoperte.
-      - name: Copertura dei test
+      # Soglia minima di copertura: sotto, il controllo diventa rosso. Il numero
+      # è basso di proposito (il codice è molto più grande dei test): si alza
+      # quando si misura la copertura reale, non si abbassa per far passare.
+      - name: Copertura dei test (soglia 30% delle righe)
         run: |
-          node --test --experimental-test-coverage test/*.test.js 2>&1 | tail -45
+          set -o pipefail
+          node --test --experimental-test-coverage --test-coverage-lines=30 test/*.test.js 2>&1 | tail -45
   roadmap:
     runs-on: ubuntu-latest
     steps:
@@ -108,4 +110,6 @@ jobs:
           node-version: 22
       - run: npm ci --prefix test/browser
       - run: cd test/browser && npx playwright install --with-deps chromium webkit
+      # Gli scenari in test/browser/ci girano tutti qui: reliability,
+      # responsive e a11y (accessibilità del documento, senza dipendenze).
       - run: npm test --prefix test/browser

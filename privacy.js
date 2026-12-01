@@ -141,6 +141,48 @@ function removeAthlete(state, athleteId, options) {
   return { receipt: receipt, attachments: Array.isArray(athlete.attachments) ? athlete.attachments : [] };
 }
 
+/* Cancellazione e ripristini: una richiesta di cancellazione non deve poter
+   essere annullata da un ripristino di una copia vecchia. La «pietra tombale» è
+   una riga per atleta cancellato che i ripristini rispettano: dopo il ripristino
+   l'atleta sparisce di nuovo, e resta la traccia che era stato cancellato. */
+const TOMBSTONE_CAP = 500;
+
+function recordTombstone(state, athleteId, options) {
+  const opts = options || {};
+  const id = String(athleteId || '');
+  if (!state || !id) return null;
+  if (!Array.isArray(state.tombstones)) state.tombstones = [];
+  const row = {
+    athleteId: id,
+    at: Number(opts.at) || Date.now(),
+    by: String(opts.by || 'atleta')
+  };
+  state.tombstones.push(row);
+  if (state.tombstones.length > TOMBSTONE_CAP) state.tombstones = state.tombstones.slice(-TOMBSTONE_CAP);
+  return row;
+}
+
+function tombstoneIds(state) {
+  const rows = state && Array.isArray(state.tombstones) ? state.tombstones : [];
+  return Array.from(new Set(rows.map(function (row) { return String((row && row.athleteId) || ''); }).filter(Boolean)));
+}
+
+/* Applica le pietre tombali a un archivio appena ripristinato. Le pietre
+   tombali dell'archivio in uso valgono anche per la copia vecchia: chi ha
+   chiesto la cancellazione non torna indietro perché esiste uno snapshot. */
+function applyTombstones(state, options) {
+  const opts = options || {};
+  const ids = tombstoneIds(state);
+  if (!ids.length || !Array.isArray(state.athletes)) return { removed: 0, ids: ids };
+  const before = state.athletes.length;
+  ids.forEach(function (id) {
+    /* `removeAthlete` tiene la ricevuta e pulisce i riferimenti; se l'atleta in
+       quella copia non c'è, non fa nulla. */
+    removeAthlete(state, id, { by: String(opts.by || 'ripristino'), at: opts.at || Date.now() });
+  });
+  return { removed: before - state.athletes.length, ids: ids };
+}
+
 module.exports = {
   EXPORT_FORMAT: EXPORT_FORMAT,
   HEALTH_CONSENT: HEALTH_CONSENT,
@@ -148,6 +190,9 @@ module.exports = {
   athleteExport: athleteExport,
   recordConsent: recordConsent,
   activeConsent: activeConsent,
+  recordTombstone: recordTombstone,
+  tombstoneIds: tombstoneIds,
+  applyTombstones: applyTombstones,
   collectDeletion: collectDeletion,
   removeAthlete: removeAthlete
 };

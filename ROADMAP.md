@@ -103,9 +103,9 @@ le altre tre sono i buchi reali rispetto a un servizio che si vende.
 - [x] **M3-04** Il piano arriva nel calendario del telefono (P1)
   - *Prova*: `server.js` serve `text/calendar` e le rotte `/api/ics-token`, `ics.js` compone il feed, test del formato e HTTP con invito, evento e revoca.
   - *Accetta quando*: ogni atleta ha un feed ICS personale, con un token revocabile.
-- [ ] **M3-05** Il foglio della settimana è stampabile per l'atleta (P1)
-  - *Prova che manca*: `server.js` non contiene `foglioSettimana`.
-  - *Accetta quando*: l'atleta scarica la settimana corrente in un foglio leggibile, senza aprire l'app.
+- [x] **M3-05** Il foglio della settimana è stampabile per l'atleta (P1)
+  - *Prova*: `server.js` contiene `foglioSettimana` e la rotta `GET /api/athlete/week`, il Profilo dell'atleta ha «Stampa la settimana».
+  - *Accetta quando*: l'atleta scarica la settimana corrente in un foglio leggibile, senza aprire l'app. Il foglio non contiene dati di salute.
 - [ ] **M3-06** Le notifiche arrivano fuori dall'app (P0) — **manuale**
   - *Accetta quando*: `RESEND_API_KEY` ed `EMAIL_FROM` sono configurati e un promemoria arriva per email.
 
@@ -118,8 +118,8 @@ Qui il codice non basta: per i dati sanitari servono prova e documenti.
 - [x] **M4-01** Consenso separato ed esplicito per i dati sanitari (P0)
   - *Prova*: `HEALTH_CONSENT_VERSION` e le rotte `/api/me/health-consent`, il rifiuto in `server.js` e in `routes/health.js`, test HTTP dedicato.
   - *Accetta quando*: oltre alle condizioni generali, l'atleta accetta un consenso distinto per i dati dell'art. 9, con data, versione, revoca e ricevuta.
-- [ ] **M4-02** La cancellazione vale anche per le copie (P1)
-  - *Prova che manca*: `privacy.js` non contiene `tombstone`.
+- [x] **M4-02** La cancellazione vale anche per le copie (P1)
+  - *Prova*: `privacy.js` ha `recordTombstone`/`applyTombstones`, la cancellazione la registra e il ripristino la rispetta (con il numero di atleti rimasti cancellati), test dedicato.
   - *Accetta quando*: una «pietra tombale» impedisce che un ripristino di snapshot riporti indietro un atleta cancellato.
 - [ ] **M4-03** DPIA e registro dei trattamenti (P0) — **manuale**
   - *Accetta quando*: valutazione d'impatto, elenco dei trattamenti e dei responsabili (Supabase, Render, GitHub, fornitori di attività, posta), registro delle violazioni.
@@ -137,11 +137,11 @@ senza promettere una cosa che il servizio non regge.
   - *Accetta quando*: scelto fra installazione dedicata, servizio unico multi-inquilino e licenza d'uso.
 - [ ] **M5-02** Istanza sempre accesa con monitoraggio (P2) — **manuale**
   - *Accetta quando*: piano Render a pagamento o pinger esterno ogni cinque minuti, con avviso se il servizio si ferma.
-- [ ] **M5-03** Secondo fattore obbligatorio per amministratore e coach (P2)
-  - *Prova che manca*: `server.js` non contiene `mfaEnforced` (`mfaRequired` è solo il campo con cui il server chiede il codice, non l'obbligo).
-  - *Accetta quando*: TOTP è richiesto per lo staff e i codici di recupero sono monouso.
-- [ ] **M5-04** Pagamenti, ricevute e fattura elettronica (P2)
-  - *Prova che manca*: `server.js` non contiene `PAYMENT_PROVIDER`.
+- [x] **M5-03** Secondo fattore obbligatorio per amministratore e coach (P2)
+  - *Prova*: impostazione `mfaRequiredForStaff`, `mfaEnforcedBlocked` in `server.js`, casella in Amministrazione → Impostazioni.
+  - *Accetta quando*: TOTP è richiesto per lo staff e i codici di recupero sono monouso. Chi non l'ha attivato entra ma può solo attivarlo: nessuno resta chiuso fuori e le sessioni aperte non cadono.
+- [ ] **M5-04** Pagamenti, ricevute e fattura elettronica (P2) — **manuale**
+  - *Perché manuale*: servono un fornitore di pagamenti, un contratto e la fattura elettronica: nessun file del repository può dimostrarlo.
   - *Accetta quando*: un abbonamento genera un pagamento, una ricevuta e un "cliente" nel modello.
 - [ ] **M5-05** Supporto con tempo di risposta dichiarato (P2) — **manuale**
   - *Accetta quando*: esiste un indirizzo di supporto e un tempo di risposta scritto nel contratto.
@@ -158,14 +158,14 @@ regressioni invece di trovarle a mano.
   - *Prova*: `test/coaching-http.test.js`, `test/security-http.test.js`, `test/ops-probe.test.js`.
 - [x] **M6-02** Test in browser su due misure (telefono e desktop)
   - *Prova*: `test/browser/ci/responsive.spec.js` e `reliability.spec.js`.
-- [ ] **M6-03** Soglia di copertura che fa fallire la CI (P1)
-  - *Prova che manca*: `ci.yml` non contiene `coverage-lines`.
+- [x] **M6-03** Soglia di copertura che fa fallire la CI (P1)
+  - *Prova*: `ci.yml` esegue `--test-coverage-lines=30`: sotto la soglia il controllo è rosso.
   - *Accetta quando*: un calo di copertura sotto la soglia diventa un controllo rosso, non un numero informativo.
-- [ ] **M6-04** Controllo di accessibilità automatico (P1)
-  - *Prova che manca*: `ci.yml` non contiene `axe`.
-  - *Accetta quando*: axe gira sulle schermate principali e un errore di accessibilità blocca il rilascio.
-- [ ] **M6-05** Errori del client aggregati e visibili (P1)
-  - *Prova che manca*: `server.js` non contiene `clientErrorCount`.
+- [x] **M6-04** Controllo di accessibilità automatico (P1)
+  - *Prova*: `test/browser/ci/a11y.spec.js` controlla lingua, etichette dei campi, nomi dei pulsanti, simboli decorativi, `tabindex` e regioni; gira con gli altri scenari browser.
+  - *Accetta quando*: un errore di accessibilità blocca il rilascio. Il controllo non usa dipendenze esterne: legge il documento, non calcola il contrasto.
+- [x] **M6-05** Errori del client aggregati e visibili (P1)
+  - *Prova*: `client-errors.js` conta per firma, `server.js` espone `clientErrorCount` in `/api/admin/overview`, la Panoramica mostra totale, firme e più frequente; test dedicato.
   - *Accetta quando*: gli errori JavaScript degli utenti sono contati per tipo e visibili in Amministrazione.
 - [x] **M6-06** La roadmap si calcola dal codice e la CI verifica le regole
   - *Prova*: `roadmap.js`, `scripts/roadmap.js`, questo file, il test, il workflow e la voce nella CI.

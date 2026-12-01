@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.15 (roadmap M4-01 chiusa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.18.0 (ultimi passi non manuali della roadmap).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,37 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.15)
+## Stato attuale (4.18.0)
+
+- **Pubblicato**: **4.18.0** — chiusi gli ultimi passi non manuali:
+  - **M6-05**: `client-errors.js` conta gli errori del client per firma;
+    `/api/admin/overview` espone `clientErrorCount`; la Panoramica mostra totale,
+    firme e più frequente.
+  - **M6-03**: `ci.yml` esegue `--test-coverage-lines=30` (sotto la soglia è
+    rosso). La soglia è bassa: si alza quando si misura.
+  - **M6-04**: `test/browser/ci/a11y.spec.js` controlla lingua, ingrandimento,
+    etichette, nomi, simboli decorativi, `tabindex` e regioni, senza dipendenze e
+    senza server. Non calcola il contrasto: quello resta manuale.
+  - **M3-05**: `GET /api/athlete/week` compone il foglio stampabile della
+    settimana (schema, carico, calorie, impegni) senza dati di salute; il Profilo
+    dell'atleta ha «Stampa la settimana».
+  - **M4-02**: `privacy.js` ha la pietra tombale; la cancellazione la registra e
+    `/api/admin/restore` la rispetta (`tombstoned` nella risposta).
+  - **M5-03**: impostazione `mfaRequiredForStaff` + `mfaEnforcedBlocked`: chi non
+    ha attivato il TOTP entra ma può solo attivarlo (nessun blocco totale).
+  - **M5-04 diventa manuale**: fornitore di pagamenti, contratto e fattura
+    elettronica non sono codice di questo repository.
+- **Corretto — una duplicazione mia**: il consenso ai dati di salute viveva in
+  `privacy.js` (storico in `state.consents`) e la 4.17.15 ne aveva aggiunto un
+  secondo su `athlete.healthConsent`. Ora la fonte è una sola: il server legge e
+  scrive in `privacy.js`, il browser riceve un riepilogo senza indirizzi IP.
+- **Resta solo manuale** (nove passi): monitoraggio esterno (M1-03), ripristino
+  su un'istanza di prova (M1-04), isolamento per cliente (M2-04), notifiche
+  fuori dall'app (M3-06), DPIA (M4-03), attribuzione nel registro (M4-04),
+  modello di vendita (M5-01), istanza sempre accesa (M5-02), pagamenti (M5-04),
+  supporto (M5-05).
+
+## Stato precedente (4.17.15)
 
 - **Pubblicato**: **4.17.15** — quinta milestone (M4-01), consenso separato ai
   dati di salute.

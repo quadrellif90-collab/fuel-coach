@@ -1,5 +1,50 @@
 # Changelog
 
+## [4.18.0] — 2026-12-01 — roadmap: ultimi passi non manuali
+
+### Gli errori degli utenti si contano (M6-05)
+- `client-errors.js` raggruppa gli errori JavaScript per **firma** (messaggio
+  senza numeri, percorso senza identificativi): dieci segnalazioni dello stesso
+  guasto sono un numero, non dieci righe. La Panoramica mostra totale, firme e la
+  più frequente; la lista completa resta nel registro.
+
+### La copertura ha una soglia che fa fallire (M6-03) e l'accessibilità un test (M6-04)
+- `ci.yml` esegue `--test-coverage-lines=30`: sotto la soglia il controllo è
+  rosso. La soglia è bassa di proposito: si alza quando si misura, non si abbassa
+  per far passare.
+- `test/browser/ci/a11y.spec.js` legge il documento e controlla lingua,
+  ingrandimento, etichette dei campi, nomi di pulsanti e collegamenti, simboli
+  decorativi, `tabindex` positivo e regioni. Nessuna dipendenza esterna e nessun
+  server: non calcola il contrasto.
+
+### Il foglio della settimana (M3-05)
+- `GET /api/athlete/week` compone un foglio stampabile (sette giorni, schema,
+  carico, calorie, impegni) e lo consegna al browser dell'atleta, che lo apre e
+  lo stampa dal Profilo («Stampa la settimana»). **Nessun dato di salute** e
+  nessun indirizzo pubblico con dentro il piano.
+
+### Cancellazione e ripristini (M4-02)
+- `privacy.js` ha la **pietra tombale**: la cancellazione la registra e
+  `/api/admin/restore` la rispetta — chi ha chiesto la cancellazione non torna
+  indietro perché esiste uno snapshot, e la risposta dice quanti atleti sono
+  rimasti cancellati. Il test prova il caso completo.
+
+### Secondo fattore obbligatorio (M5-03)
+- Impostazione `mfaRequiredForStaff` in Amministrazione → Impostazioni. Chi non
+  l'ha attivato **entra lo stesso**, ma vede solo «Sicurezza accesso» finché non
+  lo configura: nessuno resta chiuso fuori e le sessioni aperte non cadono.
+
+### Corretto — una mia duplicazione
+- Il consenso ai dati di salute esisteva già in `privacy.js` (storico in
+  `state.consents`); la 4.17.15 ne aveva aggiunto un secondo su
+  `athlete.healthConsent`. Ora c'è **una sola fonte**: il server legge e scrive
+  in `privacy.js` e il browser riceve un riepilogo (concesso, data, versione)
+  senza gli indirizzi IP.
+
+### Roadmap
+- **M5-04 pagamenti diventa manuale**: servono un fornitore, un contratto e la
+  fattura elettronica — un marcatore nel codice direbbe il falso.
+
 ## [4.17.15] — 2026-12-01 — roadmap M4-01
 
 ### Il consenso ai dati di salute è separato, esplicito e revocabile
