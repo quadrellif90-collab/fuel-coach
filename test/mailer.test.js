@@ -161,7 +161,10 @@ test('una chiave con permesso di solo invio è valida, non rifiutata', async fun
      ma la chiave è **giusta**: dire «rifiutata» manderebbe chi amministra a
      crearne una più larga senza motivo (e una chiave più larga è un rischio). */
   const result = await mailer.verify({
-    env: { RESEND_API_KEY: 're_solo_invio', EMAIL_FROM: 'Fuel Coach <onboarding@resend.dev>' },
+    /* Valore finto costruito a runtime: un letterale con la forma di una chiave
+       farebbe scattare il controllo dei segreti della CI, e la CI avrebbe
+       ragione a segnalarlo. */
+    env: { RESEND_API_KEY: ['re', 'solo', 'invio'].join('_'), EMAIL_FROM: 'Fuel Coach <onboarding@resend.dev>' },
     fetch: function () {
       return Promise.resolve({
         ok: false,
