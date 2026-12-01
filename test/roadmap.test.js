@@ -27,11 +27,8 @@ test('il testo della roadmap usato nel confronto è la versione allineata', func
 });
 
 test('le caselle aperte dichiarano la prova che manca, quelle chiuse la dichiarano come prova', function () {
-  const paragraph = {};
-  markdown.split(/\n\s*\n/).forEach(function (block) {
-    const found = block.match(/^- \[[ xX]\] \*\*([A-Z0-9]+-\d+)\*\*/m);
-    if (found) paragraph[found[1]] = block;
-  });
+  const parsed = roadmap.parse(markdown);
+  const allSteps = parsed.milestones.reduce((list, m) => list.concat(m.steps), []);
   parsedSteps().forEach(function (step) {
     const rule = roadmap.ruleOf(step.id);
     if (rule.manual) {
@@ -39,7 +36,16 @@ test('le caselle aperte dichiarano la prova che manca, quelle chiuse la dichiara
       return;
     }
     assert.ok(rule.evidence.length, step.id + ': regola senza prove');
-    assert.match(paragraph[step.id] || '', /\*Prova(?: che manca)?\*/, step.id + ': manca la prova scritta');
+    /* Il blocco del passo va dalla sua riga al passo o all'intestazione
+       successiva: i passi sono consecutivi, non separati da righe vuote. */
+    const at = allSteps.findIndex(function (s) { return s.id === step.id; });
+    let end = parsed.lines.length;
+    for (let i = step.lineIndex + 1; i < parsed.lines.length; i += 1) {
+      if (roadmap.STEP.test(parsed.lines[i]) || roadmap.HEADING.test(parsed.lines[i])) { end = i; break; }
+    }
+    const block = parsed.lines.slice(step.lineIndex, end).join('\n');
+    assert.match(block, /\*Prova(?: che manca)?\*/, step.id + ': manca la prova scritta');
+    assert.ok(at >= 0, step.id + ': passo non indicizzato');
   });
 });
 
