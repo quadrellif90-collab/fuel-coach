@@ -1,0 +1,209 @@
+'use strict';
+
+/* Fuel Coach — i conti del giorno, calcolati da soli.
+   Ogni mattina (e a ogni apertura della scheda) l'app deve sapere, per **ogni**
+   atleta, senza che nessuno prema un pulsante: carico del giorno, schema del
+   giorno, fabbisogno che ne segue, quanto è stato registrato, acqua, peso,
+   minuti degli ultimi sette giorni e **cosa manca**. Sono i numeri che il coach
+   e il nutrizionista guardano per primi, e sono gli stessi che l'atleta vede
+   nella sua giornata.
+   Logica pura: riceve archivio e data, non tocca niente e non legge l'orologio.
+   Nessuna stima presentata come certezza: quando un dato manca, `missing` lo
+   dice invece di riempire il vuoto con un numero plausibile. */
+
+const diary = require('./diary.js');
+const nutrition = require('./nutrition.js');
+
+const HORIZON_DAYS = 7;
+
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function round(value, digits) {
+  const factor = Math.pow(10, digits == null ? 0 : digits);
+  return Math.round(num(value) * factor) / factor;
+}
+
+function isDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+}
+
+/* Lunedì = 0, domenica = 6: la stessa numerazione del piano alimentare. */
+function weekdayIndex(today) {
+  if (!isDate(today)) return null;
+  const date = new Date(String(today) + 'T00:00:00Z');
+  if (Number.isNaN(date.getTime())) return null;
+  return (date.getUTCDay() + 6) % 7;
+}
+
+function addDays(today, days) {
+  if (!isDate(today)) return '';
+  const date = new Date(String(today) + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + Number(days || 0));
+  return date.toISOString().slice(0, 10);
+}
+
+/* Valori di uno schema: grammatura / 100 × valori dell'alimento. Gli alimenti
+   che non esistono più non entrano nella somma e si contano in `unknown`. */
+function schemeMacros(scheme, foods) {
+  const byId = {};
+  (Array.isArray(foods) ? foods : []).forEach(function (food) { if (food && food.id) byId[food.id] = food; });
+  const totals = { kcal: 0, p: 0, c: 0, fat: 0 };
+  const unknown = [];
+  let items = 0;
+  (scheme && Array.isArray(scheme.meals) ? scheme.meals : []).forEach(function (meal) {
+    (meal && Array.isArray(meal.items) ? meal.items : []).forEach(function (item) {
+      const grams = num(item && item.grams);
+      if (grams <= 0) return;
+      const food = byId[String((item && item.foodId) || '')];
+      if (!food) { unknown.push(String((item && item.foodId) || '')); return; }
+      items += 1;
+      const factor = grams / 100;
+      totals.kcal += num(food.kcal) * factor;
+      totals.p += num(food.p) * factor;
+      totals.c += num(food.c) * factor;
+      totals.fat += num(food.fat) * factor;
+    });
+  });
+  return {
+    kcal: Math.round(totals.kcal),
+    p: round(totals.p, 1),
+    c: round(totals.c, 1),
+    fat: round(totals.fat, 1),
+    items: items,
+    unknown: unknown
+  };
+}
+
+function hydrationMl(athlete, date) {
+  return Math.round((Array.isArray(athlete && athlete.hydration) ? athlete.hydration : [])
+    .filter(function (row) { return row && row.date === date; })
+    .reduce(function (total, row) { return total + num(row.amount); }, 0));
+}
+
+/* Ultimo peso e differenza con la misura più vecchia di almeno sette giorni:
+   una variazione calcolata su due pesate consecutive è rumore, non tendenza. */
+function weightTrend(athlete, today) {
+  const rows = (Array.isArray(athlete && athlete.log) ? athlete.log : [])
+    .filter(function (row) { return row && isDate(row.date) && row.date <= today && num(row.weight) > 0; })
+    .slice()
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  if (!rows.length) return { last: 0, date: '', delta: null, days: 0 };
+  const last = rows[rows.length - 1];
+  const older = rows.filter(function (row) { return row.date <= addDays(today, -HORIZON_DAYS); }).pop();
+  return {
+    last: round(num(last.weight), 1),
+    date: last.date,
+    delta: older ? round(num(last.weight) - num(older.weight), 1) : null,
+    days: older ? Math.round((Date.parse(last.date + 'T00:00:00Z') - Date.parse(older.date + 'T00:00:00Z')) / 86400000) : 0
+  };
+}
+
+/* Minuti degli ultimi sette giorni: `minutes`, `durationMin` o `duration/60`,
+   secondo cosa scrive il servizio collegato. */
+function trainingMinutes(athlete, today) {
+  const from = addDays(today, -(HORIZON_DAYS - 1));
+  return Math.round((Array.isArray(athlete && athlete.activities) ? athlete.activities : [])
+    .filter(function (row) { return row && isDate(row.date) && row.date >= from && row.date <= today; })
+    .reduce(function (total, row) {
+      if (num(row.minutes) > 0) return total + num(row.minutes);
+      if (num(row.durationMin) > 0) return total + num(row.durationMin);
+      if (num(row.duration) > 0) return total + num(row.duration) / 60;
+      return total;
+    }, 0));
+}
+
+function fluidTarget(athlete, load) {
+  const weight = num(athlete && athlete.weight);
+  const base = weight > 0 ? weight * 35 : 2000;
+  const extra = load === 'intenso' || load === 'molto' || load === 'gara' ? 500 : 0;
+  return Math.min(5000, Math.max(1500, Math.round((base + extra) / 50) * 50));
+}
+
+/* La scheda del giorno di un atleta. Non solleva eccezioni su archivi
+   incompleti: un campo che manca diventa 0 o una riga in `missing`. */
+function brief(state, athlete, options) {
+  const opts = options || {};
+  const today = String(opts.today || '');
+  if (!isDate(today)) return { error: 'data non valida' };
+  if (!athlete || !athlete.id) return { error: 'atleta non trovato' };
+  const index = weekdayIndex(today);
+  const schemes = Array.isArray(state && state.schemes) ? state.schemes : [];
+  const presets = state && state.nutritionPresets ? state.nutritionPresets : {};
+  const week = nutrition.effectiveWeek(athlete, schemes, presets);
+  const loads = nutrition.dayLoads(athlete, schemes);
+  const schemeId = week[index] || '';
+  const scheme = schemes.find(function (row) { return row && row.id === schemeId; }) || null;
+  const macros = schemeMacros(scheme, state && state.foods);
+  const loggedEntries = (Array.isArray(athlete.foodLog) ? athlete.foodLog : []).filter(function (row) { return row && row.date === today; });
+  const loggedTotals = diary.totalsOf(loggedEntries);
+  const water = hydrationMl(athlete, today);
+  const weight = weightTrend(athlete, today);
+  const minutes = trainingMinutes(athlete, today);
+  const load = loads[index];
+  const missing = [];
+  if (!scheme) missing.push('nessuno schema per oggi');
+  if (!loggedEntries.length) missing.push('nessun pasto registrato oggi');
+  if (!water) missing.push('nessuna acqua registrata oggi');
+  if (!weight.last || weight.date < addDays(today, -(HORIZON_DAYS - 1))) missing.push('nessun peso negli ultimi sette giorni');
+  const checks = 4;
+  return {
+    date: today,
+    athleteId: athlete.id,
+    name: String(athlete.name || ''),
+    load: load,
+    schemeId: schemeId,
+    schemeName: scheme ? String(scheme.name || '') : '',
+    targets: {
+      kcal: macros.kcal,
+      p: macros.p,
+      c: macros.c,
+      fat: macros.fat,
+      fluidMl: fluidTarget(athlete, load)
+    },
+    schemeTotals: { items: macros.items, unknown: macros.unknown.length },
+    logged: {
+      meals: diary.groupByMeal(loggedEntries).groups.filter(function (group) { return group.entries.length; }).length,
+      entries: loggedEntries.length,
+      kcal: loggedTotals.kcal,
+      p: loggedTotals.p,
+      c: loggedTotals.c,
+      fat: loggedTotals.fat
+    },
+    hydration: { ml: water, targetMl: fluidTarget(athlete, load) },
+    weight: weight,
+    trainingMinutes7: minutes,
+    missing: missing,
+    completeness: { done: Math.max(0, checks - missing.length), total: checks }
+  };
+}
+
+/* Tutti gli atleti in una volta: è ciò che serve al coach per sapere chi ha
+   bisogno di qualcosa oggi, senza aprire una scheda per volta. */
+function snapshot(state, today) {
+  const rows = (Array.isArray(state && state.athletes) ? state.athletes : [])
+    .filter(function (athlete) { return athlete && athlete.id; })
+    .map(function (athlete) { return brief(state, athlete, { today: today }); })
+    .filter(function (row) { return !row.error; });
+  return {
+    date: String(today || ''),
+    rows: rows,
+    attention: rows.filter(function (row) { return row.missing.length > 0; }).length,
+    total: rows.length
+  };
+}
+
+module.exports = {
+  HORIZON_DAYS: HORIZON_DAYS,
+  isDate: isDate,
+  weekdayIndex: weekdayIndex,
+  addDays: addDays,
+  schemeMacros: schemeMacros,
+  weightTrend: weightTrend,
+  trainingMinutes: trainingMinutes,
+  fluidTarget: fluidTarget,
+  brief: brief,
+  snapshot: snapshot
+};

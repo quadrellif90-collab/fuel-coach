@@ -34,6 +34,7 @@ const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
 const coachingRoutes = require('./routes/coaching.js');
 const productRoutes = require('./routes/product.js');
+const aiRoutes = require('./routes/ai.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
@@ -42,7 +43,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.19.4';
+let APP_VERSION = '4.20.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3373,6 +3374,7 @@ async function api(req, res, pathname, searchParams) {
   if (await mfaHandler(moduleCtx)) return true;
   if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await productRoutes.handle(moduleCtx)) return true;
+  if (await aiRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
@@ -6133,6 +6135,7 @@ const STATIC = {
   '/extras-security.js': ['extras-security.js', 'application/javascript; charset=utf-8'],
   '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],
   '/extras-nutrition.js': ['extras-nutrition.js', 'application/javascript; charset=utf-8'],
+  '/extras-ai.js': ['extras-ai.js', 'application/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],

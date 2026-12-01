@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 26/36 chiusi · 72% -->
+<!-- riepilogo: 31/41 chiusi · 76% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -169,3 +169,29 @@ regressioni invece di trovarle a mano.
   - *Accetta quando*: gli errori JavaScript degli utenti sono contati per tipo e visibili in Amministrazione.
 - [x] **M6-06** La roadmap si calcola dal codice e la CI verifica le regole
   - *Prova*: `roadmap.js`, `scripts/roadmap.js`, questo file, il test, il workflow e la voce nella CI.
+
+
+## M7 — Assistente AI e conti automatici
+
+<!-- stato: 5/5 chiusi -->
+
+L'AI serve a scrivere più in fretta, non a decidere. Qui il vincolo è il
+contrario di quello che si legge di solito: meno autonomia, più tracce. Ogni
+proposta ha un autore, un ambito e un'approvazione; quello che l'AI non può
+dimostrare (un alimento, un giorno, un atleta) non entra.
+
+- [x] **M7-01** L'AI propone solo nel proprio ambito e solo l'approvazione la applica (P1)
+  - *Prova*: `ai.js` (`applyProposal`), `routes/ai.js` (`/api/ai/proposal/approve`), `test/ai.test.js`.
+  - *Accetta quando*: il nutrizionista non può proporre allenamento, il coach non può proporre nutrizione, e finché non si approva nessun piano cambia.
+- [x] **M7-02** L'AI non inventa alimenti: quelli fuori libreria si scartano e si contano (P1)
+  - *Prova*: `ai.js` (`report.unknown.push`), `test/ai.test.js` con un identificativo inventato.
+  - *Accetta quando*: una proposta con un alimento che non esiste entra senza quell'alimento (o viene rifiutata se non ne resta nessuno), e il numero degli scarti è visibile.
+- [x] **M7-03** Senza chiave l'assistente è spento e lo dice (P1)
+  - *Prova*: `routes/ai.js` (`ai-not-configured`), `extras-ai.js` («Assistente non configurato»).
+  - *Accetta quando*: senza `AI_API_KEY` la generazione non compare e il riquadro spiega come accenderla; i conti del giorno funzionano lo stesso.
+- [x] **M7-04** I conti del giorno si calcolano per ogni atleta e dicono cosa manca (P1)
+  - *Prova*: `auto.js` (`brief`), `routes/ai.js` (`/api/auto/daily`), `test/auto.test.js`.
+  - *Accetta quando*: carico, schema, fabbisogno, registrato, acqua, peso e minuti degli ultimi sette giorni sono calcolati senza AI, e ogni dato mancante è elencato invece di essere stimato.
+- [x] **M7-05** Approvare e rifiutare lasciano una traccia (P2)
+  - *Prova*: `routes/ai.js` (`ai.approve`, `/api/ai/proposal/reject`), `extras-ai.js` (i due pulsanti).
+  - *Accetta quando*: il registro dice chi ha proposto e chi ha approvato o rifiutato, con data, e una proposta rifiutata non cambia nulla.

@@ -1,0 +1,413 @@
+'use strict';
+
+/* Fuel Coach — l'intelligenza artificiale come **assistente**, non come autore.
+   Regola del prodotto: propone solo nel proprio ambito (il nutrizionista la
+   nutrizione, il coach l'allenamento) e **niente entra nel piano senza che la
+   persona lo approvi**. Approvare è l'unico modo per applicare una proposta: la
+   funzione `applyProposal` è chiamata solo dalla rotta di approvazione.
+   Seconda regola: l'AI non inventa dati. Usa solo gli alimenti che esistono
+   nella libreria (`foodId` noti) e i giorni 0–6; tutto il resto si scarta e si
+   conta in `unknown`, così una proposta con un alimento inventato non passa mai
+   per buona.
+   Logica pura: niente rete, niente orologio, niente archivio. La chiamata al
+   fornitore vive in `routes/ai.js`, che riceve qui i messaggi già composti. */
+
+const diary = require('./diary.js');
+const nutrition = require('./nutrition.js');
+
+const PROMPT_VERSION = 'ai-1';
+const DOMAINS = ['nutrition', 'training'];
+const DAYS = 7;
+const MAX_MEALS = 6;
+const MAX_ITEMS = 12;
+const MAX_SESSIONS = 7;
+const MAX_SAVED = 40;
+const SPORTS = ['ciclismo', 'corsa', 'nuoto', 'palestra', 'altro'];
+const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_MODEL = 'gpt-4o-mini';
+
+/* Configurazione dal fornitore: compatibile con qualunque servizio che parla
+   `/chat/completions` (OpenAI, Groq, OpenRouter, un server locale). Senza chiave
+   l'AI è spenta e l'app lo dice: non è un errore da nascondere. */
+function config(env) {
+  const source = env || {};
+  const key = String(source.AI_API_KEY || '').trim();
+  const baseUrl = (String(source.AI_BASE_URL || '').trim() || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const model = (String(source.AI_MODEL || '').trim() || DEFAULT_MODEL).slice(0, 80);
+  return { configured: !!key, key: key, baseUrl: baseUrl, model: model };
+}
+
+/* Chi propone cosa, per ruolo. L'amministratore del sito copre entrambi gli
+   ambiti; l'atleta nessuno: l'AI non scrive al posto suo. */
+function domainsFor(role) {
+  if (role === 'admin') return DOMAINS.slice();
+  if (role === 'coach') return ['training'];
+  if (role === 'nutrizionista') return ['nutrition'];
+  return [];
+}
+
+function allowed(role, domain) {
+  return domainsFor(role).indexOf(String(domain || '')) >= 0;
+}
+
+/* Contesto compatto e chiuso: solo ciò che il modello può nominare. */
+function buildContext(state, athlete, domain) {
+  const foods = (Array.isArray(state && state.foods) ? state.foods : [])
+    .filter(function (food) { return food && food.id && food.name; })
+    .map(function (food) {
+      return {
+        id: String(food.id),
+        name: String(food.name),
+        category: String(food.category || ''),
+        kcal: Number(food.kcal) || 0,
+        p: Number(food.p) || 0,
+        c: Number(food.c) || 0,
+        fat: Number(food.fat) || 0
+      };
+    });
+  const schemes = (Array.isArray(state && state.schemes) ? state.schemes : [])
+    .filter(function (scheme) { return scheme && scheme.id; })
+    .map(function (scheme) {
+      return { id: String(scheme.id), name: String(scheme.name || ''), load: String(scheme.load || '') };
+    });
+  return {
+    domain: String(domain || ''),
+    foods: foods,
+    foodIds: foods.map(function (food) { return food.id; }),
+    schemes: schemes,
+    loads: nutrition.LOADS.slice(),
+    sports: SPORTS.slice(),
+    meals: diary.MEALS.slice(),
+    athlete: athlete && athlete.id ? {
+      id: String(athlete.id),
+      name: String(athlete.name || ''),
+      goal: String(athlete.goal || ''),
+      weight: Number(athlete.weight) || 0
+    } : null
+  };
+}
+
+function schemaOf(domain) {
+  if (domain === 'nutrition') {
+    return '{ "title": "nome breve del piano", "load": "riposo|leggero|moderato|intenso|molto|gara", ' +
+      '"meals": [ { "name": "uno dei pasti ammessi", "items": [ { "foodId": "identificativo dell\'elenco", "grams": 120 } ] } ], ' +
+      '"assignDay": 0, "asPreset": false, "note": "perché, in una o due righe" }';
+  }
+  return '{ "title": "nome breve della settimana", "sessions": [ { "day": 0, "title": "seduta", "sport": "ciclismo", ' +
+    '"minutes": 90, "load": "moderato", "note": "obiettivo della seduta" } ], "note": "perché, in una o due righe" }';
+}
+
+/* Messaggi per il fornitore: regole prima, dati poi, schema in fondo. Il testo
+   è deterministico (nessuna data, nessun ordine casuale) così un test può
+   controllarlo. */
+function buildMessages(input) {
+  const data = input || {};
+  const domain = String(data.domain || '');
+  const ctx = data.context || {};
+  const who = domain === 'nutrition' ? 'nutrizionista' : 'coach';
+  const rules = [
+    'Sei un assistente esperto di nutrizione sportiva e allenamento per ciclismo e corsa.',
+    'Proponi, non decidi: una persona (' + who + ') legge la proposta e la approva o la rifiuta, e solo la sua approvazione la applica.',
+    'Rispondi esclusivamente con un oggetto JSON valido: nessun testo prima o dopo, nessun commento, nessun blocco di codice.',
+    'Usa solo gli identificativi presenti negli elenchi: non inventare alimenti, schemi, giorni o sport.',
+    'Se un dato manca, scegli un valore prudente e spiegalo nella nota.',
+    'Niente consigli medici, diagnosi o integrazione farmacologica.'
+  ].join(' ');
+  const lines = [];
+  lines.push('Ambito: ' + (domain === 'nutrition' ? 'nutrizione' : 'allenamento') + '. Chi approva: ' + who + '.');
+  if (ctx.athlete) {
+    lines.push('Atleta: ' + ctx.athlete.name +
+      (ctx.athlete.weight ? ' · ' + ctx.athlete.weight + ' kg' : '') +
+      (ctx.athlete.goal ? ' · obiettivo ' + ctx.athlete.goal : ''));
+  }
+  lines.push('Richiesta: ' + (String(data.brief || '').trim().slice(0, 600) || 'proponi una settimana equilibrata'));
+  lines.push('Giorni: 0 = lunedì, 6 = domenica.');
+  if (domain === 'nutrition') {
+    lines.push('Pasti ammessi: ' + (ctx.meals || []).join(', ') + '.');
+    lines.push('Carichi ammessi: ' + (ctx.loads || []).join(', ') + '.');
+    lines.push('Alimenti disponibili (id · nome · kcal per 100 g · proteine · carboidrati · grassi):');
+    (ctx.foods || []).slice(0, 120).forEach(function (food) {
+      lines.push('- ' + food.id + ' · ' + food.name + ' · ' + food.kcal + ' kcal · P ' + food.p + ' · C ' + food.c + ' · G ' + food.fat);
+    });
+  } else {
+    lines.push('Sport ammessi: ' + (ctx.sports || []).join(', ') + '.');
+    lines.push('Carichi ammessi: ' + (ctx.loads || []).join(', ') + '.');
+  }
+  lines.push('Schema JSON da restituire: ' + schemaOf(domain));
+  return [
+    { role: 'system', content: rules },
+    { role: 'user', content: lines.join('\n') }
+  ];
+}
+
+function text(value, max) {
+  return String(value == null ? '' : value).trim().slice(0, max || 200);
+}
+
+/* Grammatura proposta: fra 5 e 500 g, a passi di 5. Zero significa "non
+   valida" e la voce si scarta. */
+function grams(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(500, Math.max(5, Math.round(n / 5) * 5));
+}
+
+function dayIndex(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n < DAYS ? n : null;
+}
+
+function load(value) {
+  const wanted = String(value || '');
+  return nutrition.LOADS.indexOf(wanted) >= 0 ? wanted : '';
+}
+
+/* Estrae il primo oggetto JSON, anche se il fornitore lo ha avvolto in un
+   blocco di codice o in una frase. */
+function jsonOf(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1] : raw;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(candidate.slice(start, end + 1)); } catch (e) { return null; }
+}
+
+function cleanNutrition(raw, ctx, report) {
+  const wanted = load(raw && raw.load);
+  const meals = [];
+  (Array.isArray(raw && raw.meals) ? raw.meals : []).slice(0, MAX_MEALS).forEach(function (entry) {
+    const name = diary.normalizeMeal(entry && entry.name);
+    if (!name) return;
+    if (meals.some(function (meal) { return meal.name === name; })) return;
+    const items = [];
+    (Array.isArray(entry && entry.items) ? entry.items : []).slice(0, MAX_ITEMS).forEach(function (item) {
+      const foodId = String((item && item.foodId) || '');
+      const amount = grams(item && item.grams);
+      if (!amount) return;
+      if ((ctx.foodIds || []).indexOf(foodId) < 0) {
+        report.unknown.push(foodId || '(vuoto)');
+        return;
+      }
+      if (items.some(function (row) { return row.foodId === foodId; })) return;
+      items.push({ foodId: foodId, grams: amount });
+    });
+    if (items.length) meals.push({ name: name, items: items });
+  });
+  if (!meals.length) {
+    return { error: 'la proposta non contiene alimenti della libreria: nessun alimento inventato viene accettato' };
+  }
+  return {
+    value: {
+      kind: 'nutrition',
+      title: text(raw && raw.title, 120) || 'Proposta di piano',
+      load: wanted || 'moderato',
+      meals: meals,
+      assignDay: dayIndex(raw && raw.assignDay),
+      asPreset: !!(raw && raw.asPreset === true && wanted),
+      note: text(raw && raw.note, 600)
+    }
+  };
+}
+
+function cleanTraining(raw, ctx, report) {
+  const sessions = [];
+  (Array.isArray(raw && raw.sessions) ? raw.sessions : []).slice(0, MAX_SESSIONS).forEach(function (row) {
+    const day = dayIndex(row && row.day);
+    if (day === null) return;
+    if (sessions.some(function (session) { return session.day === day; })) return;
+    const minutes = Math.round(Number(row.minutes) || 0);
+    if (minutes < 10) return;
+    const sport = String((row && row.sport) || '');
+    sessions.push({
+      day: day,
+      title: text(row && row.title, 120) || 'Seduta',
+      sport: (ctx.sports || []).indexOf(sport) >= 0 ? sport : 'altro',
+      minutes: Math.min(600, minutes),
+      load: load(row && row.load) || 'moderato',
+      note: text(row && row.note, 400)
+    });
+  });
+  if (!sessions.length) return { error: 'la proposta non contiene sedute con un giorno valido' };
+  sessions.sort(function (a, b) { return a.day - b.day; });
+  void report;
+  return {
+    value: {
+      kind: 'training',
+      title: text(raw && raw.title, 120) || 'Proposta di settimana',
+      sessions: sessions,
+      note: text(raw && raw.note, 600)
+    }
+  };
+}
+
+/* Proposta normalizzata oppure errore. `options.context` è il contesto chiuso
+   di `buildContext`: è la difesa contro gli identificativi inventati. */
+function parseProposal(value, options) {
+  const opts = options || {};
+  const domain = String(opts.domain || '');
+  if (DOMAINS.indexOf(domain) < 0) return { error: 'ambito non valido' };
+  const ctx = opts.context || {};
+  const raw = jsonOf(value);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'la risposta non è un JSON valido' };
+  const report = { unknown: [] };
+  const cleaned = domain === 'nutrition' ? cleanNutrition(raw, ctx, report) : cleanTraining(raw, ctx, report);
+  if (cleaned.error) return cleaned;
+  return { value: cleaned.value, unknown: report.unknown.slice(0, 20) };
+}
+
+/* Riga leggibile per la scheda: dice cosa contiene la proposta, non la loda. */
+function summary(proposal) {
+  if (!proposal || DOMAINS.indexOf(proposal.kind) < 0) return '';
+  if (proposal.kind === 'nutrition') {
+    const items = proposal.meals.reduce(function (total, meal) { return total + meal.items.length; }, 0);
+    const parts = [proposal.meals.length + ' pasti', items + ' alimenti', 'carico ' + proposal.load];
+    if (proposal.assignDay !== null && proposal.assignDay !== undefined) parts.push('giorno ' + (Number(proposal.assignDay) + 1));
+    if (proposal.asPreset) parts.push('predefinito del carico');
+    return parts.join(' · ');
+  }
+  const minutes = proposal.sessions.reduce(function (total, session) { return total + session.minutes; }, 0);
+  return proposal.sessions.length + ' sedute · ' + minutes + ' minuti';
+}
+
+/* Data della settimana corrente per un giorno 0–6. Se il giorno è già passato
+   si propone la settimana dopo: un piano non si scrive nel passato. */
+function weekStart(today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return '';
+  const base = new Date(String(today) + 'T00:00:00Z');
+  if (Number.isNaN(base.getTime())) return '';
+  base.setUTCDate(base.getUTCDate() - ((base.getUTCDay() + 6) % 7));
+  return base.toISOString().slice(0, 10);
+}
+
+function dateForDay(today, day) {
+  const start = weekStart(today);
+  if (!start) return '';
+  const date = new Date(start + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + (Number(day) || 0));
+  let iso = date.toISOString().slice(0, 10);
+  if (iso < String(today)) {
+    date.setUTCDate(date.getUTCDate() + 7);
+    iso = date.toISOString().slice(0, 10);
+  }
+  return iso;
+}
+
+function defaultId(prefix) {
+  return String(prefix || 'row') + '_' + Math.random().toString(16).slice(2, 14);
+}
+
+/* L'unico punto in cui una proposta diventa piano. Mutazione dei dati e
+   descrizione di ciò che è stato scritto: il chiamante salva, e se il salvataggio
+   non riesce riporta l'archivio com'era (la rotta lo fa con una copia).
+   - nutrizione: uno schema nuovo, assegnato a un giorno se richiesto, e
+     predefinito del carico se la proposta lo chiede;
+   - allenamento: un evento per seduta nella settimana corrente (o la prossima,
+     per i giorni già passati) e il carico del giorno aggiornato, così la dieta
+     automatica segue. */
+function applyProposal(state, proposal, options) {
+  const opts = options || {};
+  const athleteId = String(opts.athleteId || '');
+  const athlete = (Array.isArray(state && state.athletes) ? state.athletes : [])
+    .find(function (row) { return row && row.id === athleteId; }) || null;
+  if (!athlete) return { error: 'atleta non trovato' };
+  if (!proposal || DOMAINS.indexOf(String(proposal.kind || '')) < 0) return { error: 'proposta non valida' };
+  const maker = typeof opts.idFor === 'function' ? opts.idFor : defaultId;
+  const stamp = Number(opts.at) || 0;
+  const by = String(opts.by || '');
+
+  if (proposal.kind === 'nutrition') {
+    if (!Array.isArray(state.schemes)) state.schemes = [];
+    const schemeId = maker('scheme');
+    state.schemes.push({
+      id: schemeId,
+      name: text(proposal.title, 120) || 'Piano proposto',
+      load: load(proposal.load) || 'moderato',
+      meals: proposal.meals.map(function (meal) {
+        return { name: meal.name, items: meal.items.map(function (item) { return { foodId: item.foodId, grams: item.grams }; }) };
+      }),
+      source: 'ai',
+      createdAt: stamp,
+      createdBy: by
+    });
+    const day = dayIndex(proposal.assignDay);
+    if (day !== null) {
+      if (!Array.isArray(athlete.week)) athlete.week = [null, null, null, null, null, null, null];
+      athlete.week[day] = schemeId;
+      if (!Array.isArray(athlete.dayLoad)) athlete.dayLoad = [];
+      athlete.dayLoad[day] = state.schemes[state.schemes.length - 1].load;
+    }
+    if (proposal.asPreset) {
+      if (!state.nutritionPresets || typeof state.nutritionPresets !== 'object') state.nutritionPresets = {};
+      state.nutritionPresets[state.schemes[state.schemes.length - 1].load] = schemeId;
+    }
+    return { kind: 'nutrition', athleteId: athlete.id, schemeId: schemeId, day: day, preset: !!proposal.asPreset };
+  }
+
+  const today = String(opts.today || '');
+  if (!weekStart(today)) return { error: 'data di oggi non disponibile' };
+  if (!state.calendar || typeof state.calendar !== 'object') state.calendar = { events: [] };
+  if (!Array.isArray(state.calendar.events)) state.calendar.events = [];
+  const events = proposal.sessions.map(function (session) {
+    const eventId = maker('ev');
+    const date = dateForDay(today, session.day);
+    state.calendar.events.push({
+      id: eventId,
+      title: session.title,
+      type: 'allenamento',
+      startDate: date,
+      allDay: true,
+      athleteIds: [athlete.id],
+      minutes: session.minutes,
+      load: session.load,
+      note: session.note,
+      source: 'ai',
+      createdAt: stamp,
+      createdBy: by
+    });
+    if (!Array.isArray(athlete.dayLoad)) athlete.dayLoad = [];
+    athlete.dayLoad[session.day] = session.load;
+    return { id: eventId, date: date, day: session.day };
+  });
+  return { kind: 'training', athleteId: athlete.id, events: events };
+}
+
+/* L'elenco che il client vede: niente chiavi, niente campi interni. */
+function publicRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    kind: row.kind,
+    athleteId: row.athleteId,
+    status: row.status,
+    createdAt: row.createdAt || null,
+    decidedAt: row.decidedAt || null,
+    summary: row.summary || '',
+    unknown: Number(row.unknown) || 0,
+    brief: row.brief || '',
+    note: row.payload && row.payload.note ? row.payload.note : '',
+    payload: row.payload || null,
+    source: row.source || null
+  };
+}
+
+module.exports = {
+  PROMPT_VERSION: PROMPT_VERSION,
+  DOMAINS: DOMAINS,
+  DAYS: DAYS,
+  MAX_SAVED: MAX_SAVED,
+  SPORTS: SPORTS,
+  config: config,
+  domainsFor: domainsFor,
+  allowed: allowed,
+  buildContext: buildContext,
+  buildMessages: buildMessages,
+  parseProposal: parseProposal,
+  summary: summary,
+  weekStart: weekStart,
+  dateForDay: dateForDay,
+  applyProposal: applyProposal,
+  publicRow: publicRow
+};

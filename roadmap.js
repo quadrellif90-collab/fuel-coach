@@ -174,6 +174,33 @@ const RULES = [
     { file: 'test/roadmap.test.js' },
     { file: '.github/workflows/roadmap.yml' },
     { file: '.github/workflows/ci.yml', has: 'scripts/roadmap.js' }
+  ] },
+
+  /* ---------- M7 — assistente AI e conti automatici ---------- */
+  { id: 'M7-01', evidence: [
+    { file: 'ai.js', has: 'applyProposal' },
+    { file: 'routes/ai.js', has: '/api/ai/proposal/approve' },
+    { file: 'test/ai.test.js' }
+  ] },
+  { id: 'M7-02', evidence: [
+    /* Un alimento fuori libreria si scarta e si conta: la prova è che il
+       conteggio esista e che il test usi un identificativo inventato. */
+    { file: 'ai.js', has: 'report.unknown.push' },
+    { file: 'test/ai.test.js', has: 'f_inventato' }
+  ] },
+  { id: 'M7-03', evidence: [
+    { file: 'routes/ai.js', has: 'ai-not-configured' },
+    { file: 'extras-ai.js', has: 'Assistente non configurato' }
+  ] },
+  { id: 'M7-04', evidence: [
+    { file: 'auto.js', has: 'function brief' },
+    { file: 'routes/ai.js', has: '/api/auto/daily' },
+    { file: 'test/auto.test.js', has: 'nessuno schema per oggi' }
+  ] },
+  { id: 'M7-05', evidence: [
+    { file: 'routes/ai.js', has: "ctx.audit('ai.approve'" },
+    { file: 'routes/ai.js', has: '/api/ai/proposal/reject' },
+    { file: 'extras-ai.js', has: 'data-ai="approve"' }
   ] }
 ];
 

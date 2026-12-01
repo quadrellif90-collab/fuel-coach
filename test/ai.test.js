@@ -1,0 +1,193 @@
+'use strict';
+/* L'assistente AI: propone solo nel proprio ambito, non inventa alimenti, non
+   applica niente senza approvazione. Qui si prova la logica pura, senza rete:
+   la chiamata al fornitore resta in routes/ai.js. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const A = require('../ai.js');
+
+function archive() {
+  return {
+    foods: [
+      { id: 'f1', name: 'Pasta', category: 'Cereali', kcal: 350, p: 12, c: 70, fat: 2 },
+      { id: 'f2', name: 'Petto di pollo', category: 'Carne', kcal: 165, p: 31, c: 0, fat: 3.6 }
+    ],
+    schemes: [{ id: 's1', name: 'Base', load: 'moderato', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }] }] }],
+    athletes: [{ id: 'a1', name: 'Anna', week: [null, null, null, null, null, null, null], dayLoad: [] }],
+    nutritionPresets: {},
+    calendar: { events: [] }
+  };
+}
+
+const athlete = { id: 'a1', name: 'Anna', goal: 'gara', weight: 60 };
+
+test('ogni ruolo propone solo nel proprio ambito', function () {
+  assert.deepEqual(A.domainsFor('nutrizionista'), ['nutrition']);
+  assert.deepEqual(A.domainsFor('coach'), ['training']);
+  assert.deepEqual(A.domainsFor('admin'), ['nutrition', 'training']);
+  assert.deepEqual(A.domainsFor('atleta'), [], 'l’atleta non propone piani');
+  assert.equal(A.allowed('coach', 'nutrition'), false, 'il coach non scrive la nutrizione');
+  assert.equal(A.allowed('nutrizionista', 'training'), false, 'il nutrizionista non scrive l’allenamento');
+  assert.equal(A.allowed('atleta', 'training'), false);
+});
+
+test('senza chiave l’assistente è spento e non espone niente', function () {
+  const off = A.config({});
+  assert.equal(off.configured, false);
+  assert.equal(off.model, 'gpt-4o-mini');
+  const on = A.config({ AI_API_KEY: 'chiave-di-prova', AI_MODEL: 'modello-prova' });
+  assert.equal(on.configured, true);
+  assert.equal(on.model, 'modello-prova');
+  /* La base del fornitore si può cambiare: qualunque servizio compatibile. */
+  const local = A.config({ AI_API_KEY: 'x', AI_BASE_URL: 'http://locale:8080/v1/' });
+  assert.equal(local.baseUrl, 'http://locale:8080/v1', 'la barra finale non deve restare');
+});
+
+test('i messaggi dicono che la proposta va approvata e contengono gli alimenti veri', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const messages = A.buildMessages({ domain: 'nutrition', brief: 'una giornata intensa', context: context });
+  assert.equal(messages.length, 2);
+  assert.match(messages[0].content, /approva/, 'la regola dell’approvazione deve essere scritta');
+  assert.match(messages[0].content, /JSON/);
+  assert.match(messages[1].content, /una giornata intensa/);
+  assert.match(messages[1].content, /f1 · Pasta/, 'il modello deve ricevere gli alimenti veri, con gli id');
+  assert.match(messages[1].content, /Pranzo/, 'i pasti ammessi sono quelli del diario');
+  assert.doesNotMatch(messages[1].content, /sk-/, 'nessuna chiave nel testo della richiesta');
+});
+
+test('un alimento inventato non entra nella proposta: si scarta e si conta', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const answer = JSON.stringify({
+    title: 'Piano intenso',
+    load: 'intenso',
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 120 }, { foodId: 'f_inventato', grams: 80 }] }],
+    note: 'prova'
+  });
+  const parsed = A.parseProposal(answer, { domain: 'nutrition', context: context });
+  assert.ok(parsed.value, parsed.error || 'proposta non valida');
+  assert.deepEqual(parsed.value.meals[0].items, [{ foodId: 'f1', grams: 120 }]);
+  assert.deepEqual(parsed.unknown, ['f_inventato']);
+  assert.equal(parsed.value.load, 'intenso');
+});
+
+test('una proposta senza alimenti veri viene rifiutata invece di essere applicata vuota', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const parsed = A.parseProposal(JSON.stringify({ meals: [{ name: 'Pranzo', items: [{ foodId: 'f_x', grams: 100 }] }] }), { domain: 'nutrition', context: context });
+  assert.ok(parsed.error);
+  assert.match(parsed.error, /inventat/);
+});
+
+test('grammature fuori scala si fermano ai limiti e i pasti sono quelli canonici', function () {
+  const context = A.buildContext(archive(), athlete, 'nutrition');
+  const answer = JSON.stringify({
+    meals: [
+      { name: 'colazione', items: [{ foodId: 'f1', grams: 1000 }, { foodId: 'f2', grams: 1 }] },
+      { name: 'pasto inventato', items: [{ foodId: 'f1', grams: 100 }] }
+    ]
+  });
+  const parsed = A.parseProposal(answer, { domain: 'nutrition', context: context });
+  assert.ok(parsed.value, parsed.error || '');
+  assert.equal(parsed.value.meals.length, 1, 'il pasto che non esiste non entra');
+  assert.equal(parsed.value.meals[0].name, 'Colazione');
+  assert.deepEqual(parsed.value.meals[0].items.map(row => row.grams), [500, 5]);
+});
+
+test('una settimana di allenamento: giorni validi, sport ammessi, minuti sensati', function () {
+  const context = A.buildContext(archive(), athlete, 'training');
+  const answer = JSON.stringify({
+    title: 'Settimana di carico',
+    sessions: [
+      { day: 0, title: 'Rulli Z2', sport: 'ciclismo', minutes: 90, load: 'moderato' },
+      { day: 9, title: 'Giorno che non esiste', sport: 'ciclismo', minutes: 60 },
+      { day: 2, title: 'Corsa', sport: 'pattinaggio', minutes: 4, load: 'gara' },
+      { day: 3, title: 'Palestra', sport: 'palestra', minutes: 45, load: 'intenso' }
+    ]
+  });
+  const parsed = A.parseProposal(answer, { domain: 'training', context: context });
+  assert.ok(parsed.value, parsed.error || '');
+  assert.deepEqual(parsed.value.sessions.map(row => row.day), [0, 3]);
+  assert.equal(parsed.value.sessions[0].minutes, 90, 'una seduta troppo corta si scarta');
+  assert.equal(parsed.value.sessions[1].sport, 'palestra');
+});
+
+test('la risposta si legge anche dentro un blocco di codice o una frase', function () {
+  const context = A.buildContext(archive(), athlete, 'training');
+  const wrapped = 'Ecco la proposta:\n```json\n{"title":"Settimana","sessions":[{"day":1,"title":"Corsa","sport":"corsa","minutes":40,"load":"leggero"}]}\n```\nSpero vada bene.';
+  const parsed = A.parseProposal(wrapped, { domain: 'training', context: context });
+  assert.ok(parsed.value, parsed.error || '');
+  assert.equal(parsed.value.sessions[0].day, 1);
+  assert.equal(A.parseProposal('non è json', { domain: 'training', context: context }).error !== undefined, true);
+});
+
+test('approvare la nutrizione crea lo schema, lo assegna al giorno e diventa predefinito', function () {
+  const state = archive();
+  const proposal = {
+    kind: 'nutrition',
+    title: 'Intenso con pasta',
+    load: 'intenso',
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 150 }] }],
+    assignDay: 2,
+    asPreset: true,
+    note: ''
+  };
+  const applied = A.applyProposal(state, proposal, { athleteId: 'a1', by: 'st_x', at: 5, idFor: prefix => prefix + '_1' });
+  assert.equal(applied.kind, 'nutrition');
+  assert.equal(state.schemes.length, 2, 'lo schema nuovo si aggiunge, non sostituisce');
+  assert.equal(state.schemes[1].name, 'Intenso con pasta');
+  assert.equal(state.athletes[0].week[2], 'scheme_1');
+  assert.equal(state.athletes[0].dayLoad[2], 'intenso', 'il carico del giorno segue la proposta');
+  assert.equal(state.nutritionPresets.intenso, 'scheme_1', 'il predefinito del carico viene dalla proposta');
+  assert.equal(state.schemes[1].source, 'ai', 'nello schema resta scritto da dove arriva');
+});
+
+test('approvare l’allenamento scrive gli eventi nella settimana e aggiorna il carico', function () {
+  const state = archive();
+  const proposal = {
+    kind: 'training',
+    title: 'Settimana',
+    sessions: [
+      { day: 2, title: 'Rulli', sport: 'ciclismo', minutes: 90, load: 'intenso', note: '' },
+      { day: 0, title: 'Riposo attivo', sport: 'corsa', minutes: 30, load: 'leggero', note: '' }
+    ],
+    note: ''
+  };
+  let counter = 0;
+  const applied = A.applyProposal(state, proposal, { athleteId: 'a1', today: '2026-12-02', by: 'st_c', at: 7, idFor: prefix => prefix + '_' + (++counter) });
+  assert.equal(applied.kind, 'training');
+  assert.equal(state.calendar.events.length, 2);
+  /* Il mercoledì è oggi, il lunedì è passato: si propone la settimana dopo. */
+  assert.equal(state.calendar.events[0].startDate, '2026-12-02');
+  assert.equal(state.calendar.events[1].startDate, '2026-12-07');
+  assert.deepEqual(state.calendar.events[0].athleteIds, ['a1']);
+  assert.equal(state.calendar.events[0].type, 'allenamento');
+  assert.equal(state.athletes[0].dayLoad[2], 'intenso');
+  assert.equal(state.athletes[0].dayLoad[0], 'leggero');
+});
+
+test('una proposta per un atleta che non esiste non si applica', function () {
+  const state = archive();
+  const applied = A.applyProposal(state, { kind: 'nutrition', title: 'x', load: 'moderato', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }] }] }, { athleteId: 'a_sparito' });
+  assert.ok(applied.error);
+  assert.equal(state.schemes.length, 1, 'nulla è stato scritto');
+});
+
+test('la riga per il client non porta dentro la chiave né campi interni', function () {
+  const row = A.publicRow({
+    id: 'ai_1', kind: 'training', athleteId: 'a1', status: 'proposta', createdAt: 1,
+    summary: '2 sedute', unknown: 0, brief: '', payload: { kind: 'training', title: 'x', sessions: [], note: '' },
+    source: { provider: 'api.esempio.test', model: 'm', promptVersion: 'ai-1' },
+    key: 'da-non-mostrare'
+  });
+  assert.equal(row.id, 'ai_1');
+  assert.equal(Object.prototype.hasOwnProperty.call(row, 'key'), false);
+  assert.equal(A.summary({ kind: 'training', sessions: [{ minutes: 60 }, { minutes: 30 }] }), '2 sedute · 90 minuti');
+});
+
+test('la data di un giorno già passato slitta alla settimana dopo', function () {
+  /* 2 dicembre 2026 è un mercoledì: il lunedì della settimana è il 30 novembre. */
+  assert.equal(A.weekStart('2026-12-02'), '2026-11-30');
+  assert.equal(A.dateForDay('2026-12-02', 2), '2026-12-02', 'oggi resta oggi');
+  assert.equal(A.dateForDay('2026-12-02', 0), '2026-12-07', 'il lunedì passato va alla settimana dopo');
+  assert.equal(A.weekStart('non-una-data'), '');
+});

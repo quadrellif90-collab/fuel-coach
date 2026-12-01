@@ -1,0 +1,266 @@
+'use strict';
+
+/* Rotte dell'assistente AI e dei conti del giorno.
+   Due regole che valgono più della comodità:
+   1. ognuno propone **solo nel proprio ambito** (nutrizionista → nutrizione,
+      coach → allenamento, amministratore → entrambi) e solo la sua approvazione
+      applica la proposta: nessun piano si scrive da sé;
+   2. senza `AI_API_KEY` l'AI è spenta e la rotta lo dice con un codice chiaro
+      (`ai-not-configured`), invece di fallire in modo opaco.
+   La chiamata al fornitore è compatibile con `/chat/completions` (OpenAI, Groq,
+   OpenRouter, un server locale): la chiave non lascia mai il server e non viene
+   mai scritta nell'archivio. */
+
+const crypto = require('node:crypto');
+const A = require('../ai.js');
+const AUTO = require('../auto.js');
+
+const list = value => Array.isArray(value) ? value : [];
+const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
+
+/* Un tetto per persona e non per servizio: una raffica di un utente non deve
+   consumare il credito di tutti. */
+const RATE = { windowMs: 60 * 60 * 1000, max: 12 };
+const hits = new Map();
+let inFlight = 0;
+
+function rateHit(identity) {
+  const key = String(identity || 'anonimo');
+  const now = Date.now();
+  const rows = (hits.get(key) || []).filter(at => now - at < RATE.windowMs);
+  if (rows.length >= RATE.max) {
+    hits.set(key, rows);
+    return false;
+  }
+  rows.push(now);
+  hits.set(key, rows);
+  if (hits.size > 500) {
+    hits.forEach((value, name) => { if (!value.some(at => now - at < RATE.windowMs)) hits.delete(name); });
+  }
+  return true;
+}
+
+function providerHost(baseUrl) {
+  try { return new URL(baseUrl).host; } catch (e) { return ''; }
+}
+
+/* Una richiesta al fornitore, con un tetto di tempo: un modello lento non deve
+   tenere appesa la richiesta dell'utente. */
+async function ask(config, messages) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(config.baseUrl + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + config.key },
+      body: JSON.stringify({ model: config.model, temperature: 0.2, messages: messages }),
+      signal: controller.signal
+    });
+    const raw = await response.text();
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) return { error: 'la chiave del fornitore è stata rifiutata', code: 'ai-key-invalid' };
+      if (response.status === 429) return { error: 'il fornitore ha esaurito la quota: riprova più tardi', code: 'ai-quota' };
+      return { error: 'il fornitore ha risposto ' + response.status, code: 'ai-provider-error' };
+    }
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { return { error: 'la risposta del fornitore non è leggibile', code: 'ai-provider-error' }; }
+    const first = data && Array.isArray(data.choices) ? data.choices[0] : null;
+    const content = first && first.message ? String(first.message.content || '') : '';
+    if (!content.trim()) return { error: 'il fornitore ha risposto senza testo', code: 'ai-empty' };
+    return { content: content };
+  } catch (error) {
+    const aborted = error && (error.name === 'AbortError' || error.code === 'ABORT_ERR');
+    return { error: aborted ? 'il fornitore non ha risposto in tempo' : 'fornitore non raggiungibile', code: 'ai-unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function statusFor(role, config) {
+  return {
+    configured: config.configured,
+    model: config.configured ? config.model : '',
+    host: config.configured ? providerHost(config.baseUrl) : '',
+    domains: A.domainsFor(role),
+    promptVersion: A.PROMPT_VERSION
+  };
+}
+
+function pendingFor(state, role, athleteId) {
+  return list(state.aiProposals)
+    .filter(row => row && row.status === 'proposta' && A.allowed(role, row.kind))
+    .filter(row => !athleteId || row.athleteId === String(athleteId))
+    .slice(-20)
+    .reverse()
+    .map(A.publicRow);
+}
+
+async function handle(ctx) {
+  if (!/^\/api\/(?:ai|auto)(?:\/|$)/.test(ctx.pathname)) return false;
+  const path = ctx.pathname;
+  const method = ctx.req.method;
+  const role = String(ctx.role || '');
+  const config = A.config(process.env);
+
+  /* Stato dell'assistente: dice se è acceso, con quale modello e quali ambiti
+     ha questa persona. La chiave non esce dal server. */
+  if (path === '/api/ai/status' && method === 'GET') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff', code: 'ai-staff-only' });
+    return ctx.json(ctx.res, 200, statusFor(role, config));
+  }
+
+  if (path === '/api/auto/daily' && method === 'GET') {
+    const wanted = String(ctx.params.get('athleteId') || (role === 'atleta' ? ctx.selfId : ''));
+    if (role === 'atleta') {
+      if (wanted && wanted !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'accesso riservato al proprio profilo' });
+      const mine = ctx.athlete(ctx.selfId);
+      if (!mine) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+      return ctx.json(ctx.res, 200, AUTO.brief(ctx.state, mine, { today: ctx.today }));
+    }
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
+    if (!wanted) return ctx.json(ctx.res, 200, AUTO.snapshot(ctx.state, ctx.today));
+    const athlete = ctx.athlete(wanted);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    return ctx.json(ctx.res, 200, AUTO.brief(ctx.state, athlete, { today: ctx.today }));
+  }
+
+  if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'accesso riservato allo staff', code: 'ai-staff-only' });
+
+  /* Le proposte in attesa, solo degli ambiti di chi guarda. */
+  if (path === '/api/ai/proposals' && method === 'GET') {
+    return ctx.json(ctx.res, 200, {
+      status: statusFor(role, config),
+      proposals: pendingFor(ctx.state, role, String(ctx.params.get('athleteId') || ''))
+    });
+  }
+
+  if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento: riprova tra poco' });
+
+  if (path === '/api/ai/proposal' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const domain = String(body.kind || '');
+    if (!A.allowed(role, domain)) {
+      return ctx.json(ctx.res, 403, {
+        error: domain === 'nutrition'
+          ? 'la nutrizione la propone il nutrizionista'
+          : 'l’allenamento lo propone il coach',
+        code: 'ai-domain'
+      });
+    }
+    if (!config.configured) {
+      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: manca AI_API_KEY sul server', code: 'ai-not-configured' });
+    }
+    const athlete = ctx.athlete(String(body.athleteId || ''));
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!rateHit(ctx.identity)) return ctx.json(ctx.res, 429, { error: 'troppe proposte in un’ora: riprova più tardi', code: 'ai-rate' });
+    if (inFlight >= 3) return ctx.json(ctx.res, 429, { error: 'una proposta alla volta: riprova tra poco', code: 'ai-busy' });
+
+    const context = A.buildContext(ctx.state, athlete, domain);
+    const messages = A.buildMessages({ domain: domain, brief: body.brief, context: context });
+    inFlight += 1;
+    let answer;
+    try { answer = await ask(config, messages); } finally { inFlight -= 1; }
+    if (answer.error) {
+      return ctx.json(ctx.res, answer.code === 'ai-quota' || answer.code === 'ai-busy' ? 429 : 502, {
+        error: answer.error,
+        code: answer.code
+      });
+    }
+    const parsed = A.parseProposal(answer.content, { domain: domain, context: context });
+    if (parsed.error) return ctx.json(ctx.res, 422, { error: parsed.error, code: 'ai-invalid-proposal' });
+
+    const row = {
+      id: id('ai'),
+      kind: domain,
+      athleteId: athlete.id,
+      status: 'proposta',
+      createdAt: Date.now(),
+      createdBy: { role: role, id: ctx.identity },
+      source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.PROMPT_VERSION },
+      brief: String(body.brief || '').trim().slice(0, 600),
+      payload: parsed.value,
+      summary: A.summary(parsed.value),
+      unknown: parsed.unknown.length
+    };
+    ctx.state.aiProposals = list(ctx.state.aiProposals).concat(row).slice(-A.MAX_SAVED);
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      ctx.state.aiProposals = list(ctx.state.aiProposals).filter(item => item && item.id !== row.id);
+      return ctx.json(ctx.res, 503, { error: 'proposta non salvata: riprova', code: 'ai-save' });
+    }
+    ctx.audit('ai.proposal', row.id, { kind: domain, athleteId: athlete.id, unknown: row.unknown });
+    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), status: statusFor(role, config) });
+  }
+
+  if (path === '/api/ai/proposal/approve' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const row = list(ctx.state.aiProposals).find(item => item && item.id === String(body.id || ''));
+    if (!row) return ctx.json(ctx.res, 404, { error: 'proposta non trovata' });
+    if (row.status !== 'proposta') return ctx.json(ctx.res, 409, { error: 'proposta già decisa' });
+    if (!A.allowed(role, row.kind)) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta la decide chi ha quell’ambito', code: 'ai-domain' });
+    }
+    const before = JSON.parse(JSON.stringify({
+      athletes: ctx.state.athletes,
+      schemes: ctx.state.schemes,
+      calendar: ctx.state.calendar,
+      nutritionPresets: ctx.state.nutritionPresets,
+      notifications: ctx.state.notifications
+    }));
+    const applied = A.applyProposal(ctx.state, row.payload, {
+      athleteId: row.athleteId,
+      today: ctx.today,
+      by: ctx.identity,
+      at: Date.now(),
+      idFor: id
+    });
+    if (applied.error) return ctx.json(ctx.res, 400, { error: applied.error });
+    row.status = 'approvata';
+    row.decidedAt = Date.now();
+    row.decidedBy = ctx.identity;
+    row.applied = applied;
+    const text = row.kind === 'nutrition'
+      ? 'Il nutrizionista ha approvato il piano «' + String(row.payload.title || '').slice(0, 80) + '»'
+      : 'Il coach ha approvato la settimana «' + String(row.payload.title || '').slice(0, 80) + '»';
+    ctx.notify(row.athleteId, text, { kind: 'plan', athleteId: row.athleteId });
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      ctx.state.athletes = before.athletes;
+      ctx.state.schemes = before.schemes;
+      ctx.state.calendar = before.calendar;
+      ctx.state.nutritionPresets = before.nutritionPresets;
+      ctx.state.notifications = before.notifications;
+      row.status = 'proposta';
+      delete row.decidedAt; delete row.decidedBy; delete row.applied;
+      return ctx.json(ctx.res, 503, { error: 'approvazione non salvata: nessuna modifica applicata', code: 'ai-save' });
+    }
+    ctx.audit('ai.approve', row.id, { kind: row.kind, athleteId: row.athleteId });
+    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), applied: applied });
+  }
+
+  if (path === '/api/ai/proposal/reject' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const row = list(ctx.state.aiProposals).find(item => item && item.id === String(body.id || ''));
+    if (!row) return ctx.json(ctx.res, 404, { error: 'proposta non trovata' });
+    if (row.status !== 'proposta') return ctx.json(ctx.res, 409, { error: 'proposta già decisa' });
+    if (!A.allowed(role, row.kind)) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta la decide chi ha quell’ambito', code: 'ai-domain' });
+    }
+    row.status = 'rifiutata';
+    row.decidedAt = Date.now();
+    row.decidedBy = ctx.identity;
+    row.reason = String(body.reason || '').trim().slice(0, 600);
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      row.status = 'proposta';
+      delete row.decidedAt; delete row.decidedBy; delete row.reason;
+      return ctx.json(ctx.res, 503, { error: 'decisione non salvata: riprova', code: 'ai-save' });
+    }
+    ctx.audit('ai.reject', row.id, { kind: row.kind, athleteId: row.athleteId });
+    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row) });
+  }
+
+  return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
+}
+
+module.exports = { handle, statusFor };

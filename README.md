@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.19.4** (vedi `CHANGELOG.md`).
+Versione corrente: **4.20.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -48,6 +48,10 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
+- `ai.js` — assistente AI: ambiti per ruolo, messaggi per il fornitore, proposta normalizzata (niente alimenti inventati), applicazione **solo dopo approvazione**
+- `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, proposte, approvazione, rifiuto, `/api/auto/daily`
+- `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
+- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: proponi, approva o rifiuta, oggi calcolato
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
@@ -81,6 +85,13 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
 - **Messaggi**: thread con il coach, notifiche, canali e suoni
 - **Profilo**: dati, canali, password, uscita
+
+### Assistente AI e conti del giorno
+- **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.
+- **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa schema (nutrizione) o eventi di calendario (allenamento). Il registro dice chi ha proposto e chi ha approvato.
+- **L'AI non inventa dati**: usa solo gli alimenti che esistono (identificativi noti) e i giorni 0–6; tutto il resto si scarta e si conta (`unknown`). Una proposta senza alimenti veri viene rifiutata.
+- **Senza chiave è spenta e lo dice**: `GET /api/ai/status` risponde `configured: false`; il riquadro spiega come accenderla e non compare la generazione.
+- **Conti del giorno calcolati da soli** (`auto.js`, `GET /api/auto/daily`): carico del giorno, schema effettivo, fabbisogno che ne segue, quanto è registrato, acqua, peso con la differenza sulle misure di almeno sette giorni, minuti degli ultimi sette giorni e **cosa manca**. Nessun dato mancante viene trasformato in una stima.
 
 ### Sicurezza
 - XSS: sanitizzazione input, escaping output
@@ -144,6 +155,9 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
+| `AI_API_KEY` | assistente AI facoltativo (compatibile `/chat/completions`); senza chiave l'assistente è spento e i conti del giorno funzionano lo stesso | vuoto |
+| `AI_MODEL` | modello dell'assistente | `gpt-4o-mini` |
+| `AI_BASE_URL` | indirizzo del fornitore (OpenAI, Groq, OpenRouter, server locale) | `https://api.openai.com/v1` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |

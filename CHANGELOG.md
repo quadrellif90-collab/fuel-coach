@@ -1,5 +1,43 @@
 # Changelog
 
+## [4.20.0] — 2026-12-02
+
+### Assistente AI: propone, la persona approva
+- **Solo nel proprio ambito**: `ai.domainsFor` dà `nutrition` al nutrizionista,
+  `training` al coach, entrambi all'amministratore, nessuno all'atleta. La rotta
+  rifiuta l'ambito sbagliato con `403 ai-domain`: il coach non scrive la
+  nutrizione e il nutrizionista non scrive l'allenamento, nemmeno via AI.
+- **Niente entra nel piano senza approvazione**: la proposta resta in
+  `aiProposals` con stato «proposta»; solo `POST /api/ai/proposal/approve` la
+  applica — schema nuovo + giorno assegnato + eventuale predefinito del carico
+  per la nutrizione, eventi di calendario e carico del giorno per l'allenamento.
+  `POST /api/ai/proposal/reject` la chiude senza toccare nulla. Il registro
+  scrive `ai.proposal`, `ai.approve`, `ai.reject` con chi ha proposto e chi ha
+  deciso.
+- **L'AI non inventa dati**: usa solo alimenti che esistono nella libreria e
+  giorni 0–6; i riferimenti sconosciuti si scartano e si contano (`unknown`), e
+  una proposta senza alimenti veri viene rifiutata invece di creare uno schema
+  vuoto. Grammature fra 5 e 500 g, pasti canonici del diario, sport ammessi.
+- **Senza `AI_API_KEY` è spenta e lo dice**: `GET /api/ai/status` risponde
+  `configured: false`, il riquadro spiega come accenderla e il pulsante di
+  generazione non compare. Fornitore compatibile `/chat/completions`
+  (`AI_BASE_URL`, `AI_MODEL`): OpenAI, Groq, OpenRouter o un server locale. La
+  chiave resta sul server e non entra nell'archivio.
+- **Tetti**: 12 proposte all'ora per persona, 3 richieste in volo, 25 s di
+  attesa massima al fornitore, 40 proposte conservate.
+- **Conti del giorno calcolati da soli** (`auto.js`, `GET /api/auto/daily`):
+  carico e schema effettivo, fabbisogno che ne segue, quanto è registrato,
+  acqua su obiettivo, peso con differenza sulle misure di almeno sette giorni,
+  minuti degli ultimi sette giorni e **cosa manca**. Nessun dato mancante
+  diventa una stima; `snapshot` dice quanti atleti hanno qualcosa da fare.
+- Client: `extras-ai.js`, riquadro nella scheda atleta del piano (una richiesta
+  per atleta, attesa di 30 s dopo un errore, come le altre schede).
+- Rotte nuove in `routes/ai.js`; `test/ai.test.js` e `test/auto.test.js` (21
+  prove) coprono ambiti, identificativi inventati, grammature, applicazione
+  dopo approvazione, date della settimana e conti del giorno.
+- Roadmap: nuova milestone **M7** con cinque passi, tutti con la prova nel
+  codice (31/41).
+
 ## [4.19.4] — 2026-12-02
 
 ### L'amministratore elimina e cambia ruolo, gli altri no

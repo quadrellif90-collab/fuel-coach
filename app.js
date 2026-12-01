@@ -1075,6 +1075,9 @@
     if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
     if (window.FCGovernance && UI.tab === 'piano') body += window.FCGovernance.planCards(a);
     if (window.FCNutrition && UI.tab === 'piano') body += window.FCNutrition.staffCard(a);
+    /* Assistente AI: propone, la persona approva. Il riquadro si vede solo per
+       chi ha quell'ambito (nutrizionista la nutrizione, coach l'allenamento). */
+    if (window.FCAi && UI.tab === 'piano') body += window.FCAi.staffCard(a);
     if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     host.innerHTML =
       '<div class="page-head">' +

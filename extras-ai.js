@@ -1,0 +1,237 @@
+/* Fuel Coach — l'assistente AI nella scheda dell'atleta, per chi ha quell'ambito.
+   Tre cose, in un riquadro solo:
+   - **proponi**: una richiesta scritta in italiano, l'ambito che spetta al ruolo
+     (il nutrizionista la nutrizione, il coach l'allenamento) e la proposta che
+     torna indietro con gli alimenti o i giorni veri;
+   - **decidi**: approva o rifiuta. Finché non approvi, niente è cambiato;
+   - **oggi, calcolato**: i conti del giorno per quell'atleta, senza AI, che si
+     aggiornano da soli (fabbisogno dallo schema, registrato dal diario, acqua,
+     peso, minuti degli ultimi sette giorni e cosa manca).
+   Una richiesta sola per atleta e un'attesa di mezzo minuto dopo un errore: con
+   il disegno che richiede a ogni passaggio, una rotta che non risponde faceva
+   ripartire le richieste senza fine. */
+(function () {
+  'use strict';
+  var FC = window.FC;
+  if (!FC) return;
+  var esc = FC.util.esc;
+  var api = FC.util.api;
+
+  var RETRY_MS = 30000;
+  var cache = { key: '', status: null, proposals: [], brief: null, loaded: false, loading: false, failedAt: 0, busy: false };
+
+  var LOADS = ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
+  var DAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+
+  function toast(text, bad) { if (FC.util.toast) FC.util.toast(text, bad); }
+  function role() { return FC.getRole ? FC.getRole() : ''; }
+
+  function reset(athleteId) {
+    if (athleteId && cache.key === athleteId) return;
+    cache.key = String(athleteId || '');
+    cache.status = null;
+    cache.proposals = [];
+    cache.brief = null;
+    cache.loaded = false;
+    cache.failedAt = 0;
+  }
+
+  function load(athleteId) {
+    if (!athleteId || cache.loading) return;
+    cache.loading = true;
+    var query = '?athleteId=' + encodeURIComponent(athleteId);
+    Promise.all([
+      api('GET', '/api/ai/proposals' + query).catch(function () { return null; }),
+      api('GET', '/api/auto/daily' + query).catch(function () { return null; })
+    ]).then(function (results) {
+      var proposals = results[0];
+      var brief = results[1];
+      if (!proposals && !brief) {
+        cache.failedAt = Date.now();
+        return;
+      }
+      if (proposals) {
+        cache.status = proposals.status || null;
+        cache.proposals = proposals.proposals || [];
+      }
+      if (brief) cache.brief = brief;
+      cache.loaded = true;
+      cache.failedAt = 0;
+    }).catch(function () {
+      cache.failedAt = Date.now();
+    }).then(function () {
+      cache.loading = false;
+      if (FC.util.render) FC.util.render();
+    });
+  }
+
+  /* ---------------- oggi, calcolato ---------------- */
+  function briefBlock() {
+    var brief = cache.brief;
+    if (!brief || brief.error) {
+      return '<div class="hint">' + (cache.failedAt ? 'Conti del giorno non disponibili in questo momento.' : 'Calcolo i conti del giorno…') + '</div>';
+    }
+    var targets = brief.targets || {};
+    var logged = brief.logged || {};
+    var hydration = brief.hydration || {};
+    var weight = brief.weight || {};
+    var rows = [
+      ['Carico di oggi', esc(brief.load) + (brief.schemeName ? ' · ' + esc(brief.schemeName) : ' · nessuno schema')],
+      ['Fabbisogno dello schema', esc(targets.kcal) + ' kcal · P ' + esc(targets.p) + ' · C ' + esc(targets.c) + ' · G ' + esc(targets.fat)],
+      ['Registrato oggi', esc(logged.entries) + ' voci · ' + esc(logged.kcal) + ' kcal · P ' + esc(logged.p) + ' · C ' + esc(logged.c) + ' · G ' + esc(logged.fat)],
+      ['Acqua', esc(hydration.ml) + ' ml su ' + esc(hydration.targetMl) + ' ml'],
+      ['Peso', weight.last ? esc(weight.last) + ' kg' + (weight.delta === null || weight.delta === undefined ? '' : ' · ' + (weight.delta > 0 ? '+' : '') + esc(weight.delta) + ' kg') : 'nessuna misura'],
+      ['Allenamento (7 giorni)', esc(brief.trainingMinutes7) + ' minuti']
+    ].map(function (row) {
+      return '<div class="list-row"><div class="hint" style="margin:0">' + row[0] + '</div><div>' + row[1] + '</div></div>';
+    }).join('');
+    var missing = (brief.missing || []).length
+      ? '<div class="hint" style="margin-top:8px">Manca: ' + esc(brief.missing.join(' · ')) + '</div>'
+      : '<div class="hint" style="margin-top:8px">Nessun dato mancante per oggi.</div>';
+    return rows + missing;
+  }
+
+  /* ---------------- proposte ---------------- */
+  function proposalRow(row) {
+    var title = row.payload && row.payload.title ? row.payload.title : 'Proposta';
+    var note = row.note ? '<div class="hint" style="margin:4px 0 0">' + esc(row.note) + '</div>' : '';
+    var unknown = row.unknown ? '<span class="chip">' + esc(row.unknown) + ' voci scartate</span>' : '';
+    var day = row.payload && row.payload.assignDay !== null && row.payload.assignDay !== undefined
+      ? '<span class="chip">' + esc(DAYS[row.payload.assignDay] || '') + '</span>' : '';
+    return '<div class="list-row" style="align-items:flex-start">' +
+        '<div class="grow"><b>' + esc(title) + '</b>' +
+          '<div class="hint" style="margin:0">' + esc(row.summary) + '</div>' + note + '</div>' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-end;flex:0 0 auto">' + day + unknown +
+          '<button class="btn sm" data-ai="approve" data-id="' + esc(row.id) + '">Approva</button>' +
+          '<button class="btn sm ghost" data-ai="reject" data-id="' + esc(row.id) + '">Rifiuta</button>' +
+        '</div></div>';
+  }
+
+  function proposalsBlock() {
+    if (!cache.proposals.length) return '<div class="hint">Nessuna proposta in attesa: quello che l’assistente scrive resta qui finché non lo approvi.</div>';
+    return cache.proposals.map(proposalRow).join('');
+  }
+
+  function formBlock(status) {
+    if (!status) return '<div class="hint">Carico lo stato dell’assistente…</div>';
+    var domains = status && Array.isArray(status.domains) ? status.domains : [];
+    if (!domains.length) {
+      return '<div class="hint">Il tuo ruolo non propone piani: la nutrizione spetta al nutrizionista, l’allenamento al coach.</div>';
+    }
+    if (!status || !status.configured) {
+      return '<div class="hint">Assistente non configurato: si accende con <b>AI_API_KEY</b> sul server (e, se serve, <b>AI_MODEL</b> e <b>AI_BASE_URL</b>). Senza, non si generano proposte: i conti del giorno qui sotto funzionano lo stesso.</div>';
+    }
+    var kindOptions = domains.map(function (domain) {
+      return '<option value="' + domain + '">' + (domain === 'nutrition' ? 'Nutrizione (schema)' : 'Allenamento (settimana)') + '</option>';
+    }).join('');
+    var dayOptions = '<option value="">— nessun giorno</option>' + DAYS.map(function (name, index) {
+      return '<option value="' + index + '">' + name + '</option>';
+    }).join('');
+    return '<p class="hint" style="margin:0 0 8px">Scrivi cosa ti serve. L’assistente usa solo gli alimenti e i giorni che esistono: quello che inventa viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Ambito</span><select class="input" data-ai-kind>' + kindOptions + '</select></label>' +
+        '<label class="field"><span>Giorno da assegnare</span><select class="input" data-ai-day>' + dayOptions + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Cosa deve proporre</span><textarea class="input" rows="2" data-ai-brief placeholder="Esempio: una giornata di carico intenso con colazione, pranzo e cena, 60 g di carboidrati all’ora"></textarea></label>' +
+      '<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-ai-preset><span style="margin:0">Usa come predefinito del carico (solo nutrizione)</span></label>' +
+      '<button class="btn" data-ai="generate"' + (cache.busy ? ' disabled' : '') + '>' + (cache.busy ? 'L’assistente sta scrivendo…' : 'Genera proposta') + '</button>';
+  }
+
+  function staffCard(a) {
+    if (!a) return '';
+    if (cache.key !== a.id) reset(a.id);
+    if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load(a.id);
+    var status = cache.status;
+    var ambito = status && Array.isArray(status.domains) && status.domains.length
+      ? status.domains.map(function (domain) { return domain === 'nutrition' ? 'nutrizione' : 'allenamento'; }).join(' e ')
+      : 'nessun ambito';
+    return '<div class="card"><div class="card-head"><h2>Assistente AI</h2>' +
+        '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · ' + esc(status.model) : ' · spento') + '</span></div>' +
+      formBlock(status) +
+      '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
+      proposalsBlock() +
+      '<div class="section-title" style="margin:14px 0 6px">Oggi, calcolato</div>' +
+      '<p class="hint" style="margin:0 0 6px">Conti del giorno senza AI: dallo schema assegnato e da quello che l’atleta ha registrato. Se un dato manca, lo dice invece di stimarlo.</p>' +
+      briefBlock() +
+      (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '') +
+      '</div>';
+  }
+
+  function valueOf(selector) {
+    var el = document.querySelector(selector);
+    return el ? el.value : '';
+  }
+
+  function generate() {
+    if (cache.busy) return;
+    var athleteId = cache.key;
+    var kind = valueOf('[data-ai-kind]') || 'training';
+    var brief = String(valueOf('[data-ai-brief]') || '').trim();
+    var presetEl = document.querySelector('[data-ai-preset]');
+    var dayEl = document.querySelector('[data-ai-day]');
+    var payload = {
+      athleteId: athleteId,
+      kind: kind,
+      brief: brief,
+      asPreset: !!(presetEl && presetEl.checked),
+      assignDay: dayEl && dayEl.value !== '' ? Number(dayEl.value) : null
+    };
+    cache.busy = true;
+    if (FC.util.render) FC.util.render();
+    api('POST', '/api/ai/proposal', payload).then(function (res) {
+      cache.busy = false;
+      cache.loaded = false;
+      if (res && res.proposal) {
+        cache.proposals = [res.proposal].concat(cache.proposals || []);
+      }
+      toast('Proposta pronta: leggila e decide tu');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) {
+      cache.busy = false;
+      toast((error && (error.message || error.error)) || 'Proposta non generata', true);
+      if (FC.util.render) FC.util.render();
+    });
+  }
+
+  function decide(kind, proposalId) {
+    var ask = kind === 'approve'
+      ? 'Approvare la proposta? Da questo momento entra nel piano dell’atleta.'
+      : 'Rifiutare la proposta? Nessun piano cambia.';
+    var go = function () {
+      api('POST', '/api/ai/proposal/' + kind, { id: proposalId }).then(function () {
+        cache.proposals = (cache.proposals || []).filter(function (row) { return row.id !== proposalId; });
+        toast(kind === 'approve' ? 'Approvata: il piano è aggiornato' : 'Rifiutata: niente è cambiato');
+        cache.loaded = false;
+        if (FC.util.render) FC.util.render();
+      }).catch(function (error) {
+        toast((error && (error.message || error.error)) || 'Decisione non salvata', true);
+      });
+    };
+    if (FC.util.confirmDialog) FC.util.confirmDialog(kind === 'approve' ? 'Approvare la proposta' : 'Rifiutare la proposta', ask, kind === 'approve' ? 'Approva' : 'Rifiuta', go);
+  }
+
+  document.addEventListener('click', function (event) {
+    var el = event.target && event.target.closest ? event.target.closest('[data-ai]') : null;
+    if (!el) return;
+    var action = el.getAttribute('data-ai');
+    if (action === 'generate') { event.preventDefault(); generate(); return; }
+    if (action === 'retry') {
+      event.preventDefault();
+      cache.failedAt = 0;
+      cache.loaded = false;
+      if (FC.util.render) FC.util.render();
+      return;
+    }
+    if (action === 'approve' || action === 'reject') {
+      event.preventDefault();
+      decide(action, el.getAttribute('data-id'));
+    }
+  });
+
+  window.FCAi = {
+    staffCard: staffCard,
+    reset: reset,
+    LOADS: LOADS
+  };
+  void role;
+})();

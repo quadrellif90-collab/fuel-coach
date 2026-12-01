@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.19.4 (account staff eliminabili, ruoli modificabili, atleti al solo coach).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.20.0 (assistente AI con approvazione, conti del giorno calcolati).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,40 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.19.4)
+## Stato attuale (4.20.0)
+
+- **Pubblicato**: **4.20.0** — assistente AI che propone e non decide, più i
+  conti del giorno calcolati per ogni atleta:
+  - `ai.js` (puro): `domainsFor`/`allowed` (nutrizionista → nutrizione, coach →
+    allenamento, admin → entrambi, atleta → nessuno), `buildMessages` con il
+    contesto chiuso (id degli alimenti veri, pasti canonici, giorni 0–6),
+    `parseProposal` che scarta ciò che non esiste (`unknown`), `applyProposal`
+    come **unico** punto che scrive (schema + giorno + predefinito, oppure
+    eventi di calendario + carico del giorno), `dateForDay` (un giorno passato
+    slitta alla settimana dopo).
+  - `auto.js` (puro): `brief` per atleta (carico, schema effettivo,
+    fabbisogno, registrato, acqua su obiettivo, peso con differenza a sette
+    giorni, minuti, `missing`) e `snapshot` con quanti hanno bisogno di
+    qualcosa. Niente stime al posto dei dati mancanti.
+  - `routes/ai.js`: `/api/ai/status`, `/api/ai/proposals`, `/api/ai/proposal`
+    (generazione con tetti: 12/ora per persona, 3 in volo, 25 s),
+    `/api/ai/proposal/approve`, `/api/ai/proposal/reject`, `/api/auto/daily`.
+    Senza `AI_API_KEY`: `400 ai-not-configured` e il client non mostra la
+    generazione. La chiave non entra nell'archivio.
+  - `extras-ai.js`: riquadro «Assistente AI» nella scheda atleta (tab Piano),
+    una richiesta per atleta e attesa di 30 s dopo un errore.
+  - Env: `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` (`.env.example`, README,
+    tabella di configurazione). Roadmap: **M7**, 5 passi, 31/41.
+- **Da fare tu**: registrare `AI_API_KEY` (OpenAI o un fornitore compatibile)
+  per accendere l'assistente; le altre voci restano: password di collaudo di
+  `mattia.collinucci` da cambiare, account del nutrizionista prima di
+  accendere `separationOfDuties`, dominio Resend, pinger esterno, DPIA e
+  indirizzo di supporto.
+- **Non verificato**: la CI su questa versione; la generazione con un
+  fornitore vero (nessuna chiave nel repository) e il riquadro in un browser
+  reale. Le prove sono `test/ai.test.js` e `test/auto.test.js`.
+
+## Stato precedente (4.19.4)
 
 - **Pubblicato**: **4.19.4** — l'amministratore elimina e cambia ruolo, gli altri
   no:

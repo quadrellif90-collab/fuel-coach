@@ -16,8 +16,8 @@ const io = roadmap.ioFrom(root);
 test('ogni milestone ha passi e ogni passo ha una regola', function () {
   assert.deepStrictEqual(roadmap.validate(markdown), [], roadmap.validate(markdown).join('; '));
   const parsed = roadmap.parse(markdown);
-  assert.equal(parsed.milestones.length, 7);
-  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 36);
+  assert.equal(parsed.milestones.length, 8);
+  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 41);
   assert.deepStrictEqual(parsed.orphans, []);
 });
 
