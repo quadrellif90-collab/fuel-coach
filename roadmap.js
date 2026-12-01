@@ -266,6 +266,20 @@ const RULES = [
     { file: 'extras-calendar.js', has: 'sessionLibrary' },
     { file: 'extras-calendar.js', has: 'periodizationBlocks' },
     { file: 'test/session-library.test.js' }
+  ] },
+
+  /* ---------- M11 — i quattordici ambiti, quello che mancava ---------- */
+  { id: 'M11-01', evidence: [
+    { file: 'nutrition.js', has: 'equivalents' },
+    { file: 'test/equivalents.test.js' }
+  ] },
+  { id: 'M11-02', evidence: [
+    { file: 'coaching.js', has: 'bulkScale' },
+    { file: 'test/bulk-scale.test.js' }
+  ] },
+  { id: 'M11-03', evidence: [
+    { file: 'auto.js', has: 'adherenceBreak' },
+    { file: 'test/adherence.test.js' }
   ] }
 ];
 

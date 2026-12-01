@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.31.0] — 2026-12-02
+
+### Baratto alimentare, modifiche in blocco, aderenza col punto di rottura
+- **Baratto alimentare** (`nutrition.js`, `equivalents`): data una porzione,
+  propone altri alimenti della stessa categoria con la grammatura che tiene le
+  calorie, a passi di 5 g. Un alimento senza valori non entra fra le
+  alternative; la stessa categoria si può allargare, e il limite taglia l'elenco.
+- **Modifiche in blocco** (`coaching.js`, `bulkScale`): la stessa percentuale su
+  tutta la settimana e sugli override, con grammature a passi di 5 g fra 5 e
+  2000; le voci senza quantità si contano a parte e non si toccano; oltre ±40%
+  o con zero si rifiuta; il piano di partenza non viene modificato.
+- **Aderenza col punto di rottura** (`auto.js`, `adherenceBreak`): per ogni
+  giorno con schema dice calorie mancanti, calorie registrate e **quali pasti sono
+  rimasti vuoti**, con i tre giorni peggiori. Un giorno senza schema non entra
+  nel conto invece di risultare perfetto.
+- **Roadmap**: nuova **M11** (i quattordici ambiti, quello che mancava) con
+  questi tre passi, tutti chiusi. Totale 53/63. Prove nuove:
+  `test/equivalents.test.js`, `test/bulk-scale.test.js`,
+  `test/adherence.test.js`.
+
 ## [4.30.1] — 2026-12-02
 
 ### La guida del coach racconta le ultime dieci versioni

@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.30.1 (guida del coach aggiornata alla 4.30).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.31.0 (baratto alimentare, modifiche in blocco, aderenza col punto di rottura; M11 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,31 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.30.1)
+## Stato attuale (4.31.0)
+
+- **Pubblicato**: **4.31.0** — tre cose dei quattordici ambiti, con la prova:
+  - `nutrition.js`: `equivalents` (baratto alimentare a parità di calorie,
+    stessi macro non garantiti: si dice «stessa energia», non «stesso pasto»).
+  - `coaching.js`: `bulkScale` (percentuale su settimana e override, ±40%,
+    passi di 5 g, copia del piano, voci senza quantità intatte).
+  - `auto.js`: `adherenceBreak` (calorie mancanti e pasti vuoti per giorno con
+    schema, tre giorni peggiori, «dato mancante» senza schema).
+  - Roadmap: **M11 chiusa 3/3**, totale **53/63**. Prove nuove:
+    `test/equivalents.test.js`, `test/bulk-scale.test.js`,
+    `test/adherence.test.js`.
+- **Cosa resta dei quattordici**: interfaccia sopra moduli già pronti
+  (commento del pasto nel diario, primo accesso in dashboard, pulsante del
+  riepilogo), poi coda del coach con presa in carico, report mensile,
+  riparazioni guidate, quote, pagina «stato del sistema», webhook e API
+  documentata, passkey, dispositivi collegati, cifratura dei campi sanitari,
+  estrazione di `server.js`, JSDoc. Le voci non di codice restano tue.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; nessuna delle tre funzioni ha
+  ancora un riquadro (sono moduli puri con i loro test).
+
+## Stato precedente (4.30.1)
 
 - **Pubblicato**: **4.30.1** — solo documentazione:
   - `GUIDA-COACH.md` aggiornata (era alla 4.19.1) con la sezione «Le cose

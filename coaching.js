@@ -128,5 +128,48 @@
     return { steps: steps, done: done, total: steps.length, ready: done === steps.length };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+  /* Modifica in blocco: la stessa percentuale su tutta la settimana, con le
+     grammature arrotondate a 5 g e i limiti dichiarati. Le voci senza quantità
+     valida si contano a parte, non si toccano; gli override seguono la stessa
+     percentuale, o smetterebbero di corrispondere al piano. */
+  function bulkScale(plan, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var pct = Number(opts.percent);
+    if (!isFinite(pct) || pct === 0) return { error: 'scegli una percentuale diversa da zero' };
+    if (pct < -40 || pct > 40) return { error: 'la modifica in blocco va da −40% a +40%' };
+    var factor = 1 + pct / 100;
+    var out = JSON.parse(JSON.stringify(plan && typeof plan === 'object' ? plan : {}));
+    var changed = 0;
+    var skipped = 0;
+    var scale = function (grams) {
+      var value = Number(grams);
+      if (!isFinite(value) || value <= 0) { skipped += 1; return null; }
+      var next = Math.round(value * factor / 5) * 5;
+      if (next < 5 || next > 2000) { skipped += 1; return null; }
+      changed += 1;
+      return next;
+    };
+    (out.week || []).forEach(function (day) {
+      if (!day) return;
+      (day.meals || []).forEach(function (meal) {
+        (meal.items || []).forEach(function (item) {
+          if (!item) return;
+          var next = scale(item.grams);
+          if (next !== null) item.grams = next;
+        });
+      });
+    });
+    var overrides = out.overrides && typeof out.overrides === 'object' ? out.overrides : {};
+    Object.keys(overrides).forEach(function (key) {
+      var row = overrides[key];
+      if (!row) return;
+      if (row.grams == null) { skipped += 1; return; }
+      var next = scale(row.grams);
+      if (next !== null) row.grams = next;
+    });
+    if (!changed) return { error: 'nessuna quantità da modificare nella settimana' };
+    return { plan: out, changed: changed, skipped: skipped, percent: pct };
+  }
+
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
 });

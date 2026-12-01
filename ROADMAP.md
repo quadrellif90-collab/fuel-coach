@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 50/60 chiusi · 83% -->
+<!-- riepilogo: 53/63 chiusi · 84% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -281,3 +281,22 @@ senza aggiungere funzioni nuove.
 - [x] **M10-04** Blocchi e libreria si usano dal calendario (P2)
   - *Prova*: `extras-calendar.js` (`toolsCard` con `sessionLibrary` e `periodizationBlocks`), `test/session-library.test.js`, `test/blocks.test.js`.
   - *Accetta quando*: una seduta già in calendario si copia con un click su un altro atleta e una data nuova (e la copia è una seduta a sé), e un blocco 3:1 si legge settimana per settimana prima di applicarlo.
+
+
+## M11 — I quattordici ambiti, quello che mancava
+
+<!-- stato: 3/3 chiusi -->
+
+Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
+**e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
+pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
+
+- [x] **M11-01** Baratto alimentare: la stessa energia con un altro alimento (P1)
+  - *Prova*: `nutrition.js` (`equivalents`), `test/equivalents.test.js`.
+  - *Accetta quando*: la grammatura dell'alternativa tiene le calorie della porzione (a passi di 5 g), l'alimento senza valori non viene proposto, e la stessa categoria si può allargare.
+- [x] **M11-02** Modifica in blocco della settimana, con i limiti (P1)
+  - *Prova*: `coaching.js` (`bulkScale`), `test/bulk-scale.test.js`.
+  - *Accetta quando*: la percentuale si applica a tutta la settimana e agli override, il piano di partenza non cambia, e oltre ±40% o con zero si rifiuta.
+- [x] **M11-03** L'aderenza dice dove si è rotta, non solo quanto (P1)
+  - *Prova*: `auto.js` (`adherenceBreak`), `test/adherence.test.js`.
+  - *Accetta quando*: per ogni giorno con schema si legge quanto manca e quali pasti sono rimasti vuoti, e un giorno senza schema non entra nel conto invece di risultare perfetto.

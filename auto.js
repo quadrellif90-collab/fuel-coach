@@ -145,6 +145,58 @@ function hrvBaseline(entries, today) {
   return { state: state, last: last.hrv, date: last.date, mean7: mean7, mean28: mean28, delta: delta, days: days };
 }
 
+/* Aderenza con il punto in cui si è rotta: per ogni giorno degli ultimi
+   `days` dice quante calorie mancano allo schema e quali pasti sono rimasti
+   vuoti. Non è una percentuale: è l'elenco di dove guardare, e un giorno senza
+   schema non entra nel conto invece di risultare «perfetto». */
+function adherenceBreak(athlete, state, options) {
+  const opts = options || {};
+  const today = String(opts.today || '');
+  if (!isDate(today)) return { error: 'data non valida' };
+  if (!athlete || !athlete.id) return { error: 'atleta non trovato' };
+  const span = Number(opts.days) > 0 ? Math.min(14, Math.round(Number(opts.days))) : 7;
+  const schemes = Array.isArray(state && state.schemes) ? state.schemes : [];
+  const presets = state && state.nutritionPresets ? state.nutritionPresets : {};
+  const foods = Array.isArray(state && state.foods) ? state.foods : [];
+  const week = nutrition.effectiveWeek(athlete, schemes, presets);
+  const days = [];
+  let missingKcal = 0;
+  let planned = 0;
+  for (let step = span - 1; step >= 0; step -= 1) {
+    const date = addDays(today, -step);
+    const index = weekdayIndex(date);
+    const scheme = schemes.find(function (row) { return row && row.id === week[index]; }) || null;
+    if (!scheme) continue;
+    const target = schemeMacros(scheme, foods).kcal;
+    const entries = (Array.isArray(athlete.foodLog) ? athlete.foodLog : []).filter(function (row) { return row && row.date === date; });
+    const logged = diary.totalsOf(entries).kcal;
+    const emptyMeals = (scheme.meals || []).filter(function (meal) {
+      const name = String((meal && meal.name) || '');
+      if (!name) return false;
+      return !entries.some(function (entry) { return diary.normalizeMeal(entry && entry.meal) === name; });
+    }).map(function (meal) { return String(meal.name); });
+    planned += 1;
+    missingKcal += Math.max(0, target - logged);
+    days.push({
+      date: date,
+      scheme: String(scheme.name || scheme.id),
+      targetKcal: target,
+      loggedKcal: logged,
+      missingKcal: Math.max(0, target - logged),
+      emptyMeals: emptyMeals
+    });
+  }
+  const worst = days.slice().sort(function (a, b) { return b.missingKcal - a.missingKcal; }).slice(0, 3);
+  return {
+    days: days,
+    plannedDays: planned,
+    missingKcal: Math.round(missingKcal),
+    averageMissingKcal: planned ? Math.round(missingKcal / planned) : 0,
+    worst: worst,
+    state: planned ? 'calcolata' : 'dato mancante'
+  };
+}
+
 function fluidTarget(athlete, load) {
   const weight = num(athlete && athlete.weight);
   const base = weight > 0 ? weight * 35 : 2000;
@@ -234,6 +286,7 @@ module.exports = {
   schemeMacros: schemeMacros,
   weightTrend: weightTrend,
   hrvBaseline: hrvBaseline,
+  adherenceBreak: adherenceBreak,
   trainingMinutes: trainingMinutes,
   fluidTarget: fluidTarget,
   brief: brief,

@@ -201,6 +201,42 @@ function allergenConflicts(scheme, foods, allergens) {
   return { rows: rows, allergens: wanted, unknown: unknown.slice(0, 40) };
 }
 
+/* Baratto alimentare: lo stesso ruolo nutrizionale, non lo stesso cibo.
+   Si confrontano le calorie per 100 g dentro la stessa categoria e si propone la
+   grammatura che tiene le calorie, arrotondata a 5 g. Un alimento senza valori
+   utilizzabili non si propone: meglio nessuna alternativa di una sbagliata. */
+function equivalents(food, foods, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const source = food && typeof food === 'object' ? food : {};
+  const kcal = Number(source.kcal);
+  if (!isFinite(kcal) || kcal <= 0) return { error: 'l’alimento di partenza non ha calorie utilizzabili', items: [] };
+  const grams = Number(opts.grams) > 0 ? Number(opts.grams) : 100;
+  const sameCategory = opts.sameCategory !== false;
+  const limit = Number(opts.limit) > 0 ? Math.min(20, Number(opts.limit)) : 8;
+  const items = (Array.isArray(foods) ? foods : []).filter(function (row) {
+    if (!row || !row.id || row.id === source.id) return false;
+    if (sameCategory && source.category && row.category && String(row.category) !== String(source.category)) return false;
+    const value = Number(row.kcal);
+    return isFinite(value) && value > 0;
+  }).map(function (row) {
+    const perHundred = Number(row.kcal);
+    const target = Math.max(5, Math.min(2000, Math.round((kcal * grams / perHundred) / 5) * 5));
+    return {
+      id: String(row.id),
+      name: String(row.name || row.id),
+      category: String(row.category || ''),
+      grams: target,
+      kcal: Math.round(perHundred * target / 100)
+    };
+  }).sort(function (a, b) {
+    return Math.abs(a.grams - grams) - Math.abs(b.grams - grams);
+  }).slice(0, limit);
+  return {
+    items: items,
+    from: { id: String(source.id || ''), name: String(source.name || ''), grams: grams, kcal: Math.round(kcal * grams / 100) }
+  };
+}
+
 module.exports = {
   LOADS: LOADS,
   MODES: MODES,
@@ -211,6 +247,7 @@ module.exports = {
   normalizePresets: normalizePresets,
   normalizeAllergens: normalizeAllergens,
   allergenConflicts: allergenConflicts,
+  equivalents: equivalents,
   dayLoads: dayLoads,
   effectiveWeek: effectiveWeek,
   changeLoad: changeLoad,
