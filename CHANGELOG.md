@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.28.0] — 2026-12-02
+
+### «Come è andata» nella scheda allenamenti
+- **Riquadro** (`extras-coaching.js`, `reviewCard`): l'atleta registra come è
+  andata una seduta già svolta — data, sforzo percepito 1–10, sensazioni e nota
+  — e rivede le ultime dieci registrazioni nella stessa scheda. Serve a chi non
+  ha misuratori: il carico interno lo dichiara lui.
+- **Il coach lo legge** nella scheda atleta, sopra le prove di tolleranza, con
+  il numero di sforzo e le sensazioni; nessun valore inventato: senza sforzo e
+  senza nota il server rifiuta (lo dice il modulo, non il salvataggio a vuoto).
+- **Roadmap**: **M10 a 2/4**. Aperti: la coda del coach in Panoramica e
+  zone/blocchi/libreria dal calendario. Totale 48/60.
+
 ## [4.27.0] — 2026-12-02
 
 ### Allergeni in interfaccia

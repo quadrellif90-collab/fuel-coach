@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.27.0 (allergeni in interfaccia; M10 aperta 1/4).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.28.0 («come è andata» nella scheda allenamenti; M10 2/4).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,25 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.27.0)
+## Stato attuale (4.28.0)
+
+- **Pubblicato**: **4.28.0** — seconda cosa di M10 in interfaccia:
+  - `extras-coaching.js`: `reviewCard` (modulo «come è andata»: data, sforzo
+    1–10, sensazioni, nota) montata nella scheda allenamenti dell'atleta
+    (`extras.js`) e nella scheda atleta del coach, sopra le prove di
+    tolleranza.
+  - Le registrazioni restano in `sessionReviews` (`POST /api/coaching/review`),
+    con `publicSummary` che le restituisce.
+  - Roadmap: **M10 2/4**, totale 48/60. Aperti: coda del coach in Panoramica,
+    zone/blocchi/libreria dal calendario.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; il riquadro «come è andata» in
+  un browser reale. La prova è `test/review.test.js` (logica pura) più
+  `node --check` e lo scenario browser della CI, che non apre quella scheda.
+
+## Stato precedente (4.27.0)
 
 - **Pubblicato**: **4.27.0** — prima cosa di M10 in interfaccia:
   - `routes/coaching.js`: `GET /api/coaching/allergens?athleteId=` (dichiarati,

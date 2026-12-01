@@ -38,6 +38,26 @@
     return list(a.fuelTrials).length ? list(a.fuelTrials).slice(-20).reverse().map(function (r) { return '<details style="margin:10px 0"><summary>' + esc(r.date) + ' · ' + esc(r.sport) + ' · ' + esc(r.carbsPerHour) + ' g/h · fastidio ' + (r.symptoms == null ? 'non valutato' : esc(r.symptoms) + '/10') + '</summary><p>' + esc(r.duration) + ' min · liquidi ' + (r.fluidPerHour == null ? 'non registrati' : esc(r.fluidPerHour) + ' ml/h') + '</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.products || '') + '\n' + esc(r.note || '') + '</p>' + (!staff ? button('fuel-delete', 'Elimina prova', a, ' data-fuel="' + esc(r.id) + '"') : '') + '</details>'; }).join('') : '<p class="hint">Nessuna prova registrata. Puoi annotare anche un allenamento senza fastidi.</p>';
   }
   function fuelCard(a, staff) { return card('Tolleranza durante gli allenamenti', '<p class="hint">Annota ciò che hai effettivamente provato: prodotti, carboidrati, liquidi e fastidio gastrointestinale. Condividi le osservazioni con il coach prima di cambiare strategia in gara.</p>' + (!staff ? button('fuel-new', 'Registra una prova', a) : '') + fuelList(a, staff)); }
+  function reviewList(a, staff) {
+    var rows = list(a.sessionReviews).slice(-10).reverse();
+    if (!rows.length) {
+      return '<p class="hint">Nessuna seduta registrata: ' +
+        (staff ? 'l’atleta non ha ancora compilato «come è andata».' : 'registra come è andata la prossima seduta, anche senza misuratore.') + '</p>';
+    }
+    return rows.map(function (r) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(r.date) + '</b>' +
+        '<div class="hint" style="margin:0">' + (r.rpe == null ? 'sforzo non indicato' : 'sforzo ' + esc(r.rpe) + '/10') +
+          (r.feeling ? ' · ' + esc(r.feeling) : '') + '</div>' +
+        (r.note ? '<div class="hint" style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.note) + '</div>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+  /* «Come è andata»: sforzo percepito e sensazioni. È il carico interno di chi
+     non ha misuratori, e il valore 0 non è «nessuno sforzo»: non esiste. */
+  function reviewCard(a, staff) {
+    return card('Come è andata', '<p class="hint">Lo sforzo percepito va da 1 a 10. Serve a leggere il carico di chi non ha misuratori, e resta distinto dal dato mancante.</p>' +
+      (!staff ? button('review-new', 'Registra come è andata', a) : '') + reviewList(a, staff));
+  }
   function snapshot(plan) {
     var multipliers = { riposo: .85, leggero: .95, moderato: 1.08, intenso: 1.22, molto: 1.35, gara: 1.45 };
     var foods = {};
@@ -70,7 +90,7 @@
   }
   function welcome(a) { return a.coachingIntro ? card('Le indicazioni del tuo coach', '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.coachingIntro) + '</p>') : ''; }
   function staffPanel(a) {
-    return (window.FCProductView ? FCProductView.weekly(a, true) + FCProductView.races(a, true) : '') + requestCard(a, true) + versionsCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
+    return (window.FCProductView ? FCProductView.weekly(a, true) + FCProductView.races(a, true) : '') + requestCard(a, true) + versionsCard(a, true) + reviewCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
   }
   document.addEventListener('click', function (event) {
     var el = event.target.closest && event.target.closest('[data-coaching]');
@@ -92,10 +112,20 @@
     else if (action === 'fuel-delete') FC.util.confirmDialog('Elimina la prova', 'La registrazione verrà rimossa dal tuo diario di tolleranza.', 'Elimina', function () { save('DELETE', 'fuel', { athleteId: a.id, id: el.getAttribute('data-fuel') }, el); });
     else if (action === 'intro-edit') open('Istruzioni di benvenuto', textarea('Cosa deve sapere l’atleta al primo accesso?', 'coachingIntro', a.coachingIntro), 'intro-save', a);
     else if (action === 'intro-save') save('POST', 'intro', { athleteId: a.id, text: value('coachingIntro') }, el);
+    else if (action === 'review-new') open('Come è andata la seduta', '<div class="grid g2">' +
+      field('Data', 'coachingReviewDate', 'date', X.today(), ' max="' + X.today() + '"') +
+      '<label class="field"><span>Sforzo percepito (1–10)</span><select class="input" id="coachingReviewRpe"><option value="">— non indicato —</option>' +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="field"><span>Sensazioni</span><select class="input" id="coachingReviewFeeling"><option value="">—</option>' +
+        list(C.FEELINGS).map(function (name, index) { return '<option value="' + index + '">' + esc(name) + '</option>'; }).join('') +
+      '</select></label></div>' + textarea('Nota per il coach', 'coachingReviewNote') +
+      '<p class="hint">Basta lo sforzo oppure una nota. Il futuro non si registra: si annota una seduta già svolta.</p>', 'review-save', a);
+    else if (action === 'review-save') save('POST', 'review', { athleteId: a.id, date: value('coachingReviewDate'), rpe: value('coachingReviewRpe'), feeling: value('coachingReviewFeeling'), note: value('coachingReviewNote') }, el);
     else if (action === 'plan-new') open('Registra la versione del piano', textarea('Cosa cambia e perché?', 'coachingPlanReason') + '<p class="hint">Prima salva le modifiche del piano. La versione fotografa la settimana salvata sul server e resta consultabile dall’atleta.</p>', 'plan-save', a);
     else if (action === 'plan-save') save('POST', 'plan-versions', { athleteId: a.id, reason: value('coachingPlanReason'), plan: C.planSnapshot(FC.getState(), a) }, el);
   });
-  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome,
+  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome,
     inviteCheck: function (a) { var checks = C.readiness(FC.getState(), a); var missing = checks.filter(function (r) { return !r.ok; }); return '<div class="notice">' + (missing.length ? 'Prima dell’invito: ' + missing.map(function (r) { return esc(r.label); }).join(' · ') : 'I controlli del primo accesso sono completi.') + '<div style="margin-top:8px">' + button('preview', 'Verifica primo accesso', a) + '</div></div>'; }
   };
 })();

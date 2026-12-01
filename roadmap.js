@@ -254,7 +254,10 @@ const RULES = [
     { file: 'routes/coaching.js', has: '/api/coaching/allergens' },
     { file: 'test/allergens.test.js', has: 'allergenConflicts' }
   ] },
-  { id: 'M10-02', evidence: [{ file: 'extras-coaching.js', has: 'data-x-review' }] },
+  { id: 'M10-02', evidence: [
+    { file: 'extras-coaching.js', has: 'reviewCard' },
+    { file: 'routes/coaching.js', has: '/api/coaching/review' }
+  ] },
   { id: 'M10-03', evidence: [{ file: 'app.js', has: 'attentionQueue' }] },
   { id: 'M10-04', evidence: [{ file: 'extras-calendar.js', has: 'sessionLibrary' }] }
 ];
