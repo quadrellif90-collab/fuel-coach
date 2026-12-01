@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.12 (roadmap M1-02 chiusa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.13 (roadmap M2-03 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,16 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.12)
+## Stato attuale (4.17.13)
+
+- **Pubblicato**: **4.17.13** — terza milestone chiusa dalla roadmap.
+  - `/api/admin/overview` espone `archiveSizeWarn` (byte del corpo sanitizzato,
+    soglie 8 MB e 20 MB) e la Panoramica mostra il badge con le due soglie.
+  - Test HTTP `test/archive-size.test.js`: la dimensione dichiarata coincide con
+    il `Content-Length` di `/api/state` entro il 5%, e il coach riceve 403.
+  - La roadmap chiude M2-03 da sé al ricalcolo (18/36).
+
+## Stato precedente (4.17.12)
 
 - **Pubblicato**: **4.17.12** — seconda milestone chiusa dalla roadmap.
   - `GET /api/state` calcola un ETag SHA-256 sul corpo sanitizzato e risponde

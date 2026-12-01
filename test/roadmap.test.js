@@ -104,12 +104,12 @@ test('i passi manuali restano come scritti e non vengono spuntati dal calcolo', 
   const sample = [
     '# Roadmap',
     '## M1 — Prova',
-    '- [ ] **M2-03** rimane aperto: archiveSizeWarn non c’è',
+    '- [ ] **M3-04** rimane aperto: text/calendar non c’è',
     '- [ ] **M1-03** manuale, da chiudere a mano',
     ''
   ].join('\n');
   const state = roadmap.compute(sample, roadmap.ioFrom(root));
-  /* M2-03 non è dimostrabile dal repository: resta aperto. M1-03 è manuale:
+  /* M3-04 non è dimostrabile dal repository: resta aperto. M1-03 è manuale:
      la casella resta vuota qualunque cosa dica il codice. */
   assert.equal(state.milestones[0].steps[0].manual, false);
   assert.equal(state.milestones[0].steps[0].done, false);

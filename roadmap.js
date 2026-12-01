@@ -87,7 +87,9 @@ const RULES = [
     { file: 'app.js', has: 'conflicts' }
   ] },
   { id: 'M2-03', evidence: [
-    { file: 'server.js', has: 'archiveSizeWarn' }
+    { file: 'server.js', has: 'archiveSizeWarn' },
+    { file: 'app.js', has: 'archiveSizeWarn' },
+    { file: 'test/archive-size.test.js' }
   ] },
   { id: 'M2-04', manual: 'decisione di prodotto: un\'installazione per cliente o un archivio con inquilino' },
 

@@ -4066,11 +4066,18 @@
       : '<span class="badge warn">Archivio locale</span>';
     var writeBadge = d.canWrite ? '<span class="badge ok">scrittura attiva</span>' : '<span class="badge bad">scrittura bloccata</span>';
     var c = d.counts || {};
+    var size = d.archiveSizeWarn || { bytes: 0, warnMb: 8, stopMb: 20 };
+    var mb = (size.bytes || 0) / 1048576;
+    var sizeBadge = mb >= size.stopMb ? '<span class="badge bad">oltre la soglia: salvataggi lenti</span>'
+      : mb >= size.warnMb ? '<span class="badge warn">in crescita: alleggerire la storia</span>'
+      : '<span class="badge ok">nella norma</span>';
+    var sizeText = mb.toFixed(2) + ' MB ' + sizeBadge;
     return kv([
       ['Versione', esc(d.version) + ' · schema v' + esc(d.schemaVersion)],
       ['Archivio', storageBadge + ' ' + writeBadge + (d.supabaseHost ? ' <span class="hint">' + esc(d.supabaseHost) + '</span>' : '')],
       ['Copie di sicurezza', d.historyReady ? '<span class="badge ok">attive</span> ultima ' + esc(when(d.lastSnapshotAt)) : '<span class="badge warn">non attive</span>'],
       ['Server', esc(d.node) + ' · ' + Math.round((d.uptimeSeconds || 0) / 60) + ' min · ' + esc(d.memoryMb) + ' MB'],
+      ['Dimensione archivio', sizeText + ' <span class="hint">(soglia ' + esc(size.warnMb) + ' MB, attenzione oltre ' + esc(size.stopMb) + ' MB)</span>'],
       ['Utenti', esc(c.athletes) + ' ' + plur(c.athletes, 'atleta', 'atleti') + ' · ' + esc(c.auths) + ' ' + plur(c.auths, 'accesso', 'accessi') + ' · ' + esc(c.sessions) + ' ' + plur(c.sessions, 'sessione', 'sessioni') + ' ' + plur(c.sessions, 'attiva', 'attive')],
       ['Dati', esc(c.foods) + ' ' + plur(c.foods, 'alimento', 'alimenti') + ' · ' + esc(c.schemes) + ' ' + plur(c.schemes, 'schema', 'schemi') + ' · ' + esc(c.recipes) + ' ' + plur(c.recipes, 'ricetta', 'ricette') + ' · ' + esc(c.groups) + ' ' + plur(c.groups, 'gruppo', 'gruppi')],
       ['Attività', esc(c.checkins) + ' check-in · ' + esc(c.foodLogEntries) + ' ' + plur(c.foodLogEntries, 'pasto registrato', 'pasti registrati') + ' · ' + esc(c.notifications) + ' ' + plur(c.notifications, 'notifica', 'notifiche')],

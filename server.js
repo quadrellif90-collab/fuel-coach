@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.12';
+let APP_VERSION = '4.17.13';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5057,6 +5057,22 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/overview' && req.method === 'GET') {
     const list = [];
     sessions.forEach(function (s, sid) { list.push(sessionPublic(sid, s)); });
+    /* L'archivio viaggia intero al browser del coach a ogni lettura: la
+       dimensione che conta è quella del corpo già sanitizzato, non del file
+       su disco (che contiene anche hash e segreti). Quando cresce, il
+       salvataggio e il polling diventano lenti prima che qualcuno se ne
+       accorga: la soglia lo rende visibile in Panoramica. */
+    const archiveSizeWarn = (function () {
+      const body = JSON.stringify(sanitizeStateForClient({
+        v: state.v, schemaVersion: state.schemaVersion || 1,
+        foods: state.foods, schemes: state.schemes, athletes: state.athletes,
+        savedStudies: state.savedStudies || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
+        groups: state.groups || [], notifications: state.notifications || [],
+        recipes: state.recipes || [], racePlans: state.racePlans || [],
+        settings: { theme: access.normalizeTheme(settings().theme) }
+      }));
+      return { bytes: Buffer.byteLength(body), warnMb: 8, stopMb: 20 };
+    })();
     return sendJson(res, 200, {
       version: APP_VERSION,
       schemaVersion: state.schemaVersion || 1,
@@ -5074,6 +5090,7 @@ async function api(req, res, pathname, searchParams) {
       uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
       node: process.version,
       memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+      archiveSizeWarn: archiveSizeWarn,
       adminUser: ADMIN_USER,
       coachUser: COACH_USER,
       adminPasswordFromEnv: adminPasswordManagedByEnv(),

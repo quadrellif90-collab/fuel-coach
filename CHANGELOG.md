@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.17.13] — 2026-12-01 — roadmap M2-03
+
+- **La crescita dell'archivio si vede prima di diventare un problema**:
+  `/api/admin/overview` dichiara `archiveSizeWarn` con i byte del corpo
+  sanitizzato (quello che viaggia davvero al browser) e due soglie, 8 MB di
+  attenzione e 20 MB di arresto.
+- La Panoramica mostra «Dimensione archivio» con badge verde, giallo o rosso e
+  le due soglie scritte: il coach vede l'avviso prima che il salvataggio e il
+  polling diventino lenti.
+- Test HTTP in `test/archive-size.test.js`: la dimensione dichiarata è quella
+  che `/api/state` manda davvero (±5%) e la panoramica resta riservata
+  all'amministratore.
+
 ## [4.17.12] — 2026-12-01 — roadmap M1-02
 
 - **L'archivio non viene più riscaricato a vuoto**: `GET /api/state` restituisce

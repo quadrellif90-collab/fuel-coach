@@ -81,8 +81,8 @@ persone che scrivono.
 - [x] **M2-02** Un conflitto si dice, non si sovrascrive in silenzio
   - *Prova*: `statepatch.js` e `app.js` gestiscono `conflicts`.
   - *Accetta quando*: se due persone toccano la stessa voce, vince la versione del server e l'utente lo legge.
-- [ ] **M2-03** Avviso quando l'archivio cresce oltre una soglia (P1)
-  - *Prova che manca*: `server.js` non contiene `archiveSizeWarn`.
+- [x] **M2-03** Avviso quando l'archivio cresce oltre una soglia (P1)
+  - *Prova*: `server.js` calcola `archiveSizeWarn` su `/api/admin/overview`, la Panoramica mostra badge verde/giallo/rosso, test HTTP dedicato.
   - *Accetta quando*: superata la soglia, la Panoramica mostra un avviso prima che il salvataggio diventi lento.
 - [ ] **M2-04** Isolamento per cliente (P2) — **manuale**
   - *Accetta quando*: scelto il modello — installazione dedicata per cliente o archivio con identificativo di inquilino.
