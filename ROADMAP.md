@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 48/60 chiusi · 80% -->
+<!-- riepilogo: 49/60 chiusi · 82% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -263,7 +263,7 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 
 ## M10 — Quello che c'è, in interfaccia
 
-<!-- stato: 2/4 chiusi -->
+<!-- stato: 3/4 chiusi -->
 
 I moduli costruiti finora hanno la prova e i test, ma metà non ha ancora un
 riquadro: il codice c'è e nessuno lo vede. Qui si porta davanti alle persone,
@@ -275,9 +275,9 @@ senza aggiungere funzioni nuove.
 - [x] **M10-02** «Come è andata» si compila dalla scheda allenamenti (P1)
   - *Prova*: `extras-coaching.js` (`reviewCard`, il modulo con data, sforzo 1–10, sensazioni e nota), `POST /api/coaching/review`, `test/review.test.js`.
   - *Accetta quando*: l'atleta registra sforzo e sensazioni dalla sua scheda allenamenti, li rivede lì e il coach li legge accanto alle prove di tolleranza.
-- [ ] **M10-03** La coda del coach è la prima cosa che vede (P1)
-  - *Prova che manca*: `app.js` che disegna `attentionQueue` nella Panoramica.
-  - *Accetta quando*: aprendo l'app il coach vede chi ha bisogno di lui, con il motivo, invece di un elenco di atleti da aprire uno per uno.
+- [x] **M10-03** La coda del coach è la prima cosa che vede (P1)
+  - *Prova*: `extras-product.js` che disegna `attentionQueue`, richiamato da `app.js` (`FCProductView.attention`), `test/attention.test.js`.
+  - *Accetta quando*: aprendo l'Inbox il coach vede una riga per atleta con i motivi raggruppati e il più urgente davanti, e l'elenco completo resta sotto con gli stessi motivi.
 - [ ] **M10-04** Zone, blocchi e libreria si usano dal calendario (P2)
   - *Prova che manca*: `extras-calendar.js` con `sessionLibrary` e i blocchi.
   - *Accetta quando*: una seduta salvata si mette in calendario con un click su un altro atleta, e un blocco 3:1 si vede prima di applicarlo.

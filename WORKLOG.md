@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.28.0 («come è andata» nella scheda allenamenti; M10 2/4).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.29.0 (coda del coach nell'Inbox; M10 3/4).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,22 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.28.0)
+## Stato attuale (4.29.0)
+
+- **Pubblicato**: **4.29.0** — terza cosa di M10 in interfaccia:
+  - `extras-product.js`: nell'Inbox, sopra l'elenco completo, «Da dove
+    cominciare» con `attentionQueue` (una riga per atleta, motivi raggruppati,
+    più urgente davanti, pulsante per la scheda).
+  - Roadmap: **M10 3/4**, totale 49/60. Resta aperto zone, blocchi e libreria
+    di sedute dal calendario.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione; l'Inbox in un browser reale (la
+  prova è `test/attention.test.js` e lo scenario browser della CI, che non apre
+  l'Inbox).
+
+## Stato precedente (4.28.0)
 
 - **Pubblicato**: **4.28.0** — seconda cosa di M10 in interfaccia:
   - `extras-coaching.js`: `reviewCard` (modulo «come è andata»: data, sforzo

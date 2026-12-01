@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.29.0] — 2026-12-02
+
+### La coda del coach apre l'Inbox
+- **Inbox** (`extras-product.js`): sopra l'elenco completo compare «Da dove
+  cominciare» — una riga per atleta con i motivi raggruppati, il più urgente
+  davanti, e il pulsante per aprire la scheda. Sono gli stessi motivi di
+  `product.attention`, raggruppati con `attentionQueue`: nessuna valutazione
+  nuova, e l'elenco completo resta sotto.
+- **Roadmap**: **M10 a 3/4**, totale 49/60. Resta aperto zone, blocchi e
+  libreria di sedute dal calendario.
+
 ## [4.28.0] — 2026-12-02
 
 ### «Come è andata» nella scheda allenamenti

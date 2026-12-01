@@ -258,7 +258,10 @@ const RULES = [
     { file: 'extras-coaching.js', has: 'reviewCard' },
     { file: 'routes/coaching.js', has: '/api/coaching/review' }
   ] },
-  { id: 'M10-03', evidence: [{ file: 'app.js', has: 'attentionQueue' }] },
+  { id: 'M10-03', evidence: [
+    { file: 'extras-product.js', has: 'attentionQueue' },
+    { file: 'app.js', has: 'FCProductView.attention' }
+  ] },
   { id: 'M10-04', evidence: [{ file: 'extras-calendar.js', has: 'sessionLibrary' }] }
 ];
 
