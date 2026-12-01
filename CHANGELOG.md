@@ -1,7 +1,32 @@
 # Changelog
 
-Tutte le versioni pubblicate hanno un branch `release/<versione>` che punta al
-commit rilasciato, così è possibile tornare indietro senza cercare un hash.
+Il ritorno a una versione è il commit indicato nella sua voce. Per alcune
+versioni (fino alla 4.17.1) esiste anche un branch `release/<versione>` che punta
+al commit rilasciato, così si torna indietro senza cercare un hash; dalla 4.17.10
+il branch si crea a ogni rilascio.
+
+## [4.17.10] — 2026-12-01
+
+### Ordine — branch, file, documenti
+- **Branch di lavoro eliminati**: 8 locali e, con il workflow
+  `Pulisci i branch`, quelli già uniti a `main` sul remoto (`fix/*`, `feat/*`,
+  `feature/*`, `docs/*`, `audit/*`). Restano `main` e i `release/*`, che sono i
+  punti di ritorno documentati. Il workflow non tocca né `main` né `release/*`, e
+  si può provare prima con la sola elencazione (`dry_run`).
+- **La promessa del CHANGELOG non era vera**: diceva «tutte le versioni
+  pubblicate hanno un branch `release/<versione>`», ma dalla 4.17.2 non ne aveva
+  nessuna. Ora dice come stanno le cose e la convenzione riparte: il branch
+  `release/4.17.10` punta a questo rilascio.
+- **`.gitignore`**: aggiunti `test-results/` e `playwright-report/`, che i test
+  Playwright creano a ogni esecuzione (artefatti, mai da versionare).
+- **`README.md` ha un indice dei documenti**: undici file (README, ADMIN,
+  RUNBOOK, SECURITY, PRIVACY, COMMERCIAL, PILOT, DESIGN, CHANGELOG, WORKLOG,
+  LICENSE) con «quando serve ciascuno», per non doverli aprire per scoprirlo.
+
+### Verificato prima della pulizia
+- CI sul commit `591287c` (4.17.9): **10 controlli verdi**, 1 saltato —
+  test (20/22/24), secrets, coverage, browser, Supabase Preview e i due controlli
+  di Dependabot sulla configurazione nuova.
 
 ## [4.17.9] — 2026-12-01
 

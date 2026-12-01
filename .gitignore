@@ -7,6 +7,8 @@ state.json
 
 # Schermate e log di verifica locali: servono solo a chi lavora sul progetto.
 artifacts/
+test-results/
+playwright-report/
 
 # Segreti e configurazione locale
 .env

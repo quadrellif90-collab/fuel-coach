@@ -1,12 +1,29 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.9 (audit di GitHub: notifiche, sicurezza, corse).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.10 (ordine: branch, file, documenti).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.9)
+## Stato attuale (4.17.10)
+
+- **Pubblicato**: **4.17.10** — pulizia:
+  - eliminati gli **8 branch locali** di lavoro abbandonati e, con il workflow
+    `Pulisci i branch`, quelli **già uniti a `main`** sul remoto; `main` e i
+    `release/*` restano (sono i punti di ritorno documentati);
+  - la frase del `CHANGELOG` «tutte le versioni hanno un branch release» era
+    falsa dalla 4.17.2: corretta, e la convenzione riparte con
+    `release/4.17.10`;
+  - `.gitignore` copre `test-results/` e `playwright-report/` (artefatti dei
+    test Playwright);
+  - `README.md` ha l'indice degli undici documenti, con quando serve ciascuno.
+- **Verificato**: CI su `591287c` (4.17.9) **10 controlli verdi**, 1 saltato;
+  live 4.17.9 con `/opsz` verde (`backupHours: 24`, `workMinutes: 0`).
+- **Ancora da decidere (non fatto)**: **Dependabot alerts** e code scanning
+  sono disattivati (code scanning richiede un'organizzazione) e le **29
+  notifiche** non lette sono tutte esiti di workflow storici; servono un
+  interruttore in Settings e una lettura dell'inbox, non una modifica al codice.
 
 - **Pubblicato**: **4.17.9** — audit di GitHub con la sessione aperta:
   - corretto il rosso della **CI #146** (README a 4.17.7 con il codice a

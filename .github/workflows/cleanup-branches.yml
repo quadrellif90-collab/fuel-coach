@@ -1,0 +1,54 @@
+name: Pulisci i branch
+
+# Elimina i branch di lavoro già uniti a `main` (fix/*, feat/*, feature/*, docs/*).
+# Non tocca `main` né `release/*`: quelli sono i punti di ritorno documentati.
+# Si avvia a mano, oppure con un push su main che contiene [cleanup-branches].
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Solo elenco, senza cancellare'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[cleanup-branches]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Elenca o elimina i branch uniti
+        shell: bash
+        run: |
+          set -uo pipefail
+          git fetch origin --prune --quiet
+          dry="${INPUT_DRY_RUN:-false}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then dry="${INPUT_DRY_RUN:-true}"; fi
+          list=$(git branch -r --merged origin/main \
+            | sed 's#^ *origin/##' \
+            | grep -vE '^(HEAD|main|release/)' || true)
+          if [ -z "$list" ]; then echo 'Nessun branch di lavoro da eliminare.'; exit 0; fi
+          echo "Branch uniti a main:"; echo "$list"
+          if [ "$dry" = "true" ]; then echo 'Prova senza cancellare: niente modificato.'; exit 0; fi
+          failed=0
+          for b in $list; do
+            if git push origin --delete "$b" 2>/dev/null; then
+              echo "eliminato: $b"
+            else
+              echo "::warning::non eliminato: $b"; failed=1
+            fi
+          done
+          echo '### Branch eliminati' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$list" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
