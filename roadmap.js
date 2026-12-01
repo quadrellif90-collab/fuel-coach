@@ -201,6 +201,28 @@ const RULES = [
     { file: 'routes/ai.js', has: "ctx.audit('ai.approve'" },
     { file: 'routes/ai.js', has: '/api/ai/proposal/reject' },
     { file: 'extras-ai.js', has: 'data-ai="approve"' }
+  ] },
+
+  /* ---------- M8 — il prossimo giro ----------
+     Passi aperti: la prova è un marcatore che **non c'è ancora**, così la
+     casella si accende quando il codice esiste. */
+  { id: 'M8-01', evidence: [
+    { file: 'nutrition.js', has: 'allergenConflicts' },
+    { file: 'test/allergens.test.js' }
+  ] },
+  { id: 'M8-02', evidence: [
+    { file: 'comms.js', has: 'weeklyDigest' }
+  ] },
+  { id: 'M8-03', evidence: [
+    { file: 'coaching.js', has: 'perceivedEffort' },
+    { file: 'extras-coaching.js', has: 'data-x-rpe' }
+  ] },
+  { id: 'M8-04', evidence: [
+    { file: 'integrations.js', has: 'barcodeLookup' }
+  ] },
+  { id: 'M8-05', evidence: [
+    { file: 'privacy.js', has: 'dataExport' },
+    { file: 'privacy.js', has: 'dataExportSubject' }
   ] }
 ];
 

@@ -50,7 +50,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   - `extras-ai.js`: riquadro «Assistente AI» nella scheda atleta (tab Piano),
     una richiesta per atleta e attesa di 30 s dopo un errore.
   - Env: `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` (`.env.example`, README,
-    tabella di configurazione). Roadmap: **M7**, 5 passi, 31/41.
+    tabella di configurazione). Roadmap: **M7** (5 passi, chiusi) e **M8**
+    (5 passi aperti: allergeni, riepilogo settimanale, RPE, codice a barre,
+    export dei dati dell'atleta); totale 31/46.
 - **Da fare tu**: registrare `AI_API_KEY` (OpenAI o un fornitore compatibile)
   per accendere l'assistente; le altre voci restano: password di collaudo di
   `mattia.collinucci` da cambiare, account del nutrizionista prima di

@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 31/41 chiusi · 76% -->
+<!-- riepilogo: 31/46 chiusi · 67% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -195,3 +195,28 @@ dimostrare (un alimento, un giorno, un atleta) non entra.
 - [x] **M7-05** Approvare e rifiutare lasciano una traccia (P2)
   - *Prova*: `routes/ai.js` (`ai.approve`, `/api/ai/proposal/reject`), `extras-ai.js` (i due pulsanti).
   - *Accetta quando*: il registro dice chi ha proposto e chi ha approvato o rifiutato, con data, e una proposta rifiutata non cambia nulla.
+
+
+## M8 — Il prossimo giro
+
+<!-- stato: 0/5 chiusi -->
+
+Cinque cose che servono davvero e che oggi non ci sono. Restano aperte finché la
+prova non è nel repository: accanto a ognuna c'è il file o la riga che la chiude,
+così chi le fa sa quando ha finito e nessuno le spunta a memoria.
+
+- [ ] **M8-01** Gli allergeni dell'atleta fermano uno schema che li contiene (P1)
+  - *Prova che manca*: `nutrition.js` (`allergenConflicts`) e `test/allergens.test.js`.
+  - *Accetta quando*: un alimento dello schema contiene un allergene dichiarato dall'atleta e l'app lo dice prima di assegnarlo, senza decidere al posto della persona.
+- [ ] **M8-02** Il coach riceve un riepilogo settimanale di chi non ha compilato (P1)
+  - *Prova che manca*: `comms.js` (`weeklyDigest`) e il suo test.
+  - *Accetta quando*: una volta a settimana parte un messaggio con chi non ha check-in, chi ha perso aderenza e le richieste aperte, e si può spegnere.
+- [ ] **M8-03** La seduta si chiude con RPE e sensazioni, non solo con i file caricati (P1)
+  - *Prova che manca*: `coaching.js` (`perceivedEffort`) e `extras-coaching.js`.
+  - *Accetta quando*: chi non ha misuratori ha un carico interno confrontabile con gli altri, e il valore 0 resta distinto dal dato mancante.
+- [ ] **M8-04** Un alimento si aggiunge dalla fotocamera del codice a barre (P2)
+  - *Prova che manca*: `integrations.js` (`barcodeLookup`) e il suo test.
+  - *Accetta quando*: una confezione letta da Open Food Facts entra in libreria con i valori giusti, e un codice sconosciuto porta all'inserimento manuale invece di un errore.
+- [ ] **M8-05** L'atleta esporta i propri dati da solo (P1)
+  - *Prova che manca*: `privacy.js` (`dataExport`) e una rotta che serve il file.
+  - *Accetta quando*: dal profilo si scarica un file leggibile con i propri dati (art. 20 GDPR), senza passare dal coach e senza includere dati di altre persone.
