@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.35.0 (coda del coach con presa in carico; M11 9/9).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.36.0 (report del mese dalla scheda atleta; M11 10/10).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,24 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.35.0)
+## Stato attuale (4.36.0)
+
+- **Pubblicato**: **4.36.0** — report del mese dalla scheda atleta:
+  - `app.js`: collegamento «Report del mese» accanto a «Stampa settimana», verso
+    `/api/athlete/report?athleteId=…` (PDF, mese corrente per impostazione).
+  - `report.js` e la rotta c'erano già ed erano provati da `test/insights.test.js`:
+    mancava solo il modo di arrivarci.
+  - Roadmap: **M11 10/10**, totale **60/70**.
+- **Cosa resta dei quattordici** (codice): riparazioni guidate, quote per coach,
+  pagina «stato del sistema», webhook, API documentata, passkey, dispositivi
+  collegati, cifratura dei campi sanitari, estrazione di `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e sulle due precedenti (non l'ho
+  vista finire); il collegamento in un browser reale.
+
+## Stato precedente (4.35.0)
 
 - **Pubblicato**: **4.35.0** — la coda del coach con presa in carico:
   - `coaching.js`: `inboxQueue` (richieste aperte + messaggi non letti, in ordine

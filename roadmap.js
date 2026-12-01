@@ -305,6 +305,11 @@ const RULES = [
     { file: 'coaching.js', has: 'inboxQueue' },
     { file: 'routes/coaching.js', has: '/api/coaching/queue/take' },
     { file: 'test/queue.test.js' }
+  ] },
+  { id: 'M11-10', evidence: [
+    { file: 'app.js', has: '/api/athlete/report?athleteId=' },
+    { file: 'report.js', has: 'function buildReport' },
+    { file: 'test/insights.test.js', has: 'buildReport' }
   ] }
 ];
 

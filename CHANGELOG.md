@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.36.0] — 2026-12-02
+
+### Il report del mese si scarica dalla scheda atleta
+- **Collegamento** (`app.js`): accanto a «Stampa settimana» c'è **Report del
+  mese**, che scarica il PDF da `GET /api/athlete/report?athleteId=…` (per
+  impostazione il mese corrente). La rotta e il generatore c'erano già
+  (`report.js`, `buildReport`/`buildPdf`, provati da `test/insights.test.js`):
+  mancava solo il modo di arrivarci dalla scheda.
+- **Roadmap**: **M11 10/10**, totale **60/70**.
+
 ## [4.35.0] — 2026-12-02
 
 ### La coda del coach ha la presa in carico

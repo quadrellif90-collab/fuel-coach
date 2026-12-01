@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 59/69 chiusi · 86% -->
+<!-- riepilogo: 60/70 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 9/9 chiusi -->
+<!-- stato: 10/10 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -322,3 +322,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-09** La coda del coach ha la presa in carico (P1)
   - *Prova*: `coaching.js` (`inboxQueue`, `takeRequest`), `GET /api/coaching/queue`, `POST /api/coaching/queue/take`, `test/queue.test.js`.
   - *Accetta quando*: richieste aperte e messaggi non letti stanno in un elenco solo in ordine di arrivo, la presa in carico scrive chi ci sta lavorando, e un secondo coach legge «già in carico» invece di sovrascrivere.
+
+- [x] **M11-10** Il report del mese si scarica dalla scheda atleta (P1)
+  - *Prova*: `app.js` (collegamento a `/api/athlete/report?athleteId=…`), `report.js` (`buildReport`/`buildPdf`), `test/insights.test.js`.
+  - *Accetta quando*: dalla scheda atleta si scarica il PDF del mese (per impostazione il mese corrente) senza passare da un altro pannello, e senza credenziali nel file.

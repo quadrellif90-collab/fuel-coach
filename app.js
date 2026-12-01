@@ -1095,6 +1095,9 @@
         '<div class="head-tools">' +
           '<button class="btn" data-act="x-invite" data-id="' + esc(a.id) + '">Invito</button>' +
           '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
+          /* Report del mese in PDF: la rotta esiste già e serve il file come
+             allegato, quindi un collegamento basta e non serve una funzione. */
+          '<a class="btn ghost" href="/api/athlete/report?athleteId=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">Report del mese</a>' +
           /* Eliminare un atleta non è nutrizione: il pulsante non compare a chi
              ha solo la lettura degli atleti. */
           (can('athletes:write') ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '') +
