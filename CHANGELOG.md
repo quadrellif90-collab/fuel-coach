@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.25.0] — 2026-12-02
+
+### Sedute riutilizzabili e primo accesso guidato
+- **Libreria di sedute** (`calendar.js`): `sessionLibrary` salva una seduta una
+  volta (lo stesso identificativo sostituisce, non duplica), la elimina per
+  identificativo e la **copia** su un altro atleta con un identificativo, una
+  data e gli atleti nuovi. La copia è una seduta a sé e porta `fromLibrary`:
+  modificarla non cambia l'originale. Copiare senza data, senza atleta o senza
+  evento non si fa; una libreria piena (100 sedute) rifiuta il salvataggio.
+- **Primo accesso guidato** (`coaching.js`): `onboardingSteps` dice cosa manca
+  in tre passi — peso e fabbisogno, obiettivo dichiarato, un canale per ricevere
+  i messaggi (contatto o preferenze di notifica). Non blocca nessuno: è un
+  invito, non un cancello, e un peso senza fabbisogno non chiude il passo.
+- **Roadmap**: **M9 9/10** (sedute, primo accesso). Resta aperto solo il passo
+  P3 della condivisione verso l'app. Totale 45/56.
+- Prove nuove: `test/session-library.test.js`, `test/onboarding.test.js`.
+
 ## [4.24.0] — 2026-12-02
 
 ### Zone dai test, blocchi di periodizzazione e registro esportabile

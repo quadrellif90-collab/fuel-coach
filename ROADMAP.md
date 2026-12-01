@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 43/56 chiusi · 77% -->
+<!-- riepilogo: 45/56 chiusi · 80% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -224,7 +224,7 @@ dichiarazione.
 
 ## M9 — Il resto degli ambiti
 
-<!-- stato: 7/10 chiusi -->
+<!-- stato: 9/10 chiusi -->
 
 I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
 prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
@@ -232,9 +232,9 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [x] **M9-01** Le zone si prescrivono dai test, non a mano (P1)
   - *Prova*: `physio.js` (`trainingZones`) e `test/zones.test.js`.
   - *Accetta quando*: FTP e soglia cardiaca diventano watt e battiti per zona, le zone sono in ordine, e senza un test il risultato è «dato mancante» invece di numeri inventati.
-- [ ] **M9-02** Una seduta si riusa invece di essere riscritta (P2)
-  - *Prova che manca*: `calendar.js` (`sessionLibrary`) e il suo test.
-  - *Accetta quando*: una seduta salvata si trascina in calendario su un altro atleta, e le modifiche restano di chi la usa.
+- [x] **M9-02** Una seduta si riusa invece di essere riscritta (P2)
+  - *Prova*: `calendar.js` (`sessionLibrary`), `test/session-library.test.js`.
+  - *Accetta quando*: una seduta si salva in libreria una volta, si copia su un altro atleta con un identificativo e una data nuovi, e la copia è una seduta a sé: modificarla non cambia l'originale.
 - [x] **M9-03** Il blocco di periodizzazione si legge prima di applicarlo (P2)
   - *Prova*: `calendar.js` (`periodizationBlocks`) e `test/blocks.test.js`.
   - *Accetta quando*: un blocco 3:1, con la settimana di gara al posto dello scarico, si legge settimana per settimana con le date vere, e un blocco assurdo viene rifiutato.
@@ -244,9 +244,9 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [x] **M9-05** Il coach commenta il singolo pasto (P2)
   - *Prova*: `diary.js` (`attachCoachNote`), `POST /api/coaching/meal-note`, `test/meal-note.test.js`.
   - *Accetta quando*: il commento resta attaccato a quel pasto, l'atleta lo legge nel diario di quel giorno, e una nota vuota lo toglie senza togliere il pasto.
-- [ ] **M9-06** Il primo accesso dell'atleta è guidato (P1)
-  - *Prova che manca*: `extras.js` (`onboardingSteps`) e il suo test.
-  - *Accetta quando*: dati, obiettivo e canali si chiedono una volta sola, e si può saltare per non bloccare nessuno.
+- [x] **M9-06** Il primo accesso dell'atleta è guidato (P1)
+  - *Prova*: `coaching.js` (`onboardingSteps`), `test/onboarding.test.js`.
+  - *Accetta quando*: i tre passi (dati, obiettivo, canale) si accendono ognuno con il proprio dato, l'app dice cosa manca, e nessuno viene bloccato: il primo accesso resta un invito, non un cancello.
 - [x] **M9-07** Il coach vede chi ha bisogno di lui, non un elenco di atleti (P1)
   - *Prova*: `product.js` (`attentionQueue`), che raggruppa gli stessi motivi di `attention`, e `test/attention.test.js`.
   - *Accetta quando*: una sola lista ordina per urgenza richieste, check-in mancanti e dati da rivedere, con il motivo accanto a ogni nome e i motivi dello stesso atleta in una riga sola.

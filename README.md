@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.24.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.25.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -69,7 +69,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Atleti**: anagrafica, peso, composizione corporea, accessi
 - **Check-in e test**: bioimpedenziometria, test del lattato con LT1/LT2/Dmax, VO2max, soglie, grafici con interpolazione, lettura automatica, obiettivo peso e periodizzazione dei carboidrati (solo coach)
 - **Seduta e riepilogo**: «come è andata» con sforzo percepito 1–10 e sensazioni (`POST /api/coaching/review`, il carico interno per chi non ha misuratori) e il riepilogo settimanale del coach con chi non ha compilato, chi ha solo il check-in e le richieste aperte (`GET /api/coaching/digest`)
-- **Zone e blocchi**: `physio.trainingZones` trasforma FTP e soglia cardiaca in watt e battiti per zona (senza test: «dato mancante», non numeri inventati); `calendar.periodizationBlocks` legge un blocco 3:1 settimana per settimana, con lo scarico ogni terza e la gara al posto dell'ultimo scarico
+- **Zone, blocchi e sedute**: `physio.trainingZones` trasforma FTP e soglia cardiaca in watt e battiti per zona (senza test: «dato mancante», non numeri inventati); `calendar.periodizationBlocks` legge un blocco 3:1 settimana per settimana, con lo scarico ogni terza e la gara al posto dell'ultimo scarico; `calendar.sessionLibrary` salva una seduta una volta e la copia su un altro atleta con identificativo e data nuovi, senza toccare l'originale
 - **Chi ha bisogno di me**: `product.attentionQueue` raggruppa in una riga per atleta gli stessi motivi di `product.attention` (richieste aperte, messaggi da leggere, check-in fermi, peso in calo, FC a riposo, diario incompleto, controlli medici), ordinati per urgenza, con i tab da aprire
 - **Commento sul pasto**: `diary.attachCoachNote` e `POST /api/coaching/meal-note` legano il commento del coach a quel singolo pasto (nota vuota = toglierlo)
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
@@ -89,6 +89,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
 - **Messaggi**: thread con il coach, notifiche, canali e suoni
 - **Profilo**: dati, canali, password, uscita
+- **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, un canale per i messaggi) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
 - **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.

@@ -325,8 +325,70 @@
     return { weeks: weeks, loadWeeks: load, rows: rows };
   }
 
+  /* Libreria di sedute: una seduta che si ripete si salva una volta e si
+     ricopia su un altro atleta con un identificativo nuovo. La copia è una
+     seduta a sé: chi la modifica dopo non cambia l'originale in libreria.
+     Salvare richiede un identificativo; copiare richiede data e almeno un
+     atleta, altrimenti non si sa dove metterla. */
+  function sessionLibrary(library, action, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var rows = Array.isArray(library) ? library.slice() : [];
+    var kind = String(action || '');
+    if (kind === 'salva') {
+      var event = opts.event && typeof opts.event === 'object' ? opts.event : {};
+      var title = String(event.title || '').trim().slice(0, 120);
+      var id = String(opts.id || '');
+      if (!id) return { error: 'manca l’identificativo della seduta' };
+      if (!title) return { error: 'la seduta ha bisogno di un titolo' };
+      if (rows.length >= 100 && !rows.some(function (row) { return row && row.id === id; })) return { error: 'la libreria è piena: eliminane qualcuna' };
+      var session = {
+        id: id,
+        title: title,
+        type: BY_TYPE[String(event.type || '')] ? String(event.type) : 'allenamento',
+        sport: String(event.sport || '').slice(0, 40),
+        minutes: Math.max(0, Math.min(1440, Math.round(Number(event.minutes) || 0))),
+        load: String(event.load || '').slice(0, 20),
+        note: String(event.note || '').slice(0, 500)
+      };
+      return {
+        library: rows.filter(function (row) { return row && row.id !== id; }).concat(session).slice(-100),
+        session: session
+      };
+    }
+    if (kind === 'elimina') {
+      var wanted = String(opts.id || '');
+      if (!rows.some(function (row) { return row && row.id === wanted; })) return { error: 'seduta non trovata in libreria' };
+      return { library: rows.filter(function (row) { return row && row.id !== wanted; }), removed: wanted };
+    }
+    if (kind === 'copia') {
+      var found = rows.filter(function (row) { return row && row.id === String(opts.id || ''); })[0];
+      if (!found) return { error: 'seduta non trovata in libreria' };
+      if (!isDate(opts.startDate)) return { error: 'scegli la data della seduta' };
+      var athletes = Array.isArray(opts.athleteIds) ? opts.athleteIds.map(String).filter(Boolean).slice(0, 40) : [];
+      if (!athletes.length) return { error: 'scegli almeno un atleta' };
+      if (!opts.eventId) return { error: 'manca l’identificativo dell’evento' };
+      return {
+        event: {
+          id: String(opts.eventId),
+          title: found.title,
+          type: found.type,
+          sport: found.sport,
+          startDate: String(opts.startDate),
+          allDay: true,
+          athleteIds: athletes,
+          minutes: found.minutes,
+          load: found.load,
+          note: found.note,
+          fromLibrary: found.id
+        }
+      };
+    }
+    return { error: 'operazione non riconosciuta: salva, copia o elimina' };
+  }
+
   return {
     TYPES: TYPES,
+    sessionLibrary: sessionLibrary,
     periodizationBlocks: periodizationBlocks,
     BY_TYPE: BY_TYPE,
     FREQUENCIES: FREQUENCIES,

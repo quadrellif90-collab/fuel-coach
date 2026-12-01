@@ -110,5 +110,23 @@
     return { value: { date: date, rpe: effort, feeling: feeling, note: note } };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+  /* Primo accesso dell'atleta: tre passi, ognuno con la sua prova nei dati.
+     Non blocca nessuno: dice cosa manca perché l'atleta capisca il suo piano,
+     e chi vuole proseguire lo stesso può farlo. */
+  function onboardingSteps(athlete) {
+    var a = athlete && typeof athlete === 'object' ? athlete : {};
+    var channels = a.contact && typeof a.contact === 'object' ? a.contact : {};
+    var hasChannel = ['email', 'telegram', 'whatsapp', 'phone'].some(function (key) {
+      return String(channels[key] || '').trim().length > 0;
+    }) || !!(a.notify && Array.isArray(a.notify.channels) && a.notify.channels.length);
+    var steps = [
+      { key: 'dati', label: 'Peso e fabbisogno impostati', done: Number(a.weight) > 0 && Number(a.base) > 0 },
+      { key: 'obiettivo', label: 'Obiettivo dichiarato', done: String(a.goal || '').trim().length > 0 },
+      { key: 'canali', label: 'Un canale per ricevere i messaggi', done: hasChannel }
+    ];
+    var done = steps.filter(function (step) { return step.done; }).length;
+    return { steps: steps, done: done, total: steps.length, ready: done === steps.length };
+  }
+
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
 });

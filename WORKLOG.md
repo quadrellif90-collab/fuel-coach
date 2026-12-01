@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.24.0 (zone dai test, blocchi di periodizzazione, registro esportabile; M9 7/10).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.25.0 (libreria di sedute, primo accesso guidato; M9 9/10).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,25 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.24.0)
+## Stato attuale (4.25.0)
+
+- **Pubblicato**: **4.25.0** — due passi di M9 chiusi:
+  - `calendar.js`: `sessionLibrary` — salva (stesso identificativo sostituisce),
+    elimina e **copia** una seduta su un altro atleta con id, data e atleti
+    nuovi, marcata `fromLibrary`; copiare senza data, atleta o evento non si fa.
+  - `coaching.js`: `onboardingSteps` — tre passi (dati, obiettivo, canale) con
+    la prova nei dati, senza bloccare nessuno.
+  - Roadmap: **M9 9/10**, totale 45/56. Prove nuove:
+    `test/session-library.test.js`, `test/onboarding.test.js`.
+- **Cosa resta**: il solo passo **M9-09** (condivisione verso l'app dal
+  browser), P3 e aperto; le voci «da fare tu» non cambiano (`AI_API_KEY`,
+  password di collaudo di `mattia.collinucci`, account del nutrizionista prima
+  di `separationOfDuties`, dominio Resend, pinger esterno, DPIA, supporto).
+- **Non verificato**: la CI su questa versione; le funzioni nuove non hanno
+  ancora un riquadro nell'interfaccia (sono moduli puri con i loro test). Le
+  rotte esistenti non le ho viste girare in un browser reale.
+
+## Stato precedente (4.24.0)
 
 - **Pubblicato**: **4.24.0** — tre passi di M9 chiusi:
   - `physio.js`: `trainingZones` (FTP e soglia cardiaca → watt e battiti per

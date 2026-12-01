@@ -234,7 +234,10 @@ const RULES = [
   { id: 'M9-03', evidence: [{ file: 'calendar.js', has: 'periodizationBlocks' }] },
   { id: 'M9-04', evidence: [{ file: 'auto.js', has: 'hrvBaseline' }] },
   { id: 'M9-05', evidence: [{ file: 'diary.js', has: 'coachNote' }] },
-  { id: 'M9-06', evidence: [{ file: 'extras.js', has: 'onboardingSteps' }] },
+  { id: 'M9-06', evidence: [
+    { file: 'coaching.js', has: 'onboardingSteps' },
+    { file: 'test/onboarding.test.js' }
+  ] },
   { id: 'M9-07', evidence: [{ file: 'product.js', has: 'attentionQueue' }] },
   { id: 'M9-08', evidence: [{ file: 'server.js', has: 'auditCsv' }] },
   { id: 'M9-09', evidence: [{ file: 'manifest.json', has: 'share_target' }] },
