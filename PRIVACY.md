@@ -120,6 +120,19 @@ sincronizzazione.
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
 
+### Feed del calendario (iCalendar)
+
+- L'atleta può generare un **indirizzo privato** (`/api/calendar/ics_….ics`) da
+  aggiungere al calendario del proprio telefono. Quell'indirizzo è raggiungibile
+  **senza login** (i calendari dei telefoni non fanno accesso), quindi va trattato
+  come una password: chi lo possiede vede gli impegni di quell'atleta.
+- Il feed contiene solo **data, ora, titolo, tipo, luogo e note** dell'evento.
+  Non contiene peso, diario alimentare, check-in, misurazioni, esami o referti.
+- Nell'archivio si conserva solo l'**impronta SHA-256** del token: da un backup
+  non si ricava l'indirizzo. Rigenerarlo invalida il precedente; revocarlo lo
+  spegne subito (`404`). Il pannello mostra l'ultimo scaricamento.
+- La cancellazione dell'account rimuove anche questo token.
+
 ### Conservazione e cancellazione
 
 - Gli allegati non entrano né nell'archivio JSON né nei backup: si conservano nel

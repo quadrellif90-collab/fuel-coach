@@ -235,6 +235,12 @@ Strava la cancellazione va chiesta nei loro account: è indicato nella risposta.
 - I formati degli allegati sono un elenco chiuso (PDF, JPG, PNG) con limite 6 MB.
 - Il rate limit globale (180 richieste al minuto per IP) copre anche le rotte
   nuove.
+- `GET /api/calendar/<token>.ics` è pubblico per necessità (i calendari dei
+  telefoni non fanno login): è protetto da un token personale di 36 caratteri
+  esadecimali, conservato solo come impronta SHA-256, rigenerabile e revocabile.
+  Un token malformato e uno sconosciuto rispondono **lo stesso 404**, così non si
+  può distinguere un feed esistente da uno revocato. Il corpo contiene solo
+  impegni del calendario: nessun dato clinico, e un test HTTP lo verifica.
 
 
 ## TOTP, dispositivo e operazioni

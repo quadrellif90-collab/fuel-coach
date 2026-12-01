@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.17.13** (vedi `CHANGELOG.md`).
+Versione corrente: **4.17.14** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -420,6 +420,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
 | `attachments.js` | allegati su Supabase Storage o su disco |
 | `calendar.js` | eventi, ricorrenze, conflitti, promemoria |
+| `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
+| `roadmap.js` | i passi di lavoro e la prova che li chiude |
 | `comms.js` | modelli, programmazione, coda, riepiloghi |
 | `mailer.js` | Resend, SendGrid, Mailgun, Brevo |
 | `secrets.js` | cifratura a riposo delle credenziali |
@@ -432,6 +434,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | Metodo e percorso | A cosa serve |
 |---|---|
 | `GET /api/ping` | stato pubblico per i monitoraggi; fa partire il lavoro periodico come `/readyz` |
+| `POST /api/ics-token` · `GET /api/ics-token` | genera, revoca o legge lo stato del feed iCalendar personale dell'atleta |
+| `GET /api/calendar/<token>.ics` | feed iCalendar del calendario di un atleta (pubblico, protetto dal token) |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
 | `GET /api/health/summary` | misure, esami, visite, infortuni dell'atleta |
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |

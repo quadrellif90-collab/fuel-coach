@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.17.14] — 2026-12-01 — roadmap M3-04
+
+### Gli allenamenti arrivano nel calendario del telefono
+- **Feed iCalendar personale**: l'atleta genera in Profilo → *Allenamenti nel
+  calendario* un indirizzo privato (`/api/calendar/ics_…​.ics`) da aggiungere una
+  volta sola al calendario del telefono. Il feed mostra allenamenti, gare, visite
+  e scadenze che il coach gli assegna, con le ricorrenze risolte da
+  `calendar.js`. Si aggiorna da sé, senza aprire l'app.
+- **Il token si conserva solo come impronta SHA-256**, si rigenera (invalidando
+  l'indirizzo precedente) e si revoca; il pannello mostra quando è stato
+  scaricato l'ultima volta.
+- **Privacy**: il feed è pubblico solo perché i calendari dei telefoni non fanno
+  login. Contiene data, titolo, tipo, luogo e note dell'evento — **nessun** peso,
+  diario, check-in o misurazione. Il test HTTP lo verifica sul corpo reale.
+- `ics.js` compone il file secondo RFC 5545: righe sotto 75 ottetti spezzate per
+  carattere (le accentate non si rompono a metà), `VALARM` un'ora prima, eventi
+  di giornata con `DTEND` al giorno dopo.
+- Test: `test/ics.test.js` (7 casi sul formato) e `test/ics-http.test.js` (invito
+  reale, evento del coach, feed, nessun dato clinico, revoca che spegne).
+
 ## [4.17.13] — 2026-12-01 — roadmap M2-03
 
 - **La crescita dell'archivio si vede prima di diventare un problema**:

@@ -100,8 +100,8 @@ le altre tre sono i buchi reali rispetto a un servizio che si vende.
   - *Prova*: `timeline.js` e `extras-timeline.js`.
 - [x] **M3-03** Radar dei profili con confronto fra serie
   - *Prova*: `radar.js` e `extras-radar.js`.
-- [ ] **M3-04** Il piano arriva nel calendario del telefono (P1)
-  - *Prova che manca*: `server.js` non serve `text/calendar`.
+- [x] **M3-04** Il piano arriva nel calendario del telefono (P1)
+  - *Prova*: `server.js` serve `text/calendar` e le rotte `/api/ics-token`, `ics.js` compone il feed, test del formato e HTTP con invito, evento e revoca.
   - *Accetta quando*: ogni atleta ha un feed ICS personale, con un token revocabile.
 - [ ] **M3-05** Il foglio della settimana è stampabile per l'atleta (P1)
   - *Prova che manca*: `server.js` non contiene `foglioSettimana`.

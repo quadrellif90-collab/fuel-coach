@@ -592,6 +592,43 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Non revocato', true); });
   }
 
+  /* ---------------- feed del calendario ---------------- */
+  function icsModal() {
+    var a = X.athleteById((FC.getMe() || {}).athleteId) || X.state().athletes[0];
+    var slot = a && a.integrations && a.integrations.ics;
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Calendario</span><h2 style="margin-top:8px">Allenamenti nel telefono</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Con questo indirizzo il calendario del telefono mostra allenamenti e gare che il coach ti assegna, e si aggiorna da solo. Non contiene peso, diario o dati di salute.</p>' +
+      (slot ? '<div class="notice">Feed attivo' + (slot.lastUsedAt ? ' · ultimo scaricamento ' + esc(X.when(slot.lastUsedAt)) : ' · mai scaricato') + '.</div>' : '') +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn primary" data-act="x-ics-generate">' + (slot ? 'Rigenera indirizzo' : 'Genera indirizzo') + '</button>' +
+        (slot ? '<button class="btn ghost danger" data-act="x-ics-revoke">Revoca</button>' : '') +
+      '</div>' +
+      '<div id="xIcsResult" class="hint" style="margin-top:12px"></div>' +
+      '<p class="hint" style="margin-top:12px">Sul telefono: <b>Calendario</b> → <b>Aggiungi calendario</b> → <b>Aggiungi abbonamento</b> e incolla l’indirizzo. Trattalo come una password: chi lo ha vede i tuoi impegni.</p>'
+    );
+  }
+
+  function icsGenerate() {
+    api('POST', '/api/ics-token', { action: 'generate' }).then(function (r) {
+      var host = X.byId('xIcsResult');
+      if (host) {
+        host.innerHTML = '<div class="notice"><b>Copia ora l’indirizzo</b><br>' +
+          '<code style="word-break:break-all">' + esc(r.url) + '</code><br>' +
+          'Abilità «webcal» per il calendario di iPhone: <code style="word-break:break-all">' + esc(r.webcal) + '</code></div>';
+      }
+      X.toast('Indirizzo del calendario generato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non generato', true); });
+  }
+
+  function icsRevoke() {
+    api('POST', '/api/ics-token', { action: 'revoke' }).then(function () {
+      FC.util.closeModal();
+      X.toast('Feed del calendario revocato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non revocato', true); });
+  }
+
   /* ---------------- eventi ---------------- */
 
   document.addEventListener('click', function (e) {
@@ -625,6 +662,9 @@
     else if (name === 'x-ingest-token') ingestModal();
     else if (name === 'x-ingest-generate') ingestGenerate();
     else if (name === 'x-ingest-revoke') ingestRevoke();
+    else if (name === 'x-ics-token') icsModal();
+    else if (name === 'x-ics-generate') icsGenerate();
+    else if (name === 'x-ics-revoke') icsRevoke();
     else handled = false;
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }, true);
@@ -637,12 +677,14 @@
     sendMessage: sendMessage,
     modal: modal,
     soundModal: soundModal,
-    ingestModal: ingestModal
+    ingestModal: ingestModal,
+    icsModal: icsModal
   };
   window.FCChannels = {
     modal: modal,
     soundModal: soundModal,
     ingestModal: ingestModal,
+    icsModal: icsModal,
     refreshStatus: function () { statusCache = null; loadStatus(); }
   };
 })();

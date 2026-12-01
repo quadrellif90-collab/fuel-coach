@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.13 (roadmap M2-03 chiusa).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.14 (roadmap M3-04 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,20 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.13)
+## Stato attuale (4.17.14)
+
+- **Pubblicato**: **4.17.14** — quarta milestone della roadmap (M3-04), il piano
+  arriva nel calendario del telefono.
+  - `ics.js` compone il feed secondo RFC 5545 (righe sotto 75 ottetti, `VALARM`,
+    ricorrenze risolte da `calendar.js`).
+  - Rotte: `POST /api/ics-token` (genera o revoca, solo atleta), `GET
+    /api/ics-token` (stato), `GET /api/calendar/<token>.ics` (feed pubblico
+    protetto dal token, senza dati clinici).
+  - Pannello nel Profilo dell'atleta accanto al token per automazioni.
+  - Test: `test/ics.test.js` (formato) e `test/ics-http.test.js` (invito reale,
+    evento del coach, feed, revoca). La roadmap chiude M3-04 da sé (19/36).
+
+## Stato precedente (4.17.13)
 
 - **Pubblicato**: **4.17.13** — terza milestone chiusa dalla roadmap.
   - `/api/admin/overview` espone `archiveSizeWarn` (byte del corpo sanitizzato,

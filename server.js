@@ -36,10 +36,11 @@ const coachingRoutes = require('./routes/coaching.js');
 const productRoutes = require('./routes/product.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
+const icsBook = require('./ics.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.13';
+let APP_VERSION = '4.17.14';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2845,7 +2846,94 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, report: scheduled });
   }
 
+  /* Feed iCalendar del calendario di un atleta. È pubblico per necessità: i
+     calendari dei telefoni non fanno login, quindi la protezione è il token
+     personale nell'indirizzo. Contiene solo date, titoli e luoghi degli
+     impegni: nessun dato clinico, nessun diario, nessuna nota del coach.
+     La rotta accetta **solo** gli indirizzi che finiscono in `.ics`: senza
+     questo vincolo intercetterebbe `/api/calendar/events` e la scheda
+     Calendario del coach smetterebbe di caricarsi. */
+  if (/^\/api\/calendar\/[^/]+\.ics$/.test(pathname) && req.method === 'GET') {
+    const token = pathname.slice('/api/calendar/'.length).replace(/\.ics$/, '');
+    /* Un token malformato e uno sconosciuto rispondono lo stesso 404: chi prova
+       indirizzi non deve poter distinguere un feed esistente da uno revocato. */
+    if (!/^ics_[a-f0-9]{36}$/.test(token)) return sendJson(res, 404, { error: 'calendario non trovato' });
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    const owner = (state.athletes || []).find(function (a) {
+      const slot = a && a.integrations && a.integrations.ics;
+      return !!(slot && slot.tokenHash === digest);
+    });
+    if (!owner) return sendJson(res, 404, { error: 'calendario non trovato' });
+    const events = (state.calendar && Array.isArray(state.calendar.events)) ? state.calendar.events : [];
+    let occurrences = [];
+    try {
+      occurrences = calendarBook.occurrencesIn(events, calendarBook.addDays(today(), -30), calendarBook.addDays(today(), 400), { athleteId: owner.id });
+    } catch (e) { occurrences = []; }
+    const body = icsBook.buildCalendar(occurrences, {
+      name: 'Fuel Coach · ' + String(owner.name || 'atleta'),
+      reminderMinutes: calendarBook.REMINDER_BEFORE_MIN,
+      now: Date.now()
+    });
+    /* La data d'uso serve al pannello e non deve far attendere chi scarica il
+       calendario: si salva senza bloccare la risposta. */
+    if (!owner.integrations.ics.lastUsedAt && storageReady) {
+      owner.integrations.ics.lastUsedAt = Date.now();
+      persist().catch(function () {});
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="fuel-coach.ics"',
+      'Cache-Control': 'no-store'
+    });
+    return res.end(body);
+  }
+
   if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+
+  /* Token personale per il feed iCalendar del proprio calendario. */
+  if (pathname === '/api/ics-token' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const body = (await bodyJson(req)) || {};
+    const action = String(body.action || '');
+    athlete.integrations = athlete.integrations && typeof athlete.integrations === 'object' ? athlete.integrations : {};
+    if (action === 'revoke') {
+      delete athlete.integrations.ics;
+      state.updatedAt = Date.now();
+      if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      audit(auditFrom(req, sess, 'ics.revoke', athlete.id, {}));
+      return sendJson(res, 200, { ok: true, revoked: true });
+    }
+    const token = 'ics_' + crypto.randomBytes(18).toString('hex');
+    athlete.integrations.ics = {
+      tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
+      createdAt: Date.now(),
+      lastUsedAt: 0
+    };
+    state.updatedAt = Date.now();
+    if (!(await persist())) { delete athlete.integrations.ics; return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    audit(auditFrom(req, sess, 'ics.generate', athlete.id, {}));
+    return sendJson(res, 200, {
+      ok: true,
+      token: token,
+      url: publicOriginOf(req) + '/api/calendar/' + token + '.ics',
+      webcal: (publicOriginOf(req) || '').replace(/^https:/, 'webcal:') + '/api/calendar/' + token + '.ics',
+      note: 'Incolla l’indirizzo nel calendario del telefono una volta sola: si aggiorna da sé.'
+    });
+  }
+
+  if (pathname === '/api/ics-token' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    const slot = athlete && athlete.integrations && athlete.integrations.ics;
+    return sendJson(res, 200, {
+      enabled: !!slot,
+      createdAt: slot ? Number(slot.createdAt) || 0 : 0,
+      lastUsedAt: slot ? Number(slot.lastUsedAt) || 0 : 0
+    });
+  }
 
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {

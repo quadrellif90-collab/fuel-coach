@@ -588,7 +588,11 @@
         '<div class="chan-pills" style="margin-top:10px">' +
           '<span class="chan-pill">Health Auto Export → token</span>' +
           '<span class="chan-pill">Garmin/Strava → allenamenti</span>' +
-        '</div></div>';
+        '</div></div>' +
+      '<div class="card"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
+        '<span class="chip">si aggiorna da sé</span></div>' +
+        '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
+        '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></div>';
   }
 
   /* ---- scheda: allenamenti ---- */
@@ -1101,6 +1105,9 @@
 
     var tokenBtn = t.closest('[data-x-ingest-token]');
     if (tokenBtn) { if (window.FCChannels) window.FCChannels.ingestModal(); return; }
+
+    var icsBtn = t.closest('[data-x-ics-token]');
+    if (icsBtn) { if (window.FCChannels) window.FCChannels.icsModal(); return; }
 
     var fromMeal = t.closest('[data-x-recipe-from-meal]');
     if (fromMeal) {

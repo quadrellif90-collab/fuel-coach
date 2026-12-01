@@ -107,7 +107,9 @@ const RULES = [
     { file: 'extras-radar.js' }
   ] },
   { id: 'M3-04', evidence: [
-    { file: 'server.js', has: 'text/calendar' }
+    { file: 'server.js', has: 'text/calendar' },
+    { file: 'ics.js' },
+    { file: 'test/ics.test.js' }
   ] },
   { id: 'M3-05', evidence: [
     { file: 'server.js', has: 'foglioSettimana' }
