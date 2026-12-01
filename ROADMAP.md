@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 58/68 chiusi · 85% -->
+<!-- riepilogo: 59/69 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 8/8 chiusi -->
+<!-- stato: 9/9 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -318,3 +318,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-08** Il coach commenta il singolo pasto dal diario dell'atleta (P2)
   - *Prova*: `extras.js` (`data-coach-note-save`, il modulo con la nota), `POST /api/coaching/meal-note`, `test/meal-note.test.js`.
   - *Accetta quando*: il commento resta attaccato a quel pasto e l'atleta lo legge nel diario di quel giorno; una nota vuota toglie il commento e non il pasto.
+
+- [x] **M11-09** La coda del coach ha la presa in carico (P1)
+  - *Prova*: `coaching.js` (`inboxQueue`, `takeRequest`), `GET /api/coaching/queue`, `POST /api/coaching/queue/take`, `test/queue.test.js`.
+  - *Accetta quando*: richieste aperte e messaggi non letti stanno in un elenco solo in ordine di arrivo, la presa in carico scrive chi ci sta lavorando, e un secondo coach legge «già in carico» invece di sovrascrivere.

@@ -89,6 +89,22 @@ async function handle(ctx) {
     if (list(a.sessionReviews).length >= 500) return ctx.json(ctx.res, 409, { error: 'raggiunte 500 sedute registrate: elimina una registrazione precedente' });
     changes = { sessionReviews: list(a.sessionReviews).concat(Object.assign({ id: id('rev'), createdAt: Date.now() }, cleaned.value)) };
     action = 'coaching.review';
+  } else if (ctx.pathname === '/api/coaching/queue' && method === 'GET') {
+    /* Coda unica: richieste aperte e messaggi non letti, con chi ci sta
+       lavorando. Solo lo staff la legge, e non è una pagella dell'atleta. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'la coda è del coach' });
+    const who = ctx.athlete(String(ctx.params.get('athleteId') || ''));
+    if (!who) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    return ctx.json(ctx.res, 200, C.inboxQueue(who, { includeClosed: String(ctx.params.get('closed') || '') === '1' }));
+  } else if (ctx.pathname === '/api/coaching/queue/take' && method === 'POST') {
+    /* Presa in carico: il primo che prende una richiesta la tiene, il secondo
+       lo legge invece di sovrascrivere il primo. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'la coda è del coach' });
+    const taken = C.takeRequest(a, body.id, { by: ctx.identity, at: Date.now() });
+    if (taken.error) return ctx.json(ctx.res, 409, { error: taken.error });
+    changes = { planRequests: taken.requests };
+    action = 'coaching.queue-take';
+    message = { to: a.id, text: 'Il coach ha preso in carico la tua richiesta: la sta guardando' };
   } else if (ctx.pathname === '/api/coaching/meal-note' && method === 'POST') {
     /* Commento su un singolo pasto: resta attaccato a quella voce, così
        l'atleta lo legge nel giorno in cui ha mangiato. Nota vuota = toglierlo. */

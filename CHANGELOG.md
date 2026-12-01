@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.35.0] — 2026-12-02
+
+### La coda del coach ha la presa in carico
+- **Coda unica** (`coaching.js`, `inboxQueue`): richieste di adattamento aperte e
+  messaggi non letti dell'atleta in un elenco solo, in ordine di arrivo, con stato
+  («aperta», «presa in carico», «chiusa») e chi ci sta lavorando. Le richieste
+  chiuse restano fuori, salvo `closed=1`; il limite taglia l'elenco e non il
+  totale.
+- **Presa in carico** (`takeRequest`, `POST /api/coaching/queue/take`): il primo
+  coach che prende una richiesta la tiene e la scrive (`takenBy`, `takenAt`); il
+  secondo riceve `409` con «già in carico a …» invece di sovrascrivere il primo.
+  L'atleta riceve una notifica e il registro scrive `coaching.queue-take`.
+- **Roadmap**: **M11 9/9**, totale **59/69**.
+
 ## [4.34.0] — 2026-12-02
 
 ### Il coach commenta il singolo pasto del diario

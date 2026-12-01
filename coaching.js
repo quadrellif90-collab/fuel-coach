@@ -171,5 +171,80 @@
     return { plan: out, changed: changed, skipped: skipped, percent: pct };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+  /* Coda unica con presa in carico: richieste di adattamento aperte e messaggi
+     non letti dell'atleta in un elenco solo, in ordine di arrivo, con chi ci sta
+     lavorando. Un elemento preso in carico non si prende due volte: lo dice la
+     riga, e chi lo ha preso si legge. Le richieste chiuse restano fuori, salvo
+     quando si chiedono anche quelle. */
+  function inboxQueue(athlete, options) {
+    var a = athlete && typeof athlete === 'object' ? athlete : {};
+    var opts = options && typeof options === 'object' ? options : {};
+    var limit = Number(opts.limit) > 0 ? Math.min(100, Number(opts.limit)) : 40;
+    var rows = [];
+    (Array.isArray(a.planRequests) ? a.planRequests : []).forEach(function (request) {
+      if (!request || !request.id) return;
+      var taken = request.status === 'taken';
+      var closed = request.status === 'resolved' || request.status === 'closed';
+      if (closed && opts.includeClosed !== true) return;
+      rows.push({
+        source: 'richiesta',
+        id: String(request.id),
+        label: 'Richiesta di adattamento' + (request.date ? ' · ' + String(request.date) : ''),
+        at: Number(request.createdAt) || 0,
+        status: taken ? 'presa in carico' : (closed ? 'chiusa' : 'aperta'),
+        takenBy: String(request.takenBy || ''),
+        takenAt: Number(request.takenAt) || 0
+      });
+    });
+    (Array.isArray(a.notes) ? a.notes : []).forEach(function (note) {
+      if (!note || !note.id || note._deleted) return;
+      if (note.author !== 'atleta' || note.readAt) return;
+      rows.push({
+        source: 'messaggio',
+        id: String(note.id),
+        label: 'Messaggio dell’atleta' + (note.date ? ' · ' + String(note.date) : ''),
+        at: Number(note.at) || 0,
+        status: 'aperta',
+        takenBy: '',
+        takenAt: 0
+      });
+    });
+    rows.sort(function (x, y) { return x.at - y.at || String(x.id).localeCompare(String(y.id)); });
+    return {
+      rows: rows.slice(0, limit),
+      total: rows.length,
+      open: rows.filter(function (row) { return row.status === 'aperta'; }).length,
+      taken: rows.filter(function (row) { return row.status === 'presa in carico'; }).length
+    };
+  }
+
+  /* Presa in carico: il primo che prende una richiesta la tiene; il secondo lo
+     legge invece di sovrascrivere il primo. Restituisce solo le richieste da
+     salvare, così la rotta salva e il test prova la regola. */
+  function takeRequest(athlete, id, options) {
+    var a = athlete && typeof athlete === 'object' ? athlete : {};
+    var opts = options && typeof options === 'object' ? options : {};
+    var wanted = String(id || '');
+    var by = String(opts.by || '');
+    var requests = Array.isArray(a.planRequests) ? a.planRequests : [];
+    var found = requests.filter(function (row) { return row && row.id === wanted; })[0];
+    if (!found) return { error: 'richiesta non trovata' };
+    if (found.status === 'resolved' || found.status === 'closed') return { error: 'la richiesta è già stata gestita' };
+    if (found.status === 'taken') {
+      return {
+        error: 'la richiesta è già in carico' + (found.takenBy ? ' a ' + found.takenBy : ''),
+        takenBy: String(found.takenBy || '')
+      };
+    }
+    var at = Number(opts.at) || 0;
+    return {
+      requests: requests.map(function (row) {
+        if (!row || row.id !== wanted) return row;
+        return Object.assign({}, row, { status: 'taken', takenBy: by, takenAt: at });
+      }),
+      request: { id: wanted, takenBy: by, takenAt: at }
+    };
+  }
+
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
 });

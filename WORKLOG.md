@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.34.0 (commento del coach sul singolo pasto; M11 8/8).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.35.0 (coda del coach con presa in carico; M11 9/9).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.34.0)
+## Stato attuale (4.35.0)
+
+- **Pubblicato**: **4.35.0** — la coda del coach con presa in carico:
+  - `coaching.js`: `inboxQueue` (richieste aperte + messaggi non letti, in ordine
+    di arrivo, con stato e chi ci lavora) e `takeRequest` (il primo che prende la
+    tiene, il secondo riceve «già in carico a …»).
+  - Rotte `GET /api/coaching/queue` e `POST /api/coaching/queue/take`; l'atleta
+    riceve la notifica e il registro scrive `coaching.queue-take`.
+  - Prova nuova: `test/queue.test.js`. Roadmap: **M11 9/9**, totale **59/69**.
+- **Cosa resta dei quattordici** (codice): report mensile, riparazioni guidate,
+  quote, pagina «stato del sistema», webhook, API documentata, passkey,
+  dispositivi collegati, cifratura dei campi sanitari, estrazione di `server.js`,
+  JSDoc. Le voci non di codice restano tue.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e su 4.34.0; la coda in un browser
+  reale. Le prove sono i test puri.
+
+## Stato precedente (4.34.0)
 
 - **Pubblicato**: **4.34.0** — il coach commenta il singolo pasto:
   - `extras.js`: pulsante «Commenta» su ogni voce del diario del coach e nota

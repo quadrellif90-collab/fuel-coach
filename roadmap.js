@@ -300,6 +300,11 @@ const RULES = [
   { id: 'M11-08', evidence: [
     { file: 'extras.js', has: 'data-coach-note-save' },
     { file: 'routes/coaching.js', has: '/api/coaching/meal-note' }
+  ] },
+  { id: 'M11-09', evidence: [
+    { file: 'coaching.js', has: 'inboxQueue' },
+    { file: 'routes/coaching.js', has: '/api/coaching/queue/take' },
+    { file: 'test/queue.test.js' }
   ] }
 ];
 
