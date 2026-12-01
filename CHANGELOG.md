@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.17.11] — 2026-12-01 — roadmap M1-01
+
+- **Il lavoro periodico non dipende più da `/api/ping`**: la sonda `/readyz`
+  che Render interroga ogni pochi secondi fa ora partire anche coda,
+  promemoria, scadenze e riepilogo. `wakeScheduledWork()` limita il giro a uno
+  al minuto, quindi il polling fitto non moltiplica il lavoro. Era il primo
+  passo aperto della roadmap (M1-01).
+- **Prova comportamentale**: nuovo test HTTP con il timer interno disattivato —
+  se `workMinutes` torna a zero, l'unica causa possibile è la sonda.
+- `ROADMAP.md` chiude M1-01 da sé al ricalcolo; ADMIN.md e README.md spiegano
+  che il ping resta una sveglia esplicita, non più l'unica.
+
 ## [Roadmap] — 2026-12-01 — workflow di lavoro
 
 - **[ROADMAP.md](ROADMAP.md)**: 7 milestone, 36 passi con un obiettivo

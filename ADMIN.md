@@ -549,10 +549,13 @@ di questo documento erano quindi **deploy**, non risvegli: il sonno non è
 dimostrato dai pannelli, e per misurarlo servono le tre cifre di `/opsz` qui
 sotto.
 
+- **già attivo**: il health check di Render interroga `/readyz` ogni pochi
+  secondi. Da 4.17.11 anche quella sonda fa partire coda, promemoria, scadenze
+  e riepilogo (al massimo un giro al minuto): il lavoro periodico non dipende
+  più da chi chiama `/api/ping`;
 - **consigliato**: un pinger esterno gratuito (cron-job.org, UptimeRobot) su
-  `https://tuo-sito/api/ping` ogni 5 minuti: il ping fa partire anche coda,
-  promemoria, scadenze e riepilogo, quindi tiene il servizio sveglio **e**
-  aggiornato;
+  `https://tuo-sito/api/ping` ogni 5 minuti, se vuoi una sveglia esplicita e
+  indipendente dal health check di Render;
 - **in alternativa**: il workflow `keepalive.yml` incluso, che chiama `/readyz`
   e, con `CRON_SECRET` su Render e nei secret GitHub, anche
   `POST /api/cron/tick` — meglio di niente, ma con la frequenza misurata sopra;

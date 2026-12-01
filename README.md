@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.17.10** (vedi `CHANGELOG.md`).
+Versione corrente: **4.17.11** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -431,7 +431,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 
 | Metodo e percorso | A cosa serve |
 |---|---|
-| `GET /api/ping` | stato pubblico per i monitoraggi |
+| `GET /api/ping` | stato pubblico per i monitoraggi; fa partire il lavoro periodico come `/readyz` |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
 | `GET /api/health/summary` | misure, esami, visite, infortuni dell'atleta |
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |

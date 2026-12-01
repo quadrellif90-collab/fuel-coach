@@ -81,15 +81,15 @@ test('i passi manuali restano come scritti e non vengono spuntati dal calcolo', 
   const sample = [
     '# Roadmap',
     '## M1 — Prova',
-    '- [ ] **M1-01** chiuso automaticamente',
+    '- [ ] **M1-02** rimane aperto: If-None-Match non c’è',
     '- [ ] **M1-03** manuale, da chiudere a mano',
     ''
   ].join('\n');
   const state = roadmap.compute(sample, roadmap.ioFrom(root));
-  /* M1-01: server.js contiene wakeScheduledWork due volte (definizione e
-     /api/ping), la regola ne chiede tre: resta aperto. M1-03 è manuale: la
-     casella resta vuota. */
+  /* M1-02 non è dimostrabile dal repository: resta aperto. M1-03 è manuale:
+     la casella resta vuota qualunque cosa dica il codice. */
   assert.equal(state.milestones[0].steps[0].manual, false);
+  assert.equal(state.milestones[0].steps[0].done, false);
   assert.equal(state.milestones[0].steps[1].manual, true);
   const aligned = roadmap.apply(sample, roadmap.ioFrom(root));
   assert.match(aligned.markdown, /- \[ \] \*\*M1-03\*\*/);

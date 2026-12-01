@@ -57,8 +57,8 @@ Quello che deve funzionare anche quando nessuno guarda: promemoria, copie,
 sveglia. Oggi il lavoro periodico parte perché il health check di Render tiene
 il processo sveglio, non perché qualcuno l'abbia garantito.
 
-- [ ] **M1-01** La sonda di prontezza fa ripartire il lavoro periodico (P0)
-  - *Prova che manca*: `server.js` contiene `wakeScheduledWork` due volte (definizione e `/api/ping`); deve contenerne tre, con la chiamata anche in `/readyz`.
+- [x] **M1-01** La sonda di prontezza fa ripartire il lavoro periodico (P0)
+  - *Prova*: `server.js` contiene `wakeScheduledWork` in definizione, `/api/ping` e `/readyz`; test HTTP con timer disattivato.
   - *Accetta quando*: con il solo health check di Render, promemoria, scadenze e riepilogo girano lo stesso.
 - [ ] **M1-02** L'archivio non viene riscaricato se non è cambiato (P1)
   - *Prova che manca*: `server.js` non gestisce `If-None-Match`.

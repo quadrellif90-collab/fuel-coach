@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — roadmap auto-calcolata (7 milestone, 36 passi).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.17.11 (roadmap M1-01 chiusa).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,19 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.17.10)
+## Stato attuale (4.17.11)
+
+- **Pubblicato**: **4.17.11** — prima milestone chiusa dalla roadmap.
+  - `/readyz` chiama `wakeScheduledWork()` oltre a `/api/ping`: il health check
+    di Render, che interroga la sonda ogni pochi secondi, fa ora partire coda,
+    promemoria, scadenze e riepilogo anche quando nessuno chiama il ping.
+  - Il giro resta limitato a uno al minuto da `WAKE_MIN_INTERVAL_MS`.
+  - Test comportamentale in `test/ops-probe.test.js` con `FC_DISABLE_JOBS=1`:
+    `workMinutes` torna a zero e `probes.ping` resta zero, quindi l'unica causa
+    possibile è la sonda.
+  - La roadmap chiude M1-01 da sé al prossimo ricalcolo (16/36).
+
+## Stato precedente (4.17.10)
 
 - **Pubblicato**: **4.17.10** — pulizia:
   - eliminati gli **8 branch locali** di lavoro abbandonati e, con il workflow

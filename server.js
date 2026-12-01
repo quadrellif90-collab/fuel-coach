@@ -39,7 +39,7 @@ const connectionRoutes = require('./routes/connections.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.17.10';
+let APP_VERSION = '4.17.11';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5639,6 +5639,13 @@ const server = http.createServer((req, res) => {
 
   if (pathname === '/readyz' || pathname === '/opsz') {
     noteProbe(pathname === '/readyz' ? 'readyz' : 'opsz', pathname);
+    /* Il health check di Render chiama /readyz ogni pochi secondi: è la
+       sveglia più affidabile che abbia il servizio. Senza questa riga il
+       lavoro periodico girava solo con /api/ping, che nessuno chiama, e i
+       promemoria si fermavano quando il timer del processo si fermava.
+       wakeScheduledWork limita il giro a uno al minuto: il polling fitto non
+       moltiplica il lavoro. */
+    if (storageReady && state) wakeScheduledWork();
     void (async function () {
       const ready = storageReady && !storageBlocker() && await storageProbe();
       const ops = state && state.ops || {};

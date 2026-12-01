@@ -190,3 +190,58 @@ test('stato operativo: un backup fuori sede troppo vecchio fa scattare la sonda'
   assert.equal(opsStatus(Object.assign({}, base, { backupAt: hoursAgo(1), ready: false })).ok, false);
   assert.equal(opsStatus(Object.assign({}, base, { backupAt: hoursAgo(1), workAt: hoursAgo(30), bootAt: hoursAgo(9) })).ok, false);
 });
+
+test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout: 30000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-readyz-'));
+  const pass = crypto.randomBytes(18).toString('hex');
+  const port = await freePort();
+  /* Senza il timer interno: se il lavoro gira, l'unica causa è la sonda. */
+  const env = {
+    PATH: process.env.PATH,
+    NODE_ENV: 'test',
+    FC_DISABLE_JOBS: '1',
+    PORT: String(port),
+    DATA_DIR: dir,
+    COACH_PASSWORD: pass,
+    ADMIN_PASSWORD: pass
+  };
+  let child;
+  t.after(async () => {
+    if (child && child.exitCode === null) { child.kill(); await once(child, 'exit'); }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  let output = '';
+  child = spawn(process.execPath, ['server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', (b) => { output += b; });
+  child.stderr.on('data', (b) => { output += b; });
+  const base = 'http://127.0.0.1:' + port;
+  const get = async (url) => {
+    const r = await fetch(base + url);
+    return { status: r.status, body: await r.json() };
+  };
+  let ready = null;
+  for (let i = 0; i < 200; i += 1) {
+    try {
+      const r = await get('/readyz');
+      if (r.status === 200) { ready = r; break; }
+    } catch (e) { /* il server sta ancora ascoltando */ }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(ready, 'il server non è diventato pronto: ' + output.slice(-500));
+
+  /* Il primo /readyz del polling ha già svegliato il lavoro: la sonda lo
+     dichiara con workMinutes a zero e la cron fresca. Nessun /api/ping viene
+     chiamato in questo test. */
+  let ops = await get('/opsz');
+  assert.equal(ops.body.workMinutes, 0, '/readyz deve far partire il lavoro periodico');
+  assert.equal(ops.body.cron, true, 'senza sveglia esterna la cron resterebbe ferma');
+  assert.ok(ops.body.probes.readyz >= 2, 'le sonde del polling sono state contate');
+  assert.equal(ops.body.probes.ping, 0, 'il test non ha mai chiamato /api/ping');
+
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const at = server.indexOf("pathname === '/readyz' || pathname === '/opsz'");
+  assert.ok(at > 0, 'manca la rotta condivisa /readyz e /opsz');
+  const block = server.slice(at, at + 900);
+  assert.match(block, /noteProbe\(pathname === '\/readyz' \? 'readyz' : 'opsz'/, 'la sonda deve essere contata');
+  assert.match(block, /wakeScheduledWork\(\)/, '/readyz deve svegliare il lavoro periodico');
+});

@@ -65,7 +65,8 @@ const RULES = [
 
   /* ---------- M1 — affidabilità dell'esecuzione ---------- */
   { id: 'M1-01', evidence: [
-    /* definizione, /api/ping e /readyz: tre chiamate. Oggi sono due. */
+    /* definizione, /api/ping e /readyz: tre chiamate. Il commento della sonda
+       non è la prova; serve la chiamata vera in entrambe le rotte. */
     { file: 'server.js', has: 'wakeScheduledWork', min: 3 }
   ] },
   { id: 'M1-02', evidence: [
