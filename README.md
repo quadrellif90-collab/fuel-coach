@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.19.2** (vedi `CHANGELOG.md`).
+Versione corrente: **4.19.3** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -22,6 +22,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 | `WORKLOG.md` | stato e ripresa del lavoro da un altro modello o computer |
 | `ROADMAP.md` | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
 | `LICENSE` | condizioni d'uso proprietarie |
+| `PROPRIETA.md` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
 
 ## Roadmap
 

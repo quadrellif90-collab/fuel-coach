@@ -62,7 +62,45 @@ proprietà esclusiva. Il Programma è concesso in uso, non venduto né ceduto.
    La legge italiana. Per ogni controversia è competente il foro dell'autore,
    salvo diversa norma inderogabile.
 
-9. Autorizzazioni
+9. Diritti d'autore, marchi e brevetti
+   a. Il Programma è protetto dal diritto d'autore come opera dell'ingegno
+      (legge 22 aprile 1941 n. 633, articoli 1–2, e articolo 64-bis per il
+      software) e il codice sorgente è **inoltre** informazione riservata e
+      segreto commerciale del suo titolare (decreto legislativo 10 febbraio 2005
+      n. 30, articoli 98–99).
+   b. Questa licenza **non concede alcuna licenza su brevetti**, domande di
+      brevetto, modelli di utilità o disegni: nessun diritto su di essi passa a
+      chi usa o legge il Programma, né per implicazione né per esaurimento.
+   c. Nessun diritto è concesso sul nome, sul marchio o sul logo «Fuel Coach»:
+      restano del titolare, e non possono essere registrati, depositati o usati da
+      altri senza accordo scritto.
+   d. **Stato dei brevetti, dichiarato per correttezza**: alla data di questa
+      licenza non è depositata alcuna domanda di brevetto sul Programma. In
+      Italia e in Europa il software «in quanto tale» non è brevettabile (art. 45
+      del Codice della proprietà industriale; art. 52 della Convenzione sul
+      brevetto europeo): lo sarebbe solo un'invenzione con un effetto tecnico
+      ulteriore, e solo dopo una domanda e un esame. Chi legge questa licenza non
+      deve quindi ritenere che esistano brevetti sul Programma, né che questa
+      licenza ne conceda l'uso.
+   e. Le idee, i metodi e i principi alla base del Programma non sono
+      brevettabili e non sono oggetto di questa licenza: ciò che è protetto è
+      l'espressione concreta — il codice, la struttura, i testi, l'interfaccia.
+
+10. Come si dimostra la paternità
+   a. Il repository è **privato** e la storia dei commit (`git log`) riporta
+      autore e data di ogni modifica: è la prova documentale del lavoro.
+   b. `PROVENANCE.txt` contiene l'impronta **SHA-256** di ogni file del
+      Programma, rigenerata a ogni pubblicazione: due copie identiche hanno le
+      stesse impronte, e una copia modificata se ne distingue.
+   c. Le intestazioni `X-Copyright` e `X-License` su ogni risposta del server, la
+      rotta `/api/license` e l'avviso visibile nell'interfaccia dichiarano il
+      titolare a chiunque usi l'applicazione pubblicata.
+   d. Nessuna di queste misure rende illeggibile il programma a chi lo usa: una
+      applicazione web consegna il proprio JavaScript al browser. Le tutele
+      reali sono l'accesso riservato, il diritto d'autore, il segreto
+      commerciale e la prova della paternità — non l'offuscamento.
+
+11. Autorizzazioni
    Per una licenza d'uso (anche per un altro titolare, per un'azienda o per un
    uso commerciale) serve un accordo scritto con l'autore.
 

@@ -1,0 +1,41 @@
+name: Impronta dei sorgenti
+
+# Rigenera PROVENANCE.txt (SHA-256 di ogni file) a ogni push su main e lo salva
+# da sé, come fa la roadmap: è la prova della paternità e il modo di accorgersi di
+# una modifica fatta fuori dal repository. Il commit porta [skip ci] per non
+# riavviare la pipeline su un file che cambia solo lui.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Calcola l'impronta
+        run: node scripts/provenance.js
+      - name: Salva se è cambiata
+        run: |
+          set -euo pipefail
+          git config user.name 'fuel-coach provenance'
+          git config user.email 'quadrellif90-collab@users.noreply.github.com'
+          if git diff --quiet -- PROVENANCE.txt; then
+            echo 'PROVENANCE.txt già allineato.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git add PROVENANCE.txt
+          git commit -m 'chore(provenance): impronta dei sorgenti [skip ci]'
+          git push
+          echo 'PROVENANCE.txt aggiornato e salvato.' >> "$GITHUB_STEP_SUMMARY"

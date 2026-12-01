@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.2 (letture per tutti, scritture per ruolo).
+Ultimo aggiornamento: 01/12/2026 — rilascio 4.19.3 (audit segreti, licenza rafforzata, impronta dei sorgenti).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,31 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.19.2)
+## Stato attuale (4.19.3)
+
+- **Pubblicato**: **4.19.3** — audit dei segreti e protezione dei sorgenti:
+  - **fuga trovata e rimossa**: la password di collaudo di un atleta era scritta
+    nel WORKLOG (il controllo dei segreti della CI non la vedeva: non è
+    un'assegnazione a una variabile). Ora il documento dice di cambiarla senza il
+    valore. Nessun'altra credenziale con valore nel repository.
+  - `LICENSE` rafforzata: diritto d'autore (633/1941) e segreto commerciale
+    (d.lgs. 30/2005 artt. 98–99); **nessuna licenza su brevetti o marchi**;
+    dichiarato che **non esiste alcuna domanda di brevetto** e che il software in
+    quanto tale non è brevettabile (art. 45 CPI, art. 52 CBE).
+  - `PROPRIETA.md`: cosa è protetto e con quale norma, come si dimostra la
+    paternità, **cosa non protegge**, cosa fare se qualcuno copia.
+  - `PROVENANCE.txt` + `scripts/provenance.js` + workflow *Impronta dei
+    sorgenti*: SHA-256 di ogni file, rigenerato a ogni push su main.
+  - Corretti due test miei (`test/access.test.js`): tre ruoli invece di quattro,
+    e letture elencate per l'amministratore che ha `*`.
+- **Da fare tu**: cambiare la password di collaudo di `mattia.collinucci`;
+  creare l'account del nutrizionista e solo dopo accendere la separazione;
+  dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su `faadc13` era rossa per i due test miei (ora
+  corretti); il workflow *Impronta dei sorgenti* deve ancora scrivere
+  `PROVENANCE.txt` la prima volta.
+
+## Stato precedente (4.19.2)
 
 - **Pubblicato**: **4.19.2** — regola dei permessi resa effettiva:
   - `access.effectivePermissions(role, separazione)`: le letture non si tolgono
@@ -186,9 +210,9 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
   ripristino su un'istanza di prova, DPIA e supporto.
 - **Attenzione — effetto collaterale della verifica**: per entrare come atleta ho
   fatto generare (dall'amministratore) una password temporanea e ne ho impostata
-  una nota su **Mattia Collinucci** (`mattia.collinucci`, password di collaudo
-  `Verifica2026!`, sessioni e inviti revocati). Va cambiata prima di consegnare
-  l'accesso all'atleta vero.
+  una di collaudo su **Mattia Collinucci** (`mattia.collinucci`), con sessioni e
+  inviti revocati. **La password non è scritta qui**: va cambiata dal coach prima
+  di consegnare l'accesso all'atleta vero.
 
 ## Stato precedente (4.18.1)
 

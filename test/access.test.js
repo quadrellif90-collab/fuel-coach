@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const access = require('../access.js');
 
-test('ruoli previsti: admin, coach, atleta', function () {
-  assert.deepStrictEqual(access.ROLES, ['admin', 'coach', 'atleta']);
+test('ruoli previsti: amministratore, coach, nutrizionista, atleta', function () {
+  assert.deepStrictEqual(access.ROLES, ['admin', 'coach', 'nutrizionista', 'atleta']);
 });
 
 test('l\'amministratore può tutto', function () {
@@ -151,14 +151,17 @@ test('tutti vedono tutto: i permessi di lettura non si tolgono a nessuno', funct
   const reads = function (list) {
     return list.filter(function (action) { return /:read$/.test(action); });
   };
-  ['coach', 'nutrizionista', 'admin'].forEach(function (role) {
+  ['coach', 'nutrizionista'].forEach(function (role) {
+    assert.ok(reads(access.permissionsFor(role)).length > 0, role + ': deve avere letture');
     assert.deepEqual(
       reads(access.effectivePermissions(role, true)),
       reads(access.permissionsFor(role)),
       role + ': le letture non devono cambiare'
     );
-    assert.ok(reads(access.permissionsFor(role)).length > 0, role + ': deve avere letture');
   });
+  /* L'amministratore ha `*`, che comprende ogni lettura: non si elencano. */
+  assert.deepEqual(access.effectivePermissions('admin', true), access.permissionsFor('admin'));
+  assert.ok(access.effectivePermissions('admin', true).indexOf('*') >= 0, 'admin conserva il permesso pieno');
 });
 
 test('con la separazione accesa il coach non scrive nutrizione né salute, e il resto resta', function () {

@@ -1,5 +1,35 @@
 # Changelog
 
+## [4.19.3] — 2026-12-01
+
+### Audit dei segreti e protezione dei sorgenti
+- **Trovata e rimossa una vera fuga**: il WORKLOG riportava la password di
+  collaudo di un atleta, scritta da me durante la verifica. Un file del repository
+  lo legge chiunque abbia il codice, e il controllo dei segreti della CI non la
+  vedeva perché non è un'assegnazione a una variabile d'ambiente. Ora il documento
+  dice che quella password va cambiata, **senza il valore**.
+- Nessun'altra credenziale con un valore nel repository: le chiavi non sono mai
+  scritte, `.env.example` elenca solo i nomi, e il nome dell'account GitHub non è
+  un segreto (compare nell'indirizzo del repository).
+- **`LICENSE` rafforzata**: diritti d'autore (legge 633/1941) e segreto
+  commerciale (d.lgs. 30/2005, artt. 98–99); **nessuna licenza su brevetti,
+  domande, modelli o disegni**, nemmeno per implicazione; nessun diritto sul
+  marchio; **dichiarato che oggi non esiste alcuna domanda di brevetto** e che in
+  Italia e in Europa il software «in quanto tale» non è brevettabile (art. 45 CPI,
+  art. 52 CBE).
+- **`PROPRIETA.md`**: cosa è protetto e con quale norma, come si dimostra la
+  paternità (storia dei commit, impronte, avvisi nell'app), **cosa non protegge**
+  (un'app web consegna il JavaScript; la licenza non ferma un copiatore
+  determinato; il marchio non è registrato), cosa fare se qualcuno copia.
+- **`PROVENANCE.txt` + `scripts/provenance.js` + workflow *Impronta dei
+  sorgenti***: SHA-256 di ogni file, rigenerato e salvato a ogni push su `main`.
+  Due copie identiche hanno le stesse impronte, una copia modificata se ne
+  distingue; gli hash non rivelano il contenuto.
+
+### Corretti due test miei
+- `test/access.test.js` elencava ancora tre ruoli (ora sono quattro) e pretendeva
+  permessi di lettura elencati per l'amministratore, che ha `*`.
+
 ## [4.19.2] — 2026-12-01
 
 ### Tutti vedono tutto, ognuno modifica ciò che gli compete
