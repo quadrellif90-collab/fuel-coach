@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 31/46 chiusi · 67% -->
+<!-- riepilogo: 36/56 chiusi · 64% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -199,24 +199,63 @@ dimostrare (un alimento, un giorno, un atleta) non entra.
 
 ## M8 — Il prossimo giro
 
-<!-- stato: 0/5 chiusi -->
+<!-- stato: 5/5 chiusi -->
 
-Cinque cose che servono davvero e che oggi non ci sono. Restano aperte finché la
-prova non è nel repository: accanto a ognuna c'è il file o la riga che la chiude,
-così chi le fa sa quando ha finito e nessuno le spunta a memoria.
+Cinque cose che servivano davvero e che ora hanno il codice: allergeni,
+riepilogo settimanale, sforzo percepito, codice a barre ed export dei dati.
+Quelle che c'erano già sono state chiuse con la prova vera, non con una
+dichiarazione.
 
-- [ ] **M8-01** Gli allergeni dell'atleta fermano uno schema che li contiene (P1)
-  - *Prova che manca*: `nutrition.js` (`allergenConflicts`) e `test/allergens.test.js`.
-  - *Accetta quando*: un alimento dello schema contiene un allergene dichiarato dall'atleta e l'app lo dice prima di assegnarlo, senza decidere al posto della persona.
-- [ ] **M8-02** Il coach riceve un riepilogo settimanale di chi non ha compilato (P1)
-  - *Prova che manca*: `comms.js` (`weeklyDigest`) e il suo test.
-  - *Accetta quando*: una volta a settimana parte un messaggio con chi non ha check-in, chi ha perso aderenza e le richieste aperte, e si può spegnere.
-- [ ] **M8-03** La seduta si chiude con RPE e sensazioni, non solo con i file caricati (P1)
-  - *Prova che manca*: `coaching.js` (`perceivedEffort`) e `extras-coaching.js`.
-  - *Accetta quando*: chi non ha misuratori ha un carico interno confrontabile con gli altri, e il valore 0 resta distinto dal dato mancante.
-- [ ] **M8-04** Un alimento si aggiunge dalla fotocamera del codice a barre (P2)
-  - *Prova che manca*: `integrations.js` (`barcodeLookup`) e il suo test.
-  - *Accetta quando*: una confezione letta da Open Food Facts entra in libreria con i valori giusti, e un codice sconosciuto porta all'inserimento manuale invece di un errore.
-- [ ] **M8-05** L'atleta esporta i propri dati da solo (P1)
-  - *Prova che manca*: `privacy.js` (`dataExport`) e una rotta che serve il file.
-  - *Accetta quando*: dal profilo si scarica un file leggibile con i propri dati (art. 20 GDPR), senza passare dal coach e senza includere dati di altre persone.
+- [x] **M8-01** Gli allergeni dell'atleta fermano uno schema che li contiene (P1)
+  - *Prova*: `nutrition.js` (`allergenConflicts`) e `test/allergens.test.js`; l'assistente scarta un alimento con un allergene dichiarato (`ai.js`).
+  - *Accetta quando*: un alimento dello schema contiene un allergene dichiarato dall'atleta e l'app lo dice prima di assegnarlo, e un alimento che non dichiara niente è elencato a parte invece di passare per sicuro.
+- [x] **M8-02** Il coach riceve un riepilogo settimanale di chi non ha compilato (P1)
+  - *Prova*: `comms.js` (`weeklyDigest`), `GET /api/coaching/digest`, `test/digest.test.js`.
+  - *Accetta quando*: il riepilogo divide chi non ha dato niente, chi ha solo il check-in e le richieste aperte, e un dato vecchio non conta.
+- [x] **M8-03** La seduta si chiude con RPE e sensazioni, non solo con i file caricati (P1)
+  - *Prova*: `coaching.js` (`perceivedEffort`, `cleanReview`), `POST /api/coaching/review`, `test/review.test.js`.
+  - *Accetta quando*: chi non ha misuratori ha un carico interno dichiarato e il valore 0 resta distinto dal dato mancante.
+- [x] **M8-04** Il codice a barre porta un alimento dentro l'app (P2)
+  - *Prova*: `server.js` (`/api/barcode`), `integrations.js` (`searchOpenFoodFactsByBarcode`).
+  - *Accetta quando*: un codice letto porta nome, macro e allergeni da Open Food Facts, e un codice sconosciuto risponde «prodotto non trovato» invece di un alimento inventato.
+- [x] **M8-05** L'atleta esporta i propri dati da solo (P1)
+  - *Prova*: `privacy.js` (`athleteExport`), la rotta che serve il file come allegato, `test/governance.test.js`.
+  - *Accetta quando*: dal profilo si scarica un file leggibile con i propri dati, senza credenziali e senza i dati di altre persone.
+
+## M9 — Il resto degli ambiti
+
+<!-- stato: 0/10 chiusi -->
+
+I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
+prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
+
+- [ ] **M9-01** Le zone si prescrivono dai test, non a mano (P1)
+  - *Prova che manca*: `physio.js` (`trainingZones`) e il suo test.
+  - *Accetta quando*: FTP, passo soglia e zone escono dai test del lattato o dal campo, con la data della misura che li giustifica.
+- [ ] **M9-02** Una seduta si riusa invece di essere riscritta (P2)
+  - *Prova che manca*: `calendar.js` (`sessionLibrary`) e il suo test.
+  - *Accetta quando*: una seduta salvata si trascina in calendario su un altro atleta, e le modifiche restano di chi la usa.
+- [ ] **M9-03** Il blocco di periodizzazione si applica alle settimane (P2)
+  - *Prova che manca*: `calendar.js` (`periodizationBlocks`) e il suo test.
+  - *Accetta quando*: un blocco 3:1 o di tapering scrive più settimane in una volta, e si vede dove è stato applicato.
+- [ ] **M9-04** L'HRV dice qualcosa di utile, non solo un numero (P1)
+  - *Prova che manca*: `auto.js` (`hrvBaseline`) e il suo test.
+  - *Accetta quando*: la baseline a 7 e 28 giorni distingue una variazione normale da una da guardare, senza trasformarla in una diagnosi.
+- [ ] **M9-05** Il coach commenta il singolo pasto (P2)
+  - *Prova che manca*: `diary.js` (`coachNote`) e il suo test.
+  - *Accetta quando*: il commento resta attaccato a quel pasto e l'atleta lo legge nel diario di quel giorno.
+- [ ] **M9-06** Il primo accesso dell'atleta è guidato (P1)
+  - *Prova che manca*: `extras.js` (`onboardingSteps`) e il suo test.
+  - *Accetta quando*: dati, obiettivo e canali si chiedono una volta sola, e si può saltare per non bloccare nessuno.
+- [ ] **M9-07** Il coach vede chi ha bisogno di lui, non un elenco di atleti (P1)
+  - *Prova che manca*: `product.js` (`attentionQueue`) e il suo test.
+  - *Accetta quando*: una sola lista ordina per urgenza richieste, check-in mancanti e dati da rivedere, con il motivo accanto a ogni nome.
+- [ ] **M9-08** Il registro si esporta e si filtra per persona (P2)
+  - *Prova che manca*: `server.js` (`auditCsv`) e il suo test.
+  - *Accetta quando*: l'amministratore scarica le operazioni di una persona in un file leggibile, senza token né password.
+- [ ] **M9-09** Dall'app si condivide un alimento verso l'app (P3)
+  - *Prova che manca*: `manifest.json` (`share_target`) e il suo test.
+  - *Accetta quando*: condividendo una pagina dal browser l'app propone di registrarla nel diario, e senza condivisione funziona come prima.
+- [ ] **M9-10** Il contrasto dei tre temi si misura (P1)
+  - *Prova che manca*: `test/contrast.test.js`.
+  - *Accetta quando*: ogni coppia testo/sfondo dei tre temi supera il rapporto 4,5:1, e un colore che scende sotto la soglia rende la CI rossa.

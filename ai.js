@@ -63,7 +63,8 @@ function buildContext(state, athlete, domain) {
         kcal: Number(food.kcal) || 0,
         p: Number(food.p) || 0,
         c: Number(food.c) || 0,
-        fat: Number(food.fat) || 0
+        fat: Number(food.fat) || 0,
+        allergens: String(food.allergens || '')
       };
     });
   const schemes = (Array.isArray(state && state.schemes) ? state.schemes : [])
@@ -77,6 +78,9 @@ function buildContext(state, athlete, domain) {
     foodIds: foods.map(function (food) { return food.id; }),
     schemes: schemes,
     loads: nutrition.LOADS.slice(),
+    /* Allergeni dichiarati dall'atleta: l'assistente non deve proporre un
+       alimento che li contiene, e quelli che li contengono si scartano. */
+    allergens: nutrition.normalizeAllergens(athlete && athlete.allergens),
     sports: SPORTS.slice(),
     meals: diary.MEALS.slice(),
     athlete: athlete && athlete.id ? {
@@ -128,6 +132,9 @@ function buildMessages(input) {
   lines.push('Giorni: 0 = lunedì, 6 = domenica.');
   if (domain === 'nutrition') {
     lines.push('Pasti ammessi: ' + (ctx.meals || []).join(', ') + '.');
+    if (Array.isArray(ctx.allergens) && ctx.allergens.length) {
+      lines.push('Allergeni dichiarati dall\'atleta: ' + ctx.allergens.join(', ') + ' — non proporre alimenti che li contengono.');
+    }
     lines.push('Carichi ammessi: ' + (ctx.loads || []).join(', ') + '.');
     lines.push('Alimenti disponibili (id · nome · kcal per 100 g · proteine · carboidrati · grassi):');
     (ctx.foods || []).slice(0, 120).forEach(function (food) {
@@ -210,8 +217,18 @@ function keyOf(value, fallback) {
   return key || String(fallback || '');
 }
 
-function macro(value) {
-  if (value === null || value === undefined || value === '') return null;
+/* Allergene dichiarato che compare nell'alimento: '' se non c'è conflitto. */
+function conflictOf(food, allergens) {
+  const declared = String((food && food.allergens) || '').toLowerCase();
+  if (!declared) return '';
+  const wanted = Array.isArray(allergens) ? allergens : [];
+  for (let index = 0; index < wanted.length; index += 1) {
+    if (declared.indexOf(wanted[index]) >= 0) return wanted[index];
+  }
+  return '';
+}
+
+function macro(value) {  if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.min(100, n);
@@ -311,6 +328,16 @@ function cleanNutrition(raw, ctx, report) {
         return;
       }
       if (items.some(function (row) { return row.foodId === foodId; })) return;
+      /* Un alimento che contiene un allergene dichiarato dall'atleta non entra
+         nella proposta: si scarta e si dice quale, invece di proporlo. */
+      if (foodId.indexOf('new:') !== 0) {
+        const libraryFood = (ctx.foods || []).find(function (food) { return food && food.id === foodId; }) || null;
+        const clash = conflictOf(libraryFood, ctx.allergens);
+        if (clash) {
+          if (report.allergens) report.allergens.push(String((libraryFood && libraryFood.name) || foodId) + ' (' + clash + ')');
+          return;
+        }
+      }
       items.push({ foodId: foodId, grams: amount });
     });
     if (items.length) meals.push({ name: name, items: items });
@@ -372,10 +399,15 @@ function parseProposal(value, options) {
   const ctx = opts.context || {};
   const raw = jsonOf(value);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'la risposta non è un JSON valido' };
-  const report = { unknown: [], mapped: [] };
+  const report = { unknown: [], mapped: [], allergens: [] };
   const cleaned = domain === 'nutrition' ? cleanNutrition(raw, ctx, report) : cleanTraining(raw, ctx, report);
   if (cleaned.error) return cleaned;
-  return { value: cleaned.value, unknown: report.unknown.slice(0, 20), mapped: report.mapped.slice(0, 20) };
+  return {
+    value: cleaned.value,
+    unknown: report.unknown.slice(0, 20),
+    mapped: report.mapped.slice(0, 20),
+    allergens: report.allergens.slice(0, 20)
+  };
 }
 
 /* Riga leggibile per la scheda: dice cosa contiene la proposta, non la loda. */

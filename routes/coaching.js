@@ -1,11 +1,12 @@
 'use strict';
 const crypto = require('crypto');
 const C = require('../coaching');
+const commsBook = require('../comms.js');
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
 const list = value => Array.isArray(value) ? value : [];
 
 async function commit(ctx, athlete, changes) {
-  changes = Object.assign({ fuelTrials: list(athlete.fuelTrials), planRequests: list(athlete.planRequests), planHistory: list(athlete.planHistory), planRevision: Number(athlete.planRevision) || 0, coachingIntro: athlete.coachingIntro || '' }, changes);
+  changes = Object.assign({ fuelTrials: list(athlete.fuelTrials), sessionReviews: list(athlete.sessionReviews), planRequests: list(athlete.planRequests), planHistory: list(athlete.planHistory), planRevision: Number(athlete.planRevision) || 0, coachingIntro: athlete.coachingIntro || '' }, changes);
   const before = {};
   Object.keys(changes).forEach(key => { before[key] = athlete[key]; athlete[key] = changes[key]; });
   const previousTime = ctx.state.updatedAt;
@@ -20,7 +21,7 @@ function publicSummary(ctx, a) {
   const currentPlan = C.planSnapshot(ctx.state, a);
   const history = list(a.planHistory);
   const last = history[history.length - 1];
-  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
+  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
 }
 async function handle(ctx) {
   if (!/^\/api\/coaching(?:\/|$)/.test(ctx.pathname)) return false;
@@ -77,6 +78,20 @@ async function handle(ctx) {
   } else if (ctx.pathname === '/api/coaching/intro' && method === 'POST') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach modifica le istruzioni' });
     changes = { coachingIntro: String(body.text || '').trim().slice(0, 1000) }; action = 'coaching.intro';
+  } else if (ctx.pathname === '/api/coaching/review' && method === 'POST') {
+    /* Come è andata la seduta: lo registra l'atleta, perché è il suo sforzo
+       percepito; il coach lo legge accanto ai file caricati. */
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'lo sforzo percepito lo registra l’atleta' });
+    const cleaned = C.cleanReview(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    if (list(a.sessionReviews).length >= 500) return ctx.json(ctx.res, 409, { error: 'raggiunte 500 sedute registrate: elimina una registrazione precedente' });
+    changes = { sessionReviews: list(a.sessionReviews).concat(Object.assign({ id: id('rev'), createdAt: Date.now() }, cleaned.value)) };
+    action = 'coaching.review';
+  } else if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
+    /* Riepilogo settimanale del coach: si legge quando serve, senza aspettare
+       un invio. Conta chi non ha compilato, non valuta l'atleta. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'il riepilogo è del coach' });
+    return ctx.json(ctx.res, 200, commsBook.weeklyDigest(ctx.state, { today: ctx.today }));
   } else return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
   const notice = message ? ctx.notify(message.to, message.text, { kind: 'coaching', athleteId: a.id }) : null;
   if (!(await commit(ctx, a, changes))) {

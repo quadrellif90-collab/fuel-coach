@@ -156,13 +156,61 @@ function shoppingText(list) {
   return lines.join('\n').trim();
 }
 
+/* Allergeni: gli stessi nomi che usano le etichette e Open Food Facts. Non
+   sono una diagnosi e non sostituiscono l'etichetta: l'app dice cosa risulta
+   dichiarato, e quando un alimento non dichiara niente lo dice invece di
+   rassicurare. */
+const ALLERGENS = ['glutine', 'lattosio', 'uova', 'pesce', 'crostacei', 'frutta a guscio', 'soia', 'sedano', 'senape', 'sesamo'];
+
+function normalizeAllergens(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.forEach(function (value) {
+    const wanted = String(value || '').trim().toLowerCase().slice(0, 40);
+    if (!wanted || out.indexOf(wanted) >= 0) return;
+    out.push(wanted);
+  });
+  return out.slice(0, 20);
+}
+
+/* Conflitti fra ciò che l'atleta dichiara e ciò che uno schema contiene.
+   `unknown` elenca gli alimenti che non dichiarano allergeni: sono quelli su
+   cui l'app non può dire niente, e vanno guardati sull'etichetta. */
+function allergenConflicts(scheme, foods, allergens) {
+  const wanted = normalizeAllergens(allergens);
+  const byId = {};
+  (Array.isArray(foods) ? foods : []).forEach(function (food) { if (food && food.id) byId[food.id] = food; });
+  const rows = [];
+  const unknown = [];
+  (scheme && Array.isArray(scheme.meals) ? scheme.meals : []).forEach(function (meal) {
+    (meal && Array.isArray(meal.items) ? meal.items : []).forEach(function (item) {
+      const food = byId[String((item && item.foodId) || '')];
+      if (!food) return;
+      const declared = String(food.allergens || '').toLowerCase();
+      if (!declared) {
+        const name = String(food.name || food.id);
+        if (unknown.indexOf(name) < 0) unknown.push(name);
+        return;
+      }
+      wanted.forEach(function (allergen) {
+        if (declared.indexOf(allergen) < 0) return;
+        rows.push({ meal: String(meal.name || ''), foodId: food.id, name: String(food.name || food.id), allergen: allergen });
+      });
+    });
+  });
+  return { rows: rows, allergens: wanted, unknown: unknown.slice(0, 40) };
+}
+
 module.exports = {
   LOADS: LOADS,
   MODES: MODES,
   DAYS: DAYS,
+  ALLERGENS: ALLERGENS,
   isLoad: isLoad,
   isMode: isMode,
   normalizePresets: normalizePresets,
+  normalizeAllergens: normalizeAllergens,
+  allergenConflicts: allergenConflicts,
   dayLoads: dayLoads,
   effectiveWeek: effectiveWeek,
   changeLoad: changeLoad,

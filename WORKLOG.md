@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.21.0 (l'assistente propone alimenti nuovi, che entrano in libreria solo se approvati).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.22.0 (allergeni, riepilogo settimanale, sforzo percepito; M8 chiuso, M9 aperto).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,35 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.21.0)
+## Stato attuale (4.22.0)
+
+- **Pubblicato**: **4.22.0** — tre cose nuove e la roadmap allineata al codice:
+  - `nutrition.js`: `ALLERGENS`, `normalizeAllergens`, `allergenConflicts` —
+    conflitto per alimento e pasto, e `unknown` per gli alimenti che **non
+    dichiarano** allergeni (da guardare sull'etichetta, non «sicuri»).
+  - `ai.js`: gli allergeni dell'atleta entrano nel contesto e nei messaggi;
+    l'item che contiene un allergene si **scarta** e finisce in `allergens`
+    (non in silenzio).
+  - `comms.js`: `weeklyDigest` con chi non ha dato niente, chi ha solo il
+    check-in e le richieste aperte; `GET /api/coaching/digest`.
+  - `coaching.js`/`routes/coaching.js`: `perceivedEffort` (1–10, vuoto ≠ 0),
+    `cleanReview` (niente futuro, almeno sforzo o nota), `POST
+    /api/coaching/review` su `sessionReviews` (max 500).
+  - Roadmap: **M8 chiuso 5/5** (due passi erano già nel codice: barcode ed
+    export dell'atleta), **M9 aperta** con i dieci passi che restano per tutti
+    gli ambiti. Totale 36/56.
+- **Cosa resta davvero** (M9, aperti con la prova): zone prescrittive dai test,
+  libreria di sedute, blocchi di periodizzazione, HRV con baseline, commento del
+  coach sul singolo pasto, primo accesso guidato, coda «chi ha bisogno di me»,
+  registro esportabile, condivisione verso l'app, contrasto dei tre temi.
+- **Da fare tu** (invariato): `AI_API_KEY` per accendere l'assistente; password
+  di collaudo di `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione, la generazione con un fornitore
+  vero, e le nuove rotte (`/api/coaching/digest`, `/api/coaching/review`) in un
+  browser reale: le prove sono i test puri e HTTP.
+
+## Stato precedente (4.21.0)
 
 - **Pubblicato**: **4.21.0** — l'assistente può proporre **alimenti nuovi**, che
   entrano in libreria solo con l'approvazione:

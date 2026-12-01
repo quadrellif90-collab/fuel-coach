@@ -305,6 +305,34 @@
     return lines.join('\n');
   }
 
+  /* Riepilogo settimanale per il coach: chi non ha compilato niente, chi ha
+     solo il check-in, chi ha una richiesta di adattamento aperta. È un elenco
+     di nomi e conteggi, non una pagella: nessuna valutazione dell'atleta. */
+  function weeklyDigest(state, options) {
+    var opts = options || {};
+    var to = isDate(opts.today) ? String(opts.today) : todayStamp(opts.now);
+    var from = addDays(to, -6);
+    var athletes = Array.isArray(state && state.athletes) ? state.athletes : [];
+    var missing = [];
+    var quiet = [];
+    var open = [];
+    athletes.forEach(function (a) {
+      if (!a || !a.id) return;
+      var name = String(a.name || a.id);
+      var diary = (a.foodLog || []).filter(function (r) { return r && r.date >= from && r.date <= to; }).length;
+      var checkin = (a.log || []).filter(function (r) { return r && r.date >= from && r.date <= to; }).length;
+      if (!diary && !checkin) missing.push(name);
+      else if (!diary) quiet.push(name);
+      (a.planRequests || []).forEach(function (r) { if (r && r.status === 'open' && open.indexOf(name) < 0) open.push(name); });
+    });
+    var lines = ['Riepilogo settimanale · ' + from + ' → ' + to, ''];
+    lines.push('Atleti seguiti: ' + athletes.length);
+    lines.push('Nessun dato negli ultimi sette giorni: ' + (missing.length ? missing.join(', ') : 'nessuno'));
+    lines.push('Solo check-in, nessun pasto: ' + (quiet.length ? quiet.join(', ') : 'nessuno'));
+    lines.push('Richieste di adattamento aperte: ' + (open.length ? open.join(', ') : 'nessuna'));
+    return { from: from, to: to, total: athletes.length, missing: missing, quiet: quiet, openRequests: open, text: lines.join('\n') };
+  }
+
   function statusLabel(status) {
     return STATUS[status] || 'in coda';
   }
@@ -348,6 +376,7 @@
     inQuietHours: inQuietHours,
     afterQuietHours: afterQuietHours,
     digestText: digestText,
+    weeklyDigest: weeklyDigest,
     statusLabel: statusLabel,
     channelLabel: channelLabel,
     triggerLabel: triggerLabel

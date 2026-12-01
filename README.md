@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.21.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.22.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -68,6 +68,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Archivio e versione**: stato archivio, versione in esecuzione, migrazioni
 - **Atleti**: anagrafica, peso, composizione corporea, accessi
 - **Check-in e test**: bioimpedenziometria, test del lattato con LT1/LT2/Dmax, VO2max, soglie, grafici con interpolazione, lettura automatica, obiettivo peso e periodizzazione dei carboidrati (solo coach)
+- **Seduta e riepilogo**: «come è andata» con sforzo percepito 1–10 e sensazioni (`POST /api/coaching/review`, il carico interno per chi non ha misuratori) e il riepilogo settimanale del coach con chi non ha compilato, chi ha solo il check-in e le richieste aperte (`GET /api/coaching/digest`)
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
 - **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
@@ -90,6 +91,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.
 - **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa piano — uno schema nuovo (o la riscrittura di uno schema scelto dalla persona, che tiene il suo identificativo), il giorno assegnato e l'eventuale predefinito del carico per la nutrizione; eventi di calendario e carico del giorno per l'allenamento. Il registro dice chi ha proposto e chi ha approvato.
 - **L'AI propone anche alimenti nuovi, ma non li inventa in silenzio**: usa gli alimenti della libreria e i giorni 0–6; può proporre alimenti nuovi con i valori per 100 g (le calorie incoerenti si ricalcolano dai macro 4/4/9, i valori fuori scala si fermano ai limiti). Restano nella proposta e entrano in libreria solo con l'approvazione, segnati `source: 'ai'` e `verified: false`; un nome che esiste già non si duplica, un alimento senza valori utilizzabili non entra, e i riferimenti sconosciuti si scartano e si contano (`unknown`).
+- **Allergeni**: `nutrition.allergenConflicts` dice quale alimento contiene un allergene dichiarato dall'atleta e in quale pasto, e quali alimenti non dichiarano niente (da guardare sull'etichetta, non da considerare sicuri); l'assistente scarta un alimento che contiene un allergene invece di proporlo.
 - **Senza chiave è spenta e lo dice**: `GET /api/ai/status` risponde `configured: false`; il riquadro spiega come accenderla e non compare la generazione.
 - **Conti del giorno calcolati da soli** (`auto.js`, `GET /api/auto/daily`): carico del giorno, schema effettivo, fabbisogno che ne segue, quanto è registrato, acqua, peso con la differenza sulle misure di almeno sette giorni, minuti degli ultimi sette giorni e **cosa manca**. Nessun dato mancante viene trasformato in una stima.
 

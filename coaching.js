@@ -84,5 +84,31 @@
       { label: 'Tolleranza', count: trials, detail: trials + ' prove di almeno 45 minuti con fastidio valutato negli ultimi 60 giorni', enough: trials >= 3 }
     ];
   }
-  return { REASONS: REASONS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+  /* Sforzo percepito della seduta: 1–10 intero. Zero non è "nessuno sforzo"
+     ma un valore che non esiste, e il dato mancante resta distinto. */
+  function perceivedEffort(value) {
+    if (value === '' || value == null) return null;
+    var n = Number(value);
+    if (!isFinite(n) || Math.round(n) !== n || n < 1 || n > 10) return NaN;
+    return n;
+  }
+
+  var FEELINGS = ['ottimo', 'bene', 'così così', 'stanco'];
+
+  /* Come è andata la seduta: data già svolta, sforzo percepito o nota.
+     Vive accanto ai file caricati: chi non ha misuratori ha il suo carico. */
+  function cleanReview(body, today) {
+    body = body || {};
+    var date = text(body.date || today, 10);
+    var effort = perceivedEffort(body.rpe);
+    var note = text(body.note, 1000);
+    var feeling = FEELINGS[Number(body.feeling)] || '';
+    if (!isDate(date)) return { error: 'scegli una data valida' };
+    if (date > today) return { error: 'la seduta è già avvenuta: scegli una data passata' };
+    if (Number.isNaN(effort)) return { error: 'lo sforzo percepito va da 1 a 10 (0 non è un valore valido)' };
+    if (effort === null && !note) return { error: 'scrivi almeno lo sforzo percepito o una nota' };
+    return { value: { date: date, rpe: effort, feeling: feeling, note: note } };
+  }
+
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
 });

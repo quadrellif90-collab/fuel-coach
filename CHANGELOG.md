@@ -1,5 +1,34 @@
 # Changelog
 
+## [4.22.0] — 2026-12-02
+
+### Allergeni, riepilogo del coach e sforzo percepito
+- **Allergeni** (`nutrition.js`): `ALLERGENS`, `normalizeAllergens` e
+  `allergenConflicts` dicono quale alimento di uno schema contiene un allergene
+  dichiarato dall'atleta e in quale pasto. Gli alimenti che **non dichiarano**
+  allergeni finiscono in `unknown`: non sono «sicuri», sono da guardare
+  sull'etichetta. L'assistente riceve gli allergeni e **scarta** un alimento che
+  li contiene, dichiarandolo in `allergens` invece di proporlo in silenzio.
+- **Riepilogo settimanale** (`comms.js`): `weeklyDigest` divide chi non ha dato
+  niente negli ultimi sette giorni, chi ha solo il check-in e le richieste di
+  adattamento aperte, con il testo pronto da leggere o inviare; `GET
+  /api/coaching/digest` lo serve al coach. Un dato vecchio non conta.
+- **Come è andata la seduta** (`coaching.js`, `routes/coaching.js`):
+  `perceivedEffort` accetta 1–10 intero e distingue il vuoto da 0; `cleanReview`
+  rifiuta il futuro e chiede almeno sforzo o nota; `POST /api/coaching/review`
+  registra `sessionReviews` (massimo 500) per volontà dell'atleta e il coach li
+  legge accanto ai file caricati.
+- **Roadmap**: **M8 chiuso 5/5** con la prova vera — due passi erano già nel
+  codice (codice a barre con `/api/barcode` e `searchOpenFoodFactsByBarcode`;
+  export dell'atleta con `privacy.athleteExport`), quindi le caselle sono state
+  allineate al repository e non a una dichiarazione. Aperta **M9** con i dieci
+  passi che restano per arrivare a tutti gli ambiti (zone dai test, libreria di
+  sedute, blocchi, HRV, commento del pasto, primo accesso guidato, coda del
+  coach, registro esportabile, condivisione verso l'app, contrasto misurato).
+  Totale 36/56.
+- Prove nuove: `test/allergens.test.js`, `test/digest.test.js`,
+  `test/review.test.js`.
+
 ## [4.21.0] — 2026-12-02
 
 ### L'assistente può proporre alimenti nuovi, e entrano in libreria solo se approvi

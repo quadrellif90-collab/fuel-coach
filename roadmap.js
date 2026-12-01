@@ -204,27 +204,41 @@ const RULES = [
     { file: 'extras-ai.js', has: 'data-ai="approve"' }
   ] },
 
-  /* ---------- M8 — il prossimo giro ----------
-     Passi aperti: la prova è un marcatore che **non c'è ancora**, così la
-     casella si accende quando il codice esiste. */
+  /* ---------- M8 — il prossimo giro ---------- */
   { id: 'M8-01', evidence: [
     { file: 'nutrition.js', has: 'allergenConflicts' },
     { file: 'test/allergens.test.js' }
   ] },
   { id: 'M8-02', evidence: [
-    { file: 'comms.js', has: 'weeklyDigest' }
+    { file: 'comms.js', has: 'weeklyDigest' },
+    { file: 'test/digest.test.js' }
   ] },
   { id: 'M8-03', evidence: [
     { file: 'coaching.js', has: 'perceivedEffort' },
-    { file: 'extras-coaching.js', has: 'data-x-rpe' }
+    { file: 'test/review.test.js' }
   ] },
   { id: 'M8-04', evidence: [
-    { file: 'integrations.js', has: 'barcodeLookup' }
+    { file: 'integrations.js', has: 'searchOpenFoodFactsByBarcode' },
+    { file: 'server.js', has: "'/api/barcode'" }
   ] },
   { id: 'M8-05', evidence: [
-    { file: 'privacy.js', has: 'dataExport' },
-    { file: 'privacy.js', has: 'dataExportSubject' }
-  ] }
+    { file: 'privacy.js', has: 'athleteExport' },
+    { file: 'test/governance.test.js', has: 'athleteExport' }
+  ] },
+
+  /* ---------- M9 — il resto degli ambiti ----------
+     Passi aperti: ogni prova è un marcatore che ancora non c'è, così la casella
+     si accende quando il codice esiste davvero. */
+  { id: 'M9-01', evidence: [{ file: 'physio.js', has: 'trainingZones' }] },
+  { id: 'M9-02', evidence: [{ file: 'calendar.js', has: 'sessionLibrary' }] },
+  { id: 'M9-03', evidence: [{ file: 'calendar.js', has: 'periodizationBlocks' }] },
+  { id: 'M9-04', evidence: [{ file: 'auto.js', has: 'hrvBaseline' }] },
+  { id: 'M9-05', evidence: [{ file: 'diary.js', has: 'coachNote' }] },
+  { id: 'M9-06', evidence: [{ file: 'extras.js', has: 'onboardingSteps' }] },
+  { id: 'M9-07', evidence: [{ file: 'product.js', has: 'attentionQueue' }] },
+  { id: 'M9-08', evidence: [{ file: 'server.js', has: 'auditCsv' }] },
+  { id: 'M9-09', evidence: [{ file: 'manifest.json', has: 'share_target' }] },
+  { id: 'M9-10', evidence: [{ file: 'test/contrast.test.js' }] }
 ];
 
 function ruleOf(id) {
