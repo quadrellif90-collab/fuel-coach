@@ -43,7 +43,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.25.0';
+let APP_VERSION = '4.26.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6162,6 +6162,8 @@ const STATIC = {
   '/extras-coaching.js': ['extras-coaching.js', 'application/javascript; charset=utf-8'],
   '/extras-nutrition.js': ['extras-nutrition.js', 'application/javascript; charset=utf-8'],
   '/extras-ai.js': ['extras-ai.js', 'application/javascript; charset=utf-8'],
+  '/share.js': ['share.js', 'application/javascript; charset=utf-8'],
+  '/extras-share.js': ['extras-share.js', 'application/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.25.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.26.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -52,6 +52,8 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, proposte, approvazione, rifiuto, `/api/auto/daily`
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
 - `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: proponi, approva o rifiuta, oggi calcolato
+- `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
+- `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
@@ -112,6 +114,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - Manifest con icone e metadata per installazione su dispositivo
 - Service worker: rete prima per pagina e file dell'app, cache usata solo come ripiego fuori linea; le API non vengono mai servite dalla cache
 - Installabile su dispositivo mobile e desktop
+- Riceve ciò che si condivide dal browser: `share_target` nel manifest, `share.js` legge titolo, testo e link (scartando un link «javascript:»), `extras-share.js` li mostra con «Copia il testo» e non registra niente da solo
 
 ### Backup e persistenza
 - Supabase (piano Free) per stato condiviso persistente

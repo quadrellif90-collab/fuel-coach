@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.26.0] — 2026-12-02
+
+### Condivisione dal browser verso l'app
+- **Manifest**: `share_target` (GET su `/index.html`, parametri `share_title`,
+  `share_text`, `share_url`) — l'app compare fra le destinazioni del foglio di
+  condivisione di iOS e Android.
+- **Lettura delle condivisioni** (`share.js`, puro): `parse` compatta gli spazi,
+  limita titolo (120), testo (2000) e link (500), **scarta un link che non sia
+  http/https** (un `javascript:` condiviso non diventa un link da aprire) e
+  restituisce `null` quando non c'è niente: la pagina si apre come sempre.
+- **Il riquadro** (`extras-share.js`): mostra titolo, testo e link, con «Copia il
+  testo» e «Apri il link», e dice chiaramente che **non è stato registrato
+  niente**: una pagina condivisa non è un pasto, e non sappiamo cosa l'atleta
+  volesse farne. Senza condivisione il riquadro non compare.
+- **Roadmap**: **M9 10/10** — la milestone è chiusa. Totale 46/56.
+- Prova nuova: `test/share.test.js`.
+
 ## [4.25.0] — 2026-12-02
 
 ### Sedute riutilizzabili e primo accesso guidato

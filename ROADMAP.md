@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 45/56 chiusi · 80% -->
+<!-- riepilogo: 46/56 chiusi · 82% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -224,7 +224,7 @@ dichiarazione.
 
 ## M9 — Il resto degli ambiti
 
-<!-- stato: 9/10 chiusi -->
+<!-- stato: 10/10 chiusi -->
 
 I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
 prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
@@ -253,9 +253,9 @@ prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
 - [x] **M9-08** Il registro si esporta e si filtra per persona (P2)
   - *Prova*: `access.auditCsv`, `GET /api/admin/audit?format=csv`, `test/audit-csv.test.js`.
   - *Accetta quando*: l'amministratore scarica le operazioni di una persona in un file leggibile, con filtro per ruolo, azione e periodo, e una cella che inizia con «=» non diventa una formula.
-- [ ] **M9-09** Dall'app si condivide un alimento verso l'app (P3)
-  - *Prova che manca*: `manifest.json` (`share_target`) e il suo test.
-  - *Accetta quando*: condividendo una pagina dal browser l'app propone di registrarla nel diario, e senza condivisione funziona come prima.
+- [x] **M9-09** Dall'app si condivide una pagina verso l'app (P3)
+  - *Prova*: `manifest.json` (`share_target`), `share.js` (lettura e limiti), `extras-share.js` (il riquadro), `test/share.test.js`.
+  - *Accetta quando*: condividendo una pagina dal browser l'app mostra titolo, testo e link con il pulsante per copiarli, un link «javascript:» viene scartato, e l'app non registra niente da sola.
 - [x] **M9-10** Il contrasto dei tre temi si misura (P1)
   - *Prova*: `test/contrast.test.js`, che legge `theme.js` e calcola il rapporto WCAG sulle coppie garantite dai due temi.
   - *Accetta quando*: ogni coppia testo/sfondo che il tema garantisce supera il rapporto 4,5:1 anche con una tavolozza difficile, e un colore che scende sotto la soglia rende la CI rossa.

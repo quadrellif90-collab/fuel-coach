@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.25.0 (libreria di sedute, primo accesso guidato; M9 9/10).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.26.0 (condivisione dal browser; M9 chiusa 10/10).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,28 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.25.0)
+## Stato attuale (4.26.0)
+
+- **Pubblicato**: **4.26.0** — **M9 chiusa 10/10**:
+  - `manifest.json`: `share_target` (GET su `/index.html` con `share_title`,
+    `share_text`, `share_url`).
+  - `share.js` (puro): `parse` limita e compatta, scarta i link non http/https,
+    `null` quando non c'è niente da mostrare; `noteText` per copiare.
+  - `extras-share.js`: riquadro con titolo, testo, link, «Copia il testo» e
+    «Apri il link»; dice che non è stato registrato niente.
+  - Roadmap: totale **46/56**; prova nuova `test/share.test.js`.
+- **Cosa resta**: nessun passo aperto in M0–M9 tranne i **manuali** (monitor
+  esterno, secondo ambiente, DPIA, registro dei trattamenti, scelta del modello
+  di vendita, pagamenti, supporto con SLA) e le voci «da fare tu» di sempre:
+  `AI_API_KEY`, password di collaudo di `mattia.collinucci`, account del
+  nutrizionista prima di `separationOfDuties`, dominio Resend, pinger esterno,
+  DPIA e indirizzo di supporto.
+- **Non verificato**: la CI su questa versione; la condivisione reale da un
+  telefono (il `share_target` è dichiarato, ma il foglio di condivisione di iOS
+  non si può provare da qui) e il riquadro in un browser vero. La prova è
+  `test/share.test.js` più `node --check`.
+
+## Stato precedente (4.25.0)
 
 - **Pubblicato**: **4.25.0** — due passi di M9 chiusi:
   - `calendar.js`: `sessionLibrary` — salva (stesso identificativo sostituisce),

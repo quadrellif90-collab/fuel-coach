@@ -240,7 +240,10 @@ const RULES = [
   ] },
   { id: 'M9-07', evidence: [{ file: 'product.js', has: 'attentionQueue' }] },
   { id: 'M9-08', evidence: [{ file: 'server.js', has: 'auditCsv' }] },
-  { id: 'M9-09', evidence: [{ file: 'manifest.json', has: 'share_target' }] },
+  { id: 'M9-09', evidence: [
+    { file: 'manifest.json', has: 'share_target' },
+    { file: 'test/share.test.js' }
+  ] },
   { id: 'M9-10', evidence: [{ file: 'test/contrast.test.js' }] }
 ];
 
