@@ -41,7 +41,7 @@ ferma le altre.
 
 Le voci conservate sono al massimo **2000**: oltre, le più vecchie escono.
 
-### Acqua — `water` (massimo 60 per richiesta)
+### Acqua — `water` (massimo **60** per richiesta)
 
 | Campo | Obbligatorio | Note |
 |---|---|---|

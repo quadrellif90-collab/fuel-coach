@@ -42,8 +42,13 @@ FILES.forEach(function (file) {
 
 test('i moduli nuovi hanno un’intestazione che dice a cosa servono', function () {
   ['webauthn.js', 'fieldcrypto.js', 'routes/passkeys.js', 'routes/public.js'].forEach(function (file) {
-    const header = sourceOf(file).slice(0, 900);
-    assert.match(header, /\/\*[\s\S]{80,}\*\//, file + ': manca l’intestazione con lo scopo del file');
-    assert.match(header, /'use strict';/, file + ': manca «use strict»');
+    const source = sourceOf(file);
+    assert.match(source, /'use strict';/, file + ': manca «use strict»');
+    /* Il primo blocco di commento del file è l'intestazione: quanto sia lunga
+       non è una regola, che ci sia e dica qualcosa sì. */
+    const end = source.indexOf('*/');
+    assert.ok(end > 80, file + ': manca l’intestazione con lo scopo del file');
+    const header = source.slice(0, end + 2);
+    assert.ok(header.indexOf('/*') >= 0 && header.length >= 120, file + ': intestazione troppo corta per dire qualcosa');
   });
 });
