@@ -101,12 +101,16 @@ function cborDecode(input) {
   const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input);
   let offset = 0;
 
+  function need(bytes) {
+    if (offset + bytes > buffer.length) throw new Error('CBOR: dati troncati');
+  }
+
   function lengthOf(info) {
     if (info < 24) return info;
-    if (info === 24) { const value = buffer.readUInt8(offset); offset += 1; return value; }
-    if (info === 25) { const value = buffer.readUInt16BE(offset); offset += 2; return value; }
-    if (info === 26) { const value = buffer.readUInt32BE(offset); offset += 4; return value; }
-    if (info === 27) { const value = Number(buffer.readBigUInt64BE(offset)); offset += 8; return value; }
+    if (info === 24) { need(1); const value = buffer.readUInt8(offset); offset += 1; return value; }
+    if (info === 25) { need(2); const value = buffer.readUInt16BE(offset); offset += 2; return value; }
+    if (info === 26) { need(4); const value = buffer.readUInt32BE(offset); offset += 4; return value; }
+    if (info === 27) { need(8); const value = Number(buffer.readBigUInt64BE(offset)); offset += 8; return value; }
     throw new Error('CBOR: lunghezza non valida');
   }
 

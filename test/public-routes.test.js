@@ -57,11 +57,13 @@ test('le condizioni d’uso portano la versione del server', async function () {
 });
 
 test('i colori sono pubblici e normalizzati', async function () {
-  const box = harness('/api/theme', { settings: { theme: { palette: 'rosso' } } });
+  const box = harness('/api/theme', { settings: { theme: { cream: '#f4ecdd' } } });
   await publicRoutes.handle(box.ctx);
   assert.equal(box.capture.code, 200);
-  assert.ok(box.capture.body.theme);
-  assert.ok(typeof box.capture.body.theme.palette === 'string' || typeof box.capture.body.theme === 'string');
+  /* Il server restituisce i tre colori normalizzati, non il valore grezzo. */
+  assert.match(box.capture.body.theme.cream, /^#[0-9A-F]{6}$/);
+  assert.match(box.capture.body.theme.red, /^#[0-9A-F]{6}$/);
+  assert.match(box.capture.body.theme.charcoal, /^#[0-9A-F]{6}$/);
 });
 
 test('una rotta pubblica inesistente non viene presa in carico', async function () {

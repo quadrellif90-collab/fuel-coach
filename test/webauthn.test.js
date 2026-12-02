@@ -161,7 +161,8 @@ test('la registrazione rifiuta attestazione confezionata e utente assente', func
   assert.equal(withAttestation.ok, false);
   assert.match(withAttestation.error, /attestazione/);
 
-  const noUser = makeCredential({ flags: 0x41 });
+  /* AT acceso (0x40) ma UP spento: l'utente non era davanti al dispositivo. */
+  const noUser = makeCredential({ flags: 0x40 });
   const missingUp = W.verifyRegistration({
     attestationObject: noUser.attestationObject,
     clientDataJSON: clientData('webauthn.create', challenge, ORIGIN),
