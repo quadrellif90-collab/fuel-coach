@@ -4383,6 +4383,76 @@
         });
     });
 
+    /* Passkey: accesso con l'impronta o Face ID. Il pulsante compare solo se il
+       browser la supporta; la password resta sempre valida, perché una passkey
+       persa non deve poter chiudere nessuno fuori. */
+    var passkeyBtn = $('#loginPasskey');
+    var passkeyNote = $('#loginPasskeyNote');
+    function b64uToBuffer(value) {
+      var text = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+      var padded = text + '='.repeat((4 - (text.length % 4)) % 4);
+      var binary = atob(padded);
+      var bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+    function bufferToB64u(buffer) {
+      var bytes = new Uint8Array(buffer);
+      var binary = '';
+      for (var i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    if (passkeyBtn) {
+      if (window.PublicKeyCredential && navigator.credentials && navigator.credentials.get) {
+        passkeyBtn.style.display = '';
+        if (passkeyNote) {
+          passkeyNote.style.display = '';
+          passkeyNote.textContent = 'Se hai registrato una passkey dal profilo, entri senza digitare la password.';
+        }
+      } else {
+        passkeyBtn.style.display = 'none';
+        if (passkeyNote) passkeyNote.style.display = 'none';
+      }
+      passkeyBtn.addEventListener('click', function () {
+        var err = $('#loginErr');
+        if (err) err.textContent = '';
+        passkeyBtn.disabled = true;
+        api('POST', '/api/passkeys/login/options', { user: $('#loginUser').value.trim() })
+          .then(function (options) {
+            return navigator.credentials.get({
+              publicKey: {
+                challenge: b64uToBuffer(options.challenge),
+                rpId: options.rpId,
+                timeout: options.timeout || 60000,
+                userVerification: options.userVerification || 'preferred',
+                allowCredentials: (options.allowCredentials || []).map(function (row) {
+                  return { type: row.type || 'public-key', id: b64uToBuffer(row.id) };
+                })
+              }
+            }).then(function (credential) {
+              return api('POST', '/api/passkeys/login', {
+                challenge: options.challenge,
+                credentialId: bufferToB64u(credential.rawId),
+                authenticatorData: bufferToB64u(credential.response.authenticatorData),
+                clientDataJSON: bufferToB64u(credential.response.clientDataJSON),
+                signature: bufferToB64u(credential.response.signature)
+              });
+            });
+          })
+          .then(function (d) {
+            if (d && d.token) setToken(d.token);
+            location.reload();
+          })
+          .catch(function (e) {
+            passkeyBtn.disabled = false;
+            if (!err) return;
+            err.textContent = (e && e.name === 'NotAllowedError')
+              ? 'Nessuna passkey usata: puoi entrare con la password.'
+              : ((e && (e.message || e.status)) || 'Accesso con passkey non riuscito.');
+          });
+      });
+    }
+
     var setup = $('#setupForm');
     if (setup) setup.addEventListener('submit', function (ev) {
       ev.preventDefault();

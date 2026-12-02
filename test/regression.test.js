@@ -375,8 +375,12 @@ test('le condizioni si accettano al primo accesso e restano nel registro', funct
 
 test('la sveglia esterna fa anche il lavoro periodico', function () {
   const server = read('server.js');
-  const ping = server.slice(server.indexOf("pathname === '/api/ping'"), server.indexOf("pathname === '/api/terms'"));
-  assert.match(ping, /wakeScheduledWork\(\)/, 'il ping deve fare partire il lavoro periodico');
+  /* Le rotte pubbliche stanno in routes/public.js: il ping sveglia il lavoro
+     periodico tramite il contesto che il server passa alla rotta. */
+  const publicRoutes = read('routes/public.js');
+  const ping = publicRoutes.slice(publicRoutes.indexOf("path === '/api/ping'"), publicRoutes.indexOf("path === '/api/terms'"));
+  assert.match(ping, /ctx\.wakeWork\(\)/, 'il ping deve fare partire il lavoro periodico');
+  assert.match(server, /wakeWork: wakeScheduledWork/, 'il contesto deve esporre la sveglia');
   assert.match(server, /function wakeScheduledWork/, 'manca la funzione della sveglia');
   assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
 

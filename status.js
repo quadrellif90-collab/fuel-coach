@@ -56,8 +56,20 @@ function build(metrics, options) {
     email.configured ? (email.provider || 'configurata') : 'non configurata',
     email.configured ? 'Gli atleti possono ricevere i messaggi anche fuori dall’app.' : 'Senza email le notifiche restano dentro l’app (e su Telegram o WhatsApp se collegati).'));
 
-  const quotas = m.quotas && typeof m.quotas === 'object' ? m.quotas : {};
-  const alarmed = Number(quotas.alarmed) || 0;
+  /* Cifratura dei dati sanitari a riposo: una riga che dice la verità, cioè se
+     la chiave c'è e quanti campi sono sigillati. Se il server non passa il dato
+     («spento») la riga non diventa rossa, ma non finge nemmeno che sia attiva. */
+  const crypto = m.crypto && typeof m.crypto === 'object' ? m.crypto : {};
+  const cryptoState = crypto.configured === true ? 'ok' : (crypto.configured === false ? 'attenzione' : 'spento');
+  rows.push(row('cifratura', 'Dati sanitari a riposo', cryptoState,
+    crypto.configured === true
+      ? 'cifrati' + (Number(crypto.sealed) > 0 ? ' · ' + Number(crypto.sealed) + ' campi' : '')
+      : (crypto.configured === false ? 'non cifrati' : 'non dichiarata'),
+    crypto.configured === false
+      ? 'Senza chiave esami, visite, infortuni e nomi dei referti restano in chiaro nell’archivio: imposta FC_SECRET_KEY.'
+      : 'Esami, visite, infortuni e nomi dei referti sono sigillati nell’archivio (AES-256-GCM).'));
+
+  const quotas = m.quotas && typeof m.quotas === 'object' ? m.quotas : {};  const alarmed = Number(quotas.alarmed) || 0;
   const full = Number(quotas.full) || 0;
   rows.push(row('quote', 'Quote', full ? 'guasto' : (alarmed ? 'attenzione' : 'ok'),
     full ? full + ' al tetto' : (alarmed ? alarmed + ' vicine al tetto' : 'tutte sotto il tetto'),

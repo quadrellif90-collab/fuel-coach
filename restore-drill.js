@@ -6,6 +6,7 @@
    a disco o di rete, così è provabile con i test. */
 
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
+const fieldcrypto = require('./fieldcrypto.js');
 
 const MAX_AGE_HOURS = 40;
 
@@ -35,7 +36,12 @@ function latestAthleteDay(athletes) {
    Gli altri sono avvisi: la copia si carica, ma va guardata prima. */
 function inspect(options) {
   const opts = options || {};
-  const snapshot = opts.snapshot;
+  /* I campi sanitari nell'archivio sono sigillati: la prova di ripristino li
+     apre con la chiave dell'ambiente, altrimenti direbbe «copia valida» su dati
+     che poi non si leggono. Se la chiave non apre un campo, la copia si carica
+     lo stesso ma il controllo lo dichiara. */
+  const opened = opts.env ? fieldcrypto.openState(opts.snapshot, opts.env) : { state: opts.snapshot, stats: { opened: 0, failed: 0 } };
+  const snapshot = opened.state;
   const live = opts.live || null;
   const now = Number(opts.now) || Date.now();
   const startedAt = Date.now();
@@ -75,6 +81,17 @@ function inspect(options) {
     true);
   add('catalog', 'Alimenti e schemi presenti', count(migrated.foods) > 0 && count(migrated.schemes) > 0,
     count(migrated.foods) + ' alimenti, ' + count(migrated.schemes) + ' schemi', false);
+
+  /* Se la prova gira con la chiave dell'ambiente, si dice quanti campi clinici
+     si sono aperti davvero: una copia che si carica ma perde gli esami non è
+     una copia riuscita, e chi legge il referto deve saperlo. */
+  if (opts.env) {
+    add('crypto', 'Dati sanitari cifrati nella copia', opened.stats.failed === 0,
+      opened.stats.failed
+        ? opened.stats.failed + ' campi non si aprono con questa chiave: si ripristinano senza'
+        : (opened.stats.opened ? opened.stats.opened + ' campi aperti con la chiave dell’ambiente' : 'nessun campo cifrato nella copia'),
+      false);
+  }
 
   const auth = (migrated && migrated.auth && typeof migrated.auth === 'object') ? migrated.auth : {};
   const withoutLogin = ids.filter(function (id) { return !auth[id] || !auth[id].user || !auth[id].password; });

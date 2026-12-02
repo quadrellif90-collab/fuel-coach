@@ -43,10 +43,14 @@ const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
 const clientErrorsBook = require('./client-errors.js');
 const nutritionBook = require('./nutrition.js');
+/* Passkey, rotte pubbliche e cifratura dei dati sanitari a riposo. */
+const passkeyRoutes = require('./routes/passkeys.js');
+const publicRoutes = require('./routes/public.js');
+const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.43.0';
+let APP_VERSION = '4.44.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -381,7 +385,9 @@ function loadState() {
   let raw;
   try { raw = fs.readFileSync(STATE_FILE, 'utf8'); }
   catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-  const parsed = JSON.parse(raw);
+  /* I campi sanitari nell'archivio sono sigillati: si aprono qui, una volta,
+     e il resto del programma lavora sempre su dati in chiaro. */
+  const parsed = fieldcrypto.openState(JSON.parse(raw), process.env).state;
   const previousVersion = Number(parsed && parsed.schemaVersion || 1);
   const migrated = migrateState(parsed);
   migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
@@ -513,7 +519,7 @@ function sbSave() {
          fermati. Se una vecchia installazione non ha la colonna, si riscrive
          senza, come si fa per le etichette dello storico. */
       const write = async function (withTimestamp) {
-        const row = { id: 1, data: state };
+        const row = { id: 1, data: fieldcrypto.sealState(state, process.env).state };
         if (withTimestamp) row.updated_at = new Date().toISOString();
         return sbFetch(SB_URL + '/rest/v1/fuel_state', {
           method: 'POST',
@@ -571,7 +577,7 @@ async function sbSnapshot() {
     const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'return=minimal' }),
-      body: JSON.stringify([{ snapshot: state, schema_version: state.schemaVersion || 1 }])
+      body: JSON.stringify([{ snapshot: fieldcrypto.sealState(state, process.env).state, schema_version: state.schemaVersion || 1 }])
     });
     if (r.status === 404) {
       historyReady = false;
@@ -686,7 +692,7 @@ function persist() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tempFile = STATE_FILE + '.tmp';
     try {
-      fs.writeFileSync(tempFile, JSON.stringify(state), { mode: 0o600 });
+      fs.writeFileSync(tempFile, JSON.stringify(fieldcrypto.sealState(state, process.env).state), { mode: 0o600 });
       fs.renameSync(tempFile, STATE_FILE);
     } catch (e) {
       try { fs.unlinkSync(tempFile); } catch (cleanupError) { /* nessun file temporaneo */ }
@@ -1237,6 +1243,9 @@ function sanitizeStateForClient(stateObj) {
     });
   }
   delete out.mfa;
+  /* Le credenziali passkey (chiave pubblica e identificativo) restano sul
+     server: il browser non deve poterle leggere, nemmeno per errore. */
+  delete out.passkeys;
   delete out.ops;
   delete out.attachmentDeletes;
   if (out.auth) out.auth = security.publicAuth(out.auth);
@@ -1975,7 +1984,7 @@ async function runRestoreDrill(source) {
   const row = await sbHistoryGet(latest.id);
   const snapshot = row && row.snapshot;
   if (!snapshot) return null;
-  const drill = drillBook.inspect({ snapshot: snapshot, live: state });
+  const drill = drillBook.inspect({ snapshot: snapshot, live: state, env: process.env });
   drill.source = String(source || 'manuale');
   drill.backupId = String(latest.id);
   state.ops = Object.assign({}, state.ops || {}, { restoreDrill: drill, restoreDrillAt: drill.at });
@@ -2214,6 +2223,37 @@ async function runScheduledWork(options) {
   return work;
 }
 
+/* Apre una sessione e risponde con il token: una strada sola per chi entra con
+   la password e per chi entra con la passkey. `found` è la descrizione di chi
+   è entrato ({ role, staffId?, userName?, athleteId? }). */
+function startSession(req, res, found) {
+  /* scarto le sessioni scadute */
+  const cutoff = Date.now() - sessionTtlMs();
+  sessions.forEach((v, k) => { if (!v.ts || v.ts < cutoff) sessions.delete(k); });
+
+  const sid = crypto.randomBytes(24).toString('hex');
+  const now = Date.now();
+  const session = Object.assign({
+    ts: now,
+    created: now,
+    seen: now,
+    ip: clientIp(req),
+    agent: String(req.headers['user-agent'] || '').slice(0, 120)
+  }, found);
+  session.hash = sessionHash(sid);
+  sessions.set(session.hash, session);
+  /* La sessione sopravvive al riavvio: nell'archivio va solo l'impronta. */
+  syncSessionsToState();
+  if (storageReady) void persist();
+  const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  const cookieSecure = isProduction ? '; Secure' : '';
+  const maxAge = Math.round(sessionTtlMs() / 1000);
+  res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
+  audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : (found.staffId || found.role), { ok: true }));
+  sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+  return true;
+}
+
 function routeContext(req, res, sess, pathname, searchParams) {
   const role = sess ? sess.role : '';
   return {
@@ -2257,6 +2297,22 @@ function routeContext(req, res, sess, pathname, searchParams) {
     snapshotSessions: function () { return [...sessions.entries()]; },
     today: today(),
     origin: publicOriginOf(req),
+    /* Quello che le rotte in routes/ non possono ricavare da sole: versione,
+       impostazioni, sveglia del lavoro periodico e le due funzioni
+       dell'accesso (throttling e apertura della sessione). */
+    settings: settings(),
+    version: APP_VERSION,
+    termsVersion: TERMS_VERSION,
+    noteProbe: noteProbe,
+    wakeWork: wakeScheduledWork,
+    findStaff: function (user) { return staffBook.find(state.staff, user); },
+    findStaffById: function (id) { return staffBook.byId(state.staff, id); },
+    loginGuard: {
+      blocked: function () { return loginBlockedFor(req); },
+      fail: function () { return noteLoginFailure(req); },
+      clear: function () { return clearLoginFailures(req); }
+    },
+    startSession: startSession,
     /* `json` risponde e dice alla rotta che ha finito: così il dispatcher
        riconosce la richiesta gestita senza controllare di nuovo il percorso. */
     json: function (target, code, payload) { sendJson(target, code, payload); return true; },
@@ -2564,75 +2620,15 @@ async function api(req, res, pathname, searchParams) {
       if (found.role !== 'admin') return sendJson(res, 503, { error: blocked });
     }
 
-    /* scarto le sessioni scadute */
-    const cutoff = Date.now() - sessionTtlMs();
-    sessions.forEach((v, k) => { if (!v.ts || v.ts < cutoff) sessions.delete(k); });
-
-    const sid = crypto.randomBytes(24).toString('hex');
-    const now = Date.now();
-    const session = Object.assign({
-      ts: now,
-      created: now,
-      seen: now,
-      ip: clientIp(req),
-      agent: String(req.headers['user-agent'] || '').slice(0, 120)
-    }, found);
-    session.hash = sessionHash(sid);
-    sessions.set(session.hash, session);
-    /* La sessione sopravvive al riavvio: nell'archivio va solo l'impronta. */
-    syncSessionsToState();
-    if (storageReady) void persist();
-    const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
-    const cookieSecure = isProduction ? '; Secure' : '';
-    const maxAge = Math.round(sessionTtlMs() / 1000);
-    res.setHeader('Set-Cookie', 'fc_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAge + cookieSecure);
-    audit(auditFrom(req, session, 'login', found.role === 'atleta' ? found.athleteId : (found.staffId || found.role), { ok: true }));
-    return sendJson(res, 200, Object.assign({ token: sid }, sessionInfo(session)));
+    /* Sessione, cookie e registro stanno in una funzione sola: la usano sia la
+       password sia la passkey, così le due strade non divergono. */
+    return startSession(req, res, found);
   }
 
-  /* Licenza del Programma: pubblica e senza dati, così chiunque apra il sito
-     sa che l'uso è concesso e non ceduto, e dove leggere i termini. */
-  if (pathname === '/api/license' && req.method === 'GET') {
-    return sendJson(res, 200, {
-      software: 'Fuel Coach',
-      version: APP_VERSION,
-      license: 'Proprietary',
-      holder: 'Francesco Quadrelli',
-      year: 2026,
-      rights: 'Tutti i diritti riservati. Uso concesso, non ceduto.',
-      terms: '/LICENSE',
-      contact: 'quadrellif90-collab'
-    });
-  }
-
-  /* Stato pubblico del servizio: nessun dato, solo se è vivo e che versione
-     gira. Serve ai monitoraggi esterni (UptimeRobot, cron-job.org) e tiene
-     sveglio il servizio quando il piano lo sospende per inattività. La sonda
-     per il proxy è /healthz, gestita prima dei file statici. */
-  if (pathname === '/api/ping' && req.method === 'GET') {
-    noteProbe('ping', pathname);
-    /* Ogni sveglia esterna è anche un'occasione per il lavoro periodico: così
-       i promemoria e il riepilogo non dipendono dal timer di un processo che
-       il piano gratuito sospende. Il lavoro non blocca la risposta. */
-    if (storageReady && state) wakeScheduledWork();
-    return sendJson(res, 200, { ok: true, version: APP_VERSION, time: Date.now() });
-  }
-
-  /* Condizioni d'uso e informativa privacy: pubbliche, così la schermata di
-     consenso può collegarle senza aprire l'app. */
-  if (pathname === '/api/terms' && req.method === 'GET') {
-    return sendJson(res, 200, {
-      version: TERMS_VERSION,
-      terms: 'Condizioni d\'uso: uso personale dell\'applicazione, dati dell\'atleta visibili al coach che lo segue.',
-      privacy: 'Informativa privacy: dati di nutrizione, allenamento e salute conservati nell\'archivio; puoi esportarli o chiederne la cancellazione.',
-      documents: { privacy: '/PRIVACY.md', license: '/LICENSE' }
-    });
-  }
-
-  /* Colori del sito: pubblici, servono alla pagina di accesso prima del login. */
-  if (pathname === '/api/theme' && req.method === 'GET') {
-    return sendJson(res, 200, { theme: access.normalizeTheme(settings().theme) });
-  }
+  /* Rotte pubbliche (licenza, ping, condizioni d'uso, colori): stanno in
+     routes/public.js, così si legge in un file cosa risponde senza sessione.
+     Nessuna di queste tocca l'archivio: il contesto qui non ha sessione. */
+  if (await publicRoutes.handle(routeContext(req, res, null, pathname, searchParams))) return true;
 
   /* ==================== webhook di ingresso ==================== */
   /* Telegram: collega un account con /start CODICE e accetta i messaggi degli
@@ -2983,7 +2979,7 @@ async function api(req, res, pathname, searchParams) {
     if (!expected || !security.equal(expected, presented)) return sendJson(res, 403, { error: 'accesso non consentito' });
     if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
     if (pathname.endsWith('/backup') && req.method === 'GET') {
-      const snapshot = JSON.parse(JSON.stringify(state));
+      const snapshot = JSON.parse(JSON.stringify(fieldcrypto.sealState(state, process.env).state));
       snapshot.sessions = [];
       return sendJson(res, 200, snapshot);
     }
@@ -3094,6 +3090,13 @@ async function api(req, res, pathname, searchParams) {
       'Cache-Control': 'no-store'
     });
     return res.end(body);
+  }
+
+  /* Passkey: l'accesso con la sola credenziale del dispositivo avviene **prima**
+     del controllo di sessione (è il login); la gestione più sotto lo stesso
+     file la rifiuta senza sessione. */
+  if (pathname.indexOf('/api/passkeys') === 0) {
+    if (await passkeyRoutes.handle(routeContext(req, res, sess, pathname, searchParams))) return true;
   }
 
   if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
@@ -3585,7 +3588,7 @@ async function api(req, res, pathname, searchParams) {
     const beforeWrite = JSON.parse(JSON.stringify(state));
     const beforeSessions = [...sessions.entries()];
     let incoming;
-    try { incoming = migrateState(body); }
+    try { incoming = migrateState(fieldcrypto.openState(body, process.env).state); }
     catch (e) {
       const future = Number(body.schemaVersion || 1) > CURRENT_SCHEMA_VERSION;
       return sendJson(res, future ? 409 : 400, { error: e.message });
@@ -5769,7 +5772,14 @@ async function api(req, res, pathname, searchParams) {
       storage: { ready: storageReady, configured: !!(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) },
       email: { configured: emailOn, provider: String(env.EMAIL_PROVIDER || 'resend') },
       quotas: access.quotas(state),
-      clientErrors: errorCount
+      clientErrors: errorCount,
+      /* Cifratura dei dati sanitari: se la chiave c'è e quanti campi sono
+         davvero sigillati nell'archivio. Senza chiave si dice «non attiva»
+         invece di lasciar credere che sia tutto protetto. */
+      crypto: {
+        configured: fieldcrypto.keyAvailable(env),
+        sealed: fieldcrypto.count(state).sealed
+      }
     };
     return sendJson(res, 200, statusBook.build(metrics, { now: Date.now() }));
   }
@@ -5935,11 +5945,11 @@ async function api(req, res, pathname, searchParams) {
     try {
       const body = (await bodyJson(req)) || {};
       if (body.snapshot) {
-        drill = drillBook.inspect({ snapshot: body.snapshot, live: state });
+        drill = drillBook.inspect({ snapshot: body.snapshot, live: state, env: process.env });
         drill.source = 'snapshot inviato';
       } else if (body.id) {
         const row = await sbHistoryGet(body.id);
-        drill = drillBook.inspect({ snapshot: row && row.snapshot, live: state });
+        drill = drillBook.inspect({ snapshot: row && row.snapshot, live: state, env: process.env });
         drill.source = 'copia ' + body.id;
         drill.backupId = String(body.id);
       } else {
@@ -6061,12 +6071,12 @@ async function api(req, res, pathname, searchParams) {
     }
     let restored;
     try {
-      restored = migrateState(JSON.parse(JSON.stringify(snapshot)));
+      restored = migrateState(fieldcrypto.openState(JSON.parse(JSON.stringify(snapshot)), process.env).state);
     } catch (e) {
       return sendJson(res, 400, { error: 'copia non ripristinabile: ' + e.message });
     }
     /* Copia di sicurezza dello stato attuale prima di sostituirlo. */
-    try { await sbHistoryInsert(JSON.parse(JSON.stringify(state)), 'pre-ripristino'); lastSnapshotAt = Date.now(); } catch (e) { /* non blocca */ }
+    try { await sbHistoryInsert(fieldcrypto.sealState(state, process.env).state, 'pre-ripristino'); lastSnapshotAt = Date.now(); } catch (e) { /* non blocca */ }
     restored.adminPass = state.adminPass;
     restored.settings = state.settings;
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
@@ -6452,8 +6462,9 @@ function serverReadyMsg() {
 async function loadRemote() {
   const remote = await sbLoad();
   if (!remote) return null;
-  const previousVersion = Number(remote.schemaVersion || 1);
-  const migrated = migrateState(remote);
+  const opened = fieldcrypto.openState(remote, process.env).state;
+  const previousVersion = Number(opened.schemaVersion || 1);
+  const migrated = migrateState(opened);
   migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
   return { state: migrated, migrated: previousVersion < CURRENT_SCHEMA_VERSION };
 }

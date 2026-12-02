@@ -278,3 +278,43 @@ Le modifiche al piano gara azzerano l'approvazione e verificano la versione.
 Il cambio password coach richiede sempre una sessione staff autenticata: la
 sola password non consente un reset da una sessione atleta o senza sessione.
 Questo preserva anche il requisito MFA di accesso quando è attivo.
+
+
+
+## Passkey e cifratura a riposo (4.44.0)
+
+**Passkey** (`webauthn.js`, `routes/passkeys.js`). Solo per lo staff: un atleta
+che perde il telefono non avrebbe un canale di recupero verificato, e chiudere
+fuori una persona è peggio che chiederle una password. La verifica è scritta a
+mano con `node:crypto` e accetta una sola forma di credenziale: attestazione
+`none`, EC2 su P-256 con ES256. Rifiuta, elencando il motivo, un `clientDataJSON`
+con un'altra sfida, un'altra origine o un altro tipo di operazione, un
+`rpIdHash` che non è il dominio del servizio, un contatore di firma che non
+cresce (credenziale clonata), un utente non presente e una firma che non torna.
+La sfida (32 byte, cinque minuti, monouso) resta in memoria: dopo un riavvio si
+ricomincia, che è il comportamento giusto per un dato che vale una volta sola.
+La passkey **non sostituisce** la password, la affianca: la password resta la via
+di recupero, e la rimozione di una passkey chiede la password attuale. Un
+secondo dispositivo non può togliere la passkey di un altro: la riga appartiene
+all'account, non alla sessione.
+
+**Cifratura dei dati sanitari a riposo** (`fieldcrypto.js`). Quando lo stato esce
+dal processo — scrittura su Supabase, file locale, copia oraria, copia
+pre-ripristino, ripristino da snapshot — i campi clinici vengono sigillati con
+AES-256-GCM (`secrets.seal`) e sostituiti da `sealed_<campo>`; alla lettura si
+aprono in memoria. Campi protetti: `values`, `lab`, `note` degli esami;
+`doctor`, `place`, `outcome` delle visite; `note` degli infortuni; `name` degli
+allegati. **Limite dichiarato**: le misure numeriche (peso, sonno, BIA, FC a
+riposo) restano in chiaro, perché fabbisogni, radar e referti le leggono di
+continuo e cifrarle vorrebbe dire decifrare l'archivio a ogni richiesta.
+
+Conseguenze operative, da non scoprire dopo:
+
+- **La chiave va conservata con il backup.** Se `FC_SECRET_KEY` cambia o si
+  perde, i campi sigillati non si aprono più: vengono tolti e contati (`failed`),
+  non inventati. Il pannello **Stato del sistema** dice se la cifratura è attiva
+  e quanti campi risultano protetti.
+- **Un backup contiene i campi cifrati**: è il motivo per cui esiste. Ripristinare
+  su un'altra installazione richiede la stessa chiave.
+- Senza chiave il programma funziona lo stesso, ma i campi restano in chiaro:
+  la riga «Dati sanitari a riposo» diventa «attenzione», non «ok».

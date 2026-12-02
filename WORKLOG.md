@@ -1,8 +1,34 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.43.0 (voci esterne normalizzate in `ingest.js`); M11 17/17.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.0 (passkey, dati sanitari cifrati a riposo, rotte pubbliche estratte); M12 4/4.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
+
+---
+
+## Rilascio 4.44.0 — cosa è stato fatto e cosa resta
+
+- **Passkey** (`webauthn.js`, `routes/passkeys.js`, UI in `app.js` e
+  `extras-security.js`). Solo staff; la password resta la via di recupero. Sfida
+  del server (5 minuti, monouso), verifica di origine/dominio/contatore/UP,
+  massimo 5 credenziali per account, rimozione con la password attuale.
+- **Cifratura a riposo** (`fieldcrypto.js`): i campi clinici si sigillano quando
+  lo stato esce dal processo (Supabase, file locale, copie, ripristino) e si
+  aprono alla lettura. Chiave: `FC_SECRET_KEY` (o derivata dalla chiave Supabase).
+  **Attenzione**: senza la chiave usata per scrivere, i campi sigillati non si
+  aprono più. Conservarla con il backup, non solo su Render.
+- **Rotte pubbliche** in `routes/public.js`; `server.js` chiama
+  `publicRoutes.handle` prima del controllo di sessione e `passkeyRoutes.handle`
+  per `/api/passkeys*`.
+- **Verifiche fatte**: test puri (`webauthn`, `fieldcrypto`, `passkeys`,
+  `public-routes`, `jsdoc`, `status`) e `node --check` su tutti i file
+  dell'elenco in `package.json`. **Non** provato: un accesso passkey reale da un
+  browser/telefono (serve un dominio https vero: la passkey non funziona su
+  `http://` né su IP) e un salvataggio Supabase con la chiave di produzione.
+- **Da fare a mano, ancora**: `AI_API_KEY`; dominio verificato su Resend;
+  pinger esterno su `/api/ping`; secondo ambiente per la prova di ripristino;
+  DPIA e registro dei trattamenti; password di collaudo di `mattia.collinucci`;
+  account del nutrizionista prima di accendere `separationOfDuties`.
 
 ---
 

@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 67/77 chiusi · 87% -->
+<!-- riepilogo: 71/81 chiusi · 88% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -354,3 +354,27 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-17** Le voci dei servizi esterni si normalizzano fuori dal server (P2)
   - *Prova*: `ingest.js` (`clean`, puro), `server.js` che lo chiama (`ingestBook.clean`), `test/ingest.test.js`.
   - *Accetta quando*: le voci non valide si scartano e si contano, una data che non esiste diventa oggi, uno zero resta un valore, e il server si riduce di circa 60 righe senza cambiare comportamento.
+
+
+
+## M12 — Accesso senza password, dati protetti, rotte estratte
+
+<!-- stato: 4/4 chiusi -->
+
+Quattro passi che chiudono i quattordici ambiti dove serviva codice: entrare
+senza digitare la password, non lasciare i referti in chiaro nell'archivio,
+togliere dal server ciò che non gli appartiene e documentare le regole che si
+usano da fuori.
+
+- [x] **M12-01** Lo staff entra con una passkey, non solo con la password (P1)
+  - *Prova*: `webauthn.js` (`verifyRegistration`, `verifyAssertion`), `routes/passkeys.js`, `GET /api/passkeys`, `POST /api/passkeys/options` · `/register` · `/remove`, `POST /api/passkeys/login/options` · `/login`, `test/webauthn.test.js`, `test/passkeys.test.js`.
+  - *Accetta quando*: la sfida la genera il server e vale una volta sola (cinque minuti), la firma si verifica su origine, dominio, contatore e presenza dell'utente, e una credenziale di un altro sito o con il contatore indietro viene rifiutata; la password resta valida come via di recupero.
+- [x] **M12-02** I dati sanitari sono cifrati nell'archivio, non in memoria (P1)
+  - *Prova*: `fieldcrypto.js` (`sealState`, `openState`, `count`), le chiamate in `server.js` (salvataggio Supabase, file locale, copie di sicurezza, ripristino), `test/fieldcrypto.test.js`.
+  - *Accetta quando*: esami, visite, infortuni e nomi dei referti escono dal processo solo cifrati (AES-256-GCM con la chiave dell'ambiente) e rientrano in chiaro alla lettura; un campo che non si apre viene tolto e contato, non inventato; senza chiave non si finge che sia attivo e il pannello lo dice.
+- [x] **M12-03** Le rotte pubbliche stanno in un file, non sparse nel server (P2)
+  - *Prova*: `routes/public.js` (licenza, ping, condizioni, colori), il richiamo in `server.js` (`publicRoutes.handle`), `test/public-routes.test.js`.
+  - *Accetta quando*: si legge in un file cosa risponde senza sessione, nessuna di quelle rotte tocca l'archivio, e il ping continua a svegliare il lavoro periodico attraverso il contesto.
+- [x] **M12-04** Le funzioni dei moduli puri dichiarano cosa ricevono e cosa tornano (P2)
+  - *Prova*: JSDoc con `@returns` in `webauthn.js` e `fieldcrypto.js`, `test/jsdoc.test.js` (una funzione esportata senza blocco rende la CI rossa).
+  - *Accetta quando*: ogni funzione esportata dei due moduli nuovi ha davanti un blocco JSDoc con `@returns`, e il test fallisce se se ne aggiunge una senza documentarla.

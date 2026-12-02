@@ -1,5 +1,54 @@
 # Changelog
 
+## [4.44.0] — 2026-12-02
+
+### Accesso senza password, dati sanitari cifrati, rotte pubbliche estratte
+
+- **Passkey per lo staff** (`webauthn.js`, `routes/passkeys.js`). Verifica WebAuthn
+  senza dipendenze: CBOR minimo per l'attestation, dati di autenticazione, chiave
+  COSE convertita in JWK e firma ECDSA P-256 controllata con `node:crypto`.
+  Solo attestazione `none`, solo EC2 P-256/ES256, origine e dominio obbligatori,
+  contatore di firma che non torna indietro (credenziale clonata), presenza
+  dell'utente richiesta. La sfida la genera il server: 32 byte, cinque minuti,
+  una volta sola.
+- **Rotte**: `POST /api/passkeys/login/options` · `/login` (senza sessione, con il
+  limitatore dei tentativi già esistente), `GET /api/passkeys`,
+  `POST /api/passkeys/options` · `/register` · `/remove` (staff, con la password
+  attuale). Al massimo 5 passkey per account; un secondo dispositivo non può
+  togliere quella di un altro.
+- **Sessione**: l'apertura è in una funzione sola (`startSession`), usata sia
+  dalla password sia dalla passkey, così cookie, scadenza e registro non
+  divergono. `sanitizeStateForClient` toglie `passkeys`: il browser non vede
+  chiavi pubbliche né identificativi.
+- **Interfaccia**: «Entra con l'impronta o Face ID» nella pagina di accesso
+  (compare solo se il browser la supporta) e gestione da **Sicurezza accesso**,
+  accanto alla verifica a due fattori.
+- **Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami del sangue
+  (`values`, `lab`, `note`), visite (`doctor`, `place`, `outcome`), infortuni
+  (`note`) e nomi dei referti vengono sigillati con `secrets.seal`
+  (AES-256-GCM) nella copia che va su Supabase, nel file locale, nelle copie di
+  sicurezza e quindi negli artefatti di backup; si aprono alla lettura. Le
+  misure numeriche restano in chiaro perché mezzo programma le legge di
+  continuo: è un limite dichiarato. Un campo che non si apre viene tolto e
+  contato, mai inventato; senza chiave non si finge che la cifratura sia attiva.
+- **Pannello**: `GET /api/admin/system` aggiunge la riga «Dati sanitari a
+  riposo» con stato, campi sigillati e la soglia (senza `FC_SECRET_KEY` è
+  «attenzione», non «ok»). La prova di ripristino apre la copia con la chiave e
+  dichiara quanti campi ha aperto.
+- **Rotte pubbliche estratte** in `routes/public.js` (licenza, ping, condizioni,
+  colori): il server si riduce di circa 90 righe e in un file si legge cosa
+  risponde senza sessione. Il ping continua a svegliare il lavoro periodico
+  attraverso il contesto.
+- **JSDoc** con `@param`/`@returns` su tutte le funzioni esportate di
+  `webauthn.js` e `fieldcrypto.js`; `test/jsdoc.test.js` rende la CI rossa se una
+  funzione esportata resta senza documentazione.
+- **Test**: `test/webauthn.test.js` (credenziale vera generata con
+  `crypto.generateKeyPairSync`, firme valide e manomesse), `test/passkeys.test.js`
+  (registrazione, accesso, contatore, rimozione, account di un altro),
+  `test/fieldcrypto.test.js` (copia sigillata, lettura identica, chiave sbagliata,
+  doppia cifratura), `test/public-routes.test.js`, `test/jsdoc.test.js`.
+- **Roadmap**: nuova **M12** (4 passi, tutti chiusi), totale **71/81**.
+
 ## [4.43.0] — 2026-12-02
 
 ### Le voci dei servizi esterni normalizzate fuori dal server

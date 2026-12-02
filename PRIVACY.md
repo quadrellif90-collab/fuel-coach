@@ -191,3 +191,23 @@ per la gara scaricati volontariamente restano sotto il controllo dell'utente.
 
 Le voci scadute non vengono inviate; il residuo cifrato viene eliminato al
 successivo accesso alla coda o avvio dell’app.
+
+
+
+## Cifratura dei dati sanitari nell'archivio (4.44.0)
+
+I dati dell'art. 9 (esami del sangue, visite, infortuni, nomi dei referti) sono
+conservati **cifrati** nel documento d'archivio e nelle copie di sicurezza, con
+AES-256-GCM e chiave custodita nell'ambiente del servizio (non nel database). Si
+aprono solo nella memoria del server, per il tempo necessario a mostrarli a chi
+ha diritto di vederli; l'esportazione dell'atleta e il referto stampabile
+contengono gli stessi dati in chiaro, perché sono richiesti dall'interessato.
+
+Le misure numeriche (peso, sonno, bioimpedenza, frequenza a riposo, HRV) restano
+in chiaro nell'archivio: servono ai calcoli di fabbisogno, agli avvisi e ai
+grafici a ogni richiesta. È un limite dichiarato e non una svista.
+
+Se la chiave di cifratura viene persa, i campi cifrati non sono più leggibili: il
+titolare deve conservarla insieme alle copie di sicurezza. La perdita della
+chiave non compromette l'archivio, ma rende illeggibili i dati clinici
+precedenti — motivo per cui la chiave va trattata come parte del backup.

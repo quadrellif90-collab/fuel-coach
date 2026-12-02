@@ -17,6 +17,7 @@ function healthy(extra) {
     storage: { ready: true, configured: true, label: 'Supabase' },
     email: { configured: true, provider: 'resend' },
     quotas: { alarmed: 0, full: 0 },
+    crypto: { configured: true, sealed: 12 },
     clientErrors: 0
   }, extra || {});
 }
@@ -25,8 +26,22 @@ test('tutto a posto: nessuna segnalazione e stato ok', function () {
   const found = S.build(healthy(), { now: NOW });
   assert.equal(found.state, 'ok');
   assert.equal(found.issues, 0);
-  assert.equal(found.rows.length, 8);
+  assert.equal(found.rows.length, 9);
   assert.equal(found.rows.filter(function (r) { return r.key === 'archivio'; })[0].state, 'ok');
+  const cryptoRow = found.rows.filter(function (r) { return r.key === 'cifratura'; })[0];
+  assert.equal(cryptoRow.state, 'ok');
+  assert.match(cryptoRow.value, /12 campi/);
+});
+
+test('senza chiave la cifratura dei dati sanitari è «attenzione», non «ok»', function () {
+  const off = S.build(healthy({ crypto: { configured: false, sealed: 0 } }), { now: NOW });
+  const cryptoRow = off.rows.filter(function (r) { return r.key === 'cifratura'; })[0];
+  assert.equal(cryptoRow.state, 'attenzione');
+  assert.match(cryptoRow.hint, /FC_SECRET_KEY/);
+  assert.equal(off.state, 'attenzione');
+  const unknown = S.build(healthy({ crypto: undefined }), { now: NOW });
+  assert.equal(unknown.rows.filter(function (r) { return r.key === 'cifratura'; })[0].state, 'spento');
+  assert.equal(unknown.state, 'ok', 'un dato non dichiarato non colora di rosso');
 });
 
 test('l’archivio senza Supabase è «attenzione», non «guasto»', function () {
@@ -62,7 +77,7 @@ test('email spenta e archivio mai usato non colorano di rosso, ma si leggono', f
   assert.equal(email.value, 'non configurata');
   assert.equal(found.rows.filter(function (r) { return r.key === 'lavoro'; })[0].value, 'mai eseguito');
   assert.equal(found.state, 'attenzione', 'il lavoro mai eseguito resta da guardare');
-  assert.equal(S.build(null, { now: NOW }).rows.length, 8);
+  assert.equal(S.build(null, { now: NOW }).rows.length, 9);
 });
 
 test('l’età in ore arrotonda e non inventa date', function () {

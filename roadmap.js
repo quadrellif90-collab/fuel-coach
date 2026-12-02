@@ -343,6 +343,29 @@ const RULES = [
     { file: 'ingest.js', has: 'function clean' },
     { file: 'server.js', has: 'ingestBook.clean' },
     { file: 'test/ingest.test.js' }
+  ] },
+
+  /* ---------- M12 — accesso senza password, dati protetti, rotte estratte ---------- */
+  { id: 'M12-01', evidence: [
+    { file: 'webauthn.js', has: 'function verifyAssertion' },
+    { file: 'routes/passkeys.js', has: "'/api/passkeys/login'" },
+    { file: 'server.js', has: 'passkeyRoutes.handle' },
+    { file: 'test/webauthn.test.js' }
+  ] },
+  { id: 'M12-02', evidence: [
+    { file: 'fieldcrypto.js', has: 'function sealState' },
+    { file: 'server.js', has: 'fieldcrypto.sealState' },
+    { file: 'test/fieldcrypto.test.js' }
+  ] },
+  { id: 'M12-03', evidence: [
+    { file: 'routes/public.js', has: "'/api/license'" },
+    { file: 'server.js', has: 'publicRoutes.handle' },
+    { file: 'test/public-routes.test.js' }
+  ] },
+  { id: 'M12-04', evidence: [
+    { file: 'webauthn.js', has: '@returns' },
+    { file: 'fieldcrypto.js', has: '@returns' },
+    { file: 'test/jsdoc.test.js' }
   ] }
 ];
 

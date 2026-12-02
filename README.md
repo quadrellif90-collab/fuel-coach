@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.43.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -314,6 +314,21 @@ Ritorno indietro: su Render dashboard si può eseguire "Revert" alla build prece
 
 Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. Le richieste che modificano lo stato sono protette da CSRF: il server accetta solo richieste della pagina dell'app, riconosciute da `X-Forwarded-Host`/`Host`, dall'header `X-Requested-With` o da `Sec-Fetch-Site: same-origin` (necessario dietro i proxy di Render e dell'anteprima). I tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
 
+**Passkey** (`routes/passkeys.js`, verifica in `webauthn.js`): lo staff entra con
+l'impronta o Face ID. La sfida la genera il server (32 byte, cinque minuti, una
+sola volta), la firma ECDSA P-256 si verifica su origine, dominio, contatore e
+presenza dell'utente, e una credenziale con il contatore indietro viene rifiutata
+come possibile clone. La password resta valida: una passkey persa non deve
+chiudere nessuno fuori. Le credenziali si gestiscono da **Sicurezza accesso**.
+
+**Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami, visite, infortuni e
+nomi dei referti escono dal processo solo sigillati con AES-256-GCM (chiave
+`FC_SECRET_KEY`, o derivata dalla chiave di servizio Supabase). Il server lavora
+in chiaro in memoria, quindi fabbisogni, radar e referti funzionano come prima.
+Un campo che non si apre con la chiave corrente viene tolto e contato: meglio
+assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
+**Stato del sistema** lo dice invece di lasciarlo credere.
+
 ## Ricerca alimenti e studi
 
 - La ricerca alimentare usa **Open Food Facts (Italia)**, disponibile senza chiave. I risultati importati conservano identificativo e collegamento alla fonte.
@@ -327,6 +342,9 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `POST /api/login` — login coach/atleta
 - `POST /api/logout` — logout
 - `GET /api/login-info` — info login (versione, stato archivio)
+- `POST /api/passkeys/login/options` · `POST /api/passkeys/login` — accesso con passkey (senza sessione); la sfida la emette il server e vale una volta sola
+- `GET /api/passkeys` · `POST /api/passkeys/options` · `/register` · `/remove` — gestione delle proprie passkey (staff; serve la password attuale)
+- `GET /api/license` · `/api/ping` · `/api/terms` · `/api/theme` — rotte pubbliche, in `routes/public.js`: nessuna legge l'archivio
 
 ### Stato e atleti
 - `GET /api/state` — stato completo (richiede sessione); con `If-None-Match` risponde 304 se non è cambiato
@@ -460,6 +478,9 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `secrets.js` | cifratura a riposo delle credenziali |
 | `oauth.js` | flussi OAuth e normalizzazione delle attività |
 | `routes/health.js`, `routes/planning.js`, `routes/connections.js` | rotte raggruppate per area |
+| `routes/passkeys.js`, `webauthn.js` | accesso con passkey: rotte e verifica della firma |
+| `routes/public.js` | licenza, ping, condizioni, colori: le rotte senza sessione |
+| `fieldcrypto.js` | cifratura dei dati sanitari a riposo |
 | `extras-clinic.js`, `extras-calendar.js`, `extras-comms.js`, `extras-connections.js` | interfacce corrispondenti |
 
 ### Rotte principali aggiunte
