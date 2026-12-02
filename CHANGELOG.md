@@ -1,5 +1,40 @@
 # Changelog
 
+## [4.44.4] — 2026-12-02
+
+### Il resto della prima corsa di CI, fino al verde
+
+- **Webhook Strava** (`server.js`): se l'archivio non è pronto risponde `503` e
+  Strava riproverà, invece di un `202` che dichiarava «in coda» un evento che
+  nessuno avrebbe letto. La sincronizzazione resta dopo la risposta (`202`).
+- **Prove allineate al codice spostato**: la rotta `/api/license` si verifica in
+  `routes/public.js`, la copia pre-ripristino è quella sigillata.
+- **`API.md`**: il limite dell'acqua per richiesta è in grassetto come gli altri
+  due numeri che `test/api-docs.test.js` confronta con il codice.
+- **`test/jsdoc.test.js`**: l'intestazione di un modulo si controlla sul primo
+  blocco di commento del file, non sui primi 900 caratteri (le intestazioni
+  nuove sono più lunghe). Il controllo per funzione verifica che il JSDoc sia
+  quello della funzione giusta, non la distanza esatta.
+- **`ci.yml`**: il reporter di node rientra i test falliti dentro il file e la
+  ricerca `^not ok` mostrava solo il nome del file. Ora il log stampa anche le
+  asserzioni rientrate, con il messaggio che dice cosa è caduto.
+
+## [4.44.3] — 2026-12-02
+
+### Limite dell'acqua documentato come gli altri
+
+- `API.md` dichiara in grassetto il massimo di **60** voci d'acqua per richiesta,
+  come già faceva per 2000 voci in archivio e 800 d'acqua: il test che confronta
+  documento e codice torna a leggerli tutti e tre.
+
+## [4.44.2] — 2026-12-02
+
+### Webhook Strava e prova della licenza
+
+- `POST /api/strava/webhook` risponde `503` quando l'archivio non è pronto
+  (Strava riprova) e `202` quando l'evento è in coda, dopo aver risposto.
+- La prova della rotta pubblica `/api/license` guarda `routes/public.js`.
+
 ## [4.44.1] — 2026-12-02
 
 ### Correzioni emerse dalla prima corsa della CI

@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.0 (passkey, dati sanitari cifrati a riposo, rotte pubbliche estratte); M12 4/4.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.4 (passkey, dati sanitari cifrati a riposo, rotte pubbliche estratte); M12 4/4.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
