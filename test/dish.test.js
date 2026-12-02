@@ -68,7 +68,7 @@ test('la porzione con cui il piatto è salvato diventa la dose proposta', functi
   assert.match(extras, /Number\(food\.portion\.grams\) \* parts/, 'il numero di porzioni non moltiplica la dose salvata');
 });
 
-test('HTTP: il piatto si salva, lo stesso nome aggiorna, e gli altri atleti non lo vedono', { timeout: 30000 }, async (t) => {
+test('HTTP: il piatto si salva, lo stesso nome aggiorna, e gli altri atleti non lo vedono', { timeout: 60000 }, async (t) => {
   const os = require('node:os');
   const crypto = require('node:crypto');
   const { spawn } = require('node:child_process');
@@ -97,13 +97,13 @@ test('HTTP: il piatto si salva, lo stesso nome aggiorna, e gli altri atleti non 
       stdio: ['ignore', 'pipe', 'ignore']
     });
     child.stdout.on('data', (buffer) => { out += buffer; });
-    for (let i = 0; i < 100; i += 1) {
+    for (let i = 0; i < 300; i += 1) {
       const found = out.match(/RESTORE_PORT=(\d+)/);
       if (found) {
         base = 'http://127.0.0.1:' + found[1];
         if ((await fetch(base + '/readyz')).ok) return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
     throw new Error('server non avviato');
   }

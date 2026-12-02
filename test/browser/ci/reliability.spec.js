@@ -12,7 +12,7 @@ let server;
 test.beforeAll(async () => {
  fs.mkdirSync(directory, { recursive: true });
  server = spawn(process.execPath, ['server.js'], { cwd: root, env: { PATH: process.env.PATH, DATA_DIR: directory, PORT: '3000', NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password, FC_SECRET_KEY: crypto.randomBytes(32).toString('hex') }, stdio: 'ignore' });
- for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:3000/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
+ for(let i=0;i<300;i++){try{if((await fetch('http://127.0.0.1:3000/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
  throw new Error('Server QA non pronto');
 });
 test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });

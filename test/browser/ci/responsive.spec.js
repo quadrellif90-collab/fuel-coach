@@ -34,7 +34,7 @@ test.beforeAll(async () => {
     },
     stdio: 'ignore'
   });
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     try { if ((await fetch(base + '/readyz')).ok) return; } catch (_) { /* riprova */ }
     await new Promise((r) => setTimeout(r, 100));
   }

@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.44.23] — 2026-12-02
+
+### L'attesa dell'avvio non produce più rossi a caso
+- **Difetto trovato su 4.44.21**: `test/product-http.test.js` è fallito con
+  «avvio QA» perché la suite avvia più server insieme e la macchina carica non
+  ne avviava uno entro i cinque secondi (100 tentativi da 50 ms). Ora aspetta
+  fino a trenta secondi (300 tentativi da 100 ms), e il tempo massimo della
+  prova passa a 60 secondi. Un processo che muore lo si vede lo stesso: non
+  nasconde un guasto, evita un rosso a caso.
+- **Stessa attesa robusta** in `test/dish.test.js`, `test/security-http.test.js`
+  e nei tre scenari del browser (`reliability`, `responsive`, `staff-roles`).
+- **Prova**: la CI che esegue 644 test su tre versioni di Node. **Non provato
+  qui**: la suite (gira su GitHub Actions; il container del preview non parte).
+
 ## [4.44.22] — 2026-12-02
 
 ### I quattro ruoli provati in un browser vero

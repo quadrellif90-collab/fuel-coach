@@ -3,14 +3,14 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
 const { spawn } = require('node:child_process'), { once } = require('node:events');
 const S = require('../security');
-test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {timeout:30000}, async t => {
+test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {timeout:60000}, async t => {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fc-security-'));
  const pass=crypto.randomBytes(18).toString('hex'), fresh=crypto.randomBytes(18).toString('hex'), token=crypto.randomBytes(20).toString('hex');
  const env={PATH:process.env.PATH,NODE_ENV:'test',FC_DISABLE_JOBS:'1',PORT:'0',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass,FC_SECRET_KEY:crypto.randomBytes(32).toString('hex'),BACKUP_TOKEN:token,CRON_SECRET:token};
  let child,base;
  async function stop(){if(child?.exitCode===null){child.kill();await once(child,'exit');}}
  async function start(){let output='';child=spawn(process.execPath,['server.js'],{env,stdio:['ignore','pipe','ignore']});child.stdout.on('data',b=>output+=b);
- for(let i=0;i<100;i++){const m=output.match(/RESTORE_PORT=(\d+)/);if(m){base='http://127.0.0.1:'+m[1];if((await fetch(base+'/readyz')).ok)return;}await new Promise(r=>setTimeout(r,50));}throw Error('server non pronto');}
+ for(let i=0;i<300;i++){const m=output.match(/RESTORE_PORT=(\d+)/);if(m){base='http://127.0.0.1:'+m[1];if((await fetch(base+'/readyz')).ok)return;}await new Promise(r=>setTimeout(r,100));}throw Error('server non pronto');}
  t.after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
  async function req(method,url,bearer,body,headers={}){const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'fuel-coach',...(bearer?{Authorization:'Bearer '+bearer}:{}),...headers},body:body?JSON.stringify(body):undefined});return{status:r.status,body:await r.json()};}
  async function login(user,password,otp){return req('POST','/api/login','',{user,pass:password,otp});}

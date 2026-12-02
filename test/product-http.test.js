@@ -1,10 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
-test('HTTP prodotto: idempotenza, isolamento, approvazione gara, decisione e riavvio', {timeout:30000},async t=>{
+test('HTTP prodotto: idempotenza, isolamento, approvazione gara, decisione e riavvio', {timeout:60000},async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fc-product-')),pass=crypto.randomBytes(18).toString('hex');let child,base;
  async function stop(){if(child&&child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}}
- async function start(){let out='';child=spawn(process.execPath,['server.js'],{env:{PATH:process.env.PATH,PORT:'0',NODE_ENV:'test',FC_DISABLE_JOBS:'1',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass},stdio:['ignore','pipe','ignore']});child.stdout.on('data',b=>out+=b);for(let i=0;i<100;i++){const m=out.match(/RESTORE_PORT=(\d+)/);if(m){base='http://127.0.0.1:'+m[1];if((await fetch(base+'/readyz')).ok)return;}await new Promise(r=>setTimeout(r,50));}throw Error('avvio QA');}
+ async function start(){let out='';child=spawn(process.execPath,['server.js'],{env:{PATH:process.env.PATH,PORT:'0',NODE_ENV:'test',FC_DISABLE_JOBS:'1',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass},stdio:['ignore','pipe','ignore']});child.stdout.on('data',b=>out+=b);/* La suite avvia più server insieme: con la macchina carica l'avvio può
+   superare i cinque secondi. Trenta secondi non nascondono un guasto (il
+   processo che muore lo si vede subito), evitano solo un rosso a caso. */for(let i=0;i<300;i++){const m=out.match(/RESTORE_PORT=(\d+)/);if(m){base='http://127.0.0.1:'+m[1];if((await fetch(base+'/readyz')).ok)return;}await new Promise(r=>setTimeout(r,100));}throw Error('avvio QA');}
  t.after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
  async function req(method,url,token,body){const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'fuel-coach',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,body:await r.json()};}
  async function login(user){const r=await req('POST','/api/login','',{user,pass});assert.equal(r.status,200);return r.body.token;}

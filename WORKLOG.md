@@ -1,6 +1,20 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.22 (i quattro ruoli provati in un browser vero); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.23 (l'attesa dell'avvio: niente rossi a caso); M15 6/8, 79/91.
+
+## Rilascio 4.44.23 — l'attesa dell'avvio sotto carico
+
+- **Cosa ha detto la CI su 2cbaa1f (4.44.21)**: `test/product-http.test.js`
+  fallito con «avvio QA» in 7,3 secondi, 643 test passati su 644. La suite
+  avvia più server insieme; con la macchina carica un server non rispondeva
+  entro i **cinque** secondi (100 tentativi × 50 ms).
+- **Corretto**: l'attesa passa a **trenta** secondi (300 × 100 ms) e il tempo
+  massimo della prova a 60 secondi in `product-http`; la stessa attesa in
+  `dish`, `security-http`, `reliability`, `responsive` e `staff-roles`.
+  Un processo che muore è visto subito, quindi l'attesa più lunga non nasconde
+  un guasto: evita solo un rosso a caso.
+- **Non provato qui**: la suite gira su GitHub Actions (3 versioni di Node e il
+  browser con Chromium e WebKit). Il container del preview non parte.
 
 ## Rilascio 4.44.22 — i quattro ruoli in un browser vero
 

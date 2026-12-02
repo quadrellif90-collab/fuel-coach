@@ -28,7 +28,7 @@ test.beforeAll(async () => {
     },
     stdio: 'ignore'
   });
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     try { if ((await fetch('http://127.0.0.1:3000/readyz')).ok) return; } catch (_) { /* attesa */ }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
