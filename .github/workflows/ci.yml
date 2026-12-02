@@ -23,11 +23,14 @@ jobs:
       - name: Run tests
         run: |
           set +e
+          # Il reporter di node rientra i test falliti dentro il file che li
+          # contiene: senza `\s*` il riepilogo mostrava solo il nome del file,
+          # mai l'asserzione che era caduta.
           node --test test/*.test.js > test-results.txt 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
             echo "--- test falliti ---"
-            grep -A 16 '^not ok' test-results.txt || true
+            grep -A 16 -E '^[[:space:]]*not ok' test-results.txt || grep -A 16 '✖' test-results.txt || true
             echo "--- riepilogo ---"
             grep -E '^# (tests|pass|fail)' test-results.txt || tail -20 test-results.txt
             exit 1
