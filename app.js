@@ -3555,8 +3555,13 @@
             '<button class="btn primary" data-close>Chiudi</button>' +
           '</div>'
         );
-        $('#sqlCopy').addEventListener('click', function () {
+        /* Il pulsante c'è solo quando l'archivio non è ancora su Supabase:
+           senza questo controllo, con l'archivio collegato, la finestra
+           sollevava `null is not an object` in console. */
+        var copySql = $('#sqlCopy');
+        if (copySql) copySql.addEventListener('click', function () {
           var t = $('#sqlText');
+          if (!t) return;
           t.select();
           try { document.execCommand('copy'); toast('SQL copiato'); } catch (e) { toast('Copia manuale', true); }
         });

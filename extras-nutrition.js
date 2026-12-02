@@ -168,12 +168,15 @@
   /* ---------------- staff: predefiniti del nutrizionista ---------------- */
   function staffCard(a) {
     if (!a) return '';
-    var nutrition = can('nutrition:presets');
     var plan = cache.plan && cache.key === a.id ? cache.plan : null;
     if (!plan) {
       loadPlan(a.id).then(function () { if (FC.util.render) FC.util.render(); });
       return '';
     }
+    /* Chi scrive cosa lo dice il server (`canEditPresets`, `canEditLoads`): il
+       client non lo indovina dai permessi, che possono non arrivare. */
+    var nutrition = !!plan.canEditPresets;
+    var coach = !!plan.canEditLoads;
     var schemes = (state() && state().schemes) || [];
     var presetRows = LOADS.map(function (pair) {
       var options = '<option value="">— nessuno —</option>' + schemes.filter(function (s) {
@@ -190,7 +193,9 @@
           '<option value="auto"' + (plan.mode === 'auto' ? ' selected' : '') + '>Automatica: segue il carico di allenamento</option>' +
           '<option value="manuale"' + (plan.mode === 'manuale' ? ' selected' : '') + '>Fissata dal nutrizionista</option>' +
         '</select></label>'
-      : '<p class="hint" style="margin:0 0 10px">La dieta e i predefiniti li decide il nutrizionista; tu assegni l\'allenamento.</p>';
+      : '<p class="hint" style="margin:0 0 10px">' + (coach
+        ? 'La dieta e i predefiniti li decide il nutrizionista; tu assegni l’allenamento.'
+        : 'Qui non decidi né la dieta né l’allenamento.') + '</p>';
     return '<div class="card"><div class="card-head"><h2>Nutrizione guidata dall\'allenamento</h2>' +
         (nutrition ? '<button class="btn sm" data-x-preset-save="1">Salva i predefiniti</button>' : '') + '</div>' +
       modeRow +
@@ -199,29 +204,33 @@
   }
 
   /* ---------------- staff: allergeni dell'atleta ---------------- */
-  var allergenCache = { key: '', data: null, failedAt: 0 };
+  var allergenCache = { key: '', data: null, failedAt: 0, error: '' };
 
   function allergensCard(a) {
     if (!a) return '';
-    var right = can('nutrition:presets');
+    var canPresets = !!(cache.plan && cache.key === a.id && cache.plan.canEditPresets);
     var data = allergenCache.key === a.id ? allergenCache.data : null;
     if (!data) {
       if (!allergenCache.failedAt || Date.now() - allergenCache.failedAt >= RETRY_MS) {
         api('GET', '/api/coaching/allergens?athleteId=' + encodeURIComponent(a.id)).then(function (res) {
-          allergenCache = { key: a.id, data: res, failedAt: 0 };
+          allergenCache = { key: a.id, data: res, failedAt: 0, error: '' };
           if (FC.util.render) FC.util.render();
-        }).catch(function () {
-          allergenCache = { key: a.id, data: null, failedAt: Date.now() };
+        }).catch(function (error) {
+          /* Il motivo resta scritto nella card: un avviso che sparisce lascia
+             solo un pulsante che sembra non fare nulla. */
+          allergenCache = { key: a.id, data: null, failedAt: Date.now(), error: (error && (error.message || error.error)) || 'lettura non riuscita' };
           if (FC.util.render) FC.util.render();
         });
       }
       return '<div class="card"><div class="card-head"><h2>Allergeni</h2></div>' +
-        '<div class="hint">' + (allergenCache.failedAt ? 'Allergeni non disponibili in questo momento.' : 'Caricamento…') + '</div></div>';
+        '<div class="hint">' + (allergenCache.failedAt ? 'Allergeni non disponibili: ' + esc(allergenCache.error) : 'Caricamento…') + '</div>' +
+        (allergenCache.failedAt && allergenCache.key === a.id ? '<button class="btn sm ghost" data-x-allergen-retry="' + esc(a.id) + '">Riprova</button>' : '') +
+        '</div>';
     }
     var chosen = data.allergens || [];
     var boxes = (data.available || []).map(function (name) {
       return '<label class="field" style="flex-direction:row;align-items:center;gap:8px">' +
-        '<input type="checkbox" data-x-allergen="' + esc(name) + '"' + (chosen.indexOf(name) >= 0 ? ' checked' : '') + (right ? '' : ' disabled') + '>' +
+        '<input type="checkbox" data-x-allergen="' + esc(name) + '"' + (chosen.indexOf(name) >= 0 ? ' checked' : '') + (canPresets ? '' : ' disabled') + '>' +
         '<span style="margin:0">' + esc(name) + '</span></label>';
     }).join('');
     var rows = ((data.conflicts && data.conflicts.rows) || []).map(function (row) {
@@ -231,7 +240,7 @@
     }).join('');
     var unknown = (data.conflicts && data.conflicts.unknown) || [];
     return '<div class="card"><div class="card-head"><h2>Allergeni</h2>' +
-        (right ? '<button class="btn sm" data-x-allergen-save="' + esc(a.id) + '">Salva gli allergeni</button>' : '') + '</div>' +
+        (canPresets ? '<button class="btn sm" data-x-allergen-save="' + esc(a.id) + '">Salva gli allergeni</button>' : '') + '</div>' +
       '<p class="hint" style="margin:0 0 8px">Quello che l’atleta dichiara. L’app dice quali alimenti dello schema li contengono; quello che un alimento non dichiara resta da controllare sull’etichetta: non è una garanzia.</p>' +
       '<div class="grid g2">' + boxes + '</div>' +
       (rows ? '<div class="section-title" style="margin:12px 0 6px">Alimenti dello schema che li contengono</div>' + rows
@@ -387,6 +396,12 @@
     if (save) { savePresets(); return; }
     var allergenSave = el.closest('[data-x-allergen-save]');
     if (allergenSave) { saveAllergens(allergenSave.getAttribute('data-x-allergen-save')); return; }
+    var allergenRetry = el.closest('[data-x-allergen-retry]');
+    if (allergenRetry) {
+      allergenCache.failedAt = 0;
+      if (FC.util.render) FC.util.render();
+      return;
+    }
     var swapRun = el.closest('[data-x-swap-run]');
     if (swapRun) {
       var foodEl = document.querySelector('[data-x-swap-food]');

@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.44.9] — 2026-12-02
+
+### Il nutrizionista ora ha i suoi comandi
+- **La scheda dice chi scrive cosa dal server** (`planView` espone `role`,
+  `canEditPresets`, `canEditLoads`): il client non lo indovina dai permessi
+  della sessione, che nella prova in produzione non arrivavano. Così la
+  nutrizionista vede **«Salva i predefiniti»**, la tendina «Chi decide la dieta»
+  e le sei tendine dei carichi abilitate, mentre il coach continua a vedere il
+  testo da coach.
+- **Il riquadro Allergeni dice il motivo** quando la lettura non riesce, con
+  «Riprova»: prima ogni errore diventava «non disponibili in questo momento»
+  e non si sapeva perché.
+- **Archivio e versione**: con l'archivio su Supabase il pulsante «Copia SQL»
+  non c'è, ma il codice lo cercava lo stesso e la finestra sollevava
+  `null is not an object`. Ora la finestra si apre senza errori.
+- Nessuna regola cambiata: il server decide come prima, il client ubbidisce.
+
 ## [4.44.8] — 2026-12-02
 
 ### Difetti visti nell'interfaccia, corretti
