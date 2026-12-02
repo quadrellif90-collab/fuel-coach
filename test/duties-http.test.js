@@ -61,7 +61,7 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   /* Il coach non scrive la nutrizione, né per differenza né col documento
      intero; il nutrizionista sì. */
   const scheme = { id: 's_qa', name: 'Giorno QA', load: 'moderato', meals: [] };
-  const coachScheme = await request('POST', '/api/state', coach, {
+  const coachScheme = await request('PUT', '/api/state', coach, {
     collections: { schemes: { upsert: [{ item: scheme }], remove: [] } }
   });
   assert.equal(coachScheme.status, 403);
@@ -70,13 +70,13 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   whole.schemes = whole.schemes.concat([scheme]);
   const coachWhole = await request('PUT', '/api/state', coach, whole);
   assert.equal(coachWhole.status, 403, 'nemmeno il documento intero aggira la regola');
-  const nutritionistScheme = await request('POST', '/api/state', nutritionist, {
+  const nutritionistScheme = await request('PUT', '/api/state', nutritionist, {
     collections: { schemes: { upsert: [{ item: scheme }], remove: [] } }
   });
   assert.equal(nutritionistScheme.status, 200, 'il nutrizionista salva lo schema');
 
   /* Il coach continua a scrivere il piano di allenamento: atleta e calendario. */
-  const coached = await request('POST', '/api/state', coach, {
+  const coached = await request('PUT', '/api/state', coach, {
     collections: { athletes: { upsert: [{ item: Object.assign({}, athlete, { weight: 71.5 }) }], remove: [] } }
   });
   assert.equal(coached.status, 200, 'il peso dell’atleta resta del coach');
@@ -90,7 +90,7 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   /* Il pannello la spegne di proposito: da quel momento il coach scrive anche
      la nutrizione, e al riavvio resta spenta (la migrazione non torna). */
   assert.equal((await request('POST', '/api/admin/settings', admin, { separationOfDuties: false })).status, 200);
-  const after = await request('POST', '/api/state', coach, {
+  const after = await request('PUT', '/api/state', coach, {
     collections: { schemes: { upsert: [{ item: Object.assign({}, scheme, { name: 'Giorno QA 2' }) }], remove: [] } }
   });
   assert.equal(after.status, 200, 'spenta la separazione, il coach scrive la nutrizione');
