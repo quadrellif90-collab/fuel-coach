@@ -30,6 +30,7 @@ const engagementBook = require('./engagement.js');
 const adaptationBook = require('./adaptation.js');
 const reportBook = require('./report.js');
 const repairBook = require('./repair.js');
+const statusBook = require('./status.js');
 const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
@@ -44,7 +45,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.38.0';
+let APP_VERSION = '4.39.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5711,6 +5712,37 @@ async function api(req, res, pathname, searchParams) {
       return true;
     }
     return sendJson(res, 200, { entries: all.slice(0, limit), total: all.length, cap: access.AUDIT_CAP });
+  }
+
+  /* Stato del sistema in una lettura sola: versione, uptime, lavoro periodico,
+     archivio, copia, email, quote ed errori del client, con la soglia
+     dichiarata. Un servizio facoltativo spento non è un guasto. */
+  if (pathname === '/api/admin/system' && req.method === 'GET') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    const env = process.env;
+    const emailOn = ['RESEND_API_KEY', 'SENDGRID_API_KEY', 'MAILGUN_API_KEY', 'BREVO_API_KEY']
+      .some(function (key) { return !!String(env[key] || '').trim(); });
+    const errors = state.clientErrors;
+    const errorCount = Array.isArray(errors)
+      ? errors.length
+      : (errors && typeof errors === 'object'
+        ? Object.keys(errors).reduce(function (sum, key) {
+          const value = errors[key];
+          if (Array.isArray(value)) return sum + value.length;
+          return sum + (Number(value && value.count) || 0);
+        }, 0)
+        : 0);
+    const metrics = {
+      version: APP_VERSION,
+      uptimeMinutes: Math.round(process.uptime() / 60),
+      lastWorkAt: typeof lastWorkOkAt === 'number' ? lastWorkOkAt : 0,
+      lastBackupAt: state.ops && state.ops.lastBackupAt ? state.ops.lastBackupAt : 0,
+      storage: { ready: storageReady, configured: !!(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) },
+      email: { configured: emailOn, provider: String(env.EMAIL_PROVIDER || 'resend') },
+      quotas: access.quotas(state),
+      clientErrors: errorCount
+    };
+    return sendJson(res, 200, statusBook.build(metrics, { now: Date.now() }));
   }
 
   /* Quote: quanto si sta usando di ogni tetto, con «attenzione» all'80% e

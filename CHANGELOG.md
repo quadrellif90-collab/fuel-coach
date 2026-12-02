@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.39.0] — 2026-12-02
+
+### Stato del sistema in una lettura
+- **`status.js`** (puro): `build` trasforma i numeri in righe con **soglia
+  dichiarata** e stato — versione, uptime, lavoro periodico (fermo da più di 2
+  ore: attenzione), archivio (senza Supabase: attenzione, non guasto), ultima
+  copia (oltre 48 ore: attenzione), email (spenta, non guasta), quote (al tetto:
+  guasto, vicino: attenzione), errori del client. `issues` conta le righe da
+  guardare, `state` è il peggiore.
+- **`GET /api/admin/system`** (solo amministratore): mette insieme versione,
+  `process.uptime()`, `lastWorkOkAt`, `state.ops.lastBackupAt`, Supabase ed email
+  dalle variabili d'ambiente, quote ed errori del client. Prova in
+  `test/status.test.js`.
+- **Roadmap**: **M11 13/13**, totale **63/73**.
+
 ## [4.38.0] — 2026-12-02
 
 ### Le quote dicono quanto si sta usando di ogni tetto

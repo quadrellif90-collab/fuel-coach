@@ -320,6 +320,11 @@ const RULES = [
     { file: 'access.js', has: 'function quotas' },
     { file: 'server.js', has: "'/api/admin/quotas'" },
     { file: 'test/quotas.test.js' }
+  ] },
+  { id: 'M11-13', evidence: [
+    { file: 'status.js', has: 'function build' },
+    { file: 'server.js', has: "'/api/admin/system'" },
+    { file: 'test/status.test.js' }
   ] }
 ];
 

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.38.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.39.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -396,6 +396,7 @@ Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Fram
 - `GET /api/admin/audit` — registro delle operazioni (`?format=csv` con `who`, `action`, `from`, `to`: file scaricabile, senza formule)
 - `GET /api/admin/repairs` · `POST /api/admin/repairs` — riparazioni guidate: prima l'anteprima di cosa è rotto, poi solo quello scelto e solo con `confirm: true`; se il salvataggio non riesce l'archivio torna indietro
 - `GET /api/admin/quotas` — quanto si sta usando di ogni tetto (atleti, staff, alimenti, notifiche, proposte AI), con «attenzione» all'80% e «pieno» al tetto; `maxAthletes` alza il tetto senza toccare la regola
+- `GET /api/admin/system` — stato del sistema in una lettura: versione, uptime, lavoro periodico, archivio, ultima copia, email, quote, errori del client, ognuno con soglia e stato («ok», «attenzione», «guasto», «spento»)
 - `GET /api/admin/integrity` — controllo coerenza dati
 - `POST /api/admin/cleanup` — pulizia sessioni e notifiche
 - `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`

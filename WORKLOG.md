@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.38.0 (quote per coach; M11 12/12).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.39.0 (stato del sistema; M11 13/13).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
@@ -26,7 +26,26 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ---
 
-## Stato attuale (4.38.0)
+## Stato attuale (4.39.0)
+
+- **Pubblicato**: **4.39.0** — stato del sistema:
+  - `status.js` (puro): `build` con soglie dichiarate (lavoro fermo > 2 h,
+    copia > 48 h, quote all'80%/al tetto), stati «ok», «attenzione», «guasto»,
+    «spento» per i servizi facoltativi non configurati.
+  - `GET /api/admin/system` (solo admin) che mette insieme versione, uptime,
+    ultimo lavoro, ultima copia, archivio, email, quote ed errori del client;
+    `test/status.test.js`.
+  - Roadmap: **M11 13/13**, totale **63/73**.
+- **Cosa resta dei quattordici** (codice): webhook Strava/Intervals al posto del
+  polling, API documentata, passkey, dispositivi collegati con revoca, cifratura
+  dei campi sanitari, estrazione di parti di `server.js`, JSDoc.
+- **Da fare tu** (invariato): `AI_API_KEY`; password di collaudo di
+  `mattia.collinucci`; account del nutrizionista prima di
+  `separationOfDuties`; dominio Resend; pinger esterno; DPIA e supporto.
+- **Non verificato**: la CI su questa versione e sulle precedenti in coda; le
+  rotte nuove non le ho viste girare in un browser reale.
+
+## Stato precedente (4.38.0)
 
 - **Pubblicato**: **4.38.0** — quote per coach:
   - `access.js`: `quotas` e `QUOTA_DEFAULTS` (atleti 50, staff 10, alimenti 8000,
