@@ -2771,6 +2771,17 @@
         });
         break;
 
+      case 'adminRevokeDevice':
+        if (!isAdmin()) return;
+        confirmDialog('Disconnettere questo dispositivo?', 'Quella sessione si chiude subito: chi la usa deve rientrare. Le altre restano attive.', 'Disconnetti', function () {
+          api('POST', '/api/admin/sessions/revoke', { scope: 'device', id: el.getAttribute('data-id') }).then(function (r) {
+            closeModal();
+            toast(r.removed ? 'Dispositivo disconnesso' : 'Nessuna sessione da chiudere');
+            adminLoad('sessioni');
+          }).catch(function (e) { toast((e && e.message) || 'Non disconnesso', true); });
+        });
+        break;
+
       case 'adminRevokeAthlete':
         if (!isAdmin()) return;
         api('POST', '/api/admin/sessions/revoke', { scope: 'athlete', athleteId: el.getAttribute('data-id') })
@@ -4193,12 +4204,13 @@
         : s.role === 'coach' ? '<span class="badge ok">coach</span>' : '<span class="badge">atleta</span>';
       return '<tr><td>' + badge + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.ip || '—') +
         '</td><td>' + esc(when(s.created)) + '</td><td>' + esc(when(s.seen)) +
-        '</td><td class="hint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.agent || '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="6" class="empty">Nessuna sessione attiva.</td></tr>';
+        '</td><td class="hint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.agent || '') + '</td>' +
+        '<td>' + (s.id ? '<button class="btn sm ghost" data-act="adminRevokeDevice" data-id="' + esc(s.id) + '">Disconnetti</button>' : '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="empty">Nessuna sessione attiva.</td></tr>';
     return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">' + esc(d.total) + ' ' + plur(d.total, 'sessione attiva', 'sessioni attive') + '. Il token non è mai mostrato.</div>' +
       '<button class="btn sm danger" data-act="adminRevokeAll">Chiudi tutte le altre sessioni</button></div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Ruolo</th><th>Chi</th><th>Indirizzo</th><th>Inizio</th><th>Ultima attività</th><th>Dispositivo</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Ruolo</th><th>Chi</th><th>Indirizzo</th><th>Inizio</th><th>Ultima attività</th><th>Dispositivo</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   function adminBackups() {

@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.42.0] — 2026-12-02
+
+### I dispositivi collegati si revocano uno per volta
+- **Elenco** (`/api/admin/sessions`, già presente): ogni sessione mostra il ruolo,
+  chi, l'indirizzo, l'inizio, l'ultima attività e il dispositivo, con
+  l'etichetta derivata dal token — **mai il token**.
+- **Revoca per dispositivo** (`POST /api/admin/sessions/revoke`, `scope: "device"`):
+  chiude **solo quella sessione** e lascia le altre. Non chiude la sessione che
+  sta chiedendo la revoca: l'amministratore non si butta fuori da solo. Il
+  registro scrive `sessions-revoke` con il numero chiuso.
+- **Interfaccia** (`app.js`, tabella Sessioni): il pulsante «Disconnetti» su ogni
+  riga, con la conferma che dice cosa succede.
+- **Roadmap**: **M11 16/16**, totale **66/76**.
+
 ## [4.41.0] — 2026-12-02
 
 ### Il webhook Strava sincronizza senza polling

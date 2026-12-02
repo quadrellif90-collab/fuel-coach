@@ -45,7 +45,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.41.0';
+let APP_VERSION = '4.42.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5699,6 +5699,22 @@ async function api(req, res, pathname, searchParams) {
       return m ? m[1].trim() : parseCookies(req).fc_sid;
     })();
     const currentKey = currentSid ? sessionHash(currentSid) : '';
+    /* Un dispositivo per volta: si chiude solo quella sessione, e mai quella che
+       sta chiedendo la revoca (l'amministratore non si butta fuori da solo). */
+    if (scope === 'device') {
+      const wanted = String(body.id || '');
+      if (!wanted) return sendJson(res, 400, { error: 'manca il dispositivo da disconnettere' });
+      let found = 0;
+      sessions.forEach(function (s, key) {
+        if (key === currentKey) return;
+        if (sessionLabel(key) !== wanted) return;
+        sessions.delete(key); found += 1;
+      });
+      syncSessionsToState();
+      if (storageReady) void persist();
+      audit(auditFrom(req, sess, 'sessions-revoke', 'device', { removed: found }));
+      return sendJson(res, 200, { ok: true, removed: found, remaining: sessions.size });
+    }
     sessions.forEach(function (s, key) {
       if (scope === 'all') { sessions.delete(key); removed += 1; return; }
       if (scope === 'role' && s.role === body.role && key !== currentKey) { sessions.delete(key); removed += 1; return; }

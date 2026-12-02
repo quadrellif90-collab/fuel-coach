@@ -334,6 +334,10 @@ const RULES = [
     { file: 'integrations.js', has: 'stravaWebhookVerify' },
     { file: 'server.js', has: "'/api/strava/webhook'" },
     { file: 'test/strava-webhook.test.js' }
+  ] },
+  { id: 'M11-16', evidence: [
+    { file: 'server.js', has: "scope === 'device'" },
+    { file: 'app.js', has: 'data-act="adminRevokeDevice"' }
   ] }
 ];
 

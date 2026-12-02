@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.41.0 (webhook Strava al posto del polling; M11 15/15).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.42.0 (revoca per singolo dispositivo; M11 16/16).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 

@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 65/75 chiusi · 87% -->
+<!-- riepilogo: 66/76 chiusi · 87% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 15/15 chiusi -->
+<!-- stato: 16/16 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -346,3 +346,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-15** Il webhook Strava sincronizza senza polling (P2)
   - *Prova*: `integrations.js` (`stravaWebhookVerify`, `stravaEventOf`), `GET`/`POST /api/strava/webhook` in `server.js`, `test/strava-webhook.test.js`.
   - *Accetta quando*: la verifica risponde con la sfida solo con il token del server, solo le attività create o aggiornate dell'atleta collegato toccano il diario, la risposta a Strava parte **prima** della sincronizzazione (`202`), e gli altri eventi si ignorano invece di sbagliare.
+
+- [x] **M11-16** I dispositivi collegati si vedono e si revocano uno per volta (P1)
+  - *Prova*: `GET /api/admin/sessions` (elenco con l'etichetta del dispositivo, mai il token), `POST /api/admin/sessions/revoke` con `scope: "device"`, il pulsante «Disconnetti» nella tabella Sessioni di `app.js`.
+  - *Accetta quando*: l'amministratore vede i dispositivi attivi e chiude una sola sessione senza toccare le altre, e **non** chiude quella con cui sta chiedendo la revoca (non si butta fuori da solo); nella riga non compare mai il token.
