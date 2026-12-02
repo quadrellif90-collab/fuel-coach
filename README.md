@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.34** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.35** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -20,7 +20,8 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/ADMIN.md` | `Docs/` | pannello, credenziali, backup, canali, colori, altri host |
 | `Docs/RUNBOOK.md` | `Docs/` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
-| `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa manca davvero, in ordine |
+| `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
+| `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
 | `Docs/PILOT.md` | `Docs/` | prova con atleti reali e criteri per fermarsi |
 | `Docs/DESIGN.md` | `Docs/` | regole visive: colori, spazi, movimento, accessibilità |
 | `Docs/PROPRIETA.md` | `Docs/` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
@@ -44,7 +45,7 @@ fuel-coach/
 ├── Docs/                                                guide operative
 │   ├── ADMIN.md · RUNBOOK.md                            pannello, guasti
 │   ├── GUIDA-COACH.md · PILOT.md                         per chi usa l'app
-│   ├── API.md · COMMERCIAL.md · PROPRIETA.md              automazioni, vendita
+│   ├── API.md · COMMERCIAL.md · CONSEGNA.md · PROPRIETA.md automazioni, vendita, consegna
 │   └── DESIGN.md                                         regole visive
 ├── index.html · app.js · extras*.js                       interfaccia
 ├── server.js · routes/                                    server e rotte

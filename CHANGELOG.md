@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.44.35] — 2026-12-02
+
+### Il pacchetto per la vendita, completo e controllato
+- **`Docs/CONSEGNA.md`** (nuovo): cosa riceve chi compra Fuel Coach, i passi per
+  metterlo in piedi (Supabase, Render, variabili, primo accesso, account staff,
+  chiave AI di ciascuno, canali), cosa fa l'amministratore dopo, le variabili e
+  **cosa non è compreso** (pagamenti, supporto, DPIA, dominio Resend, istanza
+  sempre accesa) con la checklist di consegna.
+- **`scripts/package.js`** (nuovo): controllo prima di consegnare. Legge i file che
+  l'immagine copia **dal `Dockerfile`** (non da un secondo elenco che resta
+  indietro), confronta la versione fra `package.json`, `index.html`, `sw.js`,
+  `server.js` e `README`, lo schema del `README` con `migrations.js`, la presenza
+  delle guide, e cerca chiavi, token e password scritte in chiaro nei soli file che
+  escono (la storia e `test/` no). Scrive `PACCHETTO.txt` con l'elenco di ciò che
+  il cliente riceve; con `--check` esce `1` se manca qualcosa.
+- **`test/package.test.js`** (nuovo): il pacchetto è completo; un file che
+  l'immagine copia e non esiste lo rende incompleto; una chiave vera si
+  riconosce e un valore vuoto in `.env.example` no.
+- **`Docs/COMMERCIAL.md`** aggiornato allo stato vero: chiave AI per persona,
+  account di coach e nutrizionisti creati dall'amministratore, messaggi a tre,
+  separazione dei compiti accesa di default, ripristino provato; il punto
+  «autenticazione più forte» è chiuso dal codice (4.44.32–34).
+- **`README`**: riga per `Docs/CONSEGNA.md` e albero dei documenti.
+  **`package.json`**: `scripts/package.js` entra in `npm run check`.
+- **Prova**: `test/package.test.js` (insieme alle 645 prove esistenti).
+
 ## [4.44.34] — 2026-12-02
 
 ### La separazione dei compiti è accesa di default

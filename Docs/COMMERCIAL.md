@@ -10,10 +10,14 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 |---|---|
 | Applicazione | funzionante, 21 atleti, diario, calendario, salute, connessioni, radar |
 | Archivio | **un solo documento JSON** per l'intera installazione (Supabase Free, 25 MB su 500 MB) |
-| Inquilini | **uno solo**: un coach, un amministratore, gli atleti di quel coach |
-| Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo) |
+| Inquilini | **uno solo**: un amministratore titolare, che crea dal pannello **Staff** gli account di coach e nutrizionisti (e altri amministratori) |
+| Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo); recupero **solo dell'amministratore**, per email |
+| Chiave AI | **della persona**: ognuno mette la propria, sigillata sul suo account; nessun segreto globale |
+| Messaggi | thread per atleta fra coach, nutrizionisti e atleta; l'amministratore legge e non vi scrive |
+| Separazione dei compiti | **accesa di default**: il coach non scrive nutrizione e salute, il nutrizionista non scrive l'allenamento; si spegne dal pannello |
 | Backup | storico orario nel database (14 giorni) + artefatto cifrato su GitHub (7 giorni) |
-| Ripristino | esiste, prova automatica di ripristino isolato nel workflow backup (4.11.0) |
+| Ripristino | esiste, prova automatica di ripristino isolato nel workflow backup (4.11.0) e ripristino eseguito in produzione (4.19.0) |
+| Consegna | [CONSEGNA.md](CONSEGNA.md): passo per il cliente, variabili, checklist; `node scripts/package.js` dice se il pacchetto è completo |
 | Hosting | Render Free: sospensione dopo 15 minuti di inattività |
 | Pagamenti | **nessuno**: non c'è abbonamento, non c'è fattura, non c'è un "cliente" nel modello |
 | Supporto | nessun canale, nessun tempo di risposta dichiarato |
@@ -60,9 +64,11 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 7. **Supporto.** Un indirizzo, un tempo di risposta dichiarato, una pagina di
    stato. Anche solo "risposta entro un giorno lavorativo" è una promessa che va
    rispettata.
-8. **Autenticazione più forte.** Password con hash e TOTP facoltativo sono disponibili; per un servizio a
-   pagamento servono secondo fattore per amministratore e coach, e la possibilità
-   di togliere l'accesso a un cliente.
+8. ~~**Autenticazione più forte.**~~ **Chiuso dal codice (4.44.32–34):** password
+   con hash, secondo fattore facoltativo per ogni account staff, account personali
+   creati dall'amministratore con la password iniziale che assegna lui, e la
+   possibilità di togliere l'accesso a una persona dal pannello **Staff**. Resta
+   aperta solo la decisione sul ruolo (punto 4) e il supporto (punto 7).
 
 ## 4. Cosa non serve prima del primo cliente
 

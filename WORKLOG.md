@@ -1,6 +1,40 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.34 (separazione dei compiti accesa di default); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.35 (il pacchetto per la vendita); M15 6/8, 79/91.
+
+## Rilascio 4.44.35 — il pacchetto per la vendita, completo e controllato
+
+- **`Docs/CONSEGNA.md`** (nuovo): la consegna al cliente — cosa riceve (programma,
+  archivio Supabase suo, servizio Render suo, guide, licenza, aggiornamenti), i passi
+  in ordine (crea Supabase ed esegue `supabase/schema.sql`, crea il servizio col
+  `Dockerfile`, imposta le variabili, primo accesso come amministratore, crea gli
+  account staff dal pannello, **ogni persona mette la propria chiave AI**, prova il
+  ciclo atleta → coach, accende i canali), cosa fa l'amministratore dopo (a ogni
+  deploy, settimana, mese, tre mesi), le variabili, **cosa non è compreso**
+  (pagamenti, supporto, DPIA, dominio Resend, istanza sempre accesa) e la checklist.
+- **`scripts/package.js`** (nuovo): il controllo prima di consegnare.
+  - Legge i file che l'immagine copia **dal `Dockerfile`** (`COPY`), così l'elenco
+    non resta indietro rispetto all'immagine;
+  - versione allineata fra `package.json`, `index.html`, `sw.js`, `server.js` e
+    `README`; schema del `README` = `migrations.js`; `supabase/schema.sql` presente;
+  - guide presenti (`Docs/*.md` e i documenti di radice);
+  - nessuna chiave in chiaro (`FC_SECRET_KEY`, `BACKUP_TOKEN`, `CRON_SECRET`,
+    `ADMIN_PASSWORD`, `COACH_PASSWORD`, `SUPABASE_SERVICE_KEY`, `AI_API_KEY`, … con
+    un valore di 16 caratteri o più; chiavi private; token `re_…`) nei soli file che
+    escono, con `test/` e la storia esclusi;
+  - prova presenti (≥ 40 file);
+  - scrive `PACCHETTO.txt` con l'elenco; con `--check` esce `1` se manca qualcosa.
+- **`test/package.test.js`** (nuovo): il pacchetto è completo; un file che
+  l'immagine copia e non esiste lo rende incompleto (`file: mancano: …`); una chiave
+  vera si riconosce, un valore vuoto di `.env.example` no.
+- **`Docs/COMMERCIAL.md`** riallineato: chiave AI per persona, account di coach e
+  nutrizionisti creati dall'amministratore, messaggi a tre, separazione dei compiti
+  accesa di default; il punto «autenticazione più forte» è **chiuso dal codice**
+  (4.44.32–34); aggiunta la riga della consegna.
+- **`README`**: riga per `Docs/CONSEGNA.md` nell'elenco dei documenti e nell'albero.
+  **`package.json`**: `scripts/package.js` in `npm run check`.
+- **Prova**: `test/package.test.js`; la build dell'immagine esegue `npm run check`
+  (che ora controlla anche lo script del pacchetto).
 
 ## Rilascio 4.44.34 — separazione dei compiti accesa di default
 
