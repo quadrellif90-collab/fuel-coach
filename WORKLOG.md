@@ -1,6 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.23 (l'attesa dell'avvio: niente rossi a caso); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.24 (recupero password per email, senza credenziali nel riepilogo); M15 6/8, 79/91.
+
+## Rilascio 4.44.24 — recupero password per email
+
+- **Situazione**: le password di coach e amministratore non si conoscono più.
+  `/api/login-info` sulla 4.44.23 dice `adminPasswordGenerated: false`,
+  `adminPasswordFromEnv: false`, `adminClaimAvailable: false`: la password è una
+  scelta fatta nell'app, non viene da `ADMIN_PASSWORD`, e la configurazione
+  iniziale è chiusa. L'archivio è su **Supabase** (`storage: "supabase"`), quindi
+  i deploy non la cambiano e in archivio ci sono solo hash: non si ricava.
+- **Cosa è stato fatto**:
+  - `POST /api/ops/reset-passwords` accetta `{"confirm":"RESET","email":true}`:
+    genera le due password, chiude le sessioni e le **spedisce per email** a
+    `RECOVERY_EMAIL` (o `EMAIL_FROM`) **senza restituirle**; se la posta non è
+    configurata risponde `409` **prima** di toccare le credenziali, e se l'invio
+    fallisce le ripristina (`502`).
+  - Il workflow `Reimposta password` usa quella modalità, **aspetta** che in
+    produzione ci sia la 4.44.24 (guardia su `/healthz`, così una rotta vecchia
+    non brucia le password) e nel riepilogo scrive solo `u***@dominio`.
+  - Nuova variabile facoltativa `RECOVERY_EMAIL` (fallback `EMAIL_FROM`).
+- **Come si usa**: si lancia il workflow (`[reset-passwords]` in un commit o
+  «Run workflow»), si legge la posta e si entra; poi si cambiano le password dal
+  pannello.
+- **Prova**: `test/ops-probe.test.js` (senza posta, `409` e nessuna password nel
+  corpo). **Non provato qui**: la consegna vera, che dipende dall'indirizzo e da
+  Resend.
 
 ## Rilascio 4.44.23 — l'attesa dell'avvio sotto carico
 

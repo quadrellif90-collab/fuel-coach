@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.44.24] — 2026-12-02
+
+### Recupero delle password per email (niente credenziali nel riepilogo)
+- **Il problema vero**: nessuno ha più la password dell'amministratore. Il
+  riepilogo di `/api/login-info` lo dice: `adminPasswordGenerated: false`,
+  `adminPasswordFromEnv: false`, `adminClaimAvailable: false` — quindi la
+  password è una scelta fatta nell'app, non è generata, non viene da
+  `ADMIN_PASSWORD`, e la configurazione iniziale è chiusa. L'archivio è su
+  Supabase (`storage: "supabase"`), quindi i deploy non la cambiano: è quella
+  che qualcuno aveva scelto, e non c'è modo di ricavarla dagli hash.
+- **Rotta** `POST /api/ops/reset-passwords` con `{"confirm":"RESET","email":true}`:
+  genera le due password, le salva, chiude le sessioni e le **manda per posta** a
+  `RECOVERY_EMAIL` (o `EMAIL_FROM`), senza restituirle nel corpo. Se la posta non
+  è configurata si ferma **prima** di cambiare qualcosa (`409`); se l'invio
+  fallisce ripristina le credenziali precedenti (`502`). La modalità senza
+  `email` resta com'era.
+- **Workflow** `Reimposta password`: chiama la rotta in modalità email, aspetta
+  che in produzione ci sia la versione che la supporta (controlla `/healthz` ≥
+  4.44.24, così una rotta vecchia non brucia le password) e nel riepilogo scrive
+  solo l'indirizzo mascherato. Funziona anche in una repository pubblica.
+- **Nuova variabile facoltativa** `RECOVERY_EMAIL`: la casella che riceve il
+  recupero; senza, si usa `EMAIL_FROM`.
+- **Prova**: `test/ops-probe.test.js` (senza posta configurata il recupero per
+  email risponde `409` e **nessuna password torna al chiamante**).
+  **Non provato qui**: l'invio vero (dipende dall'indirizzo e da Resend).
+
 ## [4.44.23] — 2026-12-02
 
 ### L'attesa dell'avvio non produce più rossi a caso

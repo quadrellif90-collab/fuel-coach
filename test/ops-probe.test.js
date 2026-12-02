@@ -135,6 +135,15 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal((await post('/api/ops/reset-passwords', { 'x-backup-token': token }, {})).status, 400,
     'serve la conferma esplicita');
 
+  /* Recupero per email: senza posta configurata si ferma **prima** di cambiare
+     le password, così non si resta senza accesso e senza email. */
+  const noMail = await post('/api/ops/reset-passwords', { 'x-backup-token': token }, { confirm: 'RESET', email: true });
+  assert.equal(noMail.status, 409, 'senza posta configurata il recupero per email si ferma');
+  const noMailBody = await noMail.json();
+  assert.match(noMailBody.error, /posta non configurata/);
+  assert.equal(noMailBody.coach, undefined, 'nessuna password torna al chiamante in modalità email');
+  assert.equal(noMailBody.admin, undefined);
+
   const reset = await post('/api/ops/reset-passwords', { 'x-backup-token': token }, { confirm: 'RESET' });
   assert.equal(reset.status, 200, 'il recupero con la credenziale tecnica deve riuscire');
   const newPasswords = await reset.json();
