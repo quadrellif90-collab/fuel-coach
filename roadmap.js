@@ -193,7 +193,7 @@ const RULES = [
   ] },
   { id: 'M7-03', evidence: [
     { file: 'routes/ai.js', has: 'ai-not-configured' },
-    { file: 'extras-ai.js', has: 'Assistente non configurato' }
+    { file: 'extras-ai.js', has: 'Assistente spento' }
   ] },
   { id: 'M7-04', evidence: [
     { file: 'auto.js', has: 'function brief' },

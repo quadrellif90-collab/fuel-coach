@@ -5,7 +5,7 @@
    1. ognuno propone **solo nel proprio ambito** (nutrizionista → nutrizione,
       coach → allenamento, amministratore → entrambi) e solo la sua approvazione
       applica la proposta: nessun piano si scrive da sé;
-   2. senza `AI_API_KEY` l'AI è spenta e la rotta lo dice con un codice chiaro
+   2. senza la chiave del fornitore l'AI è spenta e la rotta lo dice con un codice chiaro
       (`ai-not-configured`), invece di fallire in modo opaco.
    La chiamata al fornitore è compatibile con `/chat/completions` (OpenAI, Groq,
    OpenRouter, un server locale): la chiave non lascia mai il server e non viene
@@ -14,6 +14,7 @@
 const crypto = require('node:crypto');
 const A = require('../ai.js');
 const AUTO = require('../auto.js');
+const secretsBook = require('../secrets.js');
 
 const list = value => Array.isArray(value) ? value : [];
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
@@ -76,11 +77,33 @@ async function ask(config, messages) {
   }
 }
 
-function statusFor(role, config) {
+/* La chiave del fornitore è **della persona**, non del servizio: ognuno mette la
+   propria, sigillata sul proprio account, e la vede solo lui (mascherata).
+   L'amministratore non legge quella degli altri e nessuno usa quella di un altro. */
+function profileOf(ctx) {
+  const box = (ctx.state.aiProfiles && ctx.state.aiProfiles[ctx.identity]) || null;
+  if (!box) return null;
+  let key = '';
+  try { key = box.keySealed ? secretsBook.open(box.keySealed) : ''; } catch (e) { key = ''; }
+  return { key: key || '', model: box.model || '', baseUrl: box.baseUrl || '', masked: box.masked || '', updatedAt: Number(box.updatedAt) || 0 };
+}
+
+function configFor(ctx) {
+  const mine = profileOf(ctx);
+  return A.config({
+    AI_API_KEY: mine ? mine.key : '',
+    AI_MODEL: mine ? mine.model : '',
+    AI_BASE_URL: mine ? mine.baseUrl : ''
+  });
+}
+
+function statusFor(role, config, profile) {
   return {
     configured: config.configured,
     model: config.configured ? config.model : '',
     host: config.configured ? providerHost(config.baseUrl) : '',
+    /* La chiave non esce: solo le ultime quattro cifre, per riconoscerla. */
+    masked: profile && profile.masked ? profile.masked : '',
     domains: A.domainsFor(role),
     promptVersion: A.PROMPT_VERSION
   };
@@ -100,13 +123,14 @@ async function handle(ctx) {
   const path = ctx.pathname;
   const method = ctx.req.method;
   const role = String(ctx.role || '');
-  const config = A.config(process.env);
+  const mine = profileOf(ctx);
+  const config = configFor(ctx);
 
   /* Stato dell'assistente: dice se è acceso, con quale modello e quali ambiti
      ha questa persona. La chiave non esce dal server. */
   if (path === '/api/ai/status' && method === 'GET') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff', code: 'ai-staff-only' });
-    return ctx.json(ctx.res, 200, statusFor(role, config));
+    return ctx.json(ctx.res, 200, statusFor(role, config, mine));
   }
 
   if (path === '/api/auto/daily' && method === 'GET') {
@@ -143,12 +167,74 @@ async function handle(ctx) {
 
   if (path === '/api/ai/proposals' && method === 'GET') {
     return ctx.json(ctx.res, 200, {
-      status: statusFor(role, config),
+      status: statusFor(role, config, mine),
       proposals: pendingFor(ctx.state, role, String(ctx.params.get('athleteId') || ''))
     });
   }
 
   if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento: riprova tra poco' });
+
+  /* La chiave del fornitore è della persona: qui ognuno mette la propria, la
+     cambia o la toglie. Resta sigillata nell'archivio (`secrets.js`) e al
+     browser torna solo `masked`: nessuno legge quella di un altro e
+     l'amministratore non ne ha una che valga per tutti. */
+  if (path === '/api/ai/key' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const profiles = ctx.state.aiProfiles && typeof ctx.state.aiProfiles === 'object' ? ctx.state.aiProfiles : {};
+    const previous = profiles[ctx.identity] || null;
+    ctx.state.aiProfiles = profiles;
+
+    if (body.clear) {
+      delete profiles[ctx.identity];
+      ctx.state.updatedAt = Date.now();
+      if (!(await ctx.save())) {
+        if (previous) profiles[ctx.identity] = previous;
+        return ctx.json(ctx.res, 503, { error: 'chiave non rimossa: riprova', code: 'ai-save' });
+      }
+      ctx.audit('ai.key.removed', ctx.identity, {});
+      return ctx.json(ctx.res, 200, { ok: true, status: statusFor(role, configFor(ctx), profileOf(ctx)) });
+    }
+
+    const apiKey = String(body.apiKey || '').trim();
+    if (apiKey && (apiKey.length < 8 || apiKey.length > 200)) {
+      return ctx.json(ctx.res, 400, { error: 'la chiave deve avere tra 8 e 200 caratteri', code: 'ai-key-invalid' });
+    }
+    if (!apiKey && !(previous && previous.keySealed)) {
+      return ctx.json(ctx.res, 400, { error: 'serve la chiave del fornitore', code: 'ai-key-invalid' });
+    }
+    const baseUrl = String(body.baseUrl || '').trim().slice(0, 200);
+    if (baseUrl && !/^https?:\/\/\S+$/i.test(baseUrl)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore deve cominciare con http:// o https://', code: 'ai-base-invalid' });
+    }
+    const model = String(body.model || '').trim().slice(0, 80);
+
+    let keySealed = previous ? String(previous.keySealed || '') : '';
+    if (apiKey) {
+      try { keySealed = secretsBook.seal(apiKey); }
+      catch (e) {
+        return ctx.json(ctx.res, 503, { error: 'cifratura non disponibile: manca FC_SECRET_KEY sul server', code: 'ai-key-unavailable' });
+      }
+    }
+    if (!keySealed) {
+      return ctx.json(ctx.res, 503, { error: 'cifratura non disponibile: manca FC_SECRET_KEY sul server', code: 'ai-key-unavailable' });
+    }
+
+    const next = {
+      keySealed: keySealed,
+      masked: apiKey ? secretsBook.mask(apiKey) : String(previous && previous.masked || ''),
+      model: model || String(previous && previous.model || ''),
+      baseUrl: baseUrl || String(previous && previous.baseUrl || ''),
+      updatedAt: Date.now()
+    };
+    profiles[ctx.identity] = next;
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      if (previous) profiles[ctx.identity] = previous; else delete profiles[ctx.identity];
+      return ctx.json(ctx.res, 503, { error: 'chiave non salvata: riprova', code: 'ai-save' });
+    }
+    ctx.audit('ai.key.saved', ctx.identity, { model: next.model, host: providerHost(next.baseUrl), changed: !!apiKey });
+    return ctx.json(ctx.res, 200, { ok: true, status: statusFor(role, configFor(ctx), profileOf(ctx)) });
+  }
 
   if (path === '/api/ai/proposal' && method === 'POST') {
     const body = (await ctx.body(ctx.req)) || {};
@@ -162,7 +248,7 @@ async function handle(ctx) {
       });
     }
     if (!config.configured) {
-      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: manca AI_API_KEY sul server', code: 'ai-not-configured' });
+      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore', code: 'ai-not-configured' });
     }
     const athlete = ctx.athlete(String(body.athleteId || ''));
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
@@ -211,7 +297,7 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 503, { error: 'proposta non salvata: riprova', code: 'ai-save' });
     }
     ctx.audit('ai.proposal', row.id, { kind: domain, athleteId: athlete.id, unknown: row.unknown });
-    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), status: statusFor(role, config) });
+    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), status: statusFor(role, config, mine) });
   }
 
   if (path === '/api/ai/proposal/approve' && method === 'POST') {

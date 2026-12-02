@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.29';
+let APP_VERSION = '4.44.30';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1248,6 +1248,9 @@ function sanitizeStateForClient(stateObj) {
   delete out.passkeys;
   delete out.ops;
   delete out.attachmentDeletes;
+  /* Le chiavi AI delle persone restano sul server, sigillate: al browser arriva
+     solo la maschera, dalla rotta dello stato dell'assistente. */
+  delete out.aiProfiles;
   if (out.auth) out.auth = security.publicAuth(out.auth);
   /* Gli inviti si leggono dall'endpoint dedicato, senza impronte. */
   delete out.invites;
@@ -6123,11 +6126,19 @@ async function api(req, res, pathname, searchParams) {
     const checked = staffBook.canRemove(state, id);
     if (checked.error) return sendJson(res, 400, { error: checked.error });
     const previous = JSON.parse(JSON.stringify(state.staff || []));
+    const previousProfiles = state.aiProfiles && typeof state.aiProfiles === 'object' ? JSON.parse(JSON.stringify(state.aiProfiles)) : null;
     const removed = staffBook.remove(state, id);
     if (removed.error) return sendJson(res, 400, { error: removed.error });
+    /* La chiave AI di quella persona non ha più un padrone: si toglie con
+       l'account, così nell'archivio non resta un segreto senza uso. */
+    if (state.aiProfiles && typeof state.aiProfiles === 'object') delete state.aiProfiles[id];
     revokeStaffSessions(id);
     state.updatedAt = Date.now();
-    if (!(await persist())) { state.staff = previous; return sendJson(res, 503, { error: 'eliminazione non salvata' }); }
+    if (!(await persist())) {
+      state.staff = previous;
+      if (previousProfiles) state.aiProfiles = previousProfiles;
+      return sendJson(res, 503, { error: 'eliminazione non salvata' });
+    }
     audit(auditFrom(req, sess, 'staff-remove', id, { role: removed.removed.role }));
     return sendJson(res, 200, { ok: true, removed: removed.removed, staffList: staffBook.list(state).map(staffBook.publicRow) });
   }

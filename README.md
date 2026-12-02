@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.29** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.30** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -76,9 +76,9 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
 - `ai.js` — assistente AI: ambiti per ruolo, messaggi per il fornitore, proposta normalizzata (niente alimenti inventati), applicazione **solo dopo approvazione**
-- `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, proposte, approvazione, rifiuto, `/api/auto/daily`
+- `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, chiave personale (`/api/ai/key`), proposte, approvazione, rifiuto, `/api/auto/daily`
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
-- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: proponi, approva o rifiuta, oggi calcolato
+- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: la tua chiave del fornitore, proponi, approva o rifiuta, oggi calcolato
 - `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
 - `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
@@ -125,7 +125,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa piano — uno schema nuovo (o la riscrittura di uno schema scelto dalla persona, che tiene il suo identificativo), il giorno assegnato e l'eventuale predefinito del carico per la nutrizione; eventi di calendario e carico del giorno per l'allenamento. Il registro dice chi ha proposto e chi ha approvato.
 - **L'AI propone anche alimenti nuovi, ma non li inventa in silenzio**: usa gli alimenti della libreria e i giorni 0–6; può proporre alimenti nuovi con i valori per 100 g (le calorie incoerenti si ricalcolano dai macro 4/4/9, i valori fuori scala si fermano ai limiti). Restano nella proposta e entrano in libreria solo con l'approvazione, segnati `source: 'ai'` e `verified: false`; un nome che esiste già non si duplica, un alimento senza valori utilizzabili non entra, e i riferimenti sconosciuti si scartano e si contano (`unknown`).
 - **Allergeni** in interfaccia: nella scheda dell'atleta il nutrizionista spunta gli allergeni (`GET`/`POST /api/coaching/allergens`), salva, e vede quali alimenti degli schemi della settimana li contengono e quali non dichiarano niente (da controllare sull'etichetta); l'assistente scarta un alimento che contiene un allergene invece di proporlo.
-- **Senza chiave è spenta e lo dice**: `GET /api/ai/status` risponde `configured: false`; il riquadro spiega come accenderla e non compare la generazione.
+- **La chiave è della persona**: `GET /api/ai/status` dice `configured` e `masked` di chi guarda; `POST /api/ai/key` salva, sostituisce o toglie la propria chiave (sigillata con `secrets.js`, mai restituita in chiaro, `503 ai-key-unavailable` se manca `FC_SECRET_KEY`). Senza chiave l'assistente è spento e il riquadro spiega come accenderlo: la generazione non compare.
 - **Conti del giorno calcolati da soli** (`auto.js`, `GET /api/auto/daily`): carico del giorno, schema effettivo, fabbisogno che ne segue, quanto è registrato, acqua, peso con la differenza sulle misure di almeno sette giorni, minuti degli ultimi sette giorni e **cosa manca**. Nessun dato mancante viene trasformato in una stima.
 
 ### Sicurezza
@@ -192,9 +192,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
 | `RECOVERY_EMAIL` | casella che riceve le password del recupero (senza, `EMAIL_FROM`) | vuoto |
-| `AI_API_KEY` | assistente AI facoltativo (compatibile `/chat/completions`); senza chiave l'assistente è spento e i conti del giorno funzionano lo stesso | vuoto |
-| `AI_MODEL` | modello dell'assistente | `gpt-4o-mini` |
-| `AI_BASE_URL` | indirizzo del fornitore (OpenAI, Groq, OpenRouter, server locale) | `https://api.openai.com/v1` |
+| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | **non più usate**: la chiave del fornitore è della persona e si inserisce dall'app (scheda atleta → «La tua chiave del fornitore»), sigillata sul suo account; serve `FC_SECRET_KEY` per sigillarla | — |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |

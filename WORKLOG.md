@@ -1,6 +1,38 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.29 (l'amministratore assegna, ognuno poi cambia la propria); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.30 (la chiave AI è della persona); M15 6/8, 79/91.
+
+## Rilascio 4.44.30 — chiavi AI per persona
+
+- **Regola del titolare, applicata**: ogni persona dello staff (amministratore,
+  coach, nutrizionista) ha la **propria** chiave del fornitore AI, sigillata sul
+  proprio account, visibile solo a lui mascherata. Nessun segreto globale: le
+  variabili `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` **non sono più lette**.
+- **Rotta nuova** `POST /api/ai/key` (staff, archivio pronto): `{apiKey, model,
+  baseUrl}` salva o sostituisce, `{clear:true}` toglie. Chiave 8–200 caratteri,
+  indirizzo solo `http`/`https`; se manca `FC_SECRET_KEY` (o la chiave di servizio
+  da cui si deriva) risponde `503 ai-key-unavailable` e **non** salva in chiaro.
+  La chiave è sigillata con `secrets.js` (AES-256-GCM) e non torna mai indietro.
+- **Stato per persona**: `statusFor(role, config, profile)` aggiunge `masked`;
+  `/api/ai/status`, `/api/ai/proposals` e la risposta della proposta leggono
+  `ctx.state.aiProfiles[ctx.identity]` (id dell'account staff, `coach`/`admin` per
+  le credenziali storiche). La proposta usa la chiave di chi la chiede.
+- **Client**: `extras-ai.js` ha il riquadro «La tua chiave del fornitore» con
+  «Salva/Sostituisci la chiave» e «Togli la mia chiave» (conferma); senza chiave
+  scrive «Assistente spento» e i conti del giorno restano.
+- **Archivio**: `migrations.js` normalizza `state.aiProfiles` (schema resta v17);
+  `sanitizeStateForClient` toglie `aiProfiles` dallo stato inviato al browser;
+  eliminando un account staff si toglie anche la sua chiave.
+- **Prova**: `test/security-http.test.js` — salvataggio `200` con `configured:true`
+  e `masked`; la chiave non compare in nessuna risposta e non è in chiaro in
+  `state.json`; `aiProfiles` assente da `GET /api/state`; l'account del
+  nutrizionista resta `configured:false` (la chiave del coach non vale per altri);
+  atleta `403`; chiave corta e indirizzo non http `400`; «togli» → `configured:false`.
+- **Documenti**: `README` (tabella variabili + elenco file), `.env.example`,
+  `Docs/GUIDA-COACH.md` (assistente), `ROADMAP.md`/`roadmap.js` (prova M7-03).
+- **Prossimo, nell'ordine concordato**: (1) niente account coach pre-creato —
+  migrazione della credenziale `coach` in account staff; (2) messaggi fra coach,
+  nutrizionista e atleti; (3) separazione dei compiti accesa di default.
 
 ## Rilascio 4.44.29 — password: assegnate dall'amministratore, cambiate da ciascuno
 

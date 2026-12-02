@@ -121,6 +121,29 @@
     return cache.proposals.map(proposalRow).join('');
   }
 
+  /* La chiave del fornitore è della persona, non del servizio: ognuno mette la
+     propria, la vede mascherata e può toglierla. Senza, l'assistente è spento —
+     ma i conti del giorno funzionano lo stesso. */
+  function keyBlock(status) {
+    if (!status) return '';
+    var masked = status.masked || '';
+    return '<div class="section-title" style="margin:0 0 6px">La tua chiave del fornitore</div>' +
+      '<p class="hint" style="margin:0 0 8px">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu, mascherata. Nessun altro la legge.' +
+        (masked
+          ? ' In uso ora: <b>' + esc(masked) + '</b>' + (status.model ? ' · ' + esc(status.model) : '') + '.'
+          : ' Nessuna chiave salvata: senza, l’assistente resta spento.') + '</p>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Chiave API</span><input class="input" type="password" autocomplete="off" spellcheck="false" data-ai-key placeholder="' +
+          (masked ? 'lascia vuoto per non cambiarla' : 'incolla qui la chiave del fornitore') + '"></label>' +
+        '<label class="field"><span>Modello</span><input class="input" data-ai-model placeholder="gpt-4o-mini" value="' + esc(status.model || '') + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Indirizzo del fornitore (facoltativo)</span><input class="input" data-ai-base placeholder="https://api.openai.com/v1"></label>' +
+      '<div class="row wrap" style="gap:8px">' +
+        '<button class="btn sm" data-ai="save-key">' + (masked ? 'Sostituisci la chiave' : 'Salva la chiave') + '</button>' +
+        (masked ? '<button class="btn sm ghost" data-ai="clear-key">Togli la mia chiave</button>' : '') +
+      '</div>';
+  }
+
   function formBlock(status) {
     if (!status) return '<div class="hint">Carico lo stato dell’assistente…</div>';
     var domains = status && Array.isArray(status.domains) ? status.domains : [];
@@ -128,7 +151,7 @@
       return '<div class="hint">Il tuo ruolo non propone piani: la nutrizione spetta al nutrizionista, l’allenamento al coach.</div>';
     }
     if (!status || !status.configured) {
-      return '<div class="hint">Assistente non configurato: si accende con <b>AI_API_KEY</b> sul server (e, se serve, <b>AI_MODEL</b> e <b>AI_BASE_URL</b>). Senza, non si generano proposte: i conti del giorno qui sotto funzionano lo stesso.</div>';
+      return '<p class="hint" style="margin:0">Assistente spento: senza la tua chiave del fornitore non genera proposte. I conti del giorno qui sotto funzionano lo stesso.</p>';
     }
     var kindOptions = domains.map(function (domain) {
       return '<option value="' + domain + '">' + (domain === 'nutrition' ? 'Nutrizione (schema)' : 'Allenamento (settimana)') + '</option>';
@@ -164,6 +187,7 @@
       : 'nessun ambito';
     return '<div class="card"><div class="card-head"><h2>Assistente AI</h2>' +
         '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · ' + esc(status.model) : ' · spento') + '</span></div>' +
+      keyBlock(status) +
       formBlock(status) +
       '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
       proposalsBlock() +
@@ -232,10 +256,44 @@
     if (FC.util.confirmDialog) FC.util.confirmDialog(kind === 'approve' ? 'Approvare la proposta' : 'Rifiutare la proposta', ask, kind === 'approve' ? 'Approva' : 'Rifiuta', go);
   }
 
+  function saveKey() {
+    var apiKey = String(valueOf('[data-ai-key]') || '').trim();
+    var model = String(valueOf('[data-ai-model]') || '').trim();
+    var baseUrl = String(valueOf('[data-ai-base]') || '').trim();
+    api('POST', '/api/ai/key', { apiKey: apiKey, model: model, baseUrl: baseUrl }).then(function (res) {
+      if (res && res.status) cache.status = res.status;
+      var field = document.querySelector('[data-ai-key]');
+      if (field) field.value = '';
+      toast('Chiave salvata: l’assistente è acceso');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) {
+      toast((error && (error.message || error.error)) || 'Chiave non salvata', true);
+    });
+  }
+
+  function clearKey() {
+    var go = function () {
+      api('POST', '/api/ai/key', { clear: true }).then(function (res) {
+        if (res && res.status) cache.status = res.status;
+        toast('Chiave rimossa: l’assistente è spento');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (error) {
+        toast((error && (error.message || error.error)) || 'Chiave non rimossa', true);
+      });
+    };
+    if (FC.util.confirmDialog) {
+      FC.util.confirmDialog('Togliere la chiave', 'L’assistente smette di generare proposte finché non ne metti un’altra. I piani già approvati non cambiano.', 'Togli', go);
+    } else {
+      go();
+    }
+  }
+
   document.addEventListener('click', function (event) {
     var el = event.target && event.target.closest ? event.target.closest('[data-ai]') : null;
     if (!el) return;
     var action = el.getAttribute('data-ai');
+    if (action === 'save-key') { event.preventDefault(); saveKey(); return; }
+    if (action === 'clear-key') { event.preventDefault(); clearKey(); return; }
     if (action === 'generate') { event.preventDefault(); generate(); return; }
     if (action === 'retry') {
       event.preventDefault();

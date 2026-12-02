@@ -269,8 +269,11 @@ promesso.
   **solo se approvi** e restano segnati come proposti, non verificati. Un nome che
   esiste già non viene duplicato; un alimento senza valori viene scartato; le
   calorie incoerenti si ricalcolano dai macro.
-- **Si accende con una chiave**: senza `AI_API_KEY` l'assistente è spento e lo
-  dice. Non è un guasto da segnalare.
+- **Si accende con la tua chiave**: ognuno mette la propria nella scheda atleta
+  («La tua chiave del fornitore»: chiave, modello e, se serve, l'indirizzo del
+  fornitore). Resta sigillata sul tuo account, la vedi mascherata e nessuno legge
+  quella di un altro. Senza chiave l'assistente è spento e lo dice: non è un
+  guasto da segnalare.
 - **Non è un medico**: niente diagnosi, niente integratori prescritti. I numeri
   restano quelli dei test e delle misurazioni.
 

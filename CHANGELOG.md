@@ -1,5 +1,40 @@
 # Changelog
 
+## [4.44.30] — 2026-12-02
+
+### La chiave dell'assistente è della persona, non del servizio
+- **Regola del prodotto**: ogni persona dello staff (amministratore, coach,
+  nutrizionista) mette la **propria** chiave del fornitore AI. Resta sigillata sul
+  suo account (`secrets.js`, AES-256-GCM), la vede solo lui — mascherata — e nessuno
+  usa quella di un altro. L'amministratore **non** legge quella degli altri e non
+  esiste più una chiave globale che valga per tutti.
+- **`POST /api/ai/key`** (nuova, staff): salva, sostituisce o toglie la propria
+  chiave, con modello e indirizzo del fornitore facoltativi. Chiave di 8–200
+  caratteri, indirizzo solo `http`/`https`; senza `FC_SECRET_KEY` (o la chiave di
+  servizio da cui si deriva) risponde `503 ai-key-unavailable` invece di salvare in
+  chiaro. Al browser torna solo `masked` (ultime quattro cifre): la chiave non
+  compare in nessuna risposta, e `aiProfiles` è tolto dallo stato inviato al client.
+- **`GET /api/ai/status`** e **`/api/ai/proposals`** dicono `configured`,
+  `masked`, modello e host **della persona**, non del server.
+- **Le proposte usano la chiave di chi le chiede**: se il coach genera una
+  settimana usa la chiave del coach, se il nutrizionista genera uno schema usa la
+  sua. Chi non ha la chiave vede `400 ai-not-configured` con l'invito a inserirla.
+- **Interfaccia** (`extras-ai.js`): nella scheda atleta il riquadro «La tua chiave
+  del fornitore» (chiave, modello, indirizzo) con «Salva la chiave» /
+  «Sostituisci la chiave» e «Togli la mia chiave» (con conferma). Senza chiave il
+  riquadro dice che l'assistente è spento; i conti del giorno restano.
+- **Account eliminato**: la sua chiave AI si toglie insieme all'account, così
+  nell'archivio non resta un segreto senza uso.
+- **Migrazione**: `aiProfiles` è normalizzata (schema sempre v17); un archivio
+  senza la mappa resta valido.
+- **Variabili d'ambiente**: `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` **non sono più
+  lette dal server** (`README`, `.env.example`, `Docs/GUIDA-COACH.md` aggiornati).
+- **Prova**: `test/security-http.test.js` — il coach salva la chiave e lo stato
+  diventa `configured:true` con maschera; la chiave non torna in nessuna risposta e
+  non è in chiaro in `state.json`; `aiProfiles` non arriva a `GET /api/state`;
+  l'account del nutrizionista resta `configured:false`; l'atleta riceve `403`;
+  chiave corta e indirizzo non http `400`; «togli» riporta `configured:false`.
+
 ## [4.44.29] — 2026-12-02
 
 ### L'amministratore assegna, ognuno poi cambia la propria

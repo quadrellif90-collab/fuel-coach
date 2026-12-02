@@ -65,5 +65,30 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await req('POST','/api/me/password',staffTok,{oldPass:staffPass,newPass:'nuova-password-lunga'})).status,200,'con la password attuale si cambia');
  assert.equal((await req('GET','/api/state',staffTok)).status,401,'il cambio chiude le sessioni di quella persona');
  assert.equal((await login(staffUser,'nuova-password-lunga')).status,200,'si rientra con la password nuova');
+ /* La chiave AI è della persona, non del servizio: ognuno mette la propria,
+    sigillata sul proprio account, la vede mascherata e nessuno usa quella di un
+    altro. L'atleta non ne ha una. */
+ const coach2=(await login('coach',fresh)).body.token;
+ const before=await req('GET','/api/ai/status',coach2);
+ assert.equal(before.status,200);assert.equal(before.body.configured,false,'senza chiave l’assistente è spento per quella persona');
+ assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'corta'})).status,400,'una chiave troppo corta si rifiuta');
+ assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'sk-qa-'+crypto.randomBytes(8).toString('hex'),baseUrl:'ftp://no.example'})).status,400,'l’indirizzo del fornitore deve essere http o https');
+ const newKey='sk-qa-'+crypto.randomBytes(8).toString('hex');
+ const saved=await req('POST','/api/ai/key',coach2,{apiKey:newKey,model:'qa-model',baseUrl:'https://api.example.com/v1'});
+ assert.equal(saved.status,200,'il coach salva la propria chiave');assert.equal(saved.body.status.configured,true);assert.ok(saved.body.status.masked,'la maschera c’è');
+ const after=await req('GET','/api/ai/status',coach2);
+ assert.equal(after.body.configured,true);assert.equal(after.body.model,'qa-model');assert.equal(after.body.host,'api.example.com');
+ assert.ok(!JSON.stringify(after.body).includes(newKey),'la chiave non torna mai in chiaro');
+ const onDisk=fs.readFileSync(path.join(dir,'state.json'),'utf8');
+ assert.ok(!onDisk.includes(newKey),'la chiave non è scritta in chiaro nell’archivio');
+ assert.ok(!('aiProfiles' in (await req('GET','/api/state',coach2)).body),'le chiavi sigillate non arrivano al browser');
+ const qaStatus=await req('GET','/api/ai/status',(await login(staffUser,'nuova-password-lunga')).body.token);
+ assert.equal(qaStatus.status,200);assert.equal(qaStatus.body.configured,false,'la chiave del coach non vale per un’altra persona');assert.equal(qaStatus.body.masked,'');
+ assert.equal((await req('POST','/api/code',coach2,{id,code:fresh})).status,200,'al nuovo codice l’atleta rientra');
+ const athleteTok=(await login(state.auth[id].user,fresh)).body.token;
+ assert.equal((await req('POST','/api/ai/key',athleteTok,{apiKey:newKey})).status,403,'l’atleta non ha una chiave AI');
+ const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
+ assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
+ assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');
  assert.equal((await req('GET','/opsz')).status,200);
 });

@@ -229,6 +229,9 @@ function migrateState(input) {
   if (!Array.isArray(state.audit)) state.audit = [];
   if (state.adminPass === undefined) state.adminPass = null;
   if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
+  /* La chiave AI è della persona, sigillata sul suo account: un archivio senza
+     la mappa resta valido e ognuno accende la propria dalla scheda. */
+  if (!state.aiProfiles || typeof state.aiProfiles !== 'object' || Array.isArray(state.aiProfiles)) state.aiProfiles = {};
   return state;
 }
 
