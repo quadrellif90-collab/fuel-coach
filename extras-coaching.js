@@ -129,7 +129,7 @@
       var request = list(a.planRequests).find(function (r) { return r.id === el.getAttribute('data-request'); });
       if (!request) return;
       open('Rispondi alla richiesta del ' + esc(request.date), '<p>' + esc(C.REASONS[request.reason]) + '</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(request.note) + '</p>' + textarea('Risposta per l’atleta', 'coachingReply') + '<p class="hint">Gestire la richiesta non modifica il piano: gli eventuali adattamenti si salvano nella settimana.</p><input type="hidden" id="coachingRequestId" value="' + esc(request.id) + '">', 'reply-save', a);
-    else if (action === 'request-take') {
+    } else if (action === 'request-take') {
       /* Presa in carico: il primo che prende la richiesta la tiene, il secondo
          legge chi ce l'ha invece di sovrascriverlo. Non cambia lo stato della
          richiesta, che aspetta ancora la risposta. */

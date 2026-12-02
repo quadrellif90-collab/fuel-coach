@@ -1,8 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.6 (pannello «Sistema», presa in carico che non chiude più la richiesta); M13 2/2.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.7 (graffa mancante in `extras-coaching.js`: la 4.44.6 non è mai andata in produzione); M13 2/2.
+
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
+
+---
+
+## Verifica del 02/12/2026 — stato dei servizi
+
+- **In produzione c'era la 4.44.5**: `/api/license` rispondeva `4.44.5` perché la
+  build Docker della 4.44.6 falliva al passo `npm run check` (graffa mancante in
+  `extras-coaching.js`, ramo `request-take` innestato dentro `request-reply`).
+  Corretto nella 4.44.7. **Regola**: la CI ferma il merge, ma il deploy è
+  automatico su `main`; il controllo di sintassi nella build è ciò che impedisce
+  a un file rotto di sostituire una versione che funziona.
+- **GitHub**: 4 pull request Dependabot aperte (#7, #8, #9, #10: `checkout`,
+  `setup-node`, `upload-artifact`, `download-artifact`), da valutare una per una
+  secondo la disciplina delle dipendenze; nessuna tocca il codice dell'app.
+- **Render**: piano gratuito, l'istanza va in sonno e la prima richiesta riceve
+  la pagina «Application loading» (`503`): non è un guasto. Dopo la sveglia
+  `/healthz`, `/readyz` e `/api/license` rispondono.
+- **Non verificabile senza credenziali**: i quattro ruoli in produzione
+  (password staff rigenerate dal workflow `reset-passwords`, mai scritte nel
+  repository), i dati su Supabase dalla dashboard (la tabella e il bucket
+  privato `fuel-attachments` esistono e lo schema è in `supabase/schema.sql`) e
+  l'invio di posta vero da Resend (serve la chiave e un dominio verificato).
 
 ---
 

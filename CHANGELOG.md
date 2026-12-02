@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.44.7] — 2026-12-02
+
+### La graffa mancante che ha tenuto Render sulla 4.44.5
+
+- **`extras-coaching.js`**: la presa in carico era stata aggiunta **dentro** il
+  ramo `request-reply` senza chiuderlo (`} else if`), quindi il file non era
+  più JavaScript valido. Il controllo di sintassi della CI (`npm run check`,
+  Node 22) l'ha fermato subito; la 4.44.6 non è mai arrivata in produzione
+  perché la build dell'immagine esegue lo stesso controllo prima di partire, e
+  Render è rimasto sulla **4.44.5** — verificato su `/api/license`.
+- Nessun'altra modifica: la 4.44.7 è la 4.44.6 con la graffa al suo posto.
+
 ## [4.44.6] — 2026-12-02
 
 ### Le rotte nuove si vedono in interfaccia, e la presa in carico non chiude più la richiesta
