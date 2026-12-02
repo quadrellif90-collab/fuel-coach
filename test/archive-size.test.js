@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 
-test('HTTP: la panoramica dichiara la dimensione dell’archivio e le soglie', { timeout: 30000 }, async (t) => {
+test('HTTP: la panoramica dichiara la dimensione dell’archivio e le soglie', { timeout: 60000 }, async (t) => {
   const root = path.join(__dirname, '..');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-size-'));
   const socket = net.createServer();
@@ -32,10 +32,10 @@ test('HTTP: la panoramica dichiara la dimensione dell’archivio e le soglie', {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
     try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) break; } catch (_) { /* startup */ }
     if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const login = await fetch(base + '/api/login', {
     method: 'POST',

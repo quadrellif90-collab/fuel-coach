@@ -97,8 +97,8 @@ test('la prova nel browser copre amministratore e nutrizionista, senza credenzia
   const spec = fs.readFileSync(path.join(__dirname, 'browser', 'ci', 'staff-roles.spec.js'), 'utf8');
   assert.match(spec, /COACH_PASSWORD: password, ADMIN_PASSWORD: password/, 'la prova deve creare le password');
   assert.match(spec, /data: \{ name: 'QA ' \+ role, user: user, role: role \}/, 'deve creare ogni ruolo');
-  assert.match(spec, /role: 'nutrizionista'/, 'manca il nutrizionista');
-  assert.match(spec, /role: 'admin'/, 'manca l’amministratore');
+  assert.match(spec, /makeStaff\(page, 'nutrizionista'\)/, 'manca il nutrizionista');
+  assert.match(spec, /makeStaff\(page, 'admin'\)/, 'manca l’amministratore');
   assert.match(spec, /'\/api\/admin\/staff'/, 'la prova deve passare dalla rotta vera');
   assert.match(spec, /'\/api\/admin\/staff\/remove'/, 'la prova deve provare anche l’eliminazione');
   assert.match(spec, /status\(\)\)\.toBe\(403\)/, 'senza permesso la rotta deve rifiutare');

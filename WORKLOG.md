@@ -1,6 +1,18 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.24 (recupero password per email, senza credenziali nel riepilogo); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.25 (attese d'avvio allineate, guardia corretta); M15 6/8, 79/91.
+
+## Rilascio 4.44.25 — le prove dell'avvio
+
+- **CI su 546263a (4.44.23)**: 643/645, due fallimenti, tutti nelle prove:
+  `coaching-http` aspettava 4 secondi (80 × 50 ms) e con la macchina carica il
+  server non era pronto; `staff-roles` cercava `role: 'nutrizionista'` in un testo
+  che usa `makeStaff(page, 'nutrizionista')` — asserzione mia sbagliata.
+- **Corretto**: 300 × 100 ms (30 s) e timeout 60 s in `coaching-http`,
+  `state-etag`, `archive-size`; guardia che cerca la chiamata vera.
+- **Nota di metodo**: è il terzo giro in cui una **mia** asserzione sul testo
+  dei sorgenti è sbagliata. La lezione: quando la prova controlla una stringa,
+  prima si legge la stringa vera nel file, non quella che si ricorda.
 
 ## Rilascio 4.44.24 — recupero password per email
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.25] — 2026-12-02
+
+### Le prove dell'avvio, allineate (e una mia prova sbagliata)
+- **`test/coaching-http.test.js`** è fallito («server non pronto») perché
+  aspettava **4 secondi** (80 × 50 ms): ora 30 secondi (300 × 100 ms), come le
+  altre prove HTTP, con tempo massimo 60 secondi. Stessa attesa in
+  `test/state-etag.test.js` e `test/archive-size.test.js`.
+- **`test/staff-roles.test.js`**: la guardia cercava `role: 'nutrizionista'` nel
+  testo della prova, ma la prova chiama `makeStaff(page, 'nutrizionista')` — la
+  mia asserzione era sbagliata, non la prova. Ora cerca la chiamata vera.
+- **Prova**: la CI (645 test su tre versioni di Node, browser su Chromium e
+  WebKit). **Non provato qui**: la suite (gira su GitHub Actions).
+
 ## [4.44.24] — 2026-12-02
 
 ### Recupero delle password per email (niente credenziali nel riepilogo)
