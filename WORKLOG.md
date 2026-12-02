@@ -1,6 +1,16 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.26 (il recupero tocca solo l'amministratore); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.27 (la prova dell'avvio dice perché); M15 6/8, 79/91.
+
+## Rilascio 4.44.27 — la prova dell'avvio dice perché
+
+- **CI su 5fbce8c (4.44.25)**: 644/645 su Node 22; `security-http` è fallito con
+  «server non pronto» dopo 30 secondi e nient'altro. Il messaggio nascondeva la
+  causa: il processo poteva essere morto e la prova non guardava `stderr`.
+- **Corretto**: `test/security-http.test.js` legge anche `stderr`, controlla
+  `child.exitCode` a ogni giro e riporta quello che il server ha scritto sia se
+  muore sia se non arriva a rispondere.
+- **Nota**: Node 24 e 20 non hanno finito (20 cancellato quando 22 è fallito).
 
 ## Rilascio 4.44.26 — recupero del solo amministratore
 

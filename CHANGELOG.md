@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.44.27] — 2026-12-02
+
+### La prova che aspettava il server ora dice *perché* non arriva
+- **`test/security-http.test.js`** su Node 22 è fallito con «server non pronto»
+  dopo trenta secondi, senza dire altro: il processo poteva essere morto e il
+  messaggio lo nascondeva. Ora la prova legge anche lo `stderr`, si accorge
+  subito se il processo esce e riporta quello che ha scritto.
+- **Prova**: la CI (645 test, tre versioni di Node).
+
 ## [4.44.26] — 2026-12-02
 
 ### Il recupero tocca solo l'amministratore
