@@ -138,11 +138,13 @@ effettiva (dieta + allenamenti), divisa per reparto. Se un alimento non è più 
 libreria la lista lo dice invece di inventarlo.
 
 **Creare il nutrizionista.** Amministrazione → Staff → *Crea accesso*, ruolo
-**Nutrizionista**, poi consegna nome utente e password una volta sola. Solo dopo
-averlo creato conviene accendere **«Separazione dei compiti»** in Impostazioni:
-da quel momento il coach non modifica più schemi, alimenti e ricette, e il
-nutrizionista non modifica il carico di allenamento. Accesa prima, il coach
-perderebbe la modifica degli schemi senza che nessuno la riprenda.
+**Nutrizionista**, poi consegna nome utente e password una volta sola. La
+**separazione dei compiti è accesa di default** dal 4.44.34: il coach non
+modifica più schemi, alimenti e ricette (né i dati di salute), il nutrizionista
+non modifica il carico di allenamento, e tutti leggono tutto. Se lavori da solo e
+copri entrambi i ruoli, spegnila da Impostazioni: la scelta resta anche dopo i
+deploy. Accesa senza un nutrizionista, il coach non può più modificare gli
+schemi finché qualcuno non la riprende in mano.
 
 ---
 

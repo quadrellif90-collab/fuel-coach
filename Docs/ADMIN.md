@@ -136,7 +136,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
 | **Backup** | elenco degli snapshot, creazione manuale, ripristino |
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
-| **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **colori del sito** |
+| **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
 | **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
@@ -166,6 +166,7 @@ stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
 | Copia di sicurezza ogni (minuti) | 60 | 30 se i dati cambiano molto |
 | Conservazione copie (giorni) | 14 | 30 se vuoi più storia (occupa poco: ~180 kB per copia) |
 | Durata sessione (giorni) | 30 | 7 su computer condivisi |
+| Separazione dei compiti | accesa | spegnere solo se una sola persona copre nutrizione e allenamento: accesa, il coach non scrive schemi, alimenti, ricette e salute, il nutrizionista non scrive il carico |
 | Atleta può cambiare la password | attiva | disattivare se consegni codici che non devono cambiare |
 
 ### Colori del sito

@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.44.34] — 2026-12-02
+
+### La separazione dei compiti è accesa di default
+- **Default cambiato**: `access.DEFAULT_SETTINGS.separationOfDuties` è `true`.
+  Il coach non scrive la nutrizione (schemi, alimenti, ricette) né i dati di
+  salute; il nutrizionista non scrive il piano di allenamento; tutti leggono
+  tutto. Il coach conserva atleti, calendario, gruppi, comunicazioni e messaggi.
+- **Archivio esistente**: `migrations.js` accende la separazione una volta
+  (`dutiesMigratedAt`) per chi aveva il vecchio `false`; poi comanda il pannello
+  e la scelta resta dopo i deploy. Spegnerla è la via per chi copre entrambi i
+  ruoli da solo.
+- **La regola vale anche col documento intero**: `PUT /api/state` con l'archivio
+  completo (una pagina vecchia) rifiuta al coach la nutrizione **cambiata** con
+  `403 nutrition-role-required`, mentre le collezioni identiche passano — la sua
+  pagina manda il piano di allenamento, non la dieta.
+- **Prova**: `test/duties-http.test.js` (default acceso, coach `403` su schemi,
+  salute e documento intero, nutrizionista `200`, coach `200` su atleta e peso,
+  spegnimento dal pannello `200` e ancora spenta dopo il riavvio);
+  `test/security-http.test.js` aggiornato (la visita e l'allegato li scrive
+  l'amministratore, il coach legge `403 nutrition-role-required`).
+- **Documenti**: `README` (sezione Sicurezza), `Docs/ADMIN.md` (impostazioni e
+  valori consigliati), `Docs/GUIDA-COACH.md` (creazione del nutrizionista).
+
 ## [4.44.33] — 2026-12-02
 
 ### Messaggi fra coach, nutrizionista e atleta

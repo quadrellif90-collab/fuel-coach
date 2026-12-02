@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.33** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.34** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -132,6 +132,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - XSS: sanitizzazione input, escaping output
 - CSRF: richieste riconosciute da `Origin`/`X-Forwarded-Host`, dall'header del client o da `Sec-Fetch-Site: same-origin`
 - Rate limiting: login (max 8 tentativi per 10 minuti per IP)
+- Ruoli e separazione dei compiti: **accesa di default** dal 4.44.34; il coach non scrive nutrizione e dati di salute, il nutrizionista non scrive il piano di allenamento, tutti leggono tutto. Si spegne da Impostazioni e la scelta resta dopo i deploy (`access.effectivePermissions`, `settings().separationOfDuties`; col documento intero la regola vale lo stesso)
 - Password: timing-safe comparison, password atleta modificabile dall'atleta e dal coach
 - Token: filtraggio da risposte client, cookie Secure; il token delle automazioni è salvato solo come impronta SHA-256
 - Webhook Telegram verificato con `X-Telegram-Bot-Api-Secret-Token`; WhatsApp con il token di verifica

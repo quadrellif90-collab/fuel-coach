@@ -1,6 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.33 (messaggi fra coach, nutrizionista e atleta); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.34 (separazione dei compiti accesa di default); M15 6/8, 79/91.
+
+## Rilascio 4.44.34 — separazione dei compiti accesa di default
+
+- **Default**: `access.DEFAULT_SETTINGS.separationOfDuties = true`. Accesa, il
+  coach non scrive nutrizione (schemi, alimenti, ricette) né dati di salute, il
+  nutrizionista non scrive il piano di allenamento; **tutti leggono tutto**. Si
+  spegne da Impostazioni quando una sola persona copre entrambi i ruoli.
+- **Archivio esistente** (`migrations.js`): se `dutiesMigratedAt` manca, la
+  separazione si accende una volta e il segnaposto resta; poi comanda il pannello,
+  così chi la spegne non se la ritrova accesa dopo un deploy.
+- **Documento intero** (`server.js`, `PUT /api/state`): con la separazione accesa,
+  il coach che manda tutto l'archivio e cambia `foods`, `schemes` o `recipes`
+  riceve `403 nutrition-role-required`; le collezioni identiche passano (la sua
+  pagina manda il piano di allenamento, non la dieta). Il salvataggio per
+  differenza aveva già la stessa guardia.
+- **Prova**: `test/duties-http.test.js` — impostazioni con `true`, letture a
+  coach e nutrizionista `200`, coach su schemi (`POST` e `PUT` interi) `403`,
+  nutrizionista sullo schema `200`, coach sull'atleta e sul peso `200`, coach su
+  visita di salute `403` e nutrizionista `200`, spegnimento dal pannello `200`,
+  coach che scrive la nutrizione `200`, e ancora `false` dopo il riavvio.
+  `test/security-http.test.js` aggiornato: visita e allegato li scrive
+  l'amministratore, il coach legge `403`.
+- **Documenti**: `README` (Sicurezza), `Docs/ADMIN.md` (Impostazioni e valori
+  consigliati), `Docs/GUIDA-COACH.md` (creazione del nutrizionista).
+- **Prossimo**: riordino della repository (stage 2, spostare i file JS nei domini)
+  e la guida `Docs/ADMIN.md` storica da completare; niente altro aperto del
+  pacchetto concordato.
 
 ## Rilascio 4.44.33 — messaggi fra coach, nutrizionista e atleta
 

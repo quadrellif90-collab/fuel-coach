@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.33';
+let APP_VERSION = '4.44.34';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3796,6 +3796,23 @@ async function api(req, res, pathname, searchParams) {
     catch (e) {
       const future = Number(body.schemaVersion || 1) > CURRENT_SCHEMA_VERSION;
       return sendJson(res, future ? 409 : 400, { error: e.message });
+    }
+
+    /* La separazione dei compiti vale anche col documento intero: una pagina
+       vecchia manda tutto l'archivio, e il coach non deve cambiare la
+       nutrizione passando di lì. Le collezioni identiche passano: quella
+       pagina manda il proprio piano di allenamento, non la dieta. */
+    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+      const changedNutrition = ['foods', 'schemes', 'recipes'].filter(function (name) {
+        return Array.isArray(incoming[name]) &&
+          statePatchBook.canonical(incoming[name]) !== statePatchBook.canonical(state[name]);
+      });
+      if (changedNutrition.length) {
+        return sendJson(res, 403, {
+          error: 'la nutrizione la modifica il nutrizionista: questo coach non può',
+          code: 'nutrition-role-required'
+        });
+      }
     }
 
     /* le note e i check-in scritti dagli atleti non devono andare persi

@@ -226,6 +226,14 @@ function migrateState(input) {
     if (!a.weightGoal) a.weightGoal = null;
   });
   state.settings = access.normalizeSettings(state.settings);
+  /* Dal 4.44.34 la separazione dei compiti è accesa di default. Un archivio
+     creato prima ha `false` scritto dalla vecchia impostazione predefinita: si
+     accende una volta sola, e poi comanda il pannello (chi la spegne di proposito
+     non se la ritrova accesa al riavvio). */
+  if (state.dutiesMigratedAt === undefined) {
+    state.settings.separationOfDuties = true;
+    state.dutiesMigratedAt = Date.now();
+  }
   if (!Array.isArray(state.audit)) state.audit = [];
   if (state.adminPass === undefined) state.adminPass = null;
   if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};

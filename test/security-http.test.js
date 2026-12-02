@@ -30,11 +30,15 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
 
  assert.equal((await req('POST','/api/code',coach,{id,regenerate:true})).status,200);
  assert.equal((await req('GET','/api/state',athlete)).status,401);
- const visit=await req('POST','/api/health/visits',coach,{athleteId:id,date:'2026-11-29',type:'QA'});assert.equal(visit.status,200);
- const file=await req('POST','/api/health/attachment',coach,{athleteId:id,visitId:visit.body.visit.id,name:'qa.pdf',mime:'application/pdf',data:Buffer.from('%PDF-1.4 QA').toString('base64')});assert.equal(file.status,200);
+ /* Con la separazione dei compiti accesa (default dal 4.44.34) i dati di salute
+    li scrive il nutrizionista o l'amministratore, non il coach. */
+ const admin=(await login('admin',pass)).body.token;
+ assert.equal((await req('POST','/api/health/visits',coach,{athleteId:id,date:'2026-11-29',type:'QA'})).status,403,'il coach non scrive i dati di salute');
+ const visit=await req('POST','/api/health/visits',admin,{athleteId:id,date:'2026-11-29',type:'QA'});assert.equal(visit.status,200);
+ const file=await req('POST','/api/health/attachment',admin,{athleteId:id,visitId:visit.body.visit.id,name:'qa.pdf',mime:'application/pdf',data:Buffer.from('%PDF-1.4 QA').toString('base64')});assert.equal(file.status,200);
  const disk=JSON.parse(fs.readFileSync(path.join(dir,'state.json')));const meta=disk.athletes.find(a=>a.id===id).attachments.find(a=>a.id===file.body.attachment.id);
  assert.ok(fs.existsSync(path.join(dir,'attachments',meta.ref)));
- assert.equal((await req('DELETE','/api/health/visits',coach,{athleteId:id,id:visit.body.visit.id})).status,200);
+ assert.equal((await req('DELETE','/api/health/visits',admin,{athleteId:id,id:visit.body.visit.id})).status,200);
  assert.equal(fs.existsSync(path.join(dir,'attachments',meta.ref)),false);
  assert.equal((await req('GET','/api/attachments/'+meta.id,coach)).status,404);
  const setup=await req('POST','/api/security/mfa/setup',coach,{password:pass});assert.equal(setup.status,200);

@@ -231,10 +231,11 @@ function normalizeTheme(raw) {
 const DEFAULT_SETTINGS = Object.freeze({
   maintenance: false,
   mfaRequiredForStaff: false,
-  /* Separazione dei compiti: accesa, il coach non scrive la nutrizione e il
-     nutrizionista non scrive il piano di allenamento. Spenta di proposito
-     finché c'è una sola persona che copre entrambi i ruoli (il pilota). */
-  separationOfDuties: false,
+  /* Separazione dei compiti: accesa di default dal 4.44.34. Il coach non scrive
+     la nutrizione e il nutrizionista non scrive il piano di allenamento; tutti
+     leggono tutto. Si spegne dal pannello quando una sola persona copre
+     entrambi i ruoli (il pilota). */
+  separationOfDuties: true,
   loginMaxFailures: 8,
   rateLimitMax: 180,
   snapshotIntervalMinutes: 60,
