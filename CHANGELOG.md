@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.29] — 2026-12-02
+
+### L'amministratore assegna, ognuno poi cambia la propria
+- **Regola confermata dal titolare**: l'amministratore assegna la password
+  iniziale quando crea l'account; da quel momento **ognuno cambia la propria**
+  conoscendo quella attuale, e nessuno legge quella degli altri (in archivio ci
+  sono solo hash).
+- **`POST /api/me/password`** (nuova, staff): verifica la password attuale, vuole
+  almeno 10 caratteri, salva e **chiude le sessioni di quella persona** (si
+  rientra con la nuova). L'amministratore non la usa: lui assegna dal pannello
+  Staff senza conoscerla.
+- **Il coach storico** torna a cambiare la propria password con quella attuale
+  (`/api/coach-password`); l'amministratore può impostarla senza.
+- **Interfaccia**: la finestra «Cambia la tua password» si apre di nuovo per lo
+  staff; con un account personale chiama la rotta nuova, altrimenti quella del
+  coach storico.
+- **Prova**: `test/security-http.test.js` (password attuale sbagliata `403`,
+  nuova corta `400`, cambio `200`, sessione chiusa, rientro con la nuova).
+
 ## [4.44.28] — 2026-12-02
 
 ### Le password le assegna l'amministratore; il nutrizionista può salvare gli schemi

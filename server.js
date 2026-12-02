@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.28';
+let APP_VERSION = '4.44.29';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2877,15 +2877,12 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, entries: added, water: waterAdded, activities: activityCount });
   }
 
-  /* Password del coach: la imposta **solo l'amministratore**. Lo staff non
-     cambia la propria password da sé (le password le assegna il titolare), e
-     l'unico caso senza sessione è la prima configurazione di un'installazione
-     nuova, dove la credenziale non esiste ancora. */
+  /* Password del coach «storico»: ognuno cambia la **propria** conoscendo quella
+     attuale; l'amministratore può impostarla senza. L'unico caso senza sessione è
+     la prima configurazione di un'installazione nuova. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
     const hasCredential = !!(state && state.coachPass && state.coachPass.salt && state.coachPass.hash);
-    if (sess && sess.role !== 'admin') {
-      return sendJson(res, 403, { error: 'la password la imposta l’amministratore', code: 'admin-only' });
-    }
+    if (sess && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
     if (!sess && hasCredential) return sendJson(res, 401, { error: 'Accesso richiesto' });
     await checkRemoteNow();
     const blocked = storageBlocker();
@@ -2893,6 +2890,12 @@ async function api(req, res, pathname, searchParams) {
     const body = await bodyJson(req);
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
+    /* L'amministratore assegna senza la vecchia; chi cambia la propria la deve
+       conoscere: è la differenza fra «impostata dal titolare» e «rubata». */
+    const asAdmin = !!(sess && sess.role === 'admin');
+    if (state && state.coachPass && !asAdmin && !checkCoachPass(String((body && body.oldPass) || ''))) {
+      return sendJson(res, 403, { error: 'password attuale non valida' });
+    }
     const made = makePass(fresh);
     const previousCredential = state.coachPass;
     const previousSessions = revokeAccountSessions('coach');
@@ -2901,6 +2904,35 @@ async function api(req, res, pathname, searchParams) {
     if (!(await persist())) { state.coachPass = previousCredential; restoreSessionMap(previousSessions);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'coach-password', 'coach'));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* Ogni persona dello staff con un account personale cambia la **propria**
+     password conoscendo quella attuale; l'amministratore le assegna dal pannello
+     Staff (senza conoscerla). Il cambio chiude le sessioni di quella persona:
+     si rientra con la password nuova. */
+  if (pathname === '/api/me/password' && req.method === 'POST') {
+    if (!sess || !access.isStaff(sess.role)) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!sess.staffId) return sendJson(res, 409, { error: 'questo accesso non ha un account personale: la password la imposta l’amministratore' });
+    if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
+    const body = await bodyJson(req);
+    const row = staffBook.byId(state.staff, sess.staffId);
+    if (!row) return sendJson(res, 404, { error: 'account non trovato' });
+    if (!row || !staffBook.verify(row, String((body && body.oldPass) || ''))) {
+      return sendJson(res, 403, { error: 'password attuale non valida' });
+    }
+    const fresh = String((body && body.newPass) || '');
+    if (fresh.length < 10) return sendJson(res, 400, { error: 'la nuova password deve avere almeno 10 caratteri' });
+    const previous = row.password;
+    row.password = access.makePassword(fresh);
+    row.passwordSetBy = 'user';
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      row.password = previous;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    revokeStaffSessions(row.id);
+    audit(auditFrom(req, sess, 'staff-password', row.id, { role: row.role }));
     return sendJson(res, 200, { ok: true });
   }
 

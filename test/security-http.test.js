@@ -50,10 +50,20 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await req('POST','/api/ops/backup-receipt','',{}, {'x-backup-token':token})).status,200);
  assert.equal((await req('GET','/opsz')).status,200);
  assert.equal((await req('POST','/api/security/mfa/disable',coach,{password:pass,code:enabled.body.recoveryCodes[1]})).status,200);
- assert.equal((await req('POST','/api/coach-password',coach,{oldPass:pass,newPass:fresh})).status,403,'lo staff non cambia la password da sé');
- const adminToken=(await login('admin',pass)).body.token;
- assert.equal((await req('POST','/api/coach-password',adminToken,{newPass:fresh})).status,200,'l’amministratore imposta la password del coach');
+ assert.equal((await req('POST','/api/coach-password',coach,{oldPass:pass,newPass:fresh})).status,200,'il coach cambia la propria password conoscendo quella attuale');
  assert.equal((await req('GET','/api/state',coach)).status,401,'il cambio chiude la sessione del coach');
  await stop();await start();assert.equal((await login('coach',fresh)).status,200);assert.equal((await login('coach',pass)).status,401);
+ /* Ogni persona dello staff cambia la propria password conoscendo quella
+    attuale; l'amministratore la assegna senza conoscerla. */
+ const adminTok=(await login('admin',pass)).body.token;
+ const made=await req('POST','/api/admin/staff',adminTok,{name:'QA Staff',user:'qa.staff.'+String(Date.now()).slice(-6),role:'nutrizionista'});
+ assert.equal(made.status,200,'l’amministratore crea l’account dello staff');
+ const staffUser=made.body.staff.user, staffPass=made.body.password;
+ const staffTok=(await login(staffUser,staffPass)).body.token;
+ assert.equal((await req('POST','/api/me/password',staffTok,{oldPass:'sbagliata',newPass:'nuova-password-lunga'})).status,403,'senza la password attuale non si cambia');
+ assert.equal((await req('POST','/api/me/password',staffTok,{oldPass:staffPass,newPass:'corta'})).status,400,'la nuova password ha un minimo');
+ assert.equal((await req('POST','/api/me/password',staffTok,{oldPass:staffPass,newPass:'nuova-password-lunga'})).status,200,'con la password attuale si cambia');
+ assert.equal((await req('GET','/api/state',staffTok)).status,401,'il cambio chiude le sessioni di quella persona');
+ assert.equal((await login(staffUser,'nuova-password-lunga')).status,200,'si rientra con la password nuova');
  assert.equal((await req('GET','/opsz')).status,200);
 });

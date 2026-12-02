@@ -4669,11 +4669,15 @@
   }
 
   function passwordModal(isSetup) {
-    /* La password la imposta l'amministratore: nessuno dello staff la cambia da sé. */
-    if (!isSetup && !isAdmin()) { toast('La password la imposta l’amministratore', true); return; }
+    /* Ognuno cambia la **propria** password conoscendo quella attuale;
+       l'amministratore le assegna dal pannello Staff, senza conoscerle. */
+    var me = (FC.getMe && FC.getMe()) || {};
+    var personal = !isSetup && !!me.staffId;
     openModal(
-      '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la password') + '</h2>' +
-      '<p class="hint">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +
+      '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la tua password') + '</h2>' +
+      '<p class="hint">' + (personal
+        ? 'Almeno 10 caratteri. Dopo il cambio si rientra con la password nuova; l’amministratore può reimpostarla dal pannello, non leggerla.'
+        : 'Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.') + '</p>' +
       '<label class="field"><span>Password attuale</span><input class="input" id="pwCurrent" type="password" autocomplete="current-password"></label>' +
       '<label class="field"><span>Nuova password</span><input class="input" id="pw1" type="password" autocomplete="new-password"></label>' +
       '<label class="field"><span>Ripetila</span><input class="input" id="pw2" type="password" autocomplete="new-password"></label>' +
@@ -4688,11 +4692,12 @@
       var a = $('#pw1').value;
       var b = $('#pw2').value;
       var err = $('#pwErr');
+      var minimum = personal ? 10 : 6;
       if (err) err.textContent = '';
-      if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
+      if (a.length < minimum) { if (err) err.textContent = 'Servono almeno ' + minimum + ' caratteri.'; return; }
       if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
 
-      api('POST', '/api/coach-password', { newPass: a, oldPass: ($('#pwCurrent') || {}).value || '' })
+      api('POST', personal ? '/api/me/password' : '/api/coach-password', { newPass: a, oldPass: ($('#pwCurrent') || {}).value || '' })
         .then(function () { return window.FCDevice.logout(); }).then(function () { location.reload(); })
         .catch(function (e) {
           if (err) err.textContent = 'Non riuscito: ' + ((e && e.message) || 'errore');

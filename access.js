@@ -108,7 +108,9 @@ const PERMISSIONS = {
     'comms:read',
     'comms:write',
     'shopping:read',
-    'channels:self'
+    'channels:self',
+    /* La propria password: ognuno la cambia conoscendo quella attuale. */
+    'password:self'
   ]
 };
 

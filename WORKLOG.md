@@ -1,6 +1,24 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.28 (password solo dall'amministratore, nutrizionista che salva gli schemi); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.29 (l'amministratore assegna, ognuno poi cambia la propria); M15 6/8, 79/91.
+
+## Rilascio 4.44.29 — password: assegnate dall'amministratore, cambiate da ciascuno
+
+- **Regola chiarita dal titolare**: «l'admin assegna quella iniziale, poi ognuno
+  la cambia». La 4.44.28 aveva chiuso il cambio per lo staff: ora è riaperto con
+  la verifica della password attuale.
+- **Nuova rotta** `POST /api/me/password` per gli account staff personali: vecchia
+  password obbligatoria, nuova almeno 10 caratteri, salvataggio, **revoca delle
+  sessioni di quella persona** (si rientra con la nuova).
+- **Coach storico**: `/api/coach-password` torna a permettere il cambio con la
+  password attuale; l'amministratore la imposta senza.
+- **Interfaccia**: la finestra «Cambia la tua password» è tornata per lo staff e
+  sceglie la rotta in base all'account (`staffId` → `/api/me/password`).
+- **Prova**: `test/security-http.test.js` (sbagliata `403`, corta `400`, cambio
+  `200`, sessione chiusa, rientro con la nuova).
+- **Prossimo**: chiavi AI per persona (admin, coach, nutrizionista), niente
+  account coach pre-creato, messaggi fra coach/nutrizionista/atleti, separazione
+  dei compiti accesa.
 
 ## Rilascio 4.44.28 — password e schemi del nutrizionista
 
