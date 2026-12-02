@@ -18,8 +18,8 @@ jobs:
       BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
       SUPABASE_BACKUP_PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Scarica e cifra con credenziale tecnica
@@ -33,13 +33,13 @@ jobs:
           curl -fsS --retry 4 --retry-all-errors --retry-delay 5 --max-time 120 -H "x-backup-token: $BACKUP_TOKEN" "$site/api/ops/backup" -o backup.json
           node -e 'const s=JSON.parse(require("fs").readFileSync("backup.json"));if(!s.schemaVersion||!s.athletes?.length)process.exit(1)'
           gpg --quiet --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fuel-state-${{ github.run_id }}
           path: backup.json.gpg
           retention-days: 7
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: fuel-state-${{ github.run_id }}
           path: restore-check

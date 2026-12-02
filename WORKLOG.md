@@ -25,6 +25,16 @@ Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.34 (separazione dei compiti a
   l'amministratore, il coach legge `403`.
 - **Documenti**: `README` (Sicurezza), `Docs/ADMIN.md` (Impostazioni e valori
   consigliati), `Docs/GUIDA-COACH.md` (creazione del nutrizionista).
+- **Azione GitHub allineate** (le quattro proposte di Dependabot #7–#10, applicate
+  qui invece che con un merge): `actions/checkout` v5 → **v7**,
+  `actions/setup-node` v5 → **v6**, `actions/upload-artifact` v4 → **v7**,
+  `actions/download-artifact` v4 → **v8**, in `ci.yml`, `backup.yml`,
+  `roadmap.yml`, `provenance.yml`, `cleanup-branches.yml`. La CI del commit
+  successivo le esegue davvero (checkout e setup-node); il backup usa i due
+  artifact solo nella corsa notturna.
+- **Prima prova rossa, corretta**: `test/duties-http.test.js` salvava con `POST
+  /api/state` (rotta inesistente → `404`); il salvataggio per differenza è `PUT`,
+  come fa il client. Corretto nella prova, non nel server.
 - **Prossimo**: riordino della repository (stage 2, spostare i file JS nei domini)
   e la guida `Docs/ADMIN.md` storica da completare; niente altro aperto del
   pacchetto concordato.

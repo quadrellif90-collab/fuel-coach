@@ -4,7 +4,8 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.44.31** — schema dell'archivio **v17**.
+Versione dell'app descritta: quella **in esecuzione** (`GET /healthz` → `version`, e
+Panoramica) — schema dell'archivio **v17**.
 
 ---
 
