@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.40.0] — 2026-12-02
+
+### L'API delle automazioni è scritta e resta vera
+- **`API.md`**: il token personale (Bearer), cosa scrive e cosa non scrive,
+  `POST /api/ingest` con `entries` (200 per richiesta, 2000 conservate), `water`
+  (60, 800) e `activities` (50, stesso `id` non duplicato), la risposta con i tre
+  conteggi e gli errori `401`, `409`, `503`. La documentazione dice anche che
+  **non legge** il diario e **non** tocca altri atleti.
+- **`test/api-docs.test.js`**: ogni percorso e ogni limite del documento deve
+  esistere in `server.js` (200/60/50/2000/800), il documento non deve
+  contenere un token vero, e il README deve rimandare all'API. Se il codice
+  cambia senza il documento, la CI diventa rossa.
+- **Roadmap**: **M11 14/14**, totale **64/74**.
+
 ## [4.39.0] — 2026-12-02
 
 ### Stato del sistema in una lettura

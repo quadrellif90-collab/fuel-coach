@@ -325,6 +325,10 @@ const RULES = [
     { file: 'status.js', has: 'function build' },
     { file: 'server.js', has: "'/api/admin/system'" },
     { file: 'test/status.test.js' }
+  ] },
+  { id: 'M11-14', evidence: [
+    { file: 'API.md' },
+    { file: 'test/api-docs.test.js' }
   ] }
 ];
 

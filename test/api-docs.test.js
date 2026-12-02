@@ -1,0 +1,46 @@
+'use strict';
+/* La documentazione dell'API resta vera: ogni percorso documentato esiste nel
+   server e ogni limite scritto è quello del codice. Se il codice cambia e il
+   documento no, la CI diventa rossa invece di lasciare un documento che mente. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const read = function (name) { return fs.readFileSync(name, 'utf8'); };
+const docs = read('API.md');
+const server = read('server.js');
+const readme = read('README.md');
+
+test('ogni percorso documentato esiste nel server', function () {
+  const paths = [...docs.matchAll(/`(?:GET|POST) (\/api\/[^`?\s]+)/g)].map(function (m) { return m[1]; });
+  assert.ok(paths.length >= 1, 'nessun percorso documentato');
+  for (const pathname of paths) {
+    assert.ok(server.includes("'" + pathname + "'"), pathname + ' non compare in server.js');
+  }
+});
+
+test('i limiti documentati sono quelli del codice', function () {
+  const claims = [...docs.matchAll(/massimo \*\*(\d+)\*\*/g)].map(function (m) { return m[1]; });
+  assert.deepEqual(claims.slice().sort(), ['2000', '60', '800'].sort(), 'i limiti dell’API sono nel documento');
+  for (const number of claims) {
+    assert.ok(server.includes(number), 'il limite ' + number + ' non compare in server.js');
+  }
+  assert.ok(server.includes('slice(0, 200)'), 'le voci del diario: 200 per richiesta');
+  assert.ok(server.includes('slice(0, 60)'), 'l’acqua: 60 per richiesta');
+  assert.ok(server.includes('slice(0, 50)'), 'le attività: 50 per richiesta');
+});
+
+test('il README rimanda all’API e il token si vede una volta sola', function () {
+  assert.match(readme, /API\.md/, 'il README deve rimandare all’API');
+  assert.match(docs, /Bearer/, 'l’autenticazione a token va scritta');
+  assert.match(server, /tokenHash/, 'il token si conserva come impronta');
+  assert.doesNotMatch(docs, /[0-9a-f]{32,}/, 'il documento non deve contenere un token vero');
+});
+
+test('gli errori documentati sono quelli che il server risponde', function () {
+  [401, 409, 503].forEach(function (code) {
+    assert.ok(docs.includes('`' + code + '`'), code + ' manca nel documento');
+    assert.ok(new RegExp('sendJson\\(res, ' + code).test(server), code + ' non compare nel server');
+  });
+});

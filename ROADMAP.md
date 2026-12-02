@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 63/73 chiusi · 86% -->
+<!-- riepilogo: 64/74 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 13/13 chiusi -->
+<!-- stato: 14/14 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -338,3 +338,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-13** Lo stato del sistema si legge in una riga per cosa (P1)
   - *Prova*: `status.js` (`build`), `GET /api/admin/system`, `test/status.test.js`.
   - *Accetta quando*: versione, uptime, lavoro periodico, archivio, ultima copia, email, quote ed errori del client hanno ognuno stato e soglia dichiarata; un servizio facoltativo spento è «spento», non «guasto».
+
+- [x] **M11-14** L'API delle automazioni è scritta e resta vera (P2)
+  - *Prova*: `API.md`, `test/api-docs.test.js` (ogni percorso e ogni limite del documento esiste nel codice), il rimando nel README.
+  - *Accetta quando*: token personale e `POST /api/ingest` sono documentati con payload, limiti ed errori, nessun token vero sta nel documento, e se il codice cambia senza il documento la CI diventa rossa.

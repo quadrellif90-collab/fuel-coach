@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.39.0 (stato del sistema; M11 13/13).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.40.0 (API delle automazioni scritta e verificata dalla CI; M11 14/14).
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 

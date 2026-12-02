@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.39.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.40.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -14,6 +14,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 | `ADMIN.md` | pannello, credenziali, backup, canali, colori, altri host |
 | `RUNBOOK.md` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
 | `SECURITY.md` | modello di sicurezza, cifratura, ruoli, token di ripristino |
+| `API.md` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
 | `PRIVACY.md` | informativa privacy e diritti dell'atleta |
 | `COMMERCIAL.md` | servizio a pagamento: cosa manca davvero, in ordine |
 | `PILOT.md` | prova con atleti reali e criteri per fermarsi |
