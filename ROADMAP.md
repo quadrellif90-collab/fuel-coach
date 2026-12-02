@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 66/76 chiusi · 87% -->
+<!-- riepilogo: 67/77 chiusi · 87% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 16/16 chiusi -->
+<!-- stato: 17/17 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -350,3 +350,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-16** I dispositivi collegati si vedono e si revocano uno per volta (P1)
   - *Prova*: `GET /api/admin/sessions` (elenco con l'etichetta del dispositivo, mai il token), `POST /api/admin/sessions/revoke` con `scope: "device"`, il pulsante «Disconnetti» nella tabella Sessioni di `app.js`.
   - *Accetta quando*: l'amministratore vede i dispositivi attivi e chiude una sola sessione senza toccare le altre, e **non** chiude quella con cui sta chiedendo la revoca (non si butta fuori da solo); nella riga non compare mai il token.
+
+- [x] **M11-17** Le voci dei servizi esterni si normalizzano fuori dal server (P2)
+  - *Prova*: `ingest.js` (`clean`, puro), `server.js` che lo chiama (`ingestBook.clean`), `test/ingest.test.js`.
+  - *Accetta quando*: le voci non valide si scartano e si contano, una data che non esiste diventa oggi, uno zero resta un valore, e il server si riduce di circa 60 righe senza cambiare comportamento.

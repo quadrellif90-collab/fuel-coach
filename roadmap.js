@@ -338,6 +338,11 @@ const RULES = [
   { id: 'M11-16', evidence: [
     { file: 'server.js', has: "scope === 'device'" },
     { file: 'app.js', has: 'data-act="adminRevokeDevice"' }
+  ] },
+  { id: 'M11-17', evidence: [
+    { file: 'ingest.js', has: 'function clean' },
+    { file: 'server.js', has: 'ingestBook.clean' },
+    { file: 'test/ingest.test.js' }
   ] }
 ];
 

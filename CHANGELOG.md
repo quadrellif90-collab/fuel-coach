@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.43.0] — 2026-12-02
+
+### Le voci dei servizi esterni normalizzate fuori dal server
+- **`ingest.js`** (puro): `clean` normalizza le voci di `POST /api/ingest` —
+  200 voci di diario, 60 d'acqua e 50 attività per invio, 2000 e 800 in archivio.
+  Le voci non valide si **scartano e si contano** (`skipped`), una data che non
+  esiste diventa oggi, uno zero resta un valore e `null` resta mancante, e le
+  attività senza identificativo si scartano.
+- **`server.js`** si riduce di circa 60 righe: la rotta chiama `ingestBook.clean`
+  e si occupa solo di scrivere nell'archivio, salvare e registrare. Il
+  comportamento non cambia; `test/ingest.test.js` lo prova e `test/api-docs.test.js`
+  continua a verificare che limiti documentati e codice restino d'accordo (ora in
+  `ingest.js`).
+- **Roadmap**: **M11 17/17**, totale **67/77**.
+
 ## [4.42.0] — 2026-12-02
 
 ### I dispositivi collegati si revocano uno per volta

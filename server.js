@@ -29,6 +29,7 @@ const drillBook = require('./restore-drill.js');
 const engagementBook = require('./engagement.js');
 const adaptationBook = require('./adaptation.js');
 const reportBook = require('./report.js');
+const ingestBook = require('./ingest.js');
 const repairBook = require('./repair.js');
 const statusBook = require('./status.js');
 const secretsBook = require('./secrets.js');
@@ -45,7 +46,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.42.0';
+let APP_VERSION = '4.43.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2837,67 +2838,38 @@ async function api(req, res, pathname, searchParams) {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
 
-    const entries = Array.isArray(body.entries) ? body.entries.slice(0, 200) : [];
+    /* La normalizzazione delle voci esterne sta in ingest.js (puro, provato da
+       test/ingest.test.js): qui si scrive nell'archivio e si salva. Le voci non
+       valide si scartano e si contano, invece di far fallire l'invio. */
+    const cleanedIntake = ingestBook.clean(body, { today: today() });
     athlete.foodLog = Array.isArray(athlete.foodLog) ? athlete.foodLog : [];
-    let added = 0;
-    entries.forEach(function (entry) {
-      if (!entry) return;
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || '')) ? String(entry.date) : today();
-      const kcal = Number(entry.kcal);
-      if (!Number.isFinite(kcal) || kcal < 0) return;
-      const name = String(entry.foodName || entry.name || 'Voce esterna').slice(0, 120);
-      athlete.foodLog.push({
+    cleanedIntake.entries.forEach(function (entry) {
+      athlete.foodLog.push(Object.assign({
         id: 'ext_' + crypto.randomBytes(5).toString('hex'),
-        date: date,
-        meal: String(entry.meal || 'Pasto').slice(0, 40),
-        foodName: name,
-        grams: Number.isFinite(Number(entry.grams)) ? Number(entry.grams) : null,
-        kcal: Math.round(kcal),
-        p: Math.round((Number(entry.p) || 0) * 10) / 10,
-        c: Math.round((Number(entry.c) || 0) * 10) / 10,
-        fat: Math.round((Number(entry.fat) || 0) * 10) / 10,
-        source: String(entry.source || 'ingest').slice(0, 30),
         loggedAt: Date.now()
-      });
-      added += 1;
+      }, entry));
     });
-    if (athlete.foodLog.length > 2000) athlete.foodLog = athlete.foodLog.slice(-2000);
+    const added = cleanedIntake.entries.length;
+    if (athlete.foodLog.length > ingestBook.MAX_ENTRIES) {
+      athlete.foodLog = athlete.foodLog.slice(-ingestBook.MAX_ENTRIES);
+    }
 
-    const water = Array.isArray(body.water) ? body.water.slice(0, 60) : [];
     athlete.hydration = Array.isArray(athlete.hydration) ? athlete.hydration : [];
-    let waterAdded = 0;
-    water.forEach(function (row) {
-      const amount = Number(row && row.amount);
-      if (!Number.isFinite(amount) || amount <= 0) return;
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) ? String(row.date) : today();
-      athlete.hydration.push({
+    cleanedIntake.water.forEach(function (row) {
+      athlete.hydration.push(Object.assign({
         id: 'h_' + crypto.randomBytes(4).toString('hex'),
-        date: date,
-        amount: Math.round(amount),
-        source: String(row.source || 'ingest').slice(0, 30),
         loggedAt: Date.now()
-      });
-      waterAdded += 1;
+      }, row));
     });
-    if (athlete.hydration.length > 800) athlete.hydration = athlete.hydration.slice(-800);
+    const waterAdded = cleanedIntake.water.length;
+    if (athlete.hydration.length > ingestBook.MAX_WATER) {
+      athlete.hydration = athlete.hydration.slice(-ingestBook.MAX_WATER);
+    }
 
-    const activities = Array.isArray(body.activities) ? body.activities.slice(0, 50) : [];
     let activityCount = 0;
-    if (activities.length) {
-      const prepared = activities.map(function (a) {
-        if (!a) return null;
-        const id = a.id != null ? String(a.id) : '';
-        if (!id) return null;
-        return Object.assign({}, a, {
-          id: id,
-          source: String(a.source || 'ingest').slice(0, 30),
-          sport: a.sport || integrations.normalizeSport(a.type || a.sport)
-        });
-      }).filter(Boolean);
-      if (prepared.length) {
-        const merged = await saveSyncedActivities(athlete, 'ingest', prepared);
-        activityCount = merged.added;
-      }
+    if (cleanedIntake.activities.length) {
+      const merged = await saveSyncedActivities(athlete, 'ingest', cleanedIntake.activities);
+      activityCount = merged.added;
     }
 
     athlete.integrations.ingest.lastUsedAt = Date.now();

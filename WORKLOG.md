@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.42.0 (revoca per singolo dispositivo; M11 16/16).
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.43.0 (voci esterne normalizzate in `ingest.js`); M11 17/17.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 

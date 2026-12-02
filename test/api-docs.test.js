@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const read = function (name) { return fs.readFileSync(name, 'utf8'); };
 const docs = read('API.md');
 const server = read('server.js');
+const ingest = read('ingest.js');
 const readme = read('README.md');
 
 test('ogni percorso documentato esiste nel server', function () {
@@ -26,9 +27,11 @@ test('i limiti documentati sono quelli del codice', function () {
   for (const number of claims) {
     assert.ok(server.includes(number), 'il limite ' + number + ' non compare in server.js');
   }
-  assert.ok(server.includes('slice(0, 200)'), 'le voci del diario: 200 per richiesta');
-  assert.ok(server.includes('slice(0, 60)'), 'l’acqua: 60 per richiesta');
-  assert.ok(server.includes('slice(0, 50)'), 'le attività: 50 per richiesta');
+  assert.ok(ingest.includes('entries: 200'), 'le voci del diario: 200 per richiesta');
+  assert.ok(ingest.includes('water: 60'), 'l’acqua: 60 per richiesta');
+  assert.ok(ingest.includes('activities: 50'), 'le attività: 50 per richiesta');
+  assert.ok(ingest.includes('MAX_ENTRIES = 2000'), 'in archivio: 2000 voci');
+  assert.ok(ingest.includes('MAX_WATER = 800'), 'in archivio: 800 voci d’acqua');
 });
 
 test('il README rimanda all’API e il token si vede una volta sola', function () {

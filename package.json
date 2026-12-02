@@ -1,12 +1,12 @@
 {
   "name": "fuel-coach",
-  "version": "4.42.0",
+  "version": "4.43.0",
   "description": "Piattaforma nutrizione per ciclismo e corsa — multi-coach, gruppi atleti, attività sincronizzate, valutazioni fisiologiche, ricette, messaggistica, salute, calendario e comunicazioni",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "check": "for f in product.js routes/product.js offline.js extras-product.js extras-governance.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js roadmap.js ics.js nutrition.js ai.js auto.js routes/ai.js extras-ai.js share.js extras-share.js client-errors.js scripts/roadmap.js scripts/verify-backup-restore.js server.js coaching.js routes/coaching.js extras-coaching.js extras-nutrition.js app.js data.js migrations.js integrations.js access.js channels.js invites.js diary.js recipes.js physio.js theme.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js radar.js timeline.js statepatch.js routes/health.js routes/planning.js routes/connections.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js extras-timeline.js; do node --check \"$f\" || exit 1; done"
+    "check": "for f in product.js routes/product.js offline.js extras-product.js extras-governance.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js roadmap.js ics.js nutrition.js ai.js auto.js routes/ai.js extras-ai.js share.js extras-share.js client-errors.js scripts/roadmap.js scripts/verify-backup-restore.js server.js coaching.js routes/coaching.js extras-coaching.js extras-nutrition.js app.js data.js migrations.js integrations.js access.js channels.js invites.js diary.js recipes.js physio.js theme.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js radar.js timeline.js statepatch.js routes/health.js routes/planning.js routes/connections.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js extras-timeline.js; do node --check \"$f\" || exit 1; done"
   },
   "engines": {
     "node": ">=20"
