@@ -65,14 +65,15 @@
         : '<p>La cifratura dei segreti deve essere configurata sul server.</p>');
   }
 
-  /* Una lettura sola per entrambe le sezioni: la finestra si ridisegna intera,
-     così dopo un'aggiunta o una rimozione si legge subito lo stato vero. */
-  function load() {
+  /* `notice` è la conferma di quello che si è appena fatto (attivata,
+     disattivata): sta sopra le due sezioni, che si ridisegnano con lo stato
+     vero letto dal server. */
+  function load(notice) {
     return Promise.all([
       api('GET', '/api/security/mfa'),
       api('GET', '/api/passkeys').catch(function () { return { credentials: [] }; })
     ]).then(function (results) {
-      modal(mfaSection(results[0]) + passkeySection((results[1] && results[1].credentials) || [], supported()));
+      modal((notice || '') + mfaSection(results[0]) + passkeySection((results[1] && results[1].credentials) || [], supported()));
     });
   }
 
@@ -87,7 +88,7 @@
       if (action === 'enable') api('POST', '/api/security/mfa/enable', { code: document.getElementById('mfaCode').value }).then(function (r) {
         modal('<p>Verifica attiva. Conserva questi codici in un posto sicuro: ciascuno funziona una sola volta e non verranno mostrati di nuovo.</p><pre>' + r.recoveryCodes.map(esc).join('\n') + '</pre>');
       }).catch(error);
-      if (action === 'disable') api('POST', '/api/security/mfa/disable', { password: document.getElementById('mfaPassword').value, code: document.getElementById('mfaCode').value }).then(function () { return load(); }).catch(error);
+      if (action === 'disable') api('POST', '/api/security/mfa/disable', { password: document.getElementById('mfaPassword').value, code: document.getElementById('mfaCode').value }).then(function () { return load('<p>Verifica disattivata.</p>'); }).catch(error);
       return;
     }
 

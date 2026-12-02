@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.44.5] — 2026-12-02
+
+### La finestra della sicurezza dice cosa è appena successo
+
+- **`extras-security.js`**: dopo aver disattivato la verifica a due fattori la
+  finestra si ridisegna con lo stato vero letto dal server, ma sopra le sezioni
+  ora c'è la conferma «Verifica disattivata.» — che lo scenario browser
+  (`test/browser/ci/reliability.spec.js`) verifica e che la riscrittura della
+  finestra aveva fatto sparire. La funzione `load()` accetta la riga di esito e
+  la mette in cima, così l'aggiunta e la rimozione di una passkey hanno lo
+  stesso posto dove dirlo.
+
 ## [4.44.4] — 2026-12-02
 
 ### Il resto della prima corsa di CI, fino al verde
