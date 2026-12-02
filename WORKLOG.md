@@ -1,6 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.19 (la guardia leggeva `package.json` come JavaScript); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.20 (repository pubblica: il recupero password si ferma); M15 6/8, 79/91.
+
+## Rilascio 4.44.20 — il recupero password non pubblica niente
+
+- **Cosa è successo il 02/12/2026**: la repository è stata resa **pubblica**
+  (`raw.githubusercontent.com` risponde, e le pagine delle azioni si leggono).
+  Il run **#72** (`c383216`, recupero password) è **fallito in 4 secondi**:
+  `BACKUP_TOKEN` non è fra i segreti della repository, quindi non è stata
+  generata nessuna password e **niente è finito nel riepilogo**. Le credenziali
+  vive sono quelle di prima, e non le conosco.
+- **Rischio chiuso**: da oggi il recupero si ferma su una repository pubblica
+  (`.github/workflows/reset-passwords.yml`, primo passo), perché il riepilogo del
+  run è leggibile da chiunque. Il messaggio dice le due vie: `COACH_PASSWORD` e
+  `ADMIN_PASSWORD` nelle variabili di Render, oppure repository privata.
+- **Come entrare, due strade**:
+  1. **Render**: Environment → `COACH_PASSWORD` e `ADMIN_PASSWORD`, poi chiedermi
+     di provare i quattro ruoli (le password restano nelle variabili, non nel
+     repository e non nel riepilogo).
+  2. **Repository privata** + segreto `BACKUP_TOKEN` (lo stesso valore di
+     Render): si avvia il recupero, le password nuove finiscono nel riepilogo,
+     io le leggo appena il run finisce, provo i ruoli e poi le cambiamo di nuovo.
+- **Secondo compito della richiesta**: allineare la repository al progetto
+  **«Mobilità e Core»** (iOS App, sulla stessa scrivania) e a quello che chiama
+  «Garmin AI Evolution». Questo chat non raggiunge quel progetto: serve il
+  permesso (`use_project`), poi si legge la sua struttura e si riordina questa
+  repository con la stessa organizzazione. Non è stato toccato niente finché non
+  c'è l'accesso: un riordino fatto a indovinare romperebbe percorsi, `Dockerfile`
+  e test.
 
 ## Rilascio 4.44.19 — la prova della 4.44.18: `package.json` non è JavaScript
 

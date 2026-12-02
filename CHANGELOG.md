@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.44.20] — 2026-12-02
+
+### La repository è pubblica: il recupero non pubblica password
+- **Il recupero #72 è fallito in 4 secondi**: `BACKUP_TOKEN` non è fra i segreti
+  della repository, quindi non è stata generata nessuna password (e niente è
+  finito nel riepilogo). Le credenziali del sito sono quelle di prima.
+- **Guardia nuova** (`.github/workflows/reset-passwords.yml`): il recupero si
+  ferma su una **repository pubblica**, perché il riepilogo del run (dove le
+  password vengono scritte) lo leggerebbe chiunque. Il messaggio dice le due vie:
+  `COACH_PASSWORD` e `ADMIN_PASSWORD` nelle variabili di Render, oppure la
+  repository privata per il recupero.
+- **Prova**: `test/regression.test.js` (il workflow usa il segreto e non scrive
+  password nel file) e `test/ops-probe.test.js` (senza token il recupero è
+  chiuso).
+
 ## [4.44.19] — 2026-12-02
 
 ### La guardia leggeva anche `package.json` come se fosse JavaScript
