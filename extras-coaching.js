@@ -29,9 +29,19 @@
     return card('Quanto sono completi i dati', '<p class="hint">Le soglie indicano solo quante registrazioni recenti sono disponibili, non se stai bene o se il piano è adatto.</p>' +
       C.confidence(a, X.today()).map(function (row) { return '<div class="list-row"><div><b>' + esc(row.label) + '</b><div class="hint">' + esc(row.detail) + '</div></div><span class="chip">' + (row.enough ? 'Dati disponibili' : (row.count ? 'Dati limitati' : 'Nessun dato recente')) + '</span></div>'; }).join(''));
   }
+  /* Una richiesta presa in carico resta aperta: la presa in carico dice chi se
+     ne sta occupando, non che sia stata gestita. Così non sparisce dai conteggi
+     di chi deve ancora rispondere, e la riga si legge da `takenBy`. */
+  function requestState(r) {
+    if (r.status === 'resolved' || r.status === 'closed') return 'Gestita';
+    if (r.takenBy) return 'Presa in carico da ' + r.takenBy;
+    if (r.status === 'taken') return 'Presa in carico';
+    return 'In attesa del coach';
+  }
+  function requestAnswered(r) { return r.status === 'resolved' || r.status === 'closed'; }
   function requestList(a, staff) {
     var rows = list(a.planRequests).slice().sort(function (x, y) { return (x.status === 'open' ? 0 : 1) - (y.status === 'open' ? 0 : 1) || y.createdAt - x.createdAt; });
-    return rows.length ? rows.map(function (r) { return '<details style="margin:10px 0"><summary>' + esc(r.date) + ' · ' + esc(C.REASONS[r.reason] || 'Altro') + ' · ' + (r.status === 'open' ? 'In attesa del coach' : 'Gestita') + '</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.note || 'Nessuna nota aggiuntiva.') + '</p>' + (r.reply ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>Risposta del coach:</b> ' + esc(r.reply) + '</p>' : '') + (staff && r.status === 'open' ? button('request-reply', 'Rispondi', a, ' data-request="' + esc(r.id) + '"') : '') + '</details>'; }).join('') : '<p class="hint">Nessuna richiesta di adattamento.</p>';
+    return rows.length ? rows.map(function (r) { return '<details style="margin:10px 0"><summary>' + esc(r.date) + ' · ' + esc(C.REASONS[r.reason] || 'Altro') + ' · ' + esc(requestState(r)) + '</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.note || 'Nessuna nota aggiuntiva.') + '</p>' + (r.reply ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>Risposta del coach:</b> ' + esc(r.reply) + '</p>' : '') + (staff && !requestAnswered(r) ? button('request-take', r.takenBy ? 'Già presa da ' + r.takenBy : 'Prendi in carico', a, ' data-request="' + esc(r.id) + '"' + (r.takenBy ? ' disabled' : '')) + ' ' + button('request-reply', 'Rispondi', a, ' data-request="' + esc(r.id) + '"') : '') + '</details>'; }).join('') : '<p class="hint">Nessuna richiesta di adattamento.</p>';
   }
   function requestCard(a, staff) { return card(staff ? 'Richieste sul piano' : 'Oggi il piano non è praticabile?', '<p class="hint">Segnala una difficoltà concreta. Il piano resta quello del coach finché non viene modificato.</p>' + (!staff ? button('request-new', 'Chiedi un adattamento', a) : '') + requestList(a, staff)); }
   function fuelList(a, staff) {
@@ -119,6 +129,20 @@
       var request = list(a.planRequests).find(function (r) { return r.id === el.getAttribute('data-request'); });
       if (!request) return;
       open('Rispondi alla richiesta del ' + esc(request.date), '<p>' + esc(C.REASONS[request.reason]) + '</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(request.note) + '</p>' + textarea('Risposta per l’atleta', 'coachingReply') + '<p class="hint">Gestire la richiesta non modifica il piano: gli eventuali adattamenti si salvano nella settimana.</p><input type="hidden" id="coachingRequestId" value="' + esc(request.id) + '">', 'reply-save', a);
+    else if (action === 'request-take') {
+      /* Presa in carico: il primo che prende la richiesta la tiene, il secondo
+         legge chi ce l'ha invece di sovrascriverlo. Non cambia lo stato della
+         richiesta, che aspetta ancora la risposta. */
+      if (el.disabled) return;
+      el.disabled = true;
+      api('POST', '/api/coaching/queue/take', { athleteId: a.id, id: el.getAttribute('data-request') }).then(function (result) {
+        FC.acceptCoaching(result);
+        X.render();
+        X.toast('Richiesta presa in carico');
+      }).catch(function (error) {
+        el.disabled = false;
+        X.toast((error && (error.message || error.error)) || 'Non presa in carico', true);
+      });
     } else if (action === 'reply-save') save('PATCH', 'requests', { athleteId: a.id, id: value('coachingRequestId'), reply: value('coachingReply') }, el);
     else if (action === 'fuel-new') open('Registra una prova di alimentazione', '<div class="grid g2">' + field('Data', 'coachingFuelDate', 'date', X.today(), ' max="' + X.today() + '"') + '<label class="field"><span>Sport</span><select class="input" id="coachingSport"><option value="ciclismo">Ciclismo</option><option value="corsa">Corsa</option><option value="altro">Altro</option></select></label>' + field('Durata (min)', 'coachingDuration', 'number', '', ' min="1" max="1440"') + field('Carboidrati effettivi (g/h)', 'coachingCarbs', 'number', '', ' min="0" max="200" step="0.1"') + field('Liquidi (ml/h, facoltativi)', 'coachingFluid', 'number', '', ' min="0" max="2000"') + field('Fastidio gastrointestinale (0 nessuno, 10 massimo; facoltativo)', 'coachingSymptoms', 'number', '', ' min="0" max="10"') + '</div>' + field('Prodotti e alimenti usati', 'coachingProducts', 'text', '', ' maxlength="200"') + textarea('Osservazioni per il coach', 'coachingFuelNote'), 'fuel-save', a);
     else if (action === 'fuel-save') save('POST', 'fuel', { athleteId: a.id, date: value('coachingFuelDate'), sport: value('coachingSport'), duration: value('coachingDuration'), carbsPerHour: value('coachingCarbs'), fluidPerHour: value('coachingFluid'), symptoms: value('coachingSymptoms'), products: value('coachingProducts'), note: value('coachingFuelNote') }, el);

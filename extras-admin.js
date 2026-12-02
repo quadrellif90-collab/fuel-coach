@@ -1,0 +1,164 @@
+/* Pannello «Sistema» dell'amministrazione: stato del servizio, quote e
+   riparazioni guidate in una schermata sola.
+
+   Qui non si calcola niente e non si decide niente: il server espone già
+   `GET /api/admin/system`, `GET /api/admin/quotas` e `GET`/`POST
+   /api/admin/repairs`, e questa scheda li mostra. Le riparazioni si applicano
+   solo a quello che si è spuntato e solo dopo una conferma: senza caselle non
+   si tocca niente, e una riparazione non cancella dati buoni. */
+(function () {
+  'use strict';
+  var FC = window.FC, X = window.FCX;
+  if (!FC || !X) return;
+  var esc = X.esc, api = FC.util.api;
+  var data = { system: null, quotas: null, repairs: null, errors: {}, chosen: {}, limit: 0 };
+
+  /* Gli stati non sono tutti uguali: «spento» è un servizio facoltativo che non
+     è configurato e non va colorato come un guasto. */
+  var BADGE = { ok: 'ok', attenzione: 'warn', guasto: 'bad', spento: '', pieno: 'bad' };
+
+  function list(value) { return Array.isArray(value) ? value : []; }
+  function badge(state) {
+    var name = String(state == null ? '' : state);
+    return '<span class="badge ' + (BADGE[name] || '') + '">' + esc(name || 'ok') + '</span>';
+  }
+  function card(title, body, hint) {
+    return '<section class="card"><div class="card-head"><h2>' + esc(title) + '</h2></div>' +
+      (hint ? '<p class="hint">' + hint + '</p>' : '') + body + '</section>';
+  }
+  function failure(key) {
+    var text = data.errors[key];
+    return text ? '<p class="err" role="alert">' + esc(text) + '</p>' : '';
+  }
+  function read(path, key) {
+    return api('GET', path).then(function (found) {
+      data[key] = found;
+      data.errors[key] = '';
+    }).catch(function (error) {
+      /* Una lettura che non riesce non porta via le altre due: la scheda dice
+         quale parte non è disponibile. */
+      data[key] = null;
+      data.errors[key] = (error && (error.message || error.error)) || 'lettura non riuscita';
+    });
+  }
+  /* `limit` è solo un'anteprima: il tetto vero resta quello del codice, e il
+     server accetta `maxAthletes` come parametro di lettura. */
+  function load(maxAthletes) {
+    var wanted = Number(maxAthletes) > 0 ? Number(maxAthletes) : 0;
+    data.limit = wanted;
+    var scope = wanted > 0 ? '?maxAthletes=' + encodeURIComponent(wanted) : '';
+    return Promise.all([
+      read('/api/admin/system', 'system'),
+      read('/api/admin/quotas' + scope, 'quotas'),
+      read('/api/admin/repairs', 'repairs')
+    ]);
+  }
+
+  function statusCard() {
+    var d = data.system;
+    if (!d) return card('Stato del sistema', failure('system') || '<p class="hint">Lettura in corso…</p>');
+    var rows = list(d.rows).map(function (row) {
+      return '<tr><td><b>' + esc(row.label) + '</b></td><td>' + badge(row.state) + '</td>' +
+        '<td>' + esc(row.value) + '</td><td class="hint">' + esc(row.hint) + '</td></tr>';
+    }).join('');
+    return card('Stato del sistema',
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Cosa</th><th>Stato</th><th>Valore</th><th>Perché conta</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
+      'Ogni riga ha la sua soglia dichiarata. «Spento» è un servizio facoltativo non configurato, non un guasto; «guasto» è qualcosa che non funziona.');
+  }
+
+  function quotasCard() {
+    var d = data.quotas;
+    if (!d) return card('Quote', failure('quotas') || '<p class="hint">Lettura in corso…</p>');
+    var rows = list(d.rows).map(function (row) {
+      return '<tr><td><b>' + esc(row.label) + '</b></td><td>' + esc(row.used) + '</td>' +
+        '<td>' + esc(row.max) + '</td><td>' + esc(row.percent) + '% ' + badge(row.state) + '</td></tr>';
+    }).join('');
+    return card('Quote',
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Cosa</th><th>In uso</th><th>Tetto</th><th>Stato</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:10px;align-items:flex-end">' +
+        '<label class="field" style="max-width:240px"><span>Anteprima con un altro tetto per gli atleti</span>' +
+        '<input class="input" id="quotaAthletes" type="number" min="1" max="10000" value="' + esc(data.limit || '') + '"></label>' +
+        '<button class="btn sm" data-admin-system="quota-preview">Vedi con questo tetto</button>' +
+        '<button class="btn sm ghost" data-admin-system="reset">Torna ai tetti dichiarati</button>' +
+      '</div>',
+      'All’80% la riga diventa «attenzione», al tetto «pieno». L’anteprima non salva niente: il tetto vero resta quello del codice.');
+  }
+
+  function repairsCard() {
+    var d = data.repairs;
+    if (!d) return card('Riparazioni guidate', failure('repairs') || '<p class="hint">Lettura in corso…</p>');
+    var findings = list(d.findings);
+    if (!findings.length) return card('Riparazioni guidate', '<p>Nessun problema trovato: non c’è niente da riparare.</p>');
+    var rows = findings.map(function (f) {
+      var id = String(f.id);
+      return '<label class="list-row" style="gap:8px;align-items:flex-start">' +
+        '<input type="checkbox" data-admin-repair="' + esc(id) + '"' + (data.chosen[id] ? ' checked' : '') + '>' +
+        '<div class="grow"><b>' + esc(f.label) + '</b> <span class="chip">' + esc(f.count) + '</span>' +
+        '<div class="hint">' + esc(f.hint) + '</div></div></label>';
+    }).join('');
+    return card('Riparazioni guidate', rows +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn sm primary" data-admin-system="repair">Ripara quello che ho scelto</button>' +
+        '<button class="btn sm ghost" data-admin-system="reload">Aggiorna l’anteprima</button>' +
+      '</div>',
+      'Prima l’anteprima, poi solo le voci spuntate e solo dopo la conferma. Una riparazione non tocca i dati buoni: ' +
+      esc(d.total) + ' voci in ' + esc(d.fixable) + ' gruppi.');
+  }
+
+  function pane() { return statusCard() + quotasCard() + repairsCard(); }
+
+  document.addEventListener('change', function (event) {
+    var box = event.target.closest && event.target.closest('[data-admin-repair]');
+    if (!box) return;
+    var id = box.getAttribute('data-admin-repair');
+    if (box.checked) data.chosen[id] = true;
+    else delete data.chosen[id];
+    /* Nessun ridisegno: la casella appena toccata resterebbe senza spunta. */
+  });
+
+  document.addEventListener('click', function (event) {
+    var el = event.target.closest && event.target.closest('[data-admin-system]');
+    if (!el || el.disabled) return;
+    event.preventDefault();
+    var action = el.getAttribute('data-admin-system');
+    if (action === 'reload' || action === 'reset') {
+      el.disabled = true;
+      load(action === 'reset' ? 0 : data.limit).then(function () { X.render(); });
+      return;
+    }
+    if (action === 'quota-preview') {
+      var input = document.getElementById('quotaAthletes');
+      var wanted = Number(input && input.value);
+      if (!(wanted > 0)) { X.toast('Scrivi un tetto maggiore di zero', true); return; }
+      el.disabled = true;
+      load(wanted).then(function () { X.render(); });
+      return;
+    }
+    if (action === 'repair') {
+      var ids = Object.keys(data.chosen).filter(function (id) { return data.chosen[id]; });
+      if (!ids.length) { X.toast('Spunta cosa riparare: senza scelta non si tocca niente', true); return; }
+      FC.util.confirmDialog('Ripara quello che ho scelto',
+        'Vengono sistemate solo le voci spuntate (' + ids.join(', ') + '). Una riparazione non tocca i dati buoni e non cancella niente che non sia già rotto.',
+        'Ripara', function () {
+          el.disabled = true;
+          api('POST', '/api/admin/repairs', { ids: ids, confirm: true }).then(function (result) {
+            data.repairs = result.plan || data.repairs;
+            data.chosen = {};
+            X.toast('Riparato: ' + ids.join(', '));
+            return load(data.limit).then(function () { X.render(); });
+          }).catch(function (error) {
+            el.disabled = false;
+            X.toast((error && (error.message || error.error)) || 'Riparazione non eseguita', true);
+          });
+        });
+    }
+  });
+
+  window.FCAdmin = {
+    pane: pane,
+    load: load,
+    /* Si riparte da zero quando si apre di nuovo il pannello: una casella
+       spuntata in una visita precedente non deve restare spuntata. */
+    reset: function () { data = { system: null, quotas: null, repairs: null, errors: {}, chosen: {}, limit: 0 }; }
+  };
+})();

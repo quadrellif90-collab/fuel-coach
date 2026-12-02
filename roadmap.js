@@ -368,6 +368,23 @@ const RULES = [
     { file: 'webauthn.js', has: '@returns' },
     { file: 'fieldcrypto.js', has: '@returns' },
     { file: 'test/jsdoc.test.js' }
+  ] },
+
+  /* ---------- M13 — le rotte nuove si vedono in interfaccia ---------- */
+  { id: 'M13-01', evidence: [
+    { file: 'extras-admin.js', has: 'function pane' },
+    { file: 'app.js', has: "{ id: 'sistema', label: 'Sistema' }" },
+    /* Lettura e applicazione: la riparazione passa dal pannello in due punti. */
+    { file: 'extras-admin.js', has: '/api/admin/repairs', min: 2 },
+    { file: 'test/admin-panel.test.js' }
+  ] },
+  { id: 'M13-02', evidence: [
+    /* Lo stato non cambia più: la richiesta resta aperta e chi l'ha presa si
+       legge da `takenBy`. */
+    { file: 'coaching.js', has: 'takenBy: by' },
+    { file: 'extras-coaching.js', has: 'request-take' },
+    { file: 'routes/coaching.js', has: "'/api/coaching/queue/take'" },
+    { file: 'test/coaching-http.test.js', has: '/api/coaching/queue/take' }
   ] }
 ];
 

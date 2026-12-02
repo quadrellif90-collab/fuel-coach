@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.5';
+let APP_VERSION = '4.44.6';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6287,6 +6287,8 @@ const STATIC = {
      senza questa voce il server risponde con index.html e il browser rifiuta
      lo script, lasciando l'interfaccia vecchia senza errori visibili. */
   '/extras-governance.js': ['extras-governance.js', 'application/javascript; charset=utf-8'],
+  /* Il pannello «Sistema» (stato, quote, riparazioni guidate). */
+  '/extras-admin.js': ['extras-admin.js', 'application/javascript; charset=utf-8'],
   '/extras-health.js': ['extras-health.js', 'application/javascript; charset=utf-8'],
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],

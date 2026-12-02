@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 71/81 chiusi · 88% -->
+<!-- riepilogo: 73/83 chiusi · 88% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -378,3 +378,23 @@ usano da fuori.
 - [x] **M12-04** Le funzioni dei moduli puri dichiarano cosa ricevono e cosa tornano (P2)
   - *Prova*: JSDoc con `@returns` in `webauthn.js` e `fieldcrypto.js`, `test/jsdoc.test.js` (una funzione esportata senza blocco rende la CI rossa).
   - *Accetta quando*: ogni funzione esportata dei due moduli nuovi ha davanti un blocco JSDoc con `@returns`, e il test fallisce se se ne aggiunge una senza documentarla.
+
+
+
+## M13 — Le rotte nuove si vedono in interfaccia
+
+<!-- stato: 2/2 chiusi -->
+
+Nelle versioni 4.35–4.44 sono nate rotte che nessuna schermata usava: quote,
+stato del sistema, riparazioni guidate, presa in carico. Una rotta senza
+schermata è lavoro fatto a metà, perché nessuno può usarla. Questi due passi
+chiudono il giro, e il secondo corregge un difetto trovato proprio aprendolo:
+una richiesta «presa in carico» spariva dai conteggi di chi doveva ancora
+rispondere.
+
+- [x] **M13-01** Stato, quote e riparazioni si leggono e si usano dal pannello (P1)
+  - *Prova*: `extras-admin.js` (`pane`, `load`), la scheda «Sistema» in `app.js`, le rotte `GET /api/admin/system` · `/quotas` · `/repairs` (e `POST /api/admin/repairs`), `test/admin-panel.test.js`.
+  - *Accetta quando*: l'amministratore vede in una schermata le righe di stato con la soglia, il numero in uso e il tetto di ogni quota, e l'anteprima di cosa è rotto; la riparazione si applica **solo** alle voci spuntate e **solo** dopo una conferma, e senza caselle non si tocca niente.
+- [x] **M13-02** Una richiesta presa in carico resta aperta e si prende dal piano (P1)
+  - *Prova*: `coaching.js` (`takeRequest` che non cambia più `status`, `inboxQueue` che legge `takenBy`), il pulsante «Prendi in carico» in `extras-coaching.js`, `POST /api/coaching/queue/take` con la risposta ammessa anche su una richiesta presa, `test/queue.test.js`, `test/coaching-http.test.js`.
+  - *Accetta quando*: prendere in carico una richiesta dice chi se ne occupa ma non la toglie dai conteggi di chi deve rispondere; il secondo che prova a prenderla legge chi ce l'ha (`409`) invece di sovrascriverlo; chi l'ha presa può rispondere; le righe scritte dalle versioni 4.35–4.44 con `status: 'taken'` restano leggibili.

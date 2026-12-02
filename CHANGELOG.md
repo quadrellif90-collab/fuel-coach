@@ -1,5 +1,35 @@
 # Changelog
 
+## [4.44.6] — 2026-12-02
+
+### Le rotte nuove si vedono in interfaccia, e la presa in carico non chiude più la richiesta
+
+- **Pannello «Sistema»** (`extras-admin.js`, scheda in `app.js`): stato del
+  servizio riga per riga con la soglia dichiarata, quote con numero in uso e
+  tetto, riparazioni guidate con anteprima e caselle. Le tre letture non si
+  bloccano a vicenda: se una non risponde, la scheda dice quale. L'anteprima con
+  un altro tetto per gli atleti **non salva niente**; la riparazione si applica
+  **solo** alle voci spuntate e **solo** dopo la conferma, e senza caselle non si
+  tocca l'archivio.
+- **Presa in carico corretta** (`coaching.js`, `routes/coaching.js`,
+  `extras-coaching.js`): prendere in carico una richiesta non cambia più il suo
+  stato. Prima la richiesta diventava `taken`, spariva dai conteggi di chi
+  doveva ancora rispondere (`openRequests` in `product.js`, il riepilogo
+  settimanale, il badge nella scheda atleta) e la risposta veniva rifiutata con
+  «richiesta già gestita». Ora resta aperta, chi se ne occupa si legge da
+  `takenBy`, il secondo che prova a prenderla legge chi ce l'ha (`409`) invece
+  di sovrascriverlo, e le righe con `status: 'taken'` scritte dalle versioni
+  4.35–4.44 restano leggibili e rispondibili.
+- **Pulsante «Prendi in carico»** nella scheda atleta, accanto a «Rispondi»;
+  una richiesta già presa mostra chi ce l'ha e il pulsante è spento.
+- **Prove**: `test/admin-panel.test.js` (contratto sui file, sulla conferma della
+  riparazione e sulla regola della presa in carico), `test/queue.test.js`
+  aggiornato (lo stato non cambia e la richiesta resta nei conteggi),
+  `test/coaching-http.test.js` (presa in carico `200`, secondo tentativo `409`,
+  atleta `403`, risposta dopo la presa in carico `200`).
+- **Roadmap**: nuova milestone **M13 — Le rotte nuove si vedono in interfaccia**,
+  2/2 chiusi; totale **73/83**.
+
 ## [4.44.5] — 2026-12-02
 
 ### La finestra della sicurezza dice cosa è appena successo

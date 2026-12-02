@@ -60,7 +60,11 @@ async function handle(ctx) {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach risponde alle richieste' });
     const request = list(a.planRequests).find(row => row.id === body.id);
     if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
-    if (request.status !== 'open') return ctx.json(ctx.res, 409, { error: 'richiesta già gestita: ricarica il percorso' });
+    /* Anche una richiesta presa in carico aspetta una risposta: la presa in
+       carico dice chi la sta guardando, non che sia stata gestita. Le righe
+       scritte dalle versioni 4.35–4.44 hanno `status: 'taken'` e restano
+       rispondibili. */
+    if (request.status !== 'open' && request.status !== 'taken') return ctx.json(ctx.res, 409, { error: 'richiesta già gestita: ricarica il percorso' });
     const reply = String(body.reply || '').trim().slice(0, 1000);
     if (!reply) return ctx.json(ctx.res, 400, { error: 'scrivi la risposta per l’atleta' });
     changes = { planRequests: list(a.planRequests).map(row => row.id === body.id ? Object.assign({}, row, { status: 'resolved', reply, resolvedAt: Date.now() }) : row) };

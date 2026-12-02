@@ -1,8 +1,37 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.5 (passkey, dati sanitari cifrati a riposo, rotte pubbliche estratte); M12 4/4.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.6 (pannello «Sistema», presa in carico che non chiude più la richiesta); M13 2/2.
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
+
+---
+
+## Rilascio 4.44.6 — le rotte nuove si vedono in interfaccia
+
+- **Pannello «Sistema»** (`extras-admin.js`, scheda letta da `app.js`): stato
+  del servizio con soglia, quote con uso e tetto, riparazioni guidate con
+  anteprima e caselle. Tre letture indipendenti (`/api/admin/system`,
+  `/api/admin/quotas`, `/api/admin/repairs`); l'anteprima con un altro tetto non
+  salva niente; la riparazione vuole le caselle **e** la conferma
+  (`confirm: true`). `FCAdmin.reset()` svuota le caselle quando si riapre la
+  scheda, così una scelta vecchia non resta spuntata.
+- **Difetto corretto — presa in carico**: `takeRequest` non cambia più
+  `status`. Con lo stato a `taken` la richiesta spariva da `openRequests`
+  (`product.js`), dal riepilogo settimanale e dal badge della scheda atleta, e
+  `PATCH /api/coaching/requests` la rifiutava («richiesta già gestita»): chi
+  prendeva in carico si toglieva il lavoro da solo. Ora la richiesta resta
+  `open`, chi ce l'ha si legge da `takenBy`, il secondo tentativo riceve `409`,
+  e le righe `status: 'taken'` delle versioni 4.35–4.44 restano leggibili e
+  rispondibili (la rotta accetta `open` **e** `taken`).
+- **Interfaccia**: pulsante «Prendi in carico» accanto a «Rispondi» in
+  `extras-coaching.js`; se è già presa mostra chi ce l'ha e resta spento.
+- **Prove**: `test/admin-panel.test.js` (nuovo), `test/queue.test.js`
+  (aggiornato: lo stato resta `open`), `test/coaching-http.test.js` (presa in
+  carico, doppio tentativo, ruolo atleta, risposta dopo la presa); versione
+  allineata in `package.json`, `server.js`, `sw.js`, `index.html`.
+- **Roadmap**: **M13 2/2**, totale **73/83**.
+- **Non verificato**: la CI su questo commit (appena partita) e il pannello in
+  un browser reale: le prove sono i test e i contratti sui file.
 
 ---
 
@@ -34,7 +63,7 @@ computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
 
 ## Roadmap — come si aggiorna
 
-- [ROADMAP.md](ROADMAP.md) contiene 7 milestone e 36 passi. Ogni passo ha una
+- [ROADMAP.md](ROADMAP.md) contiene 14 milestone e 83 passi. Ogni passo ha una
   prova dichiarata in `roadmap.js` (`RULES`): un file che deve esistere, una
   riga che deve comparire, una riga che non deve più comparire. I passi che
   nessun file può dimostrare sono segnati «manuale» e la spunta la mette chi li

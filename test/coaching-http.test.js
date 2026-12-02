@@ -57,6 +57,14 @@ test('HTTP: cinque esperimenti, isolamento, salvataggio coach e riavvio', { time
   r = await request('POST', '/api/coaching/requests', athlete, { date, reason: 'viaggio', note: 'Pranzo fuori casa' });
   assert.equal(r.status, 200); const id = r.body.planRequests[0].id;
   assert.equal((await request('POST', '/api/coaching/requests', athlete, { date, reason: 'viaggio' })).status, 409);
+  /* Presa in carico: la richiesta resta aperta (aspetta la risposta), non si
+     prende due volte, e chi risponde non viene bloccato dalla presa in carico. */
+  assert.equal((await request('POST', '/api/coaching/queue/take', coach, { athleteId: a.id, id })).status, 200);
+  assert.equal((await request('POST', '/api/coaching/queue/take', coach, { athleteId: a.id, id })).status, 409);
+  assert.equal((await request('POST', '/api/coaching/queue/take', second, { athleteId: a.id, id })).status, 403);
+  r = await request('GET', '/api/coaching/queue?athleteId=' + a.id, coach);
+  assert.equal(r.body.rows[0].status, 'presa in carico');
+  assert.equal((await request('POST', '/api/coaching/requests', athlete, { date, reason: 'viaggio' })).status, 409, 'resta aperta: nessun doppione');
   assert.equal((await request('PATCH', '/api/coaching/requests', second, { athleteId: a.id, id, reply: 'forged' })).status, 403);
   assert.equal((await request('PATCH', '/api/coaching/requests', coach, { athleteId: a.id, id, reply: 'Concordiamo l’alternativa nei Messaggi.' })).status, 200);
   r = await request('GET', '/api/coaching?athleteId=' + a.id, coach);

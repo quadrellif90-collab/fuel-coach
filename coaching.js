@@ -183,7 +183,12 @@
     var rows = [];
     (Array.isArray(a.planRequests) ? a.planRequests : []).forEach(function (request) {
       if (!request || !request.id) return;
-      var taken = request.status === 'taken';
+      /* «Presa in carico» non è uno stato nuovo della richiesta: la richiesta
+         resta aperta finché non arriva una risposta, così non sparisce dai
+         conteggi di chi deve ancora lavorarci. Chi l'ha presa si legge da
+         `takenBy`; le righe scritte dalle versioni 4.35–4.44 hanno anche
+         `status: 'taken'` e restano leggibili. */
+      var taken = request.status === 'taken' || !!request.takenBy;
       var closed = request.status === 'resolved' || request.status === 'closed';
       if (closed && opts.includeClosed !== true) return;
       rows.push({
@@ -230,7 +235,7 @@
     var found = requests.filter(function (row) { return row && row.id === wanted; })[0];
     if (!found) return { error: 'richiesta non trovata' };
     if (found.status === 'resolved' || found.status === 'closed') return { error: 'la richiesta è già stata gestita' };
-    if (found.status === 'taken') {
+    if (found.status === 'taken' || found.takenBy) {
       return {
         error: 'la richiesta è già in carico' + (found.takenBy ? ' a ' + found.takenBy : ''),
         takenBy: String(found.takenBy || '')
@@ -240,7 +245,8 @@
     return {
       requests: requests.map(function (row) {
         if (!row || row.id !== wanted) return row;
-        return Object.assign({}, row, { status: 'taken', takenBy: by, takenAt: at });
+        /* Lo stato non cambia: la richiesta aspetta ancora una risposta. */
+        return Object.assign({}, row, { takenBy: by, takenAt: at });
       }),
       request: { id: wanted, takenBy: by, takenAt: at }
     };

@@ -1,0 +1,48 @@
+'use strict';
+/* Il pannello «Sistema» e la presa in carico dall'interfaccia: rotte che il
+   server esponeva già senza che nessuna schermata le usasse. Il test è un
+   contratto sui file: se il pannello, lo script servito o la voce del service
+   worker spariscono, la CI diventa rossa invece di lasciare una scheda vuota
+   in produzione. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const read = rel => fs.readFileSync(rel, 'utf8');
+
+test('il pannello Sistema legge stato, quote e riparazioni e sta in Amministrazione', () => {
+  const admin = read('extras-admin.js');
+  for (const route of ['/api/admin/system', '/api/admin/quotas', '/api/admin/repairs']) {
+    assert.ok(admin.includes(route), 'rotta non usata dal pannello: ' + route);
+  }
+  assert.match(admin, /confirm:\s*true/, 'la riparazione si conferma prima di toccare l’archivio');
+  const app = read('app.js');
+  assert.ok(app.includes("{ id: 'sistema', label: 'Sistema' }"), 'tab Sistema assente');
+  assert.ok(app.includes('FCAdmin.load()'), 'il pannello non viene caricato');
+  assert.ok(app.includes('FCAdmin.pane()'), 'il pannello non viene disegnato');
+  assert.ok(app.includes('FCAdmin.reset()'), 'le caselle spuntate resterebbero da una visita all’altra');
+});
+
+test('lo script del pannello è caricato, precaricato, servito e copiato nell’immagine', () => {
+  assert.ok(read('index.html').includes('extras-admin.js?v='), 'script non caricato da index.html');
+  assert.ok(read('sw.js').includes("'/extras-admin.js'"), 'script non precaricato: senza rete il pannello non c’è');
+  assert.ok(read('server.js').includes("'/extras-admin.js':"), 'script non servito dal server');
+  assert.ok(read('Dockerfile').includes('extras-admin.js'), 'file non copiato nell’immagine');
+});
+
+test('la presa in carico non chiude la richiesta e non blocca la risposta', () => {
+  const C = require('../coaching.js');
+  const athlete = {
+    id: 'a1',
+    planRequests: [{ id: 'r1', status: 'open', date: '2026-12-01', reason: 'lavoro', createdAt: 1 }]
+  };
+  const taken = C.takeRequest(athlete, 'r1', { by: 'st_c', at: 5 });
+  assert.equal(taken.requests[0].status, 'open', 'la richiesta aspetta ancora una risposta');
+  assert.equal(taken.requests[0].takenBy, 'st_c');
+  assert.ok(C.takeRequest({ id: 'a1', planRequests: taken.requests }, 'r1', { by: 'st_d' }).error, 'già in carico');
+  const P = require('../product.js');
+  assert.equal(P.summary({ id: 'a1', planRequests: taken.requests }, '2026-12-01').openRequests, 1,
+    'una richiesta presa in carico resta fra quelle aperte');
+  assert.match(read('routes/coaching.js'), /request\.status !== 'open' && request\.status !== 'taken'/,
+    'la risposta deve funzionare anche su una richiesta presa in carico');
+});

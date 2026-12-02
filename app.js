@@ -4012,6 +4012,7 @@
       { id: 'manutenzione', label: 'Manutenzione' },
       { id: 'impostazioni', label: 'Impostazioni' },
       { id: 'registro', label: 'Registro' },
+      { id: 'sistema', label: 'Sistema' },
       { id: 'integrita', label: 'Integrità' }
     ];
   }
@@ -4033,6 +4034,8 @@
     if (ADMIN_TAB === 'registro') ADMIN_DATA.audit = null;
     if (ADMIN_TAB === 'impostazioni') ADMIN_DATA.settings = null;
     if (ADMIN_TAB === 'integrita') ADMIN_DATA.integrity = null;
+    /* Le caselle spuntate in una visita precedente non devono restare spuntate. */
+    if (ADMIN_TAB === 'sistema' && window.FCAdmin) FCAdmin.reset();
     renderAdmin();
 
     var request;
@@ -4058,6 +4061,9 @@
       request = api('GET', '/api/admin/audit?limit=150').then(function (d) { ADMIN_DATA.audit = d; });
     } else if (ADMIN_TAB === 'integrita') {
       request = api('GET', '/api/admin/integrity').then(function (d) { ADMIN_DATA.integrity = d; });
+    } else if (ADMIN_TAB === 'sistema') {
+      /* Stato, quote e riparazioni: tre letture che non si bloccano a vicenda. */
+      request = window.FCAdmin ? FCAdmin.load() : Promise.resolve();
     } else if (ADMIN_TAB === 'manutenzione') {
       request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
     } else {
@@ -4106,6 +4112,7 @@
     if (ADMIN_TAB === 'manutenzione') return adminMaintenance();
     if (ADMIN_TAB === 'impostazioni') return adminSettings();
     if (ADMIN_TAB === 'registro') return adminAudit();
+    if (ADMIN_TAB === 'sistema') return window.FCAdmin ? FCAdmin.pane() : '';
     if (ADMIN_TAB === 'integrita') return adminIntegrity();
     return '';
   }

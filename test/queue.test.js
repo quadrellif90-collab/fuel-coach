@@ -45,7 +45,9 @@ test('prendere in carico una richiesta aperta la segna con chi l’ha presa', fu
   const taken = C.takeRequest(athlete(), 'r1', { by: 'st_c', at: 99 });
   assert.ok(taken.requests, taken.error || '');
   const row = taken.requests.filter(function (r) { return r.id === 'r1'; })[0];
-  assert.equal(row.status, 'taken');
+  /* Presa in carico non vuol dire gestita: la richiesta resta aperta e aspetta
+     ancora una risposta, e chi l'ha presa si legge da `takenBy`. */
+  assert.equal(row.status, 'open');
   assert.equal(row.takenBy, 'st_c');
   assert.equal(row.takenAt, 99);
   assert.equal(row.reason, 'lavoro', 'il resto della richiesta resta');
@@ -56,4 +58,19 @@ test('una richiesta già presa o già gestita non si prende di nuovo', function 
   assert.ok(C.takeRequest(athlete(), 'r3', { by: 'st_x' }).error, 'già gestita');
   assert.ok(C.takeRequest(athlete(), 'r_sparita', { by: 'st_x' }).error);
   assert.equal(C.takeRequest(athlete(), 'r1', { by: 'st_c' }).requests[1].takenBy, 'st_c', 'le altre restano come sono');
+});
+
+test('una richiesta presa in carico resta nei conteggi di chi deve rispondere', function () {
+  const before = athlete();
+  const taken = C.takeRequest(before, 'r1', { by: 'st_c', at: 99 });
+  const after = { id: before.id, name: before.name, planRequests: taken.requests, notes: before.notes };
+  assert.equal(after.planRequests[0].status, 'open', 'aspetta ancora una risposta');
+  assert.ok(C.takeRequest(after, 'r1', { by: 'st_d' }).error, 'già in carico a st_c');
+  const queue = C.inboxQueue(after);
+  const row = queue.rows.filter(function (r) { return r.id === 'r1'; })[0];
+  assert.equal(row.status, 'presa in carico');
+  assert.equal(row.takenBy, 'st_c');
+  assert.equal(queue.total, 3, 'resta nella coda: il lavoro non è finito');
+  const P = require('../product.js');
+  assert.equal(P.summary(after, '2026-12-05').openRequests, 1, 'la richiesta non sparisce dalle richieste aperte');
 });

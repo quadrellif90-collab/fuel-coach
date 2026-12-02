@@ -114,6 +114,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
+| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
 ### Inviti per gli atleti
