@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.1] — 2026-12-02
+
+### Correzioni emerse dalla prima corsa della CI
+
+- **CBOR troncato** (`webauthn.js`): un `attestationObject` tagliato sollevava un
+  `RangeError` di `Buffer` invece di un errore leggibile; ora ogni lettura di
+  lunghezza controlla di avere i byte e risponde «CBOR: dati troncati».
+- **Prove corrette, non allentate**: il caso «utente assente» usa i flag senza
+  `UP` (0x40), e la prova sui colori pubblici confronta i tre valori normalizzati
+  invece di una chiave che non esiste.
+- **Prova di ripristino**: la copia pre-ripristino è quella sigillata
+  (`fieldcrypto.sealState`), e il test lo verifica su quella chiamata.
+
 ## [4.44.0] — 2026-12-02
 
 ### Accesso senza password, dati sanitari cifrati, rotte pubbliche estratte
