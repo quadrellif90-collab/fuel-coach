@@ -147,11 +147,11 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   const reset = await post('/api/ops/reset-passwords', { 'x-backup-token': token }, { confirm: 'RESET' });
   assert.equal(reset.status, 200, 'il recupero con la credenziale tecnica deve riuscire');
   const newPasswords = await reset.json();
-  assert.ok(newPasswords.coach.password && newPasswords.coach.password.length >= 12, 'password coach generata');
   assert.ok(newPasswords.admin.password && newPasswords.admin.password.length >= 12, 'password amministratore generata');
+  assert.equal(newPasswords.coach, undefined, 'il recupero non tocca il coach: le password le assegna l’amministratore');
 
   const oldSession = await asCoach('/api/backup-status');
-  assert.equal(oldSession.status, 401, 'il recupero chiude le sessioni aperte');
+  assert.equal(oldSession.status, 200, 'il recupero dell’amministratore non chiude la sessione del coach');
 
   const loginWith = async (user, pass) => {
     const r = await fetch(base + '/api/login', {
@@ -161,15 +161,15 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
     });
     return r.status;
   };
-  assert.equal(await loginWith('coach', pass), 401, 'la vecchia password del coach non vale più');
+  assert.equal(await loginWith('coach', pass), 200, 'la password del coach resta quella di prima');
   assert.equal(await loginWith('admin', pass), 401, 'la vecchia password dell’amministratore non vale più');
-  assert.equal(await loginWith('coach', newPasswords.coach.password), 200, 'la nuova password del coach deve entrare');
   assert.equal(await loginWith('admin', newPasswords.admin.password), 200, 'la nuova password dell’amministratore deve entrare');
 
-  /* Le variabili d'ambiente sono ancora impostate: la scelta fatta ora prevale. */
+  /* Le variabili d'ambiente sono ancora impostate: la scelta fatta ora prevale
+     per l'amministratore, mentre il coach non è stato toccato. */
   const info = await get('/api/login-info');
   assert.equal(info.body.adminPasswordFromEnv, false, 'la password scelta prevale sull’ambiente');
-  assert.equal(info.body.coachPasswordFromEnv, false);
+  assert.equal(info.body.coachPasswordFromEnv, true, 'il coach non è stato toccato: resta quella dell’ambiente');
 });
 
 /* Regole pure: la copia dentro l'archivio non tiene verde la sonda quando il

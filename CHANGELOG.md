@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.44.26] — 2026-12-02
+
+### Il recupero tocca solo l'amministratore
+- **Regola del prodotto**: l'**amministratore** è il titolare dell'installazione;
+  coach e nutrizionisti sono account che crea lui, con la password che assegna
+  lui. Quindi `POST /api/ops/reset-passwords` reimposta **solo
+  l'amministratore** e spedisce **solo la sua** password: il coach non viene
+  toccato, la sua sessione resta aperta e la sua password resta quella di prima.
+- **Indirizzo del recupero**: non serve più `EMAIL_FROM` fra le variabili.
+  Si usa `RECOVERY_EMAIL` se c'è, altrimenti il **mittente configurato** — anche
+  quello salvato dal pannello *Email del sito* (`mailer.config(emailEnv()).from`).
+  Il run #86 falliva con `409` proprio perché il mittente era nel pannello e non
+  fra le variabili: nessuna password è stata cambiata.
+- **Messaggi**: l'email e il riepilogo del run parlano di una sola password e
+  dicono che coach e nutrizionisti non sono stati toccati.
+- **Prova**: `test/ops-probe.test.js` (il recupero non restituisce `coach`, la
+  vecchia password del coach entra ancora, la sessione del coach resta valida,
+  la vecchia password dell'amministratore no).
+- **Verso la vendita**: il modello è «installazione con un amministratore
+  titolare e gli account staff che crea lui» — la stessa forma con cui il
+  pacchetto si vende a coach e nutrizionisti (vedi `Docs/COMMERCIAL.md`).
+
 ## [4.44.25] — 2026-12-02
 
 ### Le prove dell'avvio, allineate (e una mia prova sbagliata)

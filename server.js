@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.25';
+let APP_VERSION = '4.44.26';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2994,16 +2994,15 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 405, { error: 'metodo non consentito' });
   }
 
-  /* Recupero quando le password sono dimenticate: stessa credenziale tecnica
-     del backup (`BACKUP_TOKEN`, presente solo su Render e nei segreti di GitHub),
-     più una conferma esplicita nel corpo. Genera due password nuove, chiude
-     tutte le sessioni e le restituisce una sola volta: non si leggono da nessuna
-     altra parte, perché in archivio restano solo hash.
-     Con `email: true` le stesse password **non tornano al chiamante**: partono
-     per posta all'indirizzo del titolare (`RECOVERY_EMAIL`, altrimenti
-     `EMAIL_FROM`). Serve quando il token ce l'ha solo GitHub: il riepilogo del
-     run è pubblico e non deve contenere credenziali. Se la posta non parte, le
-     password restano quelle di prima invece di lasciare il sito senza accesso. */
+  /* Recupero quando la password **dell'amministratore** è dimenticata: stessa
+     credenziale tecnica del backup (`BACKUP_TOKEN`, presente solo su Render e
+     nei segreti di GitHub), più una conferma esplicita nel corpo.
+     Tocca solo l'amministratore: il coach e i nutrizionisti sono account che
+     l'amministratore crea e a cui assegna la password dal pannello, quindi il
+     recupero non deve cambiarli né spedirli. Con `email: true` la password nuova
+     non torna al chiamante: parte per posta a `RECOVERY_EMAIL` (o `EMAIL_FROM`).
+     Se la posta non parte, la password resta quella di prima invece di lasciare
+     il sito senza accesso. */
   if (pathname === '/api/ops/reset-passwords' && req.method === 'POST') {
     const expected = String(process.env.BACKUP_TOKEN || '').trim();
     const presented = String(req.headers['x-backup-token'] || '');
@@ -3016,58 +3015,53 @@ async function api(req, res, pathname, searchParams) {
     let mailConfig = null;
     let to = '';
     if (byEmail) {
+      /* La casella del recupero: `RECOVERY_EMAIL` se c'è; altrimenti il mittente
+         configurato, che può stare nelle variabili **o** essere stato salvato dal
+         pannello (Email del sito). `EMAIL_FROM` da solo non basta: il pannello
+         salva il mittente nell'archivio e la variabile può non esserci. */
+      mailConfig = mailer.config(emailEnv());
+      const rawTo = String(process.env.RECOVERY_EMAIL || '').trim() || String(mailConfig.from || '').trim();
       /* `EMAIL_FROM` può avere la forma «Fuel Coach <nome@dominio>»: per la
          destinazione serve solo l'indirizzo dentro le parentesi. */
-      const rawTo = String(process.env.RECOVERY_EMAIL || process.env.EMAIL_FROM || '').trim();
       to = (rawTo.match(/<([^>]+)>/) || [null, rawTo])[1].trim();
-      mailConfig = mailer.config(emailEnv());
       if (!to || !mailConfig.ready) {
         return sendJson(res, 409, {
-          error: 'posta non configurata: imposta RECOVERY_EMAIL (o EMAIL_FROM) e la chiave del fornitore su Render; le password non sono cambiate'
+          error: 'posta non configurata: imposta RECOVERY_EMAIL (o il mittente in Amministrazione → Canali) e la chiave del fornitore; la password non è cambiata'
         });
       }
     }
 
-    const freshCoach = access.generatePassword(16);
     const freshAdmin = access.generatePassword(16);
-    const madeCoach = makePass(freshCoach);
     const madeAdmin = makePass(freshAdmin);
-    const previous = { coachPass: state.coachPass, adminPass: state.adminPass };
+    const previous = { adminPass: state.adminPass };
 
     /* `setBy: 'user'` vale come una scelta fatta nell'app: la variabile
        d'ambiente non la sovrascrive al prossimo avvio. */
-    state.coachPass = { salt: madeCoach.salt, hash: madeCoach.hash, setBy: 'user', createdAt: Date.now() };
     state.adminPass = { salt: madeAdmin.salt, hash: madeAdmin.hash, setBy: 'user', createdAt: Date.now() };
-    revokeAccountSessions('coach');
     revokeAccountSessions('admin');
-    sessions.clear();
-    state.sessions = [];
-    audit({ role: 'sistema', user: 'ops:backup-token', action: byEmail ? 'ops.password-reset-email' : 'ops.password-reset', target: 'coach+admin', ip: clientIp(req), meta: {} });
+    audit({ role: 'sistema', user: 'ops:backup-token', action: byEmail ? 'ops.password-reset-email' : 'ops.password-reset', target: 'admin', ip: clientIp(req), meta: {} });
     if (!(await persist())) {
-      state.coachPass = previous.coachPass;
       state.adminPass = previous.adminPass;
-      return sendJson(res, 503, { error: 'nuove password non salvate' });
+      return sendJson(res, 503, { error: 'nuova password non salvata' });
     }
     if (byEmail) {
       const sent = await mailer.send({
         to: to,
-        subject: 'Fuel Coach — password nuove del sito',
+        subject: 'Fuel Coach — password dell’amministratore',
         text: [
-          'Password nuove, valide da subito. Cambiale dopo l’accesso.',
+          'Password nuova dell’amministratore, valida da subito. Cambiala dopo l’accesso.',
           '',
-          'Coach (' + COACH_USER + '): ' + freshCoach,
-          'Amministratore (' + ADMIN_USER + '): ' + freshAdmin,
+          'Utente (' + ADMIN_USER + '): ' + freshAdmin,
           '',
-          'Tutte le sessioni aperte sono state chiuse.',
-          'Se non hai chiesto tu il recupero, cambia subito le password dal pannello.'
+          'Le sessioni dell’amministratore sono state chiuse. Coach e nutrizionisti non sono stati toccati: le loro password le assegna l’amministratore dal pannello.',
+          'Se non hai chiesto tu il recupero, cambia subito la password.'
         ].join('\n')
       }, { config: mailConfig });
       if (!sent || sent.ok !== true) {
-        state.coachPass = previous.coachPass;
         state.adminPass = previous.adminPass;
         await persist();
         return sendJson(res, 502, {
-          error: 'posta non inviata: le password restano quelle di prima',
+          error: 'posta non inviata: la password resta quella di prima',
           detail: (sent && sent.error) || ''
         });
       }
@@ -3076,13 +3070,11 @@ async function api(req, res, pathname, searchParams) {
         ok: true,
         emailed: true,
         to: masked,
-        coach: { user: COACH_USER },
         admin: { user: ADMIN_USER }
       });
     }
     return sendJson(res, 200, {
       ok: true,
-      coach: { user: COACH_USER, password: freshCoach },
       admin: { user: ADMIN_USER, password: freshAdmin }
     });
   }

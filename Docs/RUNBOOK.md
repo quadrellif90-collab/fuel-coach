@@ -58,34 +58,35 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
    revocale da Amministrazione → Sessioni.
 3. Ruota anche `BACKUP_TOKEN` e `CRON_SECRET` se sospetti che siano usciti.
 
-## Se le password di coach e amministratore sono dimenticate
+## Se la password dell'amministratore è dimenticata
 
-Nessuna delle due si può leggere: in archivio ci sono solo hash. Si reimpostano
-con la credenziale tecnica del backup, quindi **senza aprire il pannello di Render**:
+Nessuna password si può leggere: in archivio ci sono solo hash. Il recupero
+riguarda **solo l'amministratore**, perché coach e nutrizionisti sono account che
+crea lui e a cui assegna la password dal pannello. Si reimposta con la credenziale
+tecnica del backup, quindi **senza aprire il pannello di Render**:
 
-1. Su Render, fra le variabili d'ambiente, deve esserci `RECOVERY_EMAIL` (la
-   casella che riceve il recupero); se manca si usa `EMAIL_FROM`. La posta deve
-   essere configurata (`RESEND_API_KEY` o il fornitore scelto): senza, il
-   recupero si ferma **prima** di cambiare le password.
+1. La posta deve essere configurata: la chiave del fornitore (`RESEND_API_KEY` o
+   l'equivalente) e un mittente, nelle variabili di Render **oppure** in
+   *Amministrazione → Canali → Email*. L'indirizzo che riceve il recupero è
+   `RECOVERY_EMAIL` se impostata; altrimenti è il mittente configurato (se il
+   mittente è un «no-reply», imposta `RECOVERY_EMAIL` con la tua casella).
+   Senza posta il recupero si ferma **prima** di cambiare la password.
 2. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
    push su `main` con `[reset-passwords]` nel messaggio del commit.
 3. Il workflow aspetta che in produzione ci sia la versione con il recupero per
-   email (controlla `/healthz`), poi il servizio genera due password nuove,
-   chiude **tutte** le sessioni e le **manda per email** a `RECOVERY_EMAIL`.
-   Nel riepilogo del run compare solo l'indirizzo mascherato (`u***@dominio`):
-   nessuna password passa da GitHub, quindi il recupero funziona anche con la
-   repository pubblica.
-4. Entra con quelle e cambiale dall'app: coach → Menù → *Password*;
-   amministratore → Amministrazione → Manutenzione → *Cambia la mia password*.
-5. Se l'email non parte il servizio **rimette le password di prima** e il run
+   email (controlla `/healthz`), poi il servizio genera la password nuova
+   dell'amministratore, chiude **le sue** sessioni e la **manda per email**. Nel
+   riepilogo del run compare solo l'indirizzo mascherato (`u***@dominio`):
+   nessuna password passa da GitHub, quindi funziona anche con la repository
+   pubblica.
+4. Entra come `admin` con quella password e cambiala subito da *Amministrazione →
+   Manutenzione → Cambia la mia password*.
+5. **Coach e nutrizionisti non sono toccati**: la loro password resta quella che
+   l'amministratore ha assegnato (la imposta da *Amministrazione → Staff* o con
+   «Nuova password del coach»).
+6. Se l'email non parte il servizio **rimette la password di prima** e il run
    diventa rosso con il motivo (per esempio «posta non configurata»): niente
    resta bloccato a metà.
-
-Funziona anche con `ADMIN_PASSWORD`/`COACH_PASSWORD` ancora impostate su Render:
-dopo il recupero la password salvata con `setBy: 'user'` prevale sull'ambiente.
-Se `BACKUP_TOKEN` non è nei segreti di GitHub, il recupero non parte: mettilo (lo
-stesso valore di Render) oppure cambia la password dal pannello di Render e
-riavvia il servizio.
 
 ## Se i promemoria non arrivano
 

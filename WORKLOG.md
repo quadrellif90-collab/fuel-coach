@@ -1,6 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.25 (attese d'avvio allineate, guardia corretta); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.26 (il recupero tocca solo l'amministratore); M15 6/8, 79/91.
+
+## Rilascio 4.44.26 — recupero del solo amministratore
+
+- **Regola decisa dal titolare**: l'amministratore è il titolare
+  dell'installazione; coach e nutrizionisti sono account che crea lui, con le
+  password che assegna lui. Quindi il recupero **non tocca il coach** e non ne
+  spedisce la password: cambia solo quella dell'amministratore e manda solo
+  quella per email.
+- **Cosa ha detto il run #86**: il workflow arrivava alla rotta ma riceveva
+  `409` per tutti i 18 tentativi. Motivo: la posta è configurata **dal pannello**
+  (mittente salvato nell'archivio), non con `EMAIL_FROM` fra le variabili, e la
+  rotta leggeva solo le variabili. Nessuna password è stata cambiata.
+- **Corretto**: l'indirizzo del recupero è `RECOVERY_EMAIL` se c'è, altrimenti
+  `mailer.config(emailEnv()).from` (mittente effettivo, dal pannello o
+  dall'ambiente); il recupero tocca solo l'amministratore; email e riepilogo
+  parlano di una sola password.
+- **Prova**: `test/ops-probe.test.js` aggiornato (nessun `coach` nella risposta,
+  vecchia password del coach ancora valida, sessione del coach intatta, vecchia
+  password dell'amministratore rifiutata).
+- **Verso la vendita**: una installazione = un amministratore titolare + gli
+  account staff che crea; è la forma con cui il pacchetto si vende a coach e
+  nutrizionisti (`Docs/COMMERCIAL.md`, M15-05).
 
 ## Rilascio 4.44.25 — le prove dell'avvio
 
