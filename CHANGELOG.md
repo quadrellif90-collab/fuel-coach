@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.44.18] — 2026-12-02
+
+### Le due prove sbagliate dei test, non dell'app
+- **Il test della cartella**: `Dockerfile` copia `COPY routes ./routes`, quindi
+  i file dentro `routes/` sono nell'immagine senza che il loro nome compaia
+  nella riga. La guardia nuova leggeva solo i nomi dei file e accusava
+  `routes/health.js`, `routes/coaching.js` e gli altri: ora una cartella coperta
+  vale per tutti i file sotto di essa.
+- **Il confronto degli indici**: la prova dell'ordine cercava `src="extras.js"`
+  con le virgolette, ma nel tag la versione segue il nome (`extras.js?v=…`),
+  quindi l'indice era `-1` e il confronto sembrava falso. Ora cerca
+  `src="extras.js?`.
+- **Prova**: `test/docker-contract.test.js` e `test/install.test.js`; la suite
+  su GitHub Actions è a **644 test, 642 passati, 2 falliti prima di queste due
+  correzioni** — le correzioni sono per quei due, non per l'app.
+
 ## [4.44.17] — 2026-12-02
 
 ### Perché la 4.44.12 non è mai arrivata in produzione

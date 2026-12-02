@@ -1,6 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.17 (la 4.44.12 non arrivava in produzione: `sweat.js` fuori dal Dockerfile); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.18 (due prove sbagliate dei test correte: cartella `routes` e indice `extras.js?`); M15 6/8, 79/91.
+
+## Rilascio 4.44.18 — prova della 4.44.17: due test sbagliati, non l'app
+
+- **Cosa ha detto la CI su a802d56 (4.44.17)**: **644 test, 642 passati, 2
+  falliti**, tutti e due nelle prove nuove, non nel codice:
+  - `test/docker-contract.test.js`: la guardia nuova accusava `routes/health.js`,
+    `routes/coaching.js`… perché `COPY routes ./routes` copia la cartella e il
+    nome del file non compare nella riga. Ora una cartella coperta vale per tutti
+    i file sotto di essa.
+  - `test/install.test.js`: il confronto cercava `src="extras.js"` con le
+    virgolette, ma nel tag la versione segue il nome (`extras.js?v=…`), quindi
+    `indexOf` dava `-1`. Ora cerca `src="extras.js?`.
+- **Verdi su a802d56**: roadmap (i numeri 79/91 sono quelli calcolati),
+  browser, secrets, provenance, allinea, Supabase Preview. Node 20 e 24 sono
+  stati cancellati quando il 22 è fallito, quindi la matrice non ha finito.
+- **Cosa è cambiato nel codice dell'app rispetto alla 4.44.12**: `sweat.js`
+  rifiuta una perdita di zero (era `0 ml/h` inventato) ed entra nel
+  `Dockerfile` e in `node --check`; il resto della 4.44.17 è invariato.
+- **Versione**: GitHub a802d56 = **4.44.17**; in produzione Render rispondeva
+  **4.44.11** prima di questo push (da controllare con `GET /healthz`).
 
 ## Rilascio 4.44.17 — la 4.44.12 non arrivava in produzione
 

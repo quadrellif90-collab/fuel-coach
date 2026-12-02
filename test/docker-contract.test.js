@@ -1,13 +1,22 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 function copyFiles(){return fs.readFileSync('Dockerfile','utf8').split('\n').filter(s=>s.startsWith('COPY ')).flatMap(s=>s.trim().split(/\s+/).slice(1,-1));}
+/* Una riga COPY può copiare la cartella intera (`COPY routes ./routes`): il
+   file è nell'immagine anche se il nome del file non compare nella riga. */
+function covered(copy,file){
+ if(copy.includes(file))return true;
+ return copy.some(function(dir){
+  const clean=dir.replace(/^\.\//,'').replace(/\/$/,'');
+  return !!clean&&file.startsWith(clean+'/');
+ });
+}
 test('ogni file del controllo sintassi entra nell’immagine Docker',()=>{
  const copy=copyFiles();
  const command=require('../package.json').scripts.check;
  const checked=command.slice(command.indexOf(' in ')+4,command.indexOf('; do')).split(/\s+/);
- for(const file of checked)assert.ok(copy.includes(file)||copy.some(dir=>file.startsWith(dir+'/')),file+' escluso dal Dockerfile');
+ for(const file of checked)assert.ok(covered(copy,file),file+' escluso dal Dockerfile');
  const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="([^?]+)\?/g)].map(x=>x[1]);
- for(const file of scripts)assert.ok(copy.includes(file),file+' statico escluso dal Dockerfile');
+ for(const file of scripts)assert.ok(covered(copy,file),file+' statico escluso dal Dockerfile');
 });
 test('ogni file richiesto all’avvio entra nell’immagine Docker',()=>{
  /* Il server si ferma all'avvio se require('./x.js') non trova il file nel
@@ -24,7 +33,7 @@ test('ogni file richiesto all’avvio entra nell’immagine Docker',()=>{
    for(const found of text.matchAll(/require\('(\.\.?\/[^']+)'\)/g)){
     let target=path.posix.normalize(path.posix.join(path.posix.dirname(file),found[1]));
     if(!/\.js$/.test(target))target+='.js';
-    if(!copy.includes(target))missing.push(target+' (richiesto da '+file+')');
+    if(!covered(copy,target))missing.push(target+' (richiesto da '+file+')');
    }
   }
  }

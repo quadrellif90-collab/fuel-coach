@@ -74,7 +74,9 @@ test('l’interfaccia ascolta l’evento, mostra il riquadro e carica prima di e
   assert.match(extras, /installCard\(\)/, 'il riquadro non entra nel Profilo');
   const html = read('index.html');
   assert.ok(html.includes('install.js?v='), 'index.html non carica install.js');
-  assert.ok(html.indexOf('install.js') < html.indexOf('src="extras.js"'),
+  /* La versione segue il nome nel tag (`extras.js?v=`), quindi il confronto
+     usa il punto interrogativo: con `extras.js"` l'indice sarebbe -1. */
+  assert.ok(html.indexOf('install.js') < html.indexOf('src="extras.js?'),
     'install.js deve arrivare prima di extras.js');
   assert.ok(read('sw.js').includes("'/install.js'"), 'install.js non è precaricato dal service worker');
   assert.ok(read('server.js').includes("'/install.js':"), 'il server non serve install.js');
