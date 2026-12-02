@@ -1,26 +1,29 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.18 (due prove sbagliate dei test correte: cartella `routes` e indice `extras.js?`); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.19 (la guardia leggeva `package.json` come JavaScript); M15 6/8, 79/91.
 
-## Rilascio 4.44.18 — prova della 4.44.17: due test sbagliati, non l'app
+## Rilascio 4.44.19 — la prova della 4.44.18: `package.json` non è JavaScript
 
-- **Cosa ha detto la CI su a802d56 (4.44.17)**: **644 test, 642 passati, 2
-  falliti**, tutti e due nelle prove nuove, non nel codice:
-  - `test/docker-contract.test.js`: la guardia nuova accusava `routes/health.js`,
-    `routes/coaching.js`… perché `COPY routes ./routes` copia la cartella e il
-    nome del file non compare nella riga. Ora una cartella coperta vale per tutti
-    i file sotto di essa.
-  - `test/install.test.js`: il confronto cercava `src="extras.js"` con le
-    virgolette, ma nel tag la versione segue il nome (`extras.js?v=…`), quindi
-    `indexOf` dava `-1`. Ora cerca `src="extras.js?`.
-- **Verdi su a802d56**: roadmap (i numeri 79/91 sono quelli calcolati),
-  browser, secrets, provenance, allinea, Supabase Preview. Node 20 e 24 sono
-  stati cancellati quando il 22 è fallito, quindi la matrice non ha finito.
-- **Cosa è cambiato nel codice dell'app rispetto alla 4.44.12**: `sweat.js`
-  rifiuta una perdita di zero (era `0 ml/h` inventato) ed entra nel
-  `Dockerfile` e in `node --check`; il resto della 4.44.17 è invariato.
-- **Versione**: GitHub a802d56 = **4.44.17**; in produzione Render rispondeva
-  **4.44.11** prima di questo push (da controllare con `GET /healthz`).
+- **Cosa ha detto la CI su 4e72942 (4.44.18)**: **644 test, 643 passati, 1
+  fallito** — solo la guardia nuova: leggeva `require('./package.json')` e
+  cercava `package.json.js`, che non esiste. Ora salta un `require` con
+  un'altra estensione (`package.json`, `.css`).
+- **Verdi su 4e72942**: browser (Playwright, 2m59s), roadmap, secrets,
+  provenance, allinea, Supabase Preview. Node 20 e 22 cancellati quando il 24 è
+  fallito, quindi la matrice finisce al prossimo giro.
+- **Cosa ha provato la suite, per ruolo** (tutti verdi su 4e72942):
+  - **atleta**: `athlete-smoke` e `product-flow` nel browser (diario veloce,
+    porzioni, coda cifrata, piano gara), `diary`, `adherence`, `zones`,
+    `bulk-scale`, `portions`, `sweat`.
+  - **coach**: `product-staff-flow`, `reliability` (priorità, decisione e
+    approvazione gara, zoom e tastiera), `coaching-http`, `queue`, `repairs`.
+  - **nutrizionista**: `staff-roles`, `allergens`, `equivalents`, `meal-note`,
+    `digest`.
+  - **amministratore**: `admin-panel`, `quotas`, `audit`, `audit-csv`,
+    `governance`, `secrets`, `passkeys`.
+- **Versione**: GitHub 4e72942 = **4.44.18**; in produzione Render
+  **4.44.17** (verificato con `GET /healthz`, `/api/license` e `/install.js`).
+  La 4.44.19 è appena pubblicata e la sua CI è in coda.
 
 ## Rilascio 4.44.17 — la 4.44.12 non arrivava in produzione
 

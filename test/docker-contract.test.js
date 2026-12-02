@@ -32,6 +32,9 @@ test('ogni file richiesto all’avvio entra nell’immagine Docker',()=>{
    if(/^\s*\*/.test(text))continue;
    for(const found of text.matchAll(/require\('(\.\.?\/[^']+)'\)/g)){
     let target=path.posix.normalize(path.posix.join(path.posix.dirname(file),found[1]));
+    /* `require('./package.json')` non è un file JavaScript: si salta, invece di
+       cercare `package.json.js` che non esiste. */
+    if(/\.[a-z0-9]+$/i.test(target)&&!/\.js$/i.test(target))continue;
     if(!/\.js$/.test(target))target+='.js';
     if(!covered(copy,target))missing.push(target+' (richiesto da '+file+')');
    }

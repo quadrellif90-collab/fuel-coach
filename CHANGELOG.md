@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.44.19] — 2026-12-02
+
+### La guardia leggeva anche `package.json` come se fosse JavaScript
+- **Il test**: `require('./package.json')` non è un file JavaScript e nel
+  `Dockerfile` non c'è `package.json.js`. La guardia ora salta un `require` con
+  un'altra estensione (`package.json`, `.css`) invece di cercare un file che non
+  esiste.
+- **Prova su GitHub della 4.44.18**: **644 test, 643 passati, 1 fallito** — solo
+  questa guardia; browser, roadmap, secrets, provenance, allinea e Supabase
+  Preview verdi, e le due prove della 4.44.17 sono passate.
+
 ## [4.44.18] — 2026-12-02
 
 ### Le due prove sbagliate dei test, non dell'app
