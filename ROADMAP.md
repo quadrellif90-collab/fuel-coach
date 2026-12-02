@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 73/83 chiusi · 88% -->
+<!-- riepilogo: 74/88 chiusi · 84% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -398,3 +398,23 @@ rispondere.
 - [x] **M13-02** Una richiesta presa in carico resta aperta e si prende dal piano (P1)
   - *Prova*: `coaching.js` (`takeRequest` che non cambia più `status`, `inboxQueue` che legge `takenBy`), il pulsante «Prendi in carico» in `extras-coaching.js`, `POST /api/coaching/queue/take` con la risposta ammessa anche su una richiesta presa, `test/queue.test.js`, `test/coaching-http.test.js`.
   - *Accetta quando*: prendere in carico una richiesta dice chi se ne occupa ma non la toglie dai conteggi di chi deve rispondere; il secondo che prova a prenderla legge chi ce l'ha (`409`) invece di sovrascriverlo; chi l'ha presa può rispondere; le righe scritte dalle versioni 4.35–4.44 con `status: 'taken'` restano leggibili.
+
+
+## M15 — Quello che manca davvero
+
+<!-- stato: 1/5 chiusi -->
+
+Qui ci sono i quattro buchi rispetto alle piattaforme della categoria. Il primo è
+codice; gli altri richiedono una decisione di prodotto o un fornitore.
+
+- [x] **M15-01** Il test del sudore dice quanto bere all'ora (P1)
+  - *Prova*: `sweat.js` (`calc`), `POST /api/coaching/sweat`, `test/sweat.test.js`.
+  - *Accetta quando*: peso prima e dopo, liquidi e durata danno il tasso in ml/h e quanto bere all'ora, e il sodio **non** viene inventato: serve un test con il cerotto.
+- [ ] **M15-02** L'app è negli store, oppure si resta PWA (P2) — **manuale**
+  - *Accetta quando*: deciso — due build e due revisioni per ogni rilascio, oppure nessuna build e nessuna notifica quando l'app è chiusa.
+- [ ] **M15-03** La foto del piatto diventa una stima delle porzioni (P2) — **manuale**
+  - *Accetta quando*: scelto un fornitore con modello visivo, con una dipendenza e un costo per immagine, oppure si resta sull'inserimento manuale.
+- [ ] **M15-04** Si legge il menù di un ristorante (P3) — **manuale**
+  - *Accetta quando*: comprata o costruita la banca dati dei ristoranti, con il diritto d'uso dei dati.
+- [ ] **M15-05** Il modello di vendita è scelto prima di pagamenti e ricevute (P2) — **manuale**
+  - *Accetta quando*: scelto fra installazione dedicata, servizio multi-inquilino e licenza d'uso, con contratto e fattura elettronica.

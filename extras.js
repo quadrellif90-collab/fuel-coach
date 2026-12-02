@@ -251,7 +251,7 @@
     if (window.FCCoaching) {
       if (view.tab === 'oggi') body = window.FCCoaching.welcome(a) + window.FCCoaching.onboardingCard(a) + body + window.FCCoaching.requestCard(a, false);
       if (view.tab === 'piano') body += window.FCCoaching.requestCard(a, false) + window.FCCoaching.versionsCard(a, false);
-      if (view.tab === 'allenamenti') body += window.FCCoaching.fuelCard(a, false) + window.FCCoaching.reviewCard(a, false) + window.FCCoaching.confidenceCard(a);
+      if (view.tab === 'allenamenti') body += window.FCCoaching.fuelCard(a, false) + window.FCCoaching.sweatCard(a) + window.FCCoaching.reviewCard(a, false) + window.FCCoaching.confidenceCard(a);
       if (view.tab === 'salute') body += window.FCCoaching.confidenceCard(a);
     }
 

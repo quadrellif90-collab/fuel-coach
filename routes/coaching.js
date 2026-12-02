@@ -3,12 +3,13 @@ const crypto = require('crypto');
 const C = require('../coaching');
 const D = require('../diary.js');
 const nutritionBook = require('../nutrition.js');
+const sweatBook = require('../sweat.js');
 const commsBook = require('../comms.js');
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
 const list = value => Array.isArray(value) ? value : [];
 
 async function commit(ctx, athlete, changes) {
-  changes = Object.assign({ fuelTrials: list(athlete.fuelTrials), sessionReviews: list(athlete.sessionReviews), planRequests: list(athlete.planRequests), planHistory: list(athlete.planHistory), planRevision: Number(athlete.planRevision) || 0, coachingIntro: athlete.coachingIntro || '' }, changes);
+  changes = Object.assign({ fuelTrials: list(athlete.fuelTrials), sweatTests: list(athlete.sweatTests), sessionReviews: list(athlete.sessionReviews), planRequests: list(athlete.planRequests), planHistory: list(athlete.planHistory), planRevision: Number(athlete.planRevision) || 0, coachingIntro: athlete.coachingIntro || '' }, changes);
   const before = {};
   Object.keys(changes).forEach(key => { before[key] = athlete[key]; athlete[key] = changes[key]; });
   const previousTime = ctx.state.updatedAt;
@@ -23,7 +24,7 @@ function publicSummary(ctx, a) {
   const currentPlan = C.planSnapshot(ctx.state, a);
   const history = list(a.planHistory);
   const last = history[history.length - 1];
-  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
+  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sweatTests: list(a.sweatTests), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
 }
 async function handle(ctx) {
   if (!/^\/api\/coaching(?:\/|$)/.test(ctx.pathname)) return false;
@@ -109,6 +110,22 @@ async function handle(ctx) {
     changes = { planRequests: taken.requests };
     action = 'coaching.queue-take';
     message = { to: a.id, text: 'Il coach ha preso in carico la tua richiesta: la sta guardando' };
+  } else if (ctx.pathname === '/api/coaching/sweat' && method === 'POST') {
+    /* Test del sudore: lo registra l'atleta (peso prima e dopo, liquidi, durata)
+       e il coach legge il tasso che ne segue. Il sodio non si stima: senza un
+       test con cerotto non si conosce la concentrazione. Logica pura in sweat.js. */
+    if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'il test del sudore lo registra l’atleta' });
+    const found = sweatBook.calc(body);
+    if (found.error) return ctx.json(ctx.res, 400, { error: found.error });
+    if (list(a.sweatTests).length >= 100) return ctx.json(ctx.res, 409, { error: 'raggiunti 100 test: eliminane uno precedente' });
+    changes = {
+      sweatTests: list(a.sweatTests).concat(Object.assign({
+        id: id('sw'),
+        date: ctx.today,
+        createdAt: Date.now()
+      }, found)).slice(-100)
+    };
+    action = 'coaching.sweat';
   } else if (ctx.pathname === '/api/coaching/meal-note' && method === 'POST') {
     /* Commento su un singolo pasto: resta attaccato a quella voce, così
        l'atleta lo legge nel giorno in cui ha mangiato. Nota vuota = toglierlo. */

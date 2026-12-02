@@ -48,6 +48,20 @@
     return list(a.fuelTrials).length ? list(a.fuelTrials).slice(-20).reverse().map(function (r) { return '<details style="margin:10px 0"><summary>' + esc(r.date) + ' · ' + esc(r.sport) + ' · ' + esc(r.carbsPerHour) + ' g/h · fastidio ' + (r.symptoms == null ? 'non valutato' : esc(r.symptoms) + '/10') + '</summary><p>' + esc(r.duration) + ' min · liquidi ' + (r.fluidPerHour == null ? 'non registrati' : esc(r.fluidPerHour) + ' ml/h') + '</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.products || '') + '\n' + esc(r.note || '') + '</p>' + (!staff ? button('fuel-delete', 'Elimina prova', a, ' data-fuel="' + esc(r.id) + '"') : '') + '</details>'; }).join('') : '<p class="hint">Nessuna prova registrata. Puoi annotare anche un allenamento senza fastidi.</p>';
   }
   function fuelCard(a, staff) { return card('Tolleranza durante gli allenamenti', '<p class="hint">Annota ciò che hai effettivamente provato: prodotti, carboidrati, liquidi e fastidio gastrointestinale. Condividi le osservazioni con il coach prima di cambiare strategia in gara.</p>' + (!staff ? button('fuel-new', 'Registra una prova', a) : '') + fuelList(a, staff)); }
+  /* Test del sudore: peso prima e dopo, liquidi e durata. Da qui il tasso in
+     ml/h e quanto bere all'ora. Il sodio non si stima senza un test con
+     cerotto: la scheda lo dice invece di inventare una concentrazione. */
+  function sweatCard(a) {
+    if (!a) return '';
+    var rows = list(a.sweatTests).slice(-3).reverse();
+    return card('Test del sudore', '<p class="hint">Peso prima e dopo, liquidi bevuti e durata: da qui il tasso in ml/h e quanto bere. Il sodio non si stima: serve un test con il cerotto.</p>' +
+      button('sweat-new', 'Registra un test', a) +
+      (rows.length ? rows.map(function (t) {
+        return '<div class="list-row"><div class="grow"><b>' + esc(t.date || '') + '</b>' +
+          '<div class="hint" style="margin:0">' + esc(t.sweatRateMlPerHour) + ' ml/h · bere ' + esc(t.refillPerHourMl) + ' ml/h · ' + esc(t.dehydrationPercent) + '%</div></div></div>';
+      }).join('') : '<p class="hint">Nessun test registrato.</p>'));
+  }
+
   function reviewList(a, staff) {
     var rows = list(a.sessionReviews).slice(-10).reverse();
     if (!rows.length) {
@@ -158,11 +172,19 @@
         list(C.FEELINGS).map(function (name, index) { return '<option value="' + index + '">' + esc(name) + '</option>'; }).join('') +
       '</select></label></div>' + textarea('Nota per il coach', 'coachingReviewNote') +
       '<p class="hint">Basta lo sforzo oppure una nota. Il futuro non si registra: si annota una seduta già svolta.</p>', 'review-save', a);
+    else if (action === 'sweat-new') open('Test del sudore', '<div class="grid g2">' +
+      field('Peso prima (kg)', 'sweatBefore', 'number', '', ' step="0.1" min="20" max="250"') +
+      field('Peso dopo (kg)', 'sweatAfter', 'number', '', ' step="0.1" min="20" max="250"') +
+      field('Liquidi bevuti (ml)', 'sweatFluid', 'number', '500', ' min="0" max="20000"') +
+      field('Durata (min)', 'sweatDuration', 'number', '60', ' min="20" max="720"') +
+    '</div>' +
+    '<p class="hint">Il sodio non si calcola da qui: senza un test del sudore con il cerotto la concentrazione non si conosce, e una stima inventata in gara fa più danni di un dato mancante.</p>', 'sweat-save', a);
+    else if (action === 'sweat-save') save('POST', 'sweat', { weightBeforeKg: value('sweatBefore'), weightAfterKg: value('sweatAfter'), fluidMl: value('sweatFluid'), durationMin: value('sweatDuration') }, el);
     else if (action === 'review-save') save('POST', 'review', { athleteId: a.id, date: value('coachingReviewDate'), rpe: value('coachingReviewRpe'), feeling: value('coachingReviewFeeling'), note: value('coachingReviewNote') }, el);
     else if (action === 'plan-new') open('Registra la versione del piano', textarea('Cosa cambia e perché?', 'coachingPlanReason') + '<p class="hint">Prima salva le modifiche del piano. La versione fotografa la settimana salvata sul server e resta consultabile dall’atleta.</p>', 'plan-save', a);
     else if (action === 'plan-save') save('POST', 'plan-versions', { athleteId: a.id, reason: value('coachingPlanReason'), plan: C.planSnapshot(FC.getState(), a) }, el);
   });
-  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
+  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, sweatCard: sweatCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
     inviteCheck: function (a) { var checks = C.readiness(FC.getState(), a); var missing = checks.filter(function (r) { return !r.ok; }); return '<div class="notice">' + (missing.length ? 'Prima dell’invito: ' + missing.map(function (r) { return esc(r.label); }).join(' · ') : 'I controlli del primo accesso sono completi.') + '<div style="margin-top:8px">' + button('preview', 'Verifica primo accesso', a) + '</div></div>'; }
   };
 })();

@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.44.12] — 2026-12-02
+
+### Test del sudore: quanto bere all'ora
+- **`sweat.js`** (puro): `calc` trasforma peso prima, peso dopo, liquidi bevuti,
+  urina raccolta e durata in **tasso in ml/h**, perdita totale, disidratazione in
+  percentuale del peso e **quanto bere all'ora** (l'80% del tasso, a passi di 50 ml).
+  I dati che non hanno senso si rifiutano (durata sotto 20 minuti, peso aumentato
+  con pochi liquidi, urina oltre 5 litri).
+- **Il sodio non si stima**: senza un test del sudore con il cerotto la
+  concentrazione non si conosce, e una stima inventata in gara fa più danni di un
+  dato mancante. La scheda lo dice, non lo nasconde.
+- **Rotta** `POST /api/coaching/sweat` (lo registra l'atleta, massimo 100 test) e
+  riquadro «Test del sudore» nella scheda Allenamenti con gli ultimi tre risultati.
+  Prova in `test/sweat.test.js`.
+- **Roadmap**: nuova **M15** — quello che manca davvero — con il primo passo
+  chiuso e quattro **manuali**: app negli store, AI visiva per la foto del piatto,
+  banca dati dei ristoranti e modello di vendita. Totale **74/88**.
+
 ## [4.44.11] — 2026-12-02
 
 ### I tre difetti trovati nella verifica dei ruoli, corretti
