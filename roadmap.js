@@ -388,17 +388,39 @@ const RULES = [
   ] },
 
   /* ---------- M15 — quello che manca davvero ----------
-     Il primo passo è codice; gli altri richiedono una decisione o un fornitore
-     (app negli store, AI visiva, banca dati ristoranti, modello di vendita). */
+     Quattro passi sono codice; gli altri richiedono una decisione o un fornitore
+     (banca dati ristoranti, modello di vendita).
+     Decisioni prese il 02/12/2026: la foto del piatto non ha fornitore di visione
+     (la porzione si stima dalle misure di casa, M15-06), il piatto del ristorante
+     si salva una volta (M15-07) e si resta **PWA**, senza app negli store
+     (M15-08: l'installazione si spiega dall'app). */
   { id: 'M15-01', evidence: [
     { file: 'sweat.js', has: 'function calc' },
     { file: 'routes/coaching.js', has: '/api/coaching/sweat' },
     { file: 'test/sweat.test.js' }
   ] },
-  { id: 'M15-02', manual: 'serve una decisione: app nativa negli store (o restare PWA)' },
-  { id: 'M15-03', manual: 'serve un fornitore con modello visivo per la foto del piatto (una dipendenza e un costo)' },
+  { id: 'M15-02', manual: 'decisione del 02/12/2026: si resta PWA, nessuna app negli store; fuori dall’app si arriva con email, Telegram e WhatsApp, mai con una notifica a app chiusa' },
+  { id: 'M15-03', manual: 'decisione del 02/12/2026: nessun fornitore di visione, resta l’inserimento manuale con le porzioni a occhio' },
   { id: 'M15-04', manual: 'serve la banca dati dei ristoranti o un fornitore che la vende' },
-  { id: 'M15-05', manual: 'M5-01: scegliere il modello di vendita prima di pagamenti e ricevute' }
+  { id: 'M15-05', manual: 'M5-01: scegliere il modello di vendita prima di pagamenti e ricevute' },
+  { id: 'M15-06', evidence: [
+    { file: 'portions.js', has: 'function estimate' },
+    { file: 'extras.js', has: 'data-x-portion-unit' },
+    { file: 'index.html', has: 'portions.js?v=' },
+    { file: 'test/portions.test.js' }
+  ] },
+  { id: 'M15-07', evidence: [
+    { file: 'product.js', has: 'function cleanDish' },
+    { file: 'routes/product.js', has: '/api/product/dish' },
+    { file: 'extras.js', has: 'data-x-dish-save' },
+    { file: 'test/dish.test.js' }
+  ] },
+  { id: 'M15-08', evidence: [
+    { file: 'install.js', has: 'function plan' },
+    { file: 'extras.js', has: 'data-x-install' },
+    { file: 'index.html', has: 'install.js?v=' },
+    { file: 'test/install.test.js' }
+  ] }
 ];
 
 function ruleOf(id) {

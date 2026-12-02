@@ -216,6 +216,9 @@ function migrateState(input) {
     if (!Array.isArray(a.tests)) a.tests = [];
     if (!Array.isArray(a.wellness)) a.wellness = [];
     if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
+    /* I piatti personali (ristorante salvato una volta) non stanno nella libreria
+       del coach: vivono sull'atleta, e senza la voce restano un elenco vuoto. */
+    if (!Array.isArray(a.myDishes)) a.myDishes = [];
     if (!a.contact || typeof a.contact !== 'object') a.contact = {};
     if (!['ciclismo', 'corsa', 'entrambi'].includes(a.primarySport)) a.primarySport = 'entrambi';
     if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };

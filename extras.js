@@ -23,6 +23,20 @@
   X.render = FC.util.render;
   X.uid = FC.util.uid;
 
+  /* L'evento dell'installazione arriva una volta sola, prima che qualcuno prema
+     il pulsante: si conserva qui, altrimenti si perde al primo render. */
+  X.installPrompt = null;
+  X.installDismissed = function () {
+    try { return Number(localStorage.getItem('fc_install_later')) || 0; } catch (_) { return 0; }
+  };
+  window.addEventListener('beforeinstallprompt', function (event) {
+    if (event && event.preventDefault) event.preventDefault();
+    X.installPrompt = event;
+    /* L'evento può arrivare dopo il primo disegno: senza ridisegnare, il
+       riquadro del Profilo comparirebbe solo al giro successivo. */
+    if (X.render) { try { X.render(); } catch (_) { /* niente */ } }
+  });
+
   function state() { return FC.getState(); }
   function role() { return FC.getRole(); }
   function me() { return FC.getMe(); }
@@ -506,7 +520,7 @@
   }
 
   function diaryEntryRow(l) {
-    return '<div class="list-row" style="padding:7px 0"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
+    return '<div class="list-row" style="padding:7px 0;flex-wrap:wrap"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
         '<div class="hint" style="margin:0">' + (Number(l.kcal) || 0) + ' kcal · P ' +
         FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
         (l.review ? ' · da rivedere' : '') +
@@ -515,6 +529,9 @@
         '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi" style="max-width:78px">' +
         '<span class="hint" style="margin:0 4px">g</span>' +
         '<button class="btn ghost sm" data-x-foodlog-save="' + esc(l.id) + '">Salva</button>' +
+        /* Una voce arrivata da un database esterno o scritta a mano (il piatto del
+           ristorante) si salva una volta e torna nella ricerca dell'atleta. */
+        (l.foodId || role() !== 'atleta' ? '' : '<button class="btn ghost sm" data-x-dish-save="' + esc(l.id) + '">Salva nei miei piatti</button>') +
         '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div>';
   }
 
@@ -561,6 +578,7 @@
           '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
         '</div>' +
         '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div>' +
+        '<div class="hint" style="margin-top:6px">Senza bilancia: nel risultato scegli «grammi» o una porzione a occhio (cucchiaio, tazza, palmo…). La stima è indicativa e la dose resta correggibile nel diario.</div>' +
         '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
         '<div id="xFoodResults" style="margin-top:10px"></div>' +
       '</div>' +
@@ -912,6 +930,7 @@
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       healthConsentCard(a) +
+      installCard() +
       passwordCard(a) +
       (window.FCGovernance ? window.FCGovernance.athleteData(a) : '') +
       (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
@@ -968,6 +987,36 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Foglio non disponibile', true); });
   }
 
+  /* L'app si installa dal telefono: su Android e desktop il browser offre un
+     pulsante, su iPhone e iPad solo il menù di Safari. Il piano è in install.js:
+     qui si mostra quello che vale davvero, senza un pulsante che non farebbe
+     niente. Già installata, il riquadro non compare. */
+  function installCard() {
+    if (role() !== 'atleta' || !window.FCInstall) return '';
+    var standalone = false;
+    try {
+      standalone = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    } catch (_) { standalone = false; }
+    var plan = window.FCInstall.plan({
+      standalone: standalone,
+      prompt: !!X.installPrompt,
+      platform: String((window.navigator && window.navigator.userAgent) || '') + ' ' + String((window.navigator && window.navigator.platform) || ''),
+      touch: Number((window.navigator && window.navigator.maxTouchPoints) || 0),
+      dismissedAt: X.installDismissed(),
+      now: Date.now()
+    });
+    if (!plan.show) return '';
+    return '<div class="card"><div class="card-head"><h2>' + esc(plan.title) + '</h2>' +
+        '<span class="chip">PWA</span></div>' +
+      '<p class="hint" style="margin:0 0 8px">' + esc(plan.note) + '</p>' +
+      (plan.kind === 'pulsante'
+        ? '<button class="btn primary" data-x-install="1">' + esc(plan.label) + '</button>'
+        : '<ol class="hint" style="margin:0 0 8px;padding-left:18px">' + plan.steps.map(function (step) {
+          return '<li>' + esc(step) + '</li>';
+        }).join('') + '</ol>') +
+      '<button class="btn ghost sm" data-x-install-later="1" style="margin-top:8px">Non ora</button></div>';
+  }
+
   function passwordCard(a) {
     void a;
     if (role() !== 'atleta') return '';
@@ -981,6 +1030,48 @@
   }
 
   /* ---------------- azioni dell'atleta ---------------- */
+  /* Porzione a occhio: le unità che hanno senso per questo alimento, ognuna con
+     i grammi che valgono per una. Vuoto vuol dire «uso i grammi»: la stima è una
+     comodità per chi non ha la bilancia, non un obbligo. */
+  function portionControls(food, index) {
+    if (!window.FCPortions) return '';
+    var units = window.FCPortions.unitsFor(food);
+    /* La porzione con cui il piatto è stato salvato è la dose di partenza:
+       senza questa riga l'unità salvata non si sarebbe mai vista. */
+    var saved = food && food.portion && Number(food.portion.grams) > 0 ? Math.round(Number(food.portion.grams)) : 0;
+    if (!units.length && !saved) return '';
+    return '<select class="input" data-x-portion-unit="' + index + '" aria-label="Porzione a occhio" style="max-width:180px">' +
+        '<option value="">grammi</option>' +
+        (saved ? '<option value="salvata" selected>porzione salvata ≈ ' + saved + ' g</option>' : '') +
+        units.map(function (unit) {
+          return '<option value="' + esc(unit.id) + '">' + esc(unit.label) + '</option>';
+        }).join('') +
+      '</select>' +
+      '<input class="input num" type="number" min="0.5" max="20" step="0.5" value="1" data-x-portion-count="' + index + '" aria-label="Quante porzioni" style="max-width:64px">';
+  }
+
+  /* I piatti che l'atleta ha salvato una volta (ristorante, casa d'altri): sono
+     suoi, quindi compaiono nella ricerca prima dei database esterni e non toccano
+     la libreria del coach. La ricerca è la stessa forma senza accenti. */
+  function personalFoods(query) {
+    var athlete = currentAthlete();
+    var dishes = (athlete && athlete.myDishes) || [];
+    if (!dishes.length) return [];
+    var normalize = window.FCPortions && window.FCPortions.normalize;
+    var wanted = normalize ? normalize(query).trim() : String(query || '').toLowerCase().trim();
+    if (!wanted) return [];
+    return dishes.filter(function (dish) {
+      var name = normalize ? normalize(dish.name).trim() : String(dish.name || '').toLowerCase();
+      return name.indexOf(wanted) >= 0;
+    }).map(function (dish) {
+      return {
+        id: 'dish_' + dish.id, dish: dish.id, name: dish.name, kcal: dish.kcal,
+        p: dish.p, c: dish.c, fat: dish.fat, category: 'I miei piatti',
+        source: 'I miei piatti', portion: { unit: dish.unit, grams: dish.grams }
+      };
+    });
+  }
+
   function searchFoods() {
     var input = X.byId('xFoodQuery');
     var host = X.byId('xFoodResults');
@@ -989,9 +1080,9 @@
     if (query.length < 2) { host.innerHTML = '<div class="empty">Scrivi almeno due caratteri.</div>'; return; }
     host.innerHTML = '<div class="empty">Ricerca in corso…</div>';
     api('GET', '/api/food-search?q=' + encodeURIComponent(query)).then(function (data) {
-      var foods = Array.isArray(data.foods) ? data.foods : [];
+      var foods = personalFoods(query).concat(Array.isArray(data.foods) ? data.foods : []);
       var source = (document.getElementById('xFoodSource') || {}).value || 'all';
-      foods = foods.filter(function(f) { var local=!!f.libraryId || (state().foods || []).some(function(x){return x.id===f.id;}); return source==='all' || (source==='library'?local:!local); });
+      foods = foods.filter(function(f) { var local=!!f.libraryId || !!f.dish || (state().foods || []).some(function(x){return x.id===f.id;}); return source==='all' || (source==='library'?local:!local); });
       var notice = data.notice ? '<div class="notice" style="margin:0 0 10px">' + esc(data.notice) + '</div>' : '';
       if (!foods.length) {
         host.innerHTML = notice + '<div class="empty">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
@@ -1005,11 +1096,14 @@
         return;
       }
       host.innerHTML = notice + foods.map(function (food, index) {
-        return '<div class="list-row"><div class="grow"><b>' + esc(food.name) + '</b>' +
+        return '<div class="list-row" style="flex-wrap:wrap"><div class="grow"><b>' + esc(food.name) + '</b>' +
           '<div class="hint" style="margin:0">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
           ' · ' + (food.kcal == null ? 'kcal n/d' : X.r0(food.kcal) + ' kcal/100 g') + ' · P ' + FC.util.num1(food.p) + ' · C ' + FC.util.num1(food.c) + ' · G ' + FC.util.num1(food.fat) +
           (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
-          '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button></div>';
+          '<div class="row wrap" style="gap:6px;align-items:center">' + portionControls(food, index) +
+          '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button>' +
+          (food.dish ? '<button class="btn ghost sm danger" data-x-dish-del="' + esc(food.dish) + '" aria-label="Elimina il piatto">×</button>' : '') +
+          '</div></div>';
       }).join('');
       X.lastFoodResults = foods;
     }).catch(function (error) {
@@ -1147,14 +1241,71 @@
     var searchBtn = t.closest('[data-x-food-search]');
     if (searchBtn) { searchFoods(); return; }
 
+    /* Il piatto del ristorante salvato una volta si riusa dalla ricerca. */
+    var dishDel = t.closest('[data-x-dish-del]');
+    if (dishDel) {
+      var dishId = dishDel.getAttribute('data-x-dish-del');
+      api('DELETE', '/api/product/dish', { id: dishId }).then(function (r) {
+        var a = currentAthlete();
+        if (a && r && Array.isArray(r.myDishes)) a.myDishes = r.myDishes;
+        X.toast('Piatto eliminato');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+
+    var dishSave = t.closest('[data-x-dish-save]');
+    if (dishSave) {
+      var dishEntryId = dishSave.getAttribute('data-x-dish-save');
+      var dishAthlete = currentAthlete();
+      var dishEntry = ((dishAthlete && dishAthlete.foodLog) || []).filter(function (l) { return l.id === dishEntryId; })[0];
+      if (!dishEntry) { X.toast('Voce non trovata', true); return; }
+      if (!window.FCPortions) { X.toast('Stima non disponibile', true); return; }
+      var dishValues = window.FCPortions.per100(dishEntry);
+      if (!dishValues.ok) { X.toast(dishValues.error, true); return; }
+      api('POST', '/api/product/dish', {
+        name: dishEntry.foodName, grams: dishEntry.grams, unit: '',
+        kcal: dishValues.values.kcal, p: dishValues.values.p,
+        c: dishValues.values.c, fat: dishValues.values.fat
+      }).then(function (r) {
+        var a = currentAthlete();
+        if (a && r && Array.isArray(r.myDishes)) a.myDishes = r.myDishes;
+        X.toast('Piatto salvato: ' + dishEntry.foodName);
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
+      return;
+    }
+
     var addBtn = t.closest('[data-x-food-add]');
     if (addBtn) {
-      var food = (X.lastFoodResults || [])[Number(addBtn.getAttribute('data-x-food-add'))];
+      var portionIndex = Number(addBtn.getAttribute('data-x-food-add'));
+      var food = (X.lastFoodResults || [])[portionIndex];
       var gramsInput = X.byId('xFoodGrams');
       var mealInput = X.byId('xFoodMeal');
       var chosenMeal = mealInput ? mealOf(mealInput.value) : '';
       if (!chosenMeal) { X.toast('Scegli il tipo di pasto', true); return; }
-      if (food) X.addFoodToDiary(food, gramsInput ? gramsInput.value : 100, chosenMeal);
+      var portionGrams = gramsInput ? gramsInput.value : 100;
+      /* Una porzione a occhio scelta nella riga vale più dei grammi scritti
+         sopra la ricerca; il grammo stimato finisce nel diario, dove si corregge. */
+      var unitSelect = document.querySelector('[data-x-portion-unit="' + portionIndex + '"]');
+      if (food && unitSelect && unitSelect.value && window.FCPortions) {
+        var countInput = document.querySelector('[data-x-portion-count="' + portionIndex + '"]');
+        var countValue = countInput ? countInput.value : 1;
+        if (unitSelect.value === 'salvata' && food.portion && Number(food.portion.grams) > 0) {
+          /* La porzione con cui il piatto è stato salvato: la dose si ripete
+             senza riscriverla, e il numero di porzioni la moltiplica. */
+          var parts = Number(countValue);
+          if (!(parts > 0 && parts <= 20)) { X.toast('la quantità va da 0,5 a 20 porzioni', true); return; }
+          portionGrams = Math.round(Number(food.portion.grams) * parts);
+          X.toast('Porzione salvata: ' + portionGrams + ' g');
+        } else {
+          var portion = window.FCPortions.estimate(food, unitSelect.value, countValue);
+          if (!portion.ok) { X.toast(portion.error, true); return; }
+          portionGrams = portion.grams;
+          X.toast(portion.text + ' · ' + portion.kcal + ' kcal');
+        }
+      }
+      if (food) X.addFoodToDiary(food, portionGrams, chosenMeal);
       return;
     }
 
@@ -1228,6 +1379,32 @@
 
     var notify = t.closest('[data-x-notify-settings]');
     if (notify) { if (window.FCChannels) window.FCChannels.soundModal(); return; }
+
+    /* Installazione: il browser offre la scelta una volta sola; se la persona la
+       rimanda, il riquadro resta via trenta giorni invece di tornare a ogni giro. */
+    var installBtn = t.closest('[data-x-install]');
+    if (installBtn) {
+      var installEvent = X.installPrompt;
+      if (!installEvent || !installEvent.prompt) { X.toast('L’installazione la offre il browser', true); return; }
+      installEvent.prompt();
+      if (installEvent.userChoice && installEvent.userChoice.then) {
+        installEvent.userChoice.then(function (choice) {
+          X.installPrompt = null;
+          if (choice && choice.outcome === 'dismissed') {
+            try { localStorage.setItem('fc_install_later', String(Date.now())); } catch (_) { /* niente */ }
+          }
+          X.render();
+        }).catch(function () { X.render(); });
+      } else X.render();
+      return;
+    }
+
+    var installLater = t.closest('[data-x-install-later]');
+    if (installLater) {
+      try { localStorage.setItem('fc_install_later', String(Date.now())); } catch (_) { /* niente */ }
+      X.render();
+      return;
+    }
 
     var profile = t.closest('[data-x-profile]');
     if (profile) { openProfileMenu(); return; }

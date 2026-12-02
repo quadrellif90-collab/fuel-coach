@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching');
 const list=v=>Array.isArray(v)?v:[];
-function payload(a,today){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),summary:P.summary(a,today)};}
+function payload(a,today){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),summary:P.summary(a,today)};}
 async function run(ctx){
  if(!/^\/api\/product(?:\/|$)/.test(ctx.pathname))return false;
  const path=ctx.pathname,method=ctx.req.method;
@@ -44,6 +44,19 @@ async function run(ctx){
    if(list(a.foodLog).length+entries.length>10000)return ctx.json(ctx.res,409,{error:'limite diario raggiunto: contatta il coach'});
    changes.foodLog=list(a.foodLog).concat(entries);
   }action='product.diary';
+ }else if(path==='/api/product/dish'&&method==='POST'){
+  /* Un piatto del ristorante si salva una volta e si riusa: lo stesso nome
+     aggiorna il piatto invece di duplicarlo. */
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'i piatti personali sono dell’atleta'});
+  const cleaned=P.cleanDish(body);if(cleaned.error)return ctx.json(ctx.res,400,{error:cleaned.error});
+  const dishes=list(a.myDishes),same=dishes.find(d=>String(d.name).toLowerCase()===cleaned.value.name.toLowerCase());
+  if(!same&&dishes.length>=60)return ctx.json(ctx.res,409,{error:'limite di 60 piatti raggiunto: eliminane uno'});
+  changes={myDishes:dishes.filter(d=>!(same&&d.id===same.id)).concat({...cleaned.value,id:same?same.id:'dish_'+crypto.randomBytes(8).toString('hex'),at:Date.now()})};action='product.dish';
+ }else if(path==='/api/product/dish'&&method==='DELETE'){
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'i piatti personali sono dell’atleta'});
+  const dishId=String(body.id||'');
+  if(!list(a.myDishes).some(d=>d.id===dishId))return ctx.json(ctx.res,404,{error:'piatto non trovato'});
+  changes={myDishes:list(a.myDishes).filter(d=>d.id!==dishId)};action='product.dish.delete';
  }else if(path==='/api/product/race'&&method==='POST'){
   const cleaned=P.cleanRace(body,ctx.today);if(cleaned.error)return ctx.json(ctx.res,400,cleaned);
   const previous=list(a.raceStrategies).find(r=>r.id===body.id);

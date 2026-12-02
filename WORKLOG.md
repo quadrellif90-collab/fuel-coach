@@ -1,9 +1,150 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.7 (graffa mancante in `extras-coaching.js`: la 4.44.6 non è mai andata in produzione); M13 2/2.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.17 (la 4.44.12 non arrivava in produzione: `sweat.js` fuori dal Dockerfile); M15 6/8, 79/91.
+
+## Rilascio 4.44.17 — la 4.44.12 non arrivava in produzione
+
+- **Stato trovato il 02/12/2026**: GitHub `main` a **4.44.12** ma la CI rossa
+  (`test/sweat.test.js`, Node 24; gli altri Node cancellati) e Render che
+  rispondeva **`GET /healthz` → `4.44.11`**. Quindi il deploy della 4.44.12 non
+  è mai stato pubblicato.
+- **Causa**: `sweat.js` (creato nella 4.44.12) **non era nel `Dockerfile`**;
+  `routes/coaching.js` lo richiede all'avvio, quindi il processo moriva prima di
+  `server.listen` e Render teneva l'ultima versione buona. Lo stesso spiega il
+  container del preview che non parte.
+- **Corretto**: `sweat.js` nel `Dockerfile` e nell'elenco di `npm run check`;
+  `sweat.js` rifiuta una perdita di zero (era `0 ml/h` inventato).
+- **Guardia**: `test/docker-contract.test.js` ora controlla **ogni** file
+  richiesto all'avvio da `server.js` e da `routes/*.js` contro il `Dockerfile`.
+- **Non verificato qui**: la suite e la build girano su GitHub Actions; il
+  container del preview non parte (variabili d'ambiente), quindi da qui non si
+  vedono i log. La prova è il push e la lettura dei check.
 
 Questo file serve a **riprendere il lavoro da un altro modello o da un altro
 computer**: contiene lo stato, le decisioni prese e i comandi per continuare.
+
+---
+
+## Rilascio 4.44.16 — revisione con occhi nuovi (difetti corretti)
+
+- **Come è stata fatta**: rilettura dei tre rilasci (4.44.13 porzioni a occhio,
+  4.44.14 i miei piatti, 4.44.15 installazione) cercando **dati morti**, limiti
+  incoerenti tra client e server, testi che promettono più del codice, e percorsi
+  senza prova.
+- **Trovato e corretto**:
+  - `cleanDish` salvava `unit`/`grams` e nessuno li usava: la ricerca ora
+    propone «porzione salvata ≈ N g» (selezionata), il numero di porzioni la
+    moltiplica, e la frase «unità salvata» del 4.44.14 è vera (`extras.js`).
+  - `per100` accettava 3000 g e `cleanDish` 2000: ora **1–3000 g** da tutte e
+    due le parti, con il messaggio giusto (`product.js`, `test/dish.test.js`).
+  - il piano dell'installazione tornava nascosto con una nota mai letta: ora su
+    Android e desktop senza evento dice quale browser installa (`install.js`,
+    `test/install.test.js`), e una piattaforma sconosciuta resta nascosta.
+  - `beforeinstallprompt` che arriva dopo il primo disegno ora ridisegna, quindi
+    il riquadro compare subito (`extras.js`).
+  - la rotta `/api/product/dish` non aveva una prova HTTP: aggiunto il blocco che
+    avvia il server e controlla salvataggio, aggiornamento per nome, isolamento
+    tra atleti, rifiuto del coach, eliminazione e secondo `404`
+    (`test/dish.test.js`).
+- **Trovato e lasciato com'è** (con il perché):
+  - la proposta del piatto viaggia nel payload di `/api/product`, non in una
+    rotta `GET` dedicata: è la stessa forma del diario, e una rotta in più non
+    aggiunge niente.
+  - i macro del piatto si calcolano nel client e si validano nel server (limiti e
+    coerenza 4/4/9): un client ostile può proporre valori plausibili ma falsi —
+    sono i suoi dati, e il server non può verificarli meglio senza la fonte.
+  - `beforeinstallprompt` con `preventDefault` toglie la barra del browser: chi
+    non apre Profilo non vede la proposta del browser. Accettato, perché il
+    riquadro è il posto dove l'app spiega cosa fa.
+- **Roadmap**: nessun passo nuovo (**79/91**): le correzioni rendono veri i
+  passi già chiusi, non ne aggiungono.
+- **Resta non provato qui**: l'installazione vera su un telefono, la resa in un
+  browser e il container del preview, che non parte (errore d'avvio del servizio,
+  non di sintassi: la build esegue `npm run check` ed è passata).
+
+---
+
+## Rilascio 4.44.15 — l'app si installa dal telefono (M15-02 deciso, M15-08 chiuso)
+
+- **Cosa mancava**: il README prometteva «installabile su dispositivo», ma
+  nessuna schermata lo diceva e nessuno conservava l'evento del browser
+  (`beforeinstallprompt`): chi non conosce il menù del browser non installava
+  niente, e su iPhone il pulsante non esiste proprio.
+- **Decisione (M15-02)**: **si resta PWA**. Nessuna app negli store, nessuna
+  build e nessuna revisione per ogni rilascio; fuori dall'app si arriva con
+  email, Telegram e WhatsApp (M3-06).
+- **Cosa è stato fatto**:
+  - `install.js` (puro, `window.FCInstall`): `plan` decide `pulsante` (solo con
+    l'evento del browser), `istruzioni` (iPhone e iPad, compreso l'iPad che si
+    presenta come un Mac con più punti di tocco), `installata` (niente da
+    chiedere), `rimandata` («Non ora» per trenta giorni) e `nessuna` (browser
+    che non installa, con il nome dei browser che lo fanno).
+  - `extras.js`: ascolto di `beforeinstallprompt` con `preventDefault` appena
+    arriva (altrimenti l'evento si perde al primo render), riquadro «Installa
+    l'app» nel Profilo dell'atleta, pulsante che chiama `prompt()`, e memoria
+    locale della scelta rimandata. Per il coach il riquadro non c'è.
+  - Caricamento: `index.html` (prima di `extras.js`), precache `sw.js`, mappa
+    `STATIC` in `server.js`, `Dockerfile`, controllo in `package.json`.
+- **Prove**: `test/install.test.js` (piattaforma, pulsante solo con l'evento,
+  passi di Safari, iPad come Mac, installata, trenta giorni, collegamento e
+  ordine). **Non provato**: l'installazione vera su un telefono e la resa in un
+  browser (servono un dispositivo e l'app aperta).
+- **Roadmap**: **M15-02** chiuso, **M15-08** chiuso; totale **79/91**.
+  Restano manuali M15-04 (banca dati ristoranti) e M15-05 (modello di vendita).
+
+---
+
+## Rilascio 4.44.14 — i miei piatti (M15-07 chiuso)
+
+- **Cosa mancava**: chi mangia fuori paga due volte la stessa cosa. Il piatto
+  del ristorante si registra come voce esterna e sparisce: la settimana dopo si
+  riscrive il nome e i valori, e la banca dati dei ristoranti (M15-04, manuale)
+  non risolve il caso di casa d'altri. Con le porzioni a occhio (4.44.13) mancava
+  l'ultimo passo: salvare quel piatto una volta.
+- **Cosa è stato fatto**:
+  - `product.js`: `cleanDish` porta la voce a valori per 100 g (porzione 1–2000 g,
+    unità usata), rifiuta un piatto senza calorie né macro, ricalcola le calorie
+    incoerenti 4/4/9 e segna `source: 'atleta'`/`verified: false`.
+  - `portions.js`: `per100` fa il giro opposto sulla voce del diario, con la
+    stessa coerenza; `normalize` è esportata per la ricerca dei piatti.
+  - `routes/product.js`: `POST`/`DELETE /api/product/dish`, massimo 60 piatti, lo
+    stesso nome aggiorna; `myDishes` nel payload del diario.
+  - `migrations.js`: `myDishes: []` per ogni atleta esistente (schema fermo).
+  - `extras.js`: «Salva nei miei piatti» sulla voce del diario, i piatti salvati
+    prima dei database esterni nella ricerca, «×» per eliminarli.
+- **Prove**: `test/dish.test.js` (nome, porzione, valori, rifiuti, 4/4/9, rotta,
+  archivio, interfaccia) e `test/portions.test.js` (`per100`, `normalize`).
+  **Non provato**: la resa in un browser vero e la rotta su un archivio di
+  produzione (l'HTTP del server non gira qui).
+- **Roadmap**: **M15-07** chiuso; totale **77/90**. M15-04 resta manuale: si
+  salva il **proprio** piatto, non si legge il menù di un ristorante qualsiasi.
+
+---
+
+## Rilascio 4.44.13 — porzioni a occhio (M15-03 deciso, M15-06 chiuso)
+
+- **Cosa mancava**: l'atleta senza bilancia non aveva modo di registrare un
+  pasto. La ricerca del diario accetta solo grammi, e i grammi senza bilancia
+  sono un numero inventato. La foto del piatto (M15-03) avrebbe richiesto un
+  fornitore di visione: dipendenza, costo per immagine e dati dell'atleta.
+- **Decisione presa (02/12/2026)**: **nessun fornitore di visione**. La foto
+  resta un desiderio non necessario; la stima arriva dalle misure di casa.
+- **Cosa è stato fatto**: `portions.js` (puro, `window.FCPortions`) con
+  `unitsFor` e `estimate`: unità di casa → grammi → calorie e macro dai valori
+  per 100 g. La forma viene dal nome prima che dalla categoria («tonno
+  sott'olio» = palmo di carne, «latte di soia» = bicchiere, pasta cruda in
+  porzione da 80 g, cotta a piatto da 250 g, pane a fette da 35 g). Interfaccia
+  in `extras.js`: ogni risultato della ricerca ha «grammi» oppure una porzione a
+  occhio con quante; i grammi stimati entrano nel diario e si correggono con
+  «Salva». Caricamento in `index.html`, `sw.js`, `server.js` (mappa `STATIC`) e
+  `Dockerfile`; `package.json` la controlla con `node --check`.
+- **Prove**: `test/portions.test.js` (forma, unità sensate, grammi, calorie e
+  macro, mezze porzioni, rifiuti, ogni alimento della libreria con un'unità
+  plausibile, ordine di caricamento). **Non provato**: la resa in un browser
+  vero (diario → cerca → porzione), che si vede aprendo l'app.
+- **Roadmap**: **M15-03** chiuso come decisione, nuovo **M15-06** chiuso con la
+  prova nel codice; totale **76/89**. Restano manuali M15-02 (store o PWA),
+  M15-04 (banca dati ristoranti) e M15-05 (modello di vendita).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.12** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.17** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -27,7 +27,7 @@ database) vedi la guida [ADMIN.md](ADMIN.md).
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) ha 7 milestone e 36 passi con un obiettivo verificabile
+[ROADMAP.md](ROADMAP.md) ha 15 milestone e 91 passi con un obiettivo verificabile
 ciascuno. Lo stato non è scritto a mano: `roadmap.js` dichiara per ogni passo la
 prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
 riepilogo, e il workflow **Roadmap** lo salva da sé a ogni push su `main`. La CI
@@ -45,6 +45,8 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 - `theme.js` — i tre colori di base e tutte le varianti del tema
 - `physio.js` — fisiologia (lattato, tendenze, carichi) e grafici SVG
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
+- `portions.js` — porzioni a occhio (cucchiaio, tazza, palmo, manciata): grammi e macro stimati senza bilancia, con la dose correggibile
+- `install.js` — installazione sul telefono: pulsante quando il browser lo offre, passi di Safari su iPhone e iPad, «Non ora» per trenta giorni
 - `channels.js` — invio su email, Telegram e WhatsApp, contatti e preferenze
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
@@ -86,7 +88,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 ### Viste atleta
 - **Oggi**: box per calorie, idratazione, peso, recupero, allenamenti, messaggi e ricette
 - **Piano**: settimana e giornata con grammature calcolate
-- **Diario**: ricerca in tre fonti, registrazione pasti, idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
+- **Diario**: ricerca in tre fonti, registrazione pasti, **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
@@ -114,7 +116,7 @@ roadmap non può restare indietro rispetto al lavoro fatto.
 ### PWA
 - Manifest con icone e metadata per installazione su dispositivo
 - Service worker: rete prima per pagina e file dell'app, cache usata solo come ripiego fuori linea; le API non vengono mai servite dalla cache
-- Installabile su dispositivo mobile e desktop
+- Installabile su dispositivo mobile e desktop: in **Profilo** il riquadro «Installa l'app» mostra il pulsante quando il browser lo offre e i passi di Safari su iPhone e iPad; già installata non chiede più niente
 - Riceve ciò che si condivide dal browser: `share_target` nel manifest, `share.js` legge titolo, testo e link (scartando un link «javascript:»), `extras-share.js` li mostra con «Copia il testo» e non registra niente da solo
 
 ### Backup e persistenza

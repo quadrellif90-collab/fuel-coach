@@ -88,6 +88,41 @@
   var risk=!!labels&&notes.split(/[ ,;\n]+/).some(function(word){return word.length>2&&labels.indexOf(word)>=0;});
   return {source:String(source),unit:'per 100 g',state:state,missing:missing,verified:!!(f.source&&f.source.verified),verifiedAt:f.source&&f.source.verifiedAt||null,allergens:labels||'Non dichiarati: controllare etichetta',restrictionMatch:risk};
  }
+ /* Un piatto del ristorante si salva **una volta** e si riusa: nome, porzione
+    stimata a occhio e valori per 100 g. La dose successiva si sceglie con i
+    grammi o con l'unità salvata, e il piatto entra nella ricerca dell'atleta
+    senza toccare la libreria del coach. Niente valori inventati: le calorie
+    incoerenti con i macro si ricalcolano 4/4/9, e senza calorie né macro il
+    piatto non si salva. */
+ function cleanDish(body) {
+  var b = body && typeof body === 'object' ? body : {};
+  var name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (name.length < 2) return { error: 'scrivi il nome del piatto (almeno due caratteri)' };
+  var grams = Number(b.grams), kcal = Number(b.kcal);
+  var p = Number(b.p || 0), c = Number(b.c || 0), fat = Number(b.fat || 0);
+  if (!Number.isFinite(grams) || grams < 1 || grams > 3000) return { error: 'la porzione stimata va da 1 a 3000 g' };
+  if (![kcal, p, c, fat].every(Number.isFinite)) return { error: 'i valori per 100 g devono essere numeri' };
+  if (p < 0 || c < 0 || fat < 0 || p > 100 || c > 100 || fat > 100) return { error: 'i macro per 100 g vanno da 0 a 100' };
+  var macro = p * 4 + c * 4 + fat * 9;
+  var value = kcal > 0 ? kcal : macro;
+  if (!(value > 0)) return { error: 'servono le calorie o i macro per 100 g del piatto' };
+  /* Se le calorie dichiarate si scostano dei macro oltre un quarto, vincono i
+     macro: un piatto con 90 g di grassi non può avere 200 kcal. */
+  if (kcal > 0 && macro > 0 && Math.abs(kcal - macro) > Math.max(25, macro * 0.25)) value = macro;
+  value = Math.min(900, Math.max(0, value));
+  return { value: {
+    name: name,
+    cat: 'I miei piatti',
+    unit: String(b.unit || '').slice(0, 20),
+    grams: Math.round(grams),
+    kcal: Math.round(value),
+    p: Math.round(p * 10) / 10,
+    c: Math.round(c * 10) / 10,
+    fat: Math.round(fat * 10) / 10,
+    source: 'atleta',
+    verified: false
+  } };
+ }
  function pilot(athletes,today){var feedback=[],active=0;list(athletes).forEach(function(a){var s=summary(a,today);if(s.diaryDays||s.checkinDays||s.activities)active++;list(a.userFeedback).forEach(function(f){feedback.push(Object.assign({athleteId:a.id},f));});});var tasks={};['diary','plan','message','error'].forEach(function(k){var rows=feedback.filter(function(f){return f.task===k;}),times=rows.map(function(f){return f.seconds;}).sort(function(a,b){return a-b;});tasks[k]={reports:rows.length,successful:rows.filter(function(f){return f.success;}).length,medianSeconds:times.length?(times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2:null};});return {athletes:list(athletes).length,activeLast7Days:active,participants:new Set(feedback.map(function(f){return f.athleteId;})).size,tasks:tasks};}
  function isDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;var d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;}
  function cleanRace(body,today) {
@@ -98,5 +133,5 @@
   return {value:{title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,rows:result,note:String(body.note||'').slice(0,1000)}};
  }
  function raceText(plan) {var p=plan||{};return [p.title,p.date+' '+p.start+' · '+(p.status==='approved'?'Approvato dal coach':'Bozza da concordare'),...list(p.rows).map(function(r){return '+'+r.minute+' min · '+r.product+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé');}),p.note||''].join('\n');}
- return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+ return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

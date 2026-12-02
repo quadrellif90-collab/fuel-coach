@@ -27,7 +27,15 @@ function calc(input) {
   if (!(fluid >= 0 && fluid <= 20000)) return { error: 'i liquidi bevuti non sono validi' };
   if (Number.isFinite(urine) && (urine < 0 || urine > 5000)) return { error: 'l’urina non è valida' };
   const lossG = (before - after) * 1000 + fluid - (Number.isFinite(urine) ? urine : 0);
-  if (lossG < 0) return { error: 'hai bevuto più di quanto hai perso: controlla i pesi, oppure serve più durata' };
+  /* Zero o meno non è una misura: o il peso è aumentato, o i liquidi bevuti
+     coprono il calo. Un tasso di 0 ml/h sarebbe un numero inventato. */
+  if (!(lossG > 0)) {
+    return {
+      error: lossG < 0
+        ? 'hai bevuto più di quanto hai perso: controlla i pesi, oppure serve più durata'
+        : 'nessuna perdita: il peso è aumentato o i liquidi coprono il calo, controlla i pesi'
+    };
+  }
   const rate = Math.round((lossG / duration) * 60);
   const percent = Math.round(((before - after) / before) * 1000) / 10;
   const refill = Math.max(200, Math.min(1500, Math.round((rate * 0.8) / 50) * 50));

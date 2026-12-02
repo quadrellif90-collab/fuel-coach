@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 74/88 chiusi · 84% -->
+<!-- riepilogo: 79/91 chiusi · 87% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -402,19 +402,32 @@ rispondere.
 
 ## M15 — Quello che manca davvero
 
-<!-- stato: 1/5 chiusi -->
+<!-- stato: 6/8 chiusi -->
 
-Qui ci sono i quattro buchi rispetto alle piattaforme della categoria. Il primo è
-codice; gli altri richiedono una decisione di prodotto o un fornitore.
+Qui ci sono i buchi rispetto alle piattaforme della categoria. Quattro sono
+codice; gli altri richiedono una decisione di prodotto o un fornitore. Il
+02/12/2026 tre decisioni sono state prese: niente fornitore di visione (la
+porzione si stima dalle misure di casa), niente app negli store (si resta PWA, e
+l'installazione si spiega dall'app) e il piatto del ristorante si salva una volta.
 
 - [x] **M15-01** Il test del sudore dice quanto bere all'ora (P1)
   - *Prova*: `sweat.js` (`calc`), `POST /api/coaching/sweat`, `test/sweat.test.js`.
   - *Accetta quando*: peso prima e dopo, liquidi e durata danno il tasso in ml/h e quanto bere all'ora, e il sodio **non** viene inventato: serve un test con il cerotto.
-- [ ] **M15-02** L'app è negli store, oppure si resta PWA (P2) — **manuale**
+- [x] **M15-02** L'app è negli store, oppure si resta PWA (P2) — **manuale**
+  - *Prova*: decisione del 02/12/2026 — **si resta PWA**: nessuna build e nessuna revisione per gli store, e fuori dall'app si arriva con email, Telegram e WhatsApp (M3-06), mai con una notifica a app chiusa.
   - *Accetta quando*: deciso — due build e due revisioni per ogni rilascio, oppure nessuna build e nessuna notifica quando l'app è chiusa.
-- [ ] **M15-03** La foto del piatto diventa una stima delle porzioni (P2) — **manuale**
-  - *Accetta quando*: scelto un fornitore con modello visivo, con una dipendenza e un costo per immagine, oppure si resta sull'inserimento manuale.
+- [x] **M15-03** La foto del piatto diventa una stima delle porzioni (P2) — **manuale**
+  - *Prova*: decisione del 02/12/2026 — **nessun fornitore di visione**: si resta sull'inserimento manuale, e la stima arriva dalle porzioni a occhio (`portions.js`, M15-06) invece che da un'immagine, senza dipendenze né costo per foto.
 - [ ] **M15-04** Si legge il menù di un ristorante (P3) — **manuale**
   - *Accetta quando*: comprata o costruita la banca dati dei ristoranti, con il diritto d'uso dei dati.
 - [ ] **M15-05** Il modello di vendita è scelto prima di pagamenti e ricevute (P2) — **manuale**
   - *Accetta quando*: scelto fra installazione dedicata, servizio multi-inquilino e licenza d'uso, con contratto e fattura elettronica.
+- [x] **M15-06** La porzione si stima senza bilancia, e i grammi si correggono (P2)
+  - *Prova*: `portions.js` (`estimate`), la scelta «porzione a occhio» in `extras.js`, `test/portions.test.js`.
+  - *Accetta quando*: cucchiaio, tazza, palmo e manciata danno grammi e macro coerenti con i valori per 100 g dell'alimento; un'unità che non ha senso per l'alimento non viene proposta (niente tazze di pane, niente cucchiai di tonno sott'olio); la pasta e il riso si pesano a crudo; e la dose stimata resta correggibile nel diario.
+- [x] **M15-07** Il piatto del ristorante si salva una volta e si riusa (P2)
+  - *Prova*: `product.js` (`cleanDish`), `POST` · `DELETE /api/product/dish`, i pulsanti «Salva nei miei piatti» e «×» in `extras.js`, `test/dish.test.js`.
+  - *Accetta quando*: la voce del diario (piatto del ristorante, casa d'altri) diventa un alimento con i valori per 100 g, lo stesso nome lo aggiorna invece di duplicarlo, torna nella ricerca dell'atleta **prima** dei database esterni senza toccare la libreria del coach, si elimina, e le calorie incoerenti con i macro si ricalcolano 4/4/9 invece di essere copiate.
+- [x] **M15-08** L'app si installa dal telefono, e lo dice quando il browser non offre il pulsante (P1)
+  - *Prova*: `install.js` (`plan`), il riquadro «Installa l'app» in `extras.js`, `test/install.test.js`.
+  - *Accetta quando*: su Android e desktop il pulsante compare solo quando il browser offre la scelta; su iPhone e iPad si leggono i passi di Safari (Condividi → Aggiungi a Home), compreso l'iPad che si presenta come un Mac; già installata non si chiede più niente; e «Non ora» vale trenta giorni invece di tornare a ogni giro.

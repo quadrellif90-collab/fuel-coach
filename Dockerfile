@@ -11,7 +11,7 @@ ENV TZ=Europe/Rome
 COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js robots.txt theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js LICENSE PRIVACY.md DESIGN.md ./
 COPY mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
-COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js extras-nutrition.js ai.js auto.js extras-ai.js share.js extras-share.js ./
+COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js portions.js install.js extras-nutrition.js ai.js auto.js extras-ai.js share.js extras-share.js sweat.js ./
 COPY readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
 COPY product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js webauthn.js fieldcrypto.js ./
 COPY scripts ./scripts

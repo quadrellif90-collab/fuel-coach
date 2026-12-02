@@ -1,5 +1,148 @@
 # Changelog
 
+## [4.44.17] — 2026-12-02
+
+### Perché la 4.44.12 non è mai arrivata in produzione
+- **Causa trovata**: `sweat.js` (nato nella 4.44.12) **non era copiato dal
+  `Dockerfile`**. `routes/coaching.js` lo richiede all'avvio, quindi il
+  container moriva prima di ascoltare e Render restava sulla **4.44.11** (in
+  esecuzione: `GET /healthz` → `4.44.11`, mentre su GitHub c'era la 4.44.12).
+  Nella 4.44.12 lo stesso errore lasciava rossa la CI.
+- **Difetto corretto — tasso di 0 ml/h**: `sweat.js` accettava una perdita di
+  zero (peso da 70 a 70,5 kg con 500 ml bevuti) e restituiva `0 ml/h`, un numero
+  inventato invece di un errore. Ora zero o negativo si rifiuta con il perché.
+- **Guardia nuova**: `test/docker-contract.test.js` ora controlla che **ogni file
+  richiesto all'avvio** da `server.js` e da `routes/*.js` entri nell'immagine
+  Docker. Era il buco che ha lasciato la 4.44.12 su GitHub e la 4.44.11 in
+  produzione.
+- **Controllo sintassi**: `sweat.js` entra nell'elenco di `npm run check`, così
+  `node --check` lo controlla e la CI non può più ignorarlo.
+- **Prova**: `test/sweat.test.js` (zero rifiutato) e `test/docker-contract.test.js`
+  (file richiesti all'avvio dentro l'immagine). **Non provato qui**: la build e la
+  suite, che girano su GitHub Actions (il container del preview non parte perché
+  gli mancano le variabili d'ambiente; da qui non ho i log).
+
+## [4.44.16] — 2026-12-02
+
+### Revisione con occhi nuovi dei tre rilasci (4.44.13–4.44.15)
+- **Dato morto corretto — la porzione salvata**: `cleanDish` conservava `unit` e
+  `grams`, ma la ricerca mostrava le unità generiche e i grammi scritti sopra.
+  Ora `portions.js`/`extras.js` offrono «porzione salvata ≈ N g» come dose di
+  partenza (selezionata), il numero di porzioni la moltiplica, e la frase
+  «unità salvata» del 4.44.14 diventa vera.
+- **Limiti allineati**: `per100` accettava una voce da 3000 g mentre `cleanDish`
+  si fermava a 2000, quindi un pasto grande non si poteva salvare con un errore
+  che parlava di grammature. Ora il piatto accetta 1–3000 g, come il diario.
+- **Nota irraggiungibile corretta**: il piano dell'installazione tornava
+  `show: false` con una nota che nessuno avrebbe letto. Su Android e desktop
+  senza evento (Firefox) il riquadro ora dice quale browser installa davvero
+  («menù ⋮ → Installa app», «Chrome o Edge»), e una piattaforma sconosciuta
+  resta nascosta invece di inventare istruzioni.
+- **Riquadro che arriva tardi**: `beforeinstallprompt` può arrivare dopo il
+  primo disegno; ora l'ascolto ridisegna, così il riquadro non aspetta il giro
+  successivo.
+- **Prova vera della rotta nuova**: `test/dish.test.js` avvia il server e
+  controlla `POST` (salva), lo stesso nome (aggiorna, un solo piatto), un altro
+  atleta (non lo vede), il coach (`403`), `DELETE` (toglie) e `DELETE` di nuovo
+  (`404`). Prima la rotta era provata solo dalla funzione pura.
+- **Roadmap**: nessun passo nuovo, **79/91** resta lo stesso: le correzioni
+  rendono veri i passi M15-07 e M15-08 già chiusi.
+- **Prova**: `test/dish.test.js` (nuovo blocco HTTP e porzione salvata) e
+  `test/install.test.js` (browser senza evento, piattaforma sconosciuta).
+  **Non provato**: l'installazione vera su un telefono e la resa in un browser
+  (il container del preview non parte; vedi `WORKLOG.md`).
+
+## [4.44.15] — 2026-12-02
+
+### L'app si installa dal telefono, e lo dice
+- **Decisione (M15-02)**: **si resta PWA**. Nessuna app negli store, nessuna
+  build e nessuna revisione per ogni rilascio; fuori dall'app si arriva con
+  email, Telegram e WhatsApp (M3-06), mai con una notifica a app chiusa. Il
+  pulsante di installazione, promesso dal README, mancava: c'era il manifest ma
+  nessun punto in cui il browser potesse proporlo.
+- **`install.js`** (puro, `window.FCInstall`): `plan` decide cosa mostrare in
+  Profilo. Il **pulsante** compare solo quando il browser ha offerto davvero la
+  scelta (`beforeinstallprompt`); su **iPhone e iPad** scrive i passi veri di
+  Safari (Condividi → Aggiungi a Home), compreso l'iPad che si presenta come un
+  Mac (più di un punto di tocco); già installata non chiede niente; «Non ora»
+  vale **trenta giorni**; un browser che non installa lo dice invece di mostrare
+  un pulsante che non farebbe niente.
+- **Interfaccia** (`extras.js`): l'evento del browser si conserva appena arriva
+  (altrimenti si perde al primo render), il riquadro «Installa l'app» sta in
+  Profilo dell'atleta, e la scelta rimandata si ricorda in locale.
+- **Caricamento**: `index.html` carica `install.js` prima di `extras.js`, il
+  service worker lo precarica, il server lo serve e l'immagine Docker lo copia;
+  `package.json` lo controlla con `node --check`.
+- **Roadmap**: **M15-02** chiuso come decisione e nuovo **M15-08** chiuso con la
+  prova nel codice; totale **79/91**.
+- **Prova** in `test/install.test.js` (piattaforma, pulsante solo con l'evento,
+  passi di Safari, iPad come Mac, già installata, trenta giorni, collegamento e
+  ordine di caricamento). **Non provato**: l'installazione vera su un telefono e
+  la resa in un browser, che richiedono un dispositivo e l'app aperta.
+
+## [4.44.14] — 2026-12-02
+
+### I miei piatti: il ristorante si salva una volta e si riusa
+- **`product.js`** (`cleanDish`, puro e condiviso): il piatto del ristorante o
+  di casa d'altri diventa un alimento con i valori **per 100 g**, la porzione
+  stimata (1–2000 g) e l'unità usata (cucchiaio, trancio, unità). Lo stesso
+  nome aggiorna il piatto invece di duplicarlo. Niente numeri inventati: senza
+  calorie né macro il piatto non si salva, i macro fuori da 0–100 si rifiutano, e
+  le calorie che si scostano dai macro oltre un quarto si ricalcolano 4/4/9.
+- **`portions.js`** (`per100`): una voce già nel diario (grammi e valori della
+  dose) torna ai valori per 100 g, con la stessa coerenza 4/4/9; senza grammi o
+  senza valori si rifiuta invece di stimare.
+- **Rotta** `POST /api/product/dish` (lo registra l'atleta, massimo 60 piatti) e
+  `DELETE` per toglierlo; l'elenco viaggia nel payload del diario
+  (`myDishes`), così la ricerca dell'atleta lo vede subito. Il piatto personale
+  **non entra** nella libreria del coach e non appare agli altri atleti.
+- **Archivio**: `migrations.js` dà `myDishes: []` a ogni atleta esistente senza
+  cambiare la versione dello schema: un archivio vecchio continua a leggersi.
+- **Interfaccia** (`extras.js`): «Salva nei miei piatti» sulla voce del diario
+  arrivata da un database esterno o scritta a mano; i piatti salvati compaiono
+  **prima** dei database esterni nella ricerca (con la stessa forma senza
+  accenti), con «×» per eliminarli.
+- **Roadmap**: nuovo **M15-07** chiuso con la prova nel codice; totale **77/90**.
+  M15-04 (la banca dati dei ristoranti) resta **manuale**: si salva il proprio
+  piatto, non si legge il menù di un ristorante qualsiasi.
+- **Prova** in `test/dish.test.js` (nome, porzione, valori, rifiuti, 4/4/9,
+  rotta, archivio e interfaccia) e in `test/portions.test.js` (`per100`,
+  `normalize`). **Non provato**: la resa in un browser vero e la rotta su un
+  archivio di produzione, che richiedono di aprire l'app.
+
+## [4.44.13] — 2026-12-02
+
+### Porzioni a occhio: la quantità senza bilancia
+- **`portions.js`** (puro, `window.FCPortions`): `estimate` trasforma un'unità
+  di casa (cucchiaio, cucchiaino, tazza, bicchiere, fetta, palmo, pugno,
+  manciata, porzione, piatto, trancio, panino, quadretto, barretta, bustina,
+  misurino, pallina, coppetta, unità) e quante porzioni in **grammi**, calorie
+  e macro, letti dai valori per 100 g dell'alimento. I grammi si arrotondano a
+  5 g sopra i 20, perché una stima al grammo sarebbe finta precisione.
+- **La forma viene dal nome prima che dalla categoria**: «tonno sott'olio» è un
+  palmo di carne e non un cucchiaio d'olio, «latte di soia» è un bicchiere, la
+  pasta secca si pesa **a crudo** (una porzione sono 80 g) e quella già cotta a
+  piatto (250 g), il pane a fette (35 g), la carne a palmo (100 g, senza dita),
+  la frutta a unità media (150 g), il formaggio grattugiato a cucchiaio (15 g).
+- **Niente numeri inventati**: un alimento senza valori per 100 g non viene
+  stimato e l'app lo dice («scrivi i grammi»), un'unità che non ha senso per
+  quell'alimento non compare (niente tazze di pane), e una quantità fuori da
+  0,5–20 porzioni si rifiuta.
+- **Interfaccia** (`extras.js`): nella ricerca del diario ogni risultato offre
+  «grammi» come prima **oppure** una porzione a occhio con quante porzioni; la
+  voce entra nel diario con i grammi stimati, che si correggono con «Salva» come
+  tutte le altre, e la scheda dice che la stima è indicativa.
+- **Caricamento**: `index.html` carica `portions.js` prima di `extras.js`, il
+  service worker lo precarica, il server lo serve e l'immagine Docker lo copia;
+  `package.json` lo controlla con `node --check`.
+- **Roadmap**: **M15-03** chiuso con la decisione del 02/12/2026 (nessun
+  fornitore di visione: l'inserimento resta manuale, con la stima a occhio) e
+  nuovo **M15-06** chiuso con la prova nel codice. Totale **76/89**.
+- **Prova** in `test/portions.test.js`: forma, unità proposte, grammi, calorie e
+  macro, i rifiuti, e un controllo su **ogni alimento della libreria** (unità nota
+  e fra 3 e 400 g). **Non provato**: la resa in un browser vero, che richiede di
+  aprire il diario e cercare un alimento.
+
 ## [4.44.12] — 2026-12-02
 
 ### Test del sudore: quanto bere all'ora

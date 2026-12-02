@@ -57,14 +57,14 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Schermata | A cosa serve | Da sapere |
 |---|---|---|
 | Oggi | il piano del giorno, calorie e macro | — |
-| Diario | sei pasti, grammature modificabili, ricerca alimenti | importa anche un CSV da MyFitnessPal o simili |
+| Diario | sei pasti, grammature modificabili, ricerca alimenti | importa anche un CSV da MyFitnessPal o simili; senza bilancia si sceglie una **porzione a occhio** (cucchiaio, tazza, palmo) e la dose stimata si corregge dopo; il **piatto del ristorante** si salva una volta con «Salva nei miei piatti» e torna nella ricerca |
 | Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
 | Allenamenti | attività sincronizzate dai servizi collegati | Garmin, Polar, COROS o Intervals.icu |
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
 | Ricette | ricette con ingredienti e macro | — |
 | Messaggi | scrive al coach, riceve risposte | le notifiche sono in app |
-| Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, esci | — |
+| Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
 indirizzo privato (`/api/calendar/ics_….ics`) e lo si incolla in Calendario →
