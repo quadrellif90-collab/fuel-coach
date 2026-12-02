@@ -21,3 +21,7 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Artefatti di consegna: li scrive `scripts/package.js` per il cliente, non sono
+# parte dei sorgenti (PROVENANCE.txt lo scrive il workflow delle impronte).
+PACCHETTO.txt
