@@ -2508,7 +2508,9 @@ async function api(req, res, pathname, searchParams) {
       return strava && strava.connected && String(strava.athleteId || '') === event.ownerId;
     }) || null;
     if (!target) return sendJson(res, 200, { ok: true, ignored: 'nessun atleta collegato' });
-    if (!storageReady) return sendJson(res, 202, { ok: true, queued: false });
+    /* Archivio non pronto: meglio dirlo a Strava (che riproverà) che fingere di
+       aver messo in coda un evento che nessuno leggerà. */
+    if (!storageReady) return sendJson(res, 503, { error: 'archivio in caricamento, riprova tra poco' });
     /* La risposta parte adesso e la sincronizzazione avviene dopo: Strava non
        aspetta il fornitore, e un errore si scrive solo nel registro. */
     setImmediate(function () {

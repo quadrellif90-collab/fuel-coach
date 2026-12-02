@@ -329,7 +329,8 @@ test('il copyright esce con ogni risposta e la pagina lo mostra', function () {
   const server = read('server.js');
   assert.match(server, /'X-Copyright':/, 'manca l’intestazione X-Copyright');
   assert.match(server, /'X-License':/, 'manca l’intestazione X-License');
-  assert.match(server, /pathname === '\/api\/license'/, 'manca la rotta pubblica della licenza');
+  /* La rotta è pubblica e vive in routes/public.js: il test la cerca lì. */
+  assert.match(read('routes/public.js'), /path === '\/api\/license'/, 'manca la rotta pubblica della licenza');
   assert.match(server, /'\/LICENSE': \['LICENSE'/, 'i termini non sono serviti dal sito');
 
   const index = read('index.html');
