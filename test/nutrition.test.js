@@ -119,3 +119,25 @@ test('la lista si copia come testo, per reparto', function () {
   assert.match(text, /Pasta — 100 g/);
   assert.match(text, /CARNE/);
 });
+
+
+test('la lista della spesa divide per reparto anche gli alimenti della libreria locale (cat)', function () {
+  const catalogue = [
+    { id: 'f1', name: 'Pasta', cat: 'Cereali', unit: 'g' },
+    { id: 'f2', name: 'Petto di pollo', cat: 'Carne', unit: 'g' },
+    { id: 'f3', name: 'Yogurt', category: 'Latticini', unit: 'g' }
+  ];
+  const who = athlete({
+    week: ['s_misto', null, null, null, null, null, null],
+    nutritionMode: 'manuale',
+    dayLoad: ['riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo']
+  });
+  const schemes = [{
+    id: 's_misto',
+    name: 'Misto',
+    load: 'moderato',
+    meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }, { foodId: 'f2', grams: 100 }, { foodId: 'f3', grams: 100 }] }]
+  }];
+  const found = N.shoppingList(who, schemes, catalogue, { presets: {} });
+  assert.deepEqual(Object.keys(found.groups).sort(), ['Carne', 'Cereali', 'Latticini'], 'un reparto per categoria, non tutto sotto Altro');
+});

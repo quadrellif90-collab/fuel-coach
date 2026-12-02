@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.44.10] — 2026-12-02
+
+### La lista della spesa divisa per reparto
+- **`nutrition.shoppingList`** leggeva solo `food.category`, ma gli alimenti
+  della libreria locale hanno `cat`: la lista finiva **tutta sotto «Altro»**
+  (33 alimenti in un reparto solo). Ora legge `category` o `cat`. Prova in
+  `test/nutrition.test.js`.
+- **Trovato e non ancora corretto** (lo dico perché è vero):
+  - `product.summary` chiama «settimana» i sette giorni a ritroso da oggi
+    (2026-11-26 → 2026-12-02), mentre il piano e il calendario mostrano la
+    settimana da lunedì a domenica (30 nov → 6 dic): la stessa parola, due
+    finestre. La correzione è `from = week(today)` in `product.js`, ma cambia
+    i riepiloghi e va fatta con i suoi test.
+  - Nel **Profilo dell'atleta** compaiono riquadri da staff («Servizi
+    nutrizionali» con identificativo e chiave, «Messaggistica» con webhook
+    Slack): vanno nascosti quando `ROLE === 'atleta'` in `app.js`.
+  - Nella scheda **Salute** l'atleta vede il modulo del check-in anche senza
+    consenso ai dati di salute: il server rifiuta il salvataggio, quindi la
+    scheda deve dirlo **prima** con il rimando al consenso in Profilo
+    (`extras-health.js`, `ME.healthConsent`).
+  - La pagina in background si dipinge di un colore piatto: è dell'app che il
+    telefono tiene in secondo piano, non un difetto del servizio.
+
 ## [4.44.9] — 2026-12-02
 
 ### Il nutrizionista ora ha i suoi comandi

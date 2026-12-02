@@ -122,7 +122,10 @@ function shoppingList(athlete, schemes, foods, options) {
     return {
       foodId: foodId,
       name: String(food.name || foodId),
-      category: String(food.category || 'Altro'),
+      /* Il reparto è `category` negli alimenti importati e `cat` in quelli
+         della libreria locale: senza entrambi, la lista della spesa finiva tutta
+         sotto «Altro» invece che per reparto. */
+      category: String(food.category || food.cat || 'Altro'),
       grams: Math.round(totals[foodId]),
       unit: food.unit === 'ml' ? 'ml' : 'g'
     };
