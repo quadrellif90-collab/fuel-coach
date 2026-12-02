@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.41.0] — 2026-12-02
+
+### Il webhook Strava sincronizza senza polling
+- **Verifica** (`integrations.stravaWebhookVerify`, `GET /api/strava/webhook`): si
+  risponde con `hub.challenge` solo se `hub.mode` è `subscribe` e
+  `hub.verify_token` è quello di `STRAVA_WEBHOOK_VERIFY_TOKEN`; senza il token sul
+  server, o con uno diverso, la verifica è rifiutata con `403`.
+- **Eventi** (`integrations.stravaEventOf`, `POST /api/strava/webhook`): solo
+  `object_type: activity` con `aspect_type` `create` o `update` toccano il diario, e
+  solo per l'atleta collegato con quel `owner_id`. La **risposta parte prima**
+  della sincronizzazione (`202 queued`), perché Strava chiude la connessione se
+  aspetta; un errore del fornitore si scrive solo nel registro e la
+  sincronizzazione periodica riproverà.
+- **Senza il webhook resta la sincronizzazione periodica**: il token di verifica è
+  facoltativo e `.env.example` lo dichiara senza il valore.
+- **Roadmap**: **M11 15/15**, totale **65/75**. Prova in
+  `test/strava-webhook.test.js`.
+
 ## [4.40.0] — 2026-12-02
 
 ### L'API delle automazioni è scritta e resta vera

@@ -17,7 +17,7 @@ test('ogni milestone ha passi e ogni passo ha una regola', function () {
   assert.deepStrictEqual(roadmap.validate(markdown), [], roadmap.validate(markdown).join('; '));
   const parsed = roadmap.parse(markdown);
   assert.equal(parsed.milestones.length, 12);
-  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 74);
+  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 75);
   assert.deepStrictEqual(parsed.orphans, []);
 });
 

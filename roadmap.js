@@ -329,6 +329,11 @@ const RULES = [
   { id: 'M11-14', evidence: [
     { file: 'API.md' },
     { file: 'test/api-docs.test.js' }
+  ] },
+  { id: 'M11-15', evidence: [
+    { file: 'integrations.js', has: 'stravaWebhookVerify' },
+    { file: 'server.js', has: "'/api/strava/webhook'" },
+    { file: 'test/strava-webhook.test.js' }
   ] }
 ];
 

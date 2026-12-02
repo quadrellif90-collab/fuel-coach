@@ -45,7 +45,7 @@ const nutritionBook = require('./nutrition.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.40.0';
+let APP_VERSION = '4.41.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2427,6 +2427,47 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/session' && req.method === 'GET') {
     return sendJson(res, 200, sessionInfo(sess));
+  }
+
+  /* ==================== webhook Strava ==================== */
+  /* Strava chiama senza sessione: la richiesta si autentica con il token di
+     verifica e la risposta parte entro due secondi, perché Strava chiude la
+     connessione se aspetta. Gli eventi che non toccano il diario si ignorano. */
+  if (pathname === '/api/strava/webhook' && req.method === 'GET') {
+    const verify = integrations.stravaWebhookVerify(
+      (searchParams && searchParams.toString()) || '',
+      process.env.STRAVA_WEBHOOK_VERIFY_TOKEN
+    );
+    if (!verify.ok) return sendJson(res, 403, { error: verify.error });
+    return sendJson(res, 200, { 'hub.challenge': verify.challenge });
+  }
+
+  if (pathname === '/api/strava/webhook' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const event = integrations.stravaEventOf(body);
+    if (!event.handle) return sendJson(res, 200, { ok: true, ignored: event.reason });
+    const target = state.athletes.find(function (a) {
+      const strava = a && a.integrations && a.integrations.strava;
+      return strava && strava.connected && String(strava.athleteId || '') === event.ownerId;
+    }) || null;
+    if (!target) return sendJson(res, 200, { ok: true, ignored: 'nessun atleta collegato' });
+    if (!storageReady) return sendJson(res, 202, { ok: true, queued: false });
+    /* La risposta parte adesso e la sincronizzazione avviene dopo: Strava non
+       aspetta il fornitore, e un errore si scrive solo nel registro. */
+    setImmediate(function () {
+      fetchStravaActivitiesFor(target)
+        .then(function (activities) { return saveSyncedActivities(target, 'strava', activities); })
+        .then(function (result) {
+          state.updatedAt = Date.now();
+          return persist().then(function () {
+            if (result && result.added) {
+              audit({ role: 'sistema', user: 'strava-webhook', action: 'strava.webhook', target: target.id, ok: true, meta: { added: result.added } });
+            }
+          });
+        })
+        .catch(function () { /* la sincronizzazione periodica riproverà */ });
+    });
+    return sendJson(res, 202, { ok: true, queued: true });
   }
 
   /* Le condizioni si accettano con un consenso esplicito: la schermata compare

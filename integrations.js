@@ -351,10 +351,40 @@ async function searchOpenFoodFacts(query) {
   });
 }
 
+/* Webhook Strava: due cose pure, così `test/strava-webhook.test.js` le prova.
+   - `stravaWebhookVerify`: la verifica all'iscrizione, con il token del server;
+   - `stravaEventOf`: quali eventi toccano il diario e di quale atleta.
+   Gli altri eventi si ignorano invece di sbagliare: Strava ne manda molti. */
+function stravaWebhookVerify(search, expected) {
+  const params = new URLSearchParams(String(search == null ? '' : search).replace(/^\?/, ''));
+  const mode = String(params.get('hub.mode') || '');
+  const given = String(params.get('hub.verify_token') || '');
+  const expectedToken = String(expected || '');
+  const challenge = String(params.get('hub.challenge') || '');
+  if (mode !== 'subscribe') return { ok: false, error: 'modo non valido' };
+  if (!expectedToken) return { ok: false, error: 'manca il token di verifica sul server' };
+  if (given !== expectedToken) return { ok: false, error: 'token di verifica diverso' };
+  if (!challenge) return { ok: false, error: 'manca la sfida da restituire' };
+  return { ok: true, challenge: challenge };
+}
+
+function stravaEventOf(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const objectType = String(b.object_type || '');
+  const aspect = String(b.aspect_type || '');
+  if (objectType !== 'activity') return { handle: false, reason: 'evento non gestito' };
+  if (['create', 'update'].indexOf(aspect) < 0) return { handle: false, reason: 'evento non gestito' };
+  const ownerId = String(b.owner_id || '').trim();
+  if (!ownerId) return { handle: false, reason: 'manca il proprietario' };
+  return { handle: true, ownerId: ownerId, objectId: String(b.object_id || '') };
+}
+
 module.exports = {
   searchPubMed,
   searchOpenFoodFacts,
   searchOpenFoodFactsByBarcode,
+  stravaWebhookVerify,
+  stravaEventOf,
   searchFoods,
   searchLocalFoods,
   searchUsdaFoods,

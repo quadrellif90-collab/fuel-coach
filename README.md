@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.40.0** (vedi `CHANGELOG.md`).
+Versione corrente: **4.41.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [ADMIN.md](ADMIN.md).
@@ -174,6 +174,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API facoltativa | vuoto |
 | `USDA_API_KEY` | chiave gratuita FoodData Central; senza si usa `DEMO_KEY` | `DEMO_KEY` |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava facoltativo | vuoto |
+| `STRAVA_WEBHOOK_VERIFY_TOKEN` | token di verifica del webhook Strava (facoltativo: senza, resta la sincronizzazione periodica) | vuoto |
 | `EMAIL_PROVIDER` | fornitore delle email: `resend` (predefinito), `sendgrid`, `mailgun`, `brevo` | `resend` |
 | `FC_SECRET_KEY` | chiave di cifratura dei token; senza, è derivata dalla chiave di servizio | derivata |
 | `CRON_SECRET` | sveglia esterna: `POST /api/cron/tick` con `x-cron-secret` | vuoto |

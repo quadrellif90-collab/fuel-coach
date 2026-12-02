@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 64/74 chiusi · 86% -->
+<!-- riepilogo: 65/75 chiusi · 87% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -285,7 +285,7 @@ senza aggiungere funzioni nuove.
 
 ## M11 — I quattordici ambiti, quello che mancava
 
-<!-- stato: 14/14 chiusi -->
+<!-- stato: 15/15 chiusi -->
 
 Dei quattordici ambiti del brainstorming, queste sono le tre cose che mancavano
 **e che un file può dimostrare**. Le altre o non sono codice (listino, DPIA,
@@ -342,3 +342,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
 - [x] **M11-14** L'API delle automazioni è scritta e resta vera (P2)
   - *Prova*: `API.md`, `test/api-docs.test.js` (ogni percorso e ogni limite del documento esiste nel codice), il rimando nel README.
   - *Accetta quando*: token personale e `POST /api/ingest` sono documentati con payload, limiti ed errori, nessun token vero sta nel documento, e se il codice cambia senza il documento la CI diventa rossa.
+
+- [x] **M11-15** Il webhook Strava sincronizza senza polling (P2)
+  - *Prova*: `integrations.js` (`stravaWebhookVerify`, `stravaEventOf`), `GET`/`POST /api/strava/webhook` in `server.js`, `test/strava-webhook.test.js`.
+  - *Accetta quando*: la verifica risponde con la sfida solo con il token del server, solo le attività create o aggiornate dell'atleta collegato toccano il diario, la risposta a Strava parte **prima** della sincronizzazione (`202`), e gli altri eventi si ignorano invece di sbagliare.
