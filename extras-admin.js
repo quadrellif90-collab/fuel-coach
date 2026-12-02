@@ -58,11 +58,15 @@
     var d = data.system;
     if (!d) return card('Stato del sistema', failure('system') || '<p class="hint">Lettura in corso…</p>');
     var rows = list(d.rows).map(function (row) {
-      return '<tr><td><b>' + esc(row.label) + '</b></td><td>' + badge(row.state) + '</td>' +
-        '<td>' + esc(row.value) + '</td><td class="hint">' + esc(row.hint) + '</td></tr>';
+      /* Il «perché conta» sta sotto la voce, non in una quarta colonna: su un
+         telefono una quarta colonna taglia le altre fuori schermo. */
+      return '<tr><td><b>' + esc(row.label) + '</b>' +
+        (row.hint ? '<div class="hint" style="margin:2px 0 0">' + esc(row.hint) + '</div>' : '') + '</td>' +
+        '<td>' + badge(row.state) + '</td>' +
+        '<td>' + esc(row.value) + '</td></tr>';
     }).join('');
     return card('Stato del sistema',
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Cosa</th><th>Stato</th><th>Valore</th><th>Perché conta</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Cosa</th><th>Stato</th><th>Valore</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
       'Ogni riga ha la sua soglia dichiarata. «Spento» è un servizio facoltativo non configurato, non un guasto; «guasto» è qualcosa che non funziona.');
   }
 
@@ -76,7 +80,7 @@
     return card('Quote',
       '<div class="table-wrap"><table class="table"><thead><tr><th>Cosa</th><th>In uso</th><th>Tetto</th><th>Stato</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="row wrap" style="gap:8px;margin-top:10px;align-items:flex-end">' +
-        '<label class="field" style="max-width:240px"><span>Anteprima con un altro tetto per gli atleti</span>' +
+        '<label class="field" style="flex:1 1 180px;max-width:none"><span>Anteprima con un altro tetto per gli atleti</span>' +
         '<input class="input" id="quotaAthletes" type="number" min="1" max="10000" value="' + esc(data.limit || '') + '"></label>' +
         '<button class="btn sm" data-admin-system="quota-preview">Vedi con questo tetto</button>' +
         '<button class="btn sm ghost" data-admin-system="reset">Torna ai tetti dichiarati</button>' +

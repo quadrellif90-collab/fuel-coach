@@ -4094,8 +4094,10 @@
             '<button class="btn sm ghost" data-act="adminExport">Scarica tutto</button>' +
           '</div>' +
         '</div>' +
-        '<div class="tabs">' + adminTabs().map(function (t) {
-          return '<button data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
+        /* Le tab amministrative sono nove: su un telefono una riga che va a capo
+           le taglia fuori schermo. Si scorrono invece di perdersi. */
+        '<div class="tabs" style="overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch">' + adminTabs().map(function (t) {
+          return '<button style="flex:0 0 auto" data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
         }).join('') + '</div>' +
         '<div class="card-body" id="adminBody">' + adminBody() + '</div>' +
       '</div>';

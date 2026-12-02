@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.44.8] — 2026-12-02
+
+### Difetti visti nell'interfaccia, corretti
+- **Il badge del ruolo nello Staff mostrava `coach` a tutti i non amministratori**
+  (`extras-governance.js`): una nutrizionista appariva coi permessi sbagliati
+  accanto al nome. Ora il badge dice `nutrizionista`, `coach` o `amministratore`.
+- **La tabella «Stato del sistema» tagliava le righe fuori schermo** su un
+  telefono: la quarta colonna spingeva fuori il valore. Il motivo ora sta
+  **sotto la voce**, con tre colonne che entrano nello schermo.
+- **I comandi della riga Staff sbordavano** la card: la tendina e «Nuova password»
+  restavano fuori schermo. Ora vanno a capo sotto il nome invece di uscire.
+- **Le nove tab di Amministrazione uscivano a destra** («Sistema» e «Integrità»
+  non raggiungibili). Ora la striscia **scorre** in orizzontale.
+- **Il campo «Anteprima con un altro tetto»** era largo quanto la colonna e
+  lasciava il pulsante fuori: ora va a capo sotto il campo.
+- Nessuna regola cambiata: solo disposizione e il badge sbagliato.
+
 ## [4.44.7] — 2026-12-02
 
 ### La graffa mancante che ha tenuto Render sulla 4.44.5

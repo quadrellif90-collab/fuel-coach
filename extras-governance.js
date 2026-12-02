@@ -33,14 +33,16 @@
       return '<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)">' +
         '<div style="min-width:0;flex:1 1 200px">' +
           '<b>' + esc(s.name) + '</b> ' +
-          (s.role === 'admin' ? badge(true, 'amministratore') : '<span class="badge">coach</span>') + ' ' +
+          (s.role === 'admin' ? badge(true, 'amministratore')
+            : s.role === 'nutrizionista' ? '<span class="badge">nutrizionista</span>'
+            : '<span class="badge">coach</span>') + ' ' +
           (s.disabled ? badge(false, 'disattivato') : badge(true, 'attivo')) +
           '<div class="hint">' + esc(s.user) + ' · ultimo accesso ' + esc(when(s.lastLoginAt)) + '</div>' +
         '</div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-start;flex:0 0 auto">' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-start;flex:1 1 100%">' +
           /* Il ruolo si cambia da qui: l'amministratore può trasformare un
              coach in nutrizionista (e viceversa) senza ricreare l'account. */
-          '<select class="input" style="width:auto;min-width:130px" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
+          '<select class="input" style="min-width:110px" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
             [['coach', 'Coach'], ['nutrizionista', 'Nutrizionista'], ['admin', 'Amministratore']].map(function (pair) {
               return '<option value="' + pair[0] + '"' + (s.role === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
             }).join('') +
