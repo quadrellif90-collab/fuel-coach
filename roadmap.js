@@ -42,7 +42,9 @@ const RULES = [
   { id: 'M0-03', evidence: [
     { file: 'LICENSE' },
     { file: 'server.js', has: "'X-Copyright':" },
-    { file: 'server.js', has: '/api/license' }
+    /* La rotta è pubblica e sta in routes/public.js: il marcatore segue il
+       codice, non il file dove stava prima. */
+    { file: 'routes/public.js', has: '/api/license' }
   ] },
   { id: 'M0-04', evidence: [
     { file: 'privacy.js' },

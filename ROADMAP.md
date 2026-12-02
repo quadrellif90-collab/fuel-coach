@@ -39,7 +39,7 @@ repository, non promesse.
   - *Prova*: `scripts/verify-backup-restore.js` e la sua chiamata nel workflow Backup.
   - *Accetta quando*: una corsa di backup finisce con un ripristino riuscito, non solo con un file caricato.
 - [x] **M0-03** Licenza proprietaria e copyright su ogni risposta
-  - *Prova*: `LICENSE`, intestazione `X-Copyright` e rotta `/api/license` nel server.
+  - *Prova*: `LICENSE`, intestazione `X-Copyright` e rotta `/api/license` in `routes/public.js`.
 - [x] **M0-04** Condizioni e privacy accettate al primo accesso, con versione e data
   - *Prova*: `TERMS_VERSION` nel server, `privacy.js`, registro `terms.accept`.
 - [x] **M0-05** CI su tre versioni di Node, segreti e dipendenze
