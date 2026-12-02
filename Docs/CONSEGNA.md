@@ -20,6 +20,7 @@ riceve: quello è il foglio da allegare alla consegna.
 | Voce | Cosa è |
 |---|---|
 | Programma | il repository completo: `server.js`, l'interfaccia, i moduli, le prove, l'immagine Docker |
+| Dati dimostrativi | **20 atleti** (alcuni con la settimana già compilata), **221 alimenti**, **7 schemi**; nascono da soli su un archivio nuovo (`data.js`), e `POST /api/admin/reset` li rimette cancellando il resto |
 | Archivio | un progetto **Supabase suo** (piano Free: un documento JSON, 500 MB); lo schema è `supabase/schema.sql` |
 | Servizio | un servizio **Render suo** (o un altro host con Docker), con il suo indirizzo |
 | Guide | `README`, `Docs/GUIDA-COACH.md`, `Docs/ADMIN.md`, `Docs/RUNBOOK.md`, `Docs/API.md` |

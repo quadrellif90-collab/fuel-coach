@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.36] — 2026-12-02
+
+### I numeri dei dati dimostrativi sono quelli veri
+- **Le guide dicevano 21 atleti e 8 schemi; `data.js` ne crea 20 e 7**
+  (`a_01`…`a_20`, `s_riposo`/`s_lavori`/`s_palestra`/`s_medio`/`s_lungo`/
+  `s_moltolungo`/`s_gara`). Corretti `Docs/COMMERCIAL.md` e `Docs/GUIDA-COACH.md`
+  (elenco degli schemi) e il conteggio del ripristino misurato.
+- **`Docs/CONSEGNA.md`**: nuova riga «Dati dimostrativi» — cosa nasce su un
+  archivio nuovo (20 atleti, alcuni con la settimana già compilata, 221 alimenti,
+  7 schemi) e che `POST /api/admin/reset` li rimette cancellando il resto.
+- **Nessun codice cambiato**: i dati dimostrativi erano già lì, e su un archivio
+  esistente non si sovrascrivono.
+
 ## [4.44.35] — 2026-12-02
 
 ### Il pacchetto per la vendita, completo e controllato

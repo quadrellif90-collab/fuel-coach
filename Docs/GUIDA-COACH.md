@@ -36,14 +36,14 @@ la versione delle condizioni la fa ricomparire a tutti.
 
 ## 2. I primi dieci minuti
 
-1. **Atleti** (menù a sinistra): ci sono 21 atleti dimostrativi. Apri uno e
+1. **Atleti** (menù a sinistra): ci sono 20 atleti dimostrativi. Apri uno e
    guarda la scheda: Piano, Diario, Allenamenti, Check-in e test, Radar, Salute,
    Ricette, Profilo, Messaggi, Progressi.
 2. **Invita una persona vera**: nella scheda atleta, pulsante **Invito**. Si
    crea un indirizzo da mandare all'atleta: lui sceglie la propria password e
    entra. Nel frattempo la sua password provvisoria si legge in
    Amministrazione → **Utenti** (serve per consegnarla a voce).
-3. **Schemi**: sono i piani alimentari (8 già presenti). Se ne crea uno nuovo e
+3. **Schemi**: sono i piani alimentari (7 già presenti: riposo, breve, forza, medio, lungo, molto lungo, gara). Se ne crea uno nuovo e
    si assegna ai giorni della settimana dell'atleta.
 4. **Alimenti**: 221 voci con fonti (Open Food Facts, USDA, libreria italiana).
    La ricerca funziona senza nessuna chiave.
@@ -180,7 +180,7 @@ resta chiuso fuori e le sessioni già aperte non cadono.
   cancellazione, anche ripristinando una copia vecchia non riappare.
 
 Ripristino: Amministrazione → Backup → *Ripristina* su una copia, davanti alla
-conferma scritta. Misurato: 21 atleti e 221 alimenti in circa mezzo secondo.
+conferma scritta. Misurato: 20 atleti e 221 alimenti in circa mezzo secondo.
 
 ---
 

@@ -8,7 +8,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 
 | Voce | Stato |
 |---|---|
-| Applicazione | funzionante, 21 atleti, diario, calendario, salute, connessioni, radar |
+| Applicazione | funzionante, **20 atleti dimostrativi**, 221 alimenti, 7 schemi, diario, calendario, salute, connessioni, radar |
 | Archivio | **un solo documento JSON** per l'intera installazione (Supabase Free, 25 MB su 500 MB) |
 | Inquilini | **uno solo**: un amministratore titolare, che crea dal pannello **Staff** gli account di coach e nutrizionisti (e altri amministratori) |
 | Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo); recupero **solo dell'amministratore**, per email |
@@ -42,7 +42,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 
 1. ~~**Ripristino provato e misurato.**~~ **Chiuso (27/11/2026):** ripristino
    della copia più recente eseguito in uso sul sito live — «Ripristinati
-   21 atleti · 221 alimenti in 0,5 s», dati invariati, copia dello stato
+   20 atleti · 221 alimenti in 0,5 s», dati invariati, copia dello stato
    precedente creata prima di ogni sostituzione. Resta da provare: una copia
    vecchia su un'installazione di prova (recupero di istanza, non solo di dati).
 2. **Hosting sempre acceso.** Un servizio che dorme 15 minuti non è vendibile per

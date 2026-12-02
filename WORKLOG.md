@@ -1,6 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.35 (il pacchetto per la vendita); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.36 (i numeri dei dati dimostrativi); M15 6/8, 79/91.
+
+## Rilascio 4.44.36 — i numeri dei dati dimostrativi sono quelli veri
+
+- **Domanda del titolare**: «ci sono tutti gli atleti e gli schemi già impostati?»
+  Sì, e sono in `data.js`: **20 atleti** (`a_01`…`a_20`, alcuni con la settimana
+  già compilata), **221 alimenti**, **7 schemi**; nascono da soli su un archivio
+  nuovo (`seedState`) e non si sovrascrivono su uno esistente.
+- **Le guide dicevano 21 atleti e 8 schemi**: corrette `Docs/COMMERCIAL.md`
+  (applicazione e ripristino misurato) e `Docs/GUIDA-COACH.md` (atleti e schemi,
+  con l'elenco dei sette) — i numeri ora sono quelli del codice.
+- **`Docs/CONSEGNA.md`**: riga «Dati dimostrativi» con i numeri veri e
+  `POST /api/admin/reset` che li rimette cancellando il resto.
+- **Nessun codice cambiato**: era solo un disallineamento dei documenti.
 
 ## Rilascio 4.44.35 — il pacchetto per la vendita, completo e controllato
 
