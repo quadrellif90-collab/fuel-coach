@@ -1,6 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.32 (il coach è un account); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.33 (messaggi fra coach, nutrizionista e atleta); M15 6/8, 79/91.
+
+## Rilascio 4.44.33 — messaggi fra coach, nutrizionista e atleta
+
+- **Regola**: i messaggi sono di coach, nutrizionisti e atleti; **non verso
+  l'amministratore**, che li legge dalla scheda e dal registro e non vi scrive.
+- **Server** (`server.js`): `staffAuthorOf(sess)` (nome e ruolo di chi scrive,
+  anche per l'accesso storico `coach`), `threadCounterparts()` (coach e
+  nutrizionisti attivi, con l'accesso principale `coach` quando non c'è un
+  account coach). `GET /api/messages` aggiunge `counterparts` e `me`; `POST`
+  dello staff salva `authorId`, `authorName`, `authorRole` e rifiuta
+  l'amministratore con `403 messages-no-admin`; `POST` dell'atleta accetta `to`
+  (solo coach o nutrizionista attivi, altrimenti `400 messages-to`), salva
+  `to`/`toName` e crea la notifica per quel conto (senza scelta, come prima:
+  il coach).
+- **Interfaccia** (`extras-channels.js`): le bolle dicono chi ha scritto (nome e
+  ruolo) e «→ persona» per le risposte dell'atleta; la scheda dell'atleta si
+  chiama «Messaggi con il coach e il nutrizionista», chiede i `counterparts` una
+  volta per atleta e ha la tendina «A chi scrivi»; l'invio manda `to`.
+- **Prova**: `test/messages-http.test.js` — il coach scrive, il nutrizionista
+  creato dall'amministratore legge lo stesso thread con i nomi giusti, l'atleta
+  vede entrambi e risponde al nutrizionista (`toName` = «Anna Nutri»),
+  destinatario inventato `400`, amministratore `403` in scrittura e `200` in
+  lettura, «letta» cambia per lo staff.
+- **Documenti**: `README` (riga messaggi, vista atleta e paragrafo «Messaggi e
+  canali»), `Docs/GUIDA-COACH.md` (tabella delle viste).
+- **Prossimo nell'ordine concordato**: separazione dei compiti accesa di default,
+  con migrazione per l'archivio esistente.
 
 ## Rilascio 4.44.32 — niente account coach pre-creato
 

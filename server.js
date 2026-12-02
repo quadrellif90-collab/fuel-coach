@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.32';
+let APP_VERSION = '4.44.33';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -929,6 +929,29 @@ function setCoachPassword(password, setBy) {
   row.passwordSetBy = String(setBy || 'user');
   row.updatedAt = Date.now();
   return { row: row, undo: function () { row.password = previous.password; row.passwordSetBy = previous.passwordSetBy; row.updatedAt = previous.updatedAt; } };
+}
+
+/* ---------------- thread dei messaggi ---------------- */
+/* Il thread di un atleta è di coach, nutrizionisti e atleta: l'amministratore
+   lo legge e non vi partecipa (i messaggi non sono per lui). Ogni messaggio dice
+   chi lo ha scritto, così una conversazione a tre non si confonde. */
+const THREAD_ROLES = ['coach', 'nutrizionista'];
+
+function staffAuthorOf(sess) {
+  const row = sess && sess.staffId ? staffBook.byId(state.staff, sess.staffId) : null;
+  if (row) return { id: row.id, name: String(row.name || row.user || 'Staff'), role: String(row.role || '') };
+  if (sess && sess.role === 'coach') return { id: 'coach', name: 'Coach', role: 'coach' };
+  return { id: '', name: '', role: String(sess && sess.role || '') };
+}
+
+/* Le persone a cui l'atleta può scrivere: coach e nutrizionisti attivi. Senza
+   nessun coach fra gli account, l'accesso principale `coach` resta la via. */
+function threadCounterparts() {
+  const rows = staffBook.list(state && state.staff)
+    .filter(function (row) { return row && !row.disabled && THREAD_ROLES.indexOf(row.role) >= 0; })
+    .map(function (row) { return { id: row.id, name: String(row.name || row.user || 'Staff'), role: row.role }; });
+  if (!rows.some(function (row) { return row.role === 'coach'; })) rows.unshift({ id: '', name: 'Coach', role: 'coach' });
+  return rows;
 }
 
 /* ---------------- CSRF protection ---------------- */
@@ -4150,6 +4173,10 @@ async function api(req, res, pathname, searchParams) {
       athleteName: target.name,
       messages: thread.slice(-200),
       unread: unseen,
+      /* Chi c'è nel thread: per lo staff serve a sapere con chi parla l'atleta,
+         per l'atleta a scegliere a chi scrivere. */
+      counterparts: threadCounterparts(),
+      me: access.isStaff(sess.role) ? staffAuthorOf(sess) : { id: target.id, name: target.name, role: 'atleta' },
       contact: access.isStaff(sess.role) ? sanitizeStateForClient({ athletes: [{ id: target.id, contact: target.contact || null }] }).athletes[0].contact : undefined
     });
   }
@@ -4166,8 +4193,17 @@ async function api(req, res, pathname, searchParams) {
       : [];
 
     if (access.isStaff(sess.role)) {
+      /* I messaggi sono di coach, nutrizionisti e atleti: l'amministratore li
+         legge dalle schede e dal registro, e non vi scrive. */
+      if (sess.role === 'admin') {
+        return sendJson(res, 403, {
+          error: 'la messaggistica è di coach, nutrizionisti e atleti: l’amministratore la legge, non vi scrive',
+          code: 'messages-no-admin'
+        });
+      }
       const target = state.athletes.find(function (x) { return x.id === String(body.athleteId || ''); });
       if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+      const author = staffAuthorOf(sess);
       target.notes = Array.isArray(target.notes) ? target.notes : [];
       const note = {
         id: 'n_' + crypto.randomBytes(4).toString('hex'),
@@ -4175,23 +4211,32 @@ async function api(req, res, pathname, searchParams) {
         at: Date.now(),
         text: text,
         author: 'coach',
+        authorId: author.id,
+        authorName: author.name,
+        authorRole: author.role,
         vis: true,
         channels: requested
       };
       target.notes.push(note);
       state.updatedAt = Date.now();
       const delivery = requested.length && target.contact
-        ? await deliverToContact(target.contact, text, requested, 'Fuel Coach · messaggio del coach')
+        ? await deliverToContact(target.contact, text, requested, 'Fuel Coach · messaggio di ' + (author.name || 'coach'))
         : {};
       note.delivery = delivery;
       if (!(await persist())) return sendJson(res, 503, { error: 'messaggio non salvato, riprova' });
-      audit(auditFrom(req, sess, 'message.send', target.id, { channels: requested.length }));
+      audit(auditFrom(req, sess, 'message.send', target.id, { channels: requested.length, by: author.role }));
       return sendJson(res, 200, { ok: true, message: note, delivery: delivery });
     }
 
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'accesso non riconosciuto' });
     const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    /* A chi scrive: un coach o un nutrizionista del thread, non l'amministratore. */
+    const to = String(body.to || '');
+    const staffRow = to ? staffBook.byId(state.staff, to) : null;
+    if (to && (!staffRow || staffRow.disabled || THREAD_ROLES.indexOf(staffRow.role) < 0)) {
+      return sendJson(res, 400, { error: 'destinatario non valido: coach o nutrizionista', code: 'messages-to' });
+    }
     athlete.notes = Array.isArray(athlete.notes) ? athlete.notes : [];
     const message = {
       id: 'n_' + crypto.randomBytes(4).toString('hex'),
@@ -4199,13 +4244,18 @@ async function api(req, res, pathname, searchParams) {
       at: Date.now(),
       text: text,
       author: 'atleta',
+      authorName: String(athlete.name || 'Atleta'),
+      to: to,
+      toName: staffRow ? String(staffRow.name || staffRow.user || 'Staff') : '',
       vis: true,
       channels: requested
     };
     athlete.notes.push(message);
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'messaggio non salvato, riprova' });
-    void notifyCoachOfAthlete(athlete, 'messaggio', text.slice(0, 300));
+    /* Si avvisa la persona scelta; senza scelta resta il coach, come prima. */
+    if (staffRow) pushNotificationTo('message', staffRow.id, (athlete.name || 'Atleta') + ': ' + text.slice(0, 300), { athleteId: athlete.id });
+    else void notifyCoachOfAthlete(athlete, 'messaggio', text.slice(0, 300));
     return sendJson(res, 200, { ok: true, message: message, delivery: {} });
   }
 

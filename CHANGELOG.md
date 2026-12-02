@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.44.33] — 2026-12-02
+
+### Messaggi fra coach, nutrizionista e atleta
+- **Un thread, tre persone**: la conversazione di un atleta è di coach,
+  nutrizionisti e atleta. Ogni messaggio dice **chi lo ha scritto** (nome e ruolo)
+  e, se è una risposta dell'atleta, **a chi**: il solo «Coach» non basta più
+  quando a rispondere sono in due.
+- **L'atleta sceglie a chi scrivere**: `GET /api/messages` restituisce
+  `counterparts` (coach e nutrizionisti attivi) e la scheda atleta ha la tendina
+  «A chi scrivi»; `POST /api/messages` accetta `to` (un account coach o
+  nutrizionista) e un destinatario inventato risponde `400 messages-to`.
+- **L'amministratore legge e non scrive**: la messaggistica non è per lui; la sua
+  scrittura risponde `403 messages-no-admin`, mentre la lettura dalla scheda resta
+  possibile.
+- **Avviso alla persona scelta**: una risposta dell'atleta crea una notifica per
+  quel conto, invece di andare sempre al coach (senza scelta, come prima).
+- **Prova**: `test/messages-http.test.js` (il coach scrive, il nutrizionista
+  legge lo stesso thread, l'atleta risponde a lui, destinatario inventato `400`,
+  amministratore `403` in scrittura e `200` in lettura, lettura segnata).
+
 ## [4.44.32] — 2026-12-02
 
 ### Il coach è un account, non una credenziale pre-creata

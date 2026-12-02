@@ -63,7 +63,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
 | Ricette | ricette con ingredienti e macro | — |
-| Messaggi | scrive al coach, riceve risposte | le notifiche sono in app |
+| Messaggi | scrive al coach e al nutrizionista, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
 | Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un

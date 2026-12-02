@@ -16,6 +16,18 @@
   /* Il thread viene marcato letto una volta per atleta: senza questo, ogni
      ridisegno della scheda invierebbe una nuova richiesta. */
   var readSent = {};
+  /* Chi c'è nel thread (coach e nutrizionisti): serve all'atleta per scegliere
+     a chi scrivere, e si chiede al server una volta per atleta. */
+  var counterpartCache = { athleteId: '', rows: [] };
+
+  function loadCounterparts(athleteId) {
+    if (!athleteId || counterpartCache.athleteId === athleteId) return;
+    counterpartCache.athleteId = athleteId;
+    api('GET', '/api/messages?athleteId=' + encodeURIComponent(athleteId)).then(function (data) {
+      counterpartCache.rows = Array.isArray(data && data.counterparts) ? data.counterparts : [];
+      X.render();
+    }).catch(function () { counterpartCache.athleteId = ''; });
+  }
 
   function state() { return X.state(); }
 
@@ -36,7 +48,15 @@
     if (!list.length) return '<div class="empty">Nessun messaggio: scrivi il primo.</div>';
     return list.slice(-60).map(function (n) {
       var mine = perspective === 'coach' ? n.author === 'coach' : n.author === 'atleta';
-      var who = n.author === 'coach' ? 'Coach' : (a.name || 'Atleta');
+      /* Chi ha scritto, per nome: nel thread ci sono coach, nutrizionisti e
+         atleta, quindi il solo «Coach» non direbbe più chi parla. */
+      var who;
+      if (n.author === 'coach') {
+        who = (n.authorName || 'Coach') + (n.authorRole && n.authorRole !== 'coach' ? ' · ' + n.authorRole : '');
+      } else {
+        who = (n.author === 'atleta' && perspective === 'atleta') ? 'Tu' : (n.authorName || a.name || 'Atleta');
+      }
+      var to = n.toName ? ' → ' + n.toName : '';
       var via = n.via ? ' · ' + n.via : '';
       var delivery = n.delivery && Object.keys(n.delivery).length
         ? ' · ' + Object.keys(n.delivery).map(function (channel) {
@@ -44,7 +64,7 @@
         }).join(' ')
         : '';
       return '<div class="bubble' + (mine ? ' me' : '') + '">' + esc(n.text) +
-        '<time>' + esc(who) + ' · ' + esc(X.when(n.at || n.date)) + esc(via) + esc(delivery) + '</time></div>';
+        '<time>' + esc(who) + esc(to) + ' · ' + esc(X.when(n.at || n.date)) + esc(via) + esc(delivery) + '</time></div>';
     }).join('');
   }
 
@@ -66,8 +86,17 @@
 
   function composer(athleteId, perspective) {
     var action = perspective === 'coach' ? 'x-send-message' : 'x-send-message';
+    var rows = perspective === 'coach' ? [] : (counterpartCache.rows || []);
+    var to = rows.length
+      ? '<label class="field" style="max-width:280px"><span>A chi scrivi</span><select class="input" id="xMsgTo">' +
+        rows.map(function (row, index) {
+          return '<option value="' + esc(row.id) + '"' + (index === 0 ? ' selected' : '') + '>' +
+            esc(row.name || 'Staff') + (row.role === 'nutrizionista' ? ' · nutrizionista' : '') + '</option>';
+        }).join('') + '</select></label>'
+      : '';
     return '<div class="composer">' +
-        '<textarea class="input" id="xMsgText" rows="2" placeholder="' + (perspective === 'coach' ? 'Scrivi all’atleta…' : 'Scrivi al coach…') + '"></textarea>' +
+        to +
+        '<textarea class="input" id="xMsgText" rows="2" placeholder="' + (perspective === 'coach' ? 'Scrivi all’atleta…' : 'Scrivi al coach o al nutrizionista…') + '"></textarea>' +
         '<button class="btn primary" data-act="' + action + '" data-id="' + esc(athleteId) + '">Invia</button>' +
       '</div>' +
       '<div class="chan-pills" style="margin-top:8px">' +
@@ -103,6 +132,7 @@
   function athletePane(a) {
     if (!a) return '';
     loadStatus();
+    loadCounterparts(a.id);
     var messages = threadOf(a);
     var unread = messages.filter(function (n) { return n.author === 'coach' && !n.readAt; }).length;
     if (unread) {
@@ -112,7 +142,7 @@
       unread = 0;
     }
     var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; }).slice(-8).reverse();
-    return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach</h2>' +
+    return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
         '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div>' +
         '<div class="row" style="gap:6px">' +
           '<button class="btn sm ghost" data-act="x-notify-settings">Notifiche</button>' +
@@ -179,7 +209,12 @@
     var channels = Array.prototype.map.call(document.querySelectorAll('[data-msg-channel]:checked'), function (input) {
       return input.getAttribute('data-msg-channel');
     });
-    api('POST', '/api/messages', { athleteId: athleteId, text: text.trim(), channels: channels }).then(function (r) {
+    /* A chi scrive: la scelta dell'atleta (coach o nutrizionista); per lo
+       staff resta il destinatario del thread, cioè l'atleta. */
+    var toEl = X.byId('xMsgTo');
+    var payload = { athleteId: athleteId, text: text.trim(), channels: channels };
+    if (toEl) payload.to = toEl.value;
+    api('POST', '/api/messages', payload).then(function (r) {
       var target = X.athleteById(athleteId);
       if (target && r.message) {
         target.notes = target.notes || [];

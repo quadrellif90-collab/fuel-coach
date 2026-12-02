@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.32** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.33** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -106,7 +106,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
 - **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV
-- **Messaggi e gruppi**: thread per atleta, invio di gruppo, canali esterni per i due lati
+- **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
 ### Viste atleta
@@ -116,7 +116,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
-- **Messaggi**: thread con il coach, notifiche, canali e suoni
+- **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
 - **Profilo**: dati, canali, password, uscita
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, un canale per i messaggi) senza bloccare nessuno
 
@@ -223,7 +223,7 @@ Il catalogo contiene 26 ricette pronte con porzioni, grammature e procedimento. 
 
 ### Messaggi e canali
 
-Il thread fra coach e atleta è unico e sempre presente nell'app. I canali esterni sono facoltativi e si configurano **da entrambi i lati**:
+Il thread di un atleta è **uno solo** e ci stanno il coach, i nutrizionisti e l'atleta: ogni messaggio dice chi lo ha scritto (nome e ruolo), l'atleta sceglie a chi rispondere fra le persone che seguono il suo piano, e chi legge lo trova letto per tutti (la conversazione è condivisa). L'amministratore **legge** la conversazione dalla scheda e dal registro e **non vi scrive**: i messaggi non sono per lui. I canali esterni sono facoltativi e si configurano **da entrambi i lati**:
 
 - **Email** con Resend (piano gratuito: consegna solo all'indirizzo del titolare finché il dominio non è verificato);
 - **Telegram** con un bot creato su BotFather: l'app genera un codice monouso, l'utente apre il bot e preme Start. Funziona sia con webhook sia con verifica manuale; all'avvio il server registra da solo il webhook usando `RENDER_EXTERNAL_URL` (o `PUBLIC_BASE_URL`) e lo stato si vede in **Canali**, dove l'amministratore può registrarlo di nuovo;
