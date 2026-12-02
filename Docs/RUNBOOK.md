@@ -63,20 +63,28 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 Nessuna delle due si può leggere: in archivio ci sono solo hash. Si reimpostano
 con la credenziale tecnica del backup, quindi **senza aprire il pannello di Render**:
 
-1. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
+1. Su Render, fra le variabili d'ambiente, deve esserci `RECOVERY_EMAIL` (la
+   casella che riceve il recupero); se manca si usa `EMAIL_FROM`. La posta deve
+   essere configurata (`RESEND_API_KEY` o il fornitore scelto): senza, il
+   recupero si ferma **prima** di cambiare le password.
+2. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
    push su `main` con `[reset-passwords]` nel messaggio del commit.
-2. Il servizio genera due password nuove, chiude **tutte** le sessioni e le mostra
-   una sola volta nel **riepilogo del run** (tabella «Password reimpostate» con i
-   due utenti). Copiale subito: non sono recuperabili dopo.
-3. Entra con quelle e cambiale dall'app: coach → Menù → *Password*;
+3. Il workflow aspetta che in produzione ci sia la versione con il recupero per
+   email (controlla `/healthz`), poi il servizio genera due password nuove,
+   chiude **tutte** le sessioni e le **manda per email** a `RECOVERY_EMAIL`.
+   Nel riepilogo del run compare solo l'indirizzo mascherato (`u***@dominio`):
+   nessuna password passa da GitHub, quindi il recupero funziona anche con la
+   repository pubblica.
+4. Entra con quelle e cambiale dall'app: coach → Menù → *Password*;
    amministratore → Amministrazione → Manutenzione → *Cambia la mia password*.
-4. Il run resta verde: il riepilogo è l'unico posto dove i due valori compaiono, il
-   log dice soltanto «Password reimpostate: i due valori sono nel riepilogo».
+5. Se l'email non parte il servizio **rimette le password di prima** e il run
+   diventa rosso con il motivo (per esempio «posta non configurata»): niente
+   resta bloccato a metà.
 
 Funziona anche con `ADMIN_PASSWORD`/`COACH_PASSWORD` ancora impostate su Render:
 dopo il recupero la password salvata con `setBy: 'user'` prevale sull'ambiente.
 Se `BACKUP_TOKEN` non è nei segreti di GitHub, il recupero non parte: mettilo (lo
-stesso valore di Render) oppure cambia `ADMIN_PASSWORD` dal pannello di Render e
+stesso valore di Render) oppure cambia la password dal pannello di Render e
 riavvia il servizio.
 
 ## Se i promemoria non arrivano

@@ -169,6 +169,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | `DATA_DIR` | cartella dell'archivio a file quando Supabase non c'è | no (`./data`) |
 | `TZ` | fuso orario delle date | consigliata `Europe/Rome` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email | no |
+| `RECOVERY_EMAIL` | casella che riceve le password recuperate (senza, `EMAIL_FROM`) | no |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram | no |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto del webhook (se manca, è derivato) | no |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per la registrazione automatica del webhook; su Render vale `RENDER_EXTERNAL_URL` | no |

@@ -191,6 +191,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `DATA_DIR` | archivio JSON quando Supabase non è configurato | `./data` |
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
+| `RECOVERY_EMAIL` | casella che riceve le password del recupero (senza, `EMAIL_FROM`) | vuoto |
 | `AI_API_KEY` | assistente AI facoltativo (compatibile `/chat/completions`); senza chiave l'assistente è spento e i conti del giorno funzionano lo stesso | vuoto |
 | `AI_MODEL` | modello dell'assistente | `gpt-4o-mini` |
 | `AI_BASE_URL` | indirizzo del fornitore (OpenAI, Groq, OpenRouter, server locale) | `https://api.openai.com/v1` |
