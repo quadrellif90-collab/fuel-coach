@@ -4,10 +4,13 @@
  var list = function (v) { return Array.isArray(v) ? v : []; };
  function days(date, n) { return new Date(Date.parse(date + 'T12:00:00Z') + n * 86400000).toISOString().slice(0,10); }
  function week(date) { var d=new Date(date+'T12:00:00Z');return days(date,-((d.getUTCDay()+6)%7)); }
+ /* La «settimana» è quella del calendario: da lunedì a domenica, come nel piano
+    e nei pasti. Prima contava sette giorni a ritroso da oggi (26 nov → 2 dic): la
+    stessa parola indicava due finestre diverse. */
  function summary(a,today) {
-  var from=days(today,-6), valid=function(r){return r.date>=from&&r.date<=today;};
-  var diary=list(a.foodLog).filter(valid), checkins=list(a.log).filter(valid), activity=list(a.activities).filter(function(r){return String(r.date||r.start_date||r.startDate||'').slice(0,10)>=from&&String(r.date||r.start_date||r.startDate||'').slice(0,10)<=today;});
-  return {from:from,to:today,diaryDays:new Set(diary.map(function(r){return r.date;})).size,checkinDays:new Set(checkins.map(function(r){return r.date;})).size,activities:activity.length,openRequests:list(a.planRequests).filter(function(r){return r.status==='open';}).length,review:list(a.weeklyReviews).filter(function(r){return r.week===week(today);})[0]||null};
+  var from=week(today), to=days(from,6), valid=function(r){return r.date>=from&&r.date<=to;};
+  var diary=list(a.foodLog).filter(valid), checkins=list(a.log).filter(valid), activity=list(a.activities).filter(function(r){var d=String(r.date||r.start_date||r.startDate||'').slice(0,10);return d>=from&&d<=to;});
+  return {from:from,to:to,diaryDays:new Set(diary.map(function(r){return r.date;})).size,checkinDays:new Set(checkins.map(function(r){return r.date;})).size,activities:activity.length,openRequests:list(a.planRequests).filter(function(r){return r.status==='open';}).length,review:list(a.weeklyReviews).filter(function(r){return r.week===week(today);})[0]||null};
  }
  /* Peso: variazione percentuale negli ultimi sette giorni. Un calo rapido
     merita una telefonata del coach, non un promemoria automatico. */

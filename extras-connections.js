@@ -226,28 +226,11 @@
         : '') +
     '</div>' +
 
-    '<div class="card"><div class="card-head"><h2>Servizi nutrizionali</h2>' +
-        '<span class="hint" style="margin:0">la ricerca di base non richiede chiavi</span></div>' +
-      '<p class="hint">Il diario cerca già in Open Food Facts, nella libreria italiana e in USDA (chiave gratuita): nessuna chiave da inserire. Qui si aggiungono solo i servizi in più, con il costo accanto a ciascuno.</p>' +
-      nutrition.map(providerRow).join('') +
-      '<div class="grid g2" style="margin-top:10px">' +
-        '<label class="field"><span>Servizio</span><select class="input" id="nutritionProvider">' +
-          nutrition.map(function (p) { return '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>'; }).join('') +
-        '</select></label>' +
-        '<label class="field"><span>Identificativo (app id)</span><input class="input" id="nutritionAppId" autocomplete="off"></label>' +
-        '<label class="field"><span>Chiave (app key)</span><input class="input" id="nutritionAppKey" type="password" autocomplete="off"></label>' +
-      '</div>' +
-      '<button class="btn primary" data-conn-nutrition="1" data-athlete="' + esc(athlete.id) + '" style="margin-top:8px">Salva chiavi</button>' +
-      '<p class="hint">Le chiavi sono personali e vengono salvate cifrate: la ricerca le usa solo sul server e non le rimanda mai al browser.</p>' +
     '</div>' +
 
-    '<div class="card"><div class="card-head"><h2>Messaggistica</h2></div>' +
-      messaging.map(providerRow).join('') +
-      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
-        '<input class="input" id="slackWebhook" placeholder="https://hooks.slack.com/services/…" style="flex:1 1 260px">' +
-        '<button class="btn" data-conn-slack="1" data-athlete="' + esc(athlete.id) + '">Collega Slack</button>' +
-      '</div>' +
-    '</div>' +
+    /* «Servizi nutrizionali» e «Messaggistica» sono dello staff: l'atleta non le
+       vede, perché le chiavi le gestisce il coach o l'amministratore e il webhook
+       Slack è il canale del coach. Le vede l'atleta in «I tuoi dati». */
 
     '<div class="card"><div class="card-head"><h2>I tuoi dati</h2></div>' +
       '<p class="hint">Puoi scaricare tutto ciò che riguarda il tuo profilo oppure chiedere la cancellazione: vengono revocati i collegamenti, rimossi gli allegati e chiusa la sessione.</p>' +

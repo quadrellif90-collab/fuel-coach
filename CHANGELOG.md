@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.44.11] — 2026-12-02
+
+### I tre difetti trovati nella verifica dei ruoli, corretti
+- **La parola «settimana» ora significa una cosa sola**: `product.summary`
+  contava sette giorni a ritroso da oggi (26 nov → 2 dic), mentre piano e
+  calendario mostrano la settimana da lunedì a domenica (30 nov → 6 dic). Ora
+  anche il riepilogo usa `week(today)`, così i numeri coincidono con il piano.
+- **Il Profilo dell'atleta non mostra più i riquadri dello staff**: «Servizi
+  nutrizionali» (identificativo e chiave) e «Messaggistica» (webhook Slack) sono
+  del coach o dell'amministratore, e l'atleta li vedeva. Restano in
+  `adminBlock`/`staffPane` di `extras-connections.js`; l'atleta vede «I tuoi dati».
+- **La scheda Salute dice il consenso prima, non dopo**: senza consenso ai dati
+  di salute il modulo del check-in non compare più e al suo posto c'è il riquadro
+  con «Concedi il consenso»; concedendo, la sessione si aggiorna subito e la
+  scheda si apre senza ricaricare la pagina.
+
 ## [4.44.10] — 2026-12-02
 
 ### La lista della spesa divisa per reparto

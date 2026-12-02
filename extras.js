@@ -831,6 +831,11 @@
   }
 
   function checkinCard(a) {
+    /* Senza consenso ai dati di salute il server rifiuta il check-in: la scheda
+       lo dice prima, con il pulsante per concederlo, invece di lasciare
+       compilare il modulo e ricevere il rifiuto solo dopo il salvataggio. */
+    var me = FC.getMe ? FC.getMe() : null;
+    if (me && me.healthConsent === false) return healthConsentCard(a);
     var last = (a.log || []).slice(-1)[0];
     return '<div class="card"><div class="card-head"><h2>Check-in di oggi</h2>' +
         (last ? '<span class="hint" style="margin:0">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
@@ -939,6 +944,10 @@
     api('POST', '/api/me/health-consent', { accept: action === 'grant' }).then(function (r) {
       var a = X.athleteById((FC.getMe() || {}).athleteId);
       if (a) a.healthConsent = r.consent;
+      /* La sessione porta lo stato del consenso: senza aggiornarlo, la scheda
+         Salute restava chiusa finché non si ricaricava la pagina. */
+      var me = FC.getMe ? FC.getMe() : null;
+      if (me) me.healthConsent = !!(r.consent && r.consent.granted);
       X.render();
       X.toast(r.consent && r.consent.granted ? 'Consenso registrato' : 'Consenso revocato');
     }).catch(function (error) { X.toast((error && error.message) || 'Non registrato', true); });
