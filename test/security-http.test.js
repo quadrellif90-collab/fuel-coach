@@ -50,8 +50,10 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await req('POST','/api/ops/backup-receipt','',{}, {'x-backup-token':token})).status,200);
  assert.equal((await req('GET','/opsz')).status,200);
  assert.equal((await req('POST','/api/security/mfa/disable',coach,{password:pass,code:enabled.body.recoveryCodes[1]})).status,200);
- assert.equal((await req('POST','/api/coach-password',coach,{oldPass:pass,newPass:fresh})).status,200);
- assert.equal((await req('GET','/api/state',coach)).status,401);
+ assert.equal((await req('POST','/api/coach-password',coach,{oldPass:pass,newPass:fresh})).status,403,'lo staff non cambia la password da sé');
+ const adminToken=(await login('admin',pass)).body.token;
+ assert.equal((await req('POST','/api/coach-password',adminToken,{newPass:fresh})).status,200,'l’amministratore imposta la password del coach');
+ assert.equal((await req('GET','/api/state',coach)).status,401,'il cambio chiude la sessione del coach');
  await stop();await start();assert.equal((await login('coach',fresh)).status,200);assert.equal((await login('coach',pass)).status,401);
  assert.equal((await req('GET','/opsz')).status,200);
 });

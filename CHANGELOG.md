@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.28] — 2026-12-02
+
+### Le password le assegna l'amministratore; il nutrizionista può salvare gli schemi
+- **`POST /api/coach-password`**: solo l'amministratore. Lo staff (coach e
+  nutrizionista) non cambia più la propria password da sé; l'unico caso senza
+  sessione resta la prima configurazione di un'installazione nuova. La finestra
+  «Cambia la password» non si apre per chi non è amministratore, invece di
+  lasciare un pulsante che finisce in `403`.
+- **Nutrizionista**: aggiunto `state:write`. Senza, poteva leggere gli schemi e i
+  predefiniti per carico ma **non salvarli** (il salvataggio passa dall'archivio).
+  È la ragione per cui «non poteva creare gli schemi».
+- **Prova**: `test/security-http.test.js` (lo staff riceve `403`, l'amministratore
+  imposta la password, la sessione del coach si chiude e la nuova password entra
+  dopo il riavvio).
+- **In coda, nell'ordine**: chiavi AI **per persona** (admin, coach, nutrizionista,
+  e le integrazioni dell'atleta: ognuno le proprie, nessun segreto globale),
+  niente account coach pre-creato (lo crea l'amministratore), messaggi fra coach,
+  nutrizionista e atleti (non verso l'amministratore).
+
 ## [4.44.27] — 2026-12-02
 
 ### La prova che aspettava il server ora dice *perché* non arriva

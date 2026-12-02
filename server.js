@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.27';
+let APP_VERSION = '4.44.28';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2877,23 +2877,22 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, entries: added, water: waterAdded, activities: activityCount });
   }
 
-  /* Cambia la password del coach: serve essere collegati come coach o
-     amministratore. Il coach deve anche indicare la password attuale. La scelta fatta qui
-     sostituisce quella iniziale e da quel momento vale solo questa. */
+  /* Password del coach: la imposta **solo l'amministratore**. Lo staff non
+     cambia la propria password da sé (le password le assegna il titolare), e
+     l'unico caso senza sessione è la prima configurazione di un'installazione
+     nuova, dove la credenziale non esiste ancora. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
-    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    const hasCredential = !!(state && state.coachPass && state.coachPass.salt && state.coachPass.hash);
+    if (sess && sess.role !== 'admin') {
+      return sendJson(res, 403, { error: 'la password la imposta l’amministratore', code: 'admin-only' });
+    }
+    if (!sess && hasCredential) return sendJson(res, 401, { error: 'Accesso richiesto' });
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
     const body = await bodyJson(req);
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
-    /* La sessione staff è obbligatoria; solo l’amministratore può resettare senza la password del coach. */
-    const asStaff = !!(sess && sess.role === 'admin');
-    if (state && state.coachPass && !asStaff && !checkCoachPass(String((body && body.oldPass) || ''))) {
-      return sendJson(res, 403, { error: 'password attuale non valida' });
-    }
     const made = makePass(fresh);
     const previousCredential = state.coachPass;
     const previousSessions = revokeAccountSessions('coach');

@@ -1,6 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.27 (la prova dell'avvio dice perché); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.28 (password solo dall'amministratore, nutrizionista che salva gli schemi); M15 6/8, 79/91.
+
+## Rilascio 4.44.28 — password e schemi del nutrizionista
+
+- **Regola**: le password le assegna l'**amministratore**. `/api/coach-password`
+  ora risponde `403` a chiunque non sia amministratore; la finestra «Cambia la
+  password» non si apre per lo staff. Resta il caso della prima configurazione
+  (installazione nuova, nessuna credenziale).
+- **Difetto corretto**: il nutrizionista aveva `plans:write` ma non
+  `state:write`, quindi leggeva schemi e predefiniti per carico e **non li
+  salvava** — è il motivo per cui «non poteva creare gli schemi». Ora li salva.
+- **Prova**: `test/security-http.test.js` aggiornato (403 allo staff, cambio
+  dall'amministratore, sessione chiusa, nuova password valida dopo il riavvio).
+- **Prossimo, in quest'ordine** (richieste del 02/12/2026, non ancora fatte):
+  1. **chiavi AI per persona**: ogni admin/coach/nutrizionista la propria, sigillata
+     sul proprio account, visibile solo a chi l'ha messa; le integrazioni
+     dell'atleta restano le sue. Nessun segreto globale.
+  2. **niente account coach pre-creato**: migrazione che trasforma la credenziale
+     `coach` esistente in un account staff (così nessuno resta fuori), poi il
+     coach lo crea l'amministratore.
+  3. **messaggi fra coach, nutrizionista e atleti**, non verso l'amministratore:
+     la messaggistica oggi ha il coach come unico destinatario.
+  4. **separazione dei compiti accesa**: coach non scrive la nutrizione,
+     nutrizionista non scrive l'allenamento (l'amministratore fa entrambi).
+- **Da chiarire con il titolare** (due frasi che si contraddicono): «solo
+  l'amministratore modifica le password di tutti» e «ogni utente imposta le
+  proprie password». Implementato il primo; se vale il secondo, si riapre il
+  cambio password per lo staff in una riga.
 
 ## Rilascio 4.44.27 — la prova dell'avvio dice perché
 

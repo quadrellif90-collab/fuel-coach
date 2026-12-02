@@ -4669,6 +4669,8 @@
   }
 
   function passwordModal(isSetup) {
+    /* La password la imposta l'amministratore: nessuno dello staff la cambia da sé. */
+    if (!isSetup && !isAdmin()) { toast('La password la imposta l’amministratore', true); return; }
     openModal(
       '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la password') + '</h2>' +
       '<p class="hint">Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.</p>' +

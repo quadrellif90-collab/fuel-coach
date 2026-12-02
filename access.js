@@ -78,6 +78,10 @@ const PERMISSIONS = {
      `separationOfDuties`. */
   nutrizionista: [
     'state:read',
+    /* Scrivere gli schemi (e i predefiniti per carico) passa dal salvataggio
+       dell'archivio: senza questa voce il nutrizionista poteva leggerli e non
+       salvarli. */
+    'state:write',
     'athletes:read',
     'plans:write',
     'nutrition:presets',
@@ -104,8 +108,7 @@ const PERMISSIONS = {
     'comms:read',
     'comms:write',
     'shopping:read',
-    'channels:self',
-    'password:self'
+    'channels:self'
   ]
 };
 
