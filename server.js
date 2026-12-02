@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.31';
+let APP_VERSION = '4.44.32';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -718,42 +718,61 @@ function verifyPass(pass, stored) {
   return access.verifyPassword(pass, stored);
 }
 
-/* La credenziale iniziale non è pubblica né condivisa fra installazioni.
-   Le installazioni configurate mantengono COACH_PASSWORD. */
+/* La password iniziale non è pubblica né condivisa fra installazioni: vale per
+   l'account creato dall'ambiente e per il ripristino una tantum. */
 const INITIAL_COACH_PASSWORD = COACH_PASSWORD || crypto.randomBytes(24).toString('base64url');
 const PASSWORD_RESET_MARKER = 1;
 
-function initialCoachPass() {
-  const made = makePass(INITIAL_COACH_PASSWORD);
-  if (!PASSWORD_FROM_ENV) console.log('[Fuel Coach] Password coach generata per ' + COACH_USER + ': ' + INITIAL_COACH_PASSWORD + ' — conservarla in privato e cambiarla dopo l’accesso.');
-  return {
-    salt: made.salt,
-    hash: made.hash,
-    setBy: PASSWORD_FROM_ENV ? 'env' : 'generated',
-    createdAt: Date.now()
-  };
-}
-
-/* Le password scelte nell’app prevalgono; l’ambiente aggiorna soltanto
-   credenziali ancora gestite dall’ambiente o iniziali. */
+/* Le password scelte nell'app prevalgono; l'ambiente aggiorna soltanto
+   credenziali ancora gestite dall'ambiente o iniziali.
+   Il coach non si crea più da solo: o c'è già (archivio convertito dalla
+   migrazione, o account creato dall'amministratore) o non c'è affatto, e allora
+   lo crea l'amministratore dal pannello Staff. Con `COACH_PASSWORD` impostata
+   l'ambiente crea e allinea l'account `coach`, così un'installazione nuova di
+   collaudo resta raggiungibile. */
 function ensureCoachPass() {
   if (!state) return false;
-  if (state.coachPass && state.coachPass.salt && state.coachPass.hash &&
-      ['user', 'admin'].includes(state.coachPass.setBy)) return false;
-  if (PASSWORD_FROM_ENV) {
-    if (!state.coachPass || !state.coachPass.salt || !state.coachPass.hash ||
-        !verifyPass(COACH_PASSWORD, state.coachPass)) {
-      revokeAccountSessions('coach');
-      state.coachPass = initialCoachPass();
-      console.log('[Fuel Coach] Password coach allineata a COACH_PASSWORD per l’utente "' + COACH_USER + '".');
-      return true;
-    }
-    if (state.coachPass.setBy !== 'env') { state.coachPass.setBy = 'env'; return true; }
+  if (state.coachPass) {
+    /* Credenziale di un archivio non ancora convertito: la migrazione la porta
+       nella riga dello staff al primo avvio, qui non si tocca. */
+    if (!coachAccount()) return false;
+    state.coachPass = null;
+  }
+  if (!PASSWORD_FROM_ENV) return false;
+  const row = coachAccount();
+  if (!row) {
+    const made = makePass(COACH_PASSWORD);
+    if (!Array.isArray(state.staff)) state.staff = [];
+    state.staff.push({
+      id: 'st_coach_env',
+      user: COACH_USER,
+      name: 'Coach',
+      role: 'coach',
+      password: { salt: made.salt, hash: made.hash },
+      passwordSetBy: 'env',
+      disabled: false,
+      createdAt: Date.now(),
+      lastLoginAt: null,
+      createdBy: 'ambiente'
+    });
+    console.log('[Fuel Coach] Account coach creato da COACH_PASSWORD per l’utente "' + COACH_USER + '".');
+    return true;
+  }
+  if (row.disabled) return false;
+  if (verifyPass(COACH_PASSWORD, row.password)) {
+    if (row.passwordSetBy !== 'env') { row.passwordSetBy = 'env'; return true; }
     return false;
   }
-  if (state.coachPass && state.coachPass.salt && state.coachPass.hash && state.coachPass.setBy !== 'default' && state.coachPass.setBy !== 'initial') return false;
-  state.coachPass = initialCoachPass();
-  sessions.clear();
+  /* Una password scelta nell'app o assegnata dall'amministratore non si
+     sovrascrive: l'ambiente allinea soltanto le credenziali che gestisce lui. */
+  if (['user', 'admin'].includes(row.passwordSetBy)) return false;
+  revokeAccountSessions('coach');
+  revokeStaffSessions(row.id);
+  const made = makePass(COACH_PASSWORD);
+  row.password = { salt: made.salt, hash: made.hash };
+  row.passwordSetBy = 'env';
+  row.updatedAt = Date.now();
+  console.log('[Fuel Coach] Password dell’account "' + row.user + '" allineata a COACH_PASSWORD.');
   return true;
 }
 
@@ -765,7 +784,18 @@ function resetAllPasswordsOnce() {
   if (!state) return false;
   if (state.passwordsReset === PASSWORD_RESET_MARKER) return false;
 
-  state.coachPass = initialCoachPass();
+  /* Il coach è un account: si reimposta la sua password dove vive. */
+  const coachRow = coachAccount();
+  if (coachRow) {
+    if (!PASSWORD_FROM_ENV) {
+      console.log('[Fuel Coach] Password coach reimpostata: ' + INITIAL_COACH_PASSWORD +
+        ' — utente "' + COACH_USER + '". Leggila qui e cambiala subito.');
+    }
+    const madeCoach = makePass(INITIAL_COACH_PASSWORD);
+    coachRow.password = { salt: madeCoach.salt, hash: madeCoach.hash };
+    coachRow.passwordSetBy = PASSWORD_FROM_ENV ? 'env' : 'generated';
+    coachRow.updatedAt = Date.now();
+  }
 
   const auth = state.auth || {};
   Object.keys(auth).forEach(function (id) {
@@ -831,16 +861,74 @@ function adminClaimAvailable() {
   if (ADMIN_PASSWORD_ENV) return false;
   const ap = state && state.adminPass;
   if (!ap || ap.setBy !== 'generated') return false;
+  /* Senza un accesso coach non c'è con cosa dimostrare l'identità: su
+     un'installazione nuova (nessun coach pre-creato) la via è ADMIN_PASSWORD. */
+  if (!hasCoachCredential()) return false;
   const createdAt = Number(ap.createdAt || 0);
   if (!createdAt) return false;
   return Date.now() - createdAt < ADMIN_CLAIM_WINDOW_MS;
 }
 
+/* Il coach è una persona, non una credenziale condivisa: dal 4.44.32 la sua
+   password vive in una riga dello staff (utente `coach` per l'accesso storico,
+   oppure il nome utente scelto dall'amministratore). Un archivio non ancora
+   convertito ha `coachPass`: si legge ancora, e la migrazione lo porta nella
+   riga al primo avvio. */
+function coachAccount() {
+  return staffBook.find(state && state.staff, COACH_USER);
+}
+
+/* Come è stata impostata l'ultima volta: serve a dire all'interfaccia se vale
+   ancora l'ambiente, il primo avvio o una scelta fatta nell'app. */
+function coachCredentialSetBy() {
+  const row = coachAccount();
+  if (row) return String(row.passwordSetBy || 'user');
+  const cp = state && state.coachPass;
+  return cp ? String(cp.setBy || '') : '';
+}
+
+function hasCoachCredential() {
+  return !!(coachAccount() || (state && state.coachPass && state.coachPass.salt && state.coachPass.hash));
+}
+
 /* Vale solo la credenziale verificata contro l'hash salvato nell'archivio. */
 function checkCoachPass(pass) {
+  const row = coachAccount();
+  if (row) return !row.disabled && staffBook.verify(row, pass);
   const cp = state && state.coachPass;
   if (!cp || !cp.salt || !cp.hash) return false;
   return verifyPass(pass, cp);
+}
+
+/* Scrive la password del coach dove vive oggi: la riga dello staff se c'è,
+   altrimenti la crea (l'accesso dello storico si imposta una volta sola).
+   Restituisce come annullare se il salvataggio non riesce. */
+function setCoachPassword(password, setBy) {
+  const made = makePass(password);
+  let row = coachAccount();
+  if (!row) {
+    if (!Array.isArray(state.staff)) state.staff = [];
+    row = {
+      id: 'st_coach_' + crypto.randomBytes(4).toString('hex'),
+      user: COACH_USER,
+      name: 'Coach',
+      role: 'coach',
+      password: { salt: made.salt, hash: made.hash },
+      passwordSetBy: String(setBy || 'user'),
+      disabled: false,
+      createdAt: Date.now(),
+      lastLoginAt: null,
+      createdBy: 'coach-password'
+    };
+    state.staff.push(row);
+    const id = row.id;
+    return { row: row, undo: function () { state.staff = state.staff.filter(function (item) { return item && item.id !== id; }); } };
+  }
+  const previous = { password: row.password, passwordSetBy: row.passwordSetBy, updatedAt: row.updatedAt };
+  row.password = { salt: made.salt, hash: made.hash };
+  row.passwordSetBy = String(setBy || 'user');
+  row.updatedAt = Date.now();
+  return { row: row, undo: function () { row.password = previous.password; row.passwordSetBy = previous.passwordSetBy; row.updatedAt = previous.updatedAt; } };
 }
 
 /* ---------------- CSRF protection ---------------- */
@@ -2581,6 +2669,8 @@ async function api(req, res, pathname, searchParams) {
       found = { role: 'admin' };
     } else if (user.toLowerCase() === COACH_USER.toLowerCase() && passOk(checkCoachPass)) {
       found = { role: 'coach' };
+      const coachRow = coachAccount();
+      if (coachRow) staffBook.markLogin(coachRow, Date.now());
     } else {
       /* Account staff personali: il registro dice chi ha fatto cosa e
          togliere l'accesso a una persona non cambia le password degli altri. */
@@ -2788,10 +2878,12 @@ async function api(req, res, pathname, searchParams) {
       adminPasswordGenerated: !!(state && state.adminPass && state.adminPass.setBy === 'generated'),
       adminPasswordFromEnv: !!(state && state.adminPass && state.adminPass.setBy === 'env'),
       adminClaimAvailable: adminClaimAvailable(),
-      coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
-      coachPasswordGenerated: !!(state && state.coachPass && state.coachPass.setBy === 'generated'),
-      coachPasswordIsInitial: !!(state && state.coachPass && state.coachPass.setBy === 'initial'),
-      needsSetup: !(state && state.coachPass && state.coachPass.salt && state.coachPass.hash),
+      coachPasswordFromEnv: coachCredentialSetBy() === 'env',
+      coachPasswordGenerated: coachCredentialSetBy() === 'generated',
+      coachPasswordIsInitial: coachCredentialSetBy() === 'initial',
+      /* Nessun account coach è lo stato normale di un'installazione nuova: gli
+         account di coach e nutrizionisti li crea l'amministratore. */
+      needsSetup: !hasCoachCredential(),
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */
       version: APP_VERSION,
@@ -2880,13 +2972,13 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, entries: added, water: waterAdded, activities: activityCount });
   }
 
-  /* Password del coach «storico»: ognuno cambia la **propria** conoscendo quella
-     attuale; l'amministratore può impostarla senza. L'unico caso senza sessione è
-     la prima configurazione di un'installazione nuova. */
+  /* Password dell'accesso coach «storico»: ognuno cambia la **propria**
+     conoscendo quella attuale; l'amministratore può impostarla senza. Dal
+     4.44.32 la password vive nella riga dello staff con l'utente `coach`, non in
+     una credenziale a parte: chi la cambia qui cambia quel conto. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
-    const hasCredential = !!(state && state.coachPass && state.coachPass.salt && state.coachPass.hash);
     if (sess && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
-    if (!sess && hasCredential) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!sess && hasCoachCredential()) return sendJson(res, 401, { error: 'Accesso richiesto' });
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
@@ -2896,16 +2988,18 @@ async function api(req, res, pathname, searchParams) {
     /* L'amministratore assegna senza la vecchia; chi cambia la propria la deve
        conoscere: è la differenza fra «impostata dal titolare» e «rubata». */
     const asAdmin = !!(sess && sess.role === 'admin');
-    if (state && state.coachPass && !asAdmin && !checkCoachPass(String((body && body.oldPass) || ''))) {
+    if (hasCoachCredential() && !asAdmin && !checkCoachPass(String((body && body.oldPass) || ''))) {
       return sendJson(res, 403, { error: 'password attuale non valida' });
     }
-    const made = makePass(fresh);
-    const previousCredential = state.coachPass;
     const previousSessions = revokeAccountSessions('coach');
-    state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'user' };
+    const written = setCoachPassword(fresh, 'user');
+    revokeStaffSessions(written.row.id);
     state.updatedAt = Date.now();
-    if (!(await persist())) { state.coachPass = previousCredential; restoreSessionMap(previousSessions);
-      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    if (!(await persist())) {
+      written.undo();
+      restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
     audit(auditFrom(req, sess, 'coach-password', 'coach'));
     return sendJson(res, 200, { ok: true });
   }
@@ -4425,6 +4519,10 @@ async function api(req, res, pathname, searchParams) {
        registro non sono dati dimostrativi: sopravvivono al ripristino. */
     state.adminPass = previousState.adminPass || state.adminPass;
     state.coachPass = previousState.coachPass || state.coachPass;
+    /* Gli account dello staff (e quindi anche il coach, che dal 4.44.32 è una
+       riga come le altre) non sono dati dimostrativi: un ripristino non deve
+       togliere l'accesso alle persone. */
+    state.staff = Array.isArray(previousState.staff) ? previousState.staff : state.staff;
     state.passwordsReset = previousState.passwordsReset;
     state.settings = previousState.settings || state.settings;
     state.audit = previousState.audit || [];
@@ -5721,7 +5819,7 @@ async function api(req, res, pathname, searchParams) {
       adminUser: ADMIN_USER,
       coachUser: COACH_USER,
       adminPasswordFromEnv: adminPasswordManagedByEnv(),
-      coachPasswordFromEnv: !!(state && state.coachPass && state.coachPass.setBy === 'env'),
+      coachPasswordFromEnv: coachCredentialSetBy() === 'env',
       counts: {
         athletes: state.athletes.length,
         auths: Object.keys(state.auth || {}).length,
@@ -5920,7 +6018,7 @@ async function api(req, res, pathname, searchParams) {
       user: COACH_USER,
       id: 'coach',
       passwordManagedByEnv: false,
-      passwordSetBy: state.coachPass ? state.coachPass.setBy : 'assente',
+      passwordSetBy: coachCredentialSetBy() || 'assente',
       lastLogin: lastLoginFromAudit('coach', 'coach'),
       sessions: countSessionsFor(function (s) { return s.role === 'coach'; })
     }];
@@ -5946,13 +6044,17 @@ async function api(req, res, pathname, searchParams) {
     const body = await bodyJson(req);
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 6) return sendJson(res, 400, { error: 'la password deve avere almeno 6 caratteri' });
-    const made = makePass(fresh);
-    const previousCredential = state.coachPass;
+    /* L'amministratore assegna la password dell'accesso coach: anche qui si
+       scrive nella riga dello staff, e le sessioni di quel conto si chiudono. */
     const previousSessions = revokeAccountSessions('coach');
-    state.coachPass = { salt: made.salt, hash: made.hash, setBy: 'admin' };
+    const written = setCoachPassword(fresh, 'admin');
+    revokeStaffSessions(written.row.id);
     state.updatedAt = Date.now();
-    if (!(await persist())) { state.coachPass = previousCredential; restoreSessionMap(previousSessions);
-      return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
+    if (!(await persist())) {
+      written.undo();
+      restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
     audit(auditFrom(req, sess, 'coach-password-reset', 'coach'));
     return sendJson(res, 200, { ok: true });
   }

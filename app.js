@@ -4602,11 +4602,15 @@
         text += 'Archivio non pronto, accesso sospeso per proteggere i dati. ' +
           (i.supabaseError ? red('Errore Supabase: ' + esc(i.supabaseError)) : '') +
           (i.storageError ? red('Archivio: ' + esc(i.storageError)) : '');
+      } else if (i.needsSetup) {
+        /* Dal 4.44.32 il coach non è più una credenziale pre-creata: l'account
+           lo crea l'amministratore dal pannello Staff (o l'ambiente con
+           COACH_PASSWORD). Nessun account è lo stato normale di un'installazione
+           nuova, non un guasto. */
+        text += 'Nessun account coach: entra come amministratore e creane uno dal pannello <b>Staff</b>, oppure imposta la variabile <b>COACH_PASSWORD</b>.';
       } else {
         text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
-        if (i.needsSetup) {
-          text += 'password coach non inizializzata: verrà impostata al prossimo avvio del servizio. Riavvia e ricarica questa pagina.';
-        } else if (i.coachPasswordGenerated) {
+        if (i.coachPasswordGenerated) {
           text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
             'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
         } else if (i.coachPasswordFromEnv) {

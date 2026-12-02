@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.44.32] — 2026-12-02
+
+### Il coach è un account, non una credenziale pre-creata
+- **Regola del prodotto**: niente accesso coach creato dal server. Il coach è una
+  riga dello staff come quelle che crea l'amministratore (nome, utente, ruolo,
+  password iniziale assegnata da lui; ognuno poi cambia la propria). Il coach non
+  si duplica e non si tocca dal pannello **Staff**.
+- **Nessuno resta fuori**: la migrazione converte la credenziale `coachPass` di un
+  archivio esistente in una riga staff con lo stesso nome utente, **riusando
+  l'hash** (la password in chiaro non passa mai di lì), e azzera `coachPass`.
+  L'archivio di produzione conserva quindi la stessa password del coach.
+- **`COACH_PASSWORD`** ora crea o allinea quell'**account** (riga staff, utente
+  `COACH_USER`), non una credenziale a parte; una password scelta nell'app o
+  assegnata dall'amministratore prevale e non viene sovrascritta. Senza la
+  variabile, nessun coach viene pre-creato: un'installazione nuova parte con il
+  solo amministratore.
+- **Un solo posto per la password**: `coachAccount()`, `checkCoachPass`,
+  `setCoachPassword`; la rotta `/api/coach-password` e quella dell'amministratore
+  scrivono nella riga e chiudono le sessioni di quel conto; il login segna
+  l'ultimo accesso dell'account; `/api/login-info`, il pannello **Utenti** e la
+  dashboard leggono da lì (`needsSetup` = nessun account coach).
+- **Ripristino**: gli account dello staff sopravvivono (prima il ripristino li
+  cancellava); `adminClaimAvailable` richiede un accesso coach con cui dimostrare
+  l'identità, invece di offrire una finestra che finirebbe in `409`.
+- **Interfaccia**: la pagina di accesso dice «Nessun account coach: entra come
+  amministratore e creane uno dal pannello Staff».
+- **Prova**: `test/password-restart.test.js` (l'ambiente crea la riga e non
+  `coachPass`, ruota solo la password che gestisce, la scelta nell'app prevale,
+  nessun account senza `COACH_PASSWORD`), `test/ops-probe.test.js` e i test HTTP
+  che entrano come `coach` (login, cambio password, sessioni chiuse).
+
 ## [4.44.31] — 2026-12-02
 
 ### La prova del recupero password dice la regola vera

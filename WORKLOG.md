@@ -1,6 +1,43 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.31 (la prova del recupero dice la regola vera); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.32 (il coach è un account); M15 6/8, 79/91.
+
+## Rilascio 4.44.32 — niente account coach pre-creato
+
+- **Regola del titolare, applicata**: niente coach pre-creato. Il coach è un
+  **account dello staff**, come quelli che l'amministratore crea dal pannello
+  **Staff** (nome, utente, ruolo e password iniziale li assegna lui; ognuno poi
+  cambia la propria conoscendo quella attuale).
+- **Nessuno resta fuori**: `migrations.js` converte un `coachPass` esistente in
+  una riga staff (`user: 'coach'`, `role: 'coach'`) **riusando salt e hash**, poi
+  azzera `coachPass`; senza `coachPass` non crea nessun account. L'archivio di
+  produzione conserva quindi la stessa password del coach.
+- **Una sola fonte nel server**: `coachAccount()`, `coachCredentialSetBy()`,
+  `hasCoachCredential()`, `checkCoachPass`, `setCoachPassword`. `ensureCoachPass`
+  non crea più `state.coachPass`: con `COACH_PASSWORD` crea o allinea la riga
+  (una sola volta, `st_'coach_env'`), senza non fa niente; una password scelta
+  nell'app o assegnata dall'amministratore non viene sovrascritta. Il login segna
+  `lastLoginAt` della riga; `/api/coach-password` e `/api/admin/coach-password`
+  scrivono la riga e chiudono le sessioni di quel conto; `resetAllPasswordsOnce`
+  reimposta la riga, non una credenziale.
+- **Ripristino**: `state.staff` sopravvive al ripristino dei dati dimostrativi
+  (prima veniva cancellato, quindi il coach convertito si sarebbe perso);
+  `adminClaimAvailable()` richiede un accesso coach con cui dimostrare l'identità.
+- **Interfaccia**: la pagina di accesso, senza account coach, dice «Nessun account
+  coach: entra come amministratore e creane uno dal pannello Staff, oppure imposta
+  COACH_PASSWORD» (non più «password coach non inizializzata»).
+- **Prova**: `test/password-restart.test.js` riscritto sul modello nuovo (riga
+  creata dall'ambiente, nessun `coachPass`, rotazione solo di ciò che gestisce
+  l'ambiente, scelta nell'app che prevale, nessun account senza
+  `COACH_PASSWORD`); `test/ops-probe.test.js` resta verde
+  (`coachPasswordFromEnv`); i test HTTP che entrano come `coach` passano dal login
+  dello staff.
+- **Documenti**: `README` (tabella variabili e paragrafo del coach), `.env.example`,
+  `Docs/RUNBOOK.md` (revoca dell'accesso coach), `Docs/ADMIN.md` (già aggiornata
+  nella 4.44.31).
+- **Prossimo, nell'ordine concordato**: (1) messaggi fra coach, nutrizionista e
+  atleti (oggi il coach è l'unico interlocutore); (2) separazione dei compiti
+  accesa di default, con migrazione per l'archivio esistente.
 
 ## Rilascio 4.44.31 — la CI rossa della 4.44.30 era una prova vecchia
 

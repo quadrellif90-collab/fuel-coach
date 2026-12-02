@@ -232,6 +232,32 @@ function migrateState(input) {
   /* La chiave AI è della persona, sigillata sul suo account: un archivio senza
      la mappa resta valido e ognuno accende la propria dalla scheda. */
   if (!state.aiProfiles || typeof state.aiProfiles !== 'object' || Array.isArray(state.aiProfiles)) state.aiProfiles = {};
+  /* Fino alla 4.44.31 il coach era una credenziale a parte (`coachPass`), senza
+     un'identità: dal 4.44.32 è un account dello staff come quelli che crea
+     l'amministratore. La conversione riusa l'hash — la password in chiaro non
+     passa mai di qui — così nessuno resta fuori; un archivio senza `coachPass`
+     non riceve nessun account inventato. */
+  if (!Array.isArray(state.staff)) state.staff = [];
+  const legacyCoach = state.coachPass;
+  const coachAccountExists = state.staff.some(function (row) {
+    return row && String(row.user || '').toLowerCase() === 'coach';
+  });
+  if (!coachAccountExists && legacyCoach && legacyCoach.salt && legacyCoach.hash) {
+    state.staff.push({
+      id: 'st_legacy_coach',
+      user: 'coach',
+      name: 'Coach',
+      role: 'coach',
+      password: { salt: legacyCoach.salt, hash: legacyCoach.hash },
+      passwordSetBy: String(legacyCoach.setBy || 'user'),
+      disabled: false,
+      createdAt: Number(legacyCoach.createdAt) || Date.now(),
+      lastLoginAt: null,
+      createdBy: 'migrazione'
+    });
+    state.coachPass = null;
+    state.coachMigratedAt = Date.now();
+  }
   return state;
 }
 
