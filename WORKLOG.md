@@ -16,6 +16,14 @@ Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.31 (la prova del recupero dic
   `revokeAccountSessions('admin')`, la voce `ops.password-reset` nel registro e
   che `state.coachPass` **non** venga toccato.
 - **Nessun cambiamento di comportamento** in questa release: solo la prova.
+- **Guida dell'amministratore riallineata** (`Docs/ADMIN.md`): diceva «4.13.1,
+  schema v15» e tre ruoli, senza nutrizionista, senza pannello **Staff** e senza
+  le chiavi AI per persona. Ora: versione 4.44.31 e schema v17; quattro ruoli con
+  gli account personali creati dall'amministratore (e l'accesso storico `coach`
+  dichiarato per quello che è); capitolo credenziali con account staff, chiave AI
+  personale, recupero che tocca **solo** l'amministratore; riga **Staff** nella
+  tabella del pannello; `COACH_USER`/`COACH_PASSWORD` segnati come accesso
+  storico in via di superamento.
 - **Non verificato qui**: l'esito della CI del commit nuovo (i test girano solo
   su GitHub Actions; qui non c'è Node).
 

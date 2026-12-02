@@ -4,7 +4,7 @@ Documento operativo: cosa c'è oggi in produzione, come si amministra il sito,
 come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
-Versione dell'app descritta: **4.13.1** — schema dell'archivio **v15**.
+Versione dell'app descritta: **4.44.31** — schema dell'archivio **v17**.
 
 ---
 
@@ -30,9 +30,16 @@ delle copie è in `fuel_state_history` (uno snapshot per riga).
 
 | Ruolo | Utente | Cosa può fare |
 |---|---|---|
-| **Amministratore** | `admin` | tutto: utenti, sessioni, backup, manutenzione, impostazioni, colori, canali |
-| **Coach / nutrizionista** | `coach` | atleti, schemi, alimenti, ricette, valutazioni, messaggi, obiettivi |
+| **Amministratore** | `admin` | tutto: utenti, sessioni, backup, manutenzione, impostazioni, colori, canali; è il titolare dell'installazione |
+| **Coach** | account personale creato dall'amministratore, oppure l'accesso storico `coach` | atleti, schemi di allenamento, alimenti, ricette, valutazioni, messaggi, obiettivi |
+| **Nutrizionista** | account personale creato dall'amministratore | nutrizione: schemi, predefiniti del carico, allergeni, salute dell'atleta |
 | **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate |
+
+Gli account di coach e nutrizionista li crea **l'amministratore** dal pannello
+**Staff** (capitolo 4): nome utente e password iniziale li assegna lui, poi ognuno
+cambia la propria. L'accesso storico `coach` (utente `coach`, variabile
+`COACH_PASSWORD`) resta per le installazioni già in servizio finché il passaggio
+agli account personali non è concluso.
 
 L'atleta **non** può modificare obiettivo peso né periodizzazione dei
 carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
@@ -85,15 +92,31 @@ produzione.
   è salvata nell'archivio (`adminPass`, con salt e hash). Se impostata la
   variabile `ADMIN_PASSWORD`, inizializza l’accesso: il cambio dal pannello
   prevale anche dopo un deploy.
-- **Coach**: utente `coach`. Password iniziale casuale (disponibile solo nei
-  log privati del servizio, mai nella pagina pubblica). Se `COACH_PASSWORD` è impostata,
-  inizializza l’accesso; il cambio dall’app prevale ai successivi avvii.
+- **Coach**: due modi, che convivono. **Account personale** creato
+  dall'amministratore dal pannello **Staff**: nome utente e password iniziale li
+  assegna lui, e da quel momento ognuno cambia la propria da **Password**
+  conoscendo quella attuale (`POST /api/me/password`); in archivio ci sono solo
+  hash, nessuno legge quella di un altro, e il cambio chiude le sessioni di
+  quella persona. **Accesso storico** `coach`: password iniziale casuale
+  (disponibile solo nei log privati del servizio, mai nella pagina pubblica) o
+  `COACH_PASSWORD`; il cambio dall'app prevale ai successivi avvii.
 - **Atleti**: password personali salvate con salt e hash scrypt. La migrazione
   conserva l'accesso esistente. Coach e admin possono impostare una nuova
   password o generare un reset mostrato una sola volta; non leggono quella attuale.
-- **Verifica in due passaggi**: coach e admin possono attivarla da **Sicurezza
-  accesso**, usando un autenticatore TOTP e conservando gli otto codici monouso.
-  Richiede la cifratura dei segreti. Non viene attivata automaticamente.
+- **Chiave dell'assistente AI**: è **della persona**, non del servizio. Ognuno
+  (amministratore, coach, nutrizionista) incolla la propria nella scheda atleta,
+  riquadro **La tua chiave del fornitore**: resta sigillata nell'archivio
+  (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo mascherata. Le variabili
+  `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal server; senza
+  `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Password dimenticata**: il workflow **Reimposta password** tocca **solo
+  l'amministratore** e manda la nuova solo a `RECOVERY_EMAIL` (o al mittente
+  configurato). Coach e nutrizionisti non vengono toccati: le loro password le
+  assegna l'amministratore dal pannello **Staff**.
+- **Verifica in due passaggi**: ogni account staff (amministratore, coach,
+  nutrizionista) può attivarla da **Sicurezza accesso**, usando un autenticatore
+  TOTP e conservando gli otto codici monouso. Richiede la cifratura dei segreti.
+  Non viene attivata automaticamente.
 - Cambiare o resettare una password revoca le sessioni di quell'account.
 
 Ogni azione amministrativa (accessi, password, ripristini, impostazioni,
@@ -109,6 +132,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 |---|---|
 | **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori |
 | **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
+| **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere |
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
 | **Backup** | elenco degli snapshot, creazione manuale, ripristino |
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
@@ -162,7 +186,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | Variabile | A cosa serve | Obbligatoria |
 |---|---|---|
 | `PORT` | porta di ascolto | no (8080) |
-| `COACH_USER`, `COACH_PASSWORD` | accesso iniziale coach; le modifiche dall’app prevalgono | no |
+| `COACH_USER`, `COACH_PASSWORD` | accesso **storico** del coach, in via di superamento: gli account di coach e nutrizionista si creano dal pannello **Staff**; le modifiche fatte dall'app prevalgono | no |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | accesso amministratore; senza, la password si sceglie al primo avvio | no |
 | `SUPABASE_URL` | indirizzo del progetto (o solo il riferimento) | **sì** per l'archivio condiviso |
 | `SUPABASE_SERVICE_KEY` | chiave `service_role`, solo lato server | **sì** per l'archivio condiviso |
