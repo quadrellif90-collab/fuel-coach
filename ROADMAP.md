@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 71/81 chiusi · 88% -->
+<!-- riepilogo: 70/81 chiusi · 86% -->
 
 Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -27,7 +27,7 @@ regola insieme al codice: così la casella non si accende per caso.
 
 ## M0 — Fondamenta già verificate
 
-<!-- stato: 7/7 chiusi -->
+<!-- stato: 6/7 chiusi -->
 
 Senza queste, ogni passo dopo si appoggia sul vuoto. Sono già dimostrate nel
 repository, non promesse.
@@ -38,7 +38,7 @@ repository, non promesse.
 - [x] **M0-02** Ogni copia fuori sede viene riscaricata e ripristinata in isolamento
   - *Prova*: `scripts/verify-backup-restore.js` e la sua chiamata nel workflow Backup.
   - *Accetta quando*: una corsa di backup finisce con un ripristino riuscito, non solo con un file caricato.
-- [x] **M0-03** Licenza proprietaria e copyright su ogni risposta
+- [ ] **M0-03** Licenza proprietaria e copyright su ogni risposta
   - *Prova*: `LICENSE`, intestazione `X-Copyright` e rotta `/api/license` nel server.
 - [x] **M0-04** Condizioni e privacy accettate al primo accesso, con versione e data
   - *Prova*: `TERMS_VERSION` nel server, `privacy.js`, registro `terms.accept`.
