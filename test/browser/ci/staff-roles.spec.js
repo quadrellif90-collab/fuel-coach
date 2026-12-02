@@ -1,0 +1,114 @@
+'use strict';
+
+/* I quattro ruoli in un browser vero: amministratore e nutrizionista si creano
+   qui con password generate al volo (nessuna credenziale condivisa in chat), e
+   ognuno entra nel **suo** gestionale. Coach e atleta sono già provati da
+   `reliability.spec.js` (percorso prodotto) e `athlete-smoke.js`. */
+
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const crypto = require('node:crypto');
+
+const root = path.resolve(__dirname, '../../..');
+const directory = path.join(root, 'artifacts', 'browser-roles-' + process.pid);
+const password = crypto.randomBytes(18).toString('hex');
+let server;
+
+test.beforeAll(async () => {
+  fs.mkdirSync(directory, { recursive: true });
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: root,
+    env: {
+      PATH: process.env.PATH, DATA_DIR: directory, PORT: '3000', NODE_ENV: 'test',
+      FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password,
+      FC_SECRET_KEY: crypto.randomBytes(32).toString('hex')
+    },
+    stdio: 'ignore'
+  });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch('http://127.0.0.1:3000/readyz')).ok) return; } catch (_) { /* attesa */ }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Server QA non pronto');
+});
+
+test.afterAll(async () => {
+  if (server && server.exitCode === null && server.signalCode === null) {
+    server.kill();
+    await once(server, 'exit');
+  }
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+async function login(page, user, pass) {
+  await page.goto('/');
+  await page.locator('#loginUser').fill(user);
+  await page.locator('#loginPass').fill(pass);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#loginPass').press('Enter')]);
+  await page.waitForFunction(() => window.FC?.getRole());
+  await page.locator('#termsOk:visible, .ath-card:visible, #nav:visible').first().waitFor();
+  if (await page.locator('#termsOk').isVisible()) {
+    await page.locator('#termsOk').check();
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#termsGo').click()]);
+    await page.waitForFunction(() => window.FC?.getRole());
+  }
+}
+
+/* L'amministratore crea un accesso staff e riceve la password una volta sola:
+   la prova la usa qui, senza scriverla in nessun file. */
+async function makeStaff(page, role) {
+  const user = 'qa.' + role + '.' + crypto.randomBytes(3).toString('hex');
+  const response = await page.request.post('/api/admin/staff', {
+    headers: { 'X-Requested-With': 'fuel-coach' },
+    data: { name: 'QA ' + role, user: user, role: role }
+  });
+  expect(response.status()).toBe(200);
+  const body = await response.json();
+  expect(body.staff.role).toBe(role);
+  expect(typeof body.password).toBe('string');
+  expect(body.password.length).toBeGreaterThanOrEqual(12);
+  return { user: user, password: body.password };
+}
+
+async function logout(page) {
+  await page.request.post('/api/logout', { headers: { 'X-Requested-With': 'fuel-coach' } });
+}
+
+test('amministratore: crea nutrizionista e amministratore, e ognuno entra nel suo ruolo', async ({ page }) => {
+  await login(page, 'admin', password);
+  expect(await page.evaluate(() => window.FC.getRole())).toBe('admin');
+
+  /* Il gestionale del sito è solo dell'amministratore. */
+  await page.locator('#nav [data-nav="admin"]').first().click();
+  await expect(page.locator('#view-admin')).toBeVisible();
+  await expect(page.locator('#view-admin')).toContainText('Amministrazione del sito');
+
+  const nutritionist = await makeStaff(page, 'nutrizionista');
+  const second = await makeStaff(page, 'admin');
+
+  /* Il nutrizionista entra, ma non nel gestionale del sito e non crea accessi. */
+  await logout(page);
+  await login(page, nutritionist.user, nutritionist.password);
+  expect(await page.evaluate(() => window.FC.getRole())).toBe('nutrizionista');
+  await expect(page.locator('.ath-card').first()).toBeVisible();
+  expect(await page.locator('[data-nav="admin"]').count()).toBe(0);
+  expect((await page.request.post('/api/admin/staff', {
+    headers: { 'X-Requested-With': 'fuel-coach' },
+    data: { name: 'Non permesso', user: 'qa.non.permesso', role: 'coach' }
+  })).status()).toBe(403);
+  expect((await page.request.post('/api/admin/staff/remove', {
+    headers: { 'X-Requested-With': 'fuel-coach' },
+    data: { id: 'qualsiasi' }
+  })).status()).toBe(403);
+
+  /* Il secondo amministratore entra nel gestionale: il ruolo è davvero suo. */
+  await logout(page);
+  await login(page, second.user, second.password);
+  expect(await page.evaluate(() => window.FC.getRole())).toBe('admin');
+  await page.locator('#nav [data-nav="admin"]').first().click();
+  await expect(page.locator('#view-admin')).toBeVisible();
+  await expect(page.locator('#view-admin')).toContainText('Amministrazione del sito');
+});

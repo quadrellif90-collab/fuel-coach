@@ -1,5 +1,26 @@
 # Changelog
 
+## [4.44.22] — 2026-12-02
+
+### I quattro ruoli provati in un browser vero
+- **`test/browser/ci/staff-roles.spec.js`** (nuovo, gira nella CI): le password
+  le crea la prova stessa (`COACH_PASSWORD` e `ADMIN_PASSWORD` generate al
+  volo), quindi nessuna credenziale va scritta in chat, in un file o nel
+  repository. L'amministratore entra, crea un **nutrizionista** e un secondo
+  **amministratore** dalla rotta vera (`POST /api/admin/staff`) e riceve la
+  password una volta sola; il nutrizionista entra nel suo ruolo, vede gli atleti,
+  **non** vede il gestionale del sito (`#nav [data-nav="admin"]` assente) e non
+  crea né elimina accessi (`403`); il secondo amministratore entra e vede il
+  gestionale («Amministrazione del sito»).
+- **Copertura per ruolo nel browser**: **atleta** e **coach** erano già provati
+  da `reliability.spec.js` e `athlete-smoke.js`; ora **nutrizionista** e
+  **amministratore** si aggiungono, senza chiedere una password a nessuno.
+- **Guardia** in `test/staff-roles.test.js`: la prova deve creare le password,
+  coprire i due ruoli, passare dalla rotta vera e controllare il rifiuto `403`.
+- **Prova**: la suite del browser (`npm test --prefix test/browser`, chromium e
+  webkit) nella CI. **Non provato qui**: nessun browser gira su questo
+  dispositivo, e il container del preview non parte (variabili d'ambiente).
+
 ## [4.44.21] — 2026-12-02
 
 ### Le guide in `Docs/`, come nel progetto «Mobilità e Core»

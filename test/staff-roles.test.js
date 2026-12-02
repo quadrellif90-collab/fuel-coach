@@ -5,6 +5,8 @@
    toglie il ruolo da soli. */
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const staff = require('../staff.js');
 const access = require('../access.js');
 
@@ -86,4 +88,20 @@ test('disattivare resta diverso da eliminare', function () {
   assert.equal(off.staff.disabled, true);
   assert.equal(staff.list(state).length, 1, 'disattivato non è eliminato: si può riattivare');
   assert.equal(staff.verify(staff.byId(state, 'st_a'), 'una-password-lunga'), false, 'un disattivato non entra');
+});
+
+
+test('la prova nel browser copre amministratore e nutrizionista, senza credenziali condivise', function () {
+  /* Le credenziali del sito le conosce solo chi lo amministra: la prova le crea
+     al volo (come già fa per coach e atleta) invece di chiederle in chat. */
+  const spec = fs.readFileSync(path.join(__dirname, 'browser', 'ci', 'staff-roles.spec.js'), 'utf8');
+  assert.match(spec, /COACH_PASSWORD: password, ADMIN_PASSWORD: password/, 'la prova deve creare le password');
+  assert.match(spec, /data: \{ name: 'QA ' \+ role, user: user, role: role \}/, 'deve creare ogni ruolo');
+  assert.match(spec, /role: 'nutrizionista'/, 'manca il nutrizionista');
+  assert.match(spec, /role: 'admin'/, 'manca l’amministratore');
+  assert.match(spec, /'\/api\/admin\/staff'/, 'la prova deve passare dalla rotta vera');
+  assert.match(spec, /'\/api\/admin\/staff\/remove'/, 'la prova deve provare anche l’eliminazione');
+  assert.match(spec, /status\(\)\)\.toBe\(403\)/, 'senza permesso la rotta deve rifiutare');
+  assert.match(spec, /#view-admin/, 'il gestionale del sito deve comparire');
+  assert.match(spec, /#nav \[data-nav="admin"\]/, 'il riquadro dell’amministratore deve essere assente agli altri');
 });

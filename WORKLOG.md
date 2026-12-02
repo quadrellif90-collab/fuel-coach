@@ -1,6 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.21 (primo passo del riordino: le guide in `Docs/`); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.22 (i quattro ruoli provati in un browser vero); M15 6/8, 79/91.
+
+## Rilascio 4.44.22 — i quattro ruoli in un browser vero
+
+- **Cosa ha chiesto**: provare i quattro ruoli sull'app viva. Le credenziali
+  non esistono in chat e il recupero #72 è fallito (`BACKUP_TOKEN` assente):
+  nessuno le aveva, quindi la via scelta è **non chiederle**.
+- **Cosa è stato fatto**: `test/browser/ci/staff-roles.spec.js`, che la CI
+  esegue in Chromium e WebKit come gli altri scenari:
+  - la prova genera `COACH_PASSWORD` e `ADMIN_PASSWORD` al volo (come già fa
+    per coach e atleta: nessuna credenziale in un file o in chat);
+  - l'amministratore entra, apre il gestionale e crea un **nutrizionista** e un
+    secondo **amministratore** con `POST /api/admin/staff`, ricevendo la
+    password una volta sola;
+  - il nutrizionista entra nel suo ruolo, vede gli atleti, **non** vede il
+    gestionale (`#nav [data-nav="admin"]` assente) e riceve `403` se prova a
+    creare o eliminare un accesso;
+  - il secondo amministratore entra e vede «Amministrazione del sito».
+- **Copertura dei ruoli nel browser**: atleta (`athlete-smoke`, `reliability`),
+  coach (`product-staff-flow`, `reliability`), nutrizionista e amministratore
+  (nuovo scenario). Così i quattro ruoli si provano **senza** che una persona
+  condivida una password.
+- **Guardia**: `test/staff-roles.test.js` controlla che la prova crei le
+  password, copra i due ruoli, passi dalla rotta vera e verifichi il `403`.
+- **Non provato qui**: nessun browser gira su questo dispositivo e il container
+  del preview non parte (variabili d'ambiente). La prova la esegue la CI.
 
 ## Rilascio 4.44.21 — primo passo del riordino: le guide in `Docs/`
 
