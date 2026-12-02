@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.44.31] — 2026-12-02
+
+### La prova del recupero password dice la regola vera
+- **La CI della 4.44.30 è diventata rossa su Node 24** per una prova rimasta
+  indietro, non per il codice: `test/regression.test.js` cercava in `server.js`
+  `state.coachPass = { … setBy: 'user' }` e `sessions.clear()` dentro
+  `/api/ops/reset-passwords`, cioè il comportamento **prima** della 4.44.26.
+- **Corretta la prova, non l'app**: ora verifica la regola decisa dal titolare —
+  il recupero salva `state.adminPass` con `setBy: 'user'`, chiude le sessioni
+  dell'amministratore (`revokeAccountSessions('admin')`), scrive
+  `ops.password-reset` nel registro e **non tocca** `state.coachPass`.
+- **Nessun cambiamento di comportamento**: la rotta era già corretta dalla
+  4.44.26; cambia solo ciò che la prova pretende dal codice.
+- **Prova**: la CI (645 test, Node 20, 22 e 24).
+
 ## [4.44.30] — 2026-12-02
 
 ### La chiave dell'assistente è della persona, non del servizio

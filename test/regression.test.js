@@ -603,19 +603,24 @@ test('il coach vede le schede dell’atleta e mantiene le sue', function () {
 });
 
 
-test('il recupero delle password usa la credenziale tecnica e la scelta prevale', function () {
+test('il recupero delle password usa la credenziale tecnica e tocca solo l’amministratore', function () {
   const server = read('server.js');
   const route = server.indexOf("pathname === '/api/ops/reset-passwords'");
   assert.ok(route > 0, 'manca la rotta di recupero delle password');
-  const block = server.slice(route, route + 2400);
+  /* Il blocco arriva alla rotta successiva: il recupero chiude le sessioni e
+     scrive il registro più in basso delle assegnazioni, e un taglio a numero
+     fisso di caratteri farebbe fallire la prova per il motivo sbagliato. */
+  const next = server.indexOf("if (pathname === '/api/cron/tick'", route);
+  const block = server.slice(route, next > route ? next : route + 4000);
   assert.match(block, /x-backup-token/, 'il recupero deve usare la credenziale tecnica del backup');
   assert.match(block, /body\.confirm/, 'serve una conferma esplicita nel corpo');
-  /* Le due assegnazioni, non i commenti che nominano la stessa stringa. */
-  assert.match(block, /state\.coachPass = \{[^}]*setBy: 'user'/,
-    'il coach deve salvarsi come scelta fatta nell’app');
   assert.match(block, /state\.adminPass = \{[^}]*setBy: 'user'/,
     'l’amministratore deve salvarsi come scelta fatta nell’app');
-  assert.match(block, /sessions\.clear\(\)/, 'il recupero deve chiudere le sessioni aperte');
+  /* Regola del 4.44.26: coach e nutrizionisti sono account che crea
+     l'amministratore, con la password che assegna lui. Il recupero non li tocca
+     e non ne spedisce la password: si cambia solo quella dell'amministratore. */
+  assert.doesNotMatch(block, /state\.coachPass\s*=/, 'il recupero non deve toccare la credenziale del coach');
+  assert.match(block, /revokeAccountSessions\('admin'\)/, 'il recupero chiude le sessioni dell’amministratore');
   assert.match(block, /ops\.password-reset/, 'il recupero va scritto nel registro');
   assert.doesNotMatch(block, /sendJson\(res, 200, \{ ok: true, password/, 'le password non escono da altre rotte');
 });

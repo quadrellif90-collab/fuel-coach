@@ -1,6 +1,58 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.30 (la chiave AI è della persona); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.31 (la prova del recupero dice la regola vera); M15 6/8, 79/91.
+
+## Rilascio 4.44.31 — la CI rossa della 4.44.30 era una prova vecchia
+
+- **Cosa ha detto la CI del commit `b834334`**: Node 24 rosso su
+  `test/regression.test.js:606` — «il coach deve salvarsi come scelta fatta
+  nell'app». La prova cercava in `/api/ops/reset-passwords` le assegnazioni
+  `state.coachPass = { … setBy: 'user' }` e `sessions.clear()`, cioè il
+  comportamento **prima** della 4.44.26, quando il recupero toccava anche il
+  coach. Node 20 e 22 sono stati annullati di conseguenza e `coverage` è caduta
+  con loro («i test sono falliti»).
+- **Corretto il test, non l'app** (la rotta è quella giusta dalla 4.44.26): ora
+  verifica `state.adminPass` con `setBy: 'user'`,
+  `revokeAccountSessions('admin')`, la voce `ops.password-reset` nel registro e
+  che `state.coachPass` **non** venga toccato.
+- **Nessun cambiamento di comportamento** in questa release: solo la prova.
+- **Non verificato qui**: l'esito della CI del commit nuovo (i test girano solo
+  su GitHub Actions; qui non c'è Node).
+
+## Prossimo passo — «niente account coach pre-creato» (non iniziato)
+
+La credenziale `coach` unica e anonima deve diventare una riga staff, così ognuno
+ha un accesso suo e l'amministratore li crea dal pannello. Non è una modifica
+locale: `coachPass` è intrecciato con il primo accesso e con il recupero. Punti
+da toccare, già individuati nel codice (righe al 02/12/2026):
+
+1. `server.js` — `COACH_USER`/`COACH_PASSWORD`/`PASSWORD_FROM_ENV` (67–69),
+   `INITIAL_COACH_PASSWORD` (723), `initialCoachPass()` (726),
+   `ensureCoachPass()` (739), `resetAllPasswordsOnce()` (764–768),
+   `checkCoachPass()` (840); ordine di login (2580–2590); `/api/admin/claim`
+   (2755) che prova l'identità **con la password del coach**;
+   `/api/login-info` (2785–2794: `coachPasswordFromEnv`, `…Generated`,
+   `…IsInitial`, `needsSetup`); `/api/coach-password` (2886–2911) e
+   `/api/admin/coach-password` (5944); riga «coach» del pannello (5914–5926);
+   `seedState` (358) e ripristino (4427).
+2. `app.js` — la schermata di accesso legge `needsSetup`,
+   `coachPasswordGenerated`, `coachPasswordFromEnv` (4604–4616): va riscritta
+   sul nuovo modello (admin al primo avvio, coach creato dal pannello).
+3. `migrations.js` — migrazione che, se `state.coachPass` ha `salt`/`hash` e non
+   esiste una riga staff con quel nome utente, crea la riga (riusando l'hash,
+   senza mai avere la password in chiaro) e azzera `coachPass`.
+4. Test da aggiornare insieme (altrimenti rossi a metà lavoro):
+   `password-restart.test.js` (mock di `ensureCoachPass`/`initialCoachPass`),
+   `ops-probe.test.js` (`coachPasswordFromEnv`), `security-http.test.js`,
+   `coaching-http.test.js`, `ics-http.test.js`, `health-consent-http.test.js`
+   (login `coach` con `COACH_PASSWORD`), `test/browser/coaching-flow.js`
+   (`credentials.coachPass`).
+5. Documenti: `README` (variabili `COACH_PASSWORD`), `Docs/ADMIN.md`,
+   `Docs/RUNBOOK.md` (recupero), `Docs/GUIDA-COACH.md`.
+
+Regola da non perdere: **nessuno resta fuori**. La migrazione deve riuscire con
+l'archivio di produzione già esistente (che ha `coachPass` con `setBy: 'env'`) e
+lasciare intatto l'accesso dell'amministratore.
 
 ## Rilascio 4.44.30 — chiavi AI per persona
 
