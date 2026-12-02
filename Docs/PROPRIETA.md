@@ -35,7 +35,7 @@ depositata prima di pubblicare i dettagli, non una clausola nella licenza.
 3. **Avvisi nell'applicazione**: intestazioni `X-Copyright` e `X-License` su ogni
    risposta, rotta `/api/license`, avviso visibile nella schermata di accesso e
    nella barra laterale.
-4. **`LICENSE`** nel repository e nell'immagine pubblicata, servita su `/LICENSE`.
+4. **`../LICENSE`** nel repository e nell'immagine pubblicata, servita su `/LICENSE`.
 
 ## 3. Cosa non protegge (e va saputo)
 

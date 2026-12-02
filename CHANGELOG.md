@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.44.21] — 2026-12-02
+
+### Le guide in `Docs/`, come nel progetto «Mobilità e Core»
+- **Riordino iniziato dalla parte sicura**: gli otto documenti operativi
+  (`ADMIN.md`, `API.md`, `COMMERCIAL.md`, `DESIGN.md`, `GUIDA-COACH.md`,
+  `PILOT.md`, `PROPRIETA.md`, `RUNBOOK.md`) stanno ora in **`Docs/`**, la
+  stessa forma del progetto Mobilità e Core. Alla radice restano solo i file che
+  il sito serve o che i test leggono: `README`, `CHANGELOG`, `ROADMAP`,
+  `WORKLOG`, `SECURITY`, `PRIVACY`, `LICENSE`.
+- **Riferimenti aggiornati**: README (tabella dei documenti con la cartella di
+  ciascuno e sezione «Struttura delle cartelle»), `roadmap.js` (M0-06
+  `Docs/DESIGN.md`, M12-04 `Docs/API.md`), `ROADMAP.md`, `test/api-docs.test.js`
+  (legge `Docs/API.md`), i rimandi interni delle guide (`../README.md`,
+  `../SECURITY.md`, `../PRIVACY.md`, `../CHANGELOG.md`, `../LICENSE`), e il
+  `Dockerfile` non copia più `DESIGN.md` (non è servito dal sito).
+- **Cosa resta al prossimo giro**: il codice è ancora alla radice. Spostarlo in
+  cartelle per dominio (core, dati, motore, viste, integrazioni) cambia
+  `index.html`, `server.js`, il `Dockerfile`, il service worker, le prove della
+  roadmap e dei test: è un passo a sé, e va fatto con la CI che lo verifica.
+- **Prova**: `test/api-docs.test.js` (la CI rossa se il documento o i percorsi
+  non tornano), `test/roadmap.test.js` e `node scripts/roadmap.js --check` (sono
+  le stesse prove della 4.44.20).
+
 ## [4.44.20] — 2026-12-02
 
 ### La repository è pubblica: il recupero non pubblica password

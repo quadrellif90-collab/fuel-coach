@@ -398,7 +398,7 @@ a ogni riavvio si torna ai dati dimostrativi.
 
 - Dati trattati: nomi, contatti, peso, composizione corporea, diario alimentare,
   idratazione, allenamenti, valutazioni fisiologiche, messaggi. Sono **dati
-  sanitari**: trattali come tali (vedi `PRIVACY.md`).
+  sanitari**: trattali come tali (vedi `../PRIVACY.md`).
 - Le tabelle Supabase hanno RLS attiva e **nessuna policy**: nessuno può leggere
   via Data API con la chiave anon (che il progetto non usa). L'unica chiave che
   circola è la `service_role`, solo nelle variabili del server.
@@ -639,7 +639,7 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
 **Perché non un servizio che fa OAuth al posto nostro**: gli aggregatori
 commerciali (Terra, Rook, Junction, Spike) tolgono le registrazioni per-provider,
 ma costano per atleta collegato, aggiungono un altro responsabile del
-trattamento da dichiarare (`PRIVACY.md`) e non risolvono Strava, che vieta
+trattamento da dichiarare (`../PRIVACY.md`) e non risolvono Strava, che vieta
 esplicitamente di ri-esporre i propri dati tramite intermediari.
 
 ### 15.4 Cosa non è possibile, e perché
@@ -655,10 +655,10 @@ esplicitamente di ri-esporre i propri dati tramite intermediari.
 
 ## 16. Riferimenti
 
-- `README.md` — struttura, funzioni, API
-- `SECURITY.md` — ruoli, permessi, segreti, checklist
-- `PRIVACY.md` — dati trattati e servizi esterni
-- `CHANGELOG.md` — cosa è cambiato in ogni versione
+- `../README.md` — struttura, funzioni, API
+- `../SECURITY.md` — ruoli, permessi, segreti, checklist
+- `../PRIVACY.md` — dati trattati e servizi esterni
+- `../CHANGELOG.md` — cosa è cambiato in ogni versione
 - `supabase/schema.sql` — le due tabelle e l'indice dello storico
 
 

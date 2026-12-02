@@ -17,7 +17,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 | Hosting | Render Free: sospensione dopo 15 minuti di inattività |
 | Pagamenti | **nessuno**: non c'è abbonamento, non c'è fattura, non c'è un "cliente" nel modello |
 | Supporto | nessun canale, nessun tempo di risposta dichiarato |
-| Conformità | PRIVACY.md, consenso per servizio, cifratura a riposo; **manca** DPIA e registro dei trattamenti |
+| Conformità | ../PRIVACY.md, consenso per servizio, cifratura a riposo; **manca** DPIA e registro dei trattamenti |
 
 ## 2. I tre modi di "a pagamento" (non sono equivalenti)
 
@@ -49,7 +49,7 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
    Render, GitHub, fornitori di attività, posta), il registro delle violazioni e
    la conservazione per atleta che smette.
 4. **Ruolo chiaro nel trattamento.** Se ospiti l'app per un coach, **lui** è il
-   titolare e **tu** il responsabile: cambiano PRIVACY.md, i consensi e il
+   titolare e **tu** il responsabile: cambiano ../PRIVACY.md, i consensi e il
    registro. Se vendi a più coach, serve un accordo scritto per ciascuno.
 5. **Pagamenti.** Abbonamento, fattura, ricevuta, gestione del mancato pagamento
    e della disdetta. In Italia, per un cliente con partita IVA, la fattura

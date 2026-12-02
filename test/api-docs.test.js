@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const read = function (name) { return fs.readFileSync(name, 'utf8'); };
-const docs = read('API.md');
+const docs = read('Docs/API.md');
 const server = read('server.js');
 const ingest = read('ingest.js');
 const readme = read('README.md');

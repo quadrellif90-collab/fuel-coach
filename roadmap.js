@@ -56,7 +56,7 @@ const RULES = [
     { file: '.github/workflows/ci.yml', has: 'Nessun segreto nel repository' }
   ] },
   { id: 'M0-06', evidence: [
-    { file: 'DESIGN.md' },
+    { file: 'Docs/DESIGN.md' },
     { file: 'test/ui.test.js' }
   ] },
   { id: 'M0-07', evidence: [
@@ -329,7 +329,7 @@ const RULES = [
     { file: 'test/status.test.js' }
   ] },
   { id: 'M11-14', evidence: [
-    { file: 'API.md' },
+    { file: 'Docs/API.md' },
     { file: 'test/api-docs.test.js' }
   ] },
   { id: 'M11-15', evidence: [

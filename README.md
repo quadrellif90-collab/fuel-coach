@@ -2,28 +2,29 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.20** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.21** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
-database) vedi la guida [ADMIN.md](ADMIN.md).
+database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 
-| Documento | Quando serve |
-|---|---|
-| `GUIDA-COACH.md` | **per chi usa l'app**: come entrare, cosa fare, cosa manca, cosa non promettere |
-| `README.md` | avvio, configurazione, rotte, architettura |
-| `ADMIN.md` | pannello, credenziali, backup, canali, colori, altri host |
-| `RUNBOOK.md` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
-| `SECURITY.md` | modello di sicurezza, cifratura, ruoli, token di ripristino |
-| `API.md` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
-| `PRIVACY.md` | informativa privacy e diritti dell'atleta |
-| `COMMERCIAL.md` | servizio a pagamento: cosa manca davvero, in ordine |
-| `PILOT.md` | prova con atleti reali e criteri per fermarsi |
-| `DESIGN.md` | regole visive: colori, spazi, movimento, accessibilità |
-| `CHANGELOG.md` | cosa è cambiato, versione per versione |
-| `WORKLOG.md` | stato e ripresa del lavoro da un altro modello o computer |
-| `ROADMAP.md` | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
-| `LICENSE` | condizioni d'uso proprietarie |
-| `PROPRIETA.md` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
+| Documento | Dove | Quando serve |
+|---|---|---|
+| `README.md` | radice | avvio, configurazione, rotte, architettura |
+| `CHANGELOG.md` | radice | cosa è cambiato, versione per versione |
+| `ROADMAP.md` | radice | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
+| `WORKLOG.md` | radice | stato e ripresa del lavoro da un altro modello o computer |
+| `SECURITY.md` | radice | modello di sicurezza, cifratura, ruoli, token di ripristino |
+| `PRIVACY.md` | radice | informativa privacy e diritti dell'atleta (servita dal sito) |
+| `LICENSE` | radice | condizioni d'uso proprietarie |
+| `Docs/GUIDA-COACH.md` | `Docs/` | **per chi usa l'app**: come entrare, cosa fare, cosa manca, cosa non promettere |
+| `Docs/ADMIN.md` | `Docs/` | pannello, credenziali, backup, canali, colori, altri host |
+| `Docs/RUNBOOK.md` | `Docs/` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
+| `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
+| `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa manca davvero, in ordine |
+| `Docs/PILOT.md` | `Docs/` | prova con atleti reali e criteri per fermarsi |
+| `Docs/DESIGN.md` | `Docs/` | regole visive: colori, spazi, movimento, accessibilità |
+| `Docs/PROPRIETA.md` | `Docs/` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
+| `supabase/schema.sql` | `supabase/` | le due tabelle e l'indice dello storico |
 
 ## Roadmap
 
@@ -33,6 +34,29 @@ prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
 riepilogo, e il workflow **Roadmap** lo salva da sé a ogni push su `main`. La CI
 controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
 roadmap non può restare indietro rispetto al lavoro fatto.
+
+## Struttura delle cartelle
+
+```
+fuel-coach/
+├── README.md · CHANGELOG.md · ROADMAP.md · WORKLOG.md   stato e storia
+├── SECURITY.md · PRIVACY.md · LICENSE                   condizioni e dati
+├── Docs/                                                guide operative
+│   ├── ADMIN.md · RUNBOOK.md                            pannello, guasti
+│   ├── GUIDA-COACH.md · PILOT.md                         per chi usa l'app
+│   ├── API.md · COMMERCIAL.md · PROPRIETA.md              automazioni, vendita
+│   └── DESIGN.md                                         regole visive
+├── index.html · app.js · extras*.js                       interfaccia
+├── server.js · routes/                                    server e rotte
+├── *.js (state, coaching, diary, nutrition, …)             logica pura condivisa
+├── scripts/                                              roadmap, provenienza, backup
+├── supabase/                                             tabelle dell'archivio
+└── test/                                                 prove, con browser/ per Playwright
+```
+
+I documenti stanno in `Docs/` come nel progetto **Mobilità e Core**; alla radice
+restano solo i file che il sito serve o che i test leggono (`README`,
+`CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`, `PRIVACY`, `LICENSE`).
 
 ## Struttura
 
@@ -515,7 +539,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 `POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
 `COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
 `FATSECRET_CONSUMER_SECRET`, `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`,
-`NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `ADMIN.md`.
+`NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `Docs/ADMIN.md`.
 
 ### Come provarlo
 
@@ -595,7 +619,7 @@ Il documento intero resta accettato (una pagina vecchia, il ripristino di un
 backup) e le regole di conservazione del server si applicano voce per voce.
 
 Per vendere il servizio, cosa manca e in che ordine è in
-[COMMERCIAL.md](COMMERCIAL.md).
+[Docs/COMMERCIAL.md](Docs/COMMERCIAL.md).
 
 
 ## Affidabilità e accessi (4.11.0)
@@ -605,7 +629,7 @@ revoca delle sessioni dopo cambio password, TOTP facoltativo per coach/admin.
 I dati privati non sono conservati offline. Backup tecnico con `BACKUP_TOKEN`,
 cifratura e prova di ripristino automatica; sonde `/readyz` e `/opsz`.
 Playwright in CI copre navigazione, temi, pulizia del dispositivo ed errori API.
-Dettagli operativi in `ADMIN.md`.
+Dettagli operativi in `Docs/ADMIN.md`.
 
 `/opsz` (4.13.0) non dipende più solo dai job pianificati di GitHub: vale il
 lavoro periodico del processo oppure la sveglia esterna. Dalla 4.13.1 il backup
@@ -626,5 +650,5 @@ alimenti della libreria e acqua, cifrate per la scheda e l'account, fino a 24 or
 Serve tenere aperta la sessione; il logout la elimina; perdere la sessione della scheda rende la coda
 non recuperabile. Non scarica l'intero archivio per uso offline.
 
-Protocollo con cinque utenti, metriche volontarie e pilota in `PILOT.md`.
+Protocollo con cinque utenti, metriche volontarie e pilota in `Docs/PILOT.md`.
 I risultati di persone reali e le consegne email non vengono simulati come successi.

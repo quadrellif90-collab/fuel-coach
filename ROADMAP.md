@@ -45,7 +45,7 @@ repository, non promesse.
 - [x] **M0-05** CI su tre versioni di Node, segreti e dipendenze
   - *Prova*: matrice 20/22/24, controllo segreti, `dependabot.yml`.
 - [x] **M0-06** Regole visive scritte e verificate
-  - *Prova*: `DESIGN.md`, `test/ui.test.js`.
+  - *Prova*: `Docs/DESIGN.md`, `test/ui.test.js`.
 - [x] **M0-07** Le sonde misurano lavoro, uptime e chiamate ricevute
   - *Prova*: `workMinutes`, `probesSnapshot` e `uptimeMinutes`.
 
@@ -340,7 +340,7 @@ pagamenti, pinger esterno) o sono interfaccia sopra moduli che ci sono già.
   - *Accetta quando*: versione, uptime, lavoro periodico, archivio, ultima copia, email, quote ed errori del client hanno ognuno stato e soglia dichiarata; un servizio facoltativo spento è «spento», non «guasto».
 
 - [x] **M11-14** L'API delle automazioni è scritta e resta vera (P2)
-  - *Prova*: `API.md`, `test/api-docs.test.js` (ogni percorso e ogni limite del documento esiste nel codice), il rimando nel README.
+  - *Prova*: `Docs/API.md`, `test/api-docs.test.js` (ogni percorso e ogni limite del documento esiste nel codice), il rimando nel README.
   - *Accetta quando*: token personale e `POST /api/ingest` sono documentati con payload, limiti ed errori, nessun token vero sta nel documento, e se il codice cambia senza il documento la CI diventa rossa.
 
 - [x] **M11-15** Il webhook Strava sincronizza senza polling (P2)

@@ -236,24 +236,24 @@ dati che sembrano sbagliati, accesso da revocare, password dimenticate).
 
 | Documento | Quando serve |
 |---|---|
-| `README.md` | avvio, configurazione, rotte, architettura |
+| `../README.md` | avvio, configurazione, rotte, architettura |
 | `ADMIN.md` | pannello, credenziali, backup, canali, altri host |
 | `RUNBOOK.md` | qualcosa non va: guasti, ripristino, accessi |
-| `SECURITY.md` | modello di sicurezza, cifratura, ruoli |
-| `PRIVACY.md` | informativa e diritti dell'atleta |
+| `../SECURITY.md` | modello di sicurezza, cifratura, ruoli |
+| `../PRIVACY.md` | informativa e diritti dell'atleta |
 | `COMMERCIAL.md` | servizio a pagamento: cosa manca davvero |
 | `PILOT.md` | prova con atleti reali e criteri per fermarsi |
 | `DESIGN.md` | regole visive: colori, spazi, movimento, accessibilità |
-| `ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale |
-| `WORKLOG.md` | stato e ripresa del lavoro |
-| `LICENSE` | condizioni d'uso proprietarie |
+| `../ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale |
+| `../WORKLOG.md` | stato e ripresa del lavoro |
+| `../LICENSE` | condizioni d'uso proprietarie |
 
 
 ---
 
 ## 12. Le cose aggiunte nelle versioni 4.20–4.30
 
-Sono le stesse cose che il registro delle versioni (`CHANGELOG.md`) racconta una
+Sono le stesse cose che il registro delle versioni (`../CHANGELOG.md`) racconta una
 per una. Qui c'è solo **cosa cambia per te**, e cosa continua a non essere
 promesso.
 

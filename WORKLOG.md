@@ -1,6 +1,34 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.20 (repository pubblica: il recupero password si ferma); M15 6/8, 79/91.
+Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.21 (primo passo del riordino: le guide in `Docs/`); M15 6/8, 79/91.
+
+## Rilascio 4.44.21 — primo passo del riordino: le guide in `Docs/`
+
+- **Cosa ha chiesto**: riordinare tutta la repo «ben organizzata e allineata
+  come Mobilità e Core», con i permessi dati («tranne eliminare la repo e i
+  progetti: solo migliorative, pulizia, organizzazione, correzione»).
+- **Come è organizzata Mobilità e Core** (letto dal suo `README.md`): cartelle per
+  dominio (`Models/`, `Data/`, `Engine/`, `Views/`, `Resources/`, `Intents/`,
+  `Utils/`), i documenti operativi in `Docs/`, alla radice `README`,
+  `CHANGELOG`, `SECURITY`, `LICENSE` e un solo workflow.
+- **Cosa è stato fatto (passo 1, sicuro)**:
+  - gli otto documenti operativi sono in **`Docs/`**: `ADMIN`, `API`,
+    `COMMERCIAL`, `DESIGN`, `GUIDA-COACH`, `PILOT`, `PROPRIETA`, `RUNBOOK`.
+  - alla radice restano i file che il sito serve o che i test leggono: `README`,
+    `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`, `PRIVACY` e `LICENSE`.
+  - riferimenti aggiornati: tabella dei documenti e sezione «Struttura delle
+    cartelle» nel `README`, prove in `roadmap.js` (`Docs/DESIGN.md`,
+    `Docs/API.md`), `ROADMAP.md`, `test/api-docs.test.js`, i rimandi interni
+    delle guide (`../…`), e il `Dockerfile` non copia più `DESIGN.md`.
+- **Cosa resta (passo 2, il grande)**: il codice è ancora alla radice. Spostare i
+  ~90 file `.js` in cartelle per dominio cambia `index.html`, `server.js` (mappa
+  `STATIC`), `Dockerfile`, `sw.js`, `package.json` (`check`), le prove della
+  roadmap e i `require` di ~60 file di test: è meccanico ma tocca tutto in una
+  volta, e lo deve verificare la CI.
+- **Prove**: `test/static-assets.test.js`, `test/docker-contract.test.js`,
+  `test/api-docs.test.js`, `test/roadmap.test.js`. **Non provato qui**: la suite
+  gira su GitHub Actions (il container del preview non parte: gli mancano le
+  variabili d'ambiente d'accesso).
 
 ## Rilascio 4.44.20 — il recupero password non pubblica niente
 
