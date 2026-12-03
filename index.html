@@ -1214,7 +1214,7 @@ body[data-role="none"] .main{padding:24px 16px}
   body[data-role="none"] .main{padding:18px 14px 36px}
   body[data-role="atleta"] .main{padding:14px 15px calc(96px + env(safe-area-inset-bottom))}
   .tabs{flex-wrap:wrap;overflow-x:visible;padding:4px;gap:4px}
-  .tabs button{flex:0 0 auto;padding:9px 10px}
+  .tabs button{flex:0 0 auto;padding:8px 9px;font-size:11.5px}
   /* La barra delle dieci schede dell'atleta continua a scorrere, come prima:
      lì il numero non entra in una riga nemmeno andando a capo. */
   #view-atleta .tabs{flex-wrap:nowrap;overflow-x:auto}
@@ -1244,6 +1244,9 @@ body[data-role="none"] .main{padding:24px 16px}
   .cal-day{min-height:48px}
   .eyebrow,.section-title{font-size:9px}
 }
+/* Un'etichetta di un comando resta su una riga sola: «Scarica tutto» si
+   spezzava in due e il pulsante cresceva accanto ad «Aggiorna». */
+.btn,.side .side-actions .btn{white-space:nowrap}
 </style>
 <script src="theme.js?v=4.44.53"></script>
 <script>

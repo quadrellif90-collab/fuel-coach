@@ -29,6 +29,8 @@
 - **Menù «Altro»**: era ancorato a destra e largo 230 px — 188 px a sinistra e 12
   a destra su un telefono — e la fine non si raggiungeva. Ora è un foglio sopra
   la barra, 12 px per lato, con scorrimento interno.
+- **Etichette dei comandi**: restano su una riga sola, così «Scarica tutto» non si
+  spezza più in due accanto ad «Aggiorna».
 - **Prova**: il servizio risponde 4.44.53 e il foglio è quello nuovo; la CI di
   questi commit **non è partita**: GitHub risponde «recent account payments have
   failed or your spending limit needs to be increased» e 7 controlli su 10 non sono

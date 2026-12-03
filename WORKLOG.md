@@ -33,6 +33,8 @@ Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.53 (telefono in una colonna, 
   188 px a sinistra e 12 px a destra su un telefono, e la fine del menù non si
   raggiungeva (nessun `max-height`, nessuno scorrimento). Ora è un foglio sopra
   la barra, 12 px per lato, che scorre fino in fondo.
+- **Etichette dei comandi**: «Scarica tutto» si spezzava in due e il pulsante
+  cresceva accanto ad «Aggiorna»; ora ogni etichetta resta su una riga sola.
 - **Desktop**: la colonna laterale resta, il contenuto misura 1120 px; il difetto
   del telefono non toccava il desktop, che con una finestra stretta usa le stesse
   regole da 920 px in giù.
