@@ -374,7 +374,14 @@
       var name = el.getAttribute('data-name') || 'questa persona';
       (FC.util.confirmDialog ? FC.util.confirmDialog('Eliminare l’accesso di ' + name + '?', 'Le sue sessioni si chiudono subito e l’account non si recupera. Il registro delle sue operazioni resta.', 'Elimina', function () {
         api('POST', '/api/admin/staff/remove', { id: id }).then(function (res) {
-          DATA.staff = { staff: res.staffList || [], max: (DATA.staff && DATA.staff.max) || 10, legacy: (DATA.staff && DATA.staff.legacy) || { coach: 'coach' } };
+          /* Si rilegge l'elenco dal server: la scheda ridisegnata con i dati
+             vecchi continuava a dire «L'accesso storico del coach resta
+             valido» dopo l'eliminazione. */
+          DATA.staff = { staff: res.staffList || [], max: (DATA.staff && DATA.staff.max) || 10, legacy: (res.legacy || (DATA.staff && DATA.staff.legacy) || { coach: 'coach' }) };
+          return api('GET', '/api/admin/staff').then(function (fresh) {
+            if (fresh && Array.isArray(fresh.staff)) DATA.staff = fresh;
+          }).catch(function () { return null; });
+        }).then(function () {
           var box = host('govStaffHost');
           if (box) box.innerHTML = staffHostHtml();
           notice('Accesso eliminato');

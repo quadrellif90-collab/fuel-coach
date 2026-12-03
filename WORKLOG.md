@@ -1,6 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.41 (la correzione sulla eliminazione del coach); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.42 (accesso coach eliminato in produzione); M15 6/8, 79/91.
+
+## Rilascio 4.44.42 — l'accesso coach è stato eliminato in produzione
+
+- **Fatto, in produzione, dal pannello**: Amministrazione → Staff → riga `Coach`
+  (`coach`) → **Elimina** → conferma («Le sue sessioni si chiudono subito e
+  l'account non si recupera. Il registro delle sue operazioni resta.»). Toast
+  «Accesso eliminato»; il contatore è passato da **4 a 3 di 10**; restano
+  `simone.negri`, `coach.demo`, `nutrizione.demo`. In **Utenti** resta `admin` e
+  i 21 atleti, nessuna riga `coach`.
+- **Un difetto visto durante l'eliminazione**: subito dopo, la scheda Staff si
+  ridisegnava con i dati vecchi e diceva ancora «L'accesso storico del coach
+  (coach) resta valido»; dopo **Aggiorna** il testo era giusto. Corretto in
+  `extras-governance.js`: dopo l'eliminazione si rilegge l'elenco dal server.
+- **La CI della 4.44.41 era rossa per due prove mie sbagliate**, non per il
+  codice: il controllo sull'`adminPass` segnalava una condizione che la legge
+  soltanto; e la prova nuova usava un aiutante che pretende `200` per un accesso
+  che deve fallire. Corrette entrambe (4.44.42).
+- **Non verificato**: la CI di questo commit; e l'accesso `coach` con la vecchia
+  password (avrebbe richiesto di conoscere `COACH_PASSWORD`).
 
 ## Rilascio 4.44.41 — correggo la 4.44.40: vale l'eliminazione, non la variabile
 

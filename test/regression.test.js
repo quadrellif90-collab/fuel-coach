@@ -139,8 +139,14 @@ test('il ripristino dei dati dimostrativi richiede la conferma RESET', function 
 
 test('la password dell\'amministratore non viene mai restituita dalle API', function () {
   const server = read('server.js');
+  /* Una condizione che **legge** `adminPass` non è una fuga: distinguere le due
+     cose serve, o il controllo segnala anche `if (!sess && state.adminPass)`, che
+     non manda niente. Qui si cerca `adminPass` **dentro** il corpo di una
+     risposta, che è la fuga vera. */
   const leaks = server.split('\n').filter(function (line) {
-    return /adminPass/.test(line) && /sendJson|JSON\.stringify\(state\)/.test(line);
+    return /sendJson\([^;]*\badminPass\b/.test(line) ||
+      /JSON\.stringify\(state\)[^;]*\badminPass\b/.test(line) ||
+      /\badminPass\s*:/.test(line) && /sendJson|JSON\.stringify\(state\)/.test(line);
   });
   assert.deepStrictEqual(leaks, [], 'la password dell\'amministratore non deve uscire dal server');
 });

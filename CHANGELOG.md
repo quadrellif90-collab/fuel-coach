@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.44.42] — 2026-12-03
+
+### La 4.44.41 era rossa: due prove mie sbagliate, non il codice
+
+- **`test/regression.test.js`**: il controllo «la password dell'amministratore
+  non esce mai» segnalava anche una **condizione** che legge `adminPass`
+  (`if (!sess && state.adminPass)`), che non manda niente. Ora cerca
+  `adminPass` **dentro il corpo di una risposta**; il codice è stato anche reso
+  più leggibile (`configured` calcolato prima), senza cambiare la regola.
+- **`test/roles-matrix.test.js`**: la prova nuova usava l'aiutante `login()`, che
+  pretende `200`, per verificare un accesso che deve **fallire** (`400`). Corretta
+  la prova: una `request` diretta con l'esito atteso.
+- **`extras-governance.js`**: dopo l'eliminazione la scheda Staff si ridisegnava
+  con i dati vecchi e per un attimo diceva ancora «L'accesso storico del coach
+  (coach) resta valido»; ora rilegge `GET /api/admin/staff` (visto in produzione
+  durante l'eliminazione vera).
+
 ## [4.44.41] — 2026-12-03
 
 ### Correzione della 4.44.40: l'eliminazione deve valere, non la variabile

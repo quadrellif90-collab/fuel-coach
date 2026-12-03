@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.41';
+let APP_VERSION = '4.44.42';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3046,7 +3046,8 @@ async function api(req, res, pathname, searchParams) {
        da configurare. Con l'amministratore già attivo, un account coach eliminato
        dal pannello non deve potersi ricreare da fuori: la password la assegna
        l'amministratore dal pannello Staff. */
-    if (!sess && (hasCoachCredential() || (state && state.adminPass))) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    const configured = !!(hasCoachCredential() || (state && state.adminPass));
+    if (!sess && configured) return sendJson(res, 401, { error: 'Accesso richiesto' });
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
