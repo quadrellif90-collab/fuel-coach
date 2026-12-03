@@ -22,11 +22,25 @@ Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.53 (telefono in una colonna, 
   a 104 px; ora 124 px (96 px per l'atleta più area di sicurezza) e la finestra
   ha scorrimento interno.
 - **Comandi**: pulsanti di nuovo in sans (mono solo per numeri e tab piccoli).
+- **Secondo difetto, letto nel sorgente servito dopo il primo deploy**:
+  `app.js` scriveva `<div class="tabs" style="flex-wrap:nowrap">`; lo stile in
+  linea vince sul foglio, quindi le nove schede amministrative oltre la terza
+  restavano fuori schermo su telefono **e** desktop, dietro una barra di
+  scorrimento nascosta (`scrollbar-width:none`). Toglierlo era l'unico modo:
+  ora decide il foglio — a capo qui, scorrimento solo nelle dieci schede
+  dell'atleta, come dice la prova del browser sul desktop.
+- **Menù «Altro»**: `.popover` era ancorato a destra e largo 230 px, quindi
+  188 px a sinistra e 12 px a destra su un telefono, e la fine del menù non si
+  raggiungeva (nessun `max-height`, nessuno scorrimento). Ora è un foglio sopra
+  la barra, 12 px per lato, che scorre fino in fondo.
 - **Desktop**: la colonna laterale resta, il contenuto misura 1120 px; il difetto
   del telefono non toccava il desktop, che con una finestra stretta usa le stesse
   regole da 920 px in giù.
-- **Non verificato**: la resa reale del telefono con Run (il browser in secondo
-  piano non dipinge le viste animate); la CI di questo commit fino al verde.
+- **Non verificato**: la resa reale del telefono con Run (il browser dell'app resta
+  in secondo piano e le viste animate non dipingono finché non si apre l'app); la CI
+  di questi commit: **non è partita** — GitHub risponde «recent account payments
+  have failed or your spending limit needs to be increased» e 7 controlli su 10 non
+  sono stati avviati. Non è il codice: va sistemata la fatturazione dell'account.
 
 
 ## Rilascio 4.44.52 — redesign completo, minimal e Omarchy

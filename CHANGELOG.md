@@ -21,8 +21,18 @@
   sicurezza), e la finestra ha scorrimento interno invece di tagliarsi.
 - **Comandi di nuovo leggibili**: i pulsanti tornano in sans (mono solo per
   numeri e tab piccoli), così «Scarica tutto» o «Aggiorna» non si spezzano.
-- **Prova**: suite Node, CI (compreso browser a 390/768/1440) e il servizio
-  guardato nel browser a larghezza telefono.
+- **Schede amministrative fuori schermo**: `app.js` scriveva il contenitore con
+  uno stile in linea `flex-wrap:nowrap` che **vince sul foglio di stile** sia su
+  telefono sia su desktop: le nove schede oltre la terza restavano fuori, dietro
+  una barra di scorrimento che non si vede. Ora lo stile in linea non c'è più e
+  decide il foglio: a capo qui, scorrimento solo nelle dieci schede dell'atleta.
+- **Menù «Altro»**: era ancorato a destra e largo 230 px — 188 px a sinistra e 12
+  a destra su un telefono — e la fine non si raggiungeva. Ora è un foglio sopra
+  la barra, 12 px per lato, con scorrimento interno.
+- **Prova**: il servizio risponde 4.44.53 e il foglio è quello nuovo; la CI di
+  questi commit **non è partita**: GitHub risponde «recent account payments have
+  failed or your spending limit needs to be increased» e 7 controlli su 10 non sono
+  stati avviati. È la fatturazione dell'account, non il codice: va sistemata lì.
 
 
 ## [4.44.52] — 2026-12-03

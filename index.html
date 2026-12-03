@@ -1215,6 +1215,13 @@ body[data-role="none"] .main{padding:24px 16px}
   body[data-role="atleta"] .main{padding:14px 15px calc(96px + env(safe-area-inset-bottom))}
   .tabs{flex-wrap:wrap;overflow-x:visible;padding:4px;gap:4px}
   .tabs button{flex:0 0 auto;padding:9px 10px}
+  /* La barra delle dieci schede dell'atleta continua a scorrere, come prima:
+     lì il numero non entra in una riga nemmeno andando a capo. */
+  #view-atleta .tabs{flex-wrap:nowrap;overflow-x:auto}
+  /* Il menù «Altro» era ancorato a destra e largo 230 px: su un telefono
+     lasciava 188 px a sinistra e tagliava la fine. Ora è un foglio sopra la
+     barra, con 12 px da entrambi i lati, e scorre fino in fondo. */
+  .popover{left:12px;right:12px;width:auto;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));max-height:calc(100vh - 130px);overflow:auto;overscroll-behavior:contain}
   .page-head{gap:12px}
   .page-head h1{font-size:24px}
   .page-head .sub{font-size:12.5px}
