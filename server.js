@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.38';
+let APP_VERSION = '4.44.39';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6047,8 +6047,12 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/system' && req.method === 'GET') {
     if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
     const env = process.env;
-    const emailOn = ['RESEND_API_KEY', 'SENDGRID_API_KEY', 'MAILGUN_API_KEY', 'BREVO_API_KEY']
-      .some(function (key) { return !!String(env[key] || '').trim(); });
+    /* La posta si legge da `emailEnv()` — cioè dalle chiavi salvate dal pannello
+       che prevalgono su quelle dell'ambiente — e non dal solo `process.env`:
+       così la scheda Sistema non dice più «spento» a un servizio che sta
+       inviando davvero. */
+    let mail = { ready: false, name: 'resend' };
+    try { mail = mailer.config(emailEnv()); } catch (e) { mail = { ready: false, name: 'resend' }; }
     const errors = state.clientErrors;
     const errorCount = Array.isArray(errors)
       ? errors.length
@@ -6065,7 +6069,7 @@ async function api(req, res, pathname, searchParams) {
       lastWorkAt: typeof lastWorkOkAt === 'number' ? lastWorkOkAt : 0,
       lastBackupAt: state.ops && state.ops.lastBackupAt ? state.ops.lastBackupAt : 0,
       storage: { ready: storageReady, configured: !!(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) },
-      email: { configured: emailOn, provider: String(env.EMAIL_PROVIDER || 'resend') },
+      email: { configured: !!mail.ready, provider: String(mail.name || 'resend'), missing: mail.missing || [] },
       quotas: access.quotas(state),
       clientErrors: errorCount,
       /* Cifratura dei dati sanitari: se la chiave c'è e quanti campi sono

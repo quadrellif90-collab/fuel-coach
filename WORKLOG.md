@@ -1,6 +1,36 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.38 (riepilogo settimanale riparato); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.39 (lo stato della posta nella scheda Sistema); M15 6/8, 79/91.
+
+## Rilascio 4.44.39 — la scheda Sistema mentiva sulla posta
+
+- **Incrociando due schermate in produzione**: la scheda **Sistema** diceva
+  «Email: spento / non configurata», mentre `/api/login-info` diceva
+  `provider: resend, configured: true` e il recupero password spedisce. La causa:
+  `GET /api/admin/system` guardava solo `process.env`, e in produzione le chiavi
+  della posta sono **salvate dal pannello**, non nelle variabili di Render.
+- **Corretto**: si legge `mailer.config(emailEnv())`, la stessa fonte dell'invio;
+  la riga dichiara anche le variabili mancanti.
+- **Perché conta per la consegna**: è la prima riga che un amministratore guarda
+  dopo il primo avvio, e dirgli «email spento» quando funziona lo manda a
+  cercare un guasto che non c'è.
+- **Non verificato**: la riga corretta in produzione fino al deploy di questo
+  commit.
+
+### Lo stesso giro ha trovato altre due cose
+
+- **Il nutrizionista non poteva usare il percorso `/api/coaching`** (403 «accesso
+  non consentito»): l'elenco dei ruoli ammessi era `atleta, coach, admin`. Fra le
+  rotte escluse c'erano **gli allergeni** — una delle cose che la separazione dei
+  compiti le assegna. Corretto: il ruolo è nell'elenco, le guardie dei rami
+  restano quelle vere (`canWriteNutrition`).
+- **`scripts/package.js` si rompeva** appena un file dell'immagine mancava
+  (`Cannot access 'version' before initialization`): il controllo cadeva con un
+  errore invece di dire quale file mancasse. Rinominata la copia locale di
+  `version`.
+- **Perché conta**: entrambe le cose sarebbero arrivate al cliente — la prima
+  come «il nutrizionista non riesce a fare il suo lavoro», la seconda come «il
+  controllo del pacchetto non funziona».
 
 ## Rilascio 4.44.38 — il riepilogo settimanale non si apriva
 

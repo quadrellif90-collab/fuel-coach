@@ -1,5 +1,40 @@
 # Changelog
 
+## [4.44.39] — 2026-12-03
+
+### La scheda Sistema diceva «email spento» a un servizio che inviava
+
+- **`GET /api/admin/system`** decideva lo stato della posta guardando soltanto
+  `process.env`. Le chiavi si possono salvare **dal pannello**, e in quel caso
+  `process.env` non le contiene: la scheda **Sistema** mostrava «Email: spento /
+  non configurata» mentre `/api/login-info` diceva `configured: true` e le email
+  arrivavano (il recupero password della 4.44.26 è la prova).
+- **Corretto** leggendo `mailer.config(emailEnv())`, la stessa fonte che usano
+  l'invio, i canali e la pagina d'accesso; la riga ora dichiara anche le variabili
+  eventualmente mancanti.
+- **Trovato** incrociando le due schermate in produzione durante il giro sui
+  quattro ruoli.
+
+### Il nutrizionista era escluso dal suo stesso percorso
+
+- **`routes/coaching.js` ammetteva solo atleta, coach e amministratore**: al
+  nutrizionista il percorso rispondeva `403 accesso non consentito` —
+  **allergeni compresi**, cioè una delle cose che la separazione dei compiti le
+  assegna esplicitamente (allergie, commenti sui pasti, baratti, riepilogo). Ora
+  il suo ruolo è nell'elenco; i divieti veri restano le guardie dei singoli rami
+  (`canWriteNutrition` per gli allergeni).
+- **Trovato** dalla prova nuova: la riga «nutrizionista: scrive gli allergeni» è
+  la prima che attraversa questo percorso con quel ruolo e senza di lei.
+
+### Il controllo del pacchetto si rompeva quando mancava un file
+
+- **`scripts/package.js`**: `const version = version()` leggeva la costante prima
+  che esistesse (`Cannot access 'version' before initialization`), quindi il
+  controllo cadeva con un errore invece di dire **quale** file mancava — proprio
+  nel caso per cui esiste. Rinominata la copia locale; il rapporto ora esce con
+  l'elenco dei file assenti.
+- **Trovato** da `test/package.test.js`, che simula un file mancante.
+
 ## [4.44.38] — 2026-12-03
 
 ### Il riepilogo settimanale non si apriva

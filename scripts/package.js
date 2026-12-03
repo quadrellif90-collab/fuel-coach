@@ -81,21 +81,24 @@ function check(options) {
   const missing = wanted.filter(function (name) { return !exists(name, dir); });
   add('file', missing.length === 0, missing.length ? 'mancano: ' + missing.join(', ') : wanted.length + ' file nell’immagine');
 
-  const version = version();
+  /* `version()` è la funzione che legge `package.json`: la copia locale non può
+     chiamarsi allo stesso modo, o si legge prima di esistere (era il difetto per
+     cui il controllo si rompeva appena mancava un file). */
+  const appVersion = version();
   const html = read('index.html', dir);
   const sw = read('sw.js', dir);
   const server = read('server.js', dir);
   const readme = read('README.md', dir);
   const versions = {
-    package: version,
+    package: appVersion,
     index: (/\?v=([0-9][^"']*)/.exec(html) || [null, ''])[1],
     sw: (/CACHE_NAME = 'fuel-coach-v([0-9][^']*)'/.exec(sw) || [null, ''])[1],
     server: (/APP_VERSION = '([0-9][^']*)'/.exec(server) || [null, ''])[1],
     readme: (/Versione corrente: \*\*([0-9][^*]+)\*\*/.exec(readme) || [null, ''])[1]
   };
-  const stale = Object.keys(versions).filter(function (key) { return versions[key] !== version; });
-  add('versione', version && stale.length === 0,
-    stale.length ? stale.map(function (key) { return key + ' ' + versions[key]; }).join(', ') + ' ≠ ' + version : version);
+  const stale = Object.keys(versions).filter(function (key) { return versions[key] !== appVersion; });
+  add('versione', appVersion && stale.length === 0,
+    stale.length ? stale.map(function (key) { return key + ' ' + versions[key]; }).join(', ') + ' ≠ ' + appVersion : appVersion);
 
   let schema = 0;
   try { schema = Number(require('../migrations.js').CURRENT_SCHEMA_VERSION) || 0; } catch (e) { schema = 0; }
@@ -124,7 +127,7 @@ function check(options) {
 
   return {
     ok: checks.every(function (row) { return row.ok; }),
-    version: version,
+    version: appVersion,
     schema: schema,
     files: wanted.length,
     docs: docs().length,
