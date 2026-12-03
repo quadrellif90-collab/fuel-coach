@@ -807,8 +807,129 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin-bottom:10px}
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* ==================== aggiornamento visivo 4.44.46 ====================
+   Sistema sobrio e professionale: superfici piatte separate da una linea, non da
+   ombre; gerarchia tipografica netta; spazi su scala 4/8; un solo movimento
+   breve; la voce attiva si legge da una barra laterale, non da un blocco rosso
+   pieno. Nessun colore nuovo: solo i token di theme.js, così i tre colori
+   dell'amministratore restano l'unica fonte. */
+:root{ --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px }
+body{font-size:14.5px;line-height:1.6}
+.main{padding:var(--s6) var(--s6) 104px}
+.page-head{margin-bottom:var(--s5);gap:var(--s4)}
+.page-head h1{font-size:clamp(23px,2.2vw,27px);letter-spacing:-.032em;font-weight:700}
+.page-head .sub{font-size:13px;margin-top:6px;max-width:68ch}
+.section-title{margin:var(--s5) 0 var(--s2);font-size:10.5px;letter-spacing:.1em}
+.card-head{gap:var(--s3);margin-bottom:var(--s4);padding-bottom:var(--s3);border-bottom:1px solid var(--line);align-items:flex-start}
+.card-head h2{font-size:14.5px;font-weight:650;letter-spacing:-.012em}
+.card-head .hint{margin-top:2px}
+.list-row{padding:var(--s3) 0;font-size:13.5px}
+.tile{gap:var(--s2);padding:var(--s4)}
+.tile.hero{border-top:2px solid var(--accent);padding-top:var(--s4)}
+.tile .tile-label{font-size:10.5px;letter-spacing:.08em}
+.tile .big{font-size:26px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.macro b,.kpi b,.kcal,.summary .big,.energy-total>strong{font-variant-numeric:tabular-nums}
+.input::placeholder,textarea.input::placeholder{color:var(--muted);opacity:.72}
+
+/* ---- navigazione: barra laterale per la voce attiva ---- */
+.side{padding:var(--s5) var(--s3) var(--s4);gap:var(--s5)}
+.side .brand{padding:0 var(--s2) var(--s2);font-size:17px;letter-spacing:-.025em}
+.side .brand .mark{width:32px;height:32px;border-radius:9px;box-shadow:none;background:var(--accent);color:var(--accent-ink)}
+.side .brand small{letter-spacing:.14em;font-size:9.5px;margin-top:2px}
+.nav{gap:1px}
+.side .nav button{border-radius:7px;padding:9px var(--s3);font-size:13.5px;font-weight:550;transition:background .16s var(--ease),color .16s var(--ease),box-shadow .16s var(--ease)}
+.side .nav button:hover{background:var(--panel-2);color:var(--panel-ink)}
+.side .nav button.on{background:var(--panel-2);color:var(--panel-ink);font-weight:650;box-shadow:inset 2px 0 0 var(--accent)}
+.side .nav button.on em{background:rgba(255,255,255,.1);color:var(--panel-ink)}
+.side .nav button .icon{width:17px;height:17px;opacity:.75}
+.side .nav button.on .icon{opacity:1}
+.side-foot{gap:var(--s2);padding:var(--s3) var(--s2) 0}
+.side .side-actions .btn{font-size:11.5px;border-radius:7px;padding:0 var(--s2)}
+
+/* ---- testata personale e schede ---- */
+.topbar{border-radius:10px;padding:var(--s2) var(--s3);gap:var(--s3)}
+.topbar .who b{font-size:13px;font-weight:650}
+.topbar .who span{font-size:10.5px}
+.iconbtn{border-radius:9px}
+.tabs{gap:var(--s5);margin-bottom:var(--s5)}
+.tabs button{font-size:13px;font-weight:600;padding:10px 1px;letter-spacing:-.005em}
+.tabs button.on{font-weight:650}
+.section-heading{margin:0 0 var(--s3)}
+.section-heading h2{font-size:14px;font-weight:650;letter-spacing:-.015em}
+
+/* ---- atleta: spazio di lavoro ---- */
+body[data-role="atleta"] .main{padding:var(--s5) var(--s6) 64px}
+body[data-role="atleta"] .topbar{padding:var(--s2) 0 var(--s5);margin-bottom:var(--s5)}
+.athlete-workspace{gap:var(--s6)}
+.athlete-nav{gap:var(--s5);top:var(--s5)}
+.nav-caption{padding:var(--s1) var(--s3);font-size:9.5px;letter-spacing:.11em}
+.athlete-nav button{border-radius:7px;font-size:12.5px;font-weight:550;padding:11px var(--s3);transition:background .16s var(--ease),color .16s var(--ease),box-shadow .16s var(--ease)}
+.athlete-nav button:hover{background:var(--hover);color:var(--ink)}
+.athlete-nav button.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:650;box-shadow:inset 2px 0 0 var(--accent)}
+.nav-secondary{border-top:1px solid var(--line);padding-top:var(--s5)}
+.athlete-intro{margin-bottom:var(--s5)}
+.athlete-intro h1,.today-heading h1{font-size:clamp(26px,3vw,32px);letter-spacing:-.04em;font-weight:700}
+.athlete-intro p{font-size:13px;max-width:66ch}
+.eyebrow{font-size:9.5px;letter-spacing:.12em}
+.today-heading{margin-bottom:var(--s5)}
+.daily-layout{gap:var(--s4);margin-bottom:var(--s5)}
+.nutrition-summary{padding:var(--s5)}
+.nutrition-summary .chip{background:var(--bg);font-size:9.5px;letter-spacing:.05em}
+.energy-total{margin:var(--s5) 0 var(--s4)}
+.energy-total>strong{font-size:60px;font-weight:700;letter-spacing:-.05em}
+.energy-progress .bar{height:6px;border-radius:3px}
+.macro-grid{gap:var(--s5);margin-top:var(--s5);padding-top:var(--s5)}
+.macro-stat>span{font-size:10.5px}
+.macro-stat b{font-size:21px;font-weight:650}
+.day-plan{gap:var(--s4);padding:var(--s5)}
+.day-plan h2{font-size:22px;font-weight:650;letter-spacing:-.035em}
+.today-support{gap:var(--s4);margin-bottom:var(--s5)}
+.today-support .tile{padding:var(--s5)}
+.today-support .tile .big{font-size:28px}
+.athlete-nav button.on .icon,.side .nav button.on .icon{stroke-width:2}
+@media(max-width:760px){
+  body[data-role="atleta"] .main{padding:var(--s3) var(--s4) 96px}
+  .athlete-nav{border-top:1px solid var(--line);padding:var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom))}
+  .athlete-nav button{font-size:9.5px;font-weight:600;gap:4px;border-radius:7px;box-shadow:none}
+  .athlete-nav button.on{background:var(--accent-soft);color:var(--accent-dark);box-shadow:inset 0 2px 0 var(--accent)}
+  .card{padding:var(--s4)}
+  .main{padding:var(--s4) var(--s3) 96px}
+  .page-head{margin-bottom:var(--s4)}
+  .card-head{margin-bottom:var(--s3);padding-bottom:var(--s2)}
+}
+
+/* ---- pulsanti: piatti, con gerarchia chiara ---- */
+.btn{border-radius:8px;font-weight:600;letter-spacing:-.004em;box-shadow:none}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);box-shadow:none}
+.btn.primary:hover{background:var(--accent-dark);color:var(--accent-ink);box-shadow:none}
+html[data-theme="dark"] .btn.primary:hover{background:var(--accent-lift);color:var(--accent-ink)}
+.btn.ghost{color:var(--muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--ink)}
+.btn.danger{color:var(--danger);border-color:var(--line-strong)}
+.btn.danger:hover{background:var(--danger-soft);border-color:var(--danger)}
+.btn.sm{font-size:12px;padding:8px 11px;border-radius:7px}
+
+/* ---- tabella: intestazione ferma e righe leggibili ---- */
+.table th{font-size:10px;letter-spacing:.07em;padding:9px var(--s2);background:var(--hover);border-bottom:1px solid var(--line-strong)}
+.table td{padding:10px var(--s2);font-size:12.5px}
+.table tbody tr:hover{background:var(--hover)}
+.table code{font-size:11.5px}
+
+/* ---- stati vuoti e avvisi: stessa forma ovunque ---- */
+.empty-box{padding:var(--s5) var(--s4);border-radius:10px;font-size:13px}
+.empty{font-size:12.5px}
+.notice{border-radius:10px;padding:var(--s3) var(--s4);font-size:12.5px;line-height:1.55}
+.toast{border-radius:9px;font-size:12.5px;font-weight:550}
+.modal-box{border-radius:14px;padding:var(--s4) var(--s4) var(--s5)}
+.badge,.chip{border-radius:6px;font-size:10.5px;letter-spacing:.01em}
+.avatar{border-radius:10px;font-size:12px;font-weight:650}
+.swatch{border-radius:9px}
+@media print{
+  .main{padding:0}
+  .card{padding:var(--s3)}
+}
 </style>
-<script src="theme.js?v=4.44.45"></script>
+<script src="theme.js?v=4.44.46"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -930,41 +1051,41 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.45"></script>
-<script src="physio.js?v=4.44.45"></script>
-<script src="radar.js?v=4.44.45"></script>
-<script src="health.js?v=4.44.45"></script>
-<script src="blood.js?v=4.44.45"></script>
-<script src="calendar.js?v=4.44.45"></script>
-<script src="timeline.js?v=4.44.45"></script>
-<script src="comms.js?v=4.44.45"></script>
-<script src="recipes.js?v=4.44.45"></script>
-<script src="device.js?v=4.44.45"></script>
-<script src="coaching.js?v=4.44.45"></script>
-<script src="product.js?v=4.44.45"></script>
-<script src="install.js?v=4.44.45"></script>
-<script src="portions.js?v=4.44.45"></script>
-<script src="app.js?v=4.44.45"></script>
-<script src="extras.js?v=4.44.45"></script>
-<script src="extras-admin.js?v=4.44.45"></script>
-<script src="extras-governance.js?v=4.44.45"></script>
-<script src="extras-health.js?v=4.44.45"></script>
-<script src="extras-channels.js?v=4.44.45"></script>
-<script src="extras-recipes.js?v=4.44.45"></script>
-<script src="offline.js?v=4.44.45"></script>
-<script src="extras-product.js?v=4.44.45"></script>
-<script src="extras-coaching.js?v=4.44.45"></script>
-<script src="extras-nutrition.js?v=4.44.45"></script>
-<script src="extras-ai.js?v=4.44.45"></script>
-<script src="share.js?v=4.44.45"></script>
-<script src="extras-share.js?v=4.44.45"></script>
-<script src="extras-security.js?v=4.44.45"></script>
-<script src="extras-invites.js?v=4.44.45"></script>
-<script src="extras-clinic.js?v=4.44.45"></script>
-<script src="extras-calendar.js?v=4.44.45"></script>
-<script src="extras-comms.js?v=4.44.45"></script>
-<script src="extras-connections.js?v=4.44.45"></script>
-<script src="extras-radar.js?v=4.44.45"></script>
-<script src="extras-timeline.js?v=4.44.45"></script>
+<script src="data.js?v=4.44.46"></script>
+<script src="physio.js?v=4.44.46"></script>
+<script src="radar.js?v=4.44.46"></script>
+<script src="health.js?v=4.44.46"></script>
+<script src="blood.js?v=4.44.46"></script>
+<script src="calendar.js?v=4.44.46"></script>
+<script src="timeline.js?v=4.44.46"></script>
+<script src="comms.js?v=4.44.46"></script>
+<script src="recipes.js?v=4.44.46"></script>
+<script src="device.js?v=4.44.46"></script>
+<script src="coaching.js?v=4.44.46"></script>
+<script src="product.js?v=4.44.46"></script>
+<script src="install.js?v=4.44.46"></script>
+<script src="portions.js?v=4.44.46"></script>
+<script src="app.js?v=4.44.46"></script>
+<script src="extras.js?v=4.44.46"></script>
+<script src="extras-admin.js?v=4.44.46"></script>
+<script src="extras-governance.js?v=4.44.46"></script>
+<script src="extras-health.js?v=4.44.46"></script>
+<script src="extras-channels.js?v=4.44.46"></script>
+<script src="extras-recipes.js?v=4.44.46"></script>
+<script src="offline.js?v=4.44.46"></script>
+<script src="extras-product.js?v=4.44.46"></script>
+<script src="extras-coaching.js?v=4.44.46"></script>
+<script src="extras-nutrition.js?v=4.44.46"></script>
+<script src="extras-ai.js?v=4.44.46"></script>
+<script src="share.js?v=4.44.46"></script>
+<script src="extras-share.js?v=4.44.46"></script>
+<script src="extras-security.js?v=4.44.46"></script>
+<script src="extras-invites.js?v=4.44.46"></script>
+<script src="extras-clinic.js?v=4.44.46"></script>
+<script src="extras-calendar.js?v=4.44.46"></script>
+<script src="extras-comms.js?v=4.44.46"></script>
+<script src="extras-connections.js?v=4.44.46"></script>
+<script src="extras-radar.js?v=4.44.46"></script>
+<script src="extras-timeline.js?v=4.44.46"></script>
 </body>
 </html>

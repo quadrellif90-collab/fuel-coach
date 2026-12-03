@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.44.46] — 2026-12-03
+
+### Aggiornamento visivo: una UI sobria e professionale
+
+- **Spazi su scala 4/8** (`--s1`…`--s7`) al posto di misure sparse: il ritmo
+  verticale ora è coerente fra testata, schede, righe e moduli.
+- **Superfici piatte separate da una linea**, non da ombre: schede, tessere e
+  righe hanno la stessa forma; il bordo leggero dice il confine, il contenuto
+  resta in primo piano. Le ombre restano solo su finestre e barra inferiore.
+- **Gerarchia tipografica netta**: titoli 23–32 px con spaziatura stretta,
+  etichette di sezione a 10,5 px, testi a 13–14,5 px; i numeri usano cifre
+  tabulari ovunque (kcal, macro, peso, energia).
+- **Navigazione**: la voce attiva si legge da una **barra laterale** di 2 px e dallo
+  sfondo `--panel-2` nella barra laterale, e da una barra inferiore di 2 px nella
+  barra dell'atleta su telefono — non più un blocco rosso pieno che appiattisce
+  tutte le voci. Schede con sottolineatura, pulsanti piatti con gerarchia chiara.
+- **Tabelle**: intestazione su `--hover` con lettere spaziate, righe a 12,5 px,
+  riga sotto il puntatore leggibile; moduli con segnaposto attenuato e anello di
+  fuoco `--accent-soft` (regola invariata, verificata dai test).
+- **Nessun colore nuovo**: solo i token di `theme.js`, così i tre colori
+  dell'amministratore restano l'unica fonte e i contrasti restano quelli
+  misurati. Le aree di tocco da 44 px restano (prova `test/ui.test.js`), e così
+  il fuoco a 2 px, `prefers-reduced-motion` e la stampa.
+- **Prova**: `test/ui.test.js`, `test/contrast.test.js`, `test/theme-mode.test.js`
+  e la prova nel browser (a11y, responsive).
+
 ## [4.44.45] — 2026-12-03
 
 ### Dopo la rimozione, i documenti non promettono più un accesso che non c'è

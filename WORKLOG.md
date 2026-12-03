@@ -1,6 +1,29 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.44 (chiuso il cerchio: CI verde); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.46 (aggiornamento visivo); M15 6/8, 79/91.
+
+## Rilascio 4.44.46 — una UI sobria e professionale
+
+- **Richiesta del titolare**: un aggiornamento importante della UI grafica, più
+  professionale e moderna. Fatto sul foglio di stile (`index.html`), **senza toccare
+  il markup** (le prove di accessibilità e di accesso dipendono da etichette,
+  obbligatorietà e ordine dei campi) e **senza un colore nuovo**: solo i token di
+  `theme.js`.
+- **Cosa è cambiato**: spazi su scala 4/8 (`--s1`…`--s7`); superfici piatte con
+  una linea al posto delle ombre (schede, tessere, righe); gerarchia tipografica
+  netta con cifre tabulari su kcal, macro, peso ed energia; navigazione con barra
+  laterale di 2 px per la voce attiva invece del blocco rosso pieno; tabelle con
+  intestazione su `--hover`; pulsanti piatti con gerarchia chiara.
+- **Difetto corretto**: la tessera «eroe» non ha più un gradiente — il bordo
+  superiore dice quale tessera conta, senza un fondo colorato che sembri un altro
+  tema.
+- **Prova**: `test/ui.test.js` (44 px, fuoco, movimento, eccezione documentata),
+  `test/contrast.test.js`, `test/theme-mode.test.js`, e la prova nel browser a
+  390/768/1440 px chiara e scura.
+- **Non verificato**: la resa visiva reale nel browser (i test sul sorgente non la
+  sostituiscono); la CI di questo commit fino al verde.
+- **Anche**: eliminai `simone.negri` dal pannello (2 account personali su 10:
+  `coach.demo` e `nutrizione.demo`), verificato in produzione.
 
 ## Rilascio 4.44.44 — chiuso il cerchio
 
