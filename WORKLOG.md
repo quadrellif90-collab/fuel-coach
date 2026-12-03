@@ -1,6 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.49 (tema Hermès: panna, rosso, blu notte); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.50 (tavolozza nuova applicata all'archivio in servizio); M15 6/8, 79/91.
+
+## Rilascio 4.44.50 — la tavolozza nuova vale anche per l'archivio esistente
+
+- **Il difetto**: la tavolozza predefinita era cambiata nella 4.44.49, ma
+  l'archivio di produzione teneva la **sua** tavolozza salvata (`#F7EEDE`,
+  `#B42A24`, `#2A2C2E`) e l'app restava con i colori vecchi — visto con
+  `GET /api/theme` dopo il deploy, non a occhio.
+- **`migrations.js`**: una tavolozza mai toccata (esattamente quella predefinita
+  di prima) si porta alla nuova una volta sola (`themeMigratedAt`); una scelta
+  dell'amministratore resta com'è.
+- **In produzione**: ripristinata dal pannello (Impostazioni → Colori del sito →
+  **Ripristina**, poi **Salva i colori**). `GET /api/theme` ora restituisce
+  panna `#F2E8D5`, rosso `#A3261E`, blu notte `#1A2331`; **Registro**:
+  `settings · admin · admin`.
+- **Nota d'uso**: «Ripristina» cambia solo i tre campi a schermo, non l'archivio;
+  la tavolozza diventa effettiva con **Salva i colori**.
+- **Visto nel pannello**: la barra laterale ora ha il marchio in serif e la
+  filettatura rossa della voce attiva (Omarchy); il corpo del pannello non si
+  dipingeva in modalità background — artefatto della modalità statica, non un
+  difetto del foglio di stile.
+- **Non verificato**: la resa visiva reale della pagina di accesso e delle schede
+  con la tavolozza nuova; la CI di questo commit fino al verde.
 
 ## Rilascio 4.44.49 — tema Hermès con fondo romano
 

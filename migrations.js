@@ -226,6 +226,17 @@ function migrateState(input) {
     if (!a.weightGoal) a.weightGoal = null;
   });
   state.settings = access.normalizeSettings(state.settings);
+  /* Dal 4.44.49 la tavolozza è panna, rosso e blu notte. Una tavolozza che
+     nessuno ha mai toccato (quella predefinita di prima) si porta alla nuova
+     una volta sola; una scelta dall'amministratore resta com'è. */
+  if (state.themeMigratedAt === undefined) {
+    const theme = state.settings.theme || {};
+    const oldDefault = String(theme.cream || '').toUpperCase() === '#F4ECDD' &&
+      String(theme.red || '').toUpperCase() === '#B42A24' &&
+      String(theme.charcoal || '').toUpperCase() === '#2A2C2E';
+    if (oldDefault) state.settings.theme = access.DEFAULT_THEME;
+    state.themeMigratedAt = Date.now();
+  }
   /* Dal 4.44.34 la separazione dei compiti è accesa di default. Un archivio
      creato prima ha `false` scritto dalla vecchia impostazione predefinita: si
      accende una volta sola, e poi comanda il pannello (chi la spegne di proposito

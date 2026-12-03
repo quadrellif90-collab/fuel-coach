@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.44.50] — 2026-12-03
+
+### La tavolozza nuova vale anche per gli archivi già in servizio
+
+- **Il difetto**: la tavolozza predefinita era cambiata, ma l'archivio di
+  produzione teneva la **sua** tavolozza salvata (`#F7EEDE`, `#B42A24`, `#2A2C2E`) e
+  l'app restava con i colori vecchi — visto con `GET /api/theme` dopo il deploy.
+- **`migrations.js`**: una tavolozza **mai toccata** (esattamente quella
+  predefinita di prima) si porta a quella nuova una volta sola
+  (`themeMigratedAt`); una scelta dell'amministratore resta com'è.
+- **In produzione**: ripristinata e salvata dal pannello (**Ripristina** e poi
+  **Salva i colori**), `GET /api/theme` → panna `#F2E8D5`, rosso `#A3261E`, blu
+  notte `#1A2331`; voce nel **Registro**: `settings · admin · admin`.
+- **Nota d'uso**: «Ripristina» cambia solo i campi a schermo; la tavolozza diventa
+  effettiva con **Salva i colori**.
+- **Prova**: `test/migrations.test.js`, `test/contrast.test.js`.
+
 ## [4.44.49] — 2026-12-03
 
 ### Tema Hermès: panna, rosso e blu notte, fondo in stile romano
