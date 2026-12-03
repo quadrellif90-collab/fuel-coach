@@ -1,6 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.43 (verifica finale: tutto allineato); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.44 (chiuso il cerchio: CI verde); M15 6/8, 79/91.
+
+## Rilascio 4.44.44 — chiuso il cerchio
+
+- **Quattro round di correzioni mie**, tutte di prova e nessuna dell'app: l'attesa
+  `400` invece di `401`, il controllo sull'`adminPass` che segnalava una lettura,
+  l'aiutante `login()` usato per un accesso che deve fallire, e la prova che
+  estraeva `ensureCoachPass` senza `coachSeededAllowed` nel contesto.
+- **Verificato in produzione**: versione allineata, archivio Supabase scrivibile,
+  schema v17, Email `ok / resend`, coach eliminato e **non tornato** dopo il
+  riavvio (3 account su 10, nessuna riga in **Utenti**).
+- **Lezione**: prima di dichiarare verde una CI rossa si legge il log del job
+  fallito, non si indovina; e una funzione estratta per una prova deve portare con
+  sé quello che chiama.
 
 ## Rilascio 4.44.43 — verifica finale di GitHub, Supabase, Render e Resend
 

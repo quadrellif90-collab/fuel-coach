@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.44.44] — 2026-12-03
+
+### La prova del coach non portava nel suo contesto la guardia nuova
+
+- **`test/password-restart.test.js`**: la prova estrae in un contesto solo
+  `ensureCoachPass`, che ora chiama `coachSeededAllowed()` per nome: senza quella
+  funzione nel contesto il test cade con `ReferenceError` invece di verificare il
+  comportamento. Corretta la prova, non il codice — e per un motivo vero: una
+  funzione estratta isolata deve avere tutto ciò che le serve, altrimenti la prova
+  misura l'ambiente e non la regola.
+
 ## [4.44.43] — 2026-12-03
 
 ### L'esito di un accesso eliminato è `401`, non `400`

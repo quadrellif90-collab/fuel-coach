@@ -32,6 +32,9 @@ function boot(state, envPassword, fromEnv) {
     console: { log: function () {} },
     coachAccount: function () { return staff.find(state, 'coach'); }
   });
+  /* `ensureCoachPass` legge la guardia `coachSeededAllowed`: la prova porta nel
+     suo contesto le due funzioni, o la guardia non esiste e il test si rompe. */
+  extract('coachSeededAllowed', context);
   extract('ensureCoachPass', context);
   return state;
 }
