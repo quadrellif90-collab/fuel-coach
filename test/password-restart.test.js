@@ -36,7 +36,12 @@ function boot(state, envPassword, fromEnv) {
   return state;
 }
 
-test('COACH_PASSWORD crea l’account coach, non una credenziale a parte', function () {
+/* DAL 4.44.41 `COACH_PASSWORD` crea l'account coach solo su un'installazione
+   non ancora configurata, e non lo risuscita se l'amministratore l'ha eliminato.
+   La prova verifica la regola vera: quella di prima (sempre) e quella del 4.44.40
+   (mai) erano entrambe sbagliate — la prima annullava l'eliminazione, la seconda
+   lasciava senza accesso un collaudo nuovo. */
+test('COACH_PASSWORD crea l’account coach su un collaudo non configurato', function () {
   const state = boot({}, 'prima-password');
   const row = staff.find(state, 'coach');
   assert.ok(row, 'l’account coach nasce dalla variabile d’ambiente');
@@ -44,6 +49,18 @@ test('COACH_PASSWORD crea l’account coach, non una credenziale a parte', funct
   assert.equal(row.passwordSetBy, 'env');
   assert.ok(access.verifyPassword('prima-password', row.password));
   assert.equal(state.coachPass, undefined, 'la credenziale a parte non viene più creata');
+});
+
+test('su un’installazione configurata l’ambiente non crea account coach', function () {
+  const state = { adminPass: Object.assign({}, access.makePassword('scelta-dall-amministratore'), { setBy: 'user' }) };
+  boot(state, 'prima-password');
+  assert.equal(staff.list(state).length, 0, 'gli accessi li crea l’amministratore, non l’ambiente');
+});
+
+test('un accesso eliminato dal pannello non viene ricreato al riavvio', function () {
+  const state = { staff: [], removedStaffUsers: ['coach'] };
+  boot(state, 'prima-password');
+  assert.equal(staff.list(state).length, 0, 'l’eliminazione vale anche dopo il riavvio');
 });
 
 test('l’ambiente ruota la password che gestisce, non quella scelta nell’app', function () {

@@ -74,7 +74,7 @@ Dettagli in [ADMIN.md](ADMIN.md) e [RUNBOOK.md](RUNBOOK.md).
 | `PUBLIC_BASE_URL` | indirizzo pubblico per la posta e i bot | consigliata per l'invio |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | no |
 | `BACKUP_TOKEN`, `CRON_SECRET` | copia di sicurezza e sveglia | consigliata |
-| `COACH_USER`, `COACH_PASSWORD` | **eliminato**: l'accesso coach lo crea l'amministratore dal pannello Staff | no |
+| `COACH_USER`, `COACH_PASSWORD` | solo collaudo: l'accesso coach lo crea l'amministratore dal pannello Staff | no |
 | `TELEGRAM_*`, `WHATSAPP_*` | canali esterni facoltativi | no |
 | `STRAVA_*`, `POLAR_*`, `COROS_*`, `GARMIN_API_KEY` | servizi di allenamento dell'atleta | no |
 | `USDA_API_KEY` | ricerca alimenti (senza, si usa `DEMO_KEY`) | no |

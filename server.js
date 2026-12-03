@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.40';
+let APP_VERSION = '4.44.41';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -725,11 +725,24 @@ const PASSWORD_RESET_MARKER = 1;
 
 /* Le password scelte nell'app prevalgono; l'ambiente aggiorna soltanto
    credenziali ancora gestite dall'ambiente o iniziali.
-   Il coach non si crea più da solo: o c'è già (archivio convertito dalla
-   migrazione, o account creato dall'amministratore) o non c'è affatto, e allora
-   lo crea l'amministratore dal pannello Staff. Con `COACH_PASSWORD` impostata
-   l'ambiente crea e allinea l'account `coach`, così un'installazione nuova di
-   collaudo resta raggiungibile. */
+
+   `COACH_PASSWORD` crea l'account solo su un'installazione **non ancora
+   configurata**: un collaudo nuovo resta raggiungibile. Su un'installazione che
+   qualcuno ha già configurato (l'amministratore ha scelto la sua password), il
+   server non inventa più account dello staff: lì gli accessi li crea
+   l'amministratore, e l'ambiente non li risuscita.
+   In più, un account eliminato dal pannello resta eliminato: il nome finisce in
+   `removedStaffUsers` e l'ambiente non lo ricrea più (prima l'eliminazione
+   veniva annullata al primo riavvio, e chi aveva eliminato il coach condiviso
+   lo ritrovava). */
+function coachSeededAllowed() {
+  if (!state) return false;
+  const apa = state.adminPass;
+  if (apa && apa.setBy && apa.setBy !== 'env' && apa.setBy !== 'generated') return false;
+  const gone = Array.isArray(state.removedStaffUsers) ? state.removedStaffUsers : [];
+  return gone.indexOf(String(COACH_USER).toLowerCase()) < 0;
+}
+
 function ensureCoachPass() {
   if (!state) return false;
   if (state.coachPass) {
@@ -739,6 +752,7 @@ function ensureCoachPass() {
     state.coachPass = null;
   }
   if (!PASSWORD_FROM_ENV) return false;
+  if (!coachSeededAllowed()) return false;
   const row = coachAccount();
   if (!row) {
     const made = makePass(COACH_PASSWORD);
@@ -6358,9 +6372,17 @@ async function api(req, res, pathname, searchParams) {
     const checked = staffBook.canRemove(state, id);
     if (checked.error) return sendJson(res, 400, { error: checked.error });
     const previous = JSON.parse(JSON.stringify(state.staff || []));
+    const previousRemoved = Array.isArray(state.removedStaffUsers) ? state.removedStaffUsers.slice() : [];
     const previousProfiles = state.aiProfiles && typeof state.aiProfiles === 'object' ? JSON.parse(JSON.stringify(state.aiProfiles)) : null;
     const removed = staffBook.remove(state, id);
     if (removed.error) return sendJson(res, 400, { error: removed.error });
+    /* Il nome resta segnato: l'ambiente non ricrea un accesso che
+       l'amministratore ha eliminato (era il caso del coach condiviso, che
+       tornava al primo riavvio). */
+    if (!Array.isArray(state.removedStaffUsers)) state.removedStaffUsers = [];
+    const gone = String(removed.removed.user || '').toLowerCase();
+    if (gone && state.removedStaffUsers.indexOf(gone) < 0) state.removedStaffUsers.push(gone);
+    if (state.removedStaffUsers.length > 100) state.removedStaffUsers = state.removedStaffUsers.slice(-100);
     /* La chiave AI di quella persona non ha più un padrone: si toglie con
        l'account, così nell'archivio non resta un segreto senza uso. */
     if (state.aiProfiles && typeof state.aiProfiles === 'object') delete state.aiProfiles[id];
@@ -6368,6 +6390,7 @@ async function api(req, res, pathname, searchParams) {
     state.updatedAt = Date.now();
     if (!(await persist())) {
       state.staff = previous;
+      state.removedStaffUsers = previousRemoved;
       if (previousProfiles) state.aiProfiles = previousProfiles;
       return sendJson(res, 503, { error: 'eliminazione non salvata' });
     }

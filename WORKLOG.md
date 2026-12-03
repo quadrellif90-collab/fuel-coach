@@ -1,6 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.40 (eliminato l'accesso storico del coach); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.41 (la correzione sulla eliminazione del coach); M15 6/8, 79/91.
+
+## Rilascio 4.44.41 — correggo la 4.44.40: vale l'eliminazione, non la variabile
+
+- **Cosa ho sbagliato nella 4.44.40**: ho tolto `COACH_PASSWORD` del tutto,
+  scrivendo nei documenti «non crea più niente». Una dozzina di prove e ogni
+  collaudo nuovo partono da quella variabile: sarebbero rimasti senza nessun
+  accesso, e la CI sarebbe diventata rossa su quasi tutto.
+- **Il requisito vero**: che **eliminare** l'accesso dal pannello valga anche
+  dopo i riavvii. Che un collaudo nuovo nasca con la variabile è un'altra cosa,
+  e su un'installazione in servizio non fa danno se non risuscita chi è stato
+  eliminato.
+- **Come è fatto ora**: `coachSeededAllowed()` — l'ambiente crea l'account solo
+  se nessuna persona ha configurato l'amministratore e il nome non è stato
+  eliminato; `removedStaffUsers` segna i nomi eliminati (solo nomi, massimo 100,
+  normalizzati dalla migrazione); un salvataggio fallito la rimette com'era.
+- **Prove corrette** (`test/password-restart.test.js`, `test/regression.test.js`):
+  tre casi veri — collaudo non configurato, installazione configurata, accesso
+  eliminato.
+- **Non verificato**: la CI di questo commit e il deploy in produzione.
 
 ## Rilascio 4.44.40 — l'accesso storico del coach non c'è più
 

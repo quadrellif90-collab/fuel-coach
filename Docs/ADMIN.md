@@ -38,11 +38,10 @@ delle copie è in `fuel_state_history` (uno snapshot per riga).
 
 Gli account di coach e nutrizionista li crea **l'amministratore** dal pannello
 **Staff** (capitolo 4): nome utente e password iniziale li assegna lui, poi ognuno
-cambia la propria. **Non esiste un accesso coach pre-creato**: dal 4.44.40 anche
-l'accesso storico (`coach`, variabile `COACH_PASSWORD`) è stato eliminato, perché
-una credenziale condivisa non dice chi ha fatto cosa. `COACH_PASSWORD` non crea più
-niente: un'installazione nuova parte senza nessun coach e il primo lo crea
-l'amministratore.
+cambia la propria. **Nessun accesso condiviso**: l'accesso storico `coach`
+(`COACH_PASSWORD`) esiste solo su un'installazione non ancora configurata, e
+**un'installazione in servizio non ce l'ha**. Un accesso eliminato dal pannello
+resta eliminato: l'ambiente non lo ricrea a ogni avvio.
 
 L'atleta **non** può modificare obiettivo peso né periodizzazione dei
 carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
@@ -100,8 +99,8 @@ produzione.
   assegna lui, e da quel momento ognuno cambia la propria da **Password**
   conoscendo quella attuale (`POST /api/me/password`); in archivio ci sono solo
   hash, nessuno legge quella di un altro, e il cambio chiude le sessioni di
-  quella persona. **Nessun accesso coach pre-creato** (dal 4.44.40): l'account lo
-  crea l'amministratore da **Staff** e `COACH_PASSWORD` non crea più niente.
+  quella persona. **Nessun accesso coach condiviso** in servizio: l'account lo
+  crea l'amministratore da **Staff**, e un accesso eliminato resta eliminato.
 - **Atleti**: password personali salvate con salt e hash scrypt. La migrazione
   conserva l'accesso esistente. Coach e admin possono impostare una nuova
   password o generare un reset mostrato una sola volta; non leggono quella attuale.
@@ -189,7 +188,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | Variabile | A cosa serve | Obbligatoria |
 |---|---|---|
 | `PORT` | porta di ascolto | no (8080) |
-| `COACH_USER`, `COACH_PASSWORD` | **non più letta** per l'accesso: gli account di coach e nutrizionista si creano dal pannello **Staff** | no |
+| `COACH_USER`, `COACH_PASSWORD` | crea l'accesso `coach` **solo** su un'installazione non ancora configurata (collaudo); in servizio non serve | no |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | accesso amministratore; senza, la password si sceglie al primo avvio | no |
 | `SUPABASE_URL` | indirizzo del progetto (o solo il riferimento) | **sì** per l'archivio condiviso |
 | `SUPABASE_SERVICE_KEY` | chiave `service_role`, solo lato server | **sì** per l'archivio condiviso |

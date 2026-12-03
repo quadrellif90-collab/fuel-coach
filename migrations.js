@@ -246,6 +246,13 @@ function migrateState(input) {
      passa mai di qui — così nessuno resta fuori; un archivio senza `coachPass`
      non riceve nessun account inventato. */
   if (!Array.isArray(state.staff)) state.staff = [];
+  /* Gli accessi eliminati dall'amministratore: l'ambiente non li ricrea. Restano
+     solo nomi utente in minuscolo, non credenziali. */
+  if (!Array.isArray(state.removedStaffUsers)) state.removedStaffUsers = [];
+  state.removedStaffUsers = state.removedStaffUsers
+    .filter(function (user) { return typeof user === 'string' && user; })
+    .map(function (user) { return user.toLowerCase().slice(0, 40); })
+    .slice(-100);
   const legacyCoach = state.coachPass;
   const coachAccountExists = state.staff.some(function (row) {
     return row && String(row.user || '').toLowerCase() === 'coach';

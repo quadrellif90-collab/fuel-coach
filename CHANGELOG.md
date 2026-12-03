@@ -1,5 +1,30 @@
 # Changelog
 
+## [4.44.41] — 2026-12-03
+
+### Correzione della 4.44.40: l'eliminazione deve valere, non la variabile
+
+La 4.44.40 toglieva del tutto `COACH_PASSWORD`, e faceva un errore: le prove
+(una dozzina di file) e i collaudi nuovi partono proprio da quella variabile, e
+sarebbero rimasti senza nessun accesso. Il requisito vero è un altro:
+**l'eliminazione dall'amministratore deve valere**; che un collaudo nuovo possa
+nascere con la variabile è un'altra cosa e non fa danno.
+
+- **`ensureCoachPass`** crea l'account `coach` solo se `coachSeededAllowed()`:
+  niente amministratore configurato da una persona (setBy diverso da `env` e da
+  `generated`) e nome non eliminato. Su un'installazione in servizio l'ambiente
+  non inventa più accessi.
+- **`removedStaffUsers`**: `POST /api/admin/staff/remove` segna il nome
+  eliminato (solo il nome utente, nessuna credenziale; massimo 100). È il segno
+  che mancava: senza, eliminare il coach condiviso veniva annullato al primo
+  riavvio dal seeding dell'ambiente. La migrazione normalizza la lista e un
+  salvataggio non riuscito la rimette com'era.
+- **Prove corrette** (`test/password-restart.test.js`): la regola vera — crea su
+  un collaudo non configurato, non crea su un'installazione configurata, non
+  ricrea un accesso eliminato; `test/regression.test.js` verifica il segno.
+- Documenti riallineati: `.env.example`, `Docs/ADMIN.md`, `Docs/RUNBOOK.md`,
+  `Docs/CONSEGNA.md`, `Docs/GUIDA-COACH.md`.
+
 ## [4.44.40] — 2026-12-03
 
 ### L'accesso storico del coach è stato eliminato (e non deve tornare da fuori)

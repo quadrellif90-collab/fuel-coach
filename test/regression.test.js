@@ -98,6 +98,11 @@ test('le credenziali iniziali non sono pubbliche né prevedibili', function () {
   const server = read('server.js');
   assert.doesNotMatch(server, /coach2026/);
   assert.match(server, /COACH_PASSWORD \|\| crypto.randomBytes\(24\)/);
+  /* Dal 4.44.41 l'ambiente non risuscita un accesso eliminato: il nome finisce
+     in `removedStaffUsers` e `ensureCoachPass` lo legge. Senza, eliminare il
+     coach condiviso veniva annullato al primo riavvio. */
+  assert.match(server, /removedStaffUsers/, 'manca il segno dell’accesso eliminato');
+  assert.match(server, /function coachSeededAllowed\(\)/, 'manca la guardia sul collaudo');
   const info = server.slice(server.indexOf("if (pathname === '/api/login-info'"), server.indexOf("if (pathname === '/api/login-info'") + 4000);
   assert.doesNotMatch(info, /initialPassword:|INITIAL_COACH_PASSWORD/);
   assert.doesNotMatch(read('app.js'), /i\.initialPassword|password iniziale del coach:/);
