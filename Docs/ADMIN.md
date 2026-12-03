@@ -176,7 +176,7 @@ Tre soli colori di base — **panna** (sfondo), **rosso** (accento), **grigio
 scuro** (testo e menu). Tutte le altre tinte (bordi, testi secondari, tema
 scuro) si ricavano da questi e i contrasti vengono corretti in automatico. Si
 cambiano in **Impostazioni → Colori del sito**; "Ripristina" torna ai valori di
-fabbrica `#F4ECDD`, `#B42A24`, `#2A2C2E`.
+fabbrica `#F2E8D5`, `#A3261E`, `#1A2331`.
 
 ---
 

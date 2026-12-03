@@ -266,7 +266,7 @@ Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra
 
 Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, **colori del sito**, registro delle operazioni e controllo di integrità dei dati.
 
-I colori del sito sono tre (panna, rosso, grigio scuro) e si cambiano in **Impostazioni**: da quei tre si ricavano sfondi, bordi, testi secondari e tema scuro, con i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso.
+I colori del sito sono tre (panna, rosso e blu notte) e si cambiano in **Impostazioni**: da quei tre si ricavano sfondi, bordi, testi secondari e tema scuro, con i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso.
 
 #### Chi può fare cosa
 

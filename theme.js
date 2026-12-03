@@ -1,5 +1,5 @@
 /* Fuel Coach — tavolozza del sito.
-   Tre colori di base (panna, rosso, grigio scuro) configurabili dall'amministratore:
+   Tre colori di base (panna, rosso, blu notte) configurabili dall'amministratore:
    da questi si ricavano tutte le variabili CSS del tema chiaro e di quello scuro,
    garantendo un contrasto leggibile tra testo e sfondo. Lo stesso file serve al
    browser (window.FCTheme) e ai test (require). */
@@ -10,7 +10,7 @@
   'use strict';
 
   /* Panna, rosso e blu-notte: la tavolozza di casa (Hermès e Roma antica).
-     Il blu sta nel grigio scuro, così i tre colori dell'amministratore
+     Il blu sta nel terzo colore, così i tre colori dell'amministratore
      bastano e il pannello laterale resta blu notte. */
   var DEFAULT_PALETTE = { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
   var HEX = /^#[0-9a-f]{6}$/i;
@@ -208,10 +208,10 @@
   function warnings(base) {
     var p = normalizePalette(base);
     var out = [];
-    if (contrast(p.charcoal, p.cream) < 4.5) out.push('Il grigio scuro è poco leggibile sulla panna: il testo verrà scurito automaticamente.');
+    if (contrast(p.charcoal, p.cream) < 4.5) out.push('Il blu notte è poco leggibile sulla panna: il testo verrà scurito automaticamente.');
     if (contrast(p.red, p.cream) < 3) out.push('Il rosso ha poco contrasto con la panna: i pulsanti verranno scuriti automaticamente.');
     if (luminance(p.cream) < 0.5) out.push('La panna è molto scura: scegli una tinta più chiara per lo sfondo.');
-    if (luminance(p.charcoal) > 0.25) out.push('Il grigio scuro è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
+    if (luminance(p.charcoal) > 0.25) out.push('Il blu notte è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
     return out;
   }
 

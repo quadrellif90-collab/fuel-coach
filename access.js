@@ -213,9 +213,9 @@ function generatePassword(length) {
 }
 
 /* ---------------- impostazioni operative ---------------- */
-/* I tre colori di base del sito: panna, rosso e grigio scuro. Tutte le altre
+/* I tre colori di base del sito: panna, rosso e blu notte. Tutte le altre
    tinte del tema si ricavano da questi (vedi theme.js). */
-const DEFAULT_THEME = Object.freeze({ cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' });
+const DEFAULT_THEME = Object.freeze({ cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' });
 const THEME_KEYS = ['cream', 'red', 'charcoal'];
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
