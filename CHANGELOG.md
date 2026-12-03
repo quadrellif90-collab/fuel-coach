@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.38] — 2026-12-03
+
+### Il riepilogo settimanale non si apriva
+
+- **`GET /api/coaching/digest` rispondeva `404 atleta non trovato`** a chi
+  premeva «Riepilogo settimanale» nell'Inbox. La rotta veniva servita **dopo** il
+  controllo dell'atleta, che pretende un `athleteId` che il client non manda: è
+  un riepilogo dell'installazione, non di una persona. Ora si serve prima di quel
+  controllo (`routes/coaching.js`), e la funzione torna a funzionare come
+  promesso da M8-02/M11-07.
+- **Trovato** dalla prova nuova `test/roles-matrix.test.js` alla prima esecuzione
+  in CI, sulla riga del coach: nessun'altra prova attraversava quella rotta senza
+  atleta.
+- **Verificato in più** (revisione del cluster di amministrazione): tutte le
+  rotte `/api/admin/*` passano da un'unica guardia (`server.js`, «amministrazione
+  del sito»), quindi impostazioni, sessione, staff, backup, integrità e
+  riparazioni rispondono `403` a coach, nutrizionista e atleta — provato ruolo per
+  ruolo nella prova nuova.
+
 ## [4.44.37] — 2026-12-03
 
 ### Il giro completo sui quattro ruoli, e i tre difetti che ha trovato

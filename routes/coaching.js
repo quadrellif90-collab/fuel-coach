@@ -31,6 +31,14 @@ async function handle(ctx) {
   if (!['atleta', 'coach', 'admin'].includes(ctx.role)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
   const method = ctx.req.method;
   const body = method === 'GET' ? {} : (await ctx.body(ctx.req)) || {};
+  /* Il riepilogo settimanale è dell'installazione, non di un atleta: si legge
+     senza chiederne uno. Stava dopo il controllo dell'atleta e rispondeva
+     «atleta non trovato» a chi premeva il pulsante nell'Inbox, che lo chiama
+     senza `athleteId`. */
+  if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'il riepilogo è del coach' });
+    return ctx.json(ctx.res, 200, commsBook.weeklyDigest(ctx.state, { today: ctx.today }));
+  }
   const requested = String(method === 'GET' ? ctx.params.get('athleteId') || '' : body.athleteId || '');
   if (ctx.role === 'atleta' && requested && requested !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi accedere solo al tuo percorso' });
   const a = ctx.athlete(ctx.role === 'atleta' ? ctx.selfId : requested);
@@ -182,11 +190,6 @@ async function handle(ctx) {
     });
     if (found.error) return ctx.json(ctx.res, 400, { error: found.error });
     return ctx.json(ctx.res, 200, found);
-  } else if (ctx.pathname === '/api/coaching/digest' && method === 'GET') {
-    /* Riepilogo settimanale del coach: si legge quando serve, senza aspettare
-       un invio. Conta chi non ha compilato, non valuta l'atleta. */
-    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'il riepilogo è del coach' });
-    return ctx.json(ctx.res, 200, commsBook.weeklyDigest(ctx.state, { today: ctx.today }));
   } else return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
   const notice = message ? ctx.notify(message.to, message.text, { kind: 'coaching', athleteId: a.id }) : null;
   if (!(await commit(ctx, a, changes))) {

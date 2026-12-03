@@ -1,6 +1,27 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.37 (giro completo sui quattro ruoli); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.38 (riepilogo settimanale riparato); M15 6/8, 79/91.
+
+## Rilascio 4.44.38 — il riepilogo settimanale non si apriva
+
+- **La prova nuova ha pagato subito**: alla prima esecuzione in CI
+  `test/roles-matrix.test.js` si è fermata su
+  `GET /api/coaching/digest → 404 atleta non trovato`. Il pulsante «Riepilogo
+  settimanale» dell'Inbox (`extras-product.js`, `data-product-digest`) chiama la
+  rotta **senza** `athleteId`; la rotta veniva servita dopo il controllo
+  dell'atleta, che quell'identificativo lo pretende. La funzione era rotta in
+  produzione dalla 4.35 e nessuna prova la chiamava come la chiama il client.
+- **Riparato** in `routes/coaching.js`: il riepilogo si serve prima del controllo
+  dell'atleta, con la sua guardia (`403` a chi non è staff).
+- **Verificato in più** nella revisione: le rotte `/api/admin/*` sono protette da
+  un'unica guardia (`server.js`, «amministrazione del sito»), e la prova nuova lo
+  dimostra ruolo per ruolo. Non c'era quindi la falla che il codice lasciava
+  sospettare leggendo le singole rotte (`/api/admin/settings` e
+  `/api/admin/coach-password` non hanno una guardia propria: la prendono da
+  quella).
+- **Non verificato**: l'esito della CI su questo commit al momento della
+  scrittura; e il pulsante in un browser vero (il riepilogo è letto dal server, e
+  la prova HTTP lo copre).
 
 ## Rilascio 4.44.37 — il controllo più ampio fatto finora, e cosa ha trovato
 
