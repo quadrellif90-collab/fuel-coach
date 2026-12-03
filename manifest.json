@@ -1,9 +1,14 @@
 {
+  "id": "/",
   "name": "Fuel Coach",
   "short_name": "FuelCoach",
   "description": "Piattaforma nutrizione per ciclismo e corsa",
+  "lang": "it",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#F2E8D5",
   "theme_color": "#1A2331",
   "orientation": "portrait-primary",
@@ -28,6 +33,5 @@
       "type": "image/svg+xml"
     }
   ],
-  "categories": ["health", "fitness", "nutrition"],
-  "lang": "it"
+  "categories": ["health", "fitness", "nutrition"]
 }

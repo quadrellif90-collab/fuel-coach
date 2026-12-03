@@ -1,6 +1,37 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.51 (font romani e UI minimal Omarchy); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.52 (redesign completo minimal Omarchy); M15 6/8, 79/91.
+
+## Rilascio 4.44.52 — redesign completo, minimal e Omarchy
+
+- **Richiesta del titolare**: PWA in stile minimal e Omarchy, iscrizioni romane
+  nei font, UI/UX più moderna e ordinata, **redesign completo di tutto senza
+  rompere nulla**.
+- **Un solo sistema** (`index.html`): il blocco `sistema visivo 4.44.52` in fondo
+  al foglio sostituisce i tre precedenti (4.44.46, 4.44.50 e 4.44.51), che
+  restano sopra per compatibilità con il loro commento. Nessuna regola che le
+  prove pretendono è stata toccata: aree da 44 px, fuoco a 2 px su
+  `--accent-soft`, movimento ridotto, schede che vanno a capo, griglie a una
+  colonna, campi compatti degli alimenti.
+- **Struttura**: `--shell` 248 px per la barra laterale sola, `--content`
+  1120 px per il contenuto; testata personale in una riga senza riquadro, schede
+  da 24 px (18 px sotto 920 px), piede della barra laterale in tre colonne.
+- **Tre famiglie**: `--serif` per titoli, nomi di sezione e di ruolo (maiuscolo
+  spaziato 0,14 em, 10,5 px), `--mono` per numeri, conteggi e importi (cifre
+  tabulari), `--sans` per testi e comandi; corpo 14,5 px su interlinea 1,6.
+- **Minimal e Omarchy**: una linea al posto dei riquadri, nessuna ombra sulle
+  superfici, tessere piatte, tab con sottolineatura rossa, una sola azione
+  colorata per schermata; angoli quasi vivi (schede 6 px, controlli 5 px),
+  bordi da un pixel, barra laterale sola in blu notte con la filettatura rossa
+  della voce attiva, barra dell'atleta in basso con l'area di sicurezza.
+- **`manifest.json`**: aggiunti `id`, `scope`, `dir` e `display_override` per
+  un'identità di installazione stabile; restano `display: standalone`,
+  `theme_color` `#1A2331` e `background_color` `#F2E8D5`.
+- **`Docs/DESIGN.md`** aggiornata al sistema nuovo; `install.js` non cambia (è
+  logica pura: dice come si installa).
+- **Non verificato**: la resa visiva reale sul telefono e su desktop (i test sul
+  sorgente non la sostituiscono); la CI di questo commit fino al verde.
+
 
 ## Rilascio 4.44.51 — iscrizioni romane e UI minimal
 

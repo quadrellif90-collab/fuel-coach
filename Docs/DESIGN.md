@@ -1,7 +1,7 @@
 # DESIGN.md — Fuel Coach
 
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
-vengono persuasi). Aggiornata con la versione 4.44.51.
+vengono persuasi). Aggiornata con la versione 4.44.52.
 
 ## Sistema visivo
 
@@ -28,6 +28,30 @@ degli esiti: **non è un quarto colore di base configurabile**. Il tema scuro
 ricalcola gli stessi token. Per questo il vecchio verde del focus nel tema scuro è
 stato rimosso.
 
+### Redesign completo 4.44.52 — un solo blocco in fondo al foglio
+
+- **Un solo sistema**: il blocco `sistema visivo 4.44.52` in fondo a `index.html`
+  sostituisce i tre aggiornamenti precedenti (4.44.46, 4.44.50 e 4.44.51), che
+  restano sopra solo per compatibilità e il loro commento lo dice. Nessuna regola
+  che le prove pretendono è stata toccata: aree da 44 px, fuoco a 2 px con
+  `--accent-soft`, movimento ridotto, schede che vanno a capo, griglie a una
+  colonna, campi compatti degli alimenti.
+- **Struttura**: `--shell` 248 px per la barra laterale sola, `--content` 1120 px
+  per il contenuto; testata personale in una riga senza riquadro, schede da 24 px
+  (18 px su tavoletta), piede della barra laterale in tre colonne.
+- **Tipografia**: `--serif` per titoli, nomi di sezione e di ruolo (maiuscolo
+  spaziato 0,14 em, 10,5 px); `--mono` per numeri, conteggi e importi (cifre
+  tabulari); `--sans` per testi e comandi. Corpo 14,5 px su interlinea 1,6.
+- **Superfici**: nessuna ombra, angoli quasi vivi (schede 6 px, controlli 5 px,
+  badge 4 px), bordi da un pixel `--line` / `--line-strong`; la profondità resta
+  solo su finestre, toast e scheda di accesso. Una sola azione colorata per
+  schermata.
+- **Voce attiva**: filettatura rossa di 2 px a sinistra nella barra laterale,
+  sottolineatura rossa nelle schede, bordo superiore rosso nella barra dell'atleta,
+  fondo `rgba(255,255,255,.04)` — mai un blocco rosso pieno.
+- **Telefono**: sotto 920 px il contenuto respira in 20/16 px, sotto 760 px la
+  barra dell'atleta resta in basso con l'area di sicurezza del telefono.
+
 ### Iscrizioni romane e minimal Omarchy (4.44.51)
 
 - **Tre famiglie, un ruolo ciascuna**: `--serif` (Iowan Old Style, Palatino,
@@ -42,9 +66,9 @@ stato rimosso.
 - **Omarchy**: angoli quasi vivi (schede 8 px, controlli 5 px), bordi da un pixel,
   **nessuna ombra sulle superfici**, barra laterale sola in blu notte con la
   filettatura rossa della voce attiva.
-- **I due aggiornamenti precedenti** (4.44.46 e 4.44.49) restano nel foglio solo
-  per compatibilità: il sistema che vale è il 4.44.51 in fondo, e il loro commento
-  lo dice.
+- **Gli aggiornamenti precedenti** (4.44.46, 4.44.49, 4.44.50 e 4.44.51) restano
+  nel foglio solo per compatibilità: il sistema che vale è il **4.44.52** in fondo,
+  e il loro commento lo dice.
 
 ### Aggiornamento 4.44.46 — sobrietà e gerarchia
 

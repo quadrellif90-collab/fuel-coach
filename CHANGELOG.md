@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.44.52] — 2026-12-03
+
+### Redesign completo: minimal Omarchy, iscrizioni romane, PWA rifinita
+
+- **Un solo sistema**: `index.html` ha in fondo il blocco
+  `sistema visivo 4.44.52`, che sostituisce i tre aggiornamenti precedenti
+  (4.44.46, 4.44.50 e 4.44.51); quelli restano sopra per compatibilità e il
+  loro commento lo dice. Nessuna regola che le prove pretendono è stata toccata:
+  aree da 44 px, fuoco a 2 px su `--accent-soft`, movimento ridotto, schede che
+  vanno a capo, griglie a una colonna, campi compatti degli alimenti.
+- **Struttura**: `--shell` 248 px per la barra laterale sola, `--content`
+  1120 px per il contenuto; testata personale in una riga senza riquadro, schede
+  da 24 px (18 px sotto 920 px), piede della barra laterale in tre colonne.
+- **Tre famiglie, un ruolo ciascuna**: `--serif` per titoli, nomi di sezione e di
+  ruolo (maiuscolo spaziato 0,14 em, 10,5 px), `--mono` per numeri, conteggi e
+  importi (cifre tabulari), `--sans` per testi e comandi; corpo 14,5 px su
+  interlinea 1,6.
+- **Minimal**: una linea al posto dei riquadri (`--line`), nessuna ombra sulle
+  superfici, tessere piatte che non si sollevano, tab con sottolineatura rossa,
+  una sola azione colorata per schermata.
+- **Omarchy**: angoli quasi vivi (schede 6 px, controlli 5 px, badge 4 px), bordi
+  da un pixel, barra laterale sola in blu notte (`--panel` → `--bg-deep`) con la
+  filettatura rossa della voce attiva, barra dell'atleta in basso con l'area di
+  sicurezza del telefono.
+- **`manifest.json`**: aggiunti `id`, `scope`, `dir` e `display_override`, così
+  l'installazione ha un'identità stabile; restano `display: standalone`,
+  `theme_color` `#1A2331` e `background_color` `#F2E8D5`.
+- **`Docs/DESIGN.md`** aggiornata al sistema nuovo; `install.js` non cambia (è
+  logica pura: dice come si installa, non si ridisegna).
+- **Prova**: suite Node (`npm test`) e CI su questo commit.
+
 ## [4.44.51] — 2026-12-03
 
 ### Iscrizioni romane nei font e UI riordinata: minimal, stile Omarchy
