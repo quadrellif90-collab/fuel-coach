@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.44.45] — 2026-12-03
+
+### Dopo la rimozione, i documenti non promettono più un accesso che non c'è
+
+- **`README.md`**, **`Docs/ADMIN.md`**: la tabella delle variabili diceva che
+  `COACH_PASSWORD` «crea o allinea quell'account» senza la condizione vera
+  (installazione non ancora configurata, e nome non eliminato), e la tabella dei
+  ruoli elencava ancora «oppure l'accesso storico `coach`» come modo di entrare.
+  Corretti: ora dicono cosa succede davvero dopo la 4.44.41.
+- **Nessun codice cambiato**: era un disallineamento dei documenti con ciò che il
+  server fa e che le prove verificano.
+
 ## [4.44.44] — 2026-12-03
 
 ### La prova del coach non portava nel suo contesto la guardia nuova

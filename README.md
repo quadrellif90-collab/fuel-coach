@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.44** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.45** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -185,7 +185,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 |---|---|---|
 | `PORT` | porta di ascolto | `8080` |
 | `COACH_USER` | nome utente dell'accesso storico del coach | `coach` |
-| `COACH_PASSWORD` | password dell'accesso storico del coach: crea o allinea **quell'account** (utente `COACH_USER`); senza, nessun coach è pre-creato e gli account li crea l'amministratore dal pannello Staff | vuoto |
+| `COACH_PASSWORD` | password dell'accesso storico del coach: su un'installazione **non ancora configurata** crea o allinea quell'account (utente `COACH_USER`); un accesso eliminato dal pannello non viene ricreato (il nome resta in `removedStaffUsers`) | vuoto |
 | `ADMIN_USER` | utente amministratore del sito | `admin` |
 | `ADMIN_PASSWORD` | password dell'amministratore; se vuota viene generata e scritta nel log | vuoto |
 | `SUPABASE_URL` | URL del progetto Supabase | vuoto |

@@ -32,7 +32,7 @@ delle copie è in `fuel_state_history` (uno snapshot per riga).
 | Ruolo | Utente | Cosa può fare |
 |---|---|---|
 | **Amministratore** | `admin` | tutto: utenti, sessioni, backup, manutenzione, impostazioni, colori, canali; è il titolare dell'installazione |
-| **Coach** | account personale creato dall'amministratore, oppure l'accesso storico `coach` | atleti, schemi di allenamento, alimenti, ricette, valutazioni, messaggi, obiettivi |
+| **Coach** | account personale creato dall'amministratore (nessun accesso condiviso in servizio) | atleti, schemi di allenamento, alimenti, ricette, valutazioni, messaggi, obiettivi |
 | **Nutrizionista** | account personale creato dall'amministratore | nutrizione: schemi, predefiniti del carico, allergeni, salute dell'atleta |
 | **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate |
 
