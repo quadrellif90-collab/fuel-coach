@@ -1,26 +1,48 @@
 # DESIGN.md — Fuel Coach
 
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
-vengono persuasi). Aggiornata con la versione 4.44.46.
+vengono persuasi). Aggiornata con la versione 4.44.49.
 
 ## Sistema visivo
 
 La tavolozza nasce da tre colori configurabili dall'amministratore —
-panna, rosso, grigio scuro — e da `theme.js`, che deriva tutti i token chiari
-e scuri e corregge automaticamente i contrasti. Nessun colore nuovo viene
-scritto nei componenti: si usano sempre le variabili CSS.
+**panna** (`#F2E8D5`), **rosso** (`#A3261E`), **blu notte** (`#1A2331`) — e da
+`theme.js`, che deriva tutti i token chiari e scuri e corregge automaticamente i
+contrasti. I riferimenti sono due: **Roma antica** (fondo in panna con una trama
+di lastre appena visibile, titoli in serif classico) e **Omarchy** (angoli quasi
+vivi di 6 px, bordi da un pixel, etichette in mono maiuscolo, nessuna ombra).
+Nessun colore nuovo viene scritto nei componenti: si usano sempre le variabili CSS.
 
 | Ruolo | Token | Uso |
 |---|---|---|
 | Fondo / superficie | `--bg`, `--card`, `--field` | pagina, schede, campi |
 | Testo | `--ink`, `--muted` | titoli e testi secondari |
 | Azione | `--accent`, `--accent-soft`, `--accent-ink` | pulsanti, stato attivo, focus |
+| Riferimento | `--navy`, `--navy-soft`, `--navy-line` | collegamenti, testi di riferimento |
 | Esito | `--ok`, `--gold`, `--danger` e i relativi `-soft` | badge, avvisi, errori |
 | Struttura | `--line`, `--line-strong`, `--shadow` | separatori e profondità |
+| Fondo romano | `--roman-line`, `--roman-glow` | trama di lastre e luce in alto |
 | Movimento | `--ease` = `cubic-bezier(.2,.7,.2,1)` | unica curva per transizioni |
 
-Il tema scuro non ha colori speciali: ricalcola gli stessi token. Per questo
-il vecchio verde del focus nel tema scuro è stato rimosso.
+Il blu di Roma è l'unico colore in più della tavolozza, come oro, verde e rosso
+degli esiti: **non è un quarto colore di base configurabile**. Il tema scuro
+ricalcola gli stessi token. Per questo il vecchio verde del focus nel tema scuro è
+stato rimosso.
+
+### Roma antica e Omarchy (4.44.49)
+
+- **Rosso per agire, blu notte per leggere**: pulsanti principali e voce attiva
+  sono rossi; collegamenti e testi di riferimento sono blu notte.
+- **Fondo romano**: panna con una trama di lastre da 88 px (`--roman-line`) e una
+  luce in alto (`--roman-glow`), appena visibili: dice il carattere, non distrae.
+- **Titoli in serif** (`ui-serif`, Palatino, Georgia) con spaziatura −0,015 em;
+  i numeri restano in cifre tabulari, mai in serif.
+- **Etichette di servizio in mono maiuscolo** (sezioni, colonne di tabella,
+  conteggi, occhielli): dicono un ruolo, non un titolo.
+- **Angoli vivi e bordi da un pixel**: schede e finestre 8 px, pulsanti, campi e
+  badge 5 px; **nessuna ombra sulle superfici** (restano solo su finestre e barra
+  inferiore). La barra laterale è in blu notte con la filettatura rossa della
+  voce attiva.
 
 ### Aggiornamento 4.44.46 — sobrietà e gerarchia
 

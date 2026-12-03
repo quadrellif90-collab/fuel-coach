@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4ECDD">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151617">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2E8D5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0F16">
 <link rel="manifest" href="/manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,38 +17,42 @@
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
-  /* Tre colori di base (panna, rosso, grigio scuro). Questi valori sono il
+  /* Tre colori di base (panna, rosso, blu notte). Questi valori sono il
      ripiego: theme.js li ricalcola all'avvio dagli stessi tre colori salvati
      dall'amministratore, garantendo i contrasti. */
-  --bg:#F4ECDD; --bg-deep:#EDE4D3; --card:#FCF8F0; --ink:#20211F; --muted:#666053;
-  --line:#E3D9C8; --line-strong:#CDBFA9;
-  --accent:#B42A24; --accent-dark:#8C1F1A; --accent-lift:#C4382F; --accent-soft:#F3DBD5; --accent-ink:#FFFFFF;
-  --hi:#D9665D; --hi-soft:#F3DBD5;
+  --bg:#F2E8D5; --bg-deep:#E8DCC6; --card:#FAF3E7; --ink:#1A2331; --muted:#5D5A52;
+  --line:#DFD2BC; --line-strong:#C9B99F;
+  --accent:#A3261E; --accent-dark:#861D17; --accent-lift:#B4322A; --accent-soft:#F0DBD3; --accent-ink:#FFFFFF;
+  --hi:#C4554B; --hi-soft:#F0DBD3;
   --gold:#9A6200; --gold-soft:#F6E7CE; --danger:#9B1C1C; --danger-soft:#F7DEDA;
   --ok:#2F6F4A; --ok-soft:#E4EFE6;
-  --hover:#EFE7D8; --strong:#CDBFA9; --tag-bg:#EBE2D2; --seg:#EBE2D2; --field:#FAF5EA;
-  --alt-bg:#F8EAE4; --alt-line:#E6C3B9;
-  --notice-bg:#F9EFDF; --notice-line:#EBD4B4; --notice-ink:#5A4A36; --notice-strong:#8C1F1A;
-  --panel:#2A2C2E; --panel-2:#37393B; --panel-line:#45474A; --panel-ink:#F7F2E7; --panel-muted:#B9B3A6;
-  --glass:rgba(252,248,240,.9); --avatar-bg:#EFD3CC; --glow:#F6E9E5; --glow-2:#F3E6E0;
-  --r:20px; --r-sm:12px;
+  --navy:#1E3A5F; --navy-soft:#EDE8DE; --navy-line:#C6CFDC;
+  --hover:#EBE1CE; --strong:#C9B99F; --tag-bg:#EADFCB; --seg:#EADFCB; --field:#FBF6EB;
+  --alt-bg:#F7E9E2; --alt-line:#E2C0B6;
+  --notice-bg:#F9EFDF; --notice-line:#EBD4B4; --notice-ink:#5A4A36; --notice-strong:#861D17;
+  --panel:#1A2331; --panel-2:#263143; --panel-line:#37445A; --panel-ink:#F7F2E7; --panel-muted:#B7BCC8;
+  --glass:rgba(250,243,231,.9); --avatar-bg:#EFD6CC; --glow:#F6E9E2; --glow-2:#F3E6DE;
+  --roman-line:rgba(30,58,95,.05); --roman-glow:rgba(30,58,95,.045);
+  --r:8px; --r-sm:5px;
   --ease:cubic-bezier(.2,.7,.2,1);
-  --shadow:0 1px 2px rgba(32,33,31,.06), 0 10px 30px -12px rgba(32,33,31,.18);
-  --shadow-lg:0 18px 50px -20px rgba(32,33,31,.36);
+  --shadow:0 1px 2px rgba(26,35,49,.06), 0 10px 30px -12px rgba(26,35,49,.16);
+  --shadow-lg:0 18px 50px -20px rgba(26,35,49,.32);
   color-scheme:light;
 }
 html[data-theme="dark"]{
-  --bg:#151617; --bg-deep:#0E0F10; --card:#1F2122; --ink:#F1EADE; --muted:#ADA69A;
-  --line:#333537; --line-strong:#45484A;
-  --accent:#E8736A; --accent-dark:#F2A199; --accent-lift:#EE847B; --accent-soft:#42211F; --accent-ink:#1B0E0C;
-  --hi:#E8736A; --hi-soft:#42211F;
-  --gold:#E0A75C; --gold-soft:#372A19; --danger:#FF8E86; --danger-soft:#3B2321;
-  --ok:#6FCB97; --ok-soft:#1D3328;
-  --hover:#26282A; --strong:#45484A; --tag-bg:#27292B; --seg:#232526; --field:#26282A;
-  --alt-bg:#2C2220; --alt-line:#5B3833;
-  --notice-bg:#2B1F1D; --notice-line:#4B302C; --notice-ink:#E6D8CC; --notice-strong:#F5E9DE;
-  --panel:#0D0E0F; --panel-2:#33363A; --panel-line:#3F4245; --panel-ink:#F7F2E7; --panel-muted:#A6A199;
-  --glass:rgba(31,33,34,.92); --avatar-bg:#4A2723; --glow:rgba(232,115,106,.06); --glow-2:rgba(232,115,106,.09);
+  --bg:#0B0F16; --bg-deep:#070A10; --card:#141B26; --ink:#F2EADB; --muted:#A9AFBA;
+  --line:#26303E; --line-strong:#37445A;
+  --accent:#E4766B; --accent-dark:#F2A199; --accent-lift:#EA877C; --accent-soft:#3A211E; --accent-ink:#1B0E0C;
+  --hi:#E4766B; --hi-soft:#3A211E;
+  --gold:#E0A75C; --gold-soft:#33281A; --danger:#FF8E86; --danger-soft:#3A2220;
+  --ok:#6FCB97; --ok-soft:#17301F;
+  --navy:#7C9CC4; --navy-soft:#1B2637; --navy-line:#33435C;
+  --hover:#1E2836; --strong:#3B495E; --tag-bg:#1B2432; --seg:#182130; --field:#161E29;
+  --alt-bg:#241B1A; --alt-line:#4F3430;
+  --notice-bg:#241B19; --notice-line:#44302C; --notice-ink:#E6D8CC; --notice-strong:#F5E9DE;
+  --panel:#080B10; --panel-2:#222D3D; --panel-line:#2E3A4C; --panel-ink:#F7F2E7; --panel-muted:#A9AFBA;
+  --glass:rgba(20,27,38,.92); --avatar-bg:#3A231F; --glow:rgba(228,118,107,.06); --glow-2:rgba(228,118,107,.09);
+  --roman-line:rgba(124,156,196,.05); --roman-glow:rgba(124,156,196,.06);
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.7);
   --shadow-lg:0 24px 60px -20px rgba(0,0,0,.8);
   color-scheme:dark;
@@ -659,7 +663,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 
 /* Fuel Coach — spazio di lavoro per nutrizione sportiva.
-   Dal 4.44.48 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
+   Dal 4.44.49 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
    queste regole restano per compatibilità e vengono sovrascritte là. */
 :root{--r:14px;--r-sm:9px}
 body{background:var(--bg)}
@@ -809,7 +813,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin-bottom:10px}
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-/* ==================== aggiornamento visivo 4.44.48 ====================
+/* ==================== aggiornamento visivo 4.44.49 ====================
    Sistema sobrio e professionale: superfici piatte separate da una linea, non da
    ombre; gerarchia tipografica netta; spazi su scala 4/8; un solo movimento
    breve; la voce attiva si legge da una barra laterale, non da un blocco rosso
@@ -937,8 +941,68 @@ html[data-theme="dark"] .btn.primary:hover{background:var(--accent-lift);color:v
   .main{padding:0}
   .card{padding:var(--s3)}
 }
+/* ==================== roma + omarchy 4.44.49 ====================
+   Una sola idea: uno strumento di lavoro sobrio, non una vetrina.
+   - Roma antica — fondo in panna con una trama di lastre appena visibile,
+     titoli in un serif classico, blu notte per i collegamenti, rosso solo per
+     le azioni e per la voce attiva.
+   - Omarchy — angoli quasi vivi (6 px), bordi da un pixel, etichette in mono
+     maiuscolo spaziato, nessuna ombra, densità da pannello di controllo.
+   Nessun colore nuovo: panna, rosso e blu notte vengono dai tre colori
+   dell'amministratore (theme.js), più il blu di Roma come oro, verde e rosso
+   degli esiti. */
+:root{ --r:8px; --r-sm:5px; --s8:64px }
+body{
+  background:
+    radial-gradient(1000px 560px at 50% -14%, var(--roman-glow), transparent 72%),
+    radial-gradient(720px 520px at -12% 8%, var(--roman-glow), transparent 70%),
+    repeating-linear-gradient(0deg, var(--roman-line) 0 1px, transparent 1px 88px),
+    repeating-linear-gradient(90deg, var(--roman-line) 0 1px, transparent 1px 88px),
+    var(--bg);
+  background-attachment:fixed;
+}
+/* Titoli in serif come le iscrizioni; i numeri restano in cifre tabulari. */
+.brand,.page-head h1,.athlete-intro h1,.today-heading h1,.login-wrap .brand,.day-plan h2,.energy-total>strong{
+  font-family:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+}
+.brand{font-weight:600;letter-spacing:-.015em}
+.brand em{color:var(--accent)}
+.brand small{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.2em;font-weight:600}
+/* Etichette di servizio in mono maiuscolo: dicono un ruolo, non un titolo. */
+.tile .tile-label,.section-title,.eyebrow,h3,.nav-caption,.table th,.macro>span,.macro-stat>span,.kpi span,.sync,.cal-head span{
+  font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.09em;text-transform:uppercase;
+}
+.chip,.badge,.tag{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.03em}
+/* Blu notte per leggere, rosso per agire. */
+a,.card a,.list-row a,.kv a,.thread a,.chart-legend a{color:var(--navy)}
+a:hover{color:var(--navy)}
+.side .brand,.side .copyline,.side .nav button,.side .side-actions .btn{color:var(--panel-muted)}
+.side .nav button.on{color:var(--panel-ink)}
+/* Angoli vivi e bordi da un pixel, niente ombre sulle superfici. */
+.card,.tile,.ath-card,.login-wrap,.notice,.empty-box,.day-plan,.pick-list,.table-wrap,.thread,.modal-box{border-radius:var(--r)}
+.badge,.chip,.tab-mini,.chan-pill,.swatch,.tab{border-radius:var(--r-sm)}
+.btn,.input,.iconbtn,.alt-btn,.pick-item,.seg,.tabs button{border-radius:var(--r-sm)}
+.card,.tile,.ath-card,.notice,.empty-box,.day-plan,.modal-box{box-shadow:none}
+/* Barra laterale in blu notte, con la filettatura rossa della voce attiva. */
+.side{background:linear-gradient(180deg,var(--panel),var(--bg-deep) 86%);border-right:1px solid var(--panel-line)}
+.side .nav button{border-radius:0;border-left:2px solid transparent;padding-left:var(--s3)}
+.side .nav button.on{background:transparent;box-shadow:none;border-left-color:var(--accent)}
+.side .nav button.on em{background:rgba(255,255,255,.12);color:var(--panel-ink)}
+.page-head{border-bottom:1px solid var(--line);padding-bottom:var(--s4)}
+.card-head{padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
+.card-head h2{font-size:13.5px;font-weight:650;letter-spacing:0}
+.tabs button.on{font-weight:650}
+.energy-total>strong,.kcal,.tile .big,.kpi b,.macro b,.summary .big{font-variant-numeric:tabular-nums}
+.cal-day,.timeline-day,.day-btn{border-radius:var(--r-sm)}
+.chart-empty,.empty{border-radius:var(--r-sm)}
+@media(max-width:760px){
+  .athlete-nav{background:var(--card);border-top:1px solid var(--line)}
+  .athlete-nav button{border-radius:0}
+  .athlete-nav button.on{background:transparent;color:var(--ink);border-top:2px solid var(--accent);box-shadow:none}
+  .side{padding-bottom:var(--s4)}
+}
 </style>
-<script src="theme.js?v=4.44.48"></script>
+<script src="theme.js?v=4.44.49"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -1060,41 +1124,41 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.48"></script>
-<script src="physio.js?v=4.44.48"></script>
-<script src="radar.js?v=4.44.48"></script>
-<script src="health.js?v=4.44.48"></script>
-<script src="blood.js?v=4.44.48"></script>
-<script src="calendar.js?v=4.44.48"></script>
-<script src="timeline.js?v=4.44.48"></script>
-<script src="comms.js?v=4.44.48"></script>
-<script src="recipes.js?v=4.44.48"></script>
-<script src="device.js?v=4.44.48"></script>
-<script src="coaching.js?v=4.44.48"></script>
-<script src="product.js?v=4.44.48"></script>
-<script src="install.js?v=4.44.48"></script>
-<script src="portions.js?v=4.44.48"></script>
-<script src="app.js?v=4.44.48"></script>
-<script src="extras.js?v=4.44.48"></script>
-<script src="extras-admin.js?v=4.44.48"></script>
-<script src="extras-governance.js?v=4.44.48"></script>
-<script src="extras-health.js?v=4.44.48"></script>
-<script src="extras-channels.js?v=4.44.48"></script>
-<script src="extras-recipes.js?v=4.44.48"></script>
-<script src="offline.js?v=4.44.48"></script>
-<script src="extras-product.js?v=4.44.48"></script>
-<script src="extras-coaching.js?v=4.44.48"></script>
-<script src="extras-nutrition.js?v=4.44.48"></script>
-<script src="extras-ai.js?v=4.44.48"></script>
-<script src="share.js?v=4.44.48"></script>
-<script src="extras-share.js?v=4.44.48"></script>
-<script src="extras-security.js?v=4.44.48"></script>
-<script src="extras-invites.js?v=4.44.48"></script>
-<script src="extras-clinic.js?v=4.44.48"></script>
-<script src="extras-calendar.js?v=4.44.48"></script>
-<script src="extras-comms.js?v=4.44.48"></script>
-<script src="extras-connections.js?v=4.44.48"></script>
-<script src="extras-radar.js?v=4.44.48"></script>
-<script src="extras-timeline.js?v=4.44.48"></script>
+<script src="data.js?v=4.44.49"></script>
+<script src="physio.js?v=4.44.49"></script>
+<script src="radar.js?v=4.44.49"></script>
+<script src="health.js?v=4.44.49"></script>
+<script src="blood.js?v=4.44.49"></script>
+<script src="calendar.js?v=4.44.49"></script>
+<script src="timeline.js?v=4.44.49"></script>
+<script src="comms.js?v=4.44.49"></script>
+<script src="recipes.js?v=4.44.49"></script>
+<script src="device.js?v=4.44.49"></script>
+<script src="coaching.js?v=4.44.49"></script>
+<script src="product.js?v=4.44.49"></script>
+<script src="install.js?v=4.44.49"></script>
+<script src="portions.js?v=4.44.49"></script>
+<script src="app.js?v=4.44.49"></script>
+<script src="extras.js?v=4.44.49"></script>
+<script src="extras-admin.js?v=4.44.49"></script>
+<script src="extras-governance.js?v=4.44.49"></script>
+<script src="extras-health.js?v=4.44.49"></script>
+<script src="extras-channels.js?v=4.44.49"></script>
+<script src="extras-recipes.js?v=4.44.49"></script>
+<script src="offline.js?v=4.44.49"></script>
+<script src="extras-product.js?v=4.44.49"></script>
+<script src="extras-coaching.js?v=4.44.49"></script>
+<script src="extras-nutrition.js?v=4.44.49"></script>
+<script src="extras-ai.js?v=4.44.49"></script>
+<script src="share.js?v=4.44.49"></script>
+<script src="extras-share.js?v=4.44.49"></script>
+<script src="extras-security.js?v=4.44.49"></script>
+<script src="extras-invites.js?v=4.44.49"></script>
+<script src="extras-clinic.js?v=4.44.49"></script>
+<script src="extras-calendar.js?v=4.44.49"></script>
+<script src="extras-comms.js?v=4.44.49"></script>
+<script src="extras-connections.js?v=4.44.49"></script>
+<script src="extras-radar.js?v=4.44.49"></script>
+<script src="extras-timeline.js?v=4.44.49"></script>
 </body>
 </html>

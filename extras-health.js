@@ -608,8 +608,8 @@
   window.FCThemeAdmin = {
     /* Riquadro dei tre colori nelle impostazioni dell'amministratore. */
     panel: function (theme, defaults) {
-      var current = theme || (defaults || { cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' });
-      var rows = [['cream', 'Panna (sfondo)'], ['red', 'Rosso (accento)'], ['charcoal', 'Grigio scuro (testo e menu)']];
+      var current = theme || (defaults || { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' });
+      var rows = [['cream', 'Panna (sfondo)'], ['red', 'Rosso (accento)'], ['charcoal', 'Blu notte (testo e menu)']];
       return '<div class="card" style="margin-top:18px"><div class="card-head"><div><h2>Colori del sito</h2>' +
           '<div class="hint">Tre colori di base: tutte le altre tinte (sfondi, bordi, testi secondari, tema scuro) si ricavano da questi.</div></div>' +
           '<button class="btn sm ghost" data-act="x-theme-reset">Ripristina</button></div>' +
@@ -662,7 +662,7 @@
   };
 
   window.FCThemeAdmin.reset = function () {
-    var defaults = window.FCTheme ? window.FCTheme.DEFAULT_PALETTE : { cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' };
+    var defaults = window.FCTheme ? window.FCTheme.DEFAULT_PALETTE : { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
     Array.prototype.forEach.call(document.querySelectorAll('[data-theme-key]'), function (input) {
       var key = input.getAttribute('data-theme-key');
       input.value = defaults[key] || '#000000';

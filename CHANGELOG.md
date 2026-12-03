@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.44.49] — 2026-12-03
+
+### Tema Hermès: panna, rosso e blu notte, fondo in stile romano
+
+- **Tavolozza**: `theme.js` `DEFAULT_PALETTE` = panna `#F2E8D5`, rosso `#A3261E`,
+  **blu notte** `#1A2331` (il terzo colore, prima grigio). Nuovi token
+  `--navy`, `--navy-soft`, `--navy-line`, `--roman-line`, `--roman-glow`,
+  derivati in chiaro e scuro; i contrasti restano garantiti dai test.
+- **Fondo romano** (`index.html`): panna con una trama di lastre da 88 px
+  (`--roman-line`) e una luce in alto (`--roman-glow`), appena visibili.
+- **Titoli in serif** (`ui-serif`, Palatino, Georgia) e **etichette di servizio
+  in mono maiuscolo** (sezioni, colonne, conteggi); i numeri restano in cifre
+  tabulari.
+- **Rosso per agire, blu notte per leggere**: collegamenti e testi di
+  riferimento in blu notte, pulsanti principali e voce attiva in rosso; barra
+  laterale in blu notte con la filettatura rossa della voce attiva.
+- **Omarchy**: angoli vivi (schede 8 px, controlli 5 px), niente ombre sulle
+  superfici, bordi da un pixel.
+- **`extras-health.js`**: i valori di ripiego del pannello colori e l'etichetta
+  «Blu notte (testo e menu)» seguono la tavolozza nuova.
+- **Prova**: `test/contrast.test.js`, `test/channels.test.js` (`warnings` vuoti
+  sulla tavolozza predefinita), `test/theme-mode.test.js`, `test/ui.test.js`,
+  la prova nel browser (a11y e larghezze) e `Docs/DESIGN.md`.
+
 ## [4.44.48] — 2026-12-03
 
 ### La prova nel browser ha trovato un difetto vero del nuovo foglio di stile

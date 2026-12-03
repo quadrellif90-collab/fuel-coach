@@ -9,7 +9,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var DEFAULT_PALETTE = { cream: '#F4ECDD', red: '#B42A24', charcoal: '#2A2C2E' };
+  /* Panna, rosso e blu-notte: la tavolozza di casa (Hermès e Roma antica).
+     Il blu sta nel grigio scuro, così i tre colori dell'amministratore
+     bastano e il pannello laterale resta blu notte. */
+  var DEFAULT_PALETTE = { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
   var HEX = /^#[0-9a-f]{6}$/i;
   var WHITE = '#FFFFFF';
   var BLACK = '#000000';
@@ -90,6 +93,10 @@
     var gold = '#9A6200';
     var ok = '#2F6F4A';
     var danger = '#9B1C1C';
+    /* Il blu di Roma: i collegamenti e i titoli lo usano, le azioni restano
+       rosse. È l'unico colore in più della tavolozza, come oro, verde e rosso
+       degli esiti: non è un quarto colore di base configurabile. */
+    var navy = '#1E3A5F';
     var t = {};
 
     if (mode === 'dark') {
@@ -136,6 +143,11 @@
       t['ok-soft'] = mix(card, '#6FCB97', 0.16);
       t['danger'] = '#FF8E86';
       t['danger-soft'] = mix(card, '#FF8E86', 0.16);
+      t['navy'] = ensureContrast(mix(navy, WHITE, 0.3), bg, 4.5, WHITE);
+      t['navy-soft'] = mix(card, navy, 0.3);
+      t['navy-line'] = mix(card, navy, 0.5);
+      t['roman-line'] = 'rgba(' + rgb(navy).join(',') + ',.05)';
+      t['roman-glow'] = 'rgba(' + rgb(navy).join(',') + ',.08)';
     } else {
       cream = mix(cream, WHITE, 0.82);
       var card2 = mix(cream, WHITE, 0.9);
@@ -180,6 +192,11 @@
       t['ok-soft'] = mix(cream, ok, 0.14);
       t['danger'] = danger;
       t['danger-soft'] = mix(cream, danger, 0.12);
+      t['navy'] = ensureContrast(navy, cream, 4.5, BLACK);
+      t['navy-soft'] = mix(cream, navy, 0.1);
+      t['navy-line'] = mix(cream, navy, 0.22);
+      t['roman-line'] = 'rgba(' + rgb(navy).join(',') + ',.05)';
+      t['roman-glow'] = 'rgba(' + rgb(navy).join(',') + ',.045)';
     }
     /* alias usati dal foglio di stile storico */
     t['lime'] = t['hi'];

@@ -1,8 +1,32 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.46 (aggiornamento visivo); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.49 (tema Hermès: panna, rosso, blu notte); M15 6/8, 79/91.
 
-## Rilascio 4.44.46 — una UI sobria e professionale
+## Rilascio 4.44.49 — tema Hermès con fondo romano
+
+- **Richiesta del titolare**: UI in stile **Omarchy**, colori come **Hermès**
+  (panna, blu, nero e rosso) e fondo in stile **romano**.
+- **Tavolozza** (`theme.js`): il terzo colore di base passa da grigio scuro a
+  **blu notte** `#1A2331`; panna `#F2E8D5`, rosso `#A3261E`. Nuovi token
+  `--navy`, `--navy-soft`, `--navy-line`, `--roman-line`, `--roman-glow`
+  (chiaro e scuro), più i ripieghi in `index.html` e in `extras-health.js`
+  (pannello colori ed etichetta «Blu notte (testo e menu)»).
+- **Fondo romano** (`index.html`): trama di lastre da 88 px e luce in alto,
+  appena visibili; **titoli in serif** e **etichette di servizio in mono
+  maiuscolo**; cifre tabulari per i numeri.
+- **Rosso per agire, blu notte per leggere**: collegamenti e testi di
+  riferimento in blu notte; pulsanti principali, voce attiva e filettatura della
+  barra laterale in rosso. **Omarchy**: angoli vivi, niente ombre sulle superfici,
+  bordi da un pixel.
+- **Prova**: `test/contrast.test.js`, `test/channels.test.js` (`warnings` vuoti
+  sulla tavolozza predefinita), `test/theme-mode.test.js`, `test/ui.test.js` e la
+  prova nel browser (a11y, responsive).
+- **Non verificato**: la resa visiva reale (i test sul sorgente non la
+  sostituiscono); la CI di questo commit fino al verde.
+- **Nota**: il blu di Roma è l'unico colore in più, come oro/verde/rosso degli
+  esiti; il pannello colori dell'amministratore resta a tre.
+
+## Rilascio 4.44.48 — gli spazi larghi valgono da desktop
 
 - **Richiesta del titolare**: un aggiornamento importante della UI grafica, più
   professionale e moderna. Fatto sul foglio di stile (`index.html`), **senza toccare
