@@ -1,5 +1,30 @@
 # Changelog
 
+## [4.44.53] — 2026-12-03
+
+### Il telefono torna a posto: una colonna sola, schede a capo, piede che non copre
+
+- **Il difetto più grande**: `index.html` scriveva `.app{grid-template-columns:
+  var(--shell) minmax(0,1fr)}` in fondo al foglio, dopo la regola del telefono
+  `@media (max-width:920px){.app{grid-template-columns:minmax(0,1fr)}}` e con la
+  stessa specificità: vinceva quella in fondo, la barra laterale è nascosta sotto
+  920 px, quindi **il contenuto restava nella colonna di 248 px** e metà schermo
+  restava vuoto. Visto con il browser sul servizio (schede e titolo a ~232 pt su
+  430, colonna vuota a destra). Ora il telefono riporta una colonna sola.
+- **Schede e calendario tagliati** (conseguenza della colonna stretta): tab
+  «St», «Mes», intestazioni `SETTLU…SABDOM`, giorni 13/20 tagliati. Ora le
+  schede vanno a capo (`flex-wrap:wrap`, niente scorrimento nascosto), e sotto
+  700 px intestazioni, numeri e celle del calendario si riducono per stare nella
+  colonna.
+- **Il piede copriva il testo**: il margine inferiore del contenuto era tornato a
+  104 px, meno della barra; ora è 124 px (96 px per l'atleta più area di
+  sicurezza), e la finestra ha scorrimento interno invece di tagliarsi.
+- **Comandi di nuovo leggibili**: i pulsanti tornano in sans (mono solo per
+  numeri e tab piccoli), così «Scarica tutto» o «Aggiorna» non si spezzano.
+- **Prova**: suite Node, CI (compreso browser a 390/768/1440) e il servizio
+  guardato nel browser a larghezza telefono.
+
+
 ## [4.44.52] — 2026-12-03
 
 ### Redesign completo: minimal Omarchy, iscrizioni romane, PWA rifinita

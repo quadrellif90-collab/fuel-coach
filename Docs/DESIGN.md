@@ -1,7 +1,7 @@
 # DESIGN.md — Fuel Coach
 
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
-vengono persuasi). Aggiornata con la versione 4.44.52.
+vengono persuasi). Aggiornata con la versione 4.44.53.
 
 ## Sistema visivo
 
@@ -50,6 +50,11 @@ stato rimosso.
 - **Voce attiva**: filettatura rossa di 2 px a sinistra nella barra laterale,
   sottolineatura rossa nelle schede, bordo superiore rosso nella barra dell'atleta,
   fondo `rgba(255,255,255,.04)` — mai un blocco rosso pieno.
+- **Telefono**: sotto 920 px il contenuto sta in una colonna sola — prima
+  restava nella colonna di 248 px della barra laterale, che lì è nascosta, e metà
+  schermo restava vuota; il piede non copre più l'ultima riga (124 px di margine,
+  96 px per l'atleta), le schede vanno a capo invece di tagliarsi a metà parola,
+  e il calendario riduce intestazioni, numeri e celle per stare nella colonna.
 - **Telefono**: sotto 920 px il contenuto respira in 20/16 px, sotto 760 px la
   barra dell'atleta resta in basso con l'area di sicurezza del telefono.
 

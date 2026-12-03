@@ -1200,9 +1200,45 @@ body[data-role="none"] .main{padding:24px 16px}
    Una riga sola per non ripetere lo zero in ogni regola. */
 .card,.tile,.ath-card,.modal-box,.login-wrap,.notice,.toast,.empty-box,.chart-empty,.kpi,.macro,.spesa-row,.remote-food,.saved-study,.pick-item,.cal-day,.cal-chip,.thread .bubble,.btn,.btn.sm,.input,.iconbtn,.avatar,.badge,.chip,.chan-pill,.swatch,.energy-progress .bar,.side .brand .mark,.login-wrap .brand .mark,.side .side-actions .btn{border-radius:0}
 .tile:hover,.ath-card:hover,.cal-day:hover{box-shadow:0 0 0 1px var(--line-strong)}
-.side .nav button,.tabs button,.btn,.tab-mini,.athlete-nav button,.pick-item{font-family:var(--mono);letter-spacing:0}
+.tabs button,.tab-mini{font-family:var(--mono);letter-spacing:0}
+/* ---------- correzioni telefono 4.44.53 ----------
+   Difetti visti sul telefono: il contenuto restava dentro la colonna di 248 px
+   della barra laterale, che lì è nascosta, quindi metà schermo restava vuota e
+   schede, giorni e intestazioni si tagliavano a metà parola; la barra inferiore
+   copriva l'ultima riga del testo; le schede scorrevano di nascosto invece di
+   andare a capo. Qui una colonna sola, il piede non copre più il testo, le
+   schede vanno a capo e il calendario sta nella larghezza del telefono. */
+@media (max-width:920px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .main{max-width:none;padding:18px 15px 124px}
+  body[data-role="none"] .main{padding:18px 14px 36px}
+  body[data-role="atleta"] .main{padding:14px 15px calc(96px + env(safe-area-inset-bottom))}
+  .tabs{flex-wrap:wrap;overflow-x:visible;padding:4px;gap:4px}
+  .tabs button{flex:0 0 auto;padding:9px 10px}
+  .page-head{gap:12px}
+  .page-head h1{font-size:24px}
+  .page-head .sub{font-size:12.5px}
+  .card{padding:16px}
+  .energy-total>strong{font-size:46px}
+  .modal{padding:12px}
+  .modal-box{max-height:calc(100vh - 24px - env(safe-area-inset-bottom));padding:18px;overscroll-behavior:contain}
+}
+@media (max-width:700px){
+  .cal-head span{font-size:8.5px;letter-spacing:.02em;padding-bottom:4px}
+  .cal-head span:first-child{font-size:7px;letter-spacing:0;overflow:hidden}
+  .cal-weeknum{font-size:8.5px}
+  .cal-day{min-height:54px;padding:3px;gap:2px}
+  .cal-num{font-size:10px}
+  .cal-chip{padding:2px 4px;border-left-width:2px;font-size:9px}
+  .macro-grid{gap:12px}
+}
+@media (max-width:480px){
+  .cal-head span{font-size:7.5px;letter-spacing:0}
+  .cal-day{min-height:48px}
+  .eyebrow,.section-title{font-size:9px}
+}
 </style>
-<script src="theme.js?v=4.44.52"></script>
+<script src="theme.js?v=4.44.53"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -1324,41 +1360,41 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.52"></script>
-<script src="physio.js?v=4.44.52"></script>
-<script src="radar.js?v=4.44.52"></script>
-<script src="health.js?v=4.44.52"></script>
-<script src="blood.js?v=4.44.52"></script>
-<script src="calendar.js?v=4.44.52"></script>
-<script src="timeline.js?v=4.44.52"></script>
-<script src="comms.js?v=4.44.52"></script>
-<script src="recipes.js?v=4.44.52"></script>
-<script src="device.js?v=4.44.52"></script>
-<script src="coaching.js?v=4.44.52"></script>
-<script src="product.js?v=4.44.52"></script>
-<script src="install.js?v=4.44.52"></script>
-<script src="portions.js?v=4.44.52"></script>
-<script src="app.js?v=4.44.52"></script>
-<script src="extras.js?v=4.44.52"></script>
-<script src="extras-admin.js?v=4.44.52"></script>
-<script src="extras-governance.js?v=4.44.52"></script>
-<script src="extras-health.js?v=4.44.52"></script>
-<script src="extras-channels.js?v=4.44.52"></script>
-<script src="extras-recipes.js?v=4.44.52"></script>
-<script src="offline.js?v=4.44.52"></script>
-<script src="extras-product.js?v=4.44.52"></script>
-<script src="extras-coaching.js?v=4.44.52"></script>
-<script src="extras-nutrition.js?v=4.44.52"></script>
-<script src="extras-ai.js?v=4.44.52"></script>
-<script src="share.js?v=4.44.52"></script>
-<script src="extras-share.js?v=4.44.52"></script>
-<script src="extras-security.js?v=4.44.52"></script>
-<script src="extras-invites.js?v=4.44.52"></script>
-<script src="extras-clinic.js?v=4.44.52"></script>
-<script src="extras-calendar.js?v=4.44.52"></script>
-<script src="extras-comms.js?v=4.44.52"></script>
-<script src="extras-connections.js?v=4.44.52"></script>
-<script src="extras-radar.js?v=4.44.52"></script>
-<script src="extras-timeline.js?v=4.44.52"></script>
+<script src="data.js?v=4.44.53"></script>
+<script src="physio.js?v=4.44.53"></script>
+<script src="radar.js?v=4.44.53"></script>
+<script src="health.js?v=4.44.53"></script>
+<script src="blood.js?v=4.44.53"></script>
+<script src="calendar.js?v=4.44.53"></script>
+<script src="timeline.js?v=4.44.53"></script>
+<script src="comms.js?v=4.44.53"></script>
+<script src="recipes.js?v=4.44.53"></script>
+<script src="device.js?v=4.44.53"></script>
+<script src="coaching.js?v=4.44.53"></script>
+<script src="product.js?v=4.44.53"></script>
+<script src="install.js?v=4.44.53"></script>
+<script src="portions.js?v=4.44.53"></script>
+<script src="app.js?v=4.44.53"></script>
+<script src="extras.js?v=4.44.53"></script>
+<script src="extras-admin.js?v=4.44.53"></script>
+<script src="extras-governance.js?v=4.44.53"></script>
+<script src="extras-health.js?v=4.44.53"></script>
+<script src="extras-channels.js?v=4.44.53"></script>
+<script src="extras-recipes.js?v=4.44.53"></script>
+<script src="offline.js?v=4.44.53"></script>
+<script src="extras-product.js?v=4.44.53"></script>
+<script src="extras-coaching.js?v=4.44.53"></script>
+<script src="extras-nutrition.js?v=4.44.53"></script>
+<script src="extras-ai.js?v=4.44.53"></script>
+<script src="share.js?v=4.44.53"></script>
+<script src="extras-share.js?v=4.44.53"></script>
+<script src="extras-security.js?v=4.44.53"></script>
+<script src="extras-invites.js?v=4.44.53"></script>
+<script src="extras-clinic.js?v=4.44.53"></script>
+<script src="extras-calendar.js?v=4.44.53"></script>
+<script src="extras-comms.js?v=4.44.53"></script>
+<script src="extras-connections.js?v=4.44.53"></script>
+<script src="extras-radar.js?v=4.44.53"></script>
+<script src="extras-timeline.js?v=4.44.53"></script>
 </body>
 </html>

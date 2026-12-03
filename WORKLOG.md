@@ -1,6 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.52 (redesign completo minimal Omarchy); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.53 (telefono in una colonna, schede a capo); M15 6/8, 79/91.
+
+## Rilascio 4.44.53 — il telefono torna a posto
+
+- **Segnalato dal titolare**: «non è formattato correttamente nella PWA; non
+  riesco a controllare la versione desktop».
+- **Difetto trovato con il browser sul servizio, non a occhio**: in fondo al
+  foglio `index.html` scriveva `.app{grid-template-columns:var(--shell)
+  minmax(0,1fr)}` **dopo** la regola del telefono
+  `@media (max-width:920px){.app{grid-template-columns:minmax(0,1fr)}}` e con la
+  stessa specificità; quella in fondo vinceva, la barra laterale è nascosta sotto
+  920 px e **il contenuto restava nella colonna di 248 px**, metà schermo vuota
+  (schede e titoli a ~232 pt su 430, colonna vuota a destra, in Admin come in
+  Calendario).
+- **Conseguenze sulla colonna stretta**: tab tagliati a metà parola («St»,
+  «Mes», terza scheda al bordo), intestazioni `SETTLU…SABDOM` sovrapposte,
+  numeri 13/20 tagliati; ora le schede vanno a capo e sotto 700 px intestazioni,
+  numeri e celle del calendario si riducono.
+- **Il piede copriva il testo**: il margine inferiore del contenuto era tornato
+  a 104 px; ora 124 px (96 px per l'atleta più area di sicurezza) e la finestra
+  ha scorrimento interno.
+- **Comandi**: pulsanti di nuovo in sans (mono solo per numeri e tab piccoli).
+- **Desktop**: la colonna laterale resta, il contenuto misura 1120 px; il difetto
+  del telefono non toccava il desktop, che con una finestra stretta usa le stesse
+  regole da 920 px in giù.
+- **Non verificato**: la resa reale del telefono con Run (il browser in secondo
+  piano non dipinge le viste animate); la CI di questo commit fino al verde.
+
 
 ## Rilascio 4.44.52 — redesign completo, minimal e Omarchy
 
