@@ -1,6 +1,41 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 02/12/2026 — rilascio 4.44.36 (i numeri dei dati dimostrativi); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.37 (giro completo sui quattro ruoli); M15 6/8, 79/91.
+
+## Rilascio 4.44.37 — il controllo più ampio fatto finora, e cosa ha trovato
+
+- **Richiesta del titolare**: controllare tutto sul sito per ogni lato utente
+  (amministratore, coach, nutrizionista, atleta), creare gli account che mancano,
+  verificare che ogni cosa funzioni e consegnare le credenziali per provare in
+  autonomia.
+- **Come è stato fatto.** Due strade che si controllano a vicenda:
+  1. **In produzione**, nel browser della chat, con la sessione di amministratore:
+     versione 4.44.36, schema v17, archivio Supabase in scrittura, 21 atleti,
+     21 accessi. Creati gli account personali mancanti (un coach e un
+     nutrizionista), verificato l'accesso di ciascuno e la sua interfaccia, e
+     generata la password di un atleta dalla scheda **Utenti**.
+  2. **Nel codice**, con `test/roles-matrix.test.js`: quattro accessi veri creati
+     dentro la prova, un archivio vero, e per ogni ruolo ciò che gli compete e ciò
+     che gli è vietato. Gira in CI a ogni push.
+- **Tre difetti veri trovati e corretti** (vedi `CHANGELOG.md` 4.44.37):
+  la separazione dei compiti senza comando nel pannello; il nutrizionista che
+  poteva riscrivere la settimana di allenamento; i comandi di scrittura visibili a
+  chi ha la sola lettura.
+- **Credenziali**: le password degli account creati **non entrano nel
+  repository** (che è pubblico e ha il controllo dei segreti in CI). Sono
+  consegnate al titolare fuori dal codice; si cambiano da soli al primo accesso
+  con **Password** nel menu, e l'amministratore può rigenerarle o disattivare
+  l'accesso dalla scheda **Staff**.
+- **Non verificato da qui**: l'invio delle email (il pannello **Sistema** dice
+  «spento / non configurata» mentre `/api/login-info` dichiara Resend
+  configurato: discrepanza da chiarire); la resa grafica del pannello nel browser
+  della chat (in quella modalità l'area destra non viene dipinta, quindi la
+  lettura è avvenuta sul DOM); e le prove nel browser della CI, che richiedono il
+  loro tempo.
+- **Nota sulle prestazioni**: tre chiamate al server di produzione sono fallite la
+  prima volta con «Load failed» e sono andate a buon fine ripetendo (istanza
+  Render che si risveglia). Non è un difetto del codice, ma chi prova deve sapere
+  che il primo tocco dopo una pausa può richiedere un secondo tentativo.
 
 ## Rilascio 4.44.36 — i numeri dei dati dimostrativi sono quelli veri
 

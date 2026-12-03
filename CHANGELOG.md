@@ -1,5 +1,46 @@
 # Changelog
 
+## [4.44.37] — 2026-12-03
+
+### Il giro completo sui quattro ruoli, e i tre difetti che ha trovato
+
+Revisione dell'app **in produzione**, ruolo per ruolo — amministratore, coach,
+nutrizionista, atleta — con il browser vero, più una prova nuova che li attraversa
+tutti e quattro sul server vero.
+
+- **La separazione dei compiti non si poteva spegnere dal pannello.** I documenti
+  la elencavano fra le Impostazioni; il comando non c'era e il salvataggio non la
+  mandava. Poiché è accesa di default, un'installazione con **una persona sola**
+  — il caso di chi compra il pacchetto — restava con schemi, alimenti e ricette in
+  sola lettura per il coach, senza modo di cambiarla. Ora è una casella in
+  **Amministrazione → Impostazioni**, e si manda al server solo quando è a schermo
+  (una pagina vecchia in cache non la spegne per omissione).
+- **Il nutrizionista poteva cambiare il piano di allenamento.** La regola valeva
+  per schemi, alimenti e ricette, ma la **settimana dell'atleta** (`week`) si
+  poteva riscrivere con un salvataggio per differenza, con il documento intero o
+  applicando un modello di piano: `PUT /api/state` e
+  `POST /api/plan-templates/apply` rispondevano `200`. Ora rispondono `403`
+  `training-role-required`, e il confronto è con la settimana in archivio — chi
+  manda l'atleta intero per correggere la dieta non viene fermato.
+- **Chi leggeva in sola lettura vedeva i comandi di scrittura.** Il coach con la
+  separazione accesa trovava «+ Nuovo schema», «+ Inserisci alimento», «+ Nuova
+  ricetta» e la tabella alimenti modificabile: comandi che il server avrebbe
+  rifiutato. Ora i comandi di scrittura spariscono e i campi si spengono
+  (`lockWrites`), mentre ricerca, filtri e ritorno restano attivi.
+- **`test/roles-matrix.test.js`** (nuovo): la prova più ampia del progetto. Un
+  archivio vero, quattro accessi veri creati dentro la prova (nessuna credenziale
+  condivisa), e per ogni ruolo ciò che gli compete e ciò che gli è vietato:
+  amministratore (panoramica, utenti, impostazioni, registro, sistema, quote,
+  integrità, sessioni, backup, nutrizione e salute, mai i messaggi), coach
+  (archivio, messaggi, riepilogo, coda, chiave AI personale, scrittura
+  dell'allenamento), nutrizionista (schemi, salute, allergeni, messaggi, mai
+  allenamento né pannello), atleta (solo sé stesso, messaggi con il destinatario
+  scelto, consenso obbligatorio per il check-in).
+- **Pagina d'accesso**: diceva «credenziali da coach o atleta» e non nominava il
+  nutrizionista.
+- **Pannello Utenti**: l'accesso `coach` si chiamava «Coach / nutrizionista», nome
+  di quando una persona sola copriva i due ruoli; ora è «Coach».
+
 ## [4.44.36] — 2026-12-02
 
 ### I numeri dei dati dimostrativi sono quelli veri

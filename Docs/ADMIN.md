@@ -167,7 +167,7 @@ stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
 | Copia di sicurezza ogni (minuti) | 60 | 30 se i dati cambiano molto |
 | Conservazione copie (giorni) | 14 | 30 se vuoi più storia (occupa poco: ~180 kB per copia) |
 | Durata sessione (giorni) | 30 | 7 su computer condivisi |
-| Separazione dei compiti | accesa | spegnere solo se una sola persona copre nutrizione e allenamento: accesa, il coach non scrive schemi, alimenti, ricette e salute, il nutrizionista non scrive il carico |
+| Separazione dei compiti | accesa | spegnere solo se una sola persona copre nutrizione e allenamento: accesa, il coach non scrive schemi, alimenti, ricette e salute, il nutrizionista non scrive il carico (né la settimana dell'atleta, né applicando un modello di piano) |
 | Atleta può cambiare la password | attiva | disattivare se consegni codici che non devono cambiare |
 
 ### Colori del sito

@@ -1461,10 +1461,34 @@
       '<p class="hint" style="margin:6px 0 0">' + esc(text) + '</p></div>';
   }
 
+  /* Chi legge e non scrive non deve poter digitare: il server rifiuterebbe
+     comunque, ma un campo attivo che risponde 403 sembra un guasto. I comandi
+     elencati sono quelli che modificano; la ricerca e il ritorno restano. */
+  var SCHEME_WRITE_CONTROLS = ['[data-scheme-name]', '[data-scheme-load]', '[data-scheme-adj]', '[data-scheme-rule]',
+    '[data-meal-name]', '[data-del-meal]', '[data-add-item]', '[data-del-item]', '[data-add-alt]', '[data-del-alt]',
+    '[data-pick-item]', '[data-grams-base]', '[data-act="newMeal"]', '[data-act="delScheme"]'];
+  var FOOD_WRITE_CONTROLS = ['[data-food-field]', '[data-food-scale]', '[data-del-food]', '[data-food-import]', '[data-act="newFood"]'];
+  var RECIPE_WRITE_CONTROLS = ['[data-recipe-edit]', '[data-recipe-del]', '[data-act="newRecipe"]'];
+
+  function lockWrites(host, selectors) {
+    if (!host || !selectors) return;
+    selectors.forEach(function (selector) {
+      var found = host.querySelectorAll(selector);
+      for (var i = 0; i < found.length; i += 1) {
+        found[i].disabled = true;
+        found[i].setAttribute('title', 'Sola lettura');
+      }
+    });
+  }
+
   function renderSchemi() {
     var host = $('#view-schemi');
     var sc = schemeById(UI.schemeId);
-    if (sc) { host.innerHTML = schemeEditor(sc); return; }
+    if (sc) {
+      host.innerHTML = schemeEditor(sc);
+      if (!can('plans:write')) lockWrites(host, SCHEME_WRITE_CONTROLS);
+      return;
+    }
 
     var cards = S.schemes.map(function (s) {
       var used = S.athletes.filter(function (a) { return a.week.indexOf(s.id) >= 0; }).length;
@@ -1482,7 +1506,7 @@
     host.innerHTML =
       '<div class="page-head">' +
         '<div><h1>Schemi</h1><div class="sub">Giornate tipo condivise da tutti gli atleti: le grammature si adattano al fabbisogno.</div></div>' +
-        '<div class="head-tools"><button class="btn primary" data-act="newScheme">+ Nuovo schema</button></div>' +
+        (can('plans:write') ? '<div class="head-tools"><button class="btn primary" data-act="newScheme">+ Nuovo schema</button></div>' : '') +
       '</div>' +
       '<div class="ath-grid">' + cards + '</div>';
   }
@@ -1607,7 +1631,7 @@
         }).join(''));
 
     host.innerHTML = '<div class="page-head"><div><h1>Alimenti</h1><div class="sub">Ricerca ampia, valori tracciabili e modifica della tua libreria nutrizionale.</div></div>' +
-      '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button></div>' +
+      (can('foods:write') ? '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button>' : '') + '</div>' +
       '<div class="card"><div class="card-head"><div><h2>Ricerca in Open Food Facts (Italia)</h2><div class="hint">Database collaborativo di prodotti alimentari italiani · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
       '<span class="chip ok">Disponibile senza chiave</span></div>' +
       '<form id="foodRemoteForm"><div class="row wrap"><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca: pasta, riso, banana, olio…" autocomplete="off">' +
@@ -1620,6 +1644,7 @@
       CATS.map(function (c) { return '<option value="' + esc(c) + '"' + (UI.foodCategory === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="food-head"><span>Alimento / fonte</span><span>Categoria</span><span>kcal</span><span>P</span><span>C</span><span>G</span><span style="text-align:center">Scala</span><span></span></div>' + rows + '</div>' +
       '<div class="notice"><b>Qualità del dato</b><br>I valori iniziali e quelli inseriti manualmente non sono certificati. CREA AlimentiNUTrizione è una fonte italiana autorevole consultabile per singola scheda; i dati non vengono copiati in blocco. Per uso clinico verifica sempre la fonte, la parte edibile e il metodo di preparazione.</div>';
+    if (!can('foods:write')) lockWrites(host, FOOD_WRITE_CONTROLS);
   }
 
   function nutritionValue(value) {
@@ -2028,9 +2053,10 @@
     }).join('') || '<div class="empty-box">Nessuna ricetta creata. Crea la prima ricetta per comporre pasti.</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Ricette</h1><div class="sub">Componi pasti con ingredienti e calcolo automatico dei macros.</div></div>' +
-      '<button class="btn primary" data-act="newRecipe">+ Nuova ricetta</button></div>' +
+      (can('recipes:write') ? '<button class="btn primary" data-act="newRecipe">+ Nuova ricetta</button>' : '') + '</div>' +
       '<div class="card"><div class="card-head"><div><h2>Ricette create</h2><div class="hint">' + recipes.length + ' ricette</div></div></div>' +
       cards + '</div>';
+    if (!can('recipes:write')) lockWrites(host, RECIPE_WRITE_CONTROLS);
   }
 
   /* ===================== vista: analytics ===================== */
@@ -2935,6 +2961,9 @@
              non preferenza della persona. */
           mfaRequiredForStaff: !!($('#setMfaRequired') || {}).checked
         };
+        /* La separazione dei compiti si manda solo se la casella è a schermo: una
+           pagina vecchia in cache non deve spegnerla per omissione. */
+        if ($('#setSeparation')) payload.separationOfDuties = !!$('#setSeparation').checked;
         api('POST', '/api/admin/settings', { settings: payload }).then(function () {
           toast('Impostazioni salvate');
           adminLoad('impostazioni');
@@ -4302,6 +4331,11 @@
          attivarlo, così nessuno resta chiuso fuori. */
       '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setMfaRequired"' + (s.mfaRequiredForStaff ? ' checked' : '') + '><span style="margin:0">Richiedi la verifica a due fattori per coach e amministratore</span></label>' +
       '<p class="hint" style="margin:-6px 0 10px">Chi non l\'ha attivata continua a entrare, ma vede solo «Sicurezza accesso» finché non la configura. Le sessioni già aperte non vengono chiuse.</p>' +
+      /* Separazione dei compiti: era una promessa dei documenti senza un comando
+         a schermo, e un\'installazione con una persona sola non poteva
+         spegnerla. Accesa di default. */
+      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setSeparation"' + (s.separationOfDuties ? ' checked' : '') + '><span style="margin:0">Separazione dei compiti: il coach non scrive la nutrizione, il nutrizionista non scrive l\'allenamento</span></label>' +
+      '<p class="hint" style="margin:-6px 0 10px">Tutti leggono tutto; cambia chi può <b>modificare</b>. Spegnila quando una sola persona copre entrambi i ruoli.</p>' +
       '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
     '</div>' +
     (window.FCThemeAdmin ? window.FCThemeAdmin.panel(s.theme, d.themeDefaults) : '');

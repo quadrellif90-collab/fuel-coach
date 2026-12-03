@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.36';
+let APP_VERSION = '4.44.37';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2540,6 +2540,25 @@ async function applyStatePatch(res, sess, req, body) {
         code: 'nutrition-role-required'
       });
     }
+    /* L'allenamento vive nella settimana dell'atleta (`week`): chi non scrive il
+       piano non la cambia passando dall'atleta intero. Il confronto è con la
+       settimana in archivio, così chi manda l'atleta per correggere la dieta non
+       viene fermato, e chi cambia davvero la seduta sì. */
+    const athleteUpserts = body && body.collections && body.collections.athletes &&
+      Array.isArray(body.collections.athletes.upsert) ? body.collections.athletes.upsert : [];
+    const changedWeek = athleteUpserts.some(function (row) {
+      const item = row && row.item && typeof row.item === 'object' ? row.item : null;
+      if (!item || !Array.isArray(item.week)) return false;
+      const previous = (state.athletes || []).find(function (a) { return a && String(a.id) === String(item.id); });
+      if (!previous) return false;
+      return statePatchBook.canonical(item.week) !== statePatchBook.canonical(Array.isArray(previous.week) ? previous.week : []);
+    });
+    if (changedWeek && !access.isCoachRole(sess.role)) {
+      return sendJson(res, 403, {
+        error: 'il piano di allenamento è del coach: questa persona non può cambiarlo',
+        code: 'training-role-required'
+      });
+    }
   }
   /* Eliminare un atleta non è nutrizione e non dipende dalla separazione dei
      compiti: il nutrizionista ha gli atleti in sola lettura, quindi non li toglie
@@ -3814,6 +3833,22 @@ async function api(req, res, pathname, searchParams) {
         });
       }
     }
+    /* E lo stesso per l'allenamento: chi non lo scrive non cambia la settimana
+       dell'atleta mandando la propria copia intera dell'archivio. */
+    if (settings().separationOfDuties && !access.isCoachRole(sess.role)) {
+      const changedWeek = incoming.athletes.some(function (a) {
+        if (!a || !Array.isArray(a.week)) return false;
+        const previous = state.athletes.find(function (x) { return x && x.id === a.id; });
+        if (!previous) return false;
+        return statePatchBook.canonical(a.week) !== statePatchBook.canonical(Array.isArray(previous.week) ? previous.week : []);
+      });
+      if (changedWeek) {
+        return sendJson(res, 403, {
+          error: 'il piano di allenamento è del coach: questa persona non può cambiarlo',
+          code: 'training-role-required'
+        });
+      }
+    }
 
     /* le note e i check-in scritti dagli atleti non devono andare persi
        quando il coach salva la sua copia dello stato */
@@ -4015,6 +4050,14 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/plan-templates/apply' && req.method === 'POST') {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    /* Applicare un modello riscrive la settimana dell'atleta: è allenamento, e
+       con la separazione accesa lo fa chi allena. */
+    if (settings().separationOfDuties && !access.isCoachRole(sess.role)) {
+      return sendJson(res, 403, {
+        error: 'il piano di allenamento è del coach: il modello lo applica chi allena',
+        code: 'training-role-required'
+      });
+    }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
     const template = (state.planTemplates || []).find(function (t) { return t.id === String(body.id || ''); });
@@ -6081,7 +6124,7 @@ async function api(req, res, pathname, searchParams) {
       sessions: countSessionsFor(function (s) { return s.role === 'admin'; })
     }, {
       role: 'coach',
-      name: 'Coach / nutrizionista',
+      name: 'Coach',
       user: COACH_USER,
       id: 'coach',
       passwordManagedByEnv: false,
