@@ -659,7 +659,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 
 /* Fuel Coach — spazio di lavoro per nutrizione sportiva.
-   Dal 4.44.47 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
+   Dal 4.44.48 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
    queste regole restano per compatibilità e vengono sovrascritte là. */
 :root{--r:14px;--r-sm:9px}
 body{background:var(--bg)}
@@ -809,7 +809,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin-bottom:10px}
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-/* ==================== aggiornamento visivo 4.44.47 ====================
+/* ==================== aggiornamento visivo 4.44.48 ====================
    Sistema sobrio e professionale: superfici piatte separate da una linea, non da
    ombre; gerarchia tipografica netta; spazi su scala 4/8; un solo movimento
    breve; la voce attiva si legge da una barra laterale, non da un blocco rosso
@@ -817,7 +817,10 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
    dell'amministratore restano l'unica fonte. */
 :root{ --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px }
 body{font-size:14.5px;line-height:1.6}
-.main{padding:var(--s6) var(--s6) 104px}
+/* Gli spazi larghi valgono da desktop in su: scritti senza la condizione,
+   `top` sulla barra dell'atleta la stendeva da 24 px in giù a tutto schermo e le
+   schede finivano fuori dalla vista (visto nella prova del browser). */
+@media (min-width:921px){ .main{padding:var(--s6) var(--s6) 104px} }
 .page-head{margin-bottom:var(--s5);gap:var(--s4)}
 .page-head h1{font-size:clamp(23px,2.2vw,27px);letter-spacing:-.032em;font-weight:700}
 .page-head .sub{font-size:13px;margin-top:6px;max-width:68ch}
@@ -860,10 +863,14 @@ body{font-size:14.5px;line-height:1.6}
 .section-heading h2{font-size:14px;font-weight:650;letter-spacing:-.015em}
 
 /* ---- atleta: spazio di lavoro ---- */
-body[data-role="atleta"] .main{padding:var(--s5) var(--s6) 64px}
+@media (min-width:761px){
+  body[data-role="atleta"] .main{padding:var(--s5) var(--s6) 64px}
+}
 body[data-role="atleta"] .topbar{padding:var(--s2) 0 var(--s5);margin-bottom:var(--s5)}
 .athlete-workspace{gap:var(--s6)}
+@media (min-width:761px){
 .athlete-nav{gap:var(--s5);top:var(--s5)}
+}
 .nav-caption{padding:var(--s1) var(--s3);font-size:9.5px;letter-spacing:.11em}
 .athlete-nav button{border-radius:7px;font-size:12.5px;font-weight:550;padding:11px var(--s3);transition:background .16s var(--ease),color .16s var(--ease),box-shadow .16s var(--ease)}
 .athlete-nav button:hover{background:var(--hover);color:var(--ink)}
@@ -931,7 +938,7 @@ html[data-theme="dark"] .btn.primary:hover{background:var(--accent-lift);color:v
   .card{padding:var(--s3)}
 }
 </style>
-<script src="theme.js?v=4.44.47"></script>
+<script src="theme.js?v=4.44.48"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -1053,41 +1060,41 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.47"></script>
-<script src="physio.js?v=4.44.47"></script>
-<script src="radar.js?v=4.44.47"></script>
-<script src="health.js?v=4.44.47"></script>
-<script src="blood.js?v=4.44.47"></script>
-<script src="calendar.js?v=4.44.47"></script>
-<script src="timeline.js?v=4.44.47"></script>
-<script src="comms.js?v=4.44.47"></script>
-<script src="recipes.js?v=4.44.47"></script>
-<script src="device.js?v=4.44.47"></script>
-<script src="coaching.js?v=4.44.47"></script>
-<script src="product.js?v=4.44.47"></script>
-<script src="install.js?v=4.44.47"></script>
-<script src="portions.js?v=4.44.47"></script>
-<script src="app.js?v=4.44.47"></script>
-<script src="extras.js?v=4.44.47"></script>
-<script src="extras-admin.js?v=4.44.47"></script>
-<script src="extras-governance.js?v=4.44.47"></script>
-<script src="extras-health.js?v=4.44.47"></script>
-<script src="extras-channels.js?v=4.44.47"></script>
-<script src="extras-recipes.js?v=4.44.47"></script>
-<script src="offline.js?v=4.44.47"></script>
-<script src="extras-product.js?v=4.44.47"></script>
-<script src="extras-coaching.js?v=4.44.47"></script>
-<script src="extras-nutrition.js?v=4.44.47"></script>
-<script src="extras-ai.js?v=4.44.47"></script>
-<script src="share.js?v=4.44.47"></script>
-<script src="extras-share.js?v=4.44.47"></script>
-<script src="extras-security.js?v=4.44.47"></script>
-<script src="extras-invites.js?v=4.44.47"></script>
-<script src="extras-clinic.js?v=4.44.47"></script>
-<script src="extras-calendar.js?v=4.44.47"></script>
-<script src="extras-comms.js?v=4.44.47"></script>
-<script src="extras-connections.js?v=4.44.47"></script>
-<script src="extras-radar.js?v=4.44.47"></script>
-<script src="extras-timeline.js?v=4.44.47"></script>
+<script src="data.js?v=4.44.48"></script>
+<script src="physio.js?v=4.44.48"></script>
+<script src="radar.js?v=4.44.48"></script>
+<script src="health.js?v=4.44.48"></script>
+<script src="blood.js?v=4.44.48"></script>
+<script src="calendar.js?v=4.44.48"></script>
+<script src="timeline.js?v=4.44.48"></script>
+<script src="comms.js?v=4.44.48"></script>
+<script src="recipes.js?v=4.44.48"></script>
+<script src="device.js?v=4.44.48"></script>
+<script src="coaching.js?v=4.44.48"></script>
+<script src="product.js?v=4.44.48"></script>
+<script src="install.js?v=4.44.48"></script>
+<script src="portions.js?v=4.44.48"></script>
+<script src="app.js?v=4.44.48"></script>
+<script src="extras.js?v=4.44.48"></script>
+<script src="extras-admin.js?v=4.44.48"></script>
+<script src="extras-governance.js?v=4.44.48"></script>
+<script src="extras-health.js?v=4.44.48"></script>
+<script src="extras-channels.js?v=4.44.48"></script>
+<script src="extras-recipes.js?v=4.44.48"></script>
+<script src="offline.js?v=4.44.48"></script>
+<script src="extras-product.js?v=4.44.48"></script>
+<script src="extras-coaching.js?v=4.44.48"></script>
+<script src="extras-nutrition.js?v=4.44.48"></script>
+<script src="extras-ai.js?v=4.44.48"></script>
+<script src="share.js?v=4.44.48"></script>
+<script src="extras-share.js?v=4.44.48"></script>
+<script src="extras-security.js?v=4.44.48"></script>
+<script src="extras-invites.js?v=4.44.48"></script>
+<script src="extras-clinic.js?v=4.44.48"></script>
+<script src="extras-calendar.js?v=4.44.48"></script>
+<script src="extras-comms.js?v=4.44.48"></script>
+<script src="extras-connections.js?v=4.44.48"></script>
+<script src="extras-radar.js?v=4.44.48"></script>
+<script src="extras-timeline.js?v=4.44.48"></script>
 </body>
 </html>

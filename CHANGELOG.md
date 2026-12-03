@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.44.48] — 2026-12-03
+
+### La prova nel browser ha trovato un difetto vero del nuovo foglio di stile
+
+- **`index.html`**: gli spazi larghi (`--s6`) e `top:24px` della barra dell'atleta
+  erano scritti senza la condizione di larghezza. Su telefono `top:24px` con
+  `bottom:0` e `position:fixed` **stendeva la barra dell'atleta a tutto schermo**,
+  e le schede finivano fuori dalla vista (`element is outside of the viewport`
+  cliccando le voci in `test/browser/athlete-smoke.js`). Ora quegli spazi valgono
+  da 921 px e da 761 px in su, come le altre regole largha del foglio.
+- **Prova**: la prova nel browser (Chromium e WebKit, 390 e 1280 px).
+
 ## [4.44.47] — 2026-12-03
 
 ### La regola visiva nuova sta in `DESIGN.md`
