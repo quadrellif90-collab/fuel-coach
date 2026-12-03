@@ -663,7 +663,7 @@ body[data-role="none"] .main{display:flex;align-items:center;justify-content:cen
 
 
 /* Fuel Coach — spazio di lavoro per nutrizione sportiva.
-   Dal 4.44.50 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
+   Dal 4.44.51 il sistema visivo sta in fondo al foglio (aggiornamento visivo):
    queste regole restano per compatibilità e vengono sovrascritte là. */
 :root{--r:14px;--r-sm:9px}
 body{background:var(--bg)}
@@ -813,7 +813,9 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
   .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin-bottom:10px}
   .chip{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-/* ==================== aggiornamento visivo 4.44.50 ====================
+/* ==================== aggiornamento visivo 4.44.51 ====================
+   Sostituito dal sistema visivo 4.44.51 in fondo al foglio: quelle regole
+   restano solo per compatibilità con le parti che il sistema non tocca. */
    Sistema sobrio e professionale: superfici piatte separate da una linea, non da
    ombre; gerarchia tipografica netta; spazi su scala 4/8; un solo movimento
    breve; la voce attiva si legge da una barra laterale, non da un blocco rosso
@@ -941,7 +943,7 @@ html[data-theme="dark"] .btn.primary:hover{background:var(--accent-lift);color:v
   .main{padding:0}
   .card{padding:var(--s3)}
 }
-/* ==================== roma + omarchy 4.44.50 ====================
+/* ==================== roma + omarchy 4.44.51 ====================
    Una sola idea: uno strumento di lavoro sobrio, non una vetrina.
    - Roma antica — fondo in panna con una trama di lastre appena visibile,
      titoli in un serif classico, blu notte per i collegamenti, rosso solo per
@@ -1001,8 +1003,71 @@ a:hover{color:var(--navy)}
   .athlete-nav button.on{background:transparent;color:var(--ink);border-top:2px solid var(--accent);box-shadow:none}
   .side{padding-bottom:var(--s4)}
 }
+/* ==================== roma + omarchy 4.44.51 ====================
+   Un solo sistema visivo, minimal e moderno, al posto dei due aggiornamenti
+   precedenti: iscrizioni romane nei font, struttura Omarchy.
+   - **Iscrizioni** — titoli, nomi di sezione e di ruolo in un serif classico
+     maiuscolo e spaziato; i numeri in mono con cifre tabulari.
+   - **Minimal** — una linea al posto dei riquadri, molto spazio, una sola
+     azione colorata per schermata (il rosso); il resto è testo e superficie.
+   - **Omarchy** — angoli quasi vivi, bordi da un pixel, nessuna ombra, una
+     barra laterale sola, il piede raccolto in tre colonne di icone. */
+:root{
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,ui-serif,serif;
+  --mono:ui-monospace,"SF Mono",Menlo,"Roboto Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+body,h1,h2,h3,h4,.brand,.page-head .sub{font-family:var(--sans)}
+h1,h2,.brand,.day-plan h2{font-family:var(--serif);font-weight:600;letter-spacing:-.012em}
+.brand em{font-style:normal}
+/* Nomi di sezione e di ruolo: serif maiuscolo spaziato, come un'iscrizione. */
+.section-title,.nav-caption,.tile .tile-label,.eyebrow,h3,.table th,.cal-head span,.energy-caption span,.macro>span,.macro-stat>span,.kpi span,.sync{
+  font-family:var(--serif);text-transform:uppercase;letter-spacing:.14em;font-weight:600;
+}
+.nav button,.tabs button,.athlete-nav button,.btn,.tab-mini,.chan-pill,.pick-item{font-family:var(--sans);letter-spacing:-.004em}
+.chip,.badge,.tag,.kcal,.kpi b,.macro b,.summary .big,.energy-total>strong,.tile .big{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:0}
+/* ---- minimal: una linea al posto dei riquadri, più spazio ---- */
+.card{padding:var(--s5);border-color:var(--line)}
+.card .card,.card .table-wrap,.card .thread{border-top:1px solid var(--line)}
+.card-head{margin-bottom:var(--s4);padding-bottom:var(--s3)}
+.card-head h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.12em;font-weight:600;color:var(--muted)}
+.page-head h1{font-size:clamp(26px,2.6vw,34px);line-height:1.12;letter-spacing:-.018em;font-weight:600}
+.page-head .sub{margin-top:4px;font-size:12.5px;max-width:60ch}
+.list-row{padding:var(--s3) 0;font-size:13.5px}
+.tile{border-color:transparent;background:var(--card);padding:var(--s4)}
+.tile.hero{border-top:1px solid var(--line-strong);padding-top:var(--s4)}
+.btn.ghost,.btn.sm.ghost{border-color:transparent;color:var(--muted)}
+.btn.primary{box-shadow:none}
+/* ---- barra laterale: una colonna, poche voci, piede a icone ---- */
+.side{padding:var(--s5) var(--s4) var(--s4);gap:var(--s5)}
+.side .brand{padding:0 0 var(--s2);gap:10px;font-size:16px}
+.side .brand small{font-size:9px;letter-spacing:.24em}
+.side .nav{gap:0}
+.side .nav button{padding:8px var(--s3);font-size:13px;font-weight:500;border-radius:6px}
+.side .nav button em{font-family:var(--mono);font-size:10px;background:transparent;color:var(--panel-muted)}
+.side .nav button.on em{color:var(--accent)}
+.side-foot{border-top:1px solid var(--panel-line);padding:var(--s3) 0 0;gap:var(--s2)}
+.side-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.side .side-actions .btn{justify-content:center;font-size:10.5px;padding:0;border-radius:5px}
+.side .sync{justify-content:flex-start;padding-left:var(--s2)}
+/* ---- testata personale e schede: una riga, niente riquadri ---- */
+.topbar{border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:var(--s2) 0 var(--s3);background:transparent;backdrop-filter:none;position:static}
+.topbar .who b{font-size:13.5px;font-weight:600}
+.topbar .who span{font-size:10px;letter-spacing:.04em}
+.iconbtn{width:40px;height:40px;border-radius:6px;border:0}
+.tabs{border-bottom:1px solid var(--line);margin-bottom:var(--s5);gap:var(--s5)}
+.tabs button{font-size:12.5px;letter-spacing:.03em;padding:9px 0}
+/* ---- atleta: barra inferiore minima, voci in sans ---- */
+.athlete-nav button{font-family:var(--sans);font-weight:500}
+@media(max-width:760px){
+  .athlete-nav{border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .athlete-nav button{font-size:9px;letter-spacing:.04em}
+  body[data-role="atleta"] .main{padding:var(--s3) var(--s4) 84px}
+  .page-head h1{font-size:27px}
+  .card{padding:var(--s4)}
+}
 </style>
-<script src="theme.js?v=4.44.50"></script>
+<script src="theme.js?v=4.44.51"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -1124,41 +1189,41 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.50"></script>
-<script src="physio.js?v=4.44.50"></script>
-<script src="radar.js?v=4.44.50"></script>
-<script src="health.js?v=4.44.50"></script>
-<script src="blood.js?v=4.44.50"></script>
-<script src="calendar.js?v=4.44.50"></script>
-<script src="timeline.js?v=4.44.50"></script>
-<script src="comms.js?v=4.44.50"></script>
-<script src="recipes.js?v=4.44.50"></script>
-<script src="device.js?v=4.44.50"></script>
-<script src="coaching.js?v=4.44.50"></script>
-<script src="product.js?v=4.44.50"></script>
-<script src="install.js?v=4.44.50"></script>
-<script src="portions.js?v=4.44.50"></script>
-<script src="app.js?v=4.44.50"></script>
-<script src="extras.js?v=4.44.50"></script>
-<script src="extras-admin.js?v=4.44.50"></script>
-<script src="extras-governance.js?v=4.44.50"></script>
-<script src="extras-health.js?v=4.44.50"></script>
-<script src="extras-channels.js?v=4.44.50"></script>
-<script src="extras-recipes.js?v=4.44.50"></script>
-<script src="offline.js?v=4.44.50"></script>
-<script src="extras-product.js?v=4.44.50"></script>
-<script src="extras-coaching.js?v=4.44.50"></script>
-<script src="extras-nutrition.js?v=4.44.50"></script>
-<script src="extras-ai.js?v=4.44.50"></script>
-<script src="share.js?v=4.44.50"></script>
-<script src="extras-share.js?v=4.44.50"></script>
-<script src="extras-security.js?v=4.44.50"></script>
-<script src="extras-invites.js?v=4.44.50"></script>
-<script src="extras-clinic.js?v=4.44.50"></script>
-<script src="extras-calendar.js?v=4.44.50"></script>
-<script src="extras-comms.js?v=4.44.50"></script>
-<script src="extras-connections.js?v=4.44.50"></script>
-<script src="extras-radar.js?v=4.44.50"></script>
-<script src="extras-timeline.js?v=4.44.50"></script>
+<script src="data.js?v=4.44.51"></script>
+<script src="physio.js?v=4.44.51"></script>
+<script src="radar.js?v=4.44.51"></script>
+<script src="health.js?v=4.44.51"></script>
+<script src="blood.js?v=4.44.51"></script>
+<script src="calendar.js?v=4.44.51"></script>
+<script src="timeline.js?v=4.44.51"></script>
+<script src="comms.js?v=4.44.51"></script>
+<script src="recipes.js?v=4.44.51"></script>
+<script src="device.js?v=4.44.51"></script>
+<script src="coaching.js?v=4.44.51"></script>
+<script src="product.js?v=4.44.51"></script>
+<script src="install.js?v=4.44.51"></script>
+<script src="portions.js?v=4.44.51"></script>
+<script src="app.js?v=4.44.51"></script>
+<script src="extras.js?v=4.44.51"></script>
+<script src="extras-admin.js?v=4.44.51"></script>
+<script src="extras-governance.js?v=4.44.51"></script>
+<script src="extras-health.js?v=4.44.51"></script>
+<script src="extras-channels.js?v=4.44.51"></script>
+<script src="extras-recipes.js?v=4.44.51"></script>
+<script src="offline.js?v=4.44.51"></script>
+<script src="extras-product.js?v=4.44.51"></script>
+<script src="extras-coaching.js?v=4.44.51"></script>
+<script src="extras-nutrition.js?v=4.44.51"></script>
+<script src="extras-ai.js?v=4.44.51"></script>
+<script src="share.js?v=4.44.51"></script>
+<script src="extras-share.js?v=4.44.51"></script>
+<script src="extras-security.js?v=4.44.51"></script>
+<script src="extras-invites.js?v=4.44.51"></script>
+<script src="extras-clinic.js?v=4.44.51"></script>
+<script src="extras-calendar.js?v=4.44.51"></script>
+<script src="extras-comms.js?v=4.44.51"></script>
+<script src="extras-connections.js?v=4.44.51"></script>
+<script src="extras-radar.js?v=4.44.51"></script>
+<script src="extras-timeline.js?v=4.44.51"></script>
 </body>
 </html>

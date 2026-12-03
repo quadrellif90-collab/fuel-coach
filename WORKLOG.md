@@ -1,6 +1,27 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.50 (tavolozza nuova applicata all'archivio in servizio); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.51 (font romani e UI minimal Omarchy); M15 6/8, 79/91.
+
+## Rilascio 4.44.51 — iscrizioni romane e UI minimal
+
+- **Richiesta del titolare**: font in stile romano e UI/UX riordinata, più moderna
+  e minimal in stile Omarchy.
+- **Tre famiglie, un ruolo ciascuna** (`index.html`): `--serif` (Iowan Old Style,
+  Palatino, Georgia) per titoli, nomi di sezione e di ruolo, in **maiuscolo
+  spaziato** (0,14 em) come un'iscrizione; `--mono` per numeri e importi;
+  `--sans` per testi e comandi.
+- **Minimal**: una linea al posto dei riquadri, titoli di scheda piccoli in
+  maiuscolo, una sola azione colorata per schermata, testata personale in una riga
+  senza riquadro, schede con sottolineatura, piede della barra laterale in tre
+  colonne di icone, barra dell'atleta più bassa.
+- **Un solo sistema nel foglio**: i due aggiornamenti precedenti (4.44.46 e
+  4.44.50) restano per compatibilità e il loro commento lo dice.
+  `Docs/DESIGN.md` aggiornata.
+- **Prova**: `test/ui.test.js` (44 px, fuoco, movimento, eccezione documentata),
+  `test/contrast.test.js`, `test/theme-mode.test.js` e la prova nel browser
+  (a11y, responsive).
+- **Non verificato**: la resa visiva reale (i test sul sorgente non la
+  sostituiscono); la CI di questo commit fino al verde.
 
 ## Rilascio 4.44.50 — la tavolozza nuova vale anche per l'archivio esistente
 

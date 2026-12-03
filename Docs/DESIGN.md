@@ -1,17 +1,16 @@
 # DESIGN.md — Fuel Coach
 
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
-vengono persuasi). Aggiornata con la versione 4.44.49.
+vengono persuasi). Aggiornata con la versione 4.44.51.
 
 ## Sistema visivo
 
-La tavolozza nasce da tre colori configurabili dall'amministratore —
+Un solo sistema, **minimal e moderno** (Omarchy) con **iscrizioni romane** nei
+font. La tavolozza nasce da tre colori configurabili dall'amministratore —
 **panna** (`#F2E8D5`), **rosso** (`#A3261E`), **blu notte** (`#1A2331`) — e da
 `theme.js`, che deriva tutti i token chiari e scuri e corregge automaticamente i
-contrasti. I riferimenti sono due: **Roma antica** (fondo in panna con una trama
-di lastre appena visibile, titoli in serif classico) e **Omarchy** (angoli quasi
-vivi di 6 px, bordi da un pixel, etichette in mono maiuscolo, nessuna ombra).
-Nessun colore nuovo viene scritto nei componenti: si usano sempre le variabili CSS.
+contrasti. Nessun colore nuovo viene scritto nei componenti: si usano sempre le
+variabili CSS.
 
 | Ruolo | Token | Uso |
 |---|---|---|
@@ -29,20 +28,23 @@ degli esiti: **non è un quarto colore di base configurabile**. Il tema scuro
 ricalcola gli stessi token. Per questo il vecchio verde del focus nel tema scuro è
 stato rimosso.
 
-### Roma antica e Omarchy (4.44.49)
+### Iscrizioni romane e minimal Omarchy (4.44.51)
 
-- **Rosso per agire, blu notte per leggere**: pulsanti principali e voce attiva
-  sono rossi; collegamenti e testi di riferimento sono blu notte.
-- **Fondo romano**: panna con una trama di lastre da 88 px (`--roman-line`) e una
-  luce in alto (`--roman-glow`), appena visibili: dice il carattere, non distrae.
-- **Titoli in serif** (`ui-serif`, Palatino, Georgia) con spaziatura −0,015 em;
-  i numeri restano in cifre tabulari, mai in serif.
-- **Etichette di servizio in mono maiuscolo** (sezioni, colonne di tabella,
-  conteggi, occhielli): dicono un ruolo, non un titolo.
-- **Angoli vivi e bordi da un pixel**: schede e finestre 8 px, pulsanti, campi e
-  badge 5 px; **nessuna ombra sulle superfici** (restano solo su finestre e barra
-  inferiore). La barra laterale è in blu notte con la filettatura rossa della
-  voce attiva.
+- **Tre famiglie, un ruolo ciascuna**: `--serif` (Iowan Old Style, Palatino,
+  Georgia) per titoli, nomi di sezione e di ruolo; `--mono` (SF Mono, Menlo) per
+  numeri, conteggi e importi; `--sans` (system UI) per testi e comandi. Le
+  etichette di sezione sono serif **maiuscolo spaziato** (0,14 em), come
+  un'iscrizione: dicono un ruolo, non un titolo.
+- **Minimal**: una linea al posto dei riquadri, molto spazio, **una sola azione
+  colorata per schermata** (il rosso); il resto è testo e superficie. La testata
+  personale è una riga sola senza riquadro, le schede hanno la sottolineatura e il
+  piede della barra laterale sta in tre colonne di icone.
+- **Omarchy**: angoli quasi vivi (schede 8 px, controlli 5 px), bordi da un pixel,
+  **nessuna ombra sulle superfici**, barra laterale sola in blu notte con la
+  filettatura rossa della voce attiva.
+- **I due aggiornamenti precedenti** (4.44.46 e 4.44.49) restano nel foglio solo
+  per compatibilità: il sistema che vale è il 4.44.51 in fondo, e il loro commento
+  lo dice.
 
 ### Aggiornamento 4.44.46 — sobrietà e gerarchia
 

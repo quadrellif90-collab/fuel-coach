@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.51] — 2026-12-03
+
+### Iscrizioni romane nei font e UI riordinata: minimal, stile Omarchy
+
+- **Tre famiglie, un ruolo ciascuna** (`--serif`, `--mono`, `--sans`): titoli,
+  nomi di sezione e di ruolo in un **serif classico maiuscolo e spaziato**
+  (0,14 em), come un'iscrizione; numeri, conteggi e importi in mono con cifre
+  tabulari; testi e comandi in sans. Il corpo non cambia.
+- **Minimal**: una linea al posto dei riquadri, titoli di scheda piccoli in
+  maiuscolo, **una sola azione colorata per schermata** (il rosso), testata
+  personale in una riga sola senza riquadro, schede con sottolineatura, piede della
+  barra laterale in **tre colonne di icone**, barra dell'atleta più bassa.
+- **Un solo sistema nel foglio**: i due aggiornamenti precedenti (4.44.46 e
+  4.44.50) restano per compatibilità e il loro commento lo dice; il sistema che
+  vale è il **4.44.51** in fondo. `Docs/DESIGN.md` aggiornata.
+- **Prova**: `test/ui.test.js` (44 px, fuoco, movimento, eccezione documentata),
+  `test/contrast.test.js`, `test/theme-mode.test.js` e la prova nel browser
+  (a11y, larghezze 390/768/1440, tema chiaro e scuro).
+
 ## [4.44.50] — 2026-12-03
 
 ### La tavolozza nuova vale anche per gli archivi già in servizio
