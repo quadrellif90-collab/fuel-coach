@@ -51,15 +51,23 @@
           '<button class="btn sm ghost" data-gov="staff-reset" data-id="' + esc(s.id) + '">Nuova password</button>' +
           '<button class="btn sm ghost danger" data-gov="staff-remove" data-id="' + esc(s.id) + '" data-name="' + esc(s.name) + '">Elimina</button>' +
         '</div></div>';
-    }).join('') || '<p class="empty" style="padding:10px 0;border-top:1px solid var(--line)">Nessun account personale: c’è solo l’accesso principale del coach.</p>';
+    }).join('') || '<p class="empty" style="padding:10px 0;border-top:1px solid var(--line)">' +
+      (d.legacy && d.legacy.coachActive
+        ? 'Nessun account personale: c’è solo l’accesso storico del coach.'
+        : 'Nessun account personale: crea il primo accesso qui sopra.') + '</p>';
     var created = DATA.created
       ? '<div class="notice" style="background:var(--ok-soft);border-color:var(--ok)"><b style="color:var(--ok)">Password di ' + esc(DATA.created.user) + '</b>' +
         '<p class="hint" style="margin:6px 0">Mostrala una volta sola: non è più recuperabile.</p>' +
         '<code style="color:var(--ok);font-weight:700;font-size:14px">' + esc(DATA.created.password) + '</code></div>'
       : '';
+    /* L'accesso storico si nomina solo finché esiste: dopo averlo eliminato,
+       dire «resta valido» sarebbe falso. */
+    var legacyNote = d.legacy && d.legacy.coachActive
+      ? ' L’accesso storico del coach (' + esc(d.legacy.coach) + ') resta valido.'
+      : ' Sono gli unici accessi dello staff: se ne serve un altro, crealo qui.';
     return created +
       '<div class="hint" style="margin-bottom:8px">' + esc(d.staff.length) + ' di ' + esc(d.max) +
-      ' account personali. L’accesso principale del coach (' + esc(d.legacy.coach) + ') resta valido.</div>' +
+      ' account personali.' + legacyNote + '</div>' +
       '<div>' + rows + '</div>';
   }
 

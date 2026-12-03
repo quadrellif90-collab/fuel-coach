@@ -1,6 +1,30 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.39 (lo stato della posta nella scheda Sistema); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.40 (eliminato l'accesso storico del coach); M15 6/8, 79/91.
+
+## Rilascio 4.44.40 — l'accesso storico del coach non c'è più
+
+- **Richiesta del titolare**: rimuovere l'accesso coach vecchio, poi verificare
+  GitHub, Supabase, Render e Resend che tutto sia allineato e ordinato.
+- **Eliminato dal pannello** (Amministrazione → Staff → `coach` → Elimina): da
+  ora l'installazione non ha nessun accesso pre-creato.
+- **Quattro punti dove sarebbe ricomparso, corretti prima di dichiararlo finito**:
+  1. `POST /api/coach-password` senza sessione ricreava la riga `coach` (con
+     `COACH_PASSWORD` a ogni avvio): ora risponde solo su un'installazione non
+     ancora configurata (`401` se l'amministratore c'è).
+  2. `threadCounterparts()` aggiungeva all'atleta un destinatario `coach` che non
+     esiste più: ora solo se la credenziale c'è davvero.
+  3. `GET /api/admin/users` mostrava una riga per l'accesso eliminato, e la
+     scheda **Staff** diceva «L'accesso principale del coach resta valido»: ora
+     l'elenco segue gli account che esistono (`legacy.coachActive`).
+  4. `/api/login-info` diceva `needsSetup:true` con un account personale di
+     ruolo coach attivo: ora `coach.demo` vale quanto `coach`.
+- **Prova**: `test/roles-matrix.test.js` elimina l'accesso, verifica che sparisca
+  dagli utenti e dai destinatari, che non entri più e che non si ricrei senza
+  sessione; l'amministratore resta.
+- **Documenti**: `README`, `.env.example`, `Docs/ADMIN.md`, `Docs/RUNBOOK.md`,
+  `Docs/GUIDA-COACH.md`, `Docs/CONSEGNA.md` non promettono più l'accesso storico.
+- **Non verificato**: la CI di questo commit e la produzione fino al deploy.
 
 ## Rilascio 4.44.39 — la scheda Sistema mentiva sulla posta
 

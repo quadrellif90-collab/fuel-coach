@@ -15,7 +15,7 @@ versione **4.30.1**.
 | Cosa | Valore |
 |---|---|
 | Indirizzo | `https://fuel-coach.onrender.com` |
-| Utente coach | `coach` |
+| Utente coach | **te lo dà l'amministratore** quando crea il tuo accesso (nessun accesso pre-creato) |
 | Utente amministratore | `admin` |
 | Password | **le hai ricevute a parte**; sono state reimpostate il 01/12/2026 e sono gestite dall'app, non più da una variabile di Render |
 

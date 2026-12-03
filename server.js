@@ -50,7 +50,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.39';
+let APP_VERSION = '4.44.40';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -944,13 +944,17 @@ function staffAuthorOf(sess) {
   return { id: '', name: '', role: String(sess && sess.role || '') };
 }
 
-/* Le persone a cui l'atleta può scrivere: coach e nutrizionisti attivi. Senza
-   nessun coach fra gli account, l'accesso principale `coach` resta la via. */
+/* Le persone a cui l'atleta può scrivere: coach e nutrizionisti attivi. Quando
+   nessun account ha il ruolo coach si ripiega sull'accesso storico `coach`, ma
+   solo se quella credenziale esiste davvero: un'installazione senza coach non
+   deve mostrare all'atleta un destinatario che non c'è (era il caso dopo averlo
+   eliminato dal pannello Staff). */
 function threadCounterparts() {
   const rows = staffBook.list(state && state.staff)
     .filter(function (row) { return row && !row.disabled && THREAD_ROLES.indexOf(row.role) >= 0; })
     .map(function (row) { return { id: row.id, name: String(row.name || row.user || 'Staff'), role: row.role }; });
-  if (!rows.some(function (row) { return row.role === 'coach'; })) rows.unshift({ id: '', name: 'Coach', role: 'coach' });
+  const legacy = !!(state && state.coachPass && state.coachPass.salt && state.coachPass.hash);
+  if (legacy && !rows.some(function (row) { return row.role === 'coach'; })) rows.unshift({ id: '', name: 'Coach', role: 'coach' });
   return rows;
 }
 
@@ -2923,9 +2927,13 @@ async function api(req, res, pathname, searchParams) {
       coachPasswordFromEnv: coachCredentialSetBy() === 'env',
       coachPasswordGenerated: coachCredentialSetBy() === 'generated',
       coachPasswordIsInitial: coachCredentialSetBy() === 'initial',
-      /* Nessun account coach è lo stato normale di un'installazione nuova: gli
-         account di coach e nutrizionisti li crea l'amministratore. */
-      needsSetup: !hasCoachCredential(),
+      /* «Manca chi può allenare»: né l'accesso storico `coach` né un account
+         personale con ruolo coach, con qualunque nome utente — `coach.demo` vale
+         quanto `coach`. Eliminato l'accesso storico, l'installazione non è «da
+         configurare» se un coach c'è. */
+      needsSetup: !(hasCoachCredential() || staffBook.list(state && state.staff).some(function (row) {
+        return row && !row.disabled && row.role === 'coach';
+      })),
       /* Le password non vengono mai restituite: soltanto la modalità di
          inizializzazione, senza hash o credenziali, è visibile al client. */
       version: APP_VERSION,
@@ -3020,7 +3028,11 @@ async function api(req, res, pathname, searchParams) {
      una credenziale a parte: chi la cambia qui cambia quel conto. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
     if (sess && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
-    if (!sess && hasCoachCredential()) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    /* Senza sessione si imposta la password soltanto su un'installazione ancora
+       da configurare. Con l'amministratore già attivo, un account coach eliminato
+       dal pannello non deve potersi ricreare da fuori: la password la assegna
+       l'amministratore dal pannello Staff. */
+    if (!sess && (hasCoachCredential() || (state && state.adminPass))) return sendJson(res, 401, { error: 'Accesso richiesto' });
     await checkRemoteNow();
     const blocked = storageBlocker();
     if (blocked) return sendJson(res, 503, { error: blocked });
@@ -6126,7 +6138,11 @@ async function api(req, res, pathname, searchParams) {
       passwordSetBy: state.adminPass ? state.adminPass.setBy : 'assente',
       lastLogin: lastLoginFromAudit('admin', 'admin'),
       sessions: countSessionsFor(function (s) { return s.role === 'admin'; })
-    }, {
+    }];
+    /* L'accesso storico `coach` compare nell'elenco solo se esiste ancora: dopo
+       averlo eliminato dal pannello Staff, un utente che non può entrare non ha
+       senso nella tabella degli accessi. */
+    if (hasCoachCredential()) rows.push({
       role: 'coach',
       name: 'Coach',
       user: COACH_USER,
@@ -6135,7 +6151,7 @@ async function api(req, res, pathname, searchParams) {
       passwordSetBy: coachCredentialSetBy() || 'assente',
       lastLogin: lastLoginFromAudit('coach', 'coach'),
       sessions: countSessionsFor(function (s) { return s.role === 'coach'; })
-    }];
+    });
     state.athletes.forEach(function (a) {
       const credentials = (state.auth || {})[a.id] || {};
       rows.push({
@@ -6276,7 +6292,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, {
       staff: staffBook.list(state).map(staffBook.publicRow),
       max: staffBook.MAX_STAFF,
-      legacy: { coach: COACH_USER, admin: ADMIN_USER }
+      legacy: { coach: COACH_USER, admin: ADMIN_USER, coachActive: hasCoachCredential() }
     });
   }
 

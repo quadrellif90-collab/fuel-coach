@@ -283,6 +283,30 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   is('admin: spegne la separazione', await request('POST', '/api/admin/settings', admin, { separationOfDuties: false }), 200);
   const afterOff = (await login('qa.nutri.demo', nutriMade.password)).token;
   is('nutrizionista: spenta la separazione, applica il modello', await request('POST', '/api/plan-templates/apply', afterOff, { id: 'pt_inventato', athleteId }), 404);
+
+  /* ---------------- si toglie l'accesso storico del coach ----------------
+     Dopo averlo eliminato dal pannello Staff non deve più comparire da nessuna
+     parte — né nella tabella degli utenti, né fra i destinatari dell'atleta, né
+     nella pagina di accesso («Nessun account coach: …» sarebbe falso) — e non deve
+     potersi ricreare da fuori senza sessione. L'amministratore resta. */
+  const roster = is('admin: elenco staff', await request('GET', '/api/admin/staff', admin), 200);
+  const legacy = roster.staff.find(row => row.user === 'coach');
+  assert.ok(legacy, 'l’accesso storico del coach è fra gli account dello staff');
+  is('admin: elimina l’accesso storico del coach', await request('POST', '/api/admin/staff/remove', admin, { id: legacy.id }), 200);
+
+  const afterRemove = is('admin: elenco staff dopo', await request('GET', '/api/admin/staff', admin), 200);
+  assert.ok(!afterRemove.staff.some(row => row.user === 'coach'), 'l’accesso del coach è sparito dallo staff');
+  const usersAfter = is('admin: utenti dopo', await request('GET', '/api/admin/users', admin), 200);
+  assert.ok(!usersAfter.users.some(row => row.id === 'coach'), 'un utente che non può entrare non sta nella tabella degli accessi');
+
+  const athleteAfter = is('atleta: i destinatari dopo', await request('GET', '/api/messages', athlete), 200);
+  assert.ok(!athleteAfter.counterparts.some(row => row.role === 'coach' && !row.id), 'l’atleta non vede un coach che non c’è');
+
+  const infoAfter = is('login-info dopo', await request('GET', '/api/login-info'), 200);
+  assert.equal(infoAfter.coachPasswordFromEnv, false, 'la pagina di accesso non parla più di una password del coach');
+  assert.equal((await login('coach', coachPass)).status, 400, 'l’accesso eliminato non entra più');
+  const recreate = await request('POST', '/api/coach-password', '', { newPass: 'password-lunga-nuova' });
+  assert.equal(recreate.status, 401, 'senza sessione non si ricrea un accesso coach eliminato');
 });
 
 /* Il comando che i documenti promettevano e il pannello non aveva: senza, una

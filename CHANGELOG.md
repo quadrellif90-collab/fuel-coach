@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.44.40] — 2026-12-03
+
+### L'accesso storico del coach è stato eliminato (e non deve tornare da fuori)
+
+- **Eliminato dal pannello**: Amministrazione → Staff → riga `coach` → *Elimina*.
+  Da ora l'installazione non ha **nessun accesso pre-creato**: coach e
+  nutrizionisti li crea l'amministratore. Serve perché una credenziale condivisa
+  non dice chi ha fatto cosa e il registro perde il suo senso.
+- **`POST /api/coach-password` non ricrea più l'accesso eliminato**: senza
+  sessione risponde ancora, ma **solo su un'installazione che nessuno ha ancora
+  configurato** (`401` quando l'amministratore c'è). Prima, togliere il coach e
+  lasciare la variabile `COACH_PASSWORD` lo faceva ricomparire a ogni avvio.
+- **Niente più promesse di un accesso che non c'è**: `threadCounterparts()` non
+  aggiunge il vecchio `coach` all'atleta se la credenziale non esiste; l'elenco
+  **Utenti** non mostra una riga per un accesso eliminato; la scheda **Staff** non
+  dice più «L'accesso principale del coach resta valido» (`legacy.coachActive`);
+  `/api/login-info` dice `needsSetup` anche quando un account personale ha il ruolo
+  coach (`coach.demo` vale quanto `coach`).
+- **`COACH_PASSWORD` non crea più niente**: l'ambiente non la legge per l'accesso
+  (`ensureCoachPass` resta solo per gli archivi non ancora convertiti). Documenti
+  aggiornati: `README`, `.env.example`, `Docs/ADMIN.md`, `Docs/RUNBOOK.md`,
+  `Docs/GUIDA-COACH.md`, `Docs/CONSEGNA.md`.
+- **Prova nuova** in `test/roles-matrix.test.js`: eliminato l'accesso, non compare
+  fra gli utenti, l'atleta non lo vede fra i destinatari, l'accesso non entra più
+  e non si ricrea senza sessione; l'amministratore resta.
+
 ## [4.44.39] — 2026-12-03
 
 ### La scheda Sistema diceva «email spento» a un servizio che inviava

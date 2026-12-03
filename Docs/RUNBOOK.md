@@ -54,10 +54,10 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 1. Amministrazione → Staff: *Disattiva*. Le sessioni di quella persona si
    chiudono subito. Il coach è una riga come le altre (dal 4.44.32): si disattiva
    da lì, e l'amministratore resta l'accesso principale dell'installazione.
-2. Se l'accesso coach è quello dell'ambiente (`COACH_PASSWORD`), cambiando la
-   variabile su Render e riavviando si allinea — tranne quando la password è
-   stata scelta nell'app, che prevale. Le sessioni restano: revocale da
-   Amministrazione → Sessioni.
+2. L'accesso storico `coach` **non esiste più** (eliminato nella 4.44.40): se
+   compare ancora, si toglie da **Staff → Elimina** — nome utente e password, poi
+   ognuno cambia la propria. `COACH_PASSWORD` non ricrea niente; l'ambiente non la
+   legge più per l'accesso.
 3. Ruota anche `BACKUP_TOKEN` e `CRON_SECRET` se sospetti che siano usciti.
 
 ## Se la password dell'amministratore è dimenticata
