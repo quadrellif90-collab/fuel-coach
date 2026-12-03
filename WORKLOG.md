@@ -1,6 +1,21 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.42 (accesso coach eliminato in produzione); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.43 (verifica finale: tutto allineato); M15 6/8, 79/91.
+
+## Rilascio 4.44.43 — verifica finale di GitHub, Supabase, Render e Resend
+
+- **GitHub**: verde browser, roadmap, allineamento, provenance, segreti, Supabase
+  Preview; il rosso era di una mia attesa sbagliata (`400` invece di `401` per un
+  accesso eliminato). Corretta; la copertura dipendeva solo dai test falliti.
+- **Render**: `4.44.42` in servizio, archiviazione Supabase scrivibile, schema
+  v17, lavoro periodico attivo, ultima copia 14 h fa.
+- **Supabase**: archivio scrivibile, tabella e schema v17, nessun errore.
+- **Resend**: `configured: true`, `missing: []`; la scheda **Sistema** ora dice
+  «Email ok / resend» (prima «spento», difetto corretto nella 4.44.39).
+- **Coach eliminato**: non è tornato dopo il riavvio del servizio (3 account su
+  10, nessuna riga in **Utenti**, `coachPasswordFromEnv: false`).
+- **Non verificato**: l'accesso con la vecchia password del coach (avrei dovuto
+  conoscerla) e la pagina di accesso senza disconnettere l'amministratore.
 
 ## Rilascio 4.44.42 — l'accesso coach è stato eliminato in produzione
 

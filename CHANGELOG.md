@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.44.43] — 2026-12-03
+
+### L'esito di un accesso eliminato è `401`, non `400`
+
+- **`test/roles-matrix.test.js`**: la prova si aspettava `400`, ma un accesso che
+  non esiste risponde **`401 Credenziali non valide`** — che è l'esito giusto e
+  quello che la pagina di accesso sa mostrare. Corretta l'attesa, non il server.
+- Tutto il resto della prova è passato: l'accesso eliminato non compare fra gli
+  utenti, l'atleta non lo vede fra i destinatari, `login-info` non ne parla e
+  senza sessione non si ricrea. La copertura è l'unico altro job rosso, e dipende
+  solo da questo (non misura se i test falliscono).
+
 ## [4.44.42] — 2026-12-03
 
 ### La 4.44.41 era rossa: due prove mie sbagliate, non il codice

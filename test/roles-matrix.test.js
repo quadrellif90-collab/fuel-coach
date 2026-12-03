@@ -304,7 +304,7 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
 
   const infoAfter = is('login-info dopo', await request('GET', '/api/login-info'), 200);
   assert.equal(infoAfter.coachPasswordFromEnv, false, 'la pagina di accesso non parla più di una password del coach');
-  assert.equal((await request('POST', '/api/login', '', { user: 'coach', pass: coachPass })).status, 400, 'l’accesso eliminato non entra più');
+  assert.equal((await request('POST', '/api/login', '', { user: 'coach', pass: coachPass })).status, 401, 'l’accesso eliminato non entra più');
   const recreate = await request('POST', '/api/coach-password', '', { newPass: 'password-lunga-nuova' });
   assert.equal(recreate.status, 401, 'senza sessione non si ricrea un accesso coach eliminato');
 });
