@@ -34,6 +34,18 @@ Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.52 (redesign completo minimal
   **panna**, quindi la colonna stingeva in basso, e nel tema scuro restava quasi
   identica al fondo della pagina. Ora va da `--panel-2` a `--panel`: blu notte in
   entrambi i temi e distinto dalla pagina.
+- **Stile Omarchy verificato su omarchy.org** (letto con il browser, non
+  immaginato): fondo Tokyo Night `#1a1b26`, testo `#c0caf5`, verde `#9ece6a`,
+  **spigoli vivi a 0 px** su tutto, fili da 1 px con anello di 1 px invece di
+  ombre, comandi e voci in JetBrains Mono, contenuto 1152 px. La 4.44.52 aveva
+  ancora 5–6 px di raggio e voci in sans: ora i quattro token (`--r`, `--r-sm`)
+  e una riga finale del blocco portano a 0 px, l'elevazione è un filo e voci,
+  comandi e pillole passano in mono. Non toccate per scelta del titolare la
+  tavolozza panna, rosso e blu notte e le iscrizioni romane in serif.
+- **Prossimo passo di stile, se serve**: Omarchy usa Geist per i titoli e il
+  verde `#9ece6a` come unico accento; qui restano il serif d'iscrizione e il
+  rosso dell'amministratore, quindi il sistema somiglia a Omarchy nei fili, non
+  nella tavolozza.
 - **Non verificato**: la resa visiva reale sul telefono e su desktop (i test sul
   sorgente non la sostituiscono); la CI di questo commit fino al verde.
 

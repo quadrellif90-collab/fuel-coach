@@ -1013,13 +1013,14 @@ a:hover{color:var(--navy)}
      mono (numeri, conteggi, importi), sans (testi e comandi).
    - **Minimal**: una linea al posto dei riquadri, una sola azione colorata per
      schermata, molto spazio, nessuna ombra sulle superfici.
-   - **Omarchy**: angoli quasi vivi, bordi da un pixel, barra laterale sola in
-     blu notte con la filettatura rossa della voce attiva, piede a icone. */
+   - **Omarchy**: spigoli vivi (0 px, come il sistema), bordi da un pixel,
+     barra laterale sola in blu notte con la filettatura rossa della voce
+     attiva, piede a icone. */
 :root{
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,ui-serif,serif;
   --mono:ui-monospace,"SF Mono",Menlo,"Roboto Mono",monospace;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --shell:248px; --content:1120px;
+  --shell:248px; --content:1120px; --r:0px; --r-sm:0px;
 }
 body{font-family:var(--sans);font-size:14.5px;line-height:1.6}
 h1,h2,.brand,.day-plan h2,.summary .big{font-family:var(--serif);font-weight:600;letter-spacing:-.012em}
@@ -1193,6 +1194,13 @@ body[data-role="none"] .main{padding:24px 16px}
   .side-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
   .login-wrap{padding:24px 20px}
 }
+/* ---------- Omarchy vero (verificato su omarchy.org) ----------
+   Spigoli vivi a 0 px ovunque, l'elevazione è un filo da un pixel e non
+   un'ombra, e i comandi e le voci si scrivono in mono come nel sistema.
+   Una riga sola per non ripetere lo zero in ogni regola. */
+.card,.tile,.ath-card,.modal-box,.login-wrap,.notice,.toast,.empty-box,.chart-empty,.kpi,.macro,.spesa-row,.remote-food,.saved-study,.pick-item,.cal-day,.cal-chip,.thread .bubble,.btn,.btn.sm,.input,.iconbtn,.avatar,.badge,.chip,.chan-pill,.swatch,.energy-progress .bar,.side .brand .mark,.login-wrap .brand .mark,.side .side-actions .btn{border-radius:0}
+.tile:hover,.ath-card:hover,.cal-day:hover{box-shadow:0 0 0 1px var(--line-strong)}
+.side .nav button,.tabs button,.btn,.tab-mini,.athlete-nav button,.pick-item{font-family:var(--mono);letter-spacing:0}
 </style>
 <script src="theme.js?v=4.44.52"></script>
 <script>

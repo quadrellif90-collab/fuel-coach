@@ -42,15 +42,39 @@ stato rimosso.
 - **Tipografia**: `--serif` per titoli, nomi di sezione e di ruolo (maiuscolo
   spaziato 0,14 em, 10,5 px); `--mono` per numeri, conteggi e importi (cifre
   tabulari); `--sans` per testi e comandi. Corpo 14,5 px su interlinea 1,6.
-- **Superfici**: nessuna ombra, angoli quasi vivi (schede 6 px, controlli 5 px,
-  badge 4 px), bordi da un pixel `--line` / `--line-strong`; la profondità resta
-  solo su finestre, toast e scheda di accesso. Una sola azione colorata per
-  schermata.
+- **Superfici**: nessuna ombra, **spigoli vivi a 0 px** (come il sistema: schede,
+  controlli, badge, campi), bordi da un pixel `--line` / `--line-strong`, e
+  l'elevazione è un **filo da un pixel** sotto il puntatore, non un'ombra; la
+  profondità resta solo su finestre, toast e scheda di accesso. Una sola azione
+  colorata per schermata.
 - **Voce attiva**: filettatura rossa di 2 px a sinistra nella barra laterale,
   sottolineatura rossa nelle schede, bordo superiore rosso nella barra dell'atleta,
   fondo `rgba(255,255,255,.04)` — mai un blocco rosso pieno.
 - **Telefono**: sotto 920 px il contenuto respira in 20/16 px, sotto 760 px la
   barra dell'atleta resta in basso con l'area di sicurezza del telefono.
+
+### Che stile ha Omarchy, verificato su omarchy.org (4.6)
+
+Letto dalla pagina vera, non immaginato; serve a non chiamare «Omarchy» una cosa
+che non lo è.
+
+- **Tavolozza Tokyo Night**: fondo `#1a1b26`, sezioni alternate `#13141c`,
+  superfici `#1f2230` / `#24283b`, testo `#c0caf5` / `#a9b1d6` / `#8b93b8`,
+  verde d'accento `#9ece6a` con inchiostro `#0c0e10`, fili `#24283b` / `#414868`.
+  Il tema è scuro per intero, con 22 tavolozze alternative sostituibili.
+- **Spigoli vivi**: ogni raggio del sistema è **0 px** — pulsanti, schede,
+  pillole, immagini, blocchi di codice. Niente è arrotondato.
+- **Fili, non ombre**: bordi da 1 px e, sotto il puntatore, un anello da 1 px;
+  nessuna ombra sfocata sulle superfici.
+- **Font**: JetBrains Mono per navigazione, etichette, testi piccoli e comandi;
+  Geist per i titoli; corpo 15 px su interlinea 1,65.
+- **Contenuto** largo 1152 px (72 rem) con 24 px ai lati; testata alta 56 px
+  trasparente sopra la copertina.
+
+Cosa teniamo della richiesta del titolare invece di Omarchy: la tavolozza
+**panna, rosso e blu notte** (i tre colori dell'amministratore) al posto del
+Tokyo Night, e le **iscrizioni romane** in serif al posto di Geist; spigoli
+vivi, fili e comandi in mono sono invece allineati al sistema.
 
 ### Iscrizioni romane e minimal Omarchy (4.44.51)
 

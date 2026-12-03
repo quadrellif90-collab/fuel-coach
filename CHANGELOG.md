@@ -33,6 +33,13 @@
   `--bg-deep`, che nel tema chiaro è **panna** e stingeva la colonna in basso;
   ora resta fra `--panel-2` e `--panel`, blu notte nei due temi e distinto dal
   fondo della pagina.
+- **Stile Omarchy verificato su omarchy.org** (non immaginato): il sistema ha
+  spigoli vivi a **0 px** ovunque, fili da 1 px, l'elevazione è un anello da
+  1 px e non un'ombra, e comandi e voci sono in mono. La 4.44.52 aveva ancora
+  5–6 px di raggio: ora i quattro token e la regola finale del blocco portano a
+  0 px, l'elevazione è un filo, e voci e comandi passano in mono. Restano per
+  scelta del titolare la tavolozza panna, rosso e blu notte e le iscrizioni
+  romane in serif, che con Omarchy non c'entrano e non vengono toccate.
 - **Prova**: suite Node (`npm test`) e CI su questo commit.
 
 ## [4.44.51] — 2026-12-03
