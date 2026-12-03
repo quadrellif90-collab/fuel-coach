@@ -29,6 +29,10 @@
   `theme_color` `#1A2331` e `background_color` `#F2E8D5`.
 - **`Docs/DESIGN.md`** aggiornata al sistema nuovo; `install.js` non cambia (è
   logica pura: dice come si installa, non si ridisegna).
+- **Correzione della barra laterale**: il fondo era un gradiente da `--panel` a
+  `--bg-deep`, che nel tema chiaro è **panna** e stingeva la colonna in basso;
+  ora resta fra `--panel-2` e `--panel`, blu notte nei due temi e distinto dal
+  fondo della pagina.
 - **Prova**: suite Node (`npm test`) e CI su questo commit.
 
 ## [4.44.51] — 2026-12-03

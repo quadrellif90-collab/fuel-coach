@@ -29,6 +29,11 @@ Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.52 (redesign completo minimal
   `theme_color` `#1A2331` e `background_color` `#F2E8D5`.
 - **`Docs/DESIGN.md`** aggiornata al sistema nuovo; `install.js` non cambia (è
   logica pura: dice come si installa).
+- **Difetto trovato ricontrollando il servizio**: il fondo della barra laterale
+  era un gradiente da `--panel` a `--bg-deep`; nel tema chiaro `--bg-deep` è
+  **panna**, quindi la colonna stingeva in basso, e nel tema scuro restava quasi
+  identica al fondo della pagina. Ora va da `--panel-2` a `--panel`: blu notte in
+  entrambi i temi e distinto dalla pagina.
 - **Non verificato**: la resa visiva reale sul telefono e su desktop (i test sul
   sorgente non la sostituiscono); la CI di questo commit fino al verde.
 
