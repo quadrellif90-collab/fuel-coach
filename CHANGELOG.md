@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.47] — 2026-12-03
+
+### La regola visiva nuova sta in `DESIGN.md`
+
+- **`Docs/DESIGN.md`** aggiornata alla 4.44.46: spazi su scala 4/8, superfici
+  piatte con una linea al posto delle ombre, tessera «eroe» riconoscibile dal
+  bordo superiore invece che da un gradiente, gerarchia tipografica con cifre
+  tabulari, voce attiva con barra di 2 px, tabelle e moduli.
+- **`index.html`**: il commento del blocco di regole precedenti dice che dal
+  4.44.46 il sistema visivo sta in fondo al foglio e che quelle regole restano
+  per compatibilità — invece di sembrare ancora il sistema in uso.
+- **Nessun codice cambiato**: solo documenti e un commento.
+
 ## [4.44.46] — 2026-12-03
 
 ### Aggiornamento visivo: una UI sobria e professionale

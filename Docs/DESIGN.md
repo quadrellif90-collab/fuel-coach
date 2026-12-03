@@ -1,7 +1,7 @@
 # DESIGN.md — Fuel Coach
 
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
-vengono persuasi). Aggiornata con la versione 4.8.0.
+vengono persuasi). Aggiornata con la versione 4.44.46.
 
 ## Sistema visivo
 
@@ -21,6 +21,24 @@ scritto nei componenti: si usano sempre le variabili CSS.
 
 Il tema scuro non ha colori speciali: ricalcola gli stessi token. Per questo
 il vecchio verde del focus nel tema scuro è stato rimosso.
+
+### Aggiornamento 4.44.46 — sobrietà e gerarchia
+
+- **Spazi su scala 4/8** (`--s1` = 4 px … `--s7` = 48 px): testata, schede,
+  righe e moduli seguono lo stesso ritmo verticale.
+- **Superfici piatte** separate da `1px var(--line)`, non da ombre: la profondità
+  resta solo su finestre e barra inferiore (`--shadow`, `--shadow-lg`). La tessera
+  «eroe» si riconosce dal bordo superiore di 2 px `--accent`, non da un gradiente.
+- **Gerarchia tipografica**: titoli 23–32 px con spaziatura −0,03 em e peso 700;
+  etichette di sezione 10,5 px maiuscole con `letter-spacing` 0,1 em; testi
+  13–14,5 px. Ogni numero (kcal, macro, peso, energia) usa cifre tabulari.
+- **Voce attiva**: barra di 2 px `--accent` sul lato sinistro nella barra
+  laterale e sul bordo superiore nella barra dell'atleta su telefono, con fondo
+  `--panel-2` o `--accent-soft` — non più un blocco rosso pieno che appiattisce
+  tutte le voci. Le schede usano la sottolineatura `--accent`.
+- **Tabelle**: intestazione su `--hover`, lettere spaziate, riga sotto il puntatore
+  su `--hover`; moduli con segnaposto attenuato e anello di fuoco
+  `--accent-soft`.
 
 ## Regole di interazione
 
