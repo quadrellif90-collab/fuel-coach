@@ -44,9 +44,10 @@ seconda sveglia: si può togliere senza perdere niente.
   Amministrazione → Backup, con la data dell'ultima copia.
 - **Fuori sede**: il workflow `backup.yml` cifra la copia e la mette in un
   artefatto di GitHub, ma gira su Actions. Senza Actions quella copia non c'è più.
-- **Al suo posto**: Amministrazione → *Scarica tutto* una volta al mese, e il file
-  si conserva dove vuoi (iCloud, una chiavetta, un'altra casella). È manuale, ma
-  non richiede nessuna macchina.
+- **Al suo posto, già automatico**: lo storico delle copie resta nell'archivio
+  (Amministrazione → Backup) e si aggiorna da solo ogni ora; non c'è niente da
+  fare. Se vuoi anche una copia staccata da Supabase, *Scarica tutto* è
+  facoltativo, quando e se ti serve.
 
 ## Il recupero password senza Actions
 
@@ -65,15 +66,16 @@ I dati non vengono toccati: cambia solo la credenziale con cui si entra.
 | Quando | Cosa | Dove |
 |---|---|---|
 | alla consegna | gli account dello staff si creano dal pannello **Staff**, ognuno con la sua password; ognuno mette la propria chiave AI | app, Integrazioni |
-| ogni deploy | niente: il push basta | app |
-| una volta al mese | *Scarica tutto* e conserva il file | Amministrazione → Backup |
+| ogni deploy | niente: il push basta, controlli e prove girano nella build | app |
+| non serve | lo storico delle copie si aggiorna da solo ogni ora | automatico |
+| facoltativo | *Scarica tutto*, per una copia staccata da Supabase | Amministrazione → Backup |
 | se serve | password dimenticata: variabile su Render e redeploy | Render → Environment |
 
 ## Limiti del piano gratuito (verificati)
 
-- **Render free**: il servizio si sospende dopo ~15 minuti di inattività, ma il
-  suo health check lo risveglia; il primo accesso dopo la pausa può attendere
-  10–60 secondi. Le build sono gratuite.
+- **Render free**: il servizio è **tenuto acceso** dal health check di Render, che
+  chiama `/readyz` una volta ogni ~4 secondi (misurato: 6.222 sonde in 438
+  minuti): non si sospende. Le build sono gratuite.
 - **Supabase free**: il progetto si sospende dopo un periodo di inattività; le
   scritture dell'app e le sonde lo tengono sveglio.
 - **Resend free**: 100 email al giorno, 3.000 al mese.
@@ -82,7 +84,8 @@ I dati non vengono toccati: cambia solo la credenziale con cui si entra.
 ## Cosa si perde, detto chiaro
 
 - La **prova di ripristino cifrata automatica** del workflow di backup: senza
-  Actions non c'è. Resta lo storico nell'archivio e la copia manuale mensile.
+  Actions non c'è. Resta lo storico automatico nell'archivio, e *Scarica tutto*
+  come copia facoltativa.
 - I **test browser** non girano nella build: la resa visiva va guardata con Run
   sull'app in primo piano, o aggiungendo Playwright al passaggio `prova` (circa
   +2 minuti di build, +400 MB nel passaggio, non nell'immagine).
