@@ -19,6 +19,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/GUIDA-COACH.md` | `Docs/` | **per chi usa l'app**: come entrare, cosa fare, cosa manca, cosa non promettere |
 | `Docs/ADMIN.md` | `Docs/` | pannello, credenziali, backup, canali, colori, altri host |
 | `Docs/RUNBOOK.md` | `Docs/` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
+| `Docs/SOLO-CLOUD.md` | `Docs/` | tutto nel cloud a costo zero con quattro account, senza macchina: prove nella build, sveglia, backup, recupero password |
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
