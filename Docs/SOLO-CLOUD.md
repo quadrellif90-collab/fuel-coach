@@ -1,17 +1,34 @@
 # Solo cloud, a costo zero, senza workstation
 
 Come è impostato tutto con **quattro account** e nessuna macchina da tenere accesa
-o da amministrare. Aggiornato con la versione 4.44.54.
+o da amministrare. Aggiornato con la versione 4.44.55.
 
 | Account | Cosa fa | Cosa configuri (una volta) |
 |---|---|---|
 | **GitHub** | solo il codice: repository privato | niente; si pusha dall'app |
 | **Render** | costruisce l'immagine, esegue i controlli e le prove, tiene il servizio, l'HTTPS e il health check | le variabili d'ambiente |
-| **Supabase** | archivio (stato dell'app) | URL e chiave di servizio |
+| **Supabase** | archivio (stato dell'app), storico delle copie e Storage (allegati e copie giornaliere) | URL e chiave di servizio |
 | **Resend** | email di password e recupero | chiave e mittente |
 
 Nessun altro servizio: niente GitHub Actions, niente pinger, niente runner,
 niente macchina di chi sviluppa.
+
+## Lo spazio: chi cresce davvero
+
+Misurato il 04/12/2026 sull'installazione in servizio.
+
+| Dove | Cosa ci sta | Quanto |
+|---|---|---|
+| **Render** | niente copie: in produzione lo stato sta su Supabase e gli allegati nello Storage. Il file `data/state.json` si usa solo quando Supabase non è configurato | memoria del servizio 94–97 MB di 512 MB; disco irrilevante |
+| **Supabase — database** (piano Free, 500 MB) | `fuel_state` (una riga, tutto lo stato) e `fuel_state_history` (le copie orarie) | archivio **0,12 MB**; 50 copie in sette giorni; con il tetto di 200 copie il caso peggiore è **~24 MB** |
+| **Supabase — Storage** (piano Free, 1 GB) | `fuel-backups` (copia giornaliera compressa) e `fuel-attachments` (referti, max 6 MB a file) | 30 copie giornaliere da ~20 KB ≈ **0,6 MB** |
+| **GitHub** | il repository | nessun artefatto: le Actions non girano |
+
+Quindi: **i backup non consumano niente su Render** e su Supabase occupano pochi
+megabyte, non centinaia. A riempire l'archivio sarebbero state due cose, ed
+entrambe sono state chiuse: la conservazione in giorni senza tetto (se lo stato
+cresce, 90 giorni di copie crescono con lui) e un caricamento che fallisce per
+spazio senza liberarne.
 
 ## Perché GitHub Actions non serve più
 
@@ -26,36 +43,36 @@ Quindi:
 - **push** → build (controlli e prove, ~2 minuti) → deploy → `/healthz`;
 - se un controllo cade, la produzione resta sulla versione precedente (nessun
   disservizio) e il log della build dice quale;
-- i workflow in `.github/workflows/` diventano facoltativi: `keepalive.yml`,
-  `backup.yml` e `reset-passwords.yml` si possono togliere quando hai fatto i
-  passi qui sotto.
+- i workflow in `.github/workflows/` restano nel repository ma non girano: sono
+  un'opzione, non un ingranaggio. `keepalive.yml`, `backup.yml` e
+  `reset-passwords.yml` non servono più a niente di quello che serve davvero.
 
 ## La sveglia: già accesa
 
 Il health check di Render interroga `/readyz` **ogni pochi secondi** (misurato:
-6.221 chiamate in 438 minuti, una ogni ~4 secondi). Quella chiamata sveglia il
-lavoro periodico (`wakeScheduledWork`), quindi il servizio non si sospende e i
+102 chiamate in 7 minuti, una ogni ~4 secondi). Quella chiamata sveglia il lavoro
+periodico (`wakeScheduledWork`), quindi il servizio non si sospende e i
 promemoria partono puntuali. Non serve un pinger e `keepalive.yml` è solo una
-seconda sveglia: si può togliere senza perdere niente.
+seconda sveglia.
 
-## Il backup senza macchina
+## Le copie di sicurezza, oggi
 
-- **Nell'archivio** (Supabase): lo storico delle copie resta e si vede in
-  Amministrazione → Backup, con la data dell'ultima copia.
-- **Fuori sede**: il workflow `backup.yml` cifra la copia e la mette in un
-  artefatto di GitHub, ma gira su Actions. Senza Actions quella copia non c'è più.
-- **Al suo posto, già automatico**: lo storico delle copie resta nell'archivio
-  (Amministrazione → Backup) e si aggiorna da solo ogni ora; non c'è niente da
-  fare. Se vuoi anche una copia staccata da Supabase, *Scarica tutto* è
-  facoltativo, quando e se ti serve.
+| Copia | Dove | Ogni quanto | Come si ripristina |
+|---|---|---|---|
+| **Storico nel database** | `fuel_state_history` | al massimo una all'ora, 14 giorni, **tetto 200 copie** | Amministrazione → Backup → *Ripristina* |
+| **Copia giornaliera fuori dal database** | Storage del progetto, bucket privato `fuel-backups`, compressa e senza sessioni | una al giorno, 30 giorni | Amministrazione → Backup → *Ripristina* (riga del giorno) |
+| **Esportazione** | il tuo dispositivo, quando vuoi | a mano | Amministrazione → Esporta |
 
-## Il recupero password senza Actions
+La copia giornaliera la scrive **il servizio**, nel lavoro periodico: non
+dipende da un job esterno che può essere fermo senza che nessuno lo sappia, ed è
+quella che alimenta la ricevuta letta da `/opsz`. Se lo spazio finisce, il
+server elimina prima le copie più vecchie e riprova: il salvataggio dei dati non
+si ferma mai per colpa delle copie.
 
-Se la password dell'amministratore si perde, il workflow `reset-passwords.yml`
-non può girare. La via senza macchina:
+## Il recupero password
 
 1. Render → il servizio → **Environment**;
-2. cambia `ADMIN_PASSWORD` (o `COACH_PASSWORD`) con una password nuova;
+2. cambia `ADMIN_PASSWORD` con una password nuova;
 3. **Save changes**: Render ricostruisce e riparte;
 4. entra con la password nuova e cambiala dal pannello.
 
@@ -67,27 +84,32 @@ I dati non vengono toccati: cambia solo la credenziale con cui si entra.
 |---|---|---|
 | alla consegna | gli account dello staff si creano dal pannello **Staff**, ognuno con la sua password; ognuno mette la propria chiave AI | app, Integrazioni |
 | ogni deploy | niente: il push basta, controlli e prove girano nella build | app |
-| non serve | lo storico delle copie si aggiorna da solo ogni ora | automatico |
-| facoltativo | *Scarica tutto*, per una copia staccata da Supabase | Amministrazione → Backup |
+| non serve | storico e copia giornaliera si aggiornano da soli | automatico |
+| facoltativo | *Esporta*, per una copia staccata anche da Supabase | Amministrazione |
 | se serve | password dimenticata: variabile su Render e redeploy | Render → Environment |
 
 ## Limiti del piano gratuito (verificati)
 
-- **Render free**: il servizio è **tenuto acceso** dal health check di Render, che
-  chiama `/readyz` una volta ogni ~4 secondi (misurato: 6.222 sonde in 438
-  minuti): non si sospende. Le build sono gratuite.
-- **Supabase free**: il progetto si sospende dopo un periodo di inattività; le
-  scritture dell'app e le sonde lo tengono sveglio.
+- **Render free**: il servizio è tenuto acceso dal health check di Render, che
+  chiama `/readyz` una volta ogni ~4 secondi: non si sospende. Le build sono
+  gratuite. **Attenzione alle ore**: sono 750 al mese e un servizio acceso tutto
+  il mese ne consuma ~730–744: **un solo servizio**, altrimenti si esce dal
+  piano. È il limite più stretto di tutti.
+- **Supabase free**: database 500 MB, Storage 1 GB, e il progetto si sospende
+  dopo un periodo di inattività; le scritture dell'app e le sonde lo tengono
+  sveglio. Nessun backup automatico del fornitore e nessun ripristino a un
+  istante: le copie sono quelle dell'app.
 - **Resend free**: 100 email al giorno, 3.000 al mese.
-- **GitHub free**: repository privati illimitati; le Actions non si usano più.
+- **GitHub free**: repository privati; le Actions sono bloccate da un problema di
+  fatturazione e non si usano più.
 
-## Cosa si perde, detto chiaro
+## Cosa non c'è più, detto chiaro
 
-- La **prova di ripristino cifrata automatica** del workflow di backup: senza
-  Actions non c'è. Resta lo storico automatico nell'archivio, e *Scarica tutto*
-  come copia facoltativa.
-- I **test browser** non girano nella build: la resa visiva va guardata con Run
-  sull'app in primo piano, o aggiungendo Playwright al passaggio `prova` (circa
-  +2 minuti di build, +400 MB nel passaggio, non nell'immagine).
-- Le **Actions** come rete di sicurezza: sostituite dal passaggio `prova`, che
-  però non copre i test browser e non conserva artefatti.
+- La **copia presso un altro fornitore**: era l'artefatto cifrato del workflow di
+  GitHub, e senza Actions non esiste. La copia giornaliera nello Storage è
+  separata dal database, ma resta nello stesso progetto Supabase: protegge da un
+  errore sull'archivio, non dalla perdita del progetto. Per quella serve
+  un'esportazione che porti via un file, ogni tanto.
+- I **test browser** non girano nella build: la resa visiva va guardata con Run.
+- La **prova di ripristino** non è più legata a un artefatto esterno: gira da
+  sola ogni sei giorni sullo storico nel database e si può ripetere dal pannello.

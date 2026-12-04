@@ -20,7 +20,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Ricette | ricette personali dell'atleta e ricette assegnate dal coach | stesso archivio |
 | Contatti dei canali | email, numero WhatsApp, identificativo della chat Telegram e preferenze di notifica | stesso archivio |
 | Gamification | achievement ottenuti, streak consecutivi | stesso archivio |
-| Backup | esportazione JSON manuale, storico Supabase e artefatto del workflow GitHub Actions | file scaricato, tabella `fuel_state_history`, artefatto Actions |
+| Backup | esportazione JSON manuale, storico nel database e copia giornaliera nello Storage | file scaricato, tabella `fuel_state_history`, bucket privato `fuel-backups` |
 | Registro operazioni | chi ha fatto cosa e quando (accessi, password, ripristini, impostazioni) | stesso archivio, visibile solo all'amministratore |
 
 Alcune categorie rientrano nei **dati particolari** dell'art. 9 GDPR: il
@@ -61,11 +61,11 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Eliminare un atleta dall'app rimuove i suoi dati dallo stato condiviso; le
   copie di sicurezza già esportate restano dove sono state salvate.
 - Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per il
-  periodo configurato (14 giorni in partenza), poi vengono rimossi
-  automaticamente dal server.
-- I backup automatici GitHub Actions sono cifrati con AES-256 prima del
-  caricamento come artefatto del workflow, vengono eliminati dopo 7 giorni e
-  non vengono mai scritti nel repository.
+  periodo configurato (14 giorni in partenza, con un tetto di 200 copie), poi
+  vengono rimossi automaticamente dal server.
+- La copia giornaliera vive nello Storage dello stesso progetto (`fuel-backups`),
+  compressa e senza le sessioni, e viene eliminata dopo 30 giorni dal server
+  stesso. Non viene mai scritta nel repository né in un servizio di terze parti.
 - Il registro delle operazioni conserva le ultime 500 azioni: ruolo, azione,
   bersaglio, indirizzo IP e ora. Non contiene password, token né il contenuto di
   messaggi o note.

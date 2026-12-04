@@ -1,6 +1,38 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.54 (prove nella build, guida «solo cloud»); M15 6/8, 79/91.
+Ultimo aggiornamento: 04/12/2026 — rilascio 4.44.55 (copie giornaliere fuori dal database, tetto alle copie); M15 6/8, 79/91.
+
+## Rilascio 4.44.55 — le copie non riempiono l'archivio e non dipendono più da GitHub
+
+- **Richiesta del titolare**: «i backup consumano spazio su Render o Supabase?
+  Controlla dappertutto online, configura al meglio, ripulisci, niente che un
+  giorno si blocchi».
+- **Misure fatte sull'installazione in servizio** (`/opsz`, `/healthz`,
+  pannello Amministrazione): versione 4.44.54, archivio **0,12 MB (121.249 byte)**,
+  soglie dichiarate 8 MB / 20 MB, **50 copie** in sette giorni (27/11 → 04/12),
+  intervallo 60 minuti, conservazione 14 giorni, memoria del servizio 94–97 MB di
+  512, `/opsz` con `probe.readyz` 102 in 7 minuti (~4 s) e `ping: 0`.
+- **Consumo**: Render non conserva copie (in produzione non scrive su disco); il
+  consumo sta tutto su Supabase — database 500 MB di piano, Storage 1 GB. Nel
+  caso peggiore, con il tetto nuovo: 200 copie × 0,12 MB ≈ 24 MB, più 30 copie
+  giornaliere compresse (~20 KB l'una) ≈ 0,6 MB.
+- **`server.js`**: `SNAPSHOT_MAX_COPIES = 200` e `SNAPSHOT_KEEP_ON_FULL = 20`;
+  `sbHistoryTrim()` elimina le copie oltre il tetto con una lettura degli id e
+  una cancellazione `id=in.(…)`; `sbSnapshot()` riprova una volta dopo aver
+  liberato spazio quando la risposta è `413`/`507`.
+- **`offsite.js`**: copia giornaliera nello Storage (`fuel-backups`), gzip,
+  30 giorni; `sbOffsiteBackup()` la scrive nel lavoro periodico ogni 20 ore e
+  aggiorna `state.ops.lastBackupAt/Name/Bytes`; `sbOffsiteOpen()` la rilegge per
+  il ripristino.
+- **Perché era urgente**: la ricevuta del backup veniva dal workflow di GitHub,
+  fermo da 17 ore. Con le Actions bloccate la sonda `/opsz` sarebbe passata a
+  `503` dopo 72 ore e il pannello avrebbe chiesto di avviare un workflow che non
+  poteva partire.
+- **Pannello**: la scheda Backup elenca le copie giornaliere e le ripristina; il
+  testo non promette più un job esterno.
+- **Non verificato**: i test browser (non girano nella build) e la resa visiva
+  del pannello, che va guardata con Run; il deploy di Render su questo commit,
+  che si legge da `/healthz`.
 
 ## Rilascio 4.44.54 — le prove nella build, quattro account e nessuna macchina
 

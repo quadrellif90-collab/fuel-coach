@@ -20,7 +20,7 @@ Panoramica) — schema dell'archivio **v17**.
 | `access.js` | ruoli, permessi e impostazioni operative | nel repository |
 | `integrations.js` | ricerca alimenti (Open Food Facts, USDA), PubMed, TheMealDB, Strava, Intervals.icu | nel repository |
 | Supabase (Postgres + PostgREST) | archivio condiviso: un'unica riga JSON con tutto lo stato | progetto Supabase |
-| GitHub | codice, CI, backup cifrato | repository `quadrellif90-collab/fuel-coach` |
+| GitHub | codice | repository `quadrellif90-collab/fuel-coach` |
 
 Lo stato dell'applicazione è **un solo documento JSON** dentro `fuel_state`
 (`id = 1`, colonna `data`). Non ci sono tabelle per atleta, pasto o ricetta: la
@@ -271,12 +271,14 @@ a app chiusa le notifiche arrivano per email, Telegram o WhatsApp.
 
 | Copia | Dove | Frequenza | Come si ripristina |
 |---|---|---|---|
-| Snapshot in `fuel_state_history` | Supabase | ogni ora, tenuti 14 giorni | **Backup** nel pannello → *Ripristina* |
-| Backup cifrato GitHub | artefatti Actions | ogni notte | scarica l'artefatto e decifra con `gpg` |
+| Snapshot in `fuel_state_history` | Supabase | ogni ora, tenuti 14 giorni (tetto 200 copie) | **Backup** nel pannello → *Ripristina* |
+| Copia giornaliera fuori dal database | Storage del progetto, bucket privato `fuel-backups` | una al giorno, tenuta 30 giorni | **Backup** → *Ripristina* sulla riga del giorno |
 | Export JSON | il tuo computer | quando vuoi | **Amministrazione → Esporta** |
 
-Per il backup GitHub serve il secret **`SUPABASE_BACKUP_PASSPHRASE`**; senza,
-il workflow si ferma prima di scaricare dati in chiaro (comportamento voluto).
+La copia giornaliera la scrive il servizio e non richiede secret. Il workflow
+GitHub resta facoltativo: se lo si usa serve il secret
+**`SUPABASE_BACKUP_PASSPHRASE`**, e senza quello il workflow si ferma prima di
+scaricare dati in chiaro (comportamento voluto).
 Per decifrare:
 
 ```bash

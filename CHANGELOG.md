@@ -1,5 +1,46 @@
 # Changelog
 
+## [4.44.55] — 2026-12-04
+
+### Le copie non riempiono l'archivio e non dipendono più da GitHub
+
+- **La domanda del titolare**: i backup consumano spazio su Render o Supabase?
+  Misurato sull'installazione in servizio: **su Render no** — in produzione non si
+  scrive niente su disco, lo stato sta su Supabase e gli allegati nello Storage —
+  **su Supabase sì**, ed è l'unico posto che cresce: archivio 0,12 MB, 50 copie
+  orarie in sette giorni, soglie dichiarate 8 MB / 20 MB.
+- **Tetto alle copie** (`server.js`): oltre le **200** copie le più vecchie
+  escono, anche se la conservazione in giorni le terrebbe. Con 0,12 MB a copia
+  sono ~24 MB nel caso peggiore; i giorni da soli non bastavano, perché lo stato
+  cresce e con lui ogni copia.
+- **Archivio pieno, l'app si libera da sola**: se la scrittura di una copia
+  risponde `413` o `507` (carico troppo grande, spazio esaurito) il server
+  elimina le copie più vecchie, tiene le 20 recenti e riprova una volta. Il
+  salvataggio dei dati non dipende mai dallo spazio delle copie.
+- **`offsite.js` (nuovo, 191 righe)**: copia giornaliera **fuori dal database**,
+  compressa, nello Storage del progetto (bucket privato `fuel-backups`), trenta
+  giorni. Una al giorno, sovrascritta nello stesso giorno, ripulita da sola.
+  `pack`/`unpack` sono la compressione, `expired` la scadenza, `put`/`list`/
+  `prune` lo Storage.
+- **Automatica, non più su GitHub Actions**: la scrive il lavoro periodico
+  (`sbOffsiteBackup`) e registra la ricevuta che legge `/opsz`. Il job esterno che
+  alimentava quella ricevuta era fermo da 17 ore con le Actions bloccate: la
+  sonda sarebbe diventata rossa dopo 72 ore per un lavoro che non esisteva più,
+  e il pannello avrebbe chiesto di avviare un workflow impossibile.
+- **Pannello Backup**: elenco delle copie giornaliere con giorno, dimensione e
+  **Ripristina**; la scheda dice da dove vengono e non chiede più di avviare
+  niente. `/api/backup-status` riporta anche nome e byte dell'ultima copia.
+- **`/api/admin/restore`**: accetta `offsite: 'fuel-AAAA-MM-GG.json.gz'` oltre a
+  `id` e `snapshot`; il ripristino resta uno solo, con la stessa conferma, gli
+  stessi controlli e le stesse pietre tombali.
+- **Prova**: `test/offsite.test.js` — nome del giorno (due salvataggi lo stesso
+  giorno sono la stessa copia), compressione che si riapre, scadenza che non
+  tocca oggetti con altri nomi, caricamento con un finto Storage, nessun finto
+  successo senza Storage configurato.
+- **`Docs/SOLO-CLOUD.md`** riscritto con i numeri veri: chi consuma spazio, il
+  tetto delle copie, le tre copie di sicurezza di oggi e che cosa non c'è più
+  (la copia presso un altro fornitore, che era l'artefatto di GitHub).
+
 ## [4.44.54] — 2026-12-03
 
 ### Le prove girano nella build: niente GitHub Actions e niente macchina

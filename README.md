@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.54** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.55** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -151,7 +151,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - Fallback file locale (`data/state.json`) quando Supabase non è configurato
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
-- Backup automatico giornaliero su GitHub Actions come artefatto del workflow, cifrato AES-256 e conservato 7 giorni, mai nel repository
+- Copia giornaliera fuori dal database nello Storage del progetto (`fuel-backups`, compressa, 30 giorni), scritta dal servizio e ripristinabile dal pannello; il workflow GitHub resta come extra facoltativo se le Actions tornano
 - Migrazioni schema v1→v17 automatiche
 
 ## Percorso atleta e coach (4.10.0)
@@ -303,7 +303,7 @@ Le copie di sicurezza vivono su quattro livelli:
 
 1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
-3. **Backup automatico GitHub** — il workflow `.github/workflows/backup.yml` cifra lo snapshot con AES-256 prima di caricarlo come artefatto, conservato per 7 giorni. Aggiungi `SUPABASE_BACKUP_PASSPHRASE` ai repository secrets di GitHub (Settings → Secrets and variables → Actions); usa una passphrase casuale robusta e conservala separatamente. Senza questo secret il workflow interrompe il backup prima di scaricare dati in chiaro.
+3. **Copia giornaliera fuori dal database** — il servizio scrive ogni giorno una copia compressa nello Storage del progetto (bucket privato `fuel-backups`), senza le sessioni, e la elimina dopo 30 giorni. Si ripristina dal pannello Backup come le altre; non dipende da GitHub né da un job esterno. Se l'archivio è pieno, il server elimina prima le copie più vecchie: il salvataggio dei dati non si ferma mai per colpa delle copie.
 4. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
 
 Gli artefatti non cifrati creati prima di questa modifica restano nella cronologia di GitHub finché non vengono eliminati manualmente dalla pagina Actions.

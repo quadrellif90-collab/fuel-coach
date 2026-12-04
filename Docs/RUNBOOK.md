@@ -10,8 +10,8 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 | Applicazione | `https://fuel-coach.onrender.com` |
 | Versione in esecuzione | `GET /healthz` → `version`, e Amministrazione → Panoramica |
 | Stato del lavoro periodico | `GET /opsz` — pubblica: `workMinutes` (età dell'ultimo giro concluso), `uptimeMinutes` (da quando è vivo il processo) e `probes` (quante chiamate hanno ricevuto le sonde). Se `uptimeMinutes` riparte senza un deploy il servizio è stato sospeso; se `probes` resta fermo nessuno lo sta svegliando |
-| Copie di sicurezza | Amministrazione → Backup (+ prova di ripristino) |
-| Database | Supabase, tabella `fuel_state` (stato) e `fuel_state_history` (copie) |
+| Copie di sicurezza | Amministrazione → Backup: storico nel database e copie giornaliere nello Storage (+ prova di ripristino) |
+| Database | Supabase, tabella `fuel_state` (stato), `fuel_state_history` (copie orarie) e bucket `fuel-backups` (copie giornaliere) |
 | Log del servizio | Render → il servizio → Logs |
 
 ## Se il sito non risponde

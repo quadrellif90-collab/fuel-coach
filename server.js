@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
+const zlib = require('zlib');
 const seed = require('./data.js');
 const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
@@ -21,6 +22,7 @@ const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
 const bloodBook = require('./blood.js');
 const attachmentsBook = require('./attachments.js');
+const offsiteBook = require('./offsite.js');
 const calendarBook = require('./calendar.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
@@ -50,7 +52,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.54';
+let APP_VERSION = '4.44.55';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -549,18 +551,53 @@ function sbSave() {
 /* Copia di sicurezza dello stato su Supabase: al massimo una ogni ora, senza
    bloccare il salvataggio principale. Una copia all'ora per 14 giorni resta
    entro poche decine di MB anche sul piano gratuito. Se la tabella non esiste
-   si riprova ogni ora: la si può creare senza riavviare il server. */
+   si riprova ogni ora: la si può creare senza riavviare il server.
+   Due limiti tengono l'archivio lontano dal tetto del piano: la conservazione
+   in giorni e un tetto al numero di copie. I giorni da soli non bastano, perché
+   lo stato cresce e con lui ogni copia. */
 let historyReady = null; /* null = da verificare, false = tabella non trovata */
 let historyRetryAt = 0;
 let lastSnapshotAt = 0;
 
 const SNAPSHOT_RETRY_MS = 60 * 60 * 1000;
+/* Tetto di sicurezza: oltre questo numero di copie le più vecchie escono, anche
+   se la conservazione in giorni le terrebbe. A 0,12 MB per copia sono ~24 MB. */
+const SNAPSHOT_MAX_COPIES = 200;
+/* Quando l'archivio è pieno si scende a questo numero e si riprova: meglio
+   poche copie recenti che nessuno spazio per salvare i dati. */
+const SNAPSHOT_KEEP_ON_FULL = 20;
 
 function snapshotIntervalMs() {
   return settings().snapshotIntervalMinutes * 60 * 1000;
 }
 function snapshotRetentionDays() {
   return settings().snapshotRetentionDays;
+}
+
+/* Elimina le copie oltre le `keep` più recenti (o oltre il tetto) e dice quante
+   ne ha tolte. Non lancia: una copia non deve mai far fallire nient'altro. */
+async function sbHistoryTrim(keep) {
+  if (!USE_SUPABASE) return 0;
+  const limit = Math.max(1, Math.min(SNAPSHOT_MAX_COPIES, Number(keep) || SNAPSHOT_MAX_COPIES));
+  try {
+    const read = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?select=id&order=created_at.desc&offset=' + limit, { headers: sbHeaders() });
+    if (!read.ok) return 0;
+    const rows = await read.json();
+    if (!Array.isArray(rows) || !rows.length) return 0;
+    const ids = rows.map(function (row) { return String(Number(row && row.id) || 0); })
+      .filter(function (id) { return id !== '0'; })
+      /* Gli identificativi viaggiano nell'indirizzo: si tiene corto, tanto il
+         giro successivo toglie il resto. */
+      .slice(0, 400);
+    if (!ids.length) return 0;
+    const removed = await sbFetch(SB_URL + '/rest/v1/fuel_state_history?id=in.(' + ids.join(',') + ')', {
+      method: 'DELETE',
+      headers: sbHeaders({ Prefer: 'return=minimal' })
+    });
+    return removed.ok ? ids.length : 0;
+  } catch (e) {
+    return 0;
+  }
 }
 
 async function sbSnapshot() {
@@ -573,16 +610,26 @@ async function sbSnapshot() {
     return;
   }
   lastSnapshotAt = now;
-  try {
-    const r = await sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
+  const write = function () {
+    return sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'return=minimal' }),
       body: JSON.stringify([{ snapshot: fieldcrypto.sealState(state, process.env).state, schema_version: state.schemaVersion || 1 }])
     });
+  };
+  try {
+    let r = await write();
     if (r.status === 404) {
       historyReady = false;
       historyRetryAt = now + SNAPSHOT_RETRY_MS;
       return;
+    }
+    /* Archivio pieno (carico troppo grande o spazio esaurito): si libera subito
+       lo spazio scritto dalle copie e si riprova una volta. Il salvataggio dei
+       dati non deve mai dipendere dallo spazio delle copie. */
+    if (!r.ok && (r.status === 413 || r.status === 507)) {
+      const freed = await sbHistoryTrim(SNAPSHOT_KEEP_ON_FULL);
+      if (freed) r = await write();
     }
     historyReady = r.ok;
     if (!r.ok) return;
@@ -591,6 +638,9 @@ async function sbSnapshot() {
       method: 'DELETE',
       headers: sbHeaders({ Prefer: 'return=minimal' })
     });
+    /* Il tetto al numero di copie si applica a ogni giro: se l'amministratore
+       alza la conservazione, lo spazio non cresce senza limite. */
+    await sbHistoryTrim();
   } catch (e) {
     /* il backup non deve mai far fallire il salvataggio */
   }
@@ -683,6 +733,45 @@ async function sbHistoryInsert(snapshot, label) {
   if (!r.ok) throw new Error('scrittura copia HTTP ' + r.status + sbHttpHint(r.status));
   historyReady = true;
   return { ok: true, label: label || '' };
+}
+
+/* Copia giornaliera fuori dal database, nello Storage del progetto: compressa,
+   una al giorno, trenta giorni. La scrive il servizio quando il lavoro
+   periodico gira, quindi non dipende da un job esterno che può fermarsi senza
+   che nessuno lo sappia. Registra anche la ricevuta che legge `/opsz`, così la
+   sonda misura un lavoro che esiste davvero. */
+const OFFSITE_MAX_AGE_MS = 20 * 3600 * 1000;
+
+async function sbOffsiteBackup() {
+  if (!USE_SUPABASE || remoteOffline || !state) return { skipped: true };
+  const last = Number((state.ops && state.ops.lastBackupAt) || 0);
+  if (last && Date.now() - last < OFFSITE_MAX_AGE_MS) return { skipped: true };
+  const cfg = offsiteBook.config(process.env);
+  if (!cfg.useRemote) return { skipped: true };
+  const snapshot = JSON.parse(JSON.stringify(fieldcrypto.sealState(state, process.env).state));
+  /* Le sessioni non escono dal database: la copia serve ai dati, non agli
+     accessi, e ripristinarla non deve riaprire sessioni. */
+  snapshot.sessions = [];
+  const saved = await offsiteBook.put(cfg, fetch, { at: Date.now(), buffer: offsiteBook.pack(snapshot) });
+  if (!saved.ok) return { ok: false, error: saved.error };
+  await offsiteBook.prune(cfg, fetch, Date.now());
+  const previous = { ...(state.ops || {}) };
+  state.ops = { ...previous, lastBackupAt: Date.now(), lastBackupName: saved.name, lastBackupBytes: saved.bytes };
+  if (!(await persist())) state.ops = previous;
+  return { ok: true, name: saved.name, bytes: saved.bytes };
+}
+
+/* Legge una copia giornaliera dallo Storage: serve a chi ripristina e alla prova
+   di ripristino, senza passare dalla tabella dello storico. */
+async function sbOffsiteOpen(name) {
+  const wanted = String(name || '').replace(/[^A-Za-z0-9._-]/g, '');
+  if (!/^fuel-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(wanted)) throw new Error('nome della copia non valido');
+  const cfg = offsiteBook.config(process.env);
+  if (!cfg.useRemote) throw new Error('copia fuori dal database non disponibile');
+  const r = await sbFetch(cfg.url + '/storage/v1/object/' + encodeURIComponent(cfg.bucket) + '/' + wanted, { headers: { Authorization: 'Bearer ' + cfg.key, apikey: cfg.key } });
+  if (!r.ok) throw new Error('lettura copia HTTP ' + r.status);
+  const buffer = Buffer.from(await r.arrayBuffer());
+  return offsiteBook.unpack(buffer);
 }
 
 /* Restituisce true se il salvataggio è andato a buon fine. */
@@ -2325,6 +2414,14 @@ async function runScheduledWork(options) {
       const message = String((e && e.message) || e).slice(0, 200);
       state.ops = Object.assign({}, state.ops || {}, { restoreDrillAt: now, restoreDrillError: { at: now, message: message } });
     }
+  }
+  /* Copia giornaliera fuori dal database (una al giorno, trenta giorni): prima
+     dell'allarme, così una copia appena scritta azzera l'età invece di far
+     scattare un avviso per un lavoro che è appena stato fatto. */
+  try {
+    await sbOffsiteBackup();
+  } catch (e) {
+    console.error('Copia giornaliera: ' + ((e && e.message) || e));
   }
   /* Allarme backup: le soglie erano calcolate e nessuno le vedeva. Ora, se la
      copia fuori sede invecchia, il coach riceve un avviso. */
@@ -5849,7 +5946,9 @@ async function api(req, res, pathname, searchParams) {
       stale: ageMs > OPS_WINDOWS.backupMaxAgeMs,
       warnHours: OPS_WINDOWS.backupRecentMs / 3600000,
       stopHours: OPS_WINDOWS.backupMaxAgeMs / 3600000,
-      snapshotAt: lastSnapshotAt || null
+      snapshotAt: lastSnapshotAt || null,
+      name: String((state && state.ops && state.ops.lastBackupName) || ''),
+      bytes: Number((state && state.ops && state.ops.lastBackupBytes) || 0)
     });
   }
 
@@ -6232,7 +6331,28 @@ async function api(req, res, pathname, searchParams) {
     }
     try {
       const rows = await sbHistoryList(50);
-      return sendJson(res, 200, { available: true, backups: rows, labelsAvailable: historyLabel !== false, settings: { intervalMinutes: settings().snapshotIntervalMinutes, retentionDays: settings().snapshotRetentionDays } });
+      /* Copie giornaliere fuori dal database: si elencano qui perché sono la
+         rete di sicurezza quando lo storico non basta, e si ripristinano dalla
+         stessa tabella. Se l'elenco non arriva il pannello mostra solo lo
+         storico, invece di restare vuoto. */
+      let offsiteCopies = [];
+      let offsiteAvailable = false;
+      try {
+        const listed = await offsiteBook.list(offsiteBook.config(process.env), fetch);
+        if (listed.ok) {
+          offsiteAvailable = true;
+          offsiteCopies = listed.objects
+            .filter(function (o) { return /^fuel-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(o.name); })
+            .sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+        }
+      } catch (e) { /* l'elenco non è indispensabile */ }
+      return sendJson(res, 200, {
+        available: true,
+        backups: rows,
+        labelsAvailable: historyLabel !== false,
+        offsite: { available: offsiteAvailable, copies: offsiteCopies },
+        settings: { intervalMinutes: settings().snapshotIntervalMinutes, retentionDays: settings().snapshotRetentionDays }
+      });
     } catch (e) {
       return sendJson(res, 200, { available: false, reason: e.message, backups: [] });
     }
@@ -6409,6 +6529,15 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 400, { error: 'conferma mancante: inviare confirm: "RIPRISTINA"' });
     }
     let snapshot = body && body.snapshot;
+    /* Copia giornaliera nello Storage: si legge da lì, non dallo storico. È la
+       strada che resta quando la tabella delle copie è il problema. */
+    if (!snapshot && body && body.offsite) {
+      try {
+        snapshot = await sbOffsiteOpen(body.offsite);
+      } catch (e) {
+        return sendJson(res, 404, { error: e.message });
+      }
+    }
     if (!snapshot && body && body.id) {
       try {
         const row = await sbHistoryGet(body.id);

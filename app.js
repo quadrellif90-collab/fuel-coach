@@ -2839,10 +2839,17 @@
       case 'adminRestore': {
         if (!isAdmin()) return;
         var backupId = el.getAttribute('data-id');
-        confirmDialog('Ripristinare questa copia?',
+        /* Due sorgenti, un solo ripristino: lo storico nel database e la copia
+           giornaliera nello Storage (`data-name`). Il server distingue dal
+           campo presente nel corpo. */
+        var offsiteName = el.getAttribute('data-name');
+        var offsiteDay = String(offsiteName || '').replace(/^fuel-/, '').replace(/\.json\.gz$/, '');
+        confirmDialog(offsiteName ? 'Ripristinare la copia del ' + offsiteDay + '?' : 'Ripristinare questa copia?',
           'Lo stato attuale viene prima copiato, poi sostituito con quello scelto. Piani e messaggi successivi alla copia andranno persi.',
           'Ripristina', function () {
-            api('POST', '/api/admin/restore', { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
+            api('POST', '/api/admin/restore', offsiteName
+              ? { offsite: offsiteName, confirm: 'RIPRISTINA' }
+              : { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
               closeModal();
               /* Il tempo come il server lo misura: millisecondi sotto il
                  secondo, secondi sopra, senza arrotondare via il dato. */
@@ -3926,27 +3933,29 @@
     }
   }
 
-  /* Età del backup cifrato fuori sede (GitHub): un fermo dei job pianificati si
-     vede qui prima che la sonda `/opsz` scatti sulle 72 ore. */
+  /* Età della copia giornaliera fuori dal database. Vive nello Storage del
+     progetto, non in `fuel_state_history`; la scrive il servizio quando il
+     lavoro periodico gira, quindi non c'è un job esterno da controllare. */
   function backupAgeHtml(st) {
-    if (!st) return '<b>Backup cifrato fuori sede</b><p class="hint" style="margin:6px 0 0">Stato non disponibile in questo momento.</p>';
+    if (!st) return '<b>Copia giornaliera fuori dal database</b><p class="hint" style="margin:6px 0 0">Stato non disponibile in questo momento.</p>';
     var warn = Number(st.warnHours) || 36;
     var stop = Number(st.stopHours) || 72;
     var badge, body;
     if (!st.at) {
-      badge = '<span class="badge bad">mai eseguito</span>';
-      body = 'Nessun backup cifrato fuori sede è ancora stato registrato.';
+      badge = '<span class="badge warn">non ancora scritta</span>';
+      body = 'Il servizio ne scrive una al giorno appena l’archivio è pronto.';
     } else {
       var h = Number(st.hours) || 0;
       badge = st.stale ? '<span class="badge bad">' + esc(h) + ' ore</span>'
         : (st.recent ? '<span class="badge ok">' + esc(h) + ' ore</span>'
           : '<span class="badge warn">' + esc(h) + ' ore</span>');
-      body = 'Ultimo backup cifrato fuori sede: ' + esc(when(st.at)) + ' · ' + esc(h) + ' ' + plur(h, 'ora', 'ore') + ' fa.';
+      body = 'Ultima copia: ' + esc(when(st.at)) + ' · ' + esc(h) + ' ' + plur(h, 'ora', 'ore') + ' fa' +
+        (st.name ? ' · ' + esc(st.name) + (Number(st.bytes) ? ' (' + esc(Math.max(1, Math.round(Number(st.bytes) / 1024))) + ' KB compressi)' : '') : '') + '.';
     }
-    return '<b>Backup cifrato fuori sede</b> ' + badge +
+    return '<b>Copia giornaliera fuori dal database</b> ' + badge +
       '<p class="hint" style="margin:6px 0 0">' + body +
-      ' Avviso oltre ' + esc(warn) + ' ore, allarme oltre ' + esc(stop) + ' ore (sonda <code>/opsz</code>).' +
-      ' Se è fermo, avvia «Backup dati» da GitHub → Actions → Run workflow.</p>';
+      ' Sta nello Storage del progetto, compressa, trenta giorni: è separata dal database, quindi un errore sull’archivio non la porta via con sé.' +
+      ' Avviso oltre ' + esc(warn) + ' ore, allarme oltre ' + esc(stop) + ' (sonda <code>/opsz</code>).</p>';
   }
 
   /* Backup: raggiungibile dalla barra laterale e dal menu "Altro" su telefono. */
@@ -4262,8 +4271,24 @@
     var d = ADMIN_DATA.backups;
     if (!d) return '';
     var offsite = '<div class="notice" style="margin-bottom:10px">' + backupAgeHtml(ADMIN_DATA.backupStatus) + '</div>';
+    /* Copie giornaliere fuori dal database: elenco e ripristino dalla stessa
+       tabella. Si mostrano anche quando lo storico nel database non risponde,
+       perché è proprio lì che servono di più. */
+    var dailyCopies = (d.offsite && d.offsite.copies) || [];
+    var daily = dailyCopies.length
+      ? '<div class="notice" style="margin-bottom:10px"><b>Copie giornaliere fuori dal database</b>' +
+        '<p class="hint" style="margin:6px 0 8px">Nello Storage del progetto, compresse, una al giorno per trenta giorni. Le scrive il servizio: non c\'è niente da avviare.</p>' +
+        '<div class="table-wrap"><table class="table"><thead><tr><th>Giorno</th><th>Dimensione</th><th></th></tr></thead><tbody>' +
+        dailyCopies.map(function (c) {
+          var size = Number(c.bytes) || 0;
+          var day = String(c.name || '').replace(/^fuel-/, '').replace(/\.json\.gz$/, '');
+          return '<tr><td>' + esc(day) + '</td>' +
+            '<td class="hint">' + (size ? esc(Math.max(1, Math.round(size / 1024))) + ' KB' : '—') + '</td>' +
+            '<td style="white-space:nowrap"><button class="btn sm ghost" data-act="adminRestore" data-name="' + esc(c.name) + '">Ripristina</button></td></tr>';
+        }).join('') + '</tbody></table></div></div>'
+      : '';
     if (!d.available) {
-      return offsite + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
+      return offsite + daily + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
         '<p class="hint" style="margin-top:10px">Puoi comunque scaricare l\'archivio completo con <b>Scarica tutto</b>, oppure usare il backup manuale dalla barra laterale.</p>' +
         /* La prova di ripristino riguarda la copia fuori sede: si mostra anche
            quando lo storico interno non è disponibile. */
@@ -4287,7 +4312,7 @@
       ? '<div class="notice" style="margin-bottom:10px"><b>Tipo di copia non disponibile</b>' +
         '<p class="hint" style="margin:6px 0 0">Il database non ha la colonna dell\'etichetta, quindi ogni copia appare «automatica». Per attivarla, esegui nel SQL Editor di Supabase: <code>alter table fuel_state_history add column if not exists label text;</code></p></div>'
       : '';
-    return offsite +
+    return offsite + daily +
       '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
