@@ -1,6 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.53 (telefono in una colonna, schede a capo); M15 6/8, 79/91.
+Ultimo aggiornamento: 03/12/2026 — rilascio 4.44.54 (prove nella build, guida «solo cloud»); M15 6/8, 79/91.
+
+## Rilascio 4.44.54 — le prove nella build, quattro account e nessuna macchina
+
+- **Richiesta del titolare**: tutto nel cloud a costo zero, meno siti da
+  configurare, senza workstation fisica; GitHub Actions non è più disponibile.
+- **`Dockerfile`**: un passaggio `prova` (`FROM node:22-slim AS prova`,
+  `COPY . .`, `RUN npm run check && npm test`) esegue i controlli e la suite Node
+  prima dell'immagine pubblicata; il passaggio non entra nell'immagine e la
+  produzione resta sulla versione precedente se un controllo cade.
+- **`.dockerignore`**: tolti `.github` e `test`, aggiunti `artifacts` e
+  `PACCHETTO.txt`; `.env.example` resta con `!.env.example` perché
+  `test/strava-webhook.test.js` lo legge.
+- **`Docs/SOLO-CLOUD.md`**: quattro account — GitHub (solo codice), Render
+  (build, prove, servizio, HTTPS), Supabase (archivio), Resend (posta). Sveglia
+  già accesa: il health check di Render chiama `/readyz` una volta ogni ~4
+  secondi (6.221 chiamate in 438 minuti, misurate); `keepalive.yml` è solo una
+  seconda sveglia e si può togliere. Backup: «Scarica tutto» una volta al mese
+  (la copia cifrata del workflow richiede Actions). Password persa: variabile su
+  Render → Environment e redeploy, senza leggere i log e senza Actions.
+- **Non verificato**: la build di Render su questo commit; i test browser non
+  girano nella build (restano fuori, ~+2 minuti, per scelta).
+
 
 ## Rilascio 4.44.53 — il telefono torna a posto
 

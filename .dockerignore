@@ -1,9 +1,12 @@
 .git
-.github
 data
 node_modules
 coverage
+artifacts
+PACCHETTO.txt
 *.log
 .env
 .env.*
-test
+# `.env.example` è solo nomi di variabili, e la prova lo legge: resta nel
+# contesto della build (l'immagine finale non lo copia comunque).
+!.env.example

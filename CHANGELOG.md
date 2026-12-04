@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.44.54] — 2026-12-03
+
+### Le prove girano nella build: niente GitHub Actions e niente macchina
+
+- **`Dockerfile`**: un passaggio `prova` esegue `npm run check` e la **suite
+  Node** prima di costruire l'immagine pubblicata, che resta senza file di prova.
+  Un push che rompe qualcosa non arriva in produzione, senza un servizio di CI.
+  Se un controllo cade, il log della build dice quale e la produzione resta sulla
+  versione precedente.
+- **`.dockerignore`**: `.github`, `test` e `.env.example` restano nel contesto
+  della build (le prove li leggono); `artifacts` e `PACCHETTO.txt` ne escono.
+  L'immagine finale non li copia comunque.
+- **`Docs/SOLO-CLOUD.md`**: quattro account — GitHub (solo codice), Render
+  (build, controlli, servizio, HTTPS), Supabase (archivio), Resend (posta) — con
+  che cosa si configura una volta, la sveglia già accesa (il health check di
+  Render chiama `/readyz` una volta ogni ~4 secondi: 6.221 chiamate in 438
+  minuti), il backup manuale mensile, il recupero password dalle variabili di
+  Render, i limiti del piano gratuito e che cosa si perde (la prova di ripristino
+  cifrata automatica e i test browser, che restano fuori dalla build).
+- **Prova**: la build di Render su questo commit; se i controlli cadono la
+  produzione resta sulla 4.44.53.
+
+
 ## [4.44.53] — 2026-12-03
 
 ### Il telefono torna a posto: una colonna sola, schede a capo, piede che non copre

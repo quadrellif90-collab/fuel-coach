@@ -1,3 +1,15 @@
+# ---------- prova: la suite gira nella build, non in un servizio di CI ----------
+# Le prove della CI (Node 22) girano qui: un push che rompe qualcosa non arriva
+# in produzione, senza GitHub Actions e senza una macchina di chi sviluppa. Il
+# passaggio non entra nell'immagine finale (niente file di prova nel pacchetto).
+# Se un controllo cade, il log della build dice quale e la produzione resta sulla
+# versione precedente: nessun disservizio, nessun deploy a metà.
+FROM node:22-slim AS prova
+WORKDIR /app
+COPY . .
+RUN npm run check && npm test
+
+# ---------- immagine pubblicata ----------
 FROM node:22-slim
 
 WORKDIR /app
