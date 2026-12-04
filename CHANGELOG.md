@@ -33,6 +33,10 @@
 - **`/api/admin/restore`**: accetta `offsite: 'fuel-AAAA-MM-GG.json.gz'` oltre a
   `id` e `snapshot`; il ripristino resta uno solo, con la stessa conferma, gli
   stessi controlli e le stesse pietre tombali.
+- **La ricevuta vale solo con la copia**: `sbOffsiteBackup` riscrive subito la
+  copia se `lastBackupAt` non è accompagnato dal nome dell'oggetto
+  (`lastBackupName`). Le ricevute arrivate dal job di GitHub non dimostrano che
+  una copia esista, e non devono rimandare di un giorno la prima copia vera.
 - **Prova**: `test/offsite.test.js` — nome del giorno (due salvataggi lo stesso
   giorno sono la stessa copia), compressione che si riapre, scadenza che non
   tocca oggetti con altri nomi, caricamento con un finto Storage, nessun finto

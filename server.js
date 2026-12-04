@@ -745,7 +745,11 @@ const OFFSITE_MAX_AGE_MS = 20 * 3600 * 1000;
 async function sbOffsiteBackup() {
   if (!USE_SUPABASE || remoteOffline || !state) return { skipped: true };
   const last = Number((state.ops && state.ops.lastBackupAt) || 0);
-  if (last && Date.now() - last < OFFSITE_MAX_AGE_MS) return { skipped: true };
+  const named = String((state.ops && state.ops.lastBackupName) || '');
+  /* La ricevuta vale solo se nomina la copia che sta nello Storage: quelle
+     scritte prima della 4.44.55 arrivavano dal job di GitHub e non dimostrano
+     che la copia esista. Senza un nome, la copia si scrive subito. */
+  if (last && named && Date.now() - last < OFFSITE_MAX_AGE_MS) return { skipped: true };
   const cfg = offsiteBook.config(process.env);
   if (!cfg.useRemote) return { skipped: true };
   const snapshot = JSON.parse(JSON.stringify(fieldcrypto.sealState(state, process.env).state));
