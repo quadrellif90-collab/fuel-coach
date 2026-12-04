@@ -15,8 +15,8 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 | Chiave AI | **della persona**: ognuno mette la propria, sigillata sul suo account; nessun segreto globale |
 | Messaggi | thread per atleta fra coach, nutrizionisti e atleta; l'amministratore legge e non vi scrive |
 | Separazione dei compiti | **accesa di default**: il coach non scrive nutrizione e salute, il nutrizionista non scrive l'allenamento; si spegne dal pannello |
-| Backup | storico orario nel database (14 giorni) + artefatto cifrato su GitHub (7 giorni) |
-| Ripristino | esiste, prova automatica di ripristino isolato nel workflow backup (4.11.0) e ripristino eseguito in produzione (4.19.0) |
+| Backup | storico orario nel database (14 giorni, tetto 200 copie) + copia giornaliera nello Storage del progetto (30 giorni) |
+| Ripristino | esiste, dal pannello Backup: storico e copie giornaliere; prova automatica di ripristino isolato nel lavoro periodico (4.11.0) e ripristino eseguito in produzione (4.19.0) |
 | Consegna | [CONSEGNA.md](CONSEGNA.md): passo per il cliente, variabili, checklist; `node scripts/package.js` dice se il pacchetto è completo |
 | Hosting | Render Free: sospensione dopo 15 minuti di inattività |
 | Pagamenti | **nessuno**: non c'è abbonamento, non c'è fattura, non c'è un "cliente" nel modello |

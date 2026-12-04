@@ -25,11 +25,12 @@ la versione delle condizioni la fa ricomparire a tutti.
 
 **Se la password è dimenticata** (una delle due, o entrambe):
 
-1. GitHub → **Actions** → *Reimposta password* → **Run workflow**.
-2. Il servizio genera due password nuove, chiude tutte le sessioni e le scrive nel
-   **riepilogo del run** (tabella «Password reimpostate»). Si leggono una volta
-   sola: copiale subito.
-3. Entra e cambiale: coach → Menù → **Password**; amministratore →
+1. Render → il servizio → **Environment**: cambia `ADMIN_PASSWORD` con una
+   password nuova e premi **Save changes** (in alternativa, se le Actions sono
+   riaccese: GitHub → Actions → *Reimposta password* → Run workflow).
+2. Render ricostruisce e riparte; il servizio non tocca i dati, cambia solo la
+   credenziale con cui si entra.
+3. Entra e cambiala: coach → Menù → **Password**; amministratore →
    Amministrazione → Manutenzione → **Cambia la mia password**.
 
 ---
@@ -172,9 +173,11 @@ resta chiuso fuori e le sessioni già aperte non cadono.
 
 - **Copie orarie** dentro Supabase, conservate 14 giorni (quando il servizio è
   sveglio; se dorme, le copie si diradano).
-- **Copia cifrata fuori sede**, ogni notte (02:23) e alle 14:23, caricata come
-  artefatto su GitHub e tenuta 7 giorni. Il workflow la riscarica e la ripristina
-  in isolamento: se una copia non si apre, il run diventa rosso.
+- **Copia giornaliera** compressa nello Storage del progetto (bucket privato
+  `fuel-backups`), tenuta 30 giorni, senza le sessioni. La scrive il servizio da
+  solo e si ripristina dal pannello Backup come le altre.
+- **Copia cifrata presso un altro fornitore**: solo se riaccendi a mano il
+  workflow `backup.yml` (Actions → Run workflow). Non parte più da solo.
 - **Prima di ogni ripristino** il sistema salva una copia «pre-ripristino».
 - **Una cancellazione non torna indietro**: se un atleta ha chiesto la
   cancellazione, anche ripristinando una copia vecchia non riappare.

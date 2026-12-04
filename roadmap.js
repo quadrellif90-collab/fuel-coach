@@ -51,7 +51,8 @@ const RULES = [
     { file: 'server.js', has: 'const TERMS_VERSION = ' }
   ] },
   { id: 'M0-05', evidence: [
-    { file: '.github/dependabot.yml' },
+    /* Dependabot è stato tolto insieme alle Actions: senza CI da tenere
+       aggiornata, le sue proposte settimanali erano solo rumore. */
     { file: '.github/workflows/ci.yml', has: 'node-version: [20, 22, 24]' },
     { file: '.github/workflows/ci.yml', has: 'Nessun segreto nel repository' }
   ] },

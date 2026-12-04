@@ -396,22 +396,32 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   assert.match(server, /function wakeScheduledWork/, 'manca la funzione della sveglia');
   assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
 
-  /* Ogni dieci minuti, ma lontano dallo scatto dell'ora: GitHub dichiara più
-     ritardi e scarti proprio su :00. */
-  const keepalive = read('.github/workflows/keepalive.yml');
-  assert.match(keepalive, /cron: '7,17,27,37,47,57 \* \* \* \*'/, 'la sveglia deve girare ogni dieci minuti, fuori dallo scatto dell\'ora');
-  assert.doesNotMatch(keepalive, /cron: '\*\/10 \* \* \* \*'/, 'la sveglia non deve tornare allo scatto dell\'ora');
-  const backupYml = read('.github/workflows/backup.yml');
-  assert.match(backupYml, /cron: '23 2 \* \* \*'/, 'manca la corsa notturna del backup');
-  assert.match(backupYml, /cron: '23 14 \* \* \*'/,
-    'serve una seconda corsa: GitHub ritarda o salta i job pianificati');
+  assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
 });
 
-test('gli aggiornamenti delle azioni arrivano da soli', function () {
-  const dependabot = read('.github/dependabot.yml');
-  assert.match(dependabot, /package-ecosystem: github-actions/, 'Dependabot deve seguire le GitHub Actions');
-  assert.match(dependabot, /interval: weekly/, 'un controllo a settimana basta');
-  assert.match(dependabot, /open-pull-requests-limit: 5/, 'le proposte non devono diventare una raffica');
+test('nessun workflow parte da solo: ogni corsa rifiutata mandava un’email', function () {
+  /* Le Actions sono bloccate da un problema di fatturazione: ogni corsa viene
+     rifiutata con un'email. Il keepalive ogni dieci minuti erano ~144 email al
+     giorno, più otto job rifiutati a ogni push. I file restano nel repository
+     come documento, pronti per essere avviati a mano. */
+  const workflowDir = path.join(root, '.github/workflows');
+  const workflows = fs.readdirSync(workflowDir).filter(function (name) { return /\.ya?ml$/.test(name); });
+  assert.ok(workflows.length >= 5, 'i workflow restano nel repository come documento');
+  workflows.forEach(function (name) {
+    const text = read('.github/workflows/' + name);
+    const triggers = text.slice(0, text.indexOf('\njobs:'));
+    assert.doesNotMatch(triggers, /^\s+push:/m, name + ': parte da solo a ogni push');
+    assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': parte da solo a un orario');
+    assert.doesNotMatch(triggers, /^\s+pull_request:/m, name + ': parte da solo a ogni richiesta');
+    assert.match(triggers, /workflow_dispatch:/, name + ': deve restare avviabile a mano');
+  });
+});
+
+test('Dependabot non apre proposte mentre le Actions sono spente', function () {
+  /* Una proposta di Dependabot fa partire la CI e ogni corsa rifiutata manda
+     un'email: senza CI da tenere aggiornata, il file settimanale è solo rumore. */
+  assert.equal(fs.existsSync(path.join(root, '.github/dependabot.yml')), false,
+    'Dependabot aprirebbe una proposta a settimana e farebbe partire la CI');
 });
 
 test('la sveglia funziona anche senza CRON_SECRET', function () {

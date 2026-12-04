@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.55** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.56** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -33,8 +33,8 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 [ROADMAP.md](ROADMAP.md) ha 15 milestone e 91 passi con un obiettivo verificabile
 ciascuno. Lo stato non è scritto a mano: `roadmap.js` dichiara per ogni passo la
 prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
-riepilogo, e il workflow **Roadmap** lo salva da sé a ogni push su `main`. La CI
-controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
+riepilogo; il workflow **Roadmap** lo salva quando lo si avvia a mano (Actions →
+Run workflow) o in locale con `node scripts/roadmap.js`. La CI controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
 roadmap non può restare indietro rispetto al lavoro fatto.
 
 ## Struttura delle cartelle
@@ -89,7 +89,7 @@ restano solo i file che il sito serve o che i test leggono (`README`,
 - `Dockerfile` — immagine del server (Node 22-slim)
 - `manifest.json` — manifest PWA per installazione su dispositivo
 - `sw.js` — service worker per caching offline
-- `.github/workflows/backup.yml` — backup automatico giornaliero su GitHub Actions
+- `.github/workflows/backup.yml` — copia cifrata su GitHub, solo a mano (i workflow non partono più da soli)
 - `SECURITY.md` — controlli prima di ogni commit e deploy
 - `PRIVACY.md` — come l'applicazione tratta i dati
 
@@ -325,7 +325,7 @@ Lo stato JSON include `schemaVersion`. `migrations.js` applica aggiornamenti add
 
 ## Deploy
 
-Il repository è collegato a Render, che ricostruisce il servizio a ogni push su `main` usando il `Dockerfile`. La pipeline GitHub Actions verifica sintassi, test, assenza di segreti e assenza di file di dati tracciati: se uno di questi controlli fallisce, il commit non va pubblicato.
+Il repository è collegato a Render, che ricostruisce il servizio a ogni push su `main` usando il `Dockerfile`. La build esegue `npm run check` e la suite Node: se un controllo fallisce, la produzione resta sulla versione precedente e il log della build dice quale. I workflow in `.github/workflows/` non partono più da soli (le Actions sono bloccate da un problema di fatturazione): si avviano a mano.
 
 L'anteprima dell'app (`<slug>--preview.freemilk.app`) costruisce lo stesso `Dockerfile` su Cloud Run ed è privata: non riceve le variabili di Render, quindi senza `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` usa un archivio temporaneo che si azzera al riavvio. Le chiavi si registrano nelle impostazioni API del progetto FreeMilk e arrivano al server dalla pubblicazione successiva. Con lo stesso progetto Supabase del sito pubblicato, anteprima e sito condividono dati e credenziali.
 

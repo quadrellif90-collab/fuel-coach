@@ -1,12 +1,13 @@
 name: Keepalive
 
-# Seconda sveglia: GitHub può ritardare o saltare i job pianificati.
-# SITE_URL è facoltativo; con CRON_SECRET la coda parte subito, senza il
-# segreto si usa /api/ping, che fa comunque il lavoro periodico.
+# Non parte da solo. Girava ogni dieci minuti e ogni corsa veniva rifiutata per
+# la fatturazione: erano circa 144 email al giorno. La sveglia non serve più:
+# il health check di Render chiama `/readyz` ogni pochi secondi e `/readyz` fa
+# partire il lavoro periodico. SITE_URL è facoltativo; con CRON_SECRET la coda
+# parte subito, senza il segreto si usa `/api/ping`. Da avviare a mano
+# (Actions → Keepalive → Run workflow) solo se serve una sveglia esplicita.
 
 on:
-  schedule:
-    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
 
 permissions:

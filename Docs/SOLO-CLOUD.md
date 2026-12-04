@@ -43,9 +43,18 @@ Quindi:
 - **push** → build (controlli e prove, ~2 minuti) → deploy → `/healthz`;
 - se un controllo cade, la produzione resta sulla versione precedente (nessun
   disservizio) e il log della build dice quale;
-- i workflow in `.github/workflows/` restano nel repository ma non girano: sono
-  un'opzione, non un ingranaggio. `keepalive.yml`, `backup.yml` e
-  `reset-passwords.yml` non servono più a niente di quello che serve davvero.
+- **i workflow in `.github/workflows/` non partono più da soli**: i trigger
+  automatici (push, schedule, pull_request) sono stati tolti, perché ogni corsa
+  rifiutata per la fatturazione mandava un'email — erano ~144 email al giorno
+  dalla sveglia ogni dieci minuti e otto job a ogni push. Restano nel repository
+  come documento e si avviano a mano da Actions → Run workflow;
+- **Dependabot è stato tolto**: senza una CI da tenere aggiornata, le sue
+  proposte settimanali facevano solo partire altre corse.
+
+Cosa servono ancora quei file, a mano: `backup.yml` per una copia cifrata
+presso un altro fornitore, `provenance.yml` per rigenerare `PROVENANCE.txt`,
+`roadmap.yml` per allineare le caselle, `reset-passwords.yml` per il recupero
+della password dell'amministratore, `cleanup-branches.yml` per i branch vecchi.
 
 ## La sveglia: già accesa
 

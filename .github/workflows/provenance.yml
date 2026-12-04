@@ -1,13 +1,12 @@
 name: Impronta dei sorgenti
 
-# Rigenera PROVENANCE.txt (SHA-256 di ogni file) a ogni push su main e lo salva
-# da sé, come fa la roadmap: è la prova della paternità e il modo di accorgersi di
-# una modifica fatta fuori dal repository. Il commit porta [skip ci] per non
-# riavviare la pipeline su un file che cambia solo lui.
+# Rigenera PROVENANCE.txt (SHA-256 di ogni file). Non parte da solo: le Actions
+# sono spente per la fatturazione e ogni corsa rifiutata mandava un'email. Si
+# avvia a mano (Actions → Impronta dei sorgenti → Run workflow) oppure in locale
+# con `node scripts/provenance.js`. Il commit porta [skip ci] perché il file
+# cambia solo lui.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -77,8 +77,8 @@ carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
 | Voce | Valore |
 |---|---|
 | Repository | `quadrellif90-collab/fuel-coach` (privato) |
-| CI | `.github/workflows/ci.yml`: sintassi, test, segreti, file di dati tracciati, anteprima Supabase |
-| Backup | `.github/workflows/backup.yml`: ogni giorno alle 02:00 scarica lo stato da Supabase, lo cifra con AES-256 e lo conserva come artefatto per 7 giorni |
+| CI | `.github/workflows/ci.yml`: sintassi, test, segreti, file di dati tracciati, anteprima Supabase. Non parte da sola (fatturazione GitHub): si avvia a mano |
+| Backup | `.github/workflows/backup.yml`: scarica lo stato da Supabase, lo cifra con AES-256 e lo conserva come artefatto per 7 giorni. Non parte da solo: la copia automatica la scrive il servizio |
 
 ### Anteprima FreeMilk
 
@@ -572,6 +572,11 @@ le corse *pianificate* di `keepalive.yml` sono arrivate **una al giorno**
 parte, ma **non si può contare sulla sua puntualità**: GitHub dichiara che i job
 pianificati vengono ritardati o scartati nei periodi di carico.
 
+**Dal 04/12/2026 i trigger automatici sono stati tolti da tutti i workflow**: le
+Actions sono bloccate da un problema di fatturazione e ogni corsa rifiutata mandava
+un'email (la sveglia ogni dieci minuti erano ~144 email al giorno, più otto job a
+ogni push). I file restano, si avviano a mano da Actions → Run workflow.
+
 Sul sonno del servizio: la scheda *Events* di Render contiene **solo eventi di
 deploy** (una decina nelle ultime 21 ore, tutti da push su `main`), nessuno
 spegnimento registrato. I riavvii attribuiti all'inattività in una prima stesura
@@ -588,7 +593,8 @@ sotto.
   indipendente dal health check di Render;
 - **in alternativa**: il workflow `keepalive.yml` incluso, che chiama `/readyz`
   e, con `CRON_SECRET` su Render e nei secret GitHub, anche
-  `POST /api/cron/tick` — meglio di niente, ma con la frequenza misurata sopra;
+  `POST /api/cron/tick` — si avvia **a mano** (Actions → Run workflow): non
+  parte più da solo, perché ogni corsa rifiutata mandava un'email;
 - **unica garanzia**: istanza sempre accesa (piano a pagamento di Render).
 
 La lacuna si vede da sola, con tre cifre in `GET /opsz` (pubblica):
@@ -759,12 +765,10 @@ Un backup mai fatto (`backupHours: null`) è un allarme, non un valore neutro.
 
 I job pianificati di GitHub sono **best-effort**: possono ritardare sotto carico
 e, se il carico è alto, i run in coda possono essere scartati senza lasciare
-traccia né email. I minuti allo scatto dell'ora sono i più congestionati: per
-questo il Keepalive gira a `7,17,27,37,47,57` e il backup alle `2:23`. Spostare
-il minuto riduce il rischio, non lo elimina; per una garanzia serve uno
-scheduler esterno che chiami l'API `workflow_dispatch`. In caso di backup fuori
-sede fermo, avvia il workflow «Backup dati» a mano (Actions → Run workflow) e
-`/opsz` torna verde alla ricevuta.
+traccia né email. Dal 04/12/2026 i workflow **non partono più da soli** (ogni
+corsa rifiutata per la fatturazione mandava un'email): si avviano a mano da
+Actions → Run workflow. Per una sveglia garantita serve uno scheduler esterno
+gratuito (cron-job.org, UptimeRobot) su `/api/ping` ogni cinque minuti.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
 
 Nel browser persistono solo interfaccia e preferenze. I dati privati richiedono

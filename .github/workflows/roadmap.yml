@@ -1,11 +1,11 @@
 name: Roadmap
 
 # Lo stato dei passi non si aggiorna a mano: questo workflow ricalcola le
-# caselle leggendo il codice e salva il risultato. Se il file cambia, il commit
-# porta `[skip ci]` perché la modifica è solo documentale.
+# caselle leggendo il codice e salva il risultato. Non parte da solo: le Actions
+# sono spente per la fatturazione e ogni corsa rifiutata mandava un'email. Il
+# file resta pronto per essere avviato a mano (Actions → Roadmap → Run workflow).
+# In locale: `node scripts/roadmap.js`; la CI controlla la coerenza con --check.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

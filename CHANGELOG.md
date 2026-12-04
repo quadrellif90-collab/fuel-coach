@@ -1,5 +1,45 @@
 # Changelog
 
+## [4.44.56] — 2026-12-04
+
+### Le email continue: le Actions non partono più da sole
+
+- **Il difetto, misurato**: ogni push faceva partire **sette workflow**
+  (`ci`, `roadmap`, `provenance`, `reset-passwords`, `backup`,
+  `cleanup-branches`, `keepalive`) e **ogni corsa veniva rifiutata** con
+  «recent account payments have failed or your spending limit needs to be
+  increased». `keepalive` girava **ogni dieci minuti**: da solo erano ~144 email
+  al giorno. Verificato su GitHub: `main` (`b30c670`) con **7 job falliti, 2
+  annullati, 1 passato, 2 saltati**, ogni job con lo stesso messaggio.
+- **Trigger tolti, file lasciati**: `ci.yml`, `backup.yml`, `keepalive.yml`,
+  `roadmap.yml`, `provenance.yml`, `reset-passwords.yml` e
+  `cleanup-branches.yml` conservano un solo `on: workflow_dispatch`. Non partono
+  più a un push, a un orario o a una pull request; restano avviabili a mano.
+- **`dependabot.yml` tolto**: senza una CI da tenere aggiornata, le sue proposte
+  settimanali facevano solo partire altre corse. La regola `M0-05` in `roadmap.js`
+  ora si prova con le due righe di `ci.yml` (matrice Node 20/22/24 e controllo
+  dei segreti), e il passo in `ROADMAP.md` dice la stessa cosa.
+- **Niente si perde**: controlli e prove girano già a ogni deploy nel passaggio
+  `prova` del `Dockerfile`, e la copia di sicurezza la scrive il servizio (una
+  all'ora nello storico, una al giorno nello Storage). Workflow e
+  `PROVENANCE.txt` si avviano a mano: `node scripts/roadmap.js` e
+  `node scripts/provenance.js`.
+- **Prove**: `test/regression.test.js` — nuovo controllo che legge ogni file di
+  `.github/workflows/` e verifica che non abbia trigger automatici (push,
+  schedule, pull_request) e che resti `workflow_dispatch`; e che
+  `.github/dependabot.yml` non ci sia. `test/roadmap.test.js` — il workflow
+  Roadmap non deve partire da un push. Le prove della sveglia (`/api/ping`,
+  `/readyz`, `wakeScheduledWork`) restano: la sveglia *può* esistere, semplicemente
+  nessuno la chiama più da sola.
+- **Difetto trovato provando**: `PORT=0` era letto come `8080` (`Number('0') || 8080`
+  scarta lo zero), quindi tre prove HTTP si contendevano la stessa porta e
+  fallivano con «server non avviato» / `EADDRINUSE`. Ora `PORT=0` chiede al
+  sistema una porta libera: la suite passa **664/664** (era 661/664).
+- **Documenti allineati**: `Docs/SOLO-CLOUD.md` (perché i file restano e a mano
+  cosa servono), `Docs/ADMIN.md` (le righe CI e Backup, la misura di novembre,
+  l'alternativa Keepalive), `Docs/GUIDA-COACH.md` (recupero password e copie),
+  `Docs/RUNBOOK.md`, `Docs/COMMERCIAL.md`, `Docs/PROPRIETA.md`, `README.md`.
+
 ## [4.44.55] — 2026-12-04
 
 ### Le copie non riempiono l'archivio e non dipendono più da GitHub

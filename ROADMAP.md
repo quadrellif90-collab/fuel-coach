@@ -7,7 +7,8 @@ stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
 passo, quale prova lo chiude — un file che deve esistere, una riga che deve
 comparire nel codice, una riga che non deve più comparire — e
 `scripts/roadmap.js` rilegge le prove, riallinea le caselle e il riepilogo. Il
-workflow **Roadmap** salva l'allineamento da sé a ogni push su `main`; la CI
+workflow **Roadmap** salva l'allineamento quando lo si avvia a mano (Actions →
+Run workflow) o in locale (`node scripts/roadmap.js`); la CI
 controlla che ogni passo abbia una regola e ogni regola abbia un passo.
 
 Chiudere un passo significa **scrivere il codice**, non barrare una casella.
@@ -42,8 +43,8 @@ repository, non promesse.
   - *Prova*: `LICENSE`, intestazione `X-Copyright` e rotta `/api/license` in `routes/public.js`.
 - [x] **M0-04** Condizioni e privacy accettate al primo accesso, con versione e data
   - *Prova*: `TERMS_VERSION` nel server, `privacy.js`, registro `terms.accept`.
-- [x] **M0-05** CI su tre versioni di Node, segreti e dipendenze
-  - *Prova*: matrice 20/22/24, controllo segreti, `dependabot.yml`.
+- [x] **M0-05** CI su tre versioni di Node e controllo dei segreti
+  - *Prova*: matrice 20/22/24 e controllo segreti in `ci.yml`.
 - [x] **M0-06** Regole visive scritte e verificate
   - *Prova*: `Docs/DESIGN.md`, `test/ui.test.js`.
 - [x] **M0-07** Le sonde misurano lavoro, uptime e chiamate ricevute

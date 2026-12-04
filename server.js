@@ -52,7 +52,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.55';
+let APP_VERSION = '4.44.56';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -63,7 +63,12 @@ const JOBS_DISABLED = process.env.NODE_ENV === 'test' && process.env.FC_DISABLE_
 
 const LOADS_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
 
-const PORT = Number(process.env.PORT) || 8080;
+/* `PORT=0` è una richiesta vera: «scegli tu una porta libera». Con
+   `Number('0') || 8080` lo zero spariva e il servizio prendeva la 8080, che le
+   prove in parallelo si contendevano: tre prove HTTP restavano senza servizio
+   con «server non avviato» e `EADDRINUSE`. */
+const PORT_ENV = String(process.env.PORT == null ? '' : process.env.PORT).trim();
+const PORT = PORT_ENV && Number.isFinite(Number(PORT_ENV)) ? Number(PORT_ENV) : 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const COACH_USER = (process.env.COACH_USER || 'coach').trim();

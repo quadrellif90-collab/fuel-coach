@@ -123,7 +123,7 @@ sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 ## Controlli prima di ogni commit e deploy
 
 1. `git diff` letto per intero: nessun file di dati (`data/`, `state.json`), nessun `.env`.
-2. Scansione dei segreti (la CI la esegue a ogni push, vedi `.github/workflows/ci.yml`).
+2. Scansione dei segreti (la esegue la build di Render, vedi `Dockerfile`, e il workflow `.github/workflows/ci.yml` quando lo si avvia a mano).
 3. Nessun dato personale reale nei dataset dimostrativi.
 4. Endpoint modificati rivisti per ruolo, validazione dell'input ed escaping dell'output.
 5. `SUPABASE_SERVICE_KEY` usata solo lato server; RLS attiva sulle tabelle.

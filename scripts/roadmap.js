@@ -54,7 +54,7 @@ if (checkOnly) {
   process.stdout.write(roadmap.summaryTable(result) + '\n');
   if (aligned.markdown !== markdown) {
     console.log('\nCaselle da allineare (' + aligned.changed.length + '): ' + aligned.changed.join(', '));
-    console.log('Il workflow «Roadmap» le allinea da sé a ogni push su main; in locale: node scripts/roadmap.js');
+    console.log('Il workflow «Roadmap» le allinea quando lo avvii a mano (Actions → Run workflow); in locale: node scripts/roadmap.js');
   } else {
     console.log('\nRoadmap allineata al codice.');
   }

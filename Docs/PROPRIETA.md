@@ -28,10 +28,11 @@ depositata prima di pubblicare i dettagli, non una clausola nella licenza.
 1. **Storia dei commit**: `git log` riporta autore e data di ogni modifica. È la
    prova più semplice e la più solida, perché il repository è privato e la storia
    non si riscrive senza lasciare traccia.
-2. **`PROVENANCE.txt`**: lo SHA-256 di **ogni** file, rigenerato a ogni
-   pubblicazione dal workflow *Impronta dei sorgenti*. Due copie identiche hanno le
-   stesse impronte; una copia modificata se ne distingue. Non contiene segreti (un
-   hash non rivela il contenuto).
+2. **`PROVENANCE.txt`**: lo SHA-256 di **ogni** file, rigenerato con
+   `node scripts/provenance.js` (in locale o dal workflow *Impronta dei sorgenti*
+   avviato a mano). Due copie identiche hanno le stesse impronte; una copia
+   modificata se ne distingue. Non contiene segreti (un hash non rivela il
+   contenuto).
 3. **Avvisi nell'applicazione**: intestazioni `X-Copyright` e `X-License` su ogni
    risposta, rotta `/api/license`, avviso visibile nella schermata di accesso e
    nella barra laterale.

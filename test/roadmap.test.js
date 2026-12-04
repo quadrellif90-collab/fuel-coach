@@ -155,9 +155,12 @@ test('workflow, CI e script chiamano davvero il calcolo', function () {
   const script = read('scripts/roadmap.js');
   assert.match(ci, /Roadmap coerente/);
   assert.match(ci, /scripts\/roadmap\.js --check/);
-  assert.match(workflow, /branches: \[main\]/);
+  assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /contents: write/);
   assert.match(workflow, /git commit -m/);
+  /* Il workflow non deve partire da solo: le Actions sono spente per la
+     fatturazione e ogni corsa rifiutata mandava un'email. */
+  assert.doesNotMatch(workflow, /^ {2}push:/m, 'il workflow Roadmap non deve partire da un push');
   assert.match(script, /roadmap\.apply/);
   assert.match(script, /--check/);
 });

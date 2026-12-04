@@ -1,6 +1,42 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 04/12/2026 — rilascio 4.44.55 (copie giornaliere fuori dal database, tetto alle copie); M15 6/8, 79/91.
+Ultimo aggiornamento: 04/12/2026 — rilascio 4.44.56 (Actions spente: trigger tolti da ogni workflow); M15 6/8, 79/91.
+
+## Rilascio 4.44.56 — le email continue: le Actions non partono più da sole
+
+- **Richiesta del titolare**: «controlla GitHub in generale e ferma tutte le
+  azioni perché mi arrivano mail di continuo; controlla solo che sia tutto
+  aggiornato e ordinato ovunque».
+- **La causa, verificata** (`github_checks`, `main` su `b30c670`): **7 job
+  falliti, 2 annullati, 1 passato, 2 saltati**, ognuno con «The job was not
+  started because recent account payments have failed or your spending limit needs
+  to be increased». Ogni push faceva partire sette workflow e ognuno mandava
+  un'email; `keepalive.yml` girava ogni dieci minuti (~144 email al giorno).
+- **Cosa ho cambiato**: trigger automatici tolti da `ci.yml`, `backup.yml`,
+  `keepalive.yml`, `roadmap.yml`, `provenance.yml`, `reset-passwords.yml` e
+  `cleanup-branches.yml` — resta solo `on: workflow_dispatch`. I file non sono
+  stati cancellati: servono come documento e si avviano a mano.
+- **`dependabot.yml` cancellato**: senza CI da tenere aggiornata, una proposta a
+  settimana faceva solo partire altre corse. Regola `M0-05` in `roadmap.js` e
+  passo in `ROADMAP.md` aggiornati (le prove vere sono le due righe di
+  `ci.yml`: matrice Node e controllo dei segreti).
+- **Niente si perde**: `npm run check` e la suite Node girano nel passaggio
+  `prova` del `Dockerfile` a ogni deploy; le copie le scrive il servizio.
+- **Prove nuove**: `test/regression.test.js` legge ogni file di
+  `.github/workflows/` e rifiuta `push:`, `schedule:` e `pull_request:` nelle
+  prime righe (prima di `jobs:`), accetta solo `workflow_dispatch:`; verifica che
+  `.github/dependabot.yml` non esista. `test/roadmap.test.js` non chiede più
+  `branches: [main]` al workflow Roadmap, chiede che non parta da un push.
+- **Documenti**: `Docs/SOLO-CLOUD.md`, `Docs/ADMIN.md` (tre punti),
+  `Docs/GUIDA-COACH.md` (due), `Docs/RUNBOOK.md`, `Docs/COMMERCIAL.md`,
+  `Docs/PROPRIETA.md`, `README.md` dicono ora che i workflow non partono da soli
+  e come si avviano a mano.
+- **Cosa resta da fare alla persona**: niente per fermare le email. Se un giorno
+  sistema la fatturazione di GitHub (Settings → Billing), i workflow si possono
+  riaccendere rimettendo `on: push` / `on: schedule` — non serve per l'app.
+- **Non verificato**: la build di Render su questo commit (si legge da `/healthz`)
+  e la resa visiva del pannello; i workflow sono descritti da YAML, quindi il
+  controllo è sul testo, non su una corsa vera (le corse sono spente).
 
 ## Rilascio 4.44.55 — le copie non riempiono l'archivio e non dipendono più da GitHub
 

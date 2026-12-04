@@ -1,10 +1,13 @@
 name: CI
 
+# Questo workflow NON parte da solo. GitHub rifiuta i job per un problema di
+# fatturazione dell'account e ogni rifiuto manda un'email: con i trigger
+# automatici erano fino a dodici email a ogni push. Controlli e prove girano nel
+# passaggio `prova` del Dockerfile a ogni deploy su Render. Il file resta qui,
+# pronto per essere riacceso a mano (Actions → CI → Run workflow) quando la
+# fatturazione è sistemata.
 on:
-  push:
-    branches: [main, 'feature/**']
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:

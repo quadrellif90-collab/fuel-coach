@@ -73,8 +73,9 @@ tecnica del backup, quindi **senza aprire il pannello di Render**:
    `RECOVERY_EMAIL` se impostata; altrimenti è il mittente configurato (se il
    mittente è un «no-reply», imposta `RECOVERY_EMAIL` con la tua casella).
    Senza posta il recupero si ferma **prima** di cambiare la password.
-2. GitHub → Actions → **Reimposta password** → *Run workflow*. In alternativa un
-   push su `main` con `[reset-passwords]` nel messaggio del commit.
+2. GitHub → Actions → **Reimposta password** → *Run workflow* (si avvia a mano:
+   i workflow non partono più da soli). In alternativa, senza GitHub, cambia
+   `ADMIN_PASSWORD` su Render → Environment e premi Save changes.
 3. Il workflow aspetta che in produzione ci sia la versione con il recupero per
    email (controlla `/healthz`), poi il servizio genera la password nuova
    dell'amministratore, chiude **le sue** sessioni e la **manda per email**. Nel
