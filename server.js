@@ -6735,10 +6735,25 @@ async function api(req, res, pathname, searchParams) {
       return !!liveIds[to];
     });
     const removedNotifications = before - (state.notifications || []).length;
+    /* Il conteggio degli errori del client è un campanello, non un registro: il
+       registro tiene ogni segnalazione con la sua data e il suo indirizzo.
+       Azzerarlo dopo una correzione evita che la Panoramica resti arancione per
+       un guasto già risolto. */
+    const removedClientErrors = Array.isArray(state.clientErrors) ? state.clientErrors.length : 0;
+    state.clientErrors = [];
     state.updatedAt = Date.now();
     if (storageReady && !(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    audit(auditFrom(req, sess, 'cleanup', 'sessions', { removedSessions: removedSessions, removedNotifications: removedNotifications }));
-    return sendJson(res, 200, { ok: true, removedSessions: removedSessions, removedNotifications: removedNotifications });
+    audit(auditFrom(req, sess, 'cleanup', 'sessions', {
+      removedSessions: removedSessions,
+      removedNotifications: removedNotifications,
+      removedClientErrors: removedClientErrors
+    }));
+    return sendJson(res, 200, {
+      ok: true,
+      removedSessions: removedSessions,
+      removedNotifications: removedNotifications,
+      removedClientErrors: removedClientErrors
+    });
   }
 
   return sendJson(res, 404, { error: 'non trovato' });

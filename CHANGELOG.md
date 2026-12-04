@@ -37,6 +37,9 @@
   copia se `lastBackupAt` non è accompagnato dal nome dell'oggetto
   (`lastBackupName`). Le ricevute arrivate dal job di GitHub non dimostrano che
   una copia esista, e non devono rimandare di un giorno la prima copia vera.
+- **Pulizia**: «Esegui pulizia» in Manutenzione azzera anche il conteggio degli
+  errori del client — il registro conserva ogni segnalazione con data e
+  indirizzo — così la Panoramica non resta arancione per un guasto già corretto.
 - **Prova**: `test/offsite.test.js` — nome del giorno (due salvataggi lo stesso
   giorno sono la stessa copia), compressione che si riapre, scadenza che non
   tocca oggetti con altri nomi, caricamento con un finto Storage, nessun finto

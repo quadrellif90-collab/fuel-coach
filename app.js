@@ -2888,7 +2888,8 @@
       case 'adminCleanup':
         if (!isAdmin()) return;
         api('POST', '/api/admin/cleanup', {}).then(function (r) {
-          toast('Pulizia: ' + (r.removedSessions || 0) + ' sessioni, ' + (r.removedNotifications || 0) + ' notifiche');
+          toast('Pulizia: ' + (r.removedSessions || 0) + ' sessioni, ' + (r.removedNotifications || 0) +
+            ' notifiche, ' + (r.removedClientErrors || 0) + ' errori del client');
           adminLoad('manutenzione');
         }).catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
         break;
@@ -4327,7 +4328,7 @@
     return '<div class="grid" style="gap:12px">' +
       '<div class="notice"><b>Manutenzione</b><p class="hint" style="margin:6px 0 10px">Con la manutenzione attiva solo l\'amministratore può usare il gestionale: coach e atleti ricevono un avviso di servizio chiuso.</p>' +
         '<button class="btn ' + (settingsNow.maintenance ? 'danger' : 'primary') + ' sm" data-act="adminToggleMaintenance">' + (settingsNow.maintenance ? 'Disattiva manutenzione' : 'Attiva manutenzione') + '</button></div>' +
-      '<div class="notice"><b>Pulizia</b><p class="hint" style="margin:6px 0 10px">Chiude le sessioni scadute e limita le notifiche accumulate.</p>' +
+      '<div class="notice"><b>Pulizia</b><p class="hint" style="margin:6px 0 10px">Chiude le sessioni scadute, limita le notifiche accumulate e azzera il conteggio degli errori del client (il registro ne tiene la traccia).</p>' +
         '<button class="btn sm" data-act="adminCleanup">Esegui pulizia</button></div>' +
       '<div class="notice" style="border-color:var(--danger)"><b>Ripristino dati dimostrativi</b><p class="hint" style="margin:6px 0 10px">Cancella piani, atleti e messaggi reali e ricrea i dati di esempio. Password di amministratore, impostazioni e registro restano.</p>' +
         '<button class="btn danger sm" data-act="adminResetDemo">Ripristina dati dimostrativi</button></div>' +
