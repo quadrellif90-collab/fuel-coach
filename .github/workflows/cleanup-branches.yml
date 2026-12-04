@@ -1,7 +1,9 @@
 name: Pulisci i branch
 
-# Elimina i branch di lavoro già uniti a `main` (fix/*, feat/*, feature/*, docs/*).
-# Non tocca `main` né `release/*`: quelli sono i punti di ritorno documentati.
+# Elimina i branch di lavoro già uniti a `main` (fix/*, feat/*, feature/*, docs/*,
+# release/*). Non tocca `main`, che è l'unico punto di ritorno: i vecchi branch
+# `release/<versione>` sono stati eliminati perché il loro contenuto è tutto
+# dentro `main`.
 # Si avvia a mano, oppure con un push su main che contiene [cleanup-branches].
 
 on:
@@ -35,7 +37,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then dry="${INPUT_DRY_RUN:-true}"; fi
           list=$(git branch -r --merged origin/main \
             | sed 's#^ *origin/##' \
-            | grep -vE '^(HEAD|main|release/)' || true)
+            | grep -vE '^(HEAD|main)$' || true)
           if [ -z "$list" ]; then echo 'Nessun branch di lavoro da eliminare.'; exit 0; fi
           echo "Branch uniti a main:"; echo "$list"
           if [ "$dry" = "true" ]; then echo 'Prova senza cancellare: niente modificato.'; exit 0; fi

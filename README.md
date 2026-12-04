@@ -304,7 +304,7 @@ Le copie di sicurezza vivono su quattro livelli:
 1. **Storico su Supabase** — `fuel_state_history` riceve una copia dello stato una volta all'ora; le copie più vecchie di 14 giorni vengono eliminate dal server. Se la tabella non esiste l'app funziona lo stesso e riprova una volta all'ora: `/api/health` riporta `history: false` finché non è disponibile.
 2. **Backup manuale** — il pulsante **Backup** esporta e reimporta alimenti, schemi, atleti, note e riferimenti salvati (senza credenziali).
 3. **Copia giornaliera fuori dal database** — il servizio scrive ogni giorno una copia compressa nello Storage del progetto (bucket privato `fuel-backups`), senza le sessioni, e la elimina dopo 30 giorni. Si ripristina dal pannello Backup come le altre; non dipende da GitHub né da un job esterno. Se l'archivio è pieno, il server elimina prima le copie più vecchie: il salvataggio dei dati non si ferma mai per colpa delle copie.
-4. **Codice** — ogni rilascio ha un branch `release/<versione>` che punta al commit pubblicato, oltre alla voce in `CHANGELOG.md`.
+4. **Codice** — ogni rilascio è un commit su `main`, con la voce in `CHANGELOG.md`; i vecchi branch `release/<versione>` sono stati eliminati perché il loro contenuto è già tutto dentro `main`.
 
 Gli artefatti non cifrati creati prima di questa modifica restano nella cronologia di GitHub finché non vengono eliminati manualmente dalla pagina Actions.
 
