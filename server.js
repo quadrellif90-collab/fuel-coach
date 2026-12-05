@@ -17,6 +17,7 @@ const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
+const adminResetBook = require('./admin-reset.js');
 const diary = require('./diary.js');
 const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
@@ -52,7 +53,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.56';
+let APP_VERSION = '4.44.57';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3334,6 +3335,43 @@ async function api(req, res, pathname, searchParams) {
       }
     }
 
+    /* Con la posta la password non si genera e non si spedisce: parte un link
+       monouso di trenta minuti (admin-reset.js) e chi lo apre sceglie la
+       password nuova. Così nessuna credenziale passa per la posta. */
+    if (byEmail) {
+      /* Senza indirizzo pubblico il link nella mail sarebbe monco: meglio
+         fermarsi prima di cambiare niente, che mandare una promessa rotta. */
+      const base = publicBaseUrl();
+      if (!base) {
+        return sendJson(res, 409, {
+          error: 'indirizzo pubblico non noto: imposta PUBLIC_BASE_URL o RENDER_EXTERNAL_URL; la password non è cambiata'
+        });
+      }
+      const previousReset = state.adminReset;
+      const link = adminResetBook.linkFor(base, adminResetBook.create(state).token);
+      const sentLink = await mailer.send({
+        to: to,
+        subject: 'Fuel Coach — reimposta la password dell’amministratore',
+        text: [
+          'Hai chiesto di reimpostare la password dell’amministratore.',
+          '',
+          'Apri questo link entro 30 minuti e scegli la nuova password:',
+          link,
+          '',
+          'Il link funziona una sola volta. Nessuna password compare in questa email.',
+          'Se non hai chiesto tu il recupero, ignora il messaggio: il link scade da solo.'
+        ].join('\n')
+      }, { config: mailConfig });
+      if (!sentLink || sentLink.ok !== true) {
+        state.adminReset = previousReset;
+        await persist();
+        return sendJson(res, 502, { error: 'posta non inviata: la password non è cambiata', detail: (sentLink && sentLink.error) || '' });
+      }
+      audit({ role: 'sistema', user: 'ops:backup-token', action: 'ops.password-reset-link', target: 'admin', ip: clientIp(req), meta: {} });
+      await persist();
+      return sendJson(res, 200, { ok: true, emailed: true, to: to.replace(/^(.)[^@]*@/, '$1***@'), admin: { user: ADMIN_USER }, expiresMinutes: 30 });
+    }
+
     const freshAdmin = access.generatePassword(16);
     const madeAdmin = makePass(freshAdmin);
     const previous = { adminPass: state.adminPass };
@@ -3342,44 +3380,55 @@ async function api(req, res, pathname, searchParams) {
        d'ambiente non la sovrascrive al prossimo avvio. */
     state.adminPass = { salt: madeAdmin.salt, hash: madeAdmin.hash, setBy: 'user', createdAt: Date.now() };
     revokeAccountSessions('admin');
-    audit({ role: 'sistema', user: 'ops:backup-token', action: byEmail ? 'ops.password-reset-email' : 'ops.password-reset', target: 'admin', ip: clientIp(req), meta: {} });
+    audit({ role: 'sistema', user: 'ops:backup-token', action: 'ops.password-reset', target: 'admin', ip: clientIp(req), meta: {} });
     if (!(await persist())) {
       state.adminPass = previous.adminPass;
       return sendJson(res, 503, { error: 'nuova password non salvata' });
     }
-    if (byEmail) {
-      const sent = await mailer.send({
-        to: to,
-        subject: 'Fuel Coach — password dell’amministratore',
-        text: [
-          'Password nuova dell’amministratore, valida da subito. Cambiala dopo l’accesso.',
-          '',
-          'Utente (' + ADMIN_USER + '): ' + freshAdmin,
-          '',
-          'Le sessioni dell’amministratore sono state chiuse. Coach e nutrizionisti non sono stati toccati: le loro password le assegna l’amministratore dal pannello.',
-          'Se non hai chiesto tu il recupero, cambia subito la password.'
-        ].join('\n')
-      }, { config: mailConfig });
-      if (!sent || sent.ok !== true) {
-        state.adminPass = previous.adminPass;
-        await persist();
-        return sendJson(res, 502, {
-          error: 'posta non inviata: la password resta quella di prima',
-          detail: (sent && sent.error) || ''
-        });
-      }
-      const masked = to.replace(/^(.)[^@]*@/, '$1***@');
-      return sendJson(res, 200, {
-        ok: true,
-        emailed: true,
-        to: masked,
-        admin: { user: ADMIN_USER }
-      });
-    }
     return sendJson(res, 200, {
+
       ok: true,
       admin: { user: ADMIN_USER, password: freshAdmin }
     });
+  }
+
+  /* Reimpostazione della password dell'amministratore dal link ricevuto per
+     posta (admin-reset.js). Il token è monouso e scade in trenta minuti; chi
+     ha il link sceglie la password, e tutte le sessioni dell'amministratore si
+     chiudono. Nessuna credenziale passa per la posta. */
+  if (pathname === '/api/admin-reset' && req.method === 'POST') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const blocked = storageBlocker();
+    if (blocked) return sendJson(res, 503, { error: blocked });
+    const body = (await bodyJson(req)) || {};
+    const token = String(body.token || '').slice(0, 200);
+    const pass = String(body.password || '');
+    const record = state.adminReset;
+    if (!adminResetBook.usable(record, Date.now())) {
+      return sendJson(res, 404, { error: 'link non valido, scaduto o già usato: chiedine uno nuovo' });
+    }
+    if (!adminResetBook.matches(record, token, Date.now())) {
+      record.attempts = (Number(record.attempts) || 0) + 1;
+      await persist();
+      return sendJson(res, 404, { error: 'link non valido, scaduto o già usato: chiedine uno nuovo' });
+    }
+    if (pass.length < 10 || pass.length > 64) {
+      return sendJson(res, 400, { error: 'la password deve avere tra 10 e 64 caratteri' });
+    }
+    const made = makePass(pass);
+    const previous = { adminPass: state.adminPass, adminReset: state.adminReset };
+    const previousSessions = revokeAccountSessions('admin');
+    state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    record.usedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.adminPass = previous.adminPass;
+      state.adminReset = previous.adminReset;
+      restoreSessionMap(previousSessions);
+      return sendJson(res, 503, { error: 'password non salvata, riprova' });
+    }
+    audit({ role: 'sistema', user: 'ops:admin-reset', action: 'ops.password-reset-link-used', target: 'admin', ip: clientIp(req), meta: {} });
+    return sendJson(res, 200, { ok: true, user: ADMIN_USER });
   }
 
   if (pathname === '/api/cron/tick' && req.method === 'POST') {

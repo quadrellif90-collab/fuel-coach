@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.56** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.57** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -448,7 +448,8 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/admin/integrity` — controllo coerenza dati
 - `POST /api/admin/cleanup` — pulizia sessioni e notifiche
 - `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`
-- `POST /api/ops/reset-passwords` — recupero con `x-backup-token` e `{"confirm":"RESET"}`: due password nuove, sessioni chiuse, valori restituiti una sola volta
+- `POST /api/ops/reset-passwords` — recupero con `x-backup-token` e `{"confirm":"RESET"}`: password nuova, sessioni chiuse, valore restituito una sola volta; con `"email":true` manda un **link monouso** di 30 minuti (nessuna password nella posta)
+- `POST /api/admin-reset` — consuma il link del recupero (`token` + `password`, almeno 10 caratteri): imposta la password nuova e chiude le sessioni
 - `GET /api/admin/export` — archivio completo in JSON (senza credenziali salvo `?credentials=1`)
 - `POST /api/reset` — ripristino dati dimostrativi (richiede `confirm: "RESET"`)
 

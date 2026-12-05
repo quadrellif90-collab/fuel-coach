@@ -92,7 +92,10 @@ produzione.
 
 - **Amministratore**: utente `admin`. La password è quella scelta dall'utente ed
   è salvata nell'archivio (`adminPass`, con salt e hash). Se impostata la
-  variabile `ADMIN_PASSWORD`, inizializza l’accesso: il cambio dal pannello
+  variabile `ADMIN_PASSWORD` **non** la reimposta: quella variabile non viene letta.
+  La password si cambia dal pannello, oppure con il link monouso che il servizio
+  manda per email (`POST /api/ops/reset-passwords` con `{"confirm":"RESET","email":true}`,
+  che richiede `BACKUP_TOKEN`): la mail contiene solo il link, mai la password.
   prevale anche dopo un deploy.
 - **Coach**: due modi, che convivono. **Account personale** creato
   dall'amministratore dal pannello **Staff**: nome utente e password iniziale li

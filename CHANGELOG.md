@@ -1,5 +1,44 @@
 # Changelog
 
+## [4.44.57] — 2026-12-05
+
+### Il recupero password non spedisce più la password per posta
+
+Verificato sui cruscotti: su Render `ADMIN_PASSWORD` è impostata ma non viene
+letta (`adminPasswordFromEnv: false`); su Resend la mail del 2 dicembre conteneva,
+in chiaro, la password temporanea dell'amministratore. Il codice la generava e la
+spediva nel corpo.
+
+- **`admin-reset.js` (nuovo, 79 righe)**: link monouso per l'amministratore —
+  token di 32 byte, solo l'impronta SHA-256 nell'archivio, scadenza 30 minuti,
+  5 tentativi al massimo. `create`, `usable`, `matches` (confronto a tempo
+  costante), `hash`, `linkFor`. Il token sta nel **frammento** dell'indirizzo,
+  quindi non arriva al server né ai log.
+- **`POST /api/ops/reset-passwords` con `"email":true`**: non genera più la
+  password. Crea il link, lo manda a `RECOVERY_EMAIL`, registra
+  `ops.password-reset-link` e risponde con `expiresMinutes: 30` e l'indirizzo
+  mascherato. Se l'invio fallisce non cambia niente e ripristina lo stato.
+  Se l'indirizzo pubblico non è noto si ferma **prima** (`409`), invece di
+  mandare un link monco.
+- **`POST /api/admin-reset` (nuovo)**: consuma il link (`token` + `password`,
+  10–64 caratteri), imposta la password, chiude le sessioni dell'amministratore,
+  invalida il token. Se il salvataggio fallisce ripristina password, token e
+  sessioni. Un token sbagliato conta come tentativo.
+- **`extras-invites.js`**: pannello `#reset-admin=` sulla pagina di accesso —
+  legge il token dal frammento, lo toglie subito dalla barra degli indirizzi,
+  mostra il modulo, salva e conferma il nome utente.
+- **Il ramo senza email resta com'era**: `{"confirm":"RESET"}` con la credenziale
+  tecnica restituisce il valore una sola volta a chi ha già `BACKUP_TOKEN`. Non è
+  posta, e chi chiama è già il titolare del servizio.
+- **Documenti corretti**: `Docs/RUNBOOK.md`, `Docs/GUIDA-COACH.md`,
+  `Docs/SOLO-CLOUD.md` e `Docs/ADMIN.md` dicevano di cambiare
+  `ADMIN_PASSWORD` su Render — è **falso**, quella variabile non si legge. Ora
+  dicono la procedura vera (workflow + link via email).
+- **Prova**: `test/admin-reset.test.js` — scadenza a 30 minuti, token solo come
+  impronta, link scaduto/usato/troppi tentativi non valido, link senza
+  credenziali, mail senza la password generata, rotta che consuma il token e
+  chiude le sessioni. Suite **669/669**.
+
 ## [4.44.56] — 2026-12-04
 
 ### Le email continue: le Actions non partono più da sole

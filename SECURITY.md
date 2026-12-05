@@ -32,13 +32,18 @@ oppure sono generate casualmente e mostrate solo nei log privati. Non sono
 pubbliche. Sono salvate come hash scrypt con salt casuale.
 
 **Recupero.** Se entrambe sono dimenticate, `POST /api/ops/reset-passwords` con
-l'intestazione `x-backup-token` e il corpo `{"confirm":"RESET"}` genera due
-password nuove, chiude tutte le sessioni, le restituisce **una sola volta** nella
-risposta e registra `ops.password-reset` senza i valori. Il token di backup è
-quindi una credenziale di ripristino: vale come quella dell'amministratore e va
-ruotata se esce, tenuta solo su Render e nei segreti di GitHub. La procedura
-operativa è in `RUNBOOK.md`; il workflow `Reimposta password` la esegue e lascia i
-valori nel riepilogo del proprio run, che è l'unico posto in cui compaiono.
+l'intestazione `x-backup-token` e il corpo `{"confirm":"RESET"}` rigenera la
+password dell'amministratore (e allinea la credenziale storica `coach`), chiude le
+sessioni e la restituisce **una sola volta** nella risposta, registrando
+`ops.password-reset` senza il valore. Con `"email":true` invece **non genera la
+password**: crea un link monouso di trenta minuti (`#reset-admin=…`, solo
+l'impronta SHA-256 nell'archivio) e lo manda a `RECOVERY_EMAIL`; il link si
+consuma una volta con `POST /api/admin-reset` e chi apre la pagina sceglie la
+password nuova. Nessuna password passa per la posta. Il token di backup è quindi
+una credenziale di ripristino: vale come quella dell'amministratore e va ruotata se
+esce, tenuta solo su Render e nei segreti di GitHub. La procedura operativa è in
+`RUNBOOK.md`; il workflow `Reimposta password` la esegue e lascia l'indirizzo
+mascherato (mai la password) nel riepilogo del proprio run.
 
 Il cambio dall’app (o il reset coach eseguito dall’amministratore) prevale
 sulle variabili anche dopo un deploy. Le variabili continuano ad aggiornare

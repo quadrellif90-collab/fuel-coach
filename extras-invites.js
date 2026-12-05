@@ -219,6 +219,63 @@
     });
   }
 
+  /* ---------------- lato pubblico: reimpostazione dell'amministratore ---------------- */
+
+  /* Il link dal messaggio di posta porta il token nel frammento (#reset-admin=…):
+     il frammento non arriva al server nei log e si toglie appena letto. */
+  function resetToken() {
+    try {
+      var h = String(location.hash || '');
+      var m = h.match(/^#reset-admin=([A-Za-z0-9_-]{20,200})$/);
+      return m ? m[1] : '';
+    } catch (e) { return ''; }
+  }
+
+  function showAdminReset(token) {
+    var panel = X.byId('invitePanel');
+    var loginView = document.getElementById('view-login');
+    if (!panel || !loginView) return;
+    try { history.replaceState(null, '', '/'); } catch (e) { /* nulla */ }
+    var lead = loginView.querySelector('.lead');
+    [X.byId('loginForm'), X.byId('setupForm'), lead].forEach(function (el) {
+      if (el) el.style.display = 'none';
+    });
+    panel.style.display = '';
+    panel.innerHTML =
+      '<div class="card"><h2>Nuova password dell’amministratore</h2>' +
+      '<p class="hint">Scegli la nuova password. Il link funziona una sola volta e scade dopo 30 minuti.</p>' +
+      '<label class="field"><span>Password (almeno 10 caratteri)</span>' +
+      '<input class="input" id="resetPass1" type="password" autocomplete="new-password"></label>' +
+      '<label class="field"><span>Ripeti la password</span>' +
+      '<input class="input" id="resetPass2" type="password" autocomplete="new-password"></label>' +
+      '<button class="btn primary block" id="resetSave" type="button">Salva la nuova password</button>' +
+      '<p class="err" id="resetErr"></p></div>';
+    var btn = X.byId('resetSave');
+    if (btn) btn.addEventListener('click', function () { submitAdminReset(token); });
+  }
+
+  function submitAdminReset(token) {
+    var err = X.byId('resetErr');
+    var first = (X.byId('resetPass1') || {}).value || '';
+    var second = (X.byId('resetPass2') || {}).value || '';
+    if (err) err.textContent = '';
+    if (first.length < 10) { if (err) err.textContent = 'La password deve avere almeno 10 caratteri.'; return; }
+    if (first !== second) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
+    var btn = X.byId('resetSave');
+    if (btn) { btn.disabled = true; btn.textContent = 'Salvo…'; }
+    api('POST', '/api/admin-reset', { token: token, password: first }).then(function (r) {
+      var panel = X.byId('invitePanel');
+      if (!panel) return;
+      panel.innerHTML =
+        '<div class="card"><h2>Fatto</h2>' +
+        '<p class="hint">Entra come <b>' + esc((r && r.user) || 'admin') + '</b> con la nuova password.</p>' +
+        '<a class="btn primary block" href="/">Vai al login</a></div>';
+    }).catch(function (error) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Salva la nuova password'; }
+      if (err) err.textContent = (error && error.message) || 'Non riuscito: riprova.';
+    });
+  }
+
   /* ---------------- eventi ---------------- */
 
   document.addEventListener('click', function (e) {
@@ -239,6 +296,8 @@
   /* Il pannello di invito vale solo sulla pagina di accesso. */
   function boot() {
     if (inviteToken()) showPublic();
+    var reset = resetToken();
+    if (reset) showAdminReset(reset);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

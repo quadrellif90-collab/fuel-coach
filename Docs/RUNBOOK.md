@@ -74,17 +74,18 @@ tecnica del backup, quindi **senza aprire il pannello di Render**:
    mittente è un «no-reply», imposta `RECOVERY_EMAIL` con la tua casella).
    Senza posta il recupero si ferma **prima** di cambiare la password.
 2. GitHub → Actions → **Reimposta password** → *Run workflow* (si avvia a mano:
-   i workflow non partono più da soli). In alternativa, senza GitHub, cambia
-   `ADMIN_PASSWORD` su Render → Environment e premi Save changes.
-3. Il workflow aspetta che in produzione ci sia la versione con il recupero per
-   email (controlla `/healthz`), poi il servizio genera la password nuova
-   dell'amministratore, chiude **le sue** sessioni e la **manda per email**. Nel
-   riepilogo del run compare solo l'indirizzo mascherato (`u***@dominio`):
-   nessuna password passa da GitHub, quindi funziona anche con la repository
-   pubblica.
-4. Entra come `admin` con quella password e cambiala subito da *Amministrazione →
-   Manutenzione → Cambia la mia password*.
-5. **Coach e nutrizionisti non sono toccati**: la loro password resta quella che
+   i workflow non partono più da soli). Serve il secret `BACKUP_TOKEN`, che c'è.
+   `ADMIN_PASSWORD` su Render **non** reimposta niente: la variabile non viene
+   letta, perché la password dell'amministratore è un hash nell'archivio e si
+   cambia solo dall'app o con questo recupero.
+3. Il servizio genera un **link monouso** di trenta minuti e lo manda per email
+   a `RECOVERY_EMAIL` (o al mittente configurato). La mail **non contiene la
+   password**: solo il link. Nel riepilogo del run compare l'indirizzo mascherato
+   (`u***@dominio`) e il link per aprirlo.
+4. Apri il link, scegli la password nuova e salva: le sessioni dell'amministratore
+   si chiudono, il link si consuma e non vale più.
+5. Entra come `admin` con la password scelta.
+6. **Coach e nutrizionisti non sono toccati**: la loro password resta quella che
    l'amministratore ha assegnato (la imposta da *Amministrazione → Staff* o con
    «Nuova password del coach»).
 6. Se l'email non parte il servizio **rimette la password di prima** e il run

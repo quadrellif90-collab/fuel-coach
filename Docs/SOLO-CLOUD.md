@@ -80,12 +80,18 @@ si ferma mai per colpa delle copie.
 
 ## Il recupero password
 
-1. Render → il servizio → **Environment**;
-2. cambia `ADMIN_PASSWORD` con una password nuova;
-3. **Save changes**: Render ricostruisce e riparte;
-4. entra con la password nuova e cambiala dal pannello.
+`ADMIN_PASSWORD` su Render **non** reimposta la password: la variabile non viene
+letta, perché la password dell'amministratore è un hash nell'archivio. La via vera:
+
+1. GitHub → Actions → *Reimposta password* → **Run workflow** (si avvia a mano);
+2. il servizio genera un link monouso di trenta minuti e lo manda per email
+   (`RECOVERY_EMAIL`, o il mittente configurato): la mail **non contiene la
+   password**, solo il link;
+3. apri il link, scegli la password nuova, salva: le sessioni si chiudono.
 
 I dati non vengono toccati: cambia solo la credenziale con cui si entra.
+`COACH_PASSWORD` e `ADMIN_PASSWORD` su Render restano **inerti**: si possono
+lasciare o togliere senza conseguenze.
 
 ## Cosa resta da fare, e quanto spesso
 

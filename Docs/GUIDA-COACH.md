@@ -25,12 +25,15 @@ la versione delle condizioni la fa ricomparire a tutti.
 
 **Se la password è dimenticata** (una delle due, o entrambe):
 
-1. Render → il servizio → **Environment**: cambia `ADMIN_PASSWORD` con una
-   password nuova e premi **Save changes** (in alternativa, se le Actions sono
-   riaccese: GitHub → Actions → *Reimposta password* → Run workflow).
-2. Render ricostruisce e riparte; il servizio non tocca i dati, cambia solo la
-   credenziale con cui si entra.
-3. Entra e cambiala: coach → Menù → **Password**; amministratore →
+1. GitHub → Actions → *Reimposta password* → **Run workflow** (si avvia a mano:
+   i workflow non partono più da soli). Serve il secret `BACKUP_TOKEN`.
+   `ADMIN_PASSWORD` su Render **non** reimposta niente: quella variabile non
+   viene letta.
+2. Il servizio genera un link monouso di trenta minuti e lo manda per email:
+   **la mail non contiene la password**, solo il link.
+3. Apri il link, scegli la password nuova e salva; le sessioni dell'amministratore
+   si chiudono e il link non vale più.
+4. Entra e cambiala: coach → Menù → **Password**; amministratore →
    Amministrazione → Manutenzione → **Cambia la mia password**.
 
 ---

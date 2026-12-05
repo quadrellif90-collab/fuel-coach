@@ -1,6 +1,48 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 04/12/2026 — rilascio 4.44.56 (Actions spente: trigger tolti da ogni workflow); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.57 (recupero password senza password nella posta); M15 6/8, 79/91.
+
+## Rilascio 4.44.57 — il recupero password non spedisce più la password per posta
+
+- **Richiesta del titolare**: «effettua gli accessi, hai il permesso di sistemare
+  e correggere e verificare ogni cosa ma che non sia distruttiva».
+- **Verificato sui cruscotti** (lettura, nessuna modifica):
+  - **Render**: servizio `fuel-coach` Docker, piano Free, Francoforte, live su
+    `8d13c93`, auto-deploy, ultimo deploy 37,5 s. 7 variabili (`ADMIN_PASSWORD`,
+    `BACKUP_TOKEN`, `COACH_PASSWORD`, `CRON_SECRET`, `PORT`,
+    `SUPABASE_SERVICE_KEY`, `SUPABASE_URL`), nessun Env Group, nessun Secret
+    File. **Mancano** `FC_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`,
+    `RECOVERY_EMAIL`, `TZ`, `DATA_DIR`, `NODE_ENV` — non servono: la chiave di
+    cifratura si deriva da `SUPABASE_SERVICE_KEY` (`secrets.status` →
+    `derived: true`) e `TZ`/`NODE_ENV` li fissa il Dockerfile.
+  - **Supabase**: `quadrellif90-collab's Project`, Healthy, `eu-west-2`, Nano,
+    FREE. Database **0,03 GB su 2 GB**, `fuel_state_history` 2,88 MB (10,08%),
+    `fuel_state` 528 KB; memoria 400 MB, impegno 1,09 GB. Integrazione GitHub
+    collegata.
+  - **Resend**: account `quadrellif90`, piano Free, **2/3.000** email questo
+    mese, **0/100** oggi, **nessun dominio** (mittente `onboarding@resend.dev`),
+    4 chiavi `Sending access`. La mail del 2 dicembre conteneva la password
+    temporanea in chiaro: **è il difetto corretto qui**.
+  - **GitHub**: repository privato, 6 secret (`ADMIN_PASSWORD`, `BACKUP_TOKEN`,
+    `CRON_SECRET`, `SUPABASE_*`, `SUPABASE_BACKUP_PASSPHRASE`), nessuna
+    variabile. Fatturazione: **$12,00/$12,00** minuti Actions inclusi, 5 budget a
+    `$0/$0` con «Usage blocked». Regole: nessun ruleset (repo privato senza
+    Team). I workflow restano solo manuali, quindi nessuna email.
+- **Corretto**: `POST /api/ops/reset-passwords` con `"email":true` non genera né
+  spedisce più la password. Crea un link monouso (30 minuti, solo impronta
+  SHA-256 nell'archivio, 5 tentativi) e lo manda a `RECOVERY_EMAIL`. Chi apre il
+  link sceglie la password con `POST /api/admin-reset`, che chiude le sessioni e
+  invalida il token. Senza indirizzo pubblico si ferma prima (`409`).
+- **Pannello**: `#reset-admin=` sulla pagina di accesso (`extras-invites.js`).
+- **Documenti**: le guide dicevano di cambiare `ADMIN_PASSWORD` su Render: è
+  falso, quella variabile non si legge (`adminPasswordManagedByEnv()` è sempre
+  `false`). Corrette `RUNBOOK`, `GUIDA-COACH`, `SOLO-CLOUD`, `ADMIN`, `README`,
+  `SECURITY`.
+- **Prova**: `test/admin-reset.test.js` (5 test), suite **669/669**, `check`,
+  pacchetto e roadmap verdi.
+- **Non fatto (distruttivo)**: non ho toccato i dati, le password, i bucket, le
+  chiavi, i secret, né la fatturazione. Il token di recupero già esposto nella
+  mail va ruotato cambiando la password con il flusso nuovo.
 
 ## Rilascio 4.44.56 — le email continue: le Actions non partono più da sole
 
