@@ -1,6 +1,30 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.59 (dispendio adattivo dai dati); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.60 (digest settimanale al coach); M15 6/8, 79/91.
+
+## Rilascio 4.44.60 — il coach riceve il riepilogo settimanale per email
+
+- **Richiesta del titolare**: procedere con i due punti detti dopo il
+  brainstorming del gap (test del sudore, digest settimanale).
+- **Il primo punto era già fatto**: `sweatCard` e il modulo `sweat-new` sono in
+  `extras-coaching.js` (peso prima, peso dopo, liquidi, durata → `sweat.js`).
+  Il brainstorming lo diceva mancante: l'ho corretto nel documento invece di
+  duplicare il lavoro. **Nessuna riga di codice** per quel punto.
+- **`server.js`, `runCoachWeekly`**: il riepilogo settimanale c'era già in
+  `comms.weeklyDigest` e `channels.deliver` lo sa spedire, ma nessuno lo
+  chiamava. Ora parte il **lunedì** (`WEEKLY_DIGEST_WEEKDAY = 1`) all'ora scelta
+  (`notify.weeklyTime`, predefinita 07:00), con la notifica nell'app **sempre**
+  e i canali esterni solo se il coach li ha accesi;
+  `profile.weeklyDigest.lastDate` impedisce il doppio invio, e senza posta
+  configurata la notifica nell'app basta.
+- **Prova**: `test/digest.test.js` — il blocco del riepilogo settimanale gira
+  lunedì, una volta al giorno, con `pushNotificationTo('digest-weekly')`, il testo
+  di `comms.weeklyDigest(state, …)` e `channels.deliver(coachContact())`; il
+  lavoro periodico lo chiama (`const weekly = runCoachWeekly(now)`) e il giro ne
+  riporta l'esito (`weekly: weekly`).
+- **Non verificato qui**: il Mac di build non risponde, quindi la suite non è
+  stata eseguita in questa conversazione. Il cancello è la build di Render: se un
+  controllo cade, non pubblica e la produzione resta sulla 4.44.59.
 
 ## Rilascio 4.44.59 — il dispendio energetico si ricava dai dati
 

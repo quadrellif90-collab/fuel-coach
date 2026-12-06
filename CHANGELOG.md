@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.44.60] — 2026-12-05
+
+### Il coach riceve il riepilogo settimanale per email (gap TrainingPeaks)
+
+- **La causa, letta nel codice**: `comms.weeklyDigest` compone il riepilogo da
+  settimane, e `channels.deliver` lo sa già spedire, ma nessuno lo chiamava —
+  l'unico digest era quello **giornaliero** degli impegni, senza riepilogo della
+  settimana.
+- **`server.js`**: `runCoachWeekly` (WEEKLY_DIGEST_WEEKDAY = 1, lunedì) manda il
+  riepilogo all'ora scelta (`notify.weeklyTime`, predefinito 07:00) con la
+  notifica nell'app sempre, e con i canali esterni solo se il coach li ha accesi.
+  `profile.weeklyDigest.lastDate` impedisce il doppio invio; senza posta
+  configurata resta la notifica nell'app. Il lavoro periodico lo chiama e il giro
+  ne riporta l'esito (`weekly`).
+- **Il pannello del test del sudore c'era già**: `sweatCard` e il modulo
+  `sweat-new` in `extras-coaching.js` (peso prima, peso dopo, liquidi, durata →
+  `sweat.js`), quindi non l'ho rifatto. Il gap diceva una cosa che era già vera:
+  l'ho corretto nel brainstorming invece di duplicare il lavoro.
+- **Prova**: `test/digest.test.js` — il blocco del riepilogo settimanale gira
+  lunedì, una volta al giorno, con la notifica nell'app, il testo dei dati e i
+  canali solo se accesi; il lavoro periodico lo chiama e ne riporta l'esito.
+- **Non verificato qui**: la suite sul Mac di build non era raggiungibile; il
+  controllo è la build di Render (`npm run check && npm test`).
+
 ## [4.44.59] — 2026-12-05
 
 ### Il dispendio energetico si ricava dai dati (gap con MacroFactor)

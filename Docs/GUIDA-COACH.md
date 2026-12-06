@@ -182,6 +182,11 @@ resta chiuso fuori e le sessioni già aperte non cadono.
 - **Copia cifrata presso un altro fornitore**: solo se riaccendi a mano il
   workflow `backup.yml` (Actions → Run workflow). Non parte più da solo.
 - **Prima di ogni ripristino** il sistema salva una copia «pre-ripristino».
+- **Riepilogo settimanale**: ogni **lunedì** alle 07:00 (o all'ora scelta) il
+  servizio compone il riepilogo — chi non ha dato niente negli ultimi sette
+  giorni, chi ha solo il check-in, chi aspetta una risposta — e lo manda
+  nell'app e per email se l'hai accesa. Non serve fare niente: il riepilogo
+  arriva da solo, una volta a settimana.
 - **Una cancellazione non torna indietro**: se un atleta ha chiesto la
   cancellazione, anche ripristinando una copia vecchia non riappare.
 

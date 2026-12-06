@@ -53,7 +53,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.59';
+let APP_VERSION = '4.44.60';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2288,6 +2288,40 @@ function runCoachDigest(now) {
   return 1;
 }
 
+/* ---------------- riepilogo settimanale al coach ---------------- */
+/* Una volta a settimana (lunedì all'ora scelta) il servizio manda al coach il
+   riepilogo che sa già comporre: chi non ha compilato, chi ha solo il check-in,
+   le richieste aperte. La notifica nell'app c'è sempre; i canali esterni solo
+   se il coach li ha accesi. Senza la posta configurata resta l'app, e nessuno
+   resta senza: `profile.weeklyDigest.lastDate` impedisce il doppio invio. */
+const WEEKLY_DIGEST_WEEKDAY = 1; /* 1 = lunedì, 0 = domenica */
+
+function runCoachWeekly(now) {
+  if (!state) return 0;
+  const at = new Date(Number(now) || Date.now());
+  const parts = romeParts(at);
+  if (!parts || !parts.date) return 0;
+  const weekday = new Date(parts.date + 'T00:00:00Z').getUTCDay();
+  if (weekday !== WEEKLY_DIGEST_WEEKDAY) return 0;
+  const profile = coachProfile();
+  const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
+  const wanted = commsBook.isTime(notify.weeklyTime) ? notify.weeklyTime : '07:00';
+  if (parts.hour !== Number(wanted.slice(0, 2))) return 0;
+  const date = parts.date;
+  profile.weeklyDigest = profile.weeklyDigest && typeof profile.weeklyDigest === 'object' ? profile.weeklyDigest : {};
+  if (profile.weeklyDigest.lastDate === date) return 0;
+  profile.weeklyDigest.lastDate = date;
+  const text = commsBook.weeklyDigest(state, { today: date });
+  pushNotificationTo('digest-weekly', 'coach', text, { date: date });
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const external = resolved.filter(function (c) { return c !== 'app'; });
+  if (external.length) {
+    void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · riepilogo settimanale' }).catch(function () {});
+  }
+  state.updatedAt = Date.now();
+  return 1;
+}
+
 /* ---------------- sincronizzazione periodica delle attività ---------------- */
 /* I servizi collegati si scaricano da soli ogni mezz'ora: l'atleta non deve
    premere nulla. Le prove si contano in memoria e non nell'archivio, così un
@@ -2414,6 +2448,7 @@ async function runScheduledWork(options) {
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
   const digest = runCoachDigest(now);
+  const weekly = runCoachWeekly(now);
   const nudges = runEngagementReminders(now);
   let drill = null;
   const drillAge = now - Number((state.ops && state.ops.restoreDrillAt) || 0);
@@ -2454,7 +2489,7 @@ async function runScheduledWork(options) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, nudges: nudges, drill: drill && drill.ok });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, nudges: nudges, drill: drill && drill.ok });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
