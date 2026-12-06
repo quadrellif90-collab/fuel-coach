@@ -7,7 +7,7 @@
 FROM node:22-slim AS prova
 WORKDIR /app
 COPY . .
-RUN npm run check && npm test
+RUN npm run check && npm test && node scripts/verify-backup-restore.js
 
 # ---------- immagine pubblicata ----------
 FROM node:22-slim

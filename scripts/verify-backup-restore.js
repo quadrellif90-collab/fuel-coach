@@ -8,7 +8,21 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const assert = require('node:assert/strict');
 (async function () {
-  const snapshot = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  /* Senza un file da controllare la prova si costruisce la copia dai dati
+     dimostrativi: così gira anche nella build, dove nessuno passa un snapshot a
+     mano. */
+  let snapshot;
+  if (process.argv[2]) snapshot = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  else {
+    const seed = require('../data.js');
+    snapshot = {
+      v: 1,
+      schemaVersion: require('../migrations.js').CURRENT_SCHEMA_VERSION,
+      athletes: seed.buildDefaultAthletes(),
+      foods: seed.DEFAULT_FOODS,
+      schemes: seed.buildDefaultSchemes()
+    };
+  }
   assert.ok(snapshot.schemaVersion && snapshot.athletes.length && snapshot.foods.length, 'snapshot incompleto');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuel-restore-'));
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(snapshot), { mode: 0o600 });

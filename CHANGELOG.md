@@ -1,5 +1,34 @@
 # Changelog
 
+## [4.44.61] — 2026-12-05
+
+### Copia locale, ripristino nella build e allarme sugli errori degli utenti
+
+- **S1, header di cache (misurato: 0 `immutable`)**: `serveStatic` mandava
+  `no-store` a ogni file, quindi ogni apertura riscaricava i 38 script. Ora gli
+  script (`?v=<versione>`, immutabili per costruzione) prendono
+  `public, max-age=31536000, immutable`; pagina, manifest e service worker
+  restano `no-store`, perché una pagina vecchia nasconderebbe il rilascio nuovo.
+- **S2, pulizia**: tolto `require('zlib')`, importato e mai usato.
+- **S5, prova di ripristino nella build**: `scripts/verify-backup-restore.js`
+  ora costruisce la copia dai dati dimostrativi se nessuno passa un file, e il
+  passaggio `prova` del `Dockerfile` la esegue a ogni deploy —
+  `npm run check && npm test && node scripts/verify-backup-restore.js`. La prova
+  spawna il servizio con `PORT=0`: senza la correzione della 4.44.57 sarebbe
+  caduta su `8080` e non avrebbe trovato la porta.
+- **P3, allarme sugli errori JavaScript degli utenti**: erano contati per firma
+  e nessuno lo sapeva. `runClientErrorAlert` manda l'avviso nell'app e sui canali
+  accesi quando il totale cresce di **20 in sei ore**, con la firma più frequente,
+  al massimo un avviso ogni sei ore.
+- **Prova**: `test/stability.test.js` (3 test) — la sola `.js` è immutabile e la
+  pagina no, `zlib` non c'è, la build esegue la prova di ripristino e la copia si
+  costruisce da sola, l'allarme ha soglia, finestra, notifica e canali.
+- **Resta, con il perché**: P6 allowlist in ingresso (serve trovare il punto dove
+  il coach dà un indirizzo), P2 rotta di ripristino dalla copia (serve un archivio
+  temporaneo), F5 adesione per periodo, F6 settimana copiabile, F2 import GPX,
+  O1 `/api/state?since=` (tocca lo stato condiviso), O2 `defer` (va misurato nel
+  browser: senza numero non si tiene).
+
 ## [4.44.60] — 2026-12-05
 
 ### Il coach riceve il riepilogo settimanale per email (gap TrainingPeaks)

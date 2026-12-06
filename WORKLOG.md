@@ -1,6 +1,30 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.60 (digest settimanale al coach); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.61 (copie locali, ripristino nella build, allarme errori); M15 6/8, 79/91.
+
+## Rilascio 4.44.61 — copia locale, ripristino nella build e allarme errori
+
+- **Richiesta del titolare**: completare tutto quello che restava del
+  brainstorming.
+- **S1, fatto**: `serveStatic` mandava `no-store` a ogni file (misurato: 0
+  `immutable`). Ora solo gli script (`?v=<versione>`) sono
+  `public, max-age=31536000, immutable`; pagina, manifest e service worker
+  restano `no-store`.
+- **S2, fatto**: tolto `require('zlib')` (importato e mai usato).
+- **S5, fatto**: `scripts/verify-backup-restore.js` costruisce la copia dai dati
+  dimostrativi quando nessuno passa un file, e il passaggio `prova` del
+  `Dockerfile` esegue `npm run check && npm test && node
+  scripts/verify-backup-restore.js`. La prova vive della correzione della
+  4.44.57: spawna con `PORT=0`.
+- **P3, fatto**: `runClientErrorAlert` — avviso al coach quando gli errori
+  JavaScript crescono di 20 in sei ore, con la firma più frequente, al massimo uno
+  ogni sei ore, nell'app sempre e sui canali accesi.
+- **Prova**: `test/stability.test.js` (3 test).
+- **Resta, con il perché**: P6 allowlist in ingresso (serve il punto dove il
+  coach dà un indirizzo), P2 rotta di ripristino dalla copia, F5 adesione per
+  periodo, F6 settimana copiabile, F2 import GPX, O1 `?since=`, O2 `defer`.
+- **Non verificato qui**: il Mac di build non risponde; il cancello è la build di
+  Render su questo commit.
 
 ## Rilascio 4.44.60 — il coach riceve il riepilogo settimanale per email
 

@@ -8,7 +8,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
-const zlib = require('zlib');
 const seed = require('./data.js');
 const access = require('./access.js');
 const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
@@ -53,7 +52,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.60';
+let APP_VERSION = '4.44.61';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2322,6 +2321,46 @@ function runCoachWeekly(now) {
   return 1;
 }
 
+/* ---------------- allarme sugli errori JavaScript degli utenti ---------------- */
+/* Gli errori sono contati per firma e nessuno lo sapeva: qui, quando una firma
+   cresce di venti in sei ore, il coach riceve l'avviso nell'app e sui canali che
+   ha acceso. Il confronto è sul totale, quindi un errore nuovo o uno che cresce
+   contano allo stesso modo; il pannello dice la firma e il conteggio. */
+const CLIENT_ALERT_WINDOW_MS = 6 * 3600 * 1000;
+const CLIENT_ALERT_STEP = 20;
+
+function runClientErrorAlert(now) {
+  if (!state) return 0;
+  const at = Number(now) || Date.now();
+  const summary = clientErrorsBook.summary(state.clientErrors);
+  const profile = coachProfile();
+  profile.clientAlert = profile.clientAlert && typeof profile.clientAlert === 'object' ? profile.clientAlert : {};
+  const lastAt = Number(profile.clientAlert.at) || 0;
+  const lastTotal = Number(profile.clientAlert.total) || 0;
+  /* Ogni sei ore al massimo: senza il controllo l'avviso partirebbe a ogni
+     minuto del lavoro periodico. */
+  if (lastAt && at - lastAt < CLIENT_ALERT_WINDOW_MS) return 0;
+  if (summary.total - lastTotal < CLIENT_ALERT_STEP) {
+    profile.clientAlert.at = at;
+    profile.clientAlert.total = summary.total;
+    return 0;
+  }
+  const top = (summary.top || [])[0];
+  const text = 'Errori JavaScript degli utenti: ' + (summary.total - lastTotal) + ' nuovi in sei ore' +
+    (top ? ' · più frequente: ' + top.signature + ' (' + top.count + ')' : '');
+  pushNotificationTo('client-errors', 'coach', text, { total: summary.total });
+  const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const external = resolved.filter(function (c) { return c !== 'app'; });
+  if (external.length) {
+    void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · errori degli utenti' }).catch(function () {});
+  }
+  profile.clientAlert.at = at;
+  profile.clientAlert.total = summary.total;
+  state.updatedAt = Date.now();
+  return 1;
+}
+
 /* ---------------- sincronizzazione periodica delle attività ---------------- */
 /* I servizi collegati si scaricano da soli ogni mezz'ora: l'atleta non deve
    premere nulla. Le prove si contano in memoria e non nell'archivio, così un
@@ -2449,6 +2488,7 @@ async function runScheduledWork(options) {
   const expiries = runExpiryReminders(now);
   const digest = runCoachDigest(now);
   const weekly = runCoachWeekly(now);
+  const clientAlert = runClientErrorAlert(now);
   const nudges = runEngagementReminders(now);
   let drill = null;
   const drillAge = now - Number((state.ops && state.ops.restoreDrillAt) || 0);
@@ -2489,7 +2529,7 @@ async function runScheduledWork(options) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, nudges: nudges, drill: drill && drill.ok });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
@@ -6923,9 +6963,14 @@ function serveStatic(req, res, pathname) {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('File non disponibile');
     }
+    /* Solo gli script portano `?v=<versione>`: sono immutabili per costruzione
+       e una copia vecchia non viene mai riletta, perché il percorso cambia a
+       ogni rilascio. Pagina, manifest e service worker restano `no-store`: una
+       pagina vecchia nasconderebbe il rilascio nuovo. */
+    const immutable = /\.js$/i.test(entry[0]);
     res.writeHead(200, {
       'Content-Type': entry[1],
-      'Cache-Control': 'no-store',
+      'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',
       'Content-Length': buf.length
     });
     res.end(buf);
