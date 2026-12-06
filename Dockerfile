@@ -28,6 +28,7 @@ COPY readiness.js security.js mfa.js device.js extras-security.js attachment-del
 COPY product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js webauthn.js fieldcrypto.js offsite.js admin-reset.js ./
 COPY scripts ./scripts
 COPY roadmap.js ./
+COPY .well-known ./.well-known
 COPY routes ./routes
 
 # La sintassi si controlla durante la build: un errore di battitura emerge qui

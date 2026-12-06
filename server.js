@@ -6870,6 +6870,10 @@ const STATIC = {
   /* Applicazione privata: nessuna pagina va indicizzata. Senza questo file la
      richiesta ricadeva su index.html e riceveva HTML al posto del testo. */
   '/robots.txt': ['robots.txt', 'text/plain; charset=utf-8'],
+  /* Contatto per le segnalazioni di sicurezza (RFC 9116). Senza questo file la
+     richiesta ricadeva su index.html: un ricercatore riceveva HTML al posto del
+     contatto. */
+  '/.well-known/security.txt': ['.well-known/security.txt', 'text/plain; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
