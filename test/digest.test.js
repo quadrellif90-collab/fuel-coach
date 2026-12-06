@@ -46,13 +46,14 @@ test('un archivio vuoto produce un riepilogo che lo dice, non un errore', functi
 test('il riepilogo settimanale parte una volta a settimana, lascia la notifica nell’app e arriva ai canali accesi', function () {
   const fs = require('node:fs');
   const source = fs.readFileSync(__dirname + '/../server.js', 'utf8');
-  const start = source.indexOf('function runCoachWeekly(now) {');
+  const start = source.indexOf('const WEEKLY_DIGEST_WEEKDAY');
   const end = source.indexOf('/* ---------------- sincronizzazione periodica', start);
   const block = source.slice(start, end > start ? end : start + 3000);
   assert.ok(block.length > 200, 'blocco del riepilogo settimanale non trovato');
-  assert.match(block, /WEEKLY_DIGEST_WEEKDAY/, 'deve girare un giorno solo (lunedì)');
+  assert.match(block, /WEEKLY_DIGEST_WEEKDAY = 1/, 'deve girare un giorno solo (lunedì)');
+  assert.match(block, /function runCoachWeekly\(now\)/, 'manca la funzione del riepilogo');
   assert.match(block, /profile\.weeklyDigest\.lastDate === date/, 'una volta al giorno, non a ogni minuto');
-  assert.match(block, /commsBook\.weeklyDigest\(state, \{ today: date \}\)/, 'il testo è quello già calcolato dai dati');
+  assert.match(block, /commsBook\.weeklyDigest\(state, \{ today: date \}\)\.text/, 'il testo è quello già calcolato dai dati (stringa, non oggetto)');
   assert.match(block, /pushNotificationTo\('digest-weekly'/, 'la notifica nell’app resta, senza canali');
   assert.match(block, /channels\.deliver\(coachContact\(\)/, 'i canali esterni arrivano solo se accesi');
   assert.match(source, /const weekly = runCoachWeekly\(now\);/, 'il lavoro periodico deve chiamarlo');

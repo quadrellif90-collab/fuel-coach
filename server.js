@@ -2311,7 +2311,7 @@ function runCoachWeekly(now) {
   profile.weeklyDigest = profile.weeklyDigest && typeof profile.weeklyDigest === 'object' ? profile.weeklyDigest : {};
   if (profile.weeklyDigest.lastDate === date) return 0;
   profile.weeklyDigest.lastDate = date;
-  const text = commsBook.weeklyDigest(state, { today: date });
+  const text = commsBook.weeklyDigest(state, { today: date }).text;
   pushNotificationTo('digest-weekly', 'coach', text, { date: date });
   const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
   const external = resolved.filter(function (c) { return c !== 'app'; });
