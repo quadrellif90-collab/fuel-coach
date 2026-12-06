@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.44.64] — 2026-12-05
+
+### La copia si controlla prima di ripristinarla (P2)
+
+- **`restore-check.js` (nuovo, 58 righe)**: `check(snapshot)` migra la copia **in
+  memoria** con `migrateState`, la butta via e dice cosa porterebbe — schema di
+  arrivo e di partenza, atleti, alimenti, schemi, accessi. Scarta una copia che non
+  è un oggetto, un JSON rotto, un formato che non è dell'archivio; una copia più
+  nuova del server dà `archive-too-new`. Una password in chiaro o un codice di
+  accesso nella copia si **segnala** e non si usa.
+- **`POST /api/admin/snapshot-check`**: riservata all'amministratore, non tocca
+  l'archivio vivo (nessun dato sostituito), scrive `snapshot-check` nel registro.
+- **Prova**: `test/restore-check.test.js` (4 test) — copia valida con i conteggi e
+  lo schema di arrivo, copia più nuova del server, copia rotta, password in chiaro
+  segnalata e non usata.
+
 ## [4.44.63] — 2026-12-05
 
 ### La traccia GPX diventa il piano gara (gap TriDot)

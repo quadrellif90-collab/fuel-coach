@@ -1,6 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.63 (traccia GPX → piano gara); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 5.44.64 (controllo della copia senza ripristinarla); M15 6/8, 79/91.
+
+## Rilascio 5.44.64 — la copia si controlla prima di ripristinarla
+
+- **Richiesta del titolare**: continuare con i punti del brainstorming (P2).
+- **`restore-check.js` (nuovo)**: `check(snapshot)` copia il backup in memoria,
+  lo migra con `migrateState`, lo butta via e dice cosa porterebbe: schema di
+  arrivo e di partenza, atleti, alimenti, schemi, accessi. Non tocca l'archivio
+  vivo.
+- **Scarta da solo**: non un oggetto, JSON rotto, formato che non è dell'archivio,
+  copia più nuova del server (`archive-too-new`). Una password in chiaro o un
+  codice di accesso nella copia si **segnala** e non si usa.
+- **`POST /api/admin/snapshot-check`**: riservata all'amministratore, nessun dato
+  sostituito, `snapshot-check` nel registro.
+- **Prova**: `test/restore-check.test.js` (4 test), suite **692/692**,
+  `npm run check` verde.
+- **Difetto mio corretto**: il test si aspettava `formato dell'archivio`, la
+  migrazione dice `formato archivio non valido`: il test ora chiede il messaggio
+  vero.
+- **Non verificato qui**: la build di Render su questo commit.
 
 ## Rilascio 4.44.63 — la traccia GPX diventa il piano gara
 

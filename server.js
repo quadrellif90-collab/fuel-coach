@@ -18,6 +18,7 @@ const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
 const gpxBook = require('./gpx.js');
+const restoreCheckBook = require('./restore-check.js');
 const diary = require('./diary.js');
 const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
@@ -53,7 +54,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.63';
+let APP_VERSION = '4.44.64';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6502,6 +6503,23 @@ async function api(req, res, pathname, searchParams) {
     } catch (e) {
       return sendJson(res, 200, { available: false, reason: e.message, backups: [] });
     }
+  }
+
+  /* Controllo di una copia prima di ripristinarla: la copia si migra in
+     memoria e si butta via, e il pannello dice cosa porterebbe. Non tocca
+     l'archivio vivo: nessun dato viene sostituito da qui. */
+  if (pathname === '/api/admin/snapshot-check' && req.method === 'POST') {
+    if (!access.isAdmin(sess && sess.role)) return sendJson(res, 403, { error: 'il controllo della copia è dell’amministratore' });
+    const body = (await bodyJson(req)) || {};
+    let snapshot = body.snapshot;
+    if (typeof snapshot === 'string') {
+      try { snapshot = JSON.parse(snapshot); }
+      catch (e) { return sendJson(res, 400, { error: 'il backup non è un JSON valido' }); }
+    }
+    const checked = restoreCheckBook.check(snapshot);
+    if (checked.error) return sendJson(res, 400, { error: checked.error, code: checked.code || '' });
+    audit(auditFrom(req, sess, 'snapshot-check', 'state'));
+    return sendJson(res, 200, checked);
   }
 
   if (pathname === '/api/admin/backups/create' && req.method === 'POST') {
