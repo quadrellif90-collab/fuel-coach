@@ -1,6 +1,32 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.57 (recupero password senza password nella posta); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.59 (dispendio adattivo dai dati); M15 6/8, 79/91.
+
+## Rilascio 4.44.59 — il dispendio energetico si ricava dai dati
+
+- **Richiesta del titolare**: brainstorming per le funzionalità mancanti rispetto
+  alle piattaforme più evolute, poi procedere.
+- **Il gap più grande** (MacroFactor): il fabbisogno è un numero scelto a mano,
+  mentre i dati per ricavarlo ci sono già — il peso per data nei check-in
+  (`a.log`) e le calorie dei pasti (`a.foodLog`).
+- **`expenditure.js` (nuovo)**: `dispendio = media dei pasti − (Δkg × 7.700 /
+  giorni)`. Conta solo i giorni con pasti (un giorno vuoto non è zero calorie),
+  chiede due pesi distanti almeno cinque giorni, scarta un cambio oltre 3 kg e un
+  risultato fuori da 800–7.000 kcal, e dà confidenza «buona» da 21 giorni.
+- **`extras.js`**: la Nutrizione di oggi mostra il chip «dispendio ≈ X kcal ·
+  confidenza …»; senza dati sufficienti non compare niente. La finestra è di 28
+  giorni, con le date in UTC (`Date.parse(… + 'T00:00:00Z')`): senza la Z il giorno
+  poteva slittare con il fuso.
+- **Gap e priorità**: `/scratchpad/Brainstorm-GAP-2026-12-05.md` — prossimo il
+  pannello del test del sudore (dati e calcolo ci sono), poi il digest settimanale
+  per email (endpoint e posta ci sono), poi la temperatura nel piano gara.
+- **Prova**: `test/expenditure.test.js` (5 test) — 2.500 kcal e −0,6 kg in 13
+  giorni → 2.860; 2.600 e +0,7 kg → 2.190; 21 giorni → confidenza buona; un
+  giorno senza pasti non conta; senza giorni o pesi non si inventa.
+- **Non verificato**: il Mac di build non risponde («Could not establish connection
+  to build machine»), quindi la suite non è stata eseguita qui e non lo dichiaro
+  verificato. Il cancello è la build di Render: se un controllo cade, non pubblica e
+  la produzione resta sulla 4.44.58.
 
 ## Rilascio 4.44.57 — il recupero password non spedisce più la password per posta
 

@@ -320,7 +320,20 @@
       return '<div class="macro-stat ' + m.className + '"><span>' + m.name + '</span><div><b>' + X.r0(m.value) + '</b><small> / ' + X.r0(m.target) + ' g</small></div>' +
         X.progressBar(m.value, m.target || 1) + '</div>';
     }).join('');
-    var hero = '<section class="card nutrition-summary"><div class="card-head"><h2>Nutrizione di oggi</h2><span class="chip">' + eaten.length + ' registrazioni</span></div>' +
+    /* Dispendio adattivo: dal peso dei check-in e dai pasti registrati. Se i dati
+       non bastano non compare niente: un numero inventato è peggio di nessun
+       numero. La stima si aggiorna con quello che c'è (ultimi 28 giorni). */
+    var expenditure = null;
+    if (window.FCExpenditure) {
+      var endDate = X.today();
+      var startAt = new Date(Date.parse(endDate + 'T00:00:00Z') - 27 * 86400000);
+      expenditure = FCExpenditure.estimate(a.foodLog || [], a.log || [], { from: startAt.toISOString().slice(0, 10), to: endDate });
+    }
+    var expenditureChip = expenditure && expenditure.ok
+      ? '<span class="chip" title="Stima dai pasti e dal peso">dispendio ≈ ' + X.r0(expenditure.perDay) + ' kcal · confidenza ' + expenditure.confidence + '</span>'
+      : '';
+    var hero = '<section class="card nutrition-summary"><div class="card-head"><h2>Nutrizione di oggi</h2>' +
+      '<span class="chip">' + eaten.length + ' registrazioni</span>' + expenditureChip + '</div>' +
       '<div class="energy-total"><strong>' + X.r0(kcalEaten) + '</strong><span>kcal assunte<br><b>' + (target ? 'su ' + X.r0(target) + ' previste' : 'obiettivo non impostato') + '</b></span></div>' +
       '<div class="energy-progress">' + X.progressBar(kcalEaten, target || 1) + '</div>' +
       '<div class="energy-caption"><span>' + (target ? Math.round(kcalEaten / target * 100) + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +

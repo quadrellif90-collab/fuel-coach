@@ -53,7 +53,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.58';
+let APP_VERSION = '4.44.59';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6819,6 +6819,9 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
+  '/expenditure.js': ['expenditure.js', 'application/javascript; charset=utf-8'],
+  /* Il riquadro del prodotto (porzioni, ricette assegnate): senza questa voce
+     il browser riceve index.html al posto dello script. */
   '/extras-product.js': ['extras-product.js', 'application/javascript; charset=utf-8'],
   '/offline.js': ['offline.js', 'application/javascript; charset=utf-8'],
   '/device.js': ['device.js', 'application/javascript; charset=utf-8'],

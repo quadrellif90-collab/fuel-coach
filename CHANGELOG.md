@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.44.59] — 2026-12-05
+
+### Il dispendio energetico si ricava dai dati (gap con MacroFactor)
+
+- **`expenditure.js` (nuovo, 146 righe)**: stima del dispendio giornaliero dalla
+  media dei pasti e dal peso dei check-in — `dispendio = media − (Δkg × 7.700 /
+  giorni)`. Conta solo i giorni con pasti registrati (un giorno vuoto non è zero
+  calorie), chiede due pesi distanti almeno cinque giorni, scarta un cambio oltre
+  3 kg e un risultato fuori da 800–7.000 kcal, e dà confidenza «buona» da 21
+  giorni di dati. Logica pura, nessun accesso all'archivio.
+- **`extras.js`**: la Nutrizione di oggi mostra un chip «dispendio ≈ X kcal ·
+  confidenza …» quando i dati bastano; se non bastano non compare niente, invece
+  di un numero inventato.
+- **Prova**: `test/expenditure.test.js` — chi perde peso spende più di quanto
+  mangia (2.500 kcal, −0,6 kg in 13 giorni → 2.860), chi prende peso meno
+  (2.600 → 2.190), ventun giorni danno confidenza buona, un giorno senza pasti
+  non conta come zero, e senza giorni o pesi la stima non si inventa.
+- **Gap con le piattaforme più evolute**: in
+  `/scratchpad/Brainstorm-GAP-2026-12-05.md` (MacroFactor, TrainingPeaks,
+  Precision Fuel, Fuelin, MyFitnessPal, TriDot), con quello che è fatto ora e il
+  prossimo in ordine: pannello del test del sudore, digest settimanale, temperatura
+  nel piano gara.
+- **Non verificato qui**: il Mac di build non risponde, quindi la suite non è stata
+  eseguita in questa conversazione. Il controllo lo fa la build di Render
+  (`npm run check && npm test`) prima di pubblicare: se un controllo cade, la
+  produzione resta sulla 4.44.58 e il log della build dice quale.
+
 ## [4.44.57] — 2026-12-05
 
 ### Il recupero password non spedisce più la password per posta
