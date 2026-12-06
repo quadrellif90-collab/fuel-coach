@@ -1,6 +1,21 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.61 (copie locali, ripristino nella build, allarme errori); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.62 (sw.js non si conserva per un anno); M15 6/8, 79/91.
+
+## Rilascio 4.44.62 — `sw.js` non si conserva per un anno
+
+- **Il difetto, misurato sul servizio vivo**: dopo la 4.44.61 `sw.js` usciva
+  `cache-control: public, max-age=31536000, immutable`. È un file `.js`, ma il
+  browser lo richiede a ogni navigazione per cercare un service worker nuovo:
+  con quella copia non ne avrebbe mai trovato uno, e l'app restava sulla cache
+  vecchia.
+- **Corretto**: `immutable` vale solo per un `.js` che non è `/sw.js`. Verificato
+  con `curl -D-` sul servizio: `app.js` ed `expenditure.js` immutabili,
+  `index.html`, `manifest.json` e `sw.js` no-store.
+- **Prova**: `test/stability.test.js` chiede `&& pathname !== '/sw.js'`.
+- **Nota**: il difetto era mio, della 4.44.61, introdotto lo stesso turno in cui
+  S1 è stato fatto: la misura sul servizio lo ha trovato prima che passasse
+  inosservato.
 
 ## Rilascio 4.44.61 — copia locale, ripristino nella build e allarme errori
 

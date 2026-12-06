@@ -10,12 +10,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('gli script versionati si conservano, la pagina e il service worker no', function () {
+test('gli script versionati si conservano, pagina, manifest e service worker no', function () {
   const server = read('server.js');
-  assert.match(server, /const immutable = \/\\\.js\$\/i\.test\(entry\[0\]\)/,
-    'solo gli script (con ?v=) possono essere immutabili');
+  assert.match(server, /const immutable = \/\\\.js\$\/i\.test\(entry\[0\]\) && pathname !== '\/sw\.js'/,
+    'solo gli script (con ?v=) possono essere immutabili, ma sw.js è un .js senza ?v=');
   assert.match(server, /'Cache-Control': immutable \? 'public, max-age=31536000, immutable' : 'no-store'/,
-    'la pagina deve restare no-store: una pagina vecchia nasconderebbe il rilascio');
+    'la pagina e il service worker devono restare no-store');
   assert.doesNotMatch(server, /require\('zlib'\)/, 'zlib non si usa: va tolto, non importato');
 });
 

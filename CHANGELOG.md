@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.44.62] — 2026-12-05
+
+### `sw.js` non si conserva per un anno
+
+- **Il difetto, misurato sul servizio**: dopo la 4.44.61 `sw.js` usciva
+  `public, max-age=31536000, immutable` (verificato con `curl -D-`). È un file
+  `.js`, ma **non porta `?v=`**: il browser lo richiede a ogni navigazione per
+  cercare un service worker nuovo e, con quella copia, non ne avrebbe mai trovato
+  uno — l'app restava sulla cache vecchia.
+- **Corretto**: `immutable` vale solo per un `.js` che **non** è `/sw.js`. Ora
+  `app.js` ed `expenditure.js` sono immutabili, `index.html`, `manifest.json` e
+  `sw.js` sono `no-store` (verificato sul servizio).
+- **Prova**: `test/stability.test.js` chiede `&& pathname !== '/sw.js'` nella
+  regola, così il difetto non torna.
+
 ## [4.44.61] — 2026-12-05
 
 ### Copia locale, ripristino nella build e allarme sugli errori degli utenti

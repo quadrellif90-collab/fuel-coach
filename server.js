@@ -52,7 +52,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.61';
+let APP_VERSION = '4.44.62';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6965,9 +6965,10 @@ function serveStatic(req, res, pathname) {
     }
     /* Solo gli script portano `?v=<versione>`: sono immutabili per costruzione
        e una copia vecchia non viene mai riletta, perché il percorso cambia a
-       ogni rilascio. Pagina, manifest e service worker restano `no-store`: una
-       pagina vecchia nasconderebbe il rilascio nuovo. */
-    const immutable = /\.js$/i.test(entry[0]);
+       ogni rilascio. `sw.js` è un file `.js` ma **non** porta `?v=`: il browser
+       lo richiede a ogni navigazione per cercare un service worker nuovo, quindi
+       resta `no-store` insieme a pagina e manifest. */
+    const immutable = /\.js$/i.test(entry[0]) && pathname !== '/sw.js';
     res.writeHead(200, {
       'Content-Type': entry[1],
       'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',
