@@ -1,6 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.62 (sw.js non si conserva per un anno); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.63 (traccia GPX → piano gara); M15 6/8, 79/91.
+
+## Rilascio 4.44.63 — la traccia GPX diventa il piano gara
+
+- **Richiesta del titolare**: continuare con i punti del brainstorming (F2 —
+  import GPX, il gap di TriDot).
+- **`gpx.js` (nuovo)**: legge una traccia GPX e ne ricava durata, distanza e
+  dislivello positivo. Distanza con l'emisenoverso, durata dal primo all'ultimo
+  tempo; un punto senza quota non interrompe la salita (si confronta con l'ultima
+  quota nota). Scarta da solo: senza tempi, durata fuori da 10 min–24 h, file
+  vuoto o senza `<gpx>`/`<trkpt>`.
+- **`POST /api/race-fuel/gpx`**: richiede una sessione, rifiuta un file oltre
+  4 MB (`413`), non conserva la traccia. Intensità dalla velocità media.
+- **`app.js`**: «Leggi la traccia» nel calcolatore fueling — i campi durata e
+  intensità si compilano dal GPX, con distanza, dislivello e velocità.
+- **Prova**: `test/gpx.test.js` (6 test), suite **688/688**, `npm run check`
+  verde. Il difetto trovato nei test era mio: un punto senza quota faceva perdere
+  la salita (ora si confronta con l'ultima quota nota), e una prova duplicata da
+  un mio errore di scrittura è stata tolta.
+- **Non verificato qui**: la build di Render su questo commit.
 
 ## Rilascio 4.44.62 — `sw.js` non si conserva per un anno
 

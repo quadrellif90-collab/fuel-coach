@@ -17,6 +17,7 @@ const recipeBook = require('./recipes.js');
 const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
+const gpxBook = require('./gpx.js');
 const diary = require('./diary.js');
 const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
@@ -52,7 +53,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.62';
+let APP_VERSION = '4.44.63';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5732,6 +5733,18 @@ async function api(req, res, pathname, searchParams) {
 
 
   /* ==================== Race fueling calculator (coach/atleta) ==================== */
+  /* Una traccia GPX diventa i tre numeri che servono al piano: durata, distanza
+     e dislivello positivo. La traccia non si conserva: si legge e si scarta. */
+  if (pathname === '/api/race-fuel/gpx' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    const body = (await bodyJson(req)) || {};
+    const text = String(body.gpx || '');
+    if (text.length > 4 * 1024 * 1024) return sendJson(res, 413, { error: 'il file GPX supera i 4 MB: esporta solo la traccia' });
+    const track = gpxBook.summary(text);
+    if (track.error) return sendJson(res, 400, { error: track.error });
+    return sendJson(res, 200, track);
+  }
+
   if (pathname === '/api/race-fuel' && req.method === 'POST') {
     if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
     var rfBody = await bodyJson(req);
@@ -6894,6 +6907,7 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
+  '/gpx.js': ['gpx.js', 'application/javascript; charset=utf-8'],
   '/expenditure.js': ['expenditure.js', 'application/javascript; charset=utf-8'],
   /* Il riquadro del prodotto (porzioni, ricette assegnate): senza questa voce
      il browser riceve index.html al posto dello script. */

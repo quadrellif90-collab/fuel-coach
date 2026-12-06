@@ -86,3 +86,19 @@ da `integrations.ingest.lastUsedAt`.
 - **Non modifica** piani, schemi o altri atleti: scrive solo nel diario di chi
   possiede il token.
 - **Non accetta** un token di un altro atleta: ogni token è legato a un atleta.
+
+## Traccia GPX — `POST /api/race-fuel/gpx`
+
+Serve una sessione (coach o atleta). Il corpo è `{ "gpx": "<contenuto del file>" }`,
+al massimo **4 MB**. Risponde `durataMin`, `distanceKm`, `ascentM`, `speedKmh` e
+`intensity` (`leggero`, `moderato`, `intenso`, `gara`), gli stessi numeri che
+servono a `/api/race-fuel`.
+
+| Stato | Significato |
+|---|---|
+| `401` | manca la sessione |
+| `413` | il file supera 4 MB: esporta solo la traccia |
+| `400` | non è un GPX, non ha punti, oppure è senza tempi (senza durata non si calcola il rifornimento) |
+
+La traccia **non si conserva**: si leggono durata, distanza e dislivello e si
+scarta il file.

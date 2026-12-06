@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.44.63] — 2026-12-05
+
+### La traccia GPX diventa il piano gara (gap TriDot)
+
+- **`gpx.js` (nuovo, 128 righe)**: legge una traccia GPX e ne ricava **durata,
+  distanza e dislivello positivo** — i tre numeri che il piano di rifornimento
+  pretende. Distanza con la formula dell'emisenoverso, dislivello fra quote note
+  (un punto senza quota **non interrompe** la salita: si confronta con l'ultima
+  quota nota), durata dal primo all'ultimo tempo. Un punto senza quota non conta
+  né in più né in meno.
+- **Come scarta da solo**: un GPX senza tempi non ha durata (`Esporta il GPX con i
+  tempi`), una durata fuori da 10 minuti–24 ore non è plausibile, un file vuoto o
+  senza `<gpx>`/`<trkpt>` lo dice. Logica pura, nessun accesso all'archivio.
+- **`POST /api/race-fuel/gpx`**: richiede una sessione, rifiuta un file oltre
+  **4 MB** (`413`) e non conserva la traccia. L'intensità esce dalla velocità
+  media (sotto 15 km/h leggero, da 30 in su gara).
+- **`app.js`**: nel calcolatore fueling c'è «Leggi la traccia» — dal GPX i campi
+  durata e intensità si compilano da soli, con distanza, dislivello e velocità.
+- **Prova**: `test/gpx.test.js` (6 test) — traccia con tempi (30 min, 3,34 km,
+  +100 m, leggero), traccia veloce (44 km/h → gara), senza tempi → errore,
+  non-GPX → errore, senza quota → la salita si conta lo stesso (120 m), rotta che
+  chiede la sessione e non conserva la traccia. Suite **688/688**.
+
 ## [4.44.62] — 2026-12-05
 
 ### `sw.js` non si conserva per un anno

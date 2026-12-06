@@ -3268,9 +3268,36 @@
           '<input class="input" id="rfTemp" type="number" min="0" max="45" value="20" placeholder="Temperatura (°C)">' +
           '<select class="input" id="rfGut"><option value="low">Tolleranza bassa</option><option value="medium" selected>Media</option><option value="high">Alta</option></select>' +
           '</div>' +
+          /* La traccia GPX compila durata e intensità: il file non si conserva. */
+          '<div class="row" style="gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">' +
+          '<input class="input" id="rfGpx" type="file" accept=".gpx,application/gpx+xml,text/xml" style="flex:1 1 200px">' +
+          '<button class="btn sm" data-act="rfGpx">Leggi la traccia</button></div>' +
+          '<p class="hint" style="margin:6px 0 0">Dal GPX si leggono durata, distanza e dislivello: i campi si compilano da soli.</p>' +
           '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
           '<button class="btn primary" data-act="rfCalc">Calcola</button></div>' +
           '<div id="rfResult" style="margin-top:14px"></div>');
+        break;
+      }
+
+      case 'rfGpx': {
+        var gpxInput = $('#rfGpx');
+        var gpxFile = gpxInput && gpxInput.files && gpxInput.files[0];
+        if (!gpxFile) { toast('Scegli un file GPX', true); break; }
+        var gpxReader = new FileReader();
+        gpxReader.onload = function () {
+          api('POST', '/api/race-fuel/gpx', { gpx: String(gpxReader.result || '') }).then(function (r) {
+            if (!r.ok) { toast(r.error || 'GPX non letto', true); return; }
+            if ($('#rfDuration')) $('#rfDuration').value = r.durationMin;
+            if ($('#rfIntensity')) $('#rfIntensity').value = r.intensity;
+            var gpxOut = $('#rfResult');
+            if (gpxOut) {
+              gpxOut.innerHTML = '<div class="hint">Dal GPX: <b>' + r.distanceKm + ' km</b> · +' +
+                r.ascentM + ' m · <b>' + r.durationMin + ' min</b> · ' + r.speedKmh + ' km/h. Premi Calcola per il piano.</div>';
+            }
+            toast('Traccia letta: ' + r.distanceKm + ' km, +' + r.ascentM + ' m');
+          }).catch(function (e) { toast((e && e.message) || 'GPX non letto', true); });
+        };
+        gpxReader.readAsText(gpxFile);
         break;
       }
 
