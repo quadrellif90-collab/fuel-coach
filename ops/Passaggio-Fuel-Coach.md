@@ -63,12 +63,10 @@
 
 ## Dove sta il resto
 
-| Cosa | Dove |
-|---|---|
-| Amministrazione, variabili, backup, canali | `Docs/ADMIN.md` |
-| Uso quotidiano del coach | `Docs/GUIDA-COACH.md` |
-| Manutenzione e guasti | `Docs/RUNBOOK.md` |
-| API per le automazioni | `Docs/API.md` |
-| Regole visive | `Docs/DESIGN.md` |
-| Sicurezza e dati | `SECURITY.md`, `PRIVACY.md` |
-| Cosa è cambiato, versione per versione | `CHANGELOG.md` |
+- `Docs/ADMIN.md` — amministrazione, variabili, backup, canali.
+- `Docs/GUIDA-COACH.md` — l’uso quotidiano del coach.
+- `Docs/RUNBOOK.md` — manutenzione e guasti.
+- `Docs/API.md` — l’API per le automazioni.
+- `Docs/DESIGN.md` — le regole visive.
+- `SECURITY.md` e `PRIVACY.md` — sicurezza e dati.
+- `CHANGELOG.md` — cosa è cambiato, versione per versione.

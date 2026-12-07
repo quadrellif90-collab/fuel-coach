@@ -42,6 +42,7 @@ test('la copia si controlla dal pannello prima di ripristinarla', () => {
   const app = read('app.js');
   assert.ok(app.includes('/api/admin/snapshot-check'), 'il pannello non usa il controllo della copia');
   assert.match(app, /data-act="adminCheckCopy"/, 'manca «Controlla» nella riga della copia');
+  assert.match(app, /data-label="copia del /, 'il controllo non dice quale copia ha controllato');
   const server = read('server.js');
   const route = server.slice(server.indexOf("'/api/admin/snapshot-check'"));
   assert.match(route.slice(0, 1200), /sbOffsiteOpen/, 'il controllo non legge una copia dallo Storage');
@@ -57,6 +58,9 @@ test('il passaggio tecnico parla solo di questo prodotto', () => {
   assert.doesNotMatch(doc, /Mobilit[àa]/i, 'il documento nomina un altro progetto');
   assert.doesNotMatch(doc, /scratchpad|--preview|freemilk/i, 'il documento porta note di lavorazione interne');
   assert.doesNotMatch(doc, /\bcommit\b|\bpush\b/i, 'il documento parla di versionamento, non dell’installazione');
+  /* Il lettore del markdown non rende le tabelle: una tabella nel documento si
+     vedrebbe con le barre verticali a vista. */
+  assert.doesNotMatch(doc, /^\|/m, 'il documento usa una tabella, che il pannello non sa rendere');
 });
 
 test('il passaggio tecnico si legge come un documento, non come markdown grezzo', () => {

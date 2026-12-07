@@ -1,7 +1,18 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.71 (nota di consegna solo Fuel
-Coach, controllo della copia nel pannello).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.72 (il controllo dice quale copia;
+la nota non usa tabelle).
+
+## Rilascio 4.44.72 — due difetti visti sul sito dopo la 4.44.71
+
+- **Il riquadro del controllo non diceva quale copia** avesse controllato: la
+  testata ora porta l’etichetta della riga premuta (data per lo storico, giorno per
+  le copie giornaliere).
+- **La tabella «Dove sta il resto»** nel passaggio tecnico si vedeva con le barre
+  verticali a vista: il pannello rende titoli, elenchi, citazioni e codice, non le
+  tabelle. Ora è un elenco, e la prova lo impedisce per il futuro.
+- **Prove**: `test/admin-panel.test.js`.
+- **Non verificato**: il deploy della 4.44.72 sul sito.
 
 ## Rilascio 4.44.71 — niente altri progetti nell’app, e la copia si controlla
 

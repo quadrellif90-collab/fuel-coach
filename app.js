@@ -2881,7 +2881,12 @@
            all'atleta dopo il ripristino. */
         var checkId = el.getAttribute('data-id');
         var checkName = el.getAttribute('data-name');
-        openModal('<h2>Controllo della copia</h2><p class="hint">Leggo la copia e la migro in memoria. L’archivio in uso non viene toccato.</p>');
+        /* Quale copia si sta controllando va detto: senza, il risultato non si
+           sa a cosa si riferisca. */
+        var checkLabel = el.getAttribute('data-label') || (checkName ? 'copia ' + checkName : 'copia ' + checkId);
+        var checkHead = '<h2>Controllo della copia</h2>' +
+          '<p class="chip" style="margin-bottom:10px">' + esc(checkLabel) + '</p>';
+        openModal(checkHead + '<p class="hint">Leggo la copia e la migro in memoria. L’archivio in uso non viene toccato.</p>');
         api('POST', '/api/admin/snapshot-check', checkName ? { offsite: checkName } : { id: checkId }).then(function (r) {
           var rows = [
             ['Versione dello schema', 'v' + r.schemaVersion + (r.fromVersion && r.fromVersion !== r.schemaVersion ? ' · da v' + r.fromVersion : '')],
@@ -2895,11 +2900,11 @@
           var notes = (r.notes && r.notes.length)
             ? r.notes.map(function (n) { return '<div class="notice" style="margin-top:8px">' + esc(n) + '</div>'; }).join('')
             : '<p class="hint" style="margin-top:10px">Nessun avviso: la copia si può ripristinare.</p>';
-          openModal('<h2>Controllo della copia</h2>' + rows + notes +
+          openModal(checkHead + rows + notes +
             '<p class="hint" style="margin-top:12px">Per ripristinare serve la conferma dalla riga della copia: questo controllo non ha sostituito niente.</p>' +
             '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
         }).catch(function (e) {
-          openModal('<h2>Controllo della copia</h2>' +
+          openModal(checkHead +
             '<p class="err" role="alert">' + esc((e && e.message) || 'Copia non leggibile') + '</p>' +
             '<p class="hint">Una copia che non si legge non si ripristina: scegline un’altra o usa <b>Scarica tutto</b>.</p>' +
             '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
@@ -4347,7 +4352,7 @@
           var day = String(c.name || '').replace(/^fuel-/, '').replace(/\.json\.gz$/, '');
           return '<tr><td>' + esc(day) + '</td>' +
             '<td class="hint">' + (size ? esc(Math.max(1, Math.round(size / 1024))) + ' KB' : '—') + '</td>' +
-            '<td style="white-space:nowrap"><button class="btn sm" data-act="adminCheckCopy" data-name="' + esc(c.name) + '">Controlla</button>' +
+            '<td style="white-space:nowrap"><button class="btn sm" data-act="adminCheckCopy" data-name="' + esc(c.name) + '" data-label="copia del ' + esc(day) + '">Controlla</button>' +
             '<button class="btn sm ghost" data-act="adminRestore" data-name="' + esc(c.name) + '">Ripristina</button></td></tr>';
         }).join('') + '</tbody></table></div></div>'
       : '';
@@ -4367,7 +4372,7 @@
         '<td>' + kind + '</td>' +
         '<td>schema v' + esc(b.schema_version) + '</td>' +
         '<td style="white-space:nowrap">' +
-          '<button class="btn sm" data-act="adminCheckCopy" data-id="' + esc(b.id) + '">Controlla</button>' +
+          '<button class="btn sm" data-act="adminCheckCopy" data-id="' + esc(b.id) + '" data-label="copia del ' + esc(when(new Date(b.created_at).getTime())) + '">Controlla</button>' +
           '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
         '</td></tr>';
     }).join('') || '<tr><td colspan="4" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';

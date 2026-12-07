@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.44.72] — 2026-12-05
+
+### Il controllo della copia dice quale copia, e la nota non mostra tabelle
+
+- **Visto sul sito**: il riquadro «Controllo della copia» non diceva **quale**
+  copia avesse controllato — il risultato non si sapeva a cosa riferirlo. Ora la
+  testata porta l’etichetta della riga premuta (per lo storico la data, per le
+  copie giornaliere il giorno).
+- **Visto sul sito**: l’elenco «Dove sta il resto» nel passaggio tecnico usava una
+  tabella markdown, ma il pannello non rende le tabelle: si vedevano le barre
+  verticali. Ora è un elenco.
+- **Prove**: `test/admin-panel.test.js` — il documento non usa tabelle e il
+  controllo porta l’etichetta della copia.
+
 ## [4.44.71] — 2026-12-05
 
 ### Il passaggio tecnico parla solo di questo prodotto, e una copia si controlla
