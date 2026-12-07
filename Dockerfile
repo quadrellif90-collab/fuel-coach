@@ -18,17 +18,23 @@ ENV NODE_ENV=production
 # Europe/Rome, ma TZ allinea anche ciò che usa l'orologio di sistema.
 ENV TZ=Europe/Rome
 
+# La build dipende dalla verifica: se una prova cade in questo stage, l'immagine
+# non si costruisce. Il file copiato è solo il segnale di dipendenza, poi si rimuove.
+COPY --from=prova /app/package.json /tmp/fuel-coach-verification-package.json
+RUN rm /tmp/fuel-coach-verification-package.json
+
 # L'app non ha dipendenze esterne: bastano i file sorgente.
 # package.json viene incluso perché il server ne legge la versione per /api/health.
-COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js robots.txt theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js LICENSE PRIVACY.md ./
+COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js robots.txt theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-recipes.js extras-invites.js LICENSE PRIVACY.md SECURITY.md ./
 COPY gpx.js restore-check.js expenditure.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
-COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js portions.js install.js extras-nutrition.js ai.js auto.js extras-ai.js share.js extras-share.js sweat.js ./
+COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js portions.js install.js extras-nutrition.js ai.js outbound.js auto.js extras-ai.js share.js extras-share.js sweat.js ./
 COPY readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
 COPY product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js webauthn.js fieldcrypto.js offsite.js admin-reset.js ./
 COPY scripts ./scripts
 COPY roadmap.js ./
 COPY .well-known ./.well-known
+COPY ops/Passaggio-Fuel-Coach.md ops/
 COPY routes ./routes
 
 # La sintassi si controlla durante la build: un errore di battitura emerge qui

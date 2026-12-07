@@ -113,6 +113,10 @@ produzione.
   (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo mascherata. Le variabili
   `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal server; senza
   `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+  L'indirizzo del fornitore deve essere HTTPS e avere un nome ammesso: quelli
+  predefiniti più quelli in `FC_AI_ALLOWED_HOSTS` (separati da virgola). Un
+  indirizzo salvato che non è più ammesso blocca le proposte finché la persona
+  non lo cambia; lo stato lo segnala. Lo stesso controllo vale per il webhook Slack.
 - **Password dimenticata**: il workflow **Reimposta password** tocca **solo
   l'amministratore** e manda la nuova solo a `RECOVERY_EMAIL` (o al mittente
   configurato). Coach e nutrizionisti non vengono toccati: le loro password le

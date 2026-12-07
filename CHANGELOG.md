@@ -1,5 +1,38 @@
 # Changelog
 
+## [4.44.66] — 2026-12-05
+
+### L’aderenza si confronta con il periodo prima, e le destinazioni si controllano (F5, P6)
+
+- **Adesione per periodo (F5)**: `GET /api/ai/adherence?days=` confronta i giorni
+  con schema con i `days` giorni precedenti della stessa durata (al massimo 14) e
+  aggiunge `previous` e `deltaKcal`. Se uno dei due periodi non ha giorni con
+  schema il confronto è `null`: nessun delta inventato. Il pannello dell’assistente
+  lo mostra accanto alla media.
+- **`outbound.js` (nuovo, 64 righe)**: una destinazione del server deve essere
+  HTTPS, avere un nome host esatto (mai un indirizzo IP, una porta, credenziali,
+  `?` o `#`) e stare nell’elenco consentito. I fornitori AI predefiniti stanno in
+  `outbound.js`; quelli propri si aggiungono con `FC_AI_ALLOWED_HOSTS`, separati
+  da virgola. Il webhook Slack accetta solo `https://hooks.slack.com/services/…`.
+  `safeFetch` rifiuta ciò che non è ammesso e non segue i redirect.
+- **Dove si controlla**: al salvataggio dell’indirizzo del fornitore
+  (`POST /api/ai/key`) e del webhook Slack (`POST /api/connections/authorize`);
+  prima di ogni chiamata al fornitore e dell’invio a Slack. Un indirizzo salvato
+  che non è più ammesso dà `ai-endpoint-denied` e il pannello dice di cambiarlo.
+- **Prove**: `test/outbound-url.test.js` (4 test), i casi HTTP in
+  `test/security-http.test.js`, il confronto in `test/adherence-period.test.js`
+  e la prova del flusso settimanale in `test/roles-matrix.test.js`.
+- **Build**: lo stage `prova` del `Dockerfile` esegue controllo e prove; l’immagine
+  finale ora dipende da lui (la copia di `package.json` si rimuove subito dopo) e
+  `scripts/package.js` non conta più le copie `--from=`.
+
+## [4.44.65] — 2026-12-05
+
+### Passaggio tecnico nell’area Amministrazione
+
+- Il documento operativo è consultabile dagli amministratori dalla scheda «Passaggio tecnico».
+- Il testo viene servito solo da `GET /api/admin/handoff`, protetta dal controllo di ruolo lato server; non è esposto come file statico.
+
 ## [4.44.64] — 2026-12-05
 
 ### La copia si controlla prima di ripristinarla (P2)

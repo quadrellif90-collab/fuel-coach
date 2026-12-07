@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const oauthBook = require('../oauth.js');
 const secrets = require('../secrets.js');
 const attachments = require('../attachments.js');
+const outbound = require('../outbound.js');
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 /* Nessuna richiesta verso un fornitore deve poter bloccare il ciclo periodico
@@ -543,7 +544,7 @@ async function handle(ctx) {
 
     if (info.flow === 'webhook') {
       const url = String(body.webhookUrl || '').trim();
-      if (!/^https:\/\/hooks\.slack\.com\//.test(url)) {
+      if (!outbound.isAllowedSlackWebhookUrl(url)) {
         return ctx.json(ctx.res, 400, { error: 'incolla l’indirizzo del webhook di Slack (comincia con https://hooks.slack.com/)' });
       }
       const slot = ensureIntegration(athlete, provider);

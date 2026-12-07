@@ -4084,7 +4084,8 @@
       { id: 'impostazioni', label: 'Impostazioni' },
       { id: 'registro', label: 'Registro' },
       { id: 'sistema', label: 'Sistema' },
-      { id: 'integrita', label: 'Integrità' }
+      { id: 'integrita', label: 'Integrità' },
+      { id: 'passaggio', label: 'Passaggio tecnico' }
     ];
   }
 
@@ -4135,6 +4136,8 @@
     } else if (ADMIN_TAB === 'sistema') {
       /* Stato, quote e riparazioni: tre letture che non si bloccano a vicenda. */
       request = window.FCAdmin ? FCAdmin.load() : Promise.resolve();
+    } else if (ADMIN_TAB === 'passaggio') {
+      request = window.FCAdmin ? FCAdmin.loadHandoff() : Promise.resolve();
     } else if (ADMIN_TAB === 'manutenzione') {
       request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
     } else {
@@ -4165,10 +4168,8 @@
             '<button class="btn sm ghost" data-act="adminExport">Scarica tutto</button>' +
           '</div>' +
         '</div>' +
-        /* Le tab amministrative sono nove: chi va a capo e chi scorre lo dice
-           il foglio di stile. Lo stile in linea `flex-wrap:nowrap` vinceva sia
-           sul telefono sia sul desktop, e le tab oltre la terza restavano fuori
-           schermo dietro una barra di scorrimento che non si vede. */
+        /* Le tab amministrative possono superare la larghezza disponibile: il
+           foglio di stile mantiene lo scorrimento accessibile anche sul telefono. */
         '<div class="tabs">' + adminTabs().map(function (t) {
           return '<button style="flex:0 0 auto" data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
         }).join('') + '</div>' +
@@ -4189,6 +4190,7 @@
     if (ADMIN_TAB === 'registro') return adminAudit();
     if (ADMIN_TAB === 'sistema') return window.FCAdmin ? FCAdmin.pane() : '';
     if (ADMIN_TAB === 'integrita') return adminIntegrity();
+    if (ADMIN_TAB === 'passaggio') return window.FCAdmin ? FCAdmin.handoffPane() : '';
     return '';
   }
 

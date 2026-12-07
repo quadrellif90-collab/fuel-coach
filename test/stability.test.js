@@ -30,7 +30,7 @@ test('la prova di ripristino gira nella build senza un file passato a mano', fun
 
 test('l’allarme sugli errori degli utenti parte solo quando crescono', function () {
   const server = read('server.js');
-  const start = server.indexOf('function runClientErrorAlert(now) {');
+  const start = server.indexOf('const CLIENT_ALERT_WINDOW_MS');
   const end = server.indexOf('/* ---------------- sincronizzazione periodica', start);
   const block = server.slice(start, end > start ? end : start + 3000);
   assert.ok(block.length > 200, 'blocco dell’allarme non trovato');

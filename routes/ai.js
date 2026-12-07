@@ -15,6 +15,7 @@ const crypto = require('node:crypto');
 const A = require('../ai.js');
 const AUTO = require('../auto.js');
 const secretsBook = require('../secrets.js');
+const outbound = require('../outbound.js');
 
 const list = value => Array.isArray(value) ? value : [];
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
@@ -51,12 +52,12 @@ async function ask(config, messages) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(config.baseUrl + '/chat/completions', {
+    const response = await outbound.safeFetch(config.baseUrl + '/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + config.key },
       body: JSON.stringify({ model: config.model, temperature: 0.2, messages: messages }),
       signal: controller.signal
-    });
+    }, outbound.hostList(process.env.FC_AI_ALLOWED_HOSTS));
     const raw = await response.text();
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) return { error: 'la chiave del fornitore è stata rifiutata', code: 'ai-key-invalid' };
@@ -104,6 +105,7 @@ function statusFor(role, config, profile) {
     host: config.configured ? providerHost(config.baseUrl) : '',
     /* La chiave non esce: solo le ultime quattro cifre, per riconoscerla. */
     masked: profile && profile.masked ? profile.masked : '',
+    endpointAllowed: outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS),
     domains: A.domainsFor(role),
     promptVersion: A.PROMPT_VERSION
   };
@@ -157,11 +159,27 @@ async function handle(ctx) {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’aderenza la legge lo staff' });
     const who = ctx.athlete(String(ctx.params.get('athleteId') || ''));
     if (!who) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const requestedSpan = Number(ctx.params.get('days')) || 7;
+    const span = requestedSpan > 0 ? Math.min(14, Math.round(requestedSpan)) || 7 : 7;
     const found = AUTO.adherenceBreak(who, ctx.state, {
       today: ctx.today,
-      days: Number(ctx.params.get('days')) || 7
+      days: span
     });
     if (found.error) return ctx.json(ctx.res, 400, { error: found.error });
+    /* Confronto con il periodo precedente della stessa lunghezza: la media
+       delle calorie mancanti per giorno con schema, prima e adesso. Se uno dei
+       due periodi non ha giorni con schema, il confronto non si dà: nessun
+       delta inventato. */
+    const previous = AUTO.adherenceBreak(who, ctx.state, {
+      today: AUTO.addDays(ctx.today, -span),
+      days: span
+    });
+    const comparable = found.plannedDays > 0 && !previous.error && previous.plannedDays > 0;
+    found.previous = comparable ? {
+      averageMissingKcal: previous.averageMissingKcal,
+      plannedDays: previous.plannedDays
+    } : null;
+    found.deltaKcal = comparable ? found.averageMissingKcal - previous.averageMissingKcal : null;
     return ctx.json(ctx.res, 200, found);
   }
 
@@ -203,8 +221,8 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 400, { error: 'serve la chiave del fornitore', code: 'ai-key-invalid' });
     }
     const baseUrl = String(body.baseUrl || '').trim().slice(0, 200);
-    if (baseUrl && !/^https?:\/\/\S+$/i.test(baseUrl)) {
-      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore deve cominciare con http:// o https://', code: 'ai-base-invalid' });
+    if (baseUrl && !outbound.isAllowedAiBaseUrl(baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore deve essere HTTPS, con un nome ammesso dal server (niente IP, porte o credenziali)', code: 'ai-base-invalid' });
     }
     const model = String(body.model || '').trim().slice(0, 80);
 
@@ -249,6 +267,9 @@ async function handle(ctx) {
     }
     if (!config.configured) {
       return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore', code: 'ai-not-configured' });
+    }
+    if (!outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore salvato non è più ammesso: sostituiscilo nel tuo profilo', code: 'ai-endpoint-denied' });
     }
     const athlete = ctx.athlete(String(body.athleteId || ''));
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });

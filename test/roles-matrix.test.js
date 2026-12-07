@@ -140,6 +140,8 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   /* ---------------- amministratore ---------------- */
   const overview = is('admin: panoramica', await request('GET', '/api/admin/overview', admin), 200);
   assert.ok(overview.version, 'la panoramica dichiara la versione');
+  const handoff = is('admin: legge il passaggio tecnico', await request('GET', '/api/admin/handoff', admin), 200);
+  assert.match(handoff.markdown, /Passaggio di consegne/);
   const users = is('admin: elenco utenti', await request('GET', '/api/admin/users', admin), 200);
   assert.ok(users.users.some(row => row.role === 'admin'), 'l’amministratore compare fra gli utenti');
   assert.ok(users.users.some(row => row.role === 'atleta'), 'e ci sono gli atleti in sola presenza');
@@ -168,6 +170,42 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   /* ---------------- coach ---------------- */
   const coachState = is('coach: legge l’archivio', await request('GET', '/api/state', coach), 200);
   assert.equal(coachState.athletes.length, adminState.athletes.length, 'il coach vede tutti gli atleti');
+  is('coach: il passaggio tecnico resta riservato', await request('GET', '/api/admin/handoff', coach), 403);
+
+  /* F6: salva una settimana, elimina lo schema sorgente e la applica a un altro
+     atleta. Il modello deve portare con sé sia i sette giorni sia gli schemi. */
+  const templateScheme = { id: 's_qa_template', name: 'Schema della settimana tipo', load: 'moderato', meals: [{ name: 'Pranzo', items: [] }] };
+  const templateWeek = ['s_qa_template', '', 's_qa_template', '', '', '', ''];
+  const current = is('admin: stato per il modello', await request('GET', '/api/state', admin), 200);
+  const sourceAthlete = Object.assign({}, current.athletes.find(row => row.id === athleteId), { week: templateWeek });
+  is('admin: prepara schema e settimana sorgente', await request('PUT', '/api/state', admin, {
+    collections: {
+      schemes: { upsert: [{ item: templateScheme }], remove: [] },
+      athletes: { upsert: [{ item: sourceAthlete }], remove: [] }
+    }
+  }), 200);
+  is('admin: crea atleta destinatario', await request('PUT', '/api/state', admin, {
+    collections: { athletes: { upsert: [{ item: { id: 'a_qa_template_target', name: 'Atleta destinatario', week: ['', '', '', '', '', '', ''] } }], remove: [] } }
+  }), 200);
+  const coachAfterTemplateSetup = is('coach: rilegge la squadra', await request('GET', '/api/state', coach), 200);
+  assert.equal(coachAfterTemplateSetup.athletes.length, adminState.athletes.length + 1);
+  const savedTemplate = is('coach: salva la settimana tipo', await request('POST', '/api/plan-templates', coach, {
+    athleteId: athleteId, name: 'Settimana tipo QA'
+  }), 200);
+  assert.equal(savedTemplate.template.days, 2);
+  const listedTemplates = is('coach: legge il modello salvato', await request('GET', '/api/plan-templates', coach), 200);
+  assert.ok(listedTemplates.templates.some(row => row.id === savedTemplate.template.id && row.days === 2));
+  is('admin: rimuove lo schema sorgente', await request('PUT', '/api/state', admin, {
+    collections: { schemes: { upsert: [], remove: ['s_qa_template'] } }
+  }), 200);
+  const appliedTemplate = is('coach: copia la settimana su un altro atleta', await request('POST', '/api/plan-templates/apply', coach, {
+    id: savedTemplate.template.id, athleteId: 'a_qa_template_target'
+  }), 200);
+  assert.deepEqual(appliedTemplate.week, templateWeek);
+  const copiedState = is('coach: verifica piano copiato e schema ripristinato', await request('GET', '/api/state', coach), 200);
+  assert.equal(copiedState.athletes.find(row => row.id === 'a_qa_template_target').week[0], 's_qa_template');
+  assert.equal(copiedState.schemes.find(row => row.id === 's_qa_template').name, templateScheme.name);
+
   is('coach: scrive un messaggio', await request('POST', '/api/messages', coach, { athleteId, text: 'Come va la settimana?' }), 200);
   const thread = is('coach: legge il thread', await request('GET', '/api/messages?athleteId=' + athleteId, coach), 200);
   assert.ok(Array.isArray(thread.messages) && thread.messages.length >= 1, 'il messaggio è nel thread');
@@ -199,7 +237,7 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
 
   /* ---------------- nutrizionista ---------------- */
   const nutriState = is('nutrizionista: legge l’archivio', await request('GET', '/api/state', nutri), 200);
-  assert.equal(nutriState.athletes.length, adminState.athletes.length, 'il nutrizionista vede tutti gli atleti, come il coach');
+  assert.equal(nutriState.athletes.length, coachAfterTemplateSetup.athletes.length, 'il nutrizionista vede tutti gli atleti, come il coach');
   is('nutrizionista: scrive uno schema', await request('PUT', '/api/state', nutri, {
     collections: { schemes: { upsert: [{ item: { id: 's_qa_nutri', name: 'Giorno QA nutrizionista', load: 'moderato', meals: [] } }], remove: [] } }
   }), 200);

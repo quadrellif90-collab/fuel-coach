@@ -1,8 +1,44 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 5.44.64 (controllo della copia senza ripristinarla); M15 6/8, 79/91.
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.66 (aderenza per periodo,
+destinazioni in uscita controllate, passaggio tecnico in Amministrazione).
 
-## Rilascio 5.44.64 — la copia si controlla prima di ripristinarla
+## Rilascio 4.44.66 — periodi a confronto e destinazioni controllate
+
+- **Richiesta del titolare**: completare i punti rimasti del brainstorming (F5,
+  F6, P6) e poi tutto il resto.
+- **F5 — aderenza per periodo**: `GET /api/ai/adherence?days=` limita i giorni a
+  14, calcola il periodo precedente della stessa durata e aggiunge `previous` e
+  `deltaKcal`. Il confronto è `null` se uno dei due periodi non ha giorni con
+  schema: niente delta quando il dato non c'è. `extras-nutrition.js` lo mostra
+  sotto la media.
+- **F6 — modelli settimanali**: prova HTTP completa in `test/roles-matrix.test.js`
+  (salva la settimana, rimuove lo schema sorgente, la applica a un altro atleta e
+  ritrova i sette giorni e lo schema ricreato).
+- **P6 — `outbound.js` (nuovo, 64 righe)**: una destinazione del server deve
+  essere HTTPS, con nome host esatto, senza IP, porta, credenziali, `?` o `#`, e
+  nell'elenco consentito. Fornitori AI predefiniti nel modulo; gli altri si
+  aggiungono con `FC_AI_ALLOWED_HOSTS`. `safeFetch` rifiuta e non segue redirect.
+- **Dove si applica**: al salvataggio dell'indirizzo del fornitore e del webhook
+  Slack, prima di ogni chiamata al fornitore e dell'invio a Slack. Un indirizzo
+  salvato non più ammesso dà `ai-endpoint-denied`; il pannello dell'assistente lo
+  spiega e le proposte restano ferme.
+- **Passaggio tecnico**: `ops/Passaggio-Fuel-Coach.md` si legge dall'area
+  Amministrazione (scheda «Passaggio tecnico»), servito da `GET /api/admin/handoff`
+  con il controllo di ruolo: non è un file statico.
+- **Build**: lo stage finale del `Dockerfile` dipende dallo stage `prova` (copia e
+  rimozione di `package.json`); `scripts/package.js` non conta le copie `--from=`.
+- **Difetto mio corretto**: la prova sul webhook Strava leggeva `.env.example` con
+  un percorso relativo e nel contesto della build non lo trovava (i file che
+  cominciano con un punto non vengono caricati). Ora quella prova si salta quando
+  il file manca, e nell'immagine resta una prova sul codice del server.
+- **Verificato**: la build della preview (che esegue `npm run check`, `npm test` e
+  `node scripts/verify-backup-restore.js`) è verde. Non ho aperto la pagina.
+- **Resta sospeso**: `GET /api/state?since=` (serve una cronologia per voce),
+  `defer` (serve una misura browser ripetibile) e il contatto in `security.txt`
+  (serve un canale vero, non inventato).
+
+## Rilascio 4.44.64 — la copia si controlla prima di ripristinarla
 
 - **Richiesta del titolare**: continuare con i punti del brainstorming (P2).
 - **`restore-check.js` (nuovo)**: `check(snapshot)` copia il backup in memoria,

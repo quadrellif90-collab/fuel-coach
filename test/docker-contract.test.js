@@ -42,3 +42,10 @@ test('ogni file richiesto all’avvio entra nell’immagine Docker',()=>{
  }
  assert.deepEqual([...new Set(missing)], [], 'file richiesti all’avvio esclusi dal Dockerfile');
 });
+
+
+test('la build finale dipende dallo stage di verifica',()=>{
+ const docker=fs.readFileSync('Dockerfile','utf8');
+ assert.match(docker,/COPY --from=prova \/app\/package\.json \/tmp\/fuel-coach-verification-package\.json/);
+ assert.match(docker,/RUN rm \/tmp\/fuel-coach-verification-package\.json/);
+});

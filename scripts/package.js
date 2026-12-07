@@ -29,7 +29,8 @@ function shippedFiles() {
   const out = [];
   text.split('\n').forEach(function (line) {
     const command = line.trim();
-    if (!/^COPY\s/.test(command)) return;
+    /* Una copia da un altro stage (`--from=`) non è un file del pacchetto. */
+    if (!/^COPY\s/.test(command) || /\s--from=/.test(command)) return;
     const parts = command.split(/\s+/).slice(1);
     const target = parts.pop() || '';
     if (!target) return;

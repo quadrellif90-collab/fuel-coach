@@ -319,9 +319,22 @@
         (day.emptyMeals && day.emptyMeals.length ? ' · pasti vuoti: ' + esc(day.emptyMeals.join(', ')) : '') + '</div></div>' +
         '<span class="chip">−' + esc(day.missingKcal) + ' kcal</span></div>';
     }).join('');
+    var comparison = '';
+    var delta = Number(data.deltaKcal);
+    if (data.previous && data.deltaKcal != null && Number.isFinite(delta)) {
+      var change = delta > 0
+        ? esc(Math.abs(delta)) + ' kcal mancanti in più al giorno.'
+        : delta < 0
+          ? esc(Math.abs(delta)) + ' kcal mancanti in meno al giorno.'
+          : 'Nessuna variazione media delle calorie mancanti.';
+      comparison = '<p class="hint" style="margin:0 0 6px">Periodo precedente: ' +
+        esc(data.previous.averageMissingKcal) + ' kcal mancanti al giorno su ' + esc(data.previous.plannedDays) +
+        ' giorni con schema. ' + change + '</p>';
+    }
     return '<div class="section-title" style="margin:14px 0 6px">Aderenza: dove si è rotta</div>' +
       '<p class="hint" style="margin:0 0 6px">Non è una percentuale: sono le calorie che mancano e i pasti rimasti vuoti, giorno per giorno. Media ' +
-      esc(data.averageMissingKcal) + ' kcal al giorno su ' + esc(data.plannedDays) + ' giorni con schema.</p>' + rows;
+      esc(data.averageMissingKcal) + ' kcal al giorno su ' + esc(data.plannedDays) + ' giorni con schema.</p>' +
+      comparison + rows;
   }
 
   function toolsCard(a) {

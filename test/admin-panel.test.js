@@ -21,6 +21,10 @@ test('il pannello Sistema legge stato, quote e riparazioni e sta in Amministrazi
   assert.ok(app.includes('FCAdmin.load()'), 'il pannello non viene caricato');
   assert.ok(app.includes('FCAdmin.pane()'), 'il pannello non viene disegnato');
   assert.ok(app.includes('FCAdmin.reset()'), 'le caselle spuntate resterebbero da una visita all’altra');
+  assert.ok(admin.includes('/api/admin/handoff'), 'il passaggio tecnico non usa la rotta riservata');
+  assert.ok(app.includes("{ id: 'passaggio', label: 'Passaggio tecnico' }"), 'tab del passaggio assente');
+  assert.ok(app.includes('FCAdmin.loadHandoff()'), 'il passaggio non viene caricato');
+  assert.ok(app.includes('FCAdmin.handoffPane()'), 'il passaggio non viene mostrato');
 });
 
 test('lo script del pannello è caricato, precaricato, servito e copiato nell’immagine', () => {
@@ -28,6 +32,8 @@ test('lo script del pannello è caricato, precaricato, servito e copiato nell’
   assert.ok(read('sw.js').includes("'/extras-admin.js'"), 'script non precaricato: senza rete il pannello non c’è');
   assert.ok(read('server.js').includes("'/extras-admin.js':"), 'script non servito dal server');
   assert.ok(read('Dockerfile').includes('extras-admin.js'), 'file non copiato nell’immagine');
+  assert.ok(read('Dockerfile').includes('ops/Passaggio-Fuel-Coach.md'), 'il documento del passaggio non entra nell’immagine');
+  assert.ok(read('ops/Passaggio-Fuel-Coach.md').startsWith('# Passaggio di consegne'), 'documento operativo assente');
 });
 
 test('la presa in carico non chiude la richiesta e non blocca la risposta', () => {

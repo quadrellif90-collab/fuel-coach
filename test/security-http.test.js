@@ -6,7 +6,7 @@ const S = require('../security');
 test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {timeout:60000}, async t => {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fc-security-'));
  const pass=crypto.randomBytes(18).toString('hex'), fresh=crypto.randomBytes(18).toString('hex'), token=crypto.randomBytes(20).toString('hex');
- const env={PATH:process.env.PATH,NODE_ENV:'test',FC_DISABLE_JOBS:'1',PORT:'0',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass,FC_SECRET_KEY:crypto.randomBytes(32).toString('hex'),BACKUP_TOKEN:token,CRON_SECRET:token};
+ const env={PATH:process.env.PATH,NODE_ENV:'test',FC_DISABLE_JOBS:'1',PORT:'0',DATA_DIR:dir,COACH_PASSWORD:pass,ADMIN_PASSWORD:pass,FC_SECRET_KEY:crypto.randomBytes(32).toString('hex'),BACKUP_TOKEN:token,CRON_SECRET:token,FC_AI_ALLOWED_HOSTS:'api.example.com'};
  let child,base;
  async function stop(){if(child?.exitCode===null){child.kill();await once(child,'exit');}}
  async function start(){let output='',errors='';child=spawn(process.execPath,['server.js'],{env,stdio:['ignore','pipe','pipe']});child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>errors+=b);
@@ -76,12 +76,14 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  const before=await req('GET','/api/ai/status',coach2);
  assert.equal(before.status,200);assert.equal(before.body.configured,false,'senza chiave l’assistente è spento per quella persona');
  assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'corta'})).status,400,'una chiave troppo corta si rifiuta');
- assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'sk-qa-'+crypto.randomBytes(8).toString('hex'),baseUrl:'ftp://no.example'})).status,400,'l’indirizzo del fornitore deve essere http o https');
- const newKey='sk-qa-'+crypto.randomBytes(8).toString('hex');
+ assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'sk-qa-'+crypto.randomBytes(8).toString('hex'),baseUrl:'ftp://no.example'})).status,400,'l’indirizzo del fornitore deve essere HTTPS');
+ assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'sk-qa-'+crypto.randomBytes(8).toString('hex'),baseUrl:'https://api.example.com.evil.test/v1'})).status,400,'il nome host deve corrispondere esattamente');
+  assert.equal((await req('POST','/api/ai/key',coach2,{apiKey:'sk-qa-'+crypto.randomBytes(8).toString('hex'),baseUrl:'https://127.0.0.1/v1'})).status,400,'un indirizzo IP interno non è ammesso');
+  const newKey='sk-qa-'+crypto.randomBytes(8).toString('hex');
  const saved=await req('POST','/api/ai/key',coach2,{apiKey:newKey,model:'qa-model',baseUrl:'https://api.example.com/v1'});
  assert.equal(saved.status,200,'il coach salva la propria chiave');assert.equal(saved.body.status.configured,true);assert.ok(saved.body.status.masked,'la maschera c’è');
  const after=await req('GET','/api/ai/status',coach2);
- assert.equal(after.body.configured,true);assert.equal(after.body.model,'qa-model');assert.equal(after.body.host,'api.example.com');
+ assert.equal(after.body.configured,true);assert.equal(after.body.model,'qa-model');assert.equal(after.body.host,'api.example.com');assert.equal(after.body.endpointAllowed,true);
  assert.ok(!JSON.stringify(after.body).includes(newKey),'la chiave non torna mai in chiaro');
  const onDisk=fs.readFileSync(path.join(dir,'state.json'),'utf8');
  assert.ok(!onDisk.includes(newKey),'la chiave non è scritta in chiaro nell’archivio');
@@ -91,7 +93,10 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await req('POST','/api/code',coach2,{id,code:fresh})).status,200,'al nuovo codice l’atleta rientra');
  const athleteTok=(await login(state.auth[id].user,fresh)).body.token;
  assert.equal((await req('POST','/api/ai/key',athleteTok,{apiKey:newKey})).status,403,'l’atleta non ha una chiave AI');
- const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
+ assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com.evil.test/services/T/B/X'})).status,400,'il webhook non può usare un host simile a Slack');
+  assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'http://hooks.slack.com/services/T/B/X'})).status,400,'il webhook Slack richiede HTTPS');
+  assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com/services/T/B/X'})).status,200,'il webhook Slack ufficiale resta collegabile');
+  const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
  assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
  assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');
  assert.equal((await req('GET','/opsz')).status,200);

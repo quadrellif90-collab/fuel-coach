@@ -150,6 +150,9 @@
     if (!domains.length) {
       return '<div class="hint">Il tuo ruolo non propone piani: la nutrizione spetta al nutrizionista, l’allenamento al coach.</div>';
     }
+    if (status.configured && status.endpointAllowed === false) {
+      return '<p class="hint" style="margin:0">L’indirizzo del fornitore salvato non è più ammesso dal server: cambialo nel riquadro «La tua chiave del fornitore» o togli la chiave. Finché non lo cambi, l’assistente non propone.</p>';
+    }
     if (!status || !status.configured) {
       return '<p class="hint" style="margin:0">Assistente spento: senza la tua chiave del fornitore non genera proposte. I conti del giorno qui sotto funzionano lo stesso.</p>';
     }

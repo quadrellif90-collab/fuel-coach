@@ -11,7 +11,7 @@
   var FC = window.FC, X = window.FCX;
   if (!FC || !X) return;
   var esc = X.esc, api = FC.util.api;
-  var data = { system: null, quotas: null, repairs: null, errors: {}, chosen: {}, limit: 0 };
+  var data = { system: null, quotas: null, repairs: null, handoff: null, errors: {}, chosen: {}, limit: 0 };
 
   /* Gli stati non sono tutti uguali: «spento» è un servizio facoltativo che non
      è configurato e non va colorato come un guasto. */
@@ -111,6 +111,20 @@
 
   function pane() { return statusCard() + quotasCard() + repairsCard(); }
 
+  function handoffPane() {
+    var body = data.handoff && typeof data.handoff.markdown === 'string'
+      ? '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto;margin:0;font:inherit;line-height:1.6;color:var(--ink)">' + esc(data.handoff.markdown) + '</pre>'
+      : failure('handoff') || '<p class="hint">Caricamento…</p>';
+    return card('Passaggio tecnico', body,
+      'Nota operativa interna, visibile solo nell’area Amministrazione. Premi Aggiorna per rileggere il documento.');
+  }
+
+  function loadHandoff() {
+    data.handoff = null;
+    data.errors.handoff = '';
+    return read('/api/admin/handoff', 'handoff');
+  }
+
   document.addEventListener('change', function (event) {
     var box = event.target.closest && event.target.closest('[data-admin-repair]');
     if (!box) return;
@@ -161,8 +175,10 @@
   window.FCAdmin = {
     pane: pane,
     load: load,
+    handoffPane: handoffPane,
+    loadHandoff: loadHandoff,
     /* Si riparte da zero quando si apre di nuovo il pannello: una casella
        spuntata in una visita precedente non deve restare spuntata. */
-    reset: function () { data = { system: null, quotas: null, repairs: null, errors: {}, chosen: {}, limit: 0 }; }
+    reset: function () { data = { system: null, quotas: null, repairs: null, handoff: null, errors: {}, chosen: {}, limit: 0 }; }
   };
 })();

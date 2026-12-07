@@ -41,7 +41,16 @@ test('il webhook si risponde prima della sincronizzazione', function () {
   assert.doesNotMatch(block, /sendJson\(res, 500/, 'un errore del fornitore non si racconta a Strava come guasto nostro');
 });
 
-test('senza il token di verifica il server non accetta il webhook', function () {
+test('il token di verifica arriva dalla configurazione del server', function () {
+  const server = fs.readFileSync('server.js', 'utf8');
+  assert.match(server, /stravaWebhookVerify\([\s\S]{0,200}process\.env\.STRAVA_WEBHOOK_VERIFY_TOKEN/,
+    'il token si legge dalla configurazione, non da ciò che arriva nella richiesta');
+});
+
+/* `.env.example` non entra nel contesto della build (solo nomi di variabili,
+   ma il contesto esclude i file che cominciano con un punto): la prova gira in
+   locale e in CI, dove il file c'è. Nell'immagine resta la prova qui sopra. */
+test('il nome della variabile è dichiarato nell’esempio di configurazione', { skip: !fs.existsSync('.env.example') && 'il contesto della build non porta .env.example' }, function () {
   const env = fs.readFileSync('.env.example', 'utf8');
   assert.match(env, /STRAVA_WEBHOOK_VERIFY_TOKEN=/, 'il nome della variabile va dichiarato, senza il valore');
 });

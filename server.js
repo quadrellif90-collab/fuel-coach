@@ -42,6 +42,7 @@ const healthRoutes = require('./routes/health.js');
 const coachingRoutes = require('./routes/coaching.js');
 const productRoutes = require('./routes/product.js');
 const aiRoutes = require('./routes/ai.js');
+const outbound = require('./outbound.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
@@ -54,7 +55,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.64';
+let APP_VERSION = '4.44.66';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2008,11 +2009,11 @@ async function deliverQueueEntry(entry) {
     const hook = secretsBook.open(slackSlot.sealedWebhook, process.env);
     if (hook) {
       try {
-        const response = await fetch(hook, {
+        const response = await outbound.safeFetch(hook, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: entry.text })
-        });
+        }, outbound.SLACK_HOSTS);
         results.slack = { ok: response.ok, error: response.ok ? '' : 'Slack HTTP ' + response.status };
       } catch (e) {
         results.slack = { ok: false, error: (e && e.message) || 'Slack non raggiungibile' };
@@ -6106,6 +6107,15 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 403, { error: 'riservato all\'amministratore del sito' });
   }
 
+  if (pathname === '/api/admin/handoff' && req.method === 'GET') {
+    try {
+      const markdown = await fs.promises.readFile(path.join(__dirname, 'ops', 'Passaggio-Fuel-Coach.md'), 'utf8');
+      return sendJson(res, 200, { markdown: markdown });
+    } catch (e) {
+      return sendJson(res, 500, { error: 'documento operativo non disponibile' });
+    }
+  }
+
   if (pathname === '/api/admin/channels' && req.method === 'GET') {
     const conf = channels.config().telegram;
     const origin = publicOriginOf(req);
@@ -6984,6 +6994,7 @@ const STATIC = {
      richiesta ricadeva su index.html: un ricercatore riceveva HTML al posto del
      contatto. */
   '/.well-known/security.txt': ['.well-known/security.txt', 'text/plain; charset=utf-8'],
+  '/SECURITY.md': ['SECURITY.md', 'text/markdown; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
