@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.44.67] — 2026-12-05
+
+### Una vista non parte più invisibile
+
+- **Il difetto, visto sul sito reale**: l’ingresso di ogni schermata partiva da
+  `opacity:0` (`@keyframes viewIn`) e la classe `enter` non veniva mai tolta.
+  Se l’animazione non avanza — scheda in secondo piano, animazioni ferme, un
+  browser che non le esegue — **ogni vista resta trasparente** e l’app sembra
+  vuota: nella prova sul sito la scheda «Passaggio tecnico» e la «Panoramica»
+  erano nel DOM, complete, ma non si vedevano.
+- **La correzione**: l’ingresso sposta soltanto (`translateY(6px)` → `none`),
+  senza toccare l’opacità. Il contenuto non dipende più da un’animazione che
+  finisce.
+- **Prova**: `test/ui.test.js` — l’animazione d’ingresso non cambia l’opacità.
+
 ## [4.44.66] — 2026-12-05
 
 ### L’aderenza si confronta con il periodo prima, e le destinazioni si controllano (F5, P6)

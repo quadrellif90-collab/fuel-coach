@@ -1,6 +1,6 @@
 # Passaggio di consegne — Fuel Coach
 
-> Snapshot aggiornato alla versione 4.44.66. Descrive lo stato **verificato dalla
+> Snapshot aggiornato alla versione 4.44.67. Descrive lo stato **verificato dalla
 > build**: lo stage `prova` del `Dockerfile` esegue `npm run check`, `npm test` e
 > `node scripts/verify-backup-restore.js`, e la preview è stata pubblicata con
 > esito positivo. Se leggi questo documento dopo nuove modifiche, non fidarti:
@@ -8,13 +8,26 @@
 
 ## Stato
 
-- Lavoro completato e verificato: la build della preview (controllo di sintassi,
-  prove e prova di ripristino) è verde.
-- Preview: `https://fuel-coach-cm1j--preview.freemilk.app`. La build riuscita dice
-  che il pacchetto si costruisce e le prove passano, non che la pagina sia
-  corretta: nessuno ha aperto la scheda nell’app dopo la pubblicazione.
-- Repository Fuel Coach: branch `main`, allineato a `origin/main` all’ultimo
-  controllo. Nessun commit, push, branch o pull request creato.
+- Lavoro completato, committato e pubblicato: `feat(4.44.66)` e `fix(4.44.67)` su
+  `main`, con la build della preview verde prima del push.
+- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.66 è
+  arrivato (`/healthz` risponde `{"ok":true,"version":"4.44.66","ready":true}` e la
+  scheda Amministrazione mostra «4.44.66 · schema v17»); la 4.44.67 è stata
+  pubblicata dopo.
+- Prova sul sito reale (browser dell’app, viewport 430×932): `/SECURITY.md`,
+  `/PRIVACY.md`, `/robots.txt`, `/.well-known/security.txt` e `/manifest.json`
+  rispondono con il tipo giusto e il contenuto atteso; `/api/health` e
+  `/api/admin/handoff` senza sessione rispondono `401 Accesso richiesto`; una
+  pagina inesistente ricade sulla shell senza `500`. Nella scheda Amministrazione
+  la scheda «Passaggio tecnico» ha caricato il documento (titolo, sezioni, nessun
+  errore) e «Versione: 4.44.66 · schema v17».
+- **Il difetto che la prova ha trovato**: l’ingresso di ogni vista partiva da
+  `opacity:0`, quindi con l’animazione ferma tutte le viste restavano
+  trasparenti (contenuto nel DOM, app che sembra vuota). Corretto nella 4.44.67:
+  l’ingresso sposta soltanto.
+- Non verificato sul sito: console ed elenco delle richieste fallite (il browser
+  dell’app non li espone) e il pannello **visibile** dopo la correzione (l’app è
+  rimasta in secondo piano durante la prova).
 - `../Mobilità e Core` non è stato toccato (pulito all’ultimo controllo).
 
 ## Cosa è stato fatto
@@ -35,8 +48,8 @@
 - **Messaggio nell’app**: se l’indirizzo salvato non è più ammesso, il pannello
   dell’assistente lo dice e le proposte restano ferme (`ai-endpoint-denied`).
 - **Documentazione**: `FC_AI_ALLOWED_HOSTS` in `.env.example` e in
-  `Docs/ADMIN.md`; `outbound.js` nell’elenco `npm run check`; `CHANGELOG.md`
-  con la voce 4.44.66.
+  `Docs/ADMIN.md`; `outbound.js` nell’elenco `npm run check`; `CHANGELOG.md` con
+  le voci 4.44.66 e 4.44.67.
 - **Build**: lo stage finale dipende dallo stage `prova` (copia e rimozione di
   `package.json`); `scripts/package.js` non conta le copie `--from=`.
 - **Passaggio tecnico**: questo documento si legge dall’area Amministrazione,
@@ -53,6 +66,7 @@
 - `test/docker-contract.test.js`: dipendenza effettiva dello stage finale.
 - `test/roles-matrix.test.js`: passaggio tecnico riservato all’amministratore e
   flusso completo dei modelli settimanali.
+- `test/ui.test.js`: l’ingresso di una vista non deve cambiare l’opacità.
 
 ## Limiti noti
 
@@ -73,6 +87,7 @@
 ## Regole di lavoro
 
 - Non modificare `../Mobilità e Core`.
-- Non committare né fare push senza richiesta esplicita.
+- Non committare né fare push senza richiesta esplicita (in questa tornata il
+  titolare li ha chiesti: commit, push, deploy e prova sul sito reale).
 - Non dichiarare esiti di prove o build senza l’output effettivo: qui la verifica
-  disponibile è la build della preview (non c’è una shell).
+  disponibile è la build della preview e il sito reale (non c’è una shell).

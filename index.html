@@ -95,7 +95,10 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--line-strong);
 .view{display:none}
 .view.on{display:block}
 .view.enter{animation:viewIn .22s ease-out}
-@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* L'ingresso sposta soltanto. Partendo da opacità 0 una vista resta
+   invisibile finché l'animazione non avanza (scheda in secondo piano, animazioni
+   ferme): il contenuto dell'app non può dipendere da un'animazione che finisce. */
+@keyframes viewIn{from{transform:translateY(6px)}to{transform:none}}
 body[data-role="none"] .app{grid-template-columns:minmax(0,1fr)}
 body[data-role="none"] .side,body[data-role="none"] .bottomnav{display:none!important}
 @media (max-width:920px){
@@ -1248,7 +1251,7 @@ body[data-role="none"] .main{padding:24px 16px}
    spezzava in due e il pulsante cresceva accanto ad «Aggiorna». */
 .btn,.side .side-actions .btn{white-space:nowrap}
 </style>
-<script src="theme.js?v=4.44.66"></script>
+<script src="theme.js?v=4.44.67"></script>
 <script>
 if(window.FCTheme)window.FCTheme.boot();
 </script>
@@ -1370,43 +1373,43 @@ if(window.FCTheme)window.FCTheme.boot();
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=4.44.66"></script>
-<script src="physio.js?v=4.44.66"></script>
-<script src="radar.js?v=4.44.66"></script>
-<script src="health.js?v=4.44.66"></script>
-<script src="blood.js?v=4.44.66"></script>
-<script src="calendar.js?v=4.44.66"></script>
-<script src="timeline.js?v=4.44.66"></script>
-<script src="comms.js?v=4.44.66"></script>
-<script src="recipes.js?v=4.44.66"></script>
-<script src="device.js?v=4.44.66"></script>
-<script src="coaching.js?v=4.44.66"></script>
-<script src="product.js?v=4.44.66"></script>
-<script src="install.js?v=4.44.66"></script>
-<script src="portions.js?v=4.44.66"></script>
-<script src="app.js?v=4.44.66"></script>
-<script src="gpx.js?v=4.44.66"></script>
-<script src="expenditure.js?v=4.44.66"></script>
-<script src="extras.js?v=4.44.66"></script>
-<script src="extras-admin.js?v=4.44.66"></script>
-<script src="extras-governance.js?v=4.44.66"></script>
-<script src="extras-health.js?v=4.44.66"></script>
-<script src="extras-channels.js?v=4.44.66"></script>
-<script src="extras-recipes.js?v=4.44.66"></script>
-<script src="offline.js?v=4.44.66"></script>
-<script src="extras-product.js?v=4.44.66"></script>
-<script src="extras-coaching.js?v=4.44.66"></script>
-<script src="extras-nutrition.js?v=4.44.66"></script>
-<script src="extras-ai.js?v=4.44.66"></script>
-<script src="share.js?v=4.44.66"></script>
-<script src="extras-share.js?v=4.44.66"></script>
-<script src="extras-security.js?v=4.44.66"></script>
-<script src="extras-invites.js?v=4.44.66"></script>
-<script src="extras-clinic.js?v=4.44.66"></script>
-<script src="extras-calendar.js?v=4.44.66"></script>
-<script src="extras-comms.js?v=4.44.66"></script>
-<script src="extras-connections.js?v=4.44.66"></script>
-<script src="extras-radar.js?v=4.44.66"></script>
-<script src="extras-timeline.js?v=4.44.66"></script>
+<script src="data.js?v=4.44.67"></script>
+<script src="physio.js?v=4.44.67"></script>
+<script src="radar.js?v=4.44.67"></script>
+<script src="health.js?v=4.44.67"></script>
+<script src="blood.js?v=4.44.67"></script>
+<script src="calendar.js?v=4.44.67"></script>
+<script src="timeline.js?v=4.44.67"></script>
+<script src="comms.js?v=4.44.67"></script>
+<script src="recipes.js?v=4.44.67"></script>
+<script src="device.js?v=4.44.67"></script>
+<script src="coaching.js?v=4.44.67"></script>
+<script src="product.js?v=4.44.67"></script>
+<script src="install.js?v=4.44.67"></script>
+<script src="portions.js?v=4.44.67"></script>
+<script src="app.js?v=4.44.67"></script>
+<script src="gpx.js?v=4.44.67"></script>
+<script src="expenditure.js?v=4.44.67"></script>
+<script src="extras.js?v=4.44.67"></script>
+<script src="extras-admin.js?v=4.44.67"></script>
+<script src="extras-governance.js?v=4.44.67"></script>
+<script src="extras-health.js?v=4.44.67"></script>
+<script src="extras-channels.js?v=4.44.67"></script>
+<script src="extras-recipes.js?v=4.44.67"></script>
+<script src="offline.js?v=4.44.67"></script>
+<script src="extras-product.js?v=4.44.67"></script>
+<script src="extras-coaching.js?v=4.44.67"></script>
+<script src="extras-nutrition.js?v=4.44.67"></script>
+<script src="extras-ai.js?v=4.44.67"></script>
+<script src="share.js?v=4.44.67"></script>
+<script src="extras-share.js?v=4.44.67"></script>
+<script src="extras-security.js?v=4.44.67"></script>
+<script src="extras-invites.js?v=4.44.67"></script>
+<script src="extras-clinic.js?v=4.44.67"></script>
+<script src="extras-calendar.js?v=4.44.67"></script>
+<script src="extras-comms.js?v=4.44.67"></script>
+<script src="extras-connections.js?v=4.44.67"></script>
+<script src="extras-radar.js?v=4.44.67"></script>
+<script src="extras-timeline.js?v=4.44.67"></script>
 </body>
 </html>

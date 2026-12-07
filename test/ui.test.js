@@ -109,3 +109,14 @@ test('il modulo di accesso resta allineato anche su schermo largo', function () 
   assert.ok(html.indexOf('id="loginErr"') < html.indexOf('Entra</button>'), 'l’errore deve stare prima del pulsante Entra');
   assert.match(app, /var pass = \$\('#loginPass'\);[\s\S]{0,140}pass\.select\(\)/, 'dopo un rifiuto il cursore torna nella password');
 });
+
+
+test('una vista non parte invisibile: l’ingresso non nasconde il contenuto', function () {
+  /* Fino alla 4.44.66 l'ingresso partiva da opacità 0: se l'animazione non
+     avanzava (scheda in secondo piano, animazioni ferme) ogni schermata restava
+     trasparente e l'app sembrava vuota. Ora l'ingresso sposta soltanto. */
+  const keyframes = /@keyframes viewIn\{([^}]*)\}[^}]*\}/.exec(html);
+  assert.ok(keyframes, 'manca l’animazione d’ingresso della vista');
+  assert.doesNotMatch(keyframes[1], /opacity/, 'l’ingresso non deve cambiare l’opacità');
+  assert.match(keyframes[1], /translateY/, 'l’ingresso resta un piccolo spostamento');
+});

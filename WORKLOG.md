@@ -1,7 +1,23 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.66 (aderenza per periodo,
-destinazioni in uscita controllate, passaggio tecnico in Amministrazione).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.67 (l’ingresso delle viste non
+le nasconde più).
+
+## Rilascio 4.44.67 — una vista non parte invisibile
+
+- **Richiesta del titolare**: deploy e prova completa sul sito reale.
+- **Deploy**: `4.44.66` su `https://fuel-coach.onrender.com`; `/healthz` dice
+  `{"ok":true,"version":"4.44.66","ready":true}`, la scheda Amministrazione
+  mostra «Versione: 4.44.66 · schema v17».
+- **Il difetto, visto nella prova sul sito**: l’ingresso di ogni vista partiva da
+  `opacity:0` (`@keyframes viewIn`) e la classe `enter` non veniva tolta. La scheda
+  «Passaggio tecnico» e la «Panoramica» erano nel DOM, complete e senza errori, ma
+  non si vedevano: con l’animazione ferma **tutte** le viste restano trasparenti.
+- **Correzione**: l’ingresso sposta soltanto, l’opacità non cambia. Il contenuto
+  non dipende più da un’animazione che finisce.
+- **Prova**: `test/ui.test.js` — l’ingresso non deve cambiare l’opacità.
+- **Non verificato**: la pagina non è stata riaperta dopo la correzione; resta da
+  guardare il pannello con l’app in primo piano.
 
 ## Rilascio 4.44.66 — periodi a confronto e destinazioni controllate
 
