@@ -111,6 +111,17 @@ test('il modulo di accesso resta allineato anche su schermo largo', function () 
 });
 
 
+test('le tabelle larghe si scorrono invece di sembrare tagliate', function () {
+  /* Le tabelle dell’amministrazione hanno fino a sette colonne: senza una barra
+     visibile le colonne oltre il bordo sembravano perse, e la data si spezzava
+     a metà («07/12/26,» / «19:45»). */
+  assert.match(html, /\.table-wrap\{-webkit-overflow-scrolling:touch;scrollbar-width:thin/,
+    'lo scorrimento orizzontale delle tabelle non si vede');
+  assert.match(html, /\.table-wrap::-webkit-scrollbar\{height:6px\}/, 'manca la barra orizzontale visibile');
+  assert.match(html, /\.table th,\.table td:first-child,\.table td:last-child\{white-space:nowrap\}/,
+    'la data e la colonna delle azioni non devono andare a capo');
+});
+
 test('una vista non parte invisibile: l’ingresso non nasconde il contenuto', function () {
   /* Fino alla 4.44.66 l'ingresso partiva da opacità 0: se l'animazione non
      avanzava (scheda in secondo piano, animazioni ferme) ogni schermata restava

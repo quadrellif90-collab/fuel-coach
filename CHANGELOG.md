@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.44.74] — 2026-12-05
+
+### Le tabelle larghe si scorrono invece di sembrare tagliate
+
+- **Il difetto, visto sul sito a 430 pt**: Utenti, Sessioni e Registro hanno da
+  cinque a sette colonne; il contenitore scorre già in orizzontale
+  (`.table-wrap{overflow-x:auto}`) ma **senza barra visibile**: le colonne oltre
+  il bordo sembravano perse (in Utenti «Nuova password» ed «Esci» fuori dalla
+  scheda, in Sessioni l'ultimo accesso, in Registro Oggetto e Indirizzo) e la data
+  si spezzava a metà («07/12/26,» / «16:25»).
+- **La correzione**: sul telefono lo scorrimento orizzontale ha una barra visibile
+  e la prima e l’ultima colonna non vanno a capo. Le tabelle restano tabelle:
+  le colonne si confrontano, non si perde la riga.
+- **Prova**: `test/ui.test.js` — barra orizzontale visibile e colonne estreme
+  senza a capo.
+
 ## [4.44.73] — 2026-12-05
 
 ### Tre difetti visti sul sito: passi numerati, tabelle delle copie, prova della copertura

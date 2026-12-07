@@ -1,7 +1,20 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.73 (passi numerati, righe delle
-copie, prova della copertura allineata).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.74 (le tabelle larghe si
+scorrono invece di sembrare tagliate).
+
+## Rilascio 4.44.74 — le tabelle larghe si scorrono
+
+- **Il difetto, misurato sul sito a 430 pt**: Utenti, Sessioni e Registro hanno da
+  cinque a sette colonne. Il contenitore scorre già in orizzontale, ma senza barra
+  visibile: le colonne oltre il bordo sembravano perse («Nuova password» ed «Esci»
+  fuori dalla scheda in Utenti, l’ultimo accesso in Sessioni, Oggetto e Indirizzo
+  in Registro) e la data si spezzava a metà («07/12/26,» / «16:25»).
+- **Correzione** (`index.html`, `@media (max-width:920px)`): barra di scorrimento
+  orizzontale visibile su `.table-wrap`, prima e ultima colonna senza a capo. Le
+  tabelle restano tabelle, così le colonne si confrontano.
+- **Prova**: `test/ui.test.js`.
+- **Non verificato**: il deploy della 4.44.74 sul sito.
 
 ## Rilascio 4.44.73 — tre difetti visti sul sito
 
