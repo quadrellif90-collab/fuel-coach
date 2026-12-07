@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.69] — 2026-12-05
+
+### Le voci lunghe del passaggio tecnico non si spezzano più
+
+- **Il difetto, visto sul sito reale**: una voce di elenco o una citazione che nel
+  sorgente andava a capo diventava un paragrafo a sé («F5 — aderenza per periodo:
+  … 14,» e poi «calcola il periodo precedente…»). E un grassetto spezzato su due
+  righe restava con gli asterischi a vista.
+- **La correzione**: una riga che segue una voce di elenco, una citazione o un
+  paragrafo senza marcatore è la continuazione di quella voce. Così la voce resta
+  una, l’elenco resta un elenco e il grassetto si chiude.
+- **Prova**: `test/admin-panel.test.js` — la continuazione si unisce alla voce.
+
 ## [4.44.68] — 2026-12-05
 
 ### Il passaggio tecnico si legge come un documento

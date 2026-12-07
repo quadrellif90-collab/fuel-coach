@@ -114,7 +114,11 @@
   /* Il documento arriva in markdown: si legge come un documento, non con i
      marcatori a vista. Prima si sfugge tutto il testo — il documento non può
      introdurre HTML — poi si riconoscono solo le forme che servono qui: titoli,
-     voci di elenco, citazioni, grassetto e codice. */
+     voci di elenco, citazioni, grassetto e codice.
+     Una riga che segue una voce di elenco o una citazione senza marcatore è la
+     continuazione di quella voce: andava a capo come paragrafo a sé, e una voce
+     lunga si spezzava in due (visto sul sito). Un grassetto che finiva sulla riga
+     dopo restava con gli asterischi a vista. */
   function handoffHtml(text) {
     function inline(s) {
       return esc(s)
@@ -123,24 +127,26 @@
     }
     var out = [], buf = [], block = '';
     function flush() {
-      if (!buf.length) return;
+      if (!buf.length) { block = ''; return; }
       if (block === 'ul') {
         out.push('<ul>' + buf.map(function (line) { return '<li>' + inline(line) + '</li>'; }).join('') + '</ul>');
       } else if (block === 'bq') {
-        out.push('<blockquote>' + buf.filter(Boolean).map(function (line) { return '<p>' + inline(line) + '</p>'; }).join('') + '</blockquote>');
+        out.push('<blockquote><p>' + inline(buf.filter(Boolean).join(' ')) + '</p></blockquote>');
       } else {
-        out.push('<p>' + buf.map(inline).join(' ') + '</p>');
+        out.push('<p>' + inline(buf.join(' ')) + '</p>');
       }
       buf = [];
       block = '';
     }
+    function continued() { return block === 'ul' || block === 'bq' || block === 'p'; }
     String(text || '').replace(/\r\n/g, '\n').split('\n').forEach(function (raw) {
       var line = raw.replace(/\s+$/, ''), m;
       if (!line) { flush(); return; }
       if ((m = /^#{1,6}\s+(.+)$/.exec(line))) { flush(); out.push('<h3>' + inline(m[1]) + '</h3>'); return; }
       if ((m = /^[-*]\s+(.+)$/.exec(line))) { if (block !== 'ul') { flush(); block = 'ul'; } buf.push(m[1]); return; }
       if ((m = /^>\s?(.*)$/.exec(line))) { if (block !== 'bq') { flush(); block = 'bq'; } buf.push(m[1]); return; }
-      if (block !== 'p') { flush(); block = 'p'; }
+      if (continued()) { buf[buf.length - 1] = (buf[buf.length - 1] + ' ' + line).trim(); return; }
+      block = 'p';
       buf.push(line);
     });
     flush();

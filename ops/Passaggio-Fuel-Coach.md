@@ -1,6 +1,6 @@
 # Passaggio di consegne — Fuel Coach
 
-> Snapshot aggiornato alla versione 4.44.68. Descrive lo stato **verificato dalla
+> Snapshot aggiornato alla versione 4.44.69. Descrive lo stato **verificato dalla
 > build**: lo stage `prova` del `Dockerfile` esegue `npm run check`, `npm test` e
 > `node scripts/verify-backup-restore.js`, e la preview è stata pubblicata con
 > esito positivo. Se leggi questo documento dopo nuove modifiche, non fidarti:
@@ -8,11 +8,13 @@
 
 ## Stato
 
-- Lavoro completato, committato e pubblicato: `feat(4.44.66)`, `fix(4.44.67)` e
-  `fix(4.44.68)` su `main`, con la build della preview verde prima di ogni push.
-- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.67 è
-  arrivato e **verificato**: `/healthz` risponde `{"ok":true,"version":"4.44.67",
-  "ready":true}` e la scheda Amministrazione mostra «4.44.67 · schema v17».
+- Lavoro completato, committato e pubblicato: `feat(4.44.66)`, `fix(4.44.67)`,
+  `fix(4.44.68)` e `fix(4.44.69)` su `main`, con la build della preview verde
+  prima di ogni push.
+- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.68 è
+  arrivato e **verificato**: `/healthz` risponde
+  `{"ok":true,"version":"4.44.68","ready":true}` e la scheda Amministrazione
+  mostra «4.44.68 · schema v17».
 - Prova sul sito reale (browser dell’app, viewport 430×932): `/SECURITY.md`,
   `/PRIVACY.md`, `/robots.txt`, `/.well-known/security.txt` e `/manifest.json`
   rispondono con il tipo giusto e il contenuto atteso; `/api/health` e
@@ -24,7 +26,10 @@
     vuota) — corretto nella 4.44.67, e sul sito le schede ora si vedono;
   - il documento del passaggio era in una casella `70vh` che scorre da sola senza
     barra visibile: ~20 righe su ~130, il resto irraggiungibile a occhio —
-    corretto nella 4.44.68, ora scorre la pagina e il markdown si legge.
+    corretto nella 4.44.68, ora scorre la pagina e il markdown si legge;
+  - una voce di elenco o una citazione che nel sorgente andava a capo diventava un
+    paragrafo a sé, e un grassetto spezzato restava con gli asterischi a vista —
+    corretto nella 4.44.69.
 - Misurato sul sito: la barra inferiore non copre l’ultima riga della scheda
   (47 px di spazio fra il chip e la barra a fine pagina); `.main` ha 124 px di
   margine inferiore.
@@ -52,7 +57,7 @@
   dell’assistente lo dice e le proposte restano ferme (`ai-endpoint-denied`).
 - **Documentazione**: `FC_AI_ALLOWED_HOSTS` in `.env.example` e in
   `Docs/ADMIN.md`; `outbound.js` nell’elenco `npm run check`; `CHANGELOG.md` con
-  le voci 4.44.66, 4.44.67 e 4.44.68.
+  le voci dalla 4.44.66 alla 4.44.69.
 - **Build**: lo stage finale dipende dallo stage `prova` (copia e rimozione di
   `package.json`); `scripts/package.js` non conta le copie `--from=`.
 - **Passaggio tecnico**: questo documento si legge dall’area Amministrazione,
@@ -73,8 +78,8 @@
   flusso completo dei modelli settimanali.
 - `test/ui.test.js`: l’ingresso di una vista non deve cambiare l’opacità.
 - `test/admin-panel.test.js`: il passaggio tecnico si legge come un documento, il
-  testo si sfugge prima dei marcatori e non torna in una casella che scorre da
-  sola.
+  testo si sfugge prima dei marcatori, una riga di continuazione resta nella voce
+  e il documento non torna in una casella che scorre da sola.
 
 ## Limiti noti
 

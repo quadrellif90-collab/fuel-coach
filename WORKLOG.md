@@ -1,7 +1,23 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.68 (il passaggio tecnico si legge
-come un documento).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.69 (le voci lunghe del passaggio
+tecnico non si spezzano).
+
+## Rilascio 4.44.69 — le voci lunghe restano una voce
+
+- **Il difetto, misurato sul sito reale (4.44.68)**: la lettura del markdown
+  funzionava, ma una voce di elenco o una citazione che nel sorgente andava a capo
+  diventava un paragrafo a sé («F5 — aderenza per periodo: … 14,» / «calcola il
+  periodo precedente…»), e un grassetto spezzato su due righe restava con gli
+  asterischi a vista.
+- **Correzione**: una riga senza marcatore che segue una voce di elenco, una
+  citazione o un paragrafo continua quella voce (`continued()`); la citazione è un
+  paragrafo solo.
+- **Prova**: `test/admin-panel.test.js`.
+- **Verificato sul sito (deploy 4.44.68)**: il documento si vede (titoli,
+  elenchi, citazione, codice), non c’è più la casella che scorre da sola, la pagina
+  arriva fino a «Regole di lavoro», e la «Panoramica» mostra «4.44.68 · schema v17».
+- **Non verificato**: il deploy della 4.44.69 dopo questa correzione.
 
 ## Rilascio 4.44.68 — il passaggio tecnico si legge
 

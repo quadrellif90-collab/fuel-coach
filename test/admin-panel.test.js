@@ -42,6 +42,11 @@ test('il passaggio tecnico si legge come un documento, non come markdown grezzo'
   /* L'ordine conta: prima si sfugge il testo, poi si riconoscono i marcatori.
      Al contrario, il documento potrebbe introdurre HTML nella pagina. */
   assert.match(admin, /return esc\(s\)[\s\S]{0,120}replace\(\/`/, 'il testo va sfuggito prima dei marcatori');
+  /* Una voce di elenco lunga continua sulla riga dopo: senza questo, ogni a capo
+     del sorgente diventava un paragrafo e la voce si spezzava in due. */
+  assert.match(admin, /function continued\(\)/, 'manca il riconoscimento della riga di continuazione');
+  assert.match(admin, /buf\[buf\.length - 1\] = \(buf\[buf\.length - 1\] \+ ' ' \+ line\)/,
+    'la riga che continua una voce va unita alla voce, non aperta come paragrafo');
   assert.doesNotMatch(admin, /max-height:70vh/, 'il documento non va chiuso in una casella che scorre da sola');
   assert.ok(read('index.html').includes('.handoff-doc{'), 'il documento non ha uno stile leggibile');
 });
