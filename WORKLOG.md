@@ -1,7 +1,24 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.67 (l’ingresso delle viste non
-le nasconde più).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.68 (il passaggio tecnico si legge
+come un documento).
+
+## Rilascio 4.44.68 — il passaggio tecnico si legge
+
+- **Richiesta del titolare**: prova completa sul sito reale.
+- **Il difetto, misurato sul sito**: il documento era in un `<pre>` con
+  `max-height:70vh; overflow:auto`; sul telefono la casella scorre da sola senza
+  barra visibile, quindi ~20 righe su ~130 e il resto sembrava finito. Il markdown
+  si vedeva grezzo (`> `, `**`, backtick).
+- **Correzione**: `handoffHtml` in `extras-admin.js` legge titoli, elenchi,
+  citazioni, grassetto e codice; scorre la pagina, non una casella dentro la
+  pagina. Il testo si sfugge **prima** dei marcatori.
+- **Stile**: `.handoff-doc` in `index.html`.
+- **Prova**: `test/admin-panel.test.js` (lettura del markdown, ordine di
+  sfugginatura, nessun `max-height:70vh`).
+- **Verificato prima, sul sito**: `4.44.67` in servizio; «Panoramica» e
+  «Passaggio tecnico» ora si vedono (la correzione dell'opacità funziona), e la
+  barra inferiore non copre l'ultima riga della scheda (misurato: 47 px di spazio).
 
 ## Rilascio 4.44.67 — una vista non parte invisibile
 

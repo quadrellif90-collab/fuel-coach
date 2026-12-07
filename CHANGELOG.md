@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.44.68] — 2026-12-05
+
+### Il passaggio tecnico si legge come un documento
+
+- **Il difetto, misurato sul sito reale**: il testo era dentro un `<pre>` con
+  `max-height:70vh; overflow:auto`. Su un telefono la casella scorre da sola ma
+  non mostra la barra: si vedevano ~20 righe su ~130 e il resto sembrava finito.
+- **La correzione**: il markdown viene letto — titoli, voci di elenco, citazioni,
+  grassetto e codice — e scorre la pagina, non una casella dentro la pagina. Il
+  testo si sfugge **prima** di riconoscere i marcatori, quindi il documento non
+  può introdurre HTML.
+- **Stile**: `.handoff-doc` in `index.html` (titoli in maiuscoletto, citazione con
+  filetto d'accento, codice su fondo tenue).
+- **Prova**: `test/admin-panel.test.js` — la lettura del markdown c'è, sfugge prima
+  dei marcatori, e il documento non torna in una casella che scorre da sola.
+
 ## [4.44.67] — 2026-12-05
 
 ### Una vista non parte più invisibile

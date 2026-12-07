@@ -36,6 +36,16 @@ test('lo script del pannello è caricato, precaricato, servito e copiato nell’
   assert.ok(read('ops/Passaggio-Fuel-Coach.md').startsWith('# Passaggio di consegne'), 'documento operativo assente');
 });
 
+test('il passaggio tecnico si legge come un documento, non come markdown grezzo', () => {
+  const admin = read('extras-admin.js');
+  assert.match(admin, /function handoffHtml\(/, 'il markdown non viene letto');
+  /* L'ordine conta: prima si sfugge il testo, poi si riconoscono i marcatori.
+     Al contrario, il documento potrebbe introdurre HTML nella pagina. */
+  assert.match(admin, /return esc\(s\)[\s\S]{0,120}replace\(\/`/, 'il testo va sfuggito prima dei marcatori');
+  assert.doesNotMatch(admin, /max-height:70vh/, 'il documento non va chiuso in una casella che scorre da sola');
+  assert.ok(read('index.html').includes('.handoff-doc{'), 'il documento non ha uno stile leggibile');
+});
+
 test('la presa in carico non chiude la richiesta e non blocca la risposta', () => {
   const C = require('../coaching.js');
   const athlete = {

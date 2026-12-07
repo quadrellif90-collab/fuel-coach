@@ -1,6 +1,6 @@
 # Passaggio di consegne — Fuel Coach
 
-> Snapshot aggiornato alla versione 4.44.67. Descrive lo stato **verificato dalla
+> Snapshot aggiornato alla versione 4.44.68. Descrive lo stato **verificato dalla
 > build**: lo stage `prova` del `Dockerfile` esegue `npm run check`, `npm test` e
 > `node scripts/verify-backup-restore.js`, e la preview è stata pubblicata con
 > esito positivo. Se leggi questo documento dopo nuove modifiche, non fidarti:
@@ -8,26 +8,29 @@
 
 ## Stato
 
-- Lavoro completato, committato e pubblicato: `feat(4.44.66)` e `fix(4.44.67)` su
-  `main`, con la build della preview verde prima del push.
-- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.66 è
-  arrivato (`/healthz` risponde `{"ok":true,"version":"4.44.66","ready":true}` e la
-  scheda Amministrazione mostra «4.44.66 · schema v17»); la 4.44.67 è stata
-  pubblicata dopo.
+- Lavoro completato, committato e pubblicato: `feat(4.44.66)`, `fix(4.44.67)` e
+  `fix(4.44.68)` su `main`, con la build della preview verde prima di ogni push.
+- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.67 è
+  arrivato e **verificato**: `/healthz` risponde `{"ok":true,"version":"4.44.67",
+  "ready":true}` e la scheda Amministrazione mostra «4.44.67 · schema v17».
 - Prova sul sito reale (browser dell’app, viewport 430×932): `/SECURITY.md`,
   `/PRIVACY.md`, `/robots.txt`, `/.well-known/security.txt` e `/manifest.json`
   rispondono con il tipo giusto e il contenuto atteso; `/api/health` e
   `/api/admin/handoff` senza sessione rispondono `401 Accesso richiesto`; una
-  pagina inesistente ricade sulla shell senza `500`. Nella scheda Amministrazione
-  la scheda «Passaggio tecnico» ha caricato il documento (titolo, sezioni, nessun
-  errore) e «Versione: 4.44.66 · schema v17».
-- **Il difetto che la prova ha trovato**: l’ingresso di ogni vista partiva da
-  `opacity:0`, quindi con l’animazione ferma tutte le viste restavano
-  trasparenti (contenuto nel DOM, app che sembra vuota). Corretto nella 4.44.67:
-  l’ingresso sposta soltanto.
+  pagina inesistente ricade sulla shell senza `500`.
+- **Difetti trovati dalla prova e corretti**:
+  - l’ingresso di ogni vista partiva da `opacity:0`, quindi con l’animazione ferma
+    tutte le viste restavano trasparenti (contenuto nel DOM, app che sembrava
+    vuota) — corretto nella 4.44.67, e sul sito le schede ora si vedono;
+  - il documento del passaggio era in una casella `70vh` che scorre da sola senza
+    barra visibile: ~20 righe su ~130, il resto irraggiungibile a occhio —
+    corretto nella 4.44.68, ora scorre la pagina e il markdown si legge.
+- Misurato sul sito: la barra inferiore non copre l’ultima riga della scheda
+  (47 px di spazio fra il chip e la barra a fine pagina); `.main` ha 124 px di
+  margine inferiore.
 - Non verificato sul sito: console ed elenco delle richieste fallite (il browser
-  dell’app non li espone) e il pannello **visibile** dopo la correzione (l’app è
-  rimasta in secondo piano durante la prova).
+  dell’app non li espone) e il comportamento con l’app in primo piano (le prove
+  sono girate con l’app in secondo piano).
 - `../Mobilità e Core` non è stato toccato (pulito all’ultimo controllo).
 
 ## Cosa è stato fatto
@@ -49,12 +52,14 @@
   dell’assistente lo dice e le proposte restano ferme (`ai-endpoint-denied`).
 - **Documentazione**: `FC_AI_ALLOWED_HOSTS` in `.env.example` e in
   `Docs/ADMIN.md`; `outbound.js` nell’elenco `npm run check`; `CHANGELOG.md` con
-  le voci 4.44.66 e 4.44.67.
+  le voci 4.44.66, 4.44.67 e 4.44.68.
 - **Build**: lo stage finale dipende dallo stage `prova` (copia e rimozione di
   `package.json`); `scripts/package.js` non conta le copie `--from=`.
 - **Passaggio tecnico**: questo documento si legge dall’area Amministrazione,
   scheda «Passaggio tecnico», servito da `GET /api/admin/handoff` (solo
-  amministratore). La rotta lo legge dal file: non è un file statico.
+  amministratore). La rotta lo legge dal file: non è un file statico. Il markdown
+  viene reso leggibile (titoli, elenchi, citazioni, codice) e scorre con la
+  pagina.
 
 ## Prove
 
@@ -67,6 +72,9 @@
 - `test/roles-matrix.test.js`: passaggio tecnico riservato all’amministratore e
   flusso completo dei modelli settimanali.
 - `test/ui.test.js`: l’ingresso di una vista non deve cambiare l’opacità.
+- `test/admin-panel.test.js`: il passaggio tecnico si legge come un documento, il
+  testo si sfugge prima dei marcatori e non torna in una casella che scorre da
+  sola.
 
 ## Limiti noti
 

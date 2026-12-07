@@ -111,9 +111,45 @@
 
   function pane() { return statusCard() + quotasCard() + repairsCard(); }
 
+  /* Il documento arriva in markdown: si legge come un documento, non con i
+     marcatori a vista. Prima si sfugge tutto il testo — il documento non può
+     introdurre HTML — poi si riconoscono solo le forme che servono qui: titoli,
+     voci di elenco, citazioni, grassetto e codice. */
+  function handoffHtml(text) {
+    function inline(s) {
+      return esc(s)
+        .replace(/`([^`]{1,160})`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]{1,200})\*\*/g, '<b>$1</b>');
+    }
+    var out = [], buf = [], block = '';
+    function flush() {
+      if (!buf.length) return;
+      if (block === 'ul') {
+        out.push('<ul>' + buf.map(function (line) { return '<li>' + inline(line) + '</li>'; }).join('') + '</ul>');
+      } else if (block === 'bq') {
+        out.push('<blockquote>' + buf.filter(Boolean).map(function (line) { return '<p>' + inline(line) + '</p>'; }).join('') + '</blockquote>');
+      } else {
+        out.push('<p>' + buf.map(inline).join(' ') + '</p>');
+      }
+      buf = [];
+      block = '';
+    }
+    String(text || '').replace(/\r\n/g, '\n').split('\n').forEach(function (raw) {
+      var line = raw.replace(/\s+$/, ''), m;
+      if (!line) { flush(); return; }
+      if ((m = /^#{1,6}\s+(.+)$/.exec(line))) { flush(); out.push('<h3>' + inline(m[1]) + '</h3>'); return; }
+      if ((m = /^[-*]\s+(.+)$/.exec(line))) { if (block !== 'ul') { flush(); block = 'ul'; } buf.push(m[1]); return; }
+      if ((m = /^>\s?(.*)$/.exec(line))) { if (block !== 'bq') { flush(); block = 'bq'; } buf.push(m[1]); return; }
+      if (block !== 'p') { flush(); block = 'p'; }
+      buf.push(line);
+    });
+    flush();
+    return out.join('');
+  }
+
   function handoffPane() {
     var body = data.handoff && typeof data.handoff.markdown === 'string'
-      ? '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto;margin:0;font:inherit;line-height:1.6;color:var(--ink)">' + esc(data.handoff.markdown) + '</pre>'
+      ? '<div class="handoff-doc">' + handoffHtml(data.handoff.markdown) + '</div>'
       : failure('handoff') || '<p class="hint">Caricamento…</p>';
     return card('Passaggio tecnico', body,
       'Nota operativa interna, visibile solo nell’area Amministrazione. Premi Aggiorna per rileggere il documento.');
