@@ -143,8 +143,10 @@
       var line = raw.replace(/\s+$/, ''), m;
       if (!line) { flush(); return; }
       if ((m = /^#{1,6}\s+(.+)$/.exec(line))) { flush(); out.push('<h3>' + inline(m[1]) + '</h3>'); return; }
-      if ((m = /^[-*]\s+(.+)$/.exec(line))) { if (block !== 'ul') { flush(); block = 'ul'; } buf.push(m[1]); return; }
-      if ((m = /^>\s?(.*)$/.exec(line))) { if (block !== 'bq') { flush(); block = 'bq'; } buf.push(m[1]); return; }
+      /* Una voce rientrata (`  - …`, l'elenco dentro una voce) resta una voce:
+         ancorata alla colonna zero finiva nel testo della voce con `- ` a vista. */
+      if ((m = /^\s*[-*]\s+(.+)$/.exec(line))) { if (block !== 'ul') { flush(); block = 'ul'; } buf.push(m[1]); return; }
+      if ((m = /^\s*>\s?(.*)$/.exec(line))) { if (block !== 'bq') { flush(); block = 'bq'; } buf.push(m[1]); return; }
       if (continued()) { buf[buf.length - 1] = (buf[buf.length - 1] + ' ' + line).trim(); return; }
       block = 'p';
       buf.push(line);

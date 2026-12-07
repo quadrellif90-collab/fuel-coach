@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.44.70] — 2026-12-05
+
+### Le voci rientrate del passaggio tecnico restano voci
+
+- **Il difetto, visto sul sito reale**: l’elenco dentro una voce (le righe
+  rientrate `  - …` sotto «Difetti trovati dalla prova e corretti») non veniva
+  riconosciuto, quindi finiva nel testo della voce con `- ` a vista.
+- **La correzione**: il riconoscimento della voce ignora il rientro, come per le
+  citazioni. Una voce rientrata resta una voce.
+- **Prova**: `test/admin-panel.test.js` — una voce rientrata deve restare una voce.
+
 ## [4.44.69] — 2026-12-05
 
 ### Le voci lunghe del passaggio tecnico non si spezzano più

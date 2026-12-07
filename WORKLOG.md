@@ -1,7 +1,20 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.69 (le voci lunghe del passaggio
-tecnico non si spezzano).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.70 (le voci rientrate restano
+voci).
+
+## Rilascio 4.44.70 — le voci rientrate restano voci
+
+- **Il difetto, misurato sul sito (4.44.69)**: l’elenco dentro una voce (le righe
+  `  - …` sotto «Difetti trovati dalla prova e corretti») non era riconosciuto e
+  finiva nel testo della voce con `- ` a vista.
+- **Correzione**: il riconoscimento di voce e citazione ignora il rientro.
+- **Prova**: `test/admin-panel.test.js`.
+- **Verificato sul sito (4.44.69)**: il documento si legge formattato (titoli,
+  elenchi, citazione, codice), F5/F6/P6 sono una voce sola ciascuno, nessuna
+  casella che scorre da sola, la pagina arriva in fondo, «Panoramica» mostra
+  «4.44.69 · schema v17», nessun errore né avviso.
+- **Non verificato**: il deploy della 4.44.70 dopo questa correzione.
 
 ## Rilascio 4.44.69 — le voci lunghe restano una voce
 
