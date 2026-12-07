@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.44.73] — 2026-12-05
+
+### Tre difetti visti sul sito: passi numerati, tabelle delle copie, prova della copertura
+
+- **I sei passi numerati** del passaggio tecnico si vedevano come un paragrafo
+  unico: il lettore riconosce anche gli elenchi numerati, non solo le voci con il
+  trattino.
+- **Le due tabelle di Backup** su un telefono stringevano la data spezzandola a metà
+  e tagliavano «Ripristina» (visto a 394 pt): ora ogni copia è una riga con la
+  data e il tipo a sinistra e i due pulsanti a destra, che vanno a capo.
+- **`ROADMAP.md`** diceva che `ci.yml` usa `--test-coverage-lines=30`; il
+  workflow misura la copertura con `--experimental-test-coverage` e la riga «all
+  files»: la prova ora dice quello che il file fa davvero.
+
 ## [4.44.72] — 2026-12-05
 
 ### Il controllo della copia dice quale copia, e la nota non mostra tabelle

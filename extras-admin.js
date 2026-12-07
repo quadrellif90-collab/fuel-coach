@@ -130,6 +130,8 @@
       if (!buf.length) { block = ''; return; }
       if (block === 'ul') {
         out.push('<ul>' + buf.map(function (line) { return '<li>' + inline(line) + '</li>'; }).join('') + '</ul>');
+      } else if (block === 'ol') {
+        out.push('<ol>' + buf.map(function (line) { return '<li>' + inline(line) + '</li>'; }).join('') + '</ol>');
       } else if (block === 'bq') {
         out.push('<blockquote><p>' + inline(buf.filter(Boolean).join(' ')) + '</p></blockquote>');
       } else {
@@ -138,7 +140,7 @@
       buf = [];
       block = '';
     }
-    function continued() { return block === 'ul' || block === 'bq' || block === 'p'; }
+    function continued() { return block === 'ul' || block === 'ol' || block === 'bq' || block === 'p'; }
     String(text || '').replace(/\r\n/g, '\n').split('\n').forEach(function (raw) {
       var line = raw.replace(/\s+$/, ''), m;
       if (!line) { flush(); return; }
@@ -146,6 +148,7 @@
       /* Una voce rientrata (`  - …`, l'elenco dentro una voce) resta una voce:
          ancorata alla colonna zero finiva nel testo della voce con `- ` a vista. */
       if ((m = /^\s*[-*]\s+(.+)$/.exec(line))) { if (block !== 'ul') { flush(); block = 'ul'; } buf.push(m[1]); return; }
+      if ((m = /^\s*\d+[.)]\s+(.+)$/.exec(line))) { if (block !== 'ol') { flush(); block = 'ol'; } buf.push(m[1]); return; }
       if ((m = /^\s*>\s?(.*)$/.exec(line))) { if (block !== 'bq') { flush(); block = 'bq'; } buf.push(m[1]); return; }
       if (continued()) { buf[buf.length - 1] = (buf[buf.length - 1] + ' ' + line).trim(); return; }
       block = 'p';

@@ -160,7 +160,7 @@ regressioni invece di trovarle a mano.
 - [x] **M6-02** Test in browser su due misure (telefono e desktop)
   - *Prova*: `test/browser/ci/responsive.spec.js` e `reliability.spec.js`.
 - [x] **M6-03** Soglia di copertura che fa fallire la CI (P1)
-  - *Prova*: `ci.yml` esegue `--test-coverage-lines=30`: sotto la soglia il controllo è rosso.
+  - *Prova*: `ci.yml` misura la copertura con `--experimental-test-coverage` e legge la riga «all files»; sotto la soglia la corsa è rossa.
   - *Accetta quando*: un calo di copertura sotto la soglia diventa un controllo rosso, non un numero informativo.
 - [x] **M6-04** Controllo di accessibilità automatico (P1)
   - *Prova*: `test/browser/ci/a11y.spec.js` controlla lingua, etichette dei campi, nomi dei pulsanti, simboli decorativi, `tabindex` e regioni; gira con gli altri scenari browser.

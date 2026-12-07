@@ -75,6 +75,9 @@ test('il passaggio tecnico si legge come un documento, non come markdown grezzo'
   assert.match(admin, /buf\[buf\.length - 1\] = \(buf\[buf\.length - 1\] \+ ' ' \+ line\)/,
     'la riga che continua una voce va unita alla voce, non aperta come paragrafo');
   assert.match(admin, /\^\\s\*\[-\*\]\\s\+/, 'una voce rientrata deve restare una voce');
+  /* I sei passi numerati del documento andavano a capo come un paragrafo solo:
+     il lettore ora riconosce anche gli elenchi numerati. */
+  assert.match(admin, /\^\\s\*\\d\+\[\.\)\]/, 'manca il riconoscimento degli elenchi numerati');
   assert.doesNotMatch(admin, /max-height:70vh/, 'il documento non va chiuso in una casella che scorre da sola');
   assert.ok(read('index.html').includes('.handoff-doc{'), 'il documento non ha uno stile leggibile');
 });

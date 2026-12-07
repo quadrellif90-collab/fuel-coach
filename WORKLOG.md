@@ -1,9 +1,22 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.72 (il controllo dice quale copia;
-la nota non usa tabelle).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.73 (passi numerati, righe delle
+copie, prova della copertura allineata).
 
-## Rilascio 4.44.72 — due difetti visti sul sito dopo la 4.44.71
+## Rilascio 4.44.73 — tre difetti visti sul sito
+
+- **I sei passi numerati** del passaggio tecnico si vedevano come un paragrafo
+  unico: `handoffHtml` ora riconosce anche gli elenchi numerati (`1.`, `2.`).
+- **Le due tabelle di Backup** a 394 pt stringevano la data («2026-» / «12-07») e
+  tagliavano «Ripristina»: ora ogni copia è una `.list-row` con data, tipo,
+  schema e i due pulsanti, che vanno a capo invece di uscire dalla scheda.
+- **`ROADMAP.md`** (M6-03) dichiarava `--test-coverage-lines=30` nel `ci.yml`;
+  il workflow usa `--experimental-test-coverage` e legge la riga «all files». La
+  prova di M6-03 ora descrive quello che il file fa.
+- **Prove**: `test/admin-panel.test.js` (elenchi numerati riconosciuti).
+- **Non verificato**: il deploy della 4.44.73 sul sito.
+
+## Rilascio 4.44.72 — il controllo dice quale copia, e la nota non mostra tabelle
 
 - **Il riquadro del controllo non diceva quale copia** avesse controllato: la
   testata ora porta l’etichetta della riga premuta (data per lo storico, giorno per

@@ -4346,15 +4346,17 @@
     var daily = dailyCopies.length
       ? '<div class="notice" style="margin-bottom:10px"><b>Copie giornaliere fuori dal database</b>' +
         '<p class="hint" style="margin:6px 0 8px">Nello Storage del progetto, compresse, una al giorno per trenta giorni. Le scrive il servizio: non c\'è niente da avviare.</p>' +
-        '<div class="table-wrap"><table class="table"><thead><tr><th>Giorno</th><th>Dimensione</th><th></th></tr></thead><tbody>' +
+        /* Una riga per copia invece di una tabella: su un telefono le tre
+           colonne stringevano la data spezzandola e tagliavano «Ripristina». */
         dailyCopies.map(function (c) {
           var size = Number(c.bytes) || 0;
           var day = String(c.name || '').replace(/^fuel-/, '').replace(/\.json\.gz$/, '');
-          return '<tr><td>' + esc(day) + '</td>' +
-            '<td class="hint">' + (size ? esc(Math.max(1, Math.round(size / 1024))) + ' KB' : '—') + '</td>' +
-            '<td style="white-space:nowrap"><button class="btn sm" data-act="adminCheckCopy" data-name="' + esc(c.name) + '" data-label="copia del ' + esc(day) + '">Controlla</button>' +
-            '<button class="btn sm ghost" data-act="adminRestore" data-name="' + esc(c.name) + '">Ripristina</button></td></tr>';
-        }).join('') + '</tbody></table></div></div>'
+          return '<div class="list-row"><div style="flex:1 1 120px"><b>' + esc(day) + '</b> ' +
+            '<span class="chip">' + (size ? esc(Math.max(1, Math.round(size / 1024))) + ' KB' : '—') + '</span></div>' +
+            '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+            '<button class="btn sm" data-act="adminCheckCopy" data-name="' + esc(c.name) + '" data-label="copia del ' + esc(day) + '">Controlla</button>' +
+            '<button class="btn sm ghost" data-act="adminRestore" data-name="' + esc(c.name) + '">Ripristina</button></div></div>';
+        }).join('') + '</div>'
       : '';
     if (!d.available) {
       return offsite + daily + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
@@ -4363,19 +4365,19 @@
            quando lo storico interno non è disponibile. */
         (window.FCGovernance ? FCGovernance.drillCard() : '');
     }
+    /* Una riga per copia, come per le copie giornaliere: quattro colonne su un
+       telefono tagliavano «Ripristina» e la data andava a capo a metà. */
     var rows = (d.backups || []).map(function (b) {
-      /* Il tipo di copia: senza etichetta è quella automatica oraria. */
       var kind = b.label === 'manuale' ? '<span class="badge">manuale</span>'
         : (b.label === 'pre-ripristino' ? '<span class="badge warn">pre-ripristino</span>'
           : '<span class="hint">automatica</span>');
-      return '<tr><td>' + esc(when(new Date(b.created_at).getTime())) + '</td>' +
-        '<td>' + kind + '</td>' +
-        '<td>schema v' + esc(b.schema_version) + '</td>' +
-        '<td style="white-space:nowrap">' +
+      return '<div class="list-row"><div style="flex:1 1 150px"><b>' + esc(when(new Date(b.created_at).getTime())) + '</b> ' +
+        kind + ' <span class="hint">schema v' + esc(b.schema_version) + '</span></div>' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
           '<button class="btn sm" data-act="adminCheckCopy" data-id="' + esc(b.id) + '" data-label="copia del ' + esc(when(new Date(b.created_at).getTime())) + '">Controlla</button>' +
           '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
-        '</td></tr>';
-    }).join('') || '<tr><td colspan="4" class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</td></tr>';
+        '</div></div>';
+    }).join('') || '<div class="empty">Nessuna copia registrata: la prima arriva entro un\'ora dall\'avvio.</div>';
     /* Archivi creati prima della colonna label: le copie si mostrano senza
        tipo, con la riga di SQL che lo riattiva. */
     var labelHint = d.labelsAvailable === false
@@ -4386,8 +4388,7 @@
       '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
-      labelHint +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Versione</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      labelHint + rows +
       (window.FCGovernance ? FCGovernance.drillCard() : '');
   }
 
