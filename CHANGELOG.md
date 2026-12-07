@@ -1,5 +1,26 @@
 # Changelog
 
+## [4.44.71] — 2026-12-05
+
+### Il passaggio tecnico parla solo di questo prodotto, e una copia si controlla
+
+- **Confusione fra progetti**: la nota servita nell’area Amministrazione nominava
+  un’altra cartella di lavoro e parlava di commit e anteprime. Ora è una nota
+  operativa di Fuel Coach: stato dell’installazione, cosa è stato consegnato, i
+  controlli da rifare, i limiti noti e dove sta il resto della documentazione. La
+  versione in servizio non è scritta nel documento (sta nella Panoramica), così
+  non invecchia.
+- **Il controllo della copia arriva nel pannello**: la rotta
+  `POST /api/admin/snapshot-check` esisteva dal 4.44.64 ma nessuna schermata la
+  usava — una copia si poteva solo ripristinare. Ora ogni riga di **Backup**
+  (storico e copie giornaliere) ha **Controlla**: dice schema di arrivo, atleti,
+  alimenti, schemi e accessi, e segnala una copia rotta o una password in chiaro,
+  senza sostituire niente.
+- **La copia si legge sul server**: `snapshot-check` accetta `id` o `offsite` e
+  legge la copia dove sta, invece di riceverla dal browser.
+- **Prove**: `test/admin-panel.test.js` — la nota non nomina altri progetti né
+  note di lavorazione, e il pannello usa il controllo della copia.
+
 ## [4.44.70] — 2026-12-05
 
 ### Le voci rientrate del passaggio tecnico restano voci

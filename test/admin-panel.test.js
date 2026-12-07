@@ -36,6 +36,29 @@ test('lo script del pannello è caricato, precaricato, servito e copiato nell’
   assert.ok(read('ops/Passaggio-Fuel-Coach.md').startsWith('# Passaggio di consegne'), 'documento operativo assente');
 });
 
+test('la copia si controlla dal pannello prima di ripristinarla', () => {
+  /* La rotta `/api/admin/snapshot-check` esisteva senza che nessuna schermata la
+     usasse: una copia si poteva solo ripristinare, mai controllare. */
+  const app = read('app.js');
+  assert.ok(app.includes('/api/admin/snapshot-check'), 'il pannello non usa il controllo della copia');
+  assert.match(app, /data-act="adminCheckCopy"/, 'manca «Controlla» nella riga della copia');
+  const server = read('server.js');
+  const route = server.slice(server.indexOf("'/api/admin/snapshot-check'"));
+  assert.match(route.slice(0, 1200), /sbOffsiteOpen/, 'il controllo non legge una copia dallo Storage');
+  assert.match(route.slice(0, 1200), /sbHistoryGet/, 'il controllo non legge una copia dallo storico');
+});
+
+test('il passaggio tecnico parla solo di questo prodotto', () => {
+  const doc = read('ops/Passaggio-Fuel-Coach.md');
+  /* La nota si legge dentro l'app: un rimando a un'altra cartella o a un altro
+     progetto (o una nota di lavorazione interna) non c'entra e confonde chi
+     amministra. */
+  assert.doesNotMatch(doc, /\.\.\//, 'il documento rimanda fuori dal progetto');
+  assert.doesNotMatch(doc, /Mobilit[àa]/i, 'il documento nomina un altro progetto');
+  assert.doesNotMatch(doc, /scratchpad|--preview|freemilk/i, 'il documento porta note di lavorazione interne');
+  assert.doesNotMatch(doc, /\bcommit\b|\bpush\b/i, 'il documento parla di versionamento, non dell’installazione');
+});
+
 test('il passaggio tecnico si legge come un documento, non come markdown grezzo', () => {
   const admin = read('extras-admin.js');
   assert.match(admin, /function handoffHtml\(/, 'il markdown non viene letto');

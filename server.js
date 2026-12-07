@@ -55,7 +55,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.70';
+let APP_VERSION = '4.44.71';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6522,6 +6522,19 @@ async function api(req, res, pathname, searchParams) {
     if (!access.isAdmin(sess && sess.role)) return sendJson(res, 403, { error: 'il controllo della copia è dell’amministratore' });
     const body = (await bodyJson(req)) || {};
     let snapshot = body.snapshot;
+    /* La copia si legge sul server: dal suo identificativo o dallo Storage.
+       Passarla dal browser significherebbe mandare a una pagina dati che il
+       controllo non usa. */
+    if (!snapshot && body.offsite) {
+      try { snapshot = await sbOffsiteOpen(String(body.offsite)); }
+      catch (e) { return sendJson(res, 404, { error: e.message }); }
+    }
+    if (!snapshot && body.id) {
+      try {
+        const row = await sbHistoryGet(String(body.id));
+        snapshot = row && row.snapshot;
+      } catch (e) { return sendJson(res, 404, { error: e.message }); }
+    }
     if (typeof snapshot === 'string') {
       try { snapshot = JSON.parse(snapshot); }
       catch (e) { return sendJson(res, 400, { error: 'il backup non è un JSON valido' }); }

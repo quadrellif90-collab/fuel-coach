@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.70** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.71** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -56,9 +56,9 @@ fuel-coach/
 └── test/                                                 prove, con browser/ per Playwright
 ```
 
-I documenti stanno in `Docs/` come nel progetto **Mobilità e Core**; alla radice
-restano solo i file che il sito serve o che i test leggono (`README`,
-`CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`, `PRIVACY`, `LICENSE`).
+I documenti stanno in `Docs/`; alla radice restano solo i file che il sito serve o
+che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
+`PRIVACY`, `LICENSE`).
 
 ## Struttura
 

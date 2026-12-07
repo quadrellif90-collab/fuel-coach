@@ -1,7 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.70 (le voci rientrate restano
-voci).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.71 (nota di consegna solo Fuel
+Coach, controllo della copia nel pannello).
+
+## Rilascio 4.44.71 — niente altri progetti nell’app, e la copia si controlla
+
+- **Richiesta del titolare**: «c’è confusione tra i progetti: Mobilità e Core cosa
+  c’entra? Trova altri problemi e correggi».
+- **Il problema**: la nota di consegna servita in **Amministrazione → Passaggio
+  tecnico** parlava di un’altra cartella di lavoro (`../…`), di commit e di
+  anteprime. Dentro l’app di Fuel Coach non c’entrava niente e confondeva chi
+  amministra.
+- **Correzione**: `ops/Passaggio-Fuel-Coach.md` è ora una nota operativa di Fuel
+  Coach — stato dell’installazione, cosa è stato consegnato, sei controlli da
+  rifare in due minuti, limiti noti, dove sta il resto della documentazione. La
+  versione non è scritta nel documento (sta nella Panoramica): non invecchia.
+- **Altro problema trovato**: `POST /api/admin/snapshot-check` esisteva dal
+  4.44.64 e nessuna schermata la usava — la copia si poteva solo ripristinare.
+  Ora ogni riga di **Backup** (storico e copie giornaliere) ha **Controlla**;
+  la rotta accetta `id` o `offsite` e legge la copia sul server, senza mandarla al
+  browser.
+- **Altro ancora**: il `README` rimandava a un altro progetto per la disposizione
+  dei documenti; ora descrive solo la propria.
+- **Prove**: `test/admin-panel.test.js` (nota senza altri progetti né note di
+  lavorazione; il pannello usa il controllo della copia e la rotta legge da
+  Storage e storico).
+- **Non verificato**: il deploy della 4.44.71 sul sito.
 
 ## Rilascio 4.44.70 — le voci rientrate restano voci
 

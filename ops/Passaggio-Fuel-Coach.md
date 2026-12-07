@@ -1,108 +1,74 @@
 # Passaggio di consegne — Fuel Coach
 
-> Snapshot aggiornato alla versione 4.44.70. Descrive lo stato **verificato dalla
-> build**: lo stage `prova` del `Dockerfile` esegue `npm run check`, `npm test` e
-> `node scripts/verify-backup-restore.js`, e la preview è stata pubblicata con
-> esito positivo. Se leggi questo documento dopo nuove modifiche, non fidarti:
-> rileggi `git status` e `git diff` prima di intervenire.
+> Nota operativa per chi amministra questa installazione: cosa è stato consegnato,
+> come si controlla che funzioni e cosa resta aperto. Non sostituisce la guida
+> completa, che è in `Docs/ADMIN.md`; la versione in servizio non è scritta qui,
+> ma nella scheda **Panoramica**, così questo documento non invecchia.
 
-## Stato
+## Stato dell’installazione
 
-- Lavoro completato, committato e pubblicato: `feat(4.44.66)` e i `fix` dalla
-  4.44.67 alla 4.44.70 su `main`, con la build della preview verde prima di ogni
-  push.
-- Sito reale: `https://fuel-coach.onrender.com`. Il deploy della 4.44.69 è
-  arrivato e **verificato**: `/healthz` risponde
-  `{"ok":true,"version":"4.44.69","ready":true}` e la scheda Amministrazione
-  mostra «4.44.69 · schema v17».
-- Prova sul sito reale (browser dell’app, viewport 430×932): `/SECURITY.md`,
-  `/PRIVACY.md`, `/robots.txt`, `/.well-known/security.txt` e `/manifest.json`
-  rispondono con il tipo giusto e il contenuto atteso; `/api/health` e
-  `/api/admin/handoff` senza sessione rispondono `401 Accesso richiesto`; una
-  pagina inesistente ricade sulla shell senza `500`.
-- **Difetti trovati dalla prova e corretti**:
-  - l’ingresso di ogni vista partiva da `opacity:0`, quindi con l’animazione ferma
-    tutte le viste restavano trasparenti (contenuto nel DOM, app che sembrava
-    vuota) — corretto nella 4.44.67, e sul sito le schede ora si vedono;
-  - il documento del passaggio era in una casella `70vh` che scorre da sola senza
-    barra visibile: ~20 righe su ~130, il resto irraggiungibile a occhio —
-    corretto nella 4.44.68, ora scorre la pagina e il markdown si legge;
-  - una voce di elenco o una citazione che nel sorgente andava a capo diventava un
-    paragrafo a sé, e un grassetto spezzato restava con gli asterischi a vista —
-    corretto nella 4.44.69;
-  - una voce rientrata (l’elenco dentro una voce) finiva nel testo con `- ` a
-    vista — corretto nella 4.44.70.
-- Misurato sul sito: la barra inferiore non copre l’ultima riga della scheda
-  (47 px di spazio fra il chip e la barra a fine pagina); `.main` ha 124 px di
-  margine inferiore.
-- Non verificato sul sito: console ed elenco delle richieste fallite (il browser
-  dell’app non li espone) e il comportamento con l’app in primo piano (le prove
-  sono girate con l’app in secondo piano).
-- `../Mobilità e Core` non è stato toccato (pulito all’ultimo controllo).
+- **Versione**: si legge in **Amministrazione → Panoramica** («Versione»), oppure
+  da `/healthz`, che risponde `ok`, `version` e `ready`.
+- **Archivio**: su Supabase quando `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` sono
+  impostate; altrimenti nel file `data/state.json` del servizio. La Panoramica
+  dice quale dei due è in uso e se la scrittura è attiva.
+- **Copie di sicurezza**: la data dell’ultima copia è nella Panoramica. Prima di
+  ripristinare, una copia si controlla: **Amministrazione → Backup**, poi
+  «Controlla» nella riga della copia. Dice cosa porterebbe (schema, atleti,
+  alimenti, schemi, accessi) e segnala una copia rotta; non sostituisce niente.
+- **Errori**: «Errori archivio» ed «Errori del client» nella Panoramica devono
+  restare a «nessuno». Se compaiono, la scheda **Sistema** dice cosa riparare.
 
-## Cosa è stato fatto
+## Cosa è stato consegnato
 
-- **F5 — aderenza per periodo**: `GET /api/ai/adherence?days=` limita `days` a 14,
-  calcola il periodo precedente della stessa durata e aggiunge `previous` e
-  `deltaKcal`; il confronto è `null` se uno dei due periodi non ha giorni con
-  schema. `extras-nutrition.js` mostra il confronto accanto alla media.
-- **F6 — modelli settimanali**: il flusso salva → rimuove lo schema sorgente →
-  applica a un altro atleta, e il modello riporta sia i giorni sia gli schemi; la
-  prova HTTP è in `test/roles-matrix.test.js`.
-- **P6 — destinazioni in uscita**: `outbound.js` (nuovo) impone HTTPS, nome host
-  esatto, nessun IP/porta/credenziale, e un elenco consentito. I fornitori AI
-  predefiniti stanno nel modulo; quelli propri si aggiungono con
-  `FC_AI_ALLOWED_HOSTS`. `safeFetch` rifiuta ciò che non è ammesso e non segue i
-  redirect. Il controllo è usato al salvataggio (fornitore AI e webhook Slack),
-  prima di ogni chiamata al fornitore e dell’invio a Slack.
-- **Messaggio nell’app**: se l’indirizzo salvato non è più ammesso, il pannello
-  dell’assistente lo dice e le proposte restano ferme (`ai-endpoint-denied`).
-- **Documentazione**: `FC_AI_ALLOWED_HOSTS` in `.env.example` e in
-  `Docs/ADMIN.md`; `outbound.js` nell’elenco `npm run check`; `CHANGELOG.md` con
-  le voci dalla 4.44.66 alla 4.44.70.
-- **Build**: lo stage finale dipende dallo stage `prova` (copia e rimozione di
-  `package.json`); `scripts/package.js` non conta le copie `--from=`.
-- **Passaggio tecnico**: questo documento si legge dall’area Amministrazione,
-  scheda «Passaggio tecnico», servito da `GET /api/admin/handoff` (solo
-  amministratore). La rotta lo legge dal file: non è un file statico. Il markdown
-  viene reso leggibile (titoli, elenchi, citazioni, codice) e scorre con la
-  pagina.
+- **Aderenza per periodo**: il confronto dice se le calorie mancanti al giorno
+  crescono o calano rispetto ai giorni precedenti della stessa durata (al massimo
+  quattordici). Se uno dei due periodi non ha giorni con schema il confronto non
+  compare: non si inventa una differenza che i dati non sostengono.
+- **Modelli di settimana**: il coach salva una settimana che funziona e la applica
+  a un altro atleta. Il modello porta con sé i giorni e gli schemi, quindi resta
+  valido anche se lo schema di partenza viene poi modificato o eliminato.
+- **Destinazioni in uscita controllate**: le chiamate che il server fa verso
+  l’esterno (il fornitore dell’assistente, il webhook di Slack) accettano solo
+  HTTPS e nomi host in un elenco. I fornitori predefiniti sono già ammessi; altri
+  si aggiungono con `FC_AI_ALLOWED_HOSTS`, separati da virgola, mai indirizzi IP.
+  Un indirizzo salvato che non è più ammesso blocca le proposte dell’assistente
+  finché la persona non lo cambia, e il pannello lo spiega.
+- **Questa nota**: si legge da **Amministrazione → Passaggio tecnico**. La serve
+  solo l’amministratore (`GET /api/admin/handoff`); non è un file statico, quindi
+  non è raggiungibile senza sessione.
 
-## Prove
+## Controlli che si possono rifare in due minuti
 
-- `test/outbound-url.test.js`: elenco esatto, IP, HTTPS, redirect.
-- `test/security-http.test.js`: fornitore e webhook Slack rifiutati al salvataggio,
-  indirizzo salvato non più ammesso, `endpointAllowed` nello stato.
-- `test/adherence-period.test.js`: confronto con il periodo precedente e caso
-  senza giorni con schema.
-- `test/docker-contract.test.js`: dipendenza effettiva dello stage finale.
-- `test/roles-matrix.test.js`: passaggio tecnico riservato all’amministratore e
-  flusso completo dei modelli settimanali.
-- `test/ui.test.js`: l’ingresso di una vista non deve cambiare l’opacità.
-- `test/admin-panel.test.js`: il passaggio tecnico si legge come un documento, il
-  testo si sfugge prima dei marcatori, una riga di continuazione resta nella voce
-  e il documento non torna in una casella che scorre da sola.
+1. `/healthz` risponde `ok: true` e `ready: true`.
+2. **Panoramica**: versione, archivio e scrittura attiva, data dell’ultima copia,
+   errori a «nessuno».
+3. **Sistema**: nessuna riga «guasto»; le quote sotto il tetto.
+4. **Integrità**: nessun dato orfano da riparare.
+5. **Backup**: la copia più recente si controlla senza ripristinarla.
+6. **Assistente** (scheda dell’atleta): lo stato dice se la chiave è configurata e
+   se l’indirizzo del fornitore è ancora ammesso.
 
 ## Limiti noti
 
-- Il contesto della build **non** porta `.env.example` (i file che cominciano con
-  un punto non vengono caricati): la prova che controlla il nome della variabile
-  nell’esempio si salta nella build e gira in locale e in CI, dove il file c’è.
-  Nell’immagine resta la prova che il token di verifica del webhook Strava arriva
-  dalla configurazione del server.
-- `GET /api/state?since=` (O1) resta sospeso: `statepatch.js` non conserva una
-  cronologia per singola voce, e un delta ricavato dal solo `updatedAt` sarebbe
-  falso.
-- `defer` (O2) resta sospeso finché non c’è una misura browser ripetibile
-  prima/dopo su `DOMContentLoaded`: senza numero non si tiene.
-- `.well-known/security.txt` non ha un canale concreto per le segnalazioni:
-  `Contact` punta alla policy, che non è un canale. Serve una decisione del
-  titolare su quale indirizzo indicare; non inventarlo.
+- **Lettura incrementale dello stato**: non c’è. Ogni client riceve lo stato
+  completo; una richiesta «solo ciò che è cambiato» richiederebbe una cronologia
+  per singola voce, che l’archivio non tiene. Non si simula con la data
+  dell’ultima modifica: direbbe il falso.
+- **`security.txt`**: `Contact` rimanda alla policy, che non è un canale di
+  segnalazione. Serve una decisione del titolare su quale indirizzo indicare; non
+  va inventato.
+- **Prove del browser**: la suite Node gira nella build (`Dockerfile`, stage
+  `prova`). Gli scenari Playwright in `test/browser/ci/` si avviano a mano.
 
-## Regole di lavoro
+## Dove sta il resto
 
-- Non modificare `../Mobilità e Core`.
-- Non committare né fare push senza richiesta esplicita (in questa tornata il
-  titolare li ha chiesti: commit, push, deploy e prova sul sito reale).
-- Non dichiarare esiti di prove o build senza l’output effettivo: qui la verifica
-  disponibile è la build della preview e il sito reale (non c’è una shell).
+| Cosa | Dove |
+|---|---|
+| Amministrazione, variabili, backup, canali | `Docs/ADMIN.md` |
+| Uso quotidiano del coach | `Docs/GUIDA-COACH.md` |
+| Manutenzione e guasti | `Docs/RUNBOOK.md` |
+| API per le automazioni | `Docs/API.md` |
+| Regole visive | `Docs/DESIGN.md` |
+| Sicurezza e dati | `SECURITY.md`, `PRIVACY.md` |
+| Cosa è cambiato, versione per versione | `CHANGELOG.md` |

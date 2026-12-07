@@ -142,7 +142,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
 | **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere |
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
-| **Backup** | elenco degli snapshot, creazione manuale, ripristino |
+| **Backup** | elenco degli snapshot, creazione manuale, **controllo di una copia senza ripristinarla**, ripristino |
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
