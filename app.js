@@ -4294,45 +4294,48 @@
       env: 'da variabile d’ambiente',
       assente: 'assente'
     };
+    /* Una riga per persona invece di sei colonne: sul telefono le colonne oltre
+       «Password» finivano fuori dalla scheda e il pulsante «Esci» non si vedeva. */
     var rows = d.users.map(function (u) {
       var badge = u.role === 'admin' ? '<span class="badge bad">amministratore</span>'
         : u.role === 'coach' ? '<span class="badge ok">coach</span>'
         : '<span class="badge">atleta</span>';
       var pass = u.role === 'atleta'
-        ? '<span>Protetta con hash</span>'
-        : (u.passwordManagedByEnv ? 'da variabile d\'ambiente'
-          : 'impostata (' + esc(setByLabel[u.passwordSetBy] || u.passwordSetBy || 'assente') + ')');
-      return '<tr><td>' + badge + '<div class="hint">' + esc(u.name || '') + '</div></td>' +
-        '<td><code>' + esc(u.user || '—') + '</code></td>' +
-        '<td>' + pass + '</td>' +
-        '<td>' + esc(when(u.lastLogin)) + '</td>' +
-        '<td>' + esc(u.sessions || 0) + '</td>' +
-        '<td style="white-space:nowrap">' +
+        ? 'protetta con hash'
+        : (u.passwordManagedByEnv ? 'password da variabile d’ambiente'
+          : 'password impostata (' + esc(setByLabel[u.passwordSetBy] || u.passwordSetBy || 'assente') + ')');
+      return '<div class="list-row"><div style="flex:1 1 200px">' + badge + ' <b>' + esc(u.name || '') + '</b>' +
+        '<div class="hint"><code>' + esc(u.user || '—') + '</code> · ' + pass + '</div>' +
+        '<div class="hint">Ultimo accesso ' + esc(when(u.lastLogin)) + ' · ' + esc(u.sessions || 0) + ' ' +
+        plur(u.sessions || 0, 'sessione attiva', 'sessioni attive') + '</div></div>' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
           (u.role === 'atleta' ? '<button class="btn sm ghost" data-act="adminAthletePass" data-id="' + esc(u.id) + '">Nuova password</button> ' : '') +
           (u.role === 'atleta' ? '<button class="btn sm ghost danger" data-act="adminRevokeAthlete" data-id="' + esc(u.id) + '">Esci</button>' : '') +
-        '</td></tr>';
+        '</div></div>';
     }).join('');
-    return '<div class="table-wrap"><table class="table"><thead><tr>' +
-      '<th>Ruolo</th><th>Utente</th><th>Password</th><th>Ultimo accesso</th><th>Sessioni</th><th></th>' +
-      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    return rows +
       '<p class="hint" style="margin-top:10px">Le password degli atleti sono conservate come <b>hash</b>: non si possono leggere, nemmeno da qui. Per consegnarne una usa <b>Nuova password</b>: viene mostrata una sola volta, con il comando registrato. Chi non deve gestire gli accessi non deve avere accesso a questa pagina.</p>';
   }
 
   function adminSessions() {
     var d = ADMIN_DATA.sessions;
     if (!d) return '';
+    /* Una riga per sessione invece di sette colonne: su un telefono la data
+       d'inizio si spezzava a metà e «Disconnetti» restava fuori dalla scheda. */
     var body = d.sessions.length ? d.sessions.map(function (s) {
       var badge = s.role === 'admin' ? '<span class="badge bad">admin</span>'
         : s.role === 'coach' ? '<span class="badge ok">coach</span>' : '<span class="badge">atleta</span>';
-      return '<tr><td>' + badge + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.ip || '—') +
-        '</td><td>' + esc(when(s.created)) + '</td><td>' + esc(when(s.seen)) +
-        '</td><td class="hint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.agent || '') + '</td>' +
-        '<td>' + (s.id ? '<button class="btn sm ghost" data-act="adminRevokeDevice" data-id="' + esc(s.id) + '">Disconnetti</button>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="7" class="empty">Nessuna sessione attiva.</td></tr>';
+      return '<div class="list-row"><div style="flex:1 1 200px">' + badge + ' <b>' + esc(s.name) + '</b>' +
+        '<div class="hint">' + esc(s.ip || '—') + ' · inizio ' + esc(when(s.created)) + '</div>' +
+        '<div class="hint">Ultima attività ' + esc(when(s.seen)) + (s.agent ? ' · ' + esc(s.agent) : '') + '</div></div>' +
+        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+          (s.id ? '<button class="btn sm ghost" data-act="adminRevokeDevice" data-id="' + esc(s.id) + '">Disconnetti</button>' : '') +
+        '</div></div>';
+    }).join('') : '<div class="empty">Nessuna sessione attiva.</div>';
     return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
       '<div class="hint">' + esc(d.total) + ' ' + plur(d.total, 'sessione attiva', 'sessioni attive') + '. Il token non è mai mostrato.</div>' +
       '<button class="btn sm danger" data-act="adminRevokeAll">Chiudi tutte le altre sessioni</button></div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Ruolo</th><th>Chi</th><th>Indirizzo</th><th>Inizio</th><th>Ultima attività</th><th>Dispositivo</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
+      body;
   }
 
   function adminBackups() {
@@ -4344,7 +4347,7 @@
        perché è proprio lì che servono di più. */
     var dailyCopies = (d.offsite && d.offsite.copies) || [];
     var daily = dailyCopies.length
-      ? '<div class="notice" style="margin-bottom:10px"><b>Copie giornaliere fuori dal database</b>' +
+      ? '<div class="notice" style="margin-bottom:10px"><b>Elenco delle copie giornaliere</b>' +
         '<p class="hint" style="margin:6px 0 8px">Nello Storage del progetto, compresse, una al giorno per trenta giorni. Le scrive il servizio: non c\'è niente da avviare.</p>' +
         /* Una riga per copia invece di una tabella: su un telefono le tre
            colonne stringevano la data spezzandola e tagliavano «Ripristina». */
@@ -4447,14 +4450,18 @@
     var names = {};
     ((S && S.athletes) || []).forEach(function (a) { if (a && a.id) names[a.id] = a.name || a.id; });
     var label = function (value) { return names[value] || value; };
+    /* Una riga per operazione invece di sei colonne: su un telefono Oggetto e
+       Indirizzo non si potevano raggiungere, e la data andava a capo. */
     var rows = (d.entries || []).map(function (e) {
       var badge = e.ok ? '<span class="badge ok">ok</span>' : '<span class="badge bad">rifiutato</span>';
-      return '<tr><td>' + esc(when(e.at)) + '</td><td>' + badge + '</td><td>' + esc(e.action) +
-        '</td><td>' + esc(e.role) + (e.user ? ' · ' + esc(label(e.user)) : '') + '</td><td>' + esc(label(e.target) || '—') +
-        '</td><td>' + esc(e.ip || '—') + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" class="empty">Ancora nessuna operazione registrata.</td></tr>';
+      return '<div class="list-row"><div style="flex:1 1 200px"><b>' + esc(when(e.at)) + '</b> ' + badge +
+        ' <span class="chip">' + esc(e.action) + '</span>' +
+        '<div class="hint">' + esc(e.role) + (e.user ? ' · ' + esc(label(e.user)) : '') +
+        ' · oggetto ' + esc(label(e.target) || '—') + '</div>' +
+        '<div class="hint">Indirizzo ' + esc(e.ip || '—') + '</div></div></div>';
+    }).join('') || '<div class="empty">Ancora nessuna operazione registrata.</div>';
     return '<div class="hint" style="margin-bottom:8px">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th>Quando</th><th>Esito</th><th>Azione</th><th>Chi</th><th>Oggetto</th><th>Indirizzo</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      rows;
   }
 
   function adminIntegrity() {

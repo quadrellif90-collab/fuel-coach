@@ -1,7 +1,23 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.74 (le tabelle larghe si
-scorrono invece di sembrare tagliate).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.75 (Utenti, Sessioni e Registro
+sono righe, non tabelle larghe).
+
+## Rilascio 4.44.75 — tre schermate diventano righe
+
+- **Il difetto, misurato sul sito a 430 pt**: Utenti, Sessioni e Registro avevano
+  da cinque a sette colonne. Scorrendo in orizzontale si raggiungevano, ma senza
+  nessun segno visibile dello scorrimento: «ULTIMO ACCESSO», «SESSIONI», «Esci»,
+  «Dispositivo», Oggetto e Indirizzo sembravano persi, e in Sessioni la data
+  d’inizio si spezzava («03/12/26,» / «16:25»).
+- **Correzione**: una riga per voce nelle tre schermate, con i dati in due righe di
+  dettaglio e i pulsanti a destra che vanno a capo. La barra orizzontale delle
+  tabelle resta per le altre tabelle (quote, sistema) e ora si vede.
+- **Altro difetto**: due schede di Backup con lo stesso titolo («Copia
+  giornaliera…» e «Copie giornaliere…»); la seconda ora è «Elenco delle copie
+  giornaliere».
+- **Prove**: `test/ui.test.js` (le tre tabelle larghe non tornano).
+- **Non verificato**: il deploy della 4.44.75 sul sito.
 
 ## Rilascio 4.44.74 — le tabelle larghe si scorrono
 

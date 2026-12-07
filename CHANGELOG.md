@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.75] — 2026-12-05
+
+### Utenti, Sessioni e Registro sono righe, non tabelle larghe
+
+- **Il difetto, visto sul sito a 430 pt**: le tre schermate avevano da cinque a
+  sette colonne. Scorrendo in orizzontale le colonne si raggiungevano, ma **senza
+  alcun segno visibile** dello scorrimento: in Utenti «ULTIMO ACCESSO», «SESSIONI»
+  e i pulsanti «Nuova password» / «Esci» sembravano persi, in Sessioni l’ultima
+  attività e il dispositivo, in Registro Oggetto e Indirizzo. E in Sessioni la data
+  d’inizio si spezzava («03/12/26,» / «16:25»).
+- **La correzione**: una riga per voce — badge, nome, utente, password, ultimo
+  accesso e sessioni per Utenti; indirizzo, inizio, ultima attività e dispositivo
+  per Sessioni; quando, esito, azione, chi, oggetto e indirizzo per Registro. I
+  pulsanti stanno nella riga e vanno a capo invece di uscire dalla scheda.
+- **Due titoli uguali in Backup**: «Copia giornaliera fuori dal database» (stato) e
+  «Copie giornaliere fuori dal database» (elenco) diventavano confondibili; il
+  secondo ora è «Elenco delle copie giornaliere».
+- **Prove**: `test/ui.test.js` — le tre tabelle larghe non tornano.
+
 ## [4.44.74] — 2026-12-05
 
 ### Le tabelle larghe si scorrono invece di sembrare tagliate

@@ -111,6 +111,15 @@ test('il modulo di accesso resta allineato anche su schermo largo', function () 
 });
 
 
+test('Utenti, Sessioni e Registro sono righe, non tabelle larghe', function () {
+  /* Sul telefono le tabelle da cinque a sette colonne uscivano dalla scheda:
+     «ULTIMO ACCESSO», «Esci» e le colonne di Registro non si vedevano e la
+     data si spezzava a metà. Le tre schermate ora usano una riga per voce. */
+  assert.ok(!app.includes('<th>Ultimo accesso</th><th>Sessioni</th>'), 'la tabella Utenti è ancora larga');
+  assert.ok(!app.includes('<th>Dispositivo</th><th></th>'), 'la tabella Sessioni è ancora larga');
+  assert.ok(!app.includes('<th>Oggetto</th><th>Indirizzo</th>'), 'la tabella Registro è ancora larga');
+});
+
 test('le tabelle larghe si scorrono invece di sembrare tagliate', function () {
   /* Le tabelle dell’amministrazione hanno fino a sette colonne: senza una barra
      visibile le colonne oltre il bordo sembravano perse, e la data si spezzava
