@@ -5,7 +5,15 @@
    browser (window.FCTheme) e ai test (require). */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
-  else root.FCTheme = factory();
+  else {
+    root.FCTheme = factory();
+    /* Nel browser il tema si applica subito, prima che il resto del documento si
+       disegni: prima lo faceva uno script inline in `index.html`, ma la CSP non
+       può permettere gli script inline senza aprire la porta all'XSS. La chiamata
+       sta qui, nel file che è già servito da `/theme.js`. Sotto `require` (i test)
+       non gira: lì non c'è nessun documento da colorare. */
+    if (root.FCTheme && root.FCTheme.boot) root.FCTheme.boot();
+  }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 

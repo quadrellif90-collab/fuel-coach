@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.83** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.84** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -341,7 +341,7 @@ Ritorno indietro: su Render dashboard si può eseguire "Revert" alla build prece
 
 ## Sicurezza
 
-Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. Le richieste che modificano lo stato sono protette da CSRF: il server accetta solo richieste della pagina dell'app, riconosciute da `X-Forwarded-Host`/`Host`, dall'header `X-Requested-With` o da `Sec-Fetch-Site: same-origin` (necessario dietro i proxy di Render e dell'anteprima). I tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
+Ogni risposta porta `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy` e `X-Robots-Tag: noindex`. La policy non ammette **script inline** (`script-src 'self'`): l'unica cosa che stava dentro l'HTML — l'applicazione del tema — è passata in `theme.js`; gli stili inline restano ammessi, perché non eseguono codice. Le richieste che modificano lo stato sono protette da CSRF: il server accetta solo richieste della pagina dell'app, riconosciute da `X-Forwarded-Host`/`Host`, dall'header `X-Requested-With` o da `Sec-Fetch-Site: same-origin` (necessario dietro i proxy di Render e dell'anteprima). I tentativi di accesso sono limitati e le sessioni scadono dopo 30 giorni anche sulle singole richieste. Il caricamento delle attività è limitato a 10 MB. I dettagli operativi sono in `SECURITY.md`.
 
 **Passkey** (`routes/passkeys.js`, verifica in `webauthn.js`): lo staff entra con
 l'impronta o Face ID. La sfida la genera il server (32 byte, cinque minuti, una

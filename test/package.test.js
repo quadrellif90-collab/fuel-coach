@@ -26,9 +26,10 @@ test('un file che l’immagine copia e non esiste rende incompleto il pacchetto'
 });
 
 test('una chiave in chiaro si riconosce, un valore vuoto no', function () {
-  assert.equal(P.secretFound('COACH_PASSWORD=una-password-lunga-1234'), true);
-  /* Il marcatore si compone qui: scritto intero, il controllo dei segreti
-     della CI lo troverebbe in questo file (è un esempio, non una chiave). */
+  /* Il valore finto si compone qui: scritto intero, la scansione dei segreti
+     (nella build e nella CI) lo troverebbe in questo file — è un esempio, non
+     una chiave, ma ha esattamente la forma di una. */
+  assert.equal(P.secretFound('COACH_PASSWORD=' + 'una-password-lunga-1234'), true);
   assert.equal(P.secretFound('-'.repeat(5) + 'BEGIN ' + 'RSA ' + 'PRIVATE ' + 'KEY' + '-'.repeat(5)), true);
   assert.equal(P.secretFound('COACH_PASSWORD='), false, 'un valore vuoto in .env.example non è un segreto');
   assert.equal(P.secretFound('la chiave FC_SECRET_KEY non è impostata'), false);

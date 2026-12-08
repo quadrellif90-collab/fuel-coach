@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.83';
+let APP_VERSION = '4.44.84';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -7070,8 +7070,8 @@ function serveStatic(req, res, pathname) {
 
 /* ---------------- header di sicurezza ---------------- */
 /* Applicazione privata: niente indicizzazione, nessun uso dentro un iframe,
-   nessuno script o stile da origini esterne. Gli stili e lo script inline di
-   index.html sono ammessi con 'unsafe-inline'. */
+   nessuno script o stile da origini esterne. Gli stili inline di `index.html`
+   sono ammessi con 'unsafe-inline'; gli script **no**. */
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Strict-Transport-Security': 'max-age=31536000',
@@ -7083,8 +7083,13 @@ const SECURITY_HEADERS = {
      i file dell'interfaccia, così non si perde per strada. */
   'X-Copyright': 'Copyright (c) 2026 Francesco Quadrelli. Tutti i diritti riservati.',
   'X-License': 'Proprietary - use granted, not assigned. See /LICENSE.',
+  /* `script-src` senza `'unsafe-inline'`: nessuno script sta dentro l'HTML, e
+     senza questa restrizione un `unsafe-inline` avrebbe reso la CSP quasi
+     decorativa — qualunque testo iniettato poteva eseguire codice. `style-src`
+     invece lo tiene: gli attributi `style` sono generati dall'app in centinaia
+     di punti, e uno stile iniettato non esegue codice. */
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-    "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; " +
+    "script-src 'self'; connect-src 'self'; form-action 'self'; " +
     "base-uri 'none'; frame-ancestors 'none'"
 };
 

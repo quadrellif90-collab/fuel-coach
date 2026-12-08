@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.44.84] — 2026-12-08
+
+### La CSP non ammette più script inline, e i segreti si cercano nella build
+
+- **`script-src 'unsafe-inline'` toglieva quasi tutto il valore alla CSP**: con
+  gli script inline permessi, qualunque testo iniettato nella pagina poteva
+  eseguire codice. L'unico script inline era una riga in `index.html` che
+  applicava il tema; ora lo fa `theme.js` da solo, nel browser, e la policy dice
+  `script-src 'self'`. `style-src` tiene `'unsafe-inline'`: gli attributi `style`
+  sono generati dall'app in centinaia di punti e uno stile iniettato non esegue
+  codice.
+- **La scansione dei segreti mancava dove serve**: viveva solo in
+  `.github/workflows/ci.yml`, che non parte da solo (la fatturazione rifiutava i
+  job). Il percorso che pubblica davvero è lo stage `prova` del `Dockerfile`, e
+  lì non c'era: una chiave committata per sbaglio arrivava in produzione.
+  `scripts/secrets-check.js` ora gira **prima dei test**, in ogni build.
+- La scansione non stampa mai il valore trovato — solo file, riga e forma — e non
+  si segnala da sola: le forme si compongono a runtime nelle prove.
+- **Prove**: `test/secrets-scan.test.js` (chiave nuda, JWT, chiave privata,
+  valore letterale su un nome sensibile, lettura da ambiente che non è un
+  segreto, cartelle non di sorgente, repository pulito) e, in
+  `test/regression.test.js`, il contratto sulla CSP e sull'assenza di script
+  inline.
+- Due falsi positivi trovati e corretti mentre la si accendeva: la password finta
+  letterale in `test/package.test.js` e il marcatore JWT nudo nel workflow. Il
+  pattern JWT ora pretende la forma vera (tre segmenti con i punti).
+
 ## [4.44.83] — 2026-12-08
 
 ### Controllo completo prima della distribuzione: le barre che scorrono si vedono ovunque

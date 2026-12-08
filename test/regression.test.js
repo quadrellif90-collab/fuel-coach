@@ -85,6 +85,21 @@ test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {
   assert.match(server, /applySecurityHeaders\(res\);/, 'gli header devono essere applicati a ogni richiesta');
 });
 
+test('la CSP non ammette script inline, e nessuno script sta dentro l’HTML', function () {
+  /* Con `script-src 'unsafe-inline'` la CSP non proteggeva dall'XSS: qualunque
+     testo iniettato poteva eseguire codice. Il tema si applicava con uno script
+     inline in `index.html`; ora lo fa `theme.js`, che è servito da `/theme.js`. */
+  const server = read('server.js');
+  const csp = /'Content-Security-Policy':\s*"([\s\S]*?)"\s*\+?\s*"([\s\S]*?)"/.exec(server);
+  assert.ok(csp, 'la CSP non si legge');
+  const policy = (csp[1] + csp[2]).replace(/\s+/g, ' ');
+  assert.match(policy, /script-src 'self';/, 'script-src deve restare su \'self\'');
+  assert.doesNotMatch(policy, /script-src[^;]*'unsafe-inline'/, 'script-src non deve ammettere script inline');
+  const html = read('index.html');
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/, 'index.html contiene uno script inline');
+  assert.match(read('theme.js'), /root\.FCTheme\.boot\(\);/, 'il tema non si applica più da solo nel browser');
+});
+
 test('ogni rotta /api/admin/ richiede il ruolo admin', function () {
   const server = read('server.js');
   assert.match(server, /pathname\.indexOf\('\/api\/admin\/'\) === 0 && !access\.isAdmin\(sess\.role\)/,

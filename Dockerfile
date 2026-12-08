@@ -7,7 +7,10 @@
 FROM node:22-slim AS prova
 WORKDIR /app
 COPY . .
-RUN npm run check && npm test && node scripts/verify-backup-restore.js
+# La scansione dei segreti gira qui, prima dei test: lo stesso controllo del
+# workflow CI, che però non parte da solo (la fatturazione dell'account rifiutava
+# i job). Senza, una chiave committata per sbaglio arrivava in produzione.
+RUN npm run check && node scripts/secrets-check.js && npm test && node scripts/verify-backup-restore.js
 
 # ---------- immagine pubblicata ----------
 FROM node:22-slim
