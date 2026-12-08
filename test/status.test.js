@@ -26,7 +26,7 @@ test('tutto a posto: nessuna segnalazione e stato ok', function () {
   const found = S.build(healthy(), { now: NOW });
   assert.equal(found.state, 'ok');
   assert.equal(found.issues, 0);
-  assert.equal(found.rows.length, 9);
+  assert.equal(found.rows.length, 10);
   assert.equal(found.rows.filter(function (r) { return r.key === 'archivio'; })[0].state, 'ok');
   const cryptoRow = found.rows.filter(function (r) { return r.key === 'cifratura'; })[0];
   assert.equal(cryptoRow.state, 'ok');
@@ -85,7 +85,7 @@ test('email spenta e archivio mai usato non colorano di rosso, ma si leggono', f
   assert.equal(email.value, 'non configurata');
   assert.equal(found.rows.filter(function (r) { return r.key === 'lavoro'; })[0].value, 'mai eseguito');
   assert.equal(found.state, 'attenzione', 'il lavoro mai eseguito resta da guardare');
-  assert.equal(S.build(null, { now: NOW }).rows.length, 9);
+  assert.equal(S.build(null, { now: NOW }).rows.length, 10);
 });
 
 test('l’età in ore arrotonda e non inventa date', function () {

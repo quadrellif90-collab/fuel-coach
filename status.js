@@ -80,6 +80,16 @@ function build(metrics, options) {
     errors ? errors + ' segnalati' : 'nessuno segnalato',
     errors ? 'Sono gli errori JavaScript arrivati dall’app: si leggono in Amministrazione.' : 'Nessuna segnalazione dall’app.'));
 
+  /* Recapito per le segnalazioni di sicurezza. «Spento» e non «guasto»: è una
+     variabile facoltativa, ma finché manca chi trova un difetto non sa a chi
+     scrivere, quindi la riga si legge invece di sparire. */
+  const contact = m.securityContact && typeof m.securityContact === 'object' ? m.securityContact : {};
+  rows.push(row('contatto', 'Contatto di sicurezza', contact.configured ? 'ok' : 'spento',
+    contact.configured ? String(contact.contact || 'configurato') : 'non configurato',
+    contact.configured
+      ? 'È il recapito pubblicato in /.well-known/security.txt.'
+      : 'Senza SECURITY_CONTACT il file di segnalazione non offre un recapito; si imposta fra le variabili del servizio.'));
+
   const issues = rows.filter(function (item) { return item.state === 'attenzione' || item.state === 'guasto'; });
   const state = rows.some(function (item) { return item.state === 'guasto'; }) ? 'guasto'
     : (issues.length ? 'attenzione' : 'ok');

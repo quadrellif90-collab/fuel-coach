@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.44.81] — 2026-12-08
+
+### Il recapito per le segnalazioni è un dato, non un file
+
+- **Il limite, chiuso**: `security.txt` rimandava a `SECURITY.md` sia come
+  `Contact` sia come `Policy`. La policy non è un canale: chi trovava un difetto
+  non aveva a chi scrivere. Ora il recapito si dichiara con `SECURITY_CONTACT`
+  (`mailto:` oppure `https://`) e il file lo pubblica.
+- **Generato, non scritto a mano**: la rotta `/.well-known/security.txt` compone
+  il testo a ogni richiesta (`securitytxt.js`). Un file su disco andrebbe fuori
+  sincrono con il codice, quindi il vecchio è stato tolto insieme alla sua copia
+  nell'immagine. `Expires` si sposta da solo di un anno; `Policy` e `Canonical`
+  seguono l'origine della richiesta, così valgono sul dominio, sull'anteprima e
+  in locale senza toccare niente.
+- **Un indirizzo inventato è peggio di nessuno**: senza `SECURITY_CONTACT` il
+  file mette un commento al posto di `Contact`, e la scheda **Sistema** ha la
+  riga «Contatto di sicurezza» che dice «non configurato».
+- **Una riga nuova nel recapito non passa**: spazi e caratteri di controllo si
+  rifiutano, così un valore non può aggiungere al file un `Contact:` contraffatto.
+- **Prove**: `test/securitytxt.test.js` (forma del recapito, iniezione di righe,
+  origine, scadenza che si sposta da sola) e `test/security-txt.test.js` (rotta
+  servita prima del ripiego su `index.html`, policy presente e nell'immagine,
+  riga nella scheda Sistema).
+
 ## [4.44.80] — 2026-12-08
 
 ### Il caricamento si misura, non si rifiuta a vista

@@ -209,6 +209,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API | no |
 | `USDA_API_KEY` | chiave gratuita FoodData Central | no (`DEMO_KEY`) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava | no |
+| `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`), pubblicato in `/.well-known/security.txt`; senza, il file non dichiara un contatto e la scheda Sistema lo segnala | no |
 
 Stato al momento del controllo in produzione: **email, Telegram e WhatsApp non
 configurati** (il pannello Canali lo segnala in ambra). La messaggistica

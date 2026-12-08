@@ -1,4 +1,0 @@
-Contact: https://fuel-coach.onrender.com/SECURITY.md
-Expires: 2027-12-31T23:59:59.000Z
-Preferred-Languages: it, en
-Policy: https://fuel-coach.onrender.com/SECURITY.md

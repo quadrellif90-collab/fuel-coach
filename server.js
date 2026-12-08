@@ -43,6 +43,7 @@ const coachingRoutes = require('./routes/coaching.js');
 const productRoutes = require('./routes/product.js');
 const aiRoutes = require('./routes/ai.js');
 const outbound = require('./outbound.js');
+const securityTxt = require('./securitytxt.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
 const icsBook = require('./ics.js');
@@ -55,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.80';
+let APP_VERSION = '4.44.81';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4017,7 +4018,8 @@ async function api(req, res, pathname, searchParams) {
         authEntries: Object.keys(state.auth || {}).length,
         recipes: (state.recipes || []).length,
         groups: (state.groups || []).length,
-        notifications: (state.notifications || []).length
+        notifications: (state.notifications || []).length,
+        securityContact: securityTxt.summarize(process.env)
       }
     }));
   }
@@ -6361,7 +6363,10 @@ async function api(req, res, pathname, searchParams) {
       crypto: {
         configured: fieldcrypto.keyAvailable(env),
         sealed: fieldcrypto.count(state).sealed
-      }
+      },
+      /* Recapito per le segnalazioni: se manca, la scheda Sistema lo dice
+         invece di lasciar credere che il file di segnalazione sia a posto. */
+      securityContact: securityTxt.summarize(env)
     };
     return sendJson(res, 200, statusBook.build(metrics, { now: Date.now() }));
   }
@@ -7018,16 +7023,30 @@ const STATIC = {
   /* Applicazione privata: nessuna pagina va indicizzata. Senza questo file la
      richiesta ricadeva su index.html e riceveva HTML al posto del testo. */
   '/robots.txt': ['robots.txt', 'text/plain; charset=utf-8'],
-  /* Contatto per le segnalazioni di sicurezza (RFC 9116). Senza questo file la
-     richiesta ricadeva su index.html: un ricercatore riceveva HTML al posto del
-     contatto. */
-  '/.well-known/security.txt': ['.well-known/security.txt', 'text/plain; charset=utf-8'],
   '/SECURITY.md': ['SECURITY.md', 'text/markdown; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
 function serveStatic(req, res, pathname) {
   if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  /* Il recapito per le segnalazioni (RFC 9116) si genera qui, non si legge da un
+     file: il contatto è una variabile d'ambiente e una copia su disco andrebbe
+     fuori sincrono senza che nessuno se ne accorga. L'origine viene dalla
+     richiesta, così lo stesso codice serve il dominio, l'anteprima e una prova
+     locale. Senza SECURITY_CONTACT il file non inventa un indirizzo: lo dice. */
+  if (pathname === '/.well-known/security.txt') {
+    const text = securityTxt.body({
+      contact: securityTxt.contactFrom(process.env),
+      origin: securityTxt.originOf(publicBaseUrl() || String(req.headers['x-forwarded-host'] || req.headers.host || '')),
+      now: Date.now()
+    });
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(text)
+    });
+    return res.end(text);
+  }
   const entry = STATIC[pathname] || STATIC['/'];
   fs.readFile(path.join(__dirname, entry[0]), (err, buf) => {
     if (err) {

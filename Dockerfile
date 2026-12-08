@@ -29,11 +29,10 @@ COPY index.html app.js data.js server.js migrations.js integrations.js access.js
 COPY gpx.js restore-check.js expenditure.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
 COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js portions.js install.js extras-nutrition.js ai.js outbound.js auto.js extras-ai.js share.js extras-share.js sweat.js ./
-COPY readiness.js security.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
+COPY readiness.js security.js securitytxt.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
 COPY product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js webauthn.js fieldcrypto.js offsite.js admin-reset.js ./
 COPY scripts ./scripts
 COPY roadmap.js ./
-COPY .well-known ./.well-known
 COPY ops/Passaggio-Fuel-Coach.md ops/
 COPY routes ./routes
 

@@ -61,9 +61,10 @@
   lo stesso prima di quel momento. Misurato nel browser l’08/12/2026: a parte i
   39 file (compreso `theme.js`, che resta in testa per applicare il tema senza
   lampeggio) non arriva nient’altro, quindi `defer` non è stato aggiunto.
-- **`security.txt`**: `Contact` rimanda alla policy, che non è un canale di
-  segnalazione. Serve una decisione del titolare su quale indirizzo indicare; non
-  va inventato.
+- **`security.txt`**: il file si genera dal server e pubblica il recapito in
+  `SECURITY_CONTACT` (`mailto:` o `https://`). Finché la variabile è vuota non
+  dichiara un contatto — non se ne inventa uno — e la scheda **Sistema** lo dice
+  con la riga «Contatto di sicurezza». La scadenza si sposta da sola di un anno.
 - **Prove del browser**: la suite Node gira nella build (`Dockerfile`, stage
   `prova`). Gli scenari Playwright in `test/browser/ci/` si avviano a mano.
 
