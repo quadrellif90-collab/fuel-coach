@@ -33,7 +33,7 @@ function build(metrics, options) {
   rows.push(row('versione', 'Versione in esecuzione', 'ok', m.version || 'non dichiarata', 'Quella pubblicata adesso.'));
 
   const uptime = Number(m.uptimeMinutes);
-  rows.push(row('uptime', 'In esecuzione da', 'ok', Number.isFinite(uptime) ? uptime + ' minuti' : 'non misurato', 'Da quando il processo è partito.'));
+  rows.push(row('uptime', 'In esecuzione da', 'ok', Number.isFinite(uptime) ? uptime + (uptime === 1 ? ' minuto' : ' minuti') : 'non misurato', 'Da quando il processo è partito.'));
 
   const storage = m.storage && typeof m.storage === 'object' ? m.storage : {};
   const storageState = storage.ready === false ? 'guasto' : (storage.configured === false ? 'attenzione' : 'ok');

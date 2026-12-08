@@ -1,7 +1,16 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.78 (la riparazione non cancella
-le notifiche dello staff).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.79 («1 minuto», non «1 minuti»).
+
+## Rilascio 4.44.79 — il singolare dei minuti
+
+- **Visto sul sito** dopo il deploy: «In esecuzione da — ok · 1 minuti». In
+  `status.js` il valore è ora «1 minuto» / «N minuti».
+- **Prova**: `test/status.test.js`.
+- **Verificato sul sito (4.44.78)**: Integrità e Riparazioni guidate ora
+  coincidono (1 e 1) dopo la correzione dei destinatari; le righe di Sistema,
+  Utenti, Sessioni, Registro e Backup si leggono per intero a 430 pt.
+- **Non verificato**: il deploy della 4.44.79.
 
 ## Rilascio 4.44.78 — undici note, una riparazione: il difetto era vero
 

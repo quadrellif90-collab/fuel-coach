@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.44.79] — 2026-12-05
+
+### «1 minuto», non «1 minuti»
+
+- **Visto sul sito** subito dopo un deploy: la riga «In esecuzione da» dello stato
+  del sistema diceva «1 minuti». Ora il singolare è corretto, come già per
+  «1 voce in 1 gruppo».
+- **Prova**: `test/status.test.js` — un minuto e due minuti.
+
 ## [4.44.78] — 2026-12-05
 
 ### La riparazione non cancella più le notifiche dello staff

@@ -33,6 +33,14 @@ test('tutto a posto: nessuna segnalazione e stato ok', function () {
   assert.match(cryptoRow.value, /12 campi/);
 });
 
+test('un solo minuto di attività si legge «1 minuto», non «1 minuti»', function () {
+  const found = S.build(healthy({ uptimeMinutes: 1 }), { now: NOW });
+  const uptime = found.rows.filter(function (r) { return r.key === 'uptime'; })[0];
+  assert.equal(uptime.value, '1 minuto');
+  const many = S.build(healthy({ uptimeMinutes: 2 }), { now: NOW });
+  assert.equal(many.rows.filter(function (r) { return r.key === 'uptime'; })[0].value, '2 minuti');
+});
+
 test('senza chiave la cifratura dei dati sanitari è «attenzione», non «ok»', function () {
   const off = S.build(healthy({ crypto: { configured: false, sealed: 0 } }), { now: NOW });
   const cryptoRow = off.rows.filter(function (r) { return r.key === 'cifratura'; })[0];
