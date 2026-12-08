@@ -55,6 +55,12 @@
   completo; una richiesta «solo ciò che è cambiato» richiederebbe una cronologia
   per singola voce, che l’archivio non tiene. Non si simula con la data
   dell’ultima modifica: direbbe il falso.
+- **Tempo di caricamento**: i 38 script dell’app stanno alla fine del
+  `<body>` di proposito, così il documento si disegna prima. `DOMContentLoaded`
+  attende tutti e 38, e `defer` non lo anticiperebbe: gli script differiti girano
+  lo stesso prima di quel momento. Misurato nel browser l’08/12/2026: a parte i
+  39 file (compreso `theme.js`, che resta in testa per applicare il tema senza
+  lampeggio) non arriva nient’altro, quindi `defer` non è stato aggiunto.
 - **`security.txt`**: `Contact` rimanda alla policy, che non è un canale di
   segnalazione. Serve una decisione del titolare su quale indirizzo indicare; non
   va inventato.

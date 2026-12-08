@@ -1,6 +1,20 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.79 («1 minuto», non «1 minuti»).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.80 (il `defer` non serve:
+misurato nel browser).
+
+## Rilascio 4.44.80 — la misura che chiude il «defer»
+
+- **La misura**: nel browser sul sito reale, l'08/12/2026 — 39 file JavaScript
+  (`theme.js` in testa, 38 alla fine del `<body>`), nessun'altra risorsa al primo
+  giro; nessuno ha `defer`, `async` o `crossorigin`. Il foglio di stile è un solo
+  blocco inline che chiude prima di `theme.js`, quindi nessuno lo ritarda.
+- **La conclusione**: `defer` sui 38 script di fine corpo non anticiperebbe
+  `DOMContentLoaded` (gli script differiti girano lo stesso prima di quel
+  momento), e `theme.js` resta bloccante di proposito per applicare il tema senza
+  lampeggio. Il `defer` non si aggiunge; la conclusione sta nel passaggio tecnico
+  («Limiti noti»).
+- **Non verificato**: il deploy della 4.44.80 sul sito.
 
 ## Rilascio 4.44.79 — il singolare dei minuti
 

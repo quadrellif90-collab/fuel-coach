@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.44.80] — 2026-12-08
+
+### Il caricamento si misura, non si rifiuta a vista
+
+- **La misura che teneva sospeso il `defer`** (`DOMContentLoaded`) è fatta: i 38
+  script dell'app stanno già alla fine del `<body>`, e `defer` non anticiperebbe
+  quel momento — gli script differiti girano lo stesso prima. Nel browser: a parte
+  i 39 file JavaScript (compreso `theme.js`, che resta in testa per applicare il
+  tema senza lampeggio) non arriva nient'altro al primo giro. Il `defer` non si è
+  aggiunto: non cambierebbe niente.
+- La conclusione sta nel passaggio tecnico («Limiti noti»), con la data della
+  misura. Nessun codice cambiato.
+
 ## [4.44.79] — 2026-12-05
 
 ### «1 minuto», non «1 minuti»
