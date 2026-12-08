@@ -32,8 +32,9 @@ spazio senza liberarne.
 
 ## Perché GitHub Actions non serve più
 
-Il `Dockerfile` ha un passaggio `prova`: la build esegue `npm run check` e la
-suite Node **prima** di costruire l'immagine pubblicata. Un push che rompe
+Il `Dockerfile` ha un passaggio `prova`: la build esegue `npm run check`,
+la scansione dei segreti, la suite Node con la soglia di copertura e la prova di
+ripristino **prima** di costruire l'immagine pubblicata. Un push che rompe
 qualcosa non arriva in produzione, e Render mostra il nome del controllo caduto.
 Le prove browser (`test/browser/ci/`) restano fuori: sarebbero un altro paio di
 minuti di build e non servono a ogni deploy.

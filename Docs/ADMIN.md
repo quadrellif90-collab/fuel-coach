@@ -77,7 +77,7 @@ carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
 | Voce | Valore |
 |---|---|
 | Repository | `quadrellif90-collab/fuel-coach` (privato) |
-| CI | `.github/workflows/ci.yml`: sintassi, test, segreti, file di dati tracciati, anteprima Supabase. Non parte da sola (fatturazione GitHub): si avvia a mano |
+| CI | `.github/workflows/ci.yml`: sintassi, prove, segreti, file di dati tracciati, copertura, anteprima Supabase. Non parte da sola (fatturazione GitHub) — sintassi, prove, scansione dei segreti e soglia di copertura girano comunque nella build di Render (`Dockerfile`, stage `prova`) |
 | Backup | `.github/workflows/backup.yml`: scarica lo stato da Supabase, lo cifra con AES-256 e lo conserva come artefatto per 7 giorni. Non parte da solo: la copia automatica la scrive il servizio |
 
 ### Anteprima FreeMilk

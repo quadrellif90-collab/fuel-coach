@@ -1,7 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.83 (controllo completo prima
-della distribuzione: barre visibili ovunque, badge di Integrità neutrali a zero).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.85 (la soglia di copertura gira
+nella build; prima la CSP senza script inline e la scansione dei segreti).
+
+## Rilascio 4.44.85 — la soglia di copertura gira nella build
+
+- **Dove non girava**: la soglia di copertura stava solo in
+  `.github/workflows/ci.yml`, che non parte da solo (fatturazione GitHub). Un calo
+  di copertura non fermava nessun rilascio.
+- **`scripts/coverage.js`**: esegue la suite **una volta sola** con la copertura di
+  Node, legge la riga «all files» invece di una posizione fissa nel testo, e sotto
+  soglia esce con errore portando la coda delle prove nel log della build. Soglia
+  30%, la stessa dichiarata dal workflow; `test/coverage-gate.test.js` confronta i
+  due numeri, così non diventano due verità diverse.
+- **Build**: sintassi, scansione dei segreti, suite con copertura, prova di
+  ripristino.
+- **Doc allineate**: README (deploy), `Docs/ADMIN.md` (riga CI),
+  `Docs/SOLO-CLOUD.md` (cosa esegue la build).
+- **Da leggere nel log della build**: la percentuale misurata. Se sta molto sopra la
+  soglia si alza; se sta sotto, il deploy si ferma e va scritta una prova.
+- **Non verificato**: il deploy della 4.44.85 e la percentuale reale.
 
 ## Controllo completo 08/12/2026 (4.44.83)
 

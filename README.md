@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
 
-Versione corrente: **4.44.84** (vedi `CHANGELOG.md`).
+Versione corrente: **4.44.85** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -326,7 +326,7 @@ Lo stato JSON include `schemaVersion`. `migrations.js` applica aggiornamenti add
 
 ## Deploy
 
-Il repository è collegato a Render, che ricostruisce il servizio a ogni push su `main` usando il `Dockerfile`. La build esegue `npm run check` e la suite Node: se un controllo fallisce, la produzione resta sulla versione precedente e il log della build dice quale. I workflow in `.github/workflows/` non partono più da soli (le Actions sono bloccate da un problema di fatturazione): si avviano a mano.
+Il repository è collegato a Render, che ricostruisce il servizio a ogni push su `main` usando il `Dockerfile`. La build esegue `npm run check`, la scansione dei segreti, la suite Node con la **soglia di copertura** e la prova di ripristino: se un controllo fallisce, la produzione resta sulla versione precedente e il log della build dice quale. I workflow in `.github/workflows/` non partono più da soli (le Actions sono bloccate da un problema di fatturazione): si avviano a mano.
 
 L'anteprima dell'app (`<slug>--preview.freemilk.app`) costruisce lo stesso `Dockerfile` su Cloud Run ed è privata: non riceve le variabili di Render, quindi senza `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` usa un archivio temporaneo che si azzera al riavvio. Le chiavi si registrano nelle impostazioni API del progetto FreeMilk e arrivano al server dalla pubblicazione successiva. Con lo stesso progetto Supabase del sito pubblicato, anteprima e sito condividono dati e credenziali.
 

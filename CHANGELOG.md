@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.44.85] — 2026-12-08
+
+### La soglia di copertura gira nella build
+
+- **Dove non girava**: la misura viveva solo in `.github/workflows/ci.yml`, che non
+  parte da solo (la fatturazione dell’account rifiutava i job). Un calo di copertura
+  non fermava nessun rilascio.
+- **`scripts/coverage.js` (nuovo)**: esegue la suite **una volta sola** con la
+  copertura di Node, legge la riga «all files» invece di una posizione fissa nel
+  testo, e sotto la soglia il deploy non parte (uscita diversa da zero, con la coda
+  delle prove nel log). Stampa percentuale, prove passate e soglia.
+- **Soglia**: 30%, la stessa dichiarata dal workflow — e la prova confronta i due
+  numeri, così non diventano due verità diverse.
+- **Ordine nella build**: sintassi, scansione dei segreti, suite con copertura, prova
+  di ripristino.
+- **Prove**: `test/coverage-gate.test.js` — lettura del riepilogo, nessuna
+  percentuale inventata senza riepilogo, soglia della build uguale a quella della CI.
+
 ## [4.44.84] — 2026-12-08
 
 ### La CSP non ammette più script inline, e i segreti si cercano nella build
