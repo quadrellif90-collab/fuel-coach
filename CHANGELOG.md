@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.74.88] — 2026-12-08
+
+### La prova dello stato annunciato si legge sul conteggio
+
+- **La build della 4.64.87 è caduta sulla prova che avevo appena scritto**: cercava
+  la riga intera del pulsante, carattere per carattere, e bastava un apostrofo
+  diverso per farla rossa senza che il difetto cambiasse. Ora conta la forma
+  condizionale — `aria-current` presente quattro volte e **sempre dentro la
+  condizione**, mai applicato a tutte le voci.
+- **Prova**: `test/ui.test.js`.
+
 ## [4.64.87] — 2026-12-08
 
 ### La scheda attiva si annuncia, non solo si colora

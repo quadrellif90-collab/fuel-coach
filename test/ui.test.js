@@ -163,13 +163,15 @@ test('una vista non parte invisibile: l’ingresso non nasconde il contenuto', f
 
 test('la scheda attiva si annuncia, non solo si colora', function () {
   /* Lo stato attivo era solo il colore della scheda: un lettore di schermo
-     leggeva undici pulsanti uguali. `aria-current` dice quale è quello scelto. */
+     leggeva undici pulsanti uguali. `aria-current` dice quale è quello scelto.
+     Il conteggio si legge sulla forma condizionale, non sulla riga intera: una
+     riga che cambia di poco romperebbe la prova senza cambiare il difetto. */
   const marked = app.match(/aria-current="page"/g) || [];
   assert.ok(marked.length >= 4, 'schede e navigazione senza stato annunciato: ' + marked.length);
+  const conditional = app.match(/\? ' aria-current="page"' : ''/g) || [];
+  assert.ok(conditional.length >= 4, 'lo stato deve stare solo sulla voce attiva, non su tutte: ' + conditional.length);
   ['data-nav', 'data-tab', 'data-admin-tab'].forEach(function (attribute) {
     const list = new RegExp(attribute + '="', 'g');
     assert.ok((app.match(list) || []).length > 0, 'manca ' + attribute);
   });
-  assert.match(app, /class="' \+ \(active === n\.id \? 'on' : ''\) \+ '"' \+ \(active === n\.id \? ' aria-current="page"' : ''\)/,
-    'la voce attiva della navigazione deve dire di esserlo');
 });

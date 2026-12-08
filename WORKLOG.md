@@ -1,7 +1,18 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.64.87 (la scheda attiva si
-annuncia).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.74.88 (la prova dello stato
+annunciato si legge sul conteggio).
+
+## Rilascio 4.74.88 — la prova si legge sul conteggio, non sulla riga
+
+- **Il difetto, visto nella build**: la prova aggiunta nella 4.64.87 cercava la riga
+  intera del pulsante carattere per carattere; un apostrofo diverso la rendeva rossa
+  senza che il difetto cambiasse, e la build di produzione si è fermata.
+- **Correzione**: la prova conta la forma condizionale —
+  `aria-current="page"` quattro volte e **sempre dentro la condizione**, mai su tutte
+  le voci. Così una modifica al testo non la rompe, e togliere lo stato la rompe.
+- **Prova**: `test/ui.test.js`.
+- **Non verificato**: il deploy della 4.74.88 sul sito.
 
 ## Rilascio 4.64.87 — la scheda attiva si annuncia
 
