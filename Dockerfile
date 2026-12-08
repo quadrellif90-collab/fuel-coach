@@ -10,7 +10,8 @@ COPY . .
 # I controlli della build: sintassi, scansione dei segreti, suite con la soglia
 # di copertura, prova di ripristino. La soglia esisteva solo nel workflow CI,
 # che non parte da solo (fatturazione): un calo di copertura non fermava niente.
-RUN npm run check && node scripts/secrets-check.js && node scripts/coverage.js 30 && node scripts/verify-backup-restore.js
+# Il numero ora sta in `scripts/coverage.js`: qui non si ripete.
+RUN npm run check && node scripts/secrets-check.js && node scripts/coverage.js && node scripts/verify-backup-restore.js
 
 # ---------- immagine pubblicata ----------
 FROM node:22-slim

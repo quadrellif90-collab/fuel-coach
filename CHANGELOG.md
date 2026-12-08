@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.54.86] — 2026-12-08
+
+### La soglia di copertura ha una definizione sola
+
+- **Il numero era scritto due volte**: `30` nella riga della build e
+  `SOGLIA_COPERTURA=30` nel workflow CI, e una prova confrontava i due numeri.
+  Due posti da tenere allineati sono un posto di troppo: ora il numero sta solo in
+  `scripts/coverage.js`, e sia la build sia la CI chiamano quello script.
+- **Il workflow CI non ricopia più la misura**: sparisce la `awk` che rileggeva il
+  riepilogo e confrontava la soglia. Era la stessa logica dello script, riscritta
+  in un altro linguaggio.
+- **Prova**: `test/coverage-gate.test.js` — la build e la CI chiamano lo script
+  senza passare un numero, e la soglia dichiarata esiste ed è sopra zero.
+
 ## [4.44.85] — 2026-12-08
 
 ### La soglia di copertura gira nella build

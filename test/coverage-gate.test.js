@@ -30,14 +30,19 @@ test('senza riepilogo non si inventa una percentuale', function () {
   assert.equal(C.parse(''), null);
 });
 
-test('la build esegue la soglia di copertura prima di pubblicare', function () {
+test('la soglia di copertura ha una definizione sola, letta dalla build e dalla CI', function () {
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  assert.match(dockerfile, /node scripts\/coverage\.js (\d+)/, 'la build non misura la copertura');
-  const declared = Number(/node scripts\/coverage\.js (\d+)/.exec(dockerfile)[1]);
-  /* La soglia dichiarata dalla build e quella del workflow sono la stessa cosa:
-     due numeri diversi sarebbero due verità. */
+  assert.match(dockerfile, /node scripts\/coverage\.js(?: |$)/m, 'la build non misura la copertura');
+  /* Il numero non si passa da fuori: se stesse anche nella riga di comando
+     sarebbe un secondo posto da tenere allineato. */
+  assert.doesNotMatch(dockerfile, /node scripts\/coverage\.js \d+/, 'la build ripete la soglia');
   const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  const workflow = /SOGLIA_COPERTURA=(\d+)/.exec(ci);
-  assert.ok(workflow, 'il workflow non dichiara la soglia');
-  assert.equal(declared, Number(workflow[1]), 'la soglia della build e quella della CI devono coincidere');
+  assert.match(ci, /node scripts\/coverage\.js/, 'la CI non usa lo stesso script della build');
+  assert.doesNotMatch(ci, /SOGLIA_COPERTURA=\d+/, 'la CI dichiara una soglia propria');
+  /* La soglia esiste, ed è un numero vero: senza, lo script non avrebbe niente
+     da confrontare e il controllo sarebbe decorativo. */
+  const script = fs.readFileSync(path.join(root, 'scripts/coverage.js'), 'utf8');
+  const declared = /DEFAULT_THRESHOLD = (\d+)/.exec(script);
+  assert.ok(declared, 'lo script non dichiara una soglia');
+  assert.ok(Number(declared[1]) > 0, 'la soglia deve essere sopra zero');
 });

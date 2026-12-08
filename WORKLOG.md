@@ -1,7 +1,21 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.85 (la soglia di copertura gira
-nella build; prima la CSP senza script inline e la scansione dei segreti).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.54.86 (la soglia di copertura ha una
+definizione sola).
+
+## Rilascio 4.54.86 — la soglia di copertura ha una definizione sola
+
+- **Richiesta del titolare**: «vai, completa».
+- **Il difetto**: la soglia `30` stava nella riga della build **e**
+  `SOGLIA_COPERTURA=30` nel workflow CI, con una prova che confrontava i due
+  numeri. È la stessa forma già corretta per i segreti: due elenchi da tenere
+  allineati, e un giorno vanno fuori sincrono.
+- **Correzione**: il numero sta solo in `scripts/coverage.js`
+  (`DEFAULT_THRESHOLD`); la build e la CI chiamano lo stesso script senza passare
+  una soglia, e la `awk` che ricopiava la misura sparisce dal workflow.
+- **Prova**: `test/coverage-gate.test.js` — build e CI chiamano lo script senza
+  numero, la soglia dichiarata esiste ed è sopra zero.
+- **Non verificato**: il deploy della 4.54.86 sul sito.
 
 ## Rilascio 4.44.85 — la soglia di copertura gira nella build
 
@@ -11,8 +25,7 @@ nella build; prima la CSP senza script inline e la scansione dei segreti).
 - **`scripts/coverage.js`**: esegue la suite **una volta sola** con la copertura di
   Node, legge la riga «all files» invece di una posizione fissa nel testo, e sotto
   soglia esce con errore portando la coda delle prove nel log della build. Soglia
-  30%, la stessa dichiarata dal workflow; `test/coverage-gate.test.js` confronta i
-  due numeri, così non diventano due verità diverse.
+  30%; dalla 4.54.86 la soglia sta **solo** qui e il workflow chiama lo script.
 - **Build**: sintassi, scansione dei segreti, suite con copertura, prova di
   ripristino.
 - **Doc allineate**: README (deploy), `Docs/ADMIN.md` (riga CI),
