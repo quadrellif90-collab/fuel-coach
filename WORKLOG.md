@@ -1,7 +1,22 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.77 (le etichette della prova di
-ripristino si leggono dal codice).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.78 (la riparazione non cancella
+le notifiche dello staff).
+
+## Rilascio 4.44.78 — undici note, una riparazione: il difetto era vero
+
+- **Trovato leggendo il pannello**: Integrità elencava 11 «Notifica destinata a un
+  atleta rimosso», «Riparazioni guidate» ne contava 1. Non era un conteggio
+  sbagliato: le notifiche al coach e allo staff (`coach`, `st_…`) venivano prese
+  per notifiche di un atleta sparito. Integrità le segnalava e la riparazione
+  **le avrebbe cancellate** (il filtro escludeva solo `coach`, non lo staff).
+- **Correzione**: `recipients(state)` in `repair.js` — atleti, coach,
+  amministratore e ogni account dello staff; lo usano `plan`, `apply` e la rotta
+  di integrità in `server.js`. I due conti coincidono.
+- **Prove**: `test/repairs.test.js` (notifica al nutrizionista conservata,
+  orfana riparata, elenchi coerenti).
+- **Non verificato**: il deploy della 4.44.78 sul sito; il pannello va riletto dopo
+  il deploy per vedere i due numeri coincidere.
 
 ## Rilascio 4.44.77 — una prova vecchia non mostra parole vecchie
 

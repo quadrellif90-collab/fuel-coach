@@ -55,7 +55,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.77';
+let APP_VERSION = '4.44.78';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6855,7 +6855,11 @@ async function api(req, res, pathname, searchParams) {
       });
     });
     (state.notifications || []).forEach(function (n) {
-      if (n.to && !athleteIds[n.to]) add('info', 'notifica-orfana', 'Notifica destinata a un atleta rimosso', n.id);
+      /* Anche lo staff riceve notifiche: sono legittime, non orfane. L'elenco dei
+         destinatari validi sta in `repair.js`, così i due conti coincidono. */
+      if (n.to && !repairBook.recipients(state).has(String(n.to))) {
+        add('info', 'notifica-orfana', 'Notifica destinata a un atleta rimosso', n.id);
+      }
     });
     (state.recipes || []).forEach(function (r) {
       (r.ingredients || []).forEach(function (ing) {

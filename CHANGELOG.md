@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.44.78] — 2026-12-05
+
+### La riparazione non cancella più le notifiche dello staff
+
+- **Il difetto, trovato leggendo il pannello**: Integrità elencava 11 «Notifica
+  destinata a un atleta rimosso» mentre «Riparazioni guidate» ne contava 1. La
+  causa non era un conteggio: le notifiche al coach e allo staff (`coach`,
+  `st_…` — quelle delle richieste, delle scadenze, dei riepiloghi) venivano
+  considerate di un atleta sparito. Integrità le segnalava come orfane e la
+  riparazione **le avrebbe cancellate**.
+- **La correzione**: i destinatari validi stanno in `repair.js`
+  (`recipients(state)`: atleti, coach, amministratore e ogni account dello staff) e
+  li usano sia la riparazione sia il controllo di integrità. I due conti ora
+  coincidono e una notifica legittima non si tocca.
+- **Prove**: `test/repairs.test.js` — una notifica al nutrizionista resta, quella
+  dell’atleta sparito si ripara, e i due elenchi coincidono.
+
 ## [4.44.77] — 2026-12-05
 
 ### Una prova di ripristino vecchia non mostra più le parole vecchie

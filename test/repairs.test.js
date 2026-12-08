@@ -20,11 +20,28 @@ function archive() {
     notifications: [
       { id: 'n1', to: 'a1' },
       { id: 'n2', to: 'a_sparito' },
-      { id: 'n3', to: 'coach' }
+      { id: 'n3', to: 'coach' },
+      { id: 'n4', to: 'st_nutri' }
     ],
+    staff: [{ id: 'st_nutri', user: 'nutrizione.demo', role: 'nutrizionista' }],
     invites: [{ athleteId: 'a1' }, { athleteId: 'a_sparito' }]
   };
 }
+
+test('le notifiche allo staff e al coach non sono orfane', function () {
+  /* Una notifica al nutrizionista è legittima: senza l’elenco dei destinatari
+     validi la riparazione la cancellava e l’integrità la segnalava come orfana. */
+  const s = archive();
+  const found = R.plan(s);
+  const notifiche = found.findings.filter(function (f) { return f.id === 'notifiche'; })[0];
+  assert.equal(notifiche.count, 1, 'solo quella dell’atleta sparito si ripara');
+  assert.ok(R.recipients(s).has('st_nutri'));
+  assert.ok(R.recipients(s).has('coach'));
+  const cleaned = R.apply(s, { ids: ['notifiche'], confirm: true });
+  assert.equal(cleaned.counts.notifiche, 1);
+  assert.deepEqual(s.notifications.map(function (n) { return n.id; }), ['n1', 'n3', 'n4'],
+    'le notifiche di coach e staff restano');
+});
 
 test('il piano elenca cosa è rotto e quanto, senza toccare niente', function () {
   const s = archive();
@@ -40,11 +57,12 @@ test('il piano elenca cosa è rotto e quanto, senza toccare niente', function ()
 test('si ripara solo quello scelto, e solo con la conferma', function () {
   const s = archive();
   assert.ok(R.apply(s, { ids: ['notifiche'] }).error, 'senza conferma non si fa niente');
-  assert.equal(s.notifications.length, 3, 'niente è cambiato');
+  assert.equal(s.notifications.length, 4, 'niente è cambiato');
   const found = R.apply(s, { ids: ['notifiche', 'inviti'], confirm: true });
   assert.deepEqual(found.fixed, ['notifiche', 'inviti']);
   assert.deepEqual(found.counts, { notifiche: 1, inviti: 1 });
-  assert.deepEqual(s.notifications.map(function (n) { return n.id; }), ['n1', 'n3'], 'la notifica del coach resta');
+  assert.deepEqual(s.notifications.map(function (n) { return n.id; }), ['n1', 'n3', 'n4'],
+    'le notifiche del coach e dello staff restano');
   assert.deepEqual(s.invites.map(function (i) { return i.athleteId; }), ['a1']);
   assert.equal(s.athletes[0].week[1], 's_sparito', 'la settimana non scelta resta com’era');
   assert.equal(s.athletes[0].attachments.length, 2, 'gli allegati non scelti restano');

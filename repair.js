@@ -11,14 +11,31 @@
    - allegati senza file (non si possono più scaricare).
    Logica pura: nessun accesso al disco, così `test/repairs.test.js` la prova. */
 
+/* Chi può ricevere una notifica: gli atleti, il coach storico e ogni account
+   dello staff. Una notifica al nutrizionista o al coach è legittima: senza questo
+   elenco la riparazione la cancellava come se fosse di un atleta sparito, e il
+   controllo di integrità la segnalava come orfana. */
+function recipients(state) {
+  const s = state && typeof state === 'object' ? state : {};
+  const out = new Set(['coach', 'admin']);
+  (Array.isArray(s.athletes) ? s.athletes : []).forEach(function (a) {
+    if (a && a.id) out.add(String(a.id));
+  });
+  (Array.isArray(s.staff) ? s.staff : []).forEach(function (row) {
+    if (row && row.id) out.add(String(row.id));
+  });
+  return out;
+}
+
 function plan(state) {
   const s = state && typeof state === 'object' ? state : {};
   const athletes = Array.isArray(s.athletes) ? s.athletes : [];
   const ids = new Set(athletes.map(function (a) { return a && a.id; }).filter(Boolean));
   const schemes = new Set((Array.isArray(s.schemes) ? s.schemes : []).map(function (x) { return x && x.id; }).filter(Boolean));
+  const valid = recipients(s);
   const findings = [];
   const notifications = (Array.isArray(s.notifications) ? s.notifications : []).filter(function (n) {
-    return n && n.to && n.to !== 'coach' && !ids.has(n.to);
+    return n && n.to && !valid.has(String(n.to));
   });
   if (notifications.length) {
     findings.push({ id: 'notifiche', label: 'Notifiche di atleti che non ci sono più', count: notifications.length, hint: 'Si tolgono: nessuno le leggerebbe.' });
@@ -64,11 +81,12 @@ function apply(state, options) {
   const athletes = Array.isArray(s.athletes) ? s.athletes : [];
   const ids = new Set(athletes.map(function (a) { return a && a.id; }).filter(Boolean));
   const schemes = new Set((Array.isArray(s.schemes) ? s.schemes : []).map(function (x) { return x && x.id; }).filter(Boolean));
+  const valid = recipients(s);
   const fixed = [];
   const counts = {};
   if (wanted.indexOf('notifiche') >= 0) {
     const before = Array.isArray(s.notifications) ? s.notifications : [];
-    const kept = before.filter(function (n) { return !(n && n.to && n.to !== 'coach' && !ids.has(n.to)); });
+    const kept = before.filter(function (n) { return !(n && n.to && !valid.has(String(n.to))); });
     s.notifications = kept;
     counts.notifiche = before.length - kept.length;
     if (counts.notifiche) fixed.push('notifiche');
@@ -106,4 +124,4 @@ function apply(state, options) {
   return { fixed: fixed, counts: counts };
 }
 
-module.exports = { plan: plan, apply: apply };
+module.exports = { plan: plan, apply: apply, recipients: recipients };
