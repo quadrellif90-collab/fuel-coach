@@ -14,6 +14,8 @@ scheda **Sistema** dice «Contatto di sicurezza: non configurato». La scadenza
 (`Expires`) si sposta da sola di un anno a ogni richiesta, quindi non va
 aggiornata a mano.
 
+Nessuna issue pubblica con i dettagli del difetto: si scrive al recapito qui
+sopra. Indica cosa hai osservato, come riprodurlo e quale dato era esposto.
 Nessuna credenziale reale in una segnalazione: bastano i passi per riprodurre il
 problema.
 
@@ -117,11 +119,6 @@ La tavolozza è configurabile solo dall'amministratore e solo con colori
 esadecimali validi (`/^\s*#[0-9a-f]{6}\s*$/i`). Il tema viene ricalcolato lato
 client con contrasti verificati, quindi una scelta infelice non rende il testo
 illeggibile. Nessun valore del tema viene interpolato in HTML senza escaping.
-
-## Come segnalare un problema
-
-Scrivi al titolare del progetto, senza aprire una issue pubblica con dettagli
-sensibili. Indica: cosa hai osservato, come riprodurlo, quale dato era esposto.
 
 ## Regole per i segreti
 

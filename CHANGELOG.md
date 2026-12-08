@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.44.82] — 2026-12-08
+
+### Una sola istruzione per segnalare un difetto
+
+- **Il difetto, visto leggendo la policy dal sito** subito dopo il rilascio: la
+  nuova sezione «Segnalare un difetto di sicurezza» conviveva con la vecchia
+  «Come segnalare un problema», che diceva di scrivere al titolare senza dare un
+  recapito. Due istruzioni in contrasto nella stessa pagina.
+- **La correzione**: la vecchia sezione è stata unita alla nuova, che ora dice
+  anche cosa indicare nella segnalazione (cosa si è osservato, come riprodurlo,
+  quale dato era esposto) e di non aprire una issue pubblica.
+- Nessun codice cambiato: `SECURITY.md` si serve dall'immagine, quindi il testo
+  arriva con il deploy.
+
 ## [4.44.81] — 2026-12-08
 
 ### Il recapito per le segnalazioni è un dato, non un file
