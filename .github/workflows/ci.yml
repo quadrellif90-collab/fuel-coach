@@ -86,27 +86,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Nessun segreto nel repository
-        run: |
-          set -e
-          fail=0
-          # Forme tipiche di chiave o token. Il file che definisce i pattern
-          # viene escluso, altrimenti trova se stesso.
-          if grep -rInE --exclude-dir=.git --exclude=ci.yml \
-              '(sk-[A-Za-z0-9]{20,}|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY-----)' . ; then
-            fail=1
-          fi
-          # Assegnazione di un valore letterale a una variabile sensibile:
-          # una costante che LEGGE una variabile d'ambiente non è un segreto.
-          if grep -rInE --exclude-dir=.git --exclude=ci.yml --exclude='.env.example' \
-              "(SUPABASE_SERVICE_KEY|STRAVA_CLIENT_SECRET|RESEND_API_KEY|SENDGRID_API_KEY|MAILGUN_API_KEY|BREVO_API_KEY|FC_SECRET_KEY|CRON_SECRET|COACH_PASSWORD|TELEGRAM_BOT_TOKEN|WHATSAPP_TOKEN|GARMIN_CONSUMER_SECRET|POLAR_CLIENT_SECRET|COROS_CLIENT_SECRET|FATSECRET_CONSUMER_SECRET|EDAMAM_APP_KEY|NUTRITIONIX_APP_KEY)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_./+=:-]{12,}['\"]" . ; then
-            fail=1
-          fi
-          if [ "$fail" = "1" ]; then
-            echo "Trovato un possibile segreto nel repository: rimuoverlo e ruotare la chiave."
-            exit 1
-          fi
-          echo "Nessun segreto rilevato."
+        # I pattern vivono in `scripts/secrets-check.js`, che gira anche nella
+        # build: due elenchi separati sarebbero andati fuori sincrono, ed è
+        # successo — la grep qui sotto non conosceva `ADMIN_PASSWORD` né
+        # `BACKUP_TOKEN`.
+        run: node scripts/secrets-check.js
       - name: Archivio dati non tracciato
         run: |
           set -e

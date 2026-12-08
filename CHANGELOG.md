@@ -26,6 +26,10 @@
 - Due falsi positivi trovati e corretti mentre la si accendeva: la password finta
   letterale in `test/package.test.js` e il marcatore JWT nudo nel workflow. Il
   pattern JWT ora pretende la forma vera (tre segmenti con i punti).
+- **Una sola definizione dei pattern**: il workflow `ci.yml` non ripete più la
+  grep con l'elenco dei nomi sensibili — chiama lo stesso script della build. Due
+  elenchi separati erano già andati fuori sincrono: la grep non conosceva
+  `ADMIN_PASSWORD` né `BACKUP_TOKEN`.
 
 ## [4.44.83] — 2026-12-08
 
