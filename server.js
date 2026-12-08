@@ -55,7 +55,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.44.76';
+let APP_VERSION = '4.44.77';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6572,8 +6572,19 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/restore-drill') {
     if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
     if (req.method === 'GET') {
+      /* Le voci si rileggono dal codice: una prova salvata settimane fa porta le
+         misure di allora, non le parole di allora. Senza questo, un'etichetta
+         corretta continuava a mostrarsi vecchia finché non si rifaceva la prova. */
+      const stored = (state.ops && state.ops.restoreDrill) || null;
+      const drill = stored ? JSON.parse(JSON.stringify(stored)) : null;
+      if (drill && Array.isArray(drill.checks)) {
+        drill.checks.forEach(function (c) {
+          const label = drillBook.labelOf(c && c.id);
+          if (label) c.label = label;
+        });
+      }
       return sendJson(res, 200, {
-        drill: (state.ops && state.ops.restoreDrill) || null,
+        drill: drill,
         failedAt: (state.ops && state.ops.restoreDrillError) || null,
         maxAgeHours: drillBook.MAX_AGE_HOURS,
         available: !!USE_SUPABASE

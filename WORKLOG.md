@@ -1,7 +1,20 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.76 (Sistema e Quote sono
-righe, prova di ripristino senza contraddizioni).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.77 (le etichette della prova di
+ripristino si leggono dal codice).
+
+## Rilascio 4.44.77 — una prova vecchia non mostra parole vecchie
+
+- **Il difetto, misurato sul sito (4.44.76)**: la prova di ripristino salvata il
+  06/12, fatta prima della correzione, continuava a mostrare le etichette vecchie e
+  contraddittorie («Nessuna sessione attiva nella copia — la copia contiene
+  sessioni»), perché la frase era salvata dentro il risultato insieme alla misura.
+- **Correzione**: `LABELS` e `labelOf` in `restore-drill.js`; la rotta
+  `GET /api/admin/restore-drill` rilegge l'etichetta dal codice sulla prova
+  salvata. La prova porta la misura, non la frase.
+- **«Riparazioni guidate»** diceva «1 voci in 1 gruppi»: ora «1 voce in 1 gruppo».
+- **Prove**: `test/governance.test.js`.
+- **Non verificato**: il deploy della 4.44.77 sul sito.
 
 ## Rilascio 4.44.76 — le ultime due tabelle larghe
 

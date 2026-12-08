@@ -106,6 +106,18 @@ test('prova di ripristino: segnala le sessioni rimaste nella copia', function ()
   assert.match(sessions.detail, /1 sessione/);
 });
 
+test('prova di ripristino: le voci si leggono dal codice, non dalla copia salvata', function () {
+  /* Una prova salvata porta le misure, non le parole: il pannello rilegge
+     l'etichetta dal codice, così una prova vecchia non mostra una frase corretta
+     che però continua a leggersi sbagliata. */
+  assert.equal(drill.labelOf('sessions'), 'La copia non porta sessioni attive');
+  assert.equal(drill.labelOf('freshness'), 'La copia è aggiornata come l’archivio in uso');
+  assert.equal(drill.labelOf('sconosciuto'), '');
+  const server = require('node:fs').readFileSync('server.js', 'utf8');
+  const route = server.slice(server.indexOf("'/api/admin/restore-drill'"));
+  assert.match(route.slice(0, 1200), /labelOf\(c && c\.id\)/, 'il pannello non rilegge le etichette dal codice');
+});
+
 test('esportazione: nessuna credenziale e dati completi', function () {
   const state = baseState();
   const athlete = Object.assign({}, state.athletes[0], { password: { salt: 's', hash: 'h' } });

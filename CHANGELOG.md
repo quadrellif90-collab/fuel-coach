@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.44.77] — 2026-12-05
+
+### Una prova di ripristino vecchia non mostra più le parole vecchie
+
+- **Il difetto, misurato sul sito**: la prova di ripristino salvata nell’archivio
+  (06/12, fatta prima della 4.44.76) continuava a mostrare le etichette vecchie —
+  «Nessuna sessione attiva nella copia — la copia contiene sessioni» e «La copia
+  contiene registrazioni recenti — nessuna registrazione negli atleti» — perché la
+  prova salvava la frase insieme alla misura.
+- **La correzione**: le voci del controllo stanno in `restore-drill.js`
+  (`LABELS`, `labelOf`) e la rotta `GET /api/admin/restore-drill` rilegge
+  l’etichetta dal codice. La prova salvata porta la misura, non la frase: una prova
+  vecchia non invecchia più nelle parole.
+- **«Riparazioni guidate»** diceva «1 voci in 1 gruppi»: ora «1 voce in 1 gruppo»,
+  con i plurali corretti.
+- **Prove**: `test/governance.test.js` — etichette dal codice e rotta che le
+  rilegge.
+
 ## [4.44.76] — 2026-12-05
 
 ### Sistema e Quote sono righe, e la prova di ripristino non si contraddice

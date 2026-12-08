@@ -106,7 +106,8 @@
         '<button class="btn sm ghost" data-admin-system="reload">Aggiorna l’anteprima</button>' +
       '</div>',
       'Prima l’anteprima, poi solo le voci spuntate e solo dopo la conferma. Una riparazione non tocca i dati buoni: ' +
-      esc(d.total) + ' voci in ' + esc(d.fixable) + ' gruppi.');
+      esc(Number(d.total) === 1 ? '1 voce' : d.total + ' voci') + ' in ' +
+      esc(Number(d.fixable) === 1 ? '1 gruppo' : d.fixable + ' gruppi') + '.');
   }
 
   function pane() { return statusCard() + quotasCard() + repairsCard(); }
