@@ -1,7 +1,38 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.80 (il `defer` non serve:
-misurato nel browser).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.44.83 (controllo completo prima
+della distribuzione: barre visibili ovunque, badge di Integrità neutrali a zero).
+
+## Controllo completo 08/12/2026 (4.44.83)
+
+- **Suite completa nella build**: verde (check, test, prova di ripristino).
+- **Anonymous sul sito**: `/healthz` e `/readyz` ok; `/opsz` con cron e backup
+  verdi, lavoro a meno di un minuto; `robots.txt` «Disallow: /» (app privata);
+  `/.well-known/security.txt` generato senza contatto (variabile vuota, come
+  previsto); `/api/state` e `/api/health` rispondono 401 senza sessione.
+- **Configurazione**: `.env.example` completo — `SECURITY_CONTACT`,
+  `FC_AI_ALLOWED_HOSTS`, chiavi per canali e fornitori, ognuna spiegata.
+- **Sweep di lettura (admin)**: tutte e undici le schede, più Atleti, scheda
+  atleta con le sue dieci schede, Calendario, Comunicazioni, menù «Altro».
+- **Corretto**: barre di scorrimento visibili per le dieci schede dell'atleta e
+  per la settimana del piano; badge di Integrità neutrali quando il conteggio è
+  zero.
+- **Falsi allarmi esclusi**: il ripristino dei dati dimostrativi ha la conferma
+  (nel codice); le due età della copia leggono fonti diverse; i nomi blu sono
+  l'inchiostro della palette chiara.
+- **Dati da guardare (non codice)**: nome utente `siviglia` per Enrico
+  Quadrelli; 20 atleti su 21 senza mai un accesso; staff composto solo dai due
+  account demo; refusi nel registro («admii», «matita.collinuci») che vengono
+  dai dati, non dal codice.
+- **Servizi esterni**: nessuno da aggiungere — lo stack gratuito esistente
+  (Render Free, Supabase Free, due monitor UptimeRobot, cron-job.org
+  facoltativo, Resend free, Open Food Facts senza chiave) copre già i ruoli.
+- **Non verificato qui**: l'esercizio dei ruoli nel browser reale (creare
+  account staff e atleta di prova, verificarne i limiti, eliminarli) — la
+  finestra del browser dell'app non era aperta; l'isolamento dei ruoli resta
+  coperto dai test HTTP (`test/roles-matrix.test.js`) e dallo scenario
+  Playwright `test/browser/ci/staff-roles.spec.js`, che gira a mano da Actions.
+- **Non verificato**: il deploy della 4.44.83 sul sito.
 
 ## Rilascio 4.44.80 — la misura che chiude il «defer»
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.44.83] — 2026-12-08
+
+### Controllo completo prima della distribuzione: le barre che scorrono si vedono ovunque
+
+- **Il controllo, su tutti gli ambienti**: suite di test completa nella build
+  (verde), sonde pubbliche sul sito (`/healthz`, `/readyz`, `/opsz`), file
+  generati (`robots.txt`, `/.well-known/security.txt`), API protette che
+  rispondono 401 senza sessione, e uno sweep di lettura di tutte le schede
+  dell'amministrazione, della scheda atleta, del calendario e delle
+  comunicazioni.
+- **Difetti trovati e corretti**:
+  - **La scheda atleta ha dieci schede** e la settimana sette giorni: non entrano
+    in una riga, quindi scorrono — ma senza barra visibile le voci oltre «Radar»
+    sembravano perse. Ora la barra orizzontale si vede (come già per le tabelle).
+  - **«0 errori» in rosso** in Integrità si leggeva come un allarme: il colore
+    arriva solo se il conteggio è sopra zero («0 errori», «0 avvisi» neutrali).
+- **Falsi allarmi esclusi, con il motivo**: il ripristino dei dati dimostrativi
+  **ha** già la conferma (`confirmDialog`, visto nel codice); le due righe di
+  età della copia (Backup e Sistema) leggono fonti diverse (copia fuori dal
+  database e copie del database), non lo stesso orologio; i nomi blu della
+  palette chiara sono l'inchiostro «blu notte» della palette scelta, non un
+  colore fuori tema.
+- **Prove**: `test/ui.test.js` (barre visibili, badge neutrali a zero).
+
 ## [4.44.82] — 2026-12-08
 
 ### Una sola istruzione per segnalare un difetto

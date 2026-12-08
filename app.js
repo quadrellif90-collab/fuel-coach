@@ -4469,9 +4469,13 @@
     var d = ADMIN_DATA.integrity;
     if (!d) return '';
     var s = d.summary || {};
+    /* «0 errori» in rosso si leggeva come un allarme: il colore arriva solo se
+       il conteggio è sopra zero. */
     var head = '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
-      '<span class="badge bad">' + esc(s.error || 0) + ' errori</span>' +
-      '<span class="badge warn">' + esc(s.warn || 0) + ' avvisi</span>' +
+      (Number(s.error) > 0 ? '<span class="badge bad">' + esc(s.error) + ' ' + plur(s.error, 'errore', 'errori') + '</span>'
+        : '<span class="badge">0 errori</span>') +
+      (Number(s.warn) > 0 ? '<span class="badge warn">' + esc(s.warn) + ' ' + plur(s.warn, 'avviso', 'avvisi') + '</span>'
+        : '<span class="badge">0 avvisi</span>') +
       '<span class="badge">' + esc(s.info || 0) + ' note</span>' +
       '<button class="btn sm ghost" data-act="adminRefresh">Ricontrolla</button></div>';
     if (!d.issues || !d.issues.length) {

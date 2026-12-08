@@ -120,6 +120,25 @@ test('Utenti, Sessioni e Registro sono righe, non tabelle larghe', function () {
   assert.ok(!app.includes('<th>Oggetto</th><th>Indirizzo</th>'), 'la tabella Registro è ancora larga');
 });
 
+test('le barre che scorrono si vedono anche nella scheda atleta e nella settimana', function () {
+  /* La scheda atleta ha dieci schede e la settimana sette giorni: non entrano in
+     una riga, quindi scorrono — ma senza barra visibile le voci oltre il bordo
+     sembravano perse. */
+  assert.match(html, /#view-atleta \.tabs\{[^}]*scrollbar-width:thin/, 'la barra delle schede atleta non si vede');
+  assert.match(html, /#view-atleta \.tabs::-webkit-scrollbar\{height:6px\}/, 'manca la barra visibile per le schede atleta');
+  assert.match(html, /#view-atleta \.tabs::-webkit-scrollbar-thumb\{background:var\(--line-strong\)/, 'manca il pollice della barra');
+  assert.match(html, /\.week::-webkit-scrollbar\{height:6px\}/, 'manca la barra visibile per la settimana');
+});
+
+test('Integrità: «0 errori» non è rosso', function () {
+  /* Il rosso arriva solo se il conteggio è sopra zero: «0 errori» in rosso si
+     leggeva come un allarme. */
+  assert.ok(!app.includes("'<span class=\"badge bad\">' + esc(s.error || 0) + ' errori</span>'"),
+    'il badge degli errori è ancora rosso a zero');
+  assert.match(app, /Number\(s\.error\) > 0/, 'manca la condizione sul conteggio');
+  assert.match(app, /Number\(s\.warn\) > 0/, 'manca la condizione sugli avvisi');
+});
+
 test('le tabelle larghe si scorrono invece di sembrare tagliate', function () {
   /* Le tabelle dell’amministrazione hanno fino a sette colonne: senza una barra
      visibile le colonne oltre il bordo sembravano perse, e la data si spezzava
