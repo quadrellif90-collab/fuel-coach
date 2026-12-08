@@ -1,7 +1,22 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.75 (Utenti, Sessioni e Registro
-sono righe, non tabelle larghe).
+Ultimo aggiornamento: 05/12/2026 — rilascio 4.44.76 (Sistema e Quote sono
+righe, prova di ripristino senza contraddizioni).
+
+## Rilascio 4.44.76 — le ultime due tabelle larghe
+
+- **Il difetto, misurato sul sito a 430 pt**: «Stato del sistema» (tre colonne) e
+  «Quote» (quattro) uscivano dalla scheda; «Stato», «In uso», «Tetto» e il valore
+  restavano dietro uno scorrimento senza barra, con il testo tagliato a metà parola.
+  Ora ogni voce è una riga con stato, valore e «perché conta» (in `extras-admin.js`).
+- **La prova di ripristino si contraddiceva**: «Nessuna sessione attiva nella copia
+  — la copia contiene sessioni» e «La copia contiene registrazioni recenti — nessuna
+  registrazione negli atleti». In `restore-drill.js` la voce dice la condizione e il
+  dettaglio dice cosa si è trovato, con il numero.
+- **Lo storico di Backup** non aveva un titolo: ora la sezione è «Storico nel
+  database».
+- **Prove**: `test/admin-panel.test.js`, `test/governance.test.js`.
+- **Non verificato**: il deploy della 4.44.76 sul sito.
 
 ## Rilascio 4.44.75 — tre schermate diventano righe
 

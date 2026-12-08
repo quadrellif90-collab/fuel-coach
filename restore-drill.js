@@ -100,13 +100,16 @@ function inspect(options) {
     false);
 
   const leaked = Array.isArray(snapshot.sessions) && snapshot.sessions.length > 0;
-  add('sessions', 'Nessuna sessione attiva nella copia', !leaked,
-    leaked ? 'la copia contiene sessioni: vanno scartate' : '', false);
+  /* La voce dice la condizione, il dettaglio dice cosa si è trovato: «Nessuna
+     sessione attiva» con sotto «la copia contiene sessioni» si leggeva come una
+     contraddizione. */
+  add('sessions', 'La copia non porta sessioni attive', !leaked,
+    leaked ? snapshot.sessions.length + ' ' + (snapshot.sessions.length === 1 ? 'sessione' : 'sessioni') + ': si scartano al ripristino' : 'nessuna', false);
 
   const latestDay = latestAthleteDay(athletes);
   const reference = live ? latestAthleteDay(live.athletes) : '';
-  add('freshness', 'La copia contiene registrazioni recenti', !!latestDay && (!reference || latestDay >= reference || !reference),
-    latestDay ? 'ultima registrazione ' + latestDay : 'nessuna registrazione negli atleti', false);
+  add('freshness', 'La copia è aggiornata come l’archivio in uso', !!latestDay && (!reference || latestDay >= reference || !reference),
+    latestDay ? 'ultima registrazione ' + latestDay + (reference ? ' · in uso ' + reference : '') : 'la copia non ha registrazioni degli atleti', false);
 
   const ageHours = live && Number(live.ops && live.ops.lastBackupAt)
     ? Math.round((now - Number(live.ops.lastBackupAt)) / 3600000)

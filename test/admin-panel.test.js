@@ -27,6 +27,15 @@ test('il pannello Sistema legge stato, quote e riparazioni e sta in Amministrazi
   assert.ok(app.includes('FCAdmin.handoffPane()'), 'il passaggio non viene mostrato');
 });
 
+test('Stato del sistema e Quote sono righe, non tabelle larghe', () => {
+  /* Anche queste due tabelle uscivano dalla scheda a 430 pt: la colonna «Stato»
+     e il valore finivano fuori e il testo si tagliava a metà parola. */
+  const admin = read('extras-admin.js');
+  assert.ok(!admin.includes('<th>Cosa</th><th>Stato</th><th>Valore</th>'), 'la tabella «Stato del sistema» è ancora larga');
+  assert.ok(!admin.includes('<th>Cosa</th><th>In uso</th><th>Tetto</th><th>Stato</th>'), 'la tabella «Quote» è ancora larga');
+  assert.ok(admin.includes('function statusCard') && admin.includes('function quotasCard'), 'le due schede devono restare');
+});
+
 test('lo script del pannello è caricato, precaricato, servito e copiato nell’immagine', () => {
   assert.ok(read('index.html').includes('extras-admin.js?v='), 'script non caricato da index.html');
   assert.ok(read('sw.js').includes("'/extras-admin.js'"), 'script non precaricato: senza rete il pannello non c’è');

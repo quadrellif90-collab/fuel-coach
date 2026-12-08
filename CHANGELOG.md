@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.44.76] — 2026-12-05
+
+### Sistema e Quote sono righe, e la prova di ripristino non si contraddice
+
+- **Il difetto, visto sul sito a 430 pt**: «Stato del sistema» (tre colonne) e
+  «Quote» (quattro) uscivano dalla scheda — le colonne «Stato», «In uso», «Tetto»
+  e il valore dietro uno scorrimento senza barra visibile, con il testo tagliato a
+  metà parola. Ora ogni voce è una riga con lo stato, il valore e il «perché conta».
+- **La prova di ripristino si contraddiceva**: «Nessuna sessione attiva nella copia
+  — la copia contiene sessioni: vanno scartate» e «La copia contiene registrazioni
+  recenti — nessuna registrazione negli atleti». La voce ora dice la condizione
+  («La copia non porta sessioni attive», «La copia è aggiornata come l'archivio in
+  uso») e il dettaglio dice cosa si è trovato, con il numero.
+- **Lo storico di Backup** non aveva un titolo: le righe partivano sotto «Una copia
+  ogni 60 minuti…», confondibili con le copie giornaliere. Ora è «Storico nel
+  database».
+- **Prove**: `test/admin-panel.test.js` (le due tabelle larghe non tornano) e
+  `test/governance.test.js` (voce e dettaglio della prova di ripristino).
+
 ## [4.44.75] — 2026-12-05
 
 ### Utenti, Sessioni e Registro sono righe, non tabelle larghe

@@ -99,6 +99,11 @@ test('prova di ripristino: segnala le sessioni rimaste nella copia', function ()
   const result = drill.inspect({ snapshot: snapshot, live: baseState() });
   const sessions = result.checks.find(function (c) { return c.id === 'sessions'; });
   assert.ok(sessions && !sessions.ok);
+  /* La voce dice la condizione e il dettaglio cosa si è trovato: una voce che
+     affermava «nessuna sessione» con sotto «la copia contiene sessioni» si leggeva
+     come una contraddizione. */
+  assert.match(sessions.label, /non porta sessioni attive/);
+  assert.match(sessions.detail, /1 sessione/);
 });
 
 test('esportazione: nessuna credenziale e dati completi', function () {

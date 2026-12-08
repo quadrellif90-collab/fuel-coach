@@ -4389,7 +4389,8 @@
       : '';
     return offsite + daily +
       '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
-      '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div>' +
+      '<div><b>Storico nel database</b>' +
+      '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div></div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
       labelHint + rows +
       (window.FCGovernance ? FCGovernance.drillCard() : '');
