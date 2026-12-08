@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.64.87] — 2026-12-08
+
+### La scheda attiva si annuncia, non solo si colora
+
+- **Il difetto**: lo stato attivo di schede e navigazione era solo la classe
+  `on`, cioè un colore. Un lettore di schermo leggeva undici pulsanti uguali e non
+  sapeva quale fosse la scheda aperta (WCAG 4.1.2, nome/ruolo/valore).
+- **La correzione**: nelle quattro liste — navigazione laterale, barra inferiore,
+  schede dell'atleta e schede dell'amministrazione — la voce attiva porta
+  `aria-current="page"`.
+- **Prova**: `test/ui.test.js` — le quattro liste dichiarano la voce attiva.
+
 ## [4.54.86] — 2026-12-08
 
 ### La soglia di copertura ha una definizione sola

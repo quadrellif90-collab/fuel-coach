@@ -815,7 +815,7 @@
       integrazioni: ''
     };
     $('#nav').innerHTML = items.map(function (n) {
-      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
+      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '"' + (active === n.id ? ' aria-current="page"' : '') + '">' +
         navIcon(n.id) +
         '<span>' + n.label + '</span>' +
         (counts[n.id] !== '' ? '<em>' + counts[n.id] + '</em>' : '') +
@@ -826,7 +826,7 @@
     var bottomItems = items.slice(0, 4);
     var shortLabel = { admin: 'Admin', analytics: 'Dati' };
     $('#bottomnav').innerHTML = bottomItems.map(function (n) {
-      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '">' +
+      return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '"' + (active === n.id ? ' aria-current="page"' : '') + '">' +
         navIcon(n.id) + '<span>' + (shortLabel[n.id] || n.label) + '</span></button>';
     }).join('') + '<button data-act="moreMenu">' + navIcon('more') + '<span>Altro</span></button>';
   }
@@ -1057,7 +1057,8 @@
     var tabHtml = tabs.map(function (t) {
       var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
       var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
-      return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '">' + t[1] + badge + '</button>';
+      return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '"' +
+        (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + badge + '</button>';
     }).join('');
 
     var body = '';
@@ -4209,7 +4210,8 @@
         /* Le tab amministrative possono superare la larghezza disponibile: il
            foglio di stile mantiene lo scorrimento accessibile anche sul telefono. */
         '<div class="tabs">' + adminTabs().map(function (t) {
-          return '<button style="flex:0 0 auto" data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '">' + t.label + '</button>';
+          return '<button style="flex:0 0 auto" data-admin-tab="' + t.id + '" class="' + (ADMIN_TAB === t.id ? 'on' : '') + '"' +
+            (ADMIN_TAB === t.id ? ' aria-current="page"' : '') + '>' + t.label + '</button>';
         }).join('') + '</div>' +
         '<div class="card-body" id="adminBody">' + adminBody() + '</div>' +
       '</div>';

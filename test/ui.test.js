@@ -159,3 +159,17 @@ test('una vista non parte invisibile: l’ingresso non nasconde il contenuto', f
   assert.doesNotMatch(keyframes[1], /opacity/, 'l’ingresso non deve cambiare l’opacità');
   assert.match(keyframes[1], /translateY/, 'l’ingresso resta un piccolo spostamento');
 });
+
+
+test('la scheda attiva si annuncia, non solo si colora', function () {
+  /* Lo stato attivo era solo il colore della scheda: un lettore di schermo
+     leggeva undici pulsanti uguali. `aria-current` dice quale è quello scelto. */
+  const marked = app.match(/aria-current="page"/g) || [];
+  assert.ok(marked.length >= 4, 'schede e navigazione senza stato annunciato: ' + marked.length);
+  ['data-nav', 'data-tab', 'data-admin-tab'].forEach(function (attribute) {
+    const list = new RegExp(attribute + '="', 'g');
+    assert.ok((app.match(list) || []).length > 0, 'manca ' + attribute);
+  });
+  assert.match(app, /class="' \+ \(active === n\.id \? 'on' : ''\) \+ '"' \+ \(active === n\.id \? ' aria-current="page"' : ''\)/,
+    'la voce attiva della navigazione deve dire di esserlo');
+});

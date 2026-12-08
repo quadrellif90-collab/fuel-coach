@@ -1,7 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.54.86 (la soglia di copertura ha una
-definizione sola).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.64.87 (la scheda attiva si
+annuncia).
+
+## Rilascio 4.64.87 — la scheda attiva si annuncia
+
+- **Richiesta del titolare**: «fai tu quello che riesci».
+- **Il difetto, letto nell'interfaccia**: lo stato attivo di schede e navigazione
+  era solo la classe `on`, cioè un colore. Un lettore di schermo leggeva undici
+  pulsanti uguali senza sapere quale fosse la scheda aperta.
+- **Correzione**: nelle quattro liste — navigazione laterale, barra inferiore,
+  schede dell'atleta, schede dell'amministrazione — la voce attiva porta
+  `aria-current="page"`.
+- **Prova**: `test/ui.test.js` — le quattro liste dichiarano la voce attiva.
+- **Non verificato**: il deploy della 4.64.87 sul sito.
 
 ## Rilascio 4.54.86 — la soglia di copertura ha una definizione sola
 
