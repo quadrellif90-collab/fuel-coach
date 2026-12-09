@@ -332,6 +332,11 @@
       (flags.length ? '<p class="hint" style="margin:8px 0 0">' + flags.map(function (flag) {
         return '<span class="badge ' + (flag.level === 'bad' ? 'bad' : flag.level === 'warn' ? 'warn' : '') + '" style="margin-right:6px">' + esc(flag.label) + '</span>';
       }).join('') + '</p>' : '') +
+      /* Una seduta passata si chiude qui: senza questo pulsante la segnalazione
+         «da rivedere» resterebbe per sempre. */
+      (occ && flags.some(function (flag) { return flag.code === 'to-review'; })
+        ? '<button class="btn sm ghost" data-cal-reviewed="' + esc(occ.id) + '" style="margin-top:8px">Segna come rivista</button>'
+        : '') +
       '<div class="grid g2" style="margin-top:12px">' +
         '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
         '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
@@ -523,6 +528,21 @@
         X.toast('Evento eliminato');
         FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
+      return;
+    }
+    /* La seduta passata è stata guardata: si segna, e la segnalazione si spegne. */
+    var reviewed = t.closest('[data-cal-reviewed]');
+    if (reviewed) {
+      var reviewedId = reviewed.getAttribute('data-cal-reviewed');
+      api('PATCH', '/api/calendar/events', { id: reviewedId, reviewedAt: Date.now() }).then(function (result) {
+        var s = X.state();
+        var found = s && s.calendar
+          ? (s.calendar.events || []).find(function (e) { return e.id === reviewedId; })
+          : null;
+        if (found) Object.assign(found, (result && result.event) || { reviewedAt: Date.now() });
+        X.toast('Seduta rivista');
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non segnata', true); });
       return;
     }
   });

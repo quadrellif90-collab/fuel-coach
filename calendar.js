@@ -149,6 +149,9 @@
            che servono al file ZWO e alla segnalazione «manca qualcosa». */
         minutes: Math.max(0, Math.min(600, Math.round(Number(raw.minutes) || 0))),
         load: String(raw.load || '').slice(0, 20),
+        /* Quando il coach ha rivisto una seduta già passata: la segnalazione
+           «da rivedere» si spegne e non torna. */
+        reviewedAt: Number(raw.reviewedAt) > 0 ? Number(raw.reviewedAt) : 0,
         reminder: raw.reminder === false ? false : true,
         recurrence: {
           freq: freq,

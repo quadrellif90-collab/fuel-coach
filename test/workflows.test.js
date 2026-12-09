@@ -195,6 +195,12 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
   assert.equal(notTraining.status, 400, 'lo ZWO è della seduta, non della gara');
   assert.equal(notTraining.body.code, 'workout-not-training');
   assert.equal((await request('GET', '/api/calendar/workout.zwo?id=ev_inesistente', coach)).status, 404, 'una seduta che non c’è non ha un file');
+  /* La seduta passata si chiude segnandola rivista: la data resta. */
+  const reviewedAt = 1730000000000;
+  const reviewed = is('coach: segna la seduta come rivista', await request('PATCH', '/api/calendar/events', coach, {
+    id: sessionId, reviewedAt: reviewedAt
+  }), 200);
+  assert.equal(reviewed.event.reviewedAt, reviewedAt, 'la seduta rivista ricorda quando');
   /* Una seduta di un altro atleta: serve a provare che non si scarica. */
   let foreignSessionId = '';
   if (adminState.athletes[1]) {

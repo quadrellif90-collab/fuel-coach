@@ -135,3 +135,11 @@ test('la seduta porta durata e carico, e una durata impossibile si ferma', funct
   assert.strictEqual(capped.event.minutes, 600, 'la durata resta nei limiti del calendario');
   assert.strictEqual(capped.event.load, '', 'un evento senza carico non ne inventa uno');
 });
+
+
+test('una seduta rivista conserva quando è stata guardata', function () {
+  const cleaned = calendar.cleanEvent({ title: 'x', startDate: '2026-05-10', reviewedAt: 1730000000000 });
+  assert.strictEqual(cleaned.event.reviewedAt, 1730000000000);
+  const fresh = calendar.cleanEvent({ title: 'x', startDate: '2026-05-10' });
+  assert.strictEqual(fresh.event.reviewedAt, 0, 'una seduta nuova non è ancora stata rivista');
+});

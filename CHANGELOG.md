@@ -16,7 +16,9 @@
   finestra evento, per il coach e per l’atleta.
 - **Le segnalazioni in calendario**: atleta, durata o carico mancanti, seduta
   arrivata dall’assistente, seduta passata e non ancora rivista. Si leggono
-  nella riga del calendario e nella finestra evento, non solo nella scheda.
+  nella riga del calendario e nella finestra evento, non solo nella scheda, e la
+  seduta passata si chiude con **«Segna come rivista»** (`reviewedAt`), che
+  spegne la segnalazione.
 - **Il carico cambia, il nutrizionista lo sa**: quando il carico di un giorno
   cambia davvero, oltre all’avviso di sempre ogni nutrizionista e nutricoach
   attivo riceve una notifica `nutrition-load` con atleta, giorno e carico nuovo:

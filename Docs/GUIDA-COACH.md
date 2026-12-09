@@ -174,7 +174,8 @@ leggero, moderato, intenso, molto, gara). Sono i due dati che servono al resto.
   scarica il coach e l'atleta a cui la seduta è assegnata; nessun altro.
 - **Segnalazioni in calendario**: la seduta è marcata quando le mancano atleta,
   durata o carico, quando arriva dall'assistente e quando è già passata e non è
-  stata rivista.
+  stata rivista. Una seduta passata si chiude con «Segna come rivista» nella
+  finestra evento.
 - **Il carico parla con la dieta**: cambiando il carico di un giorno, la dieta
   può seguirlo (se il nutrizionista ha scelto «automatica») e il nutrizionista
   riceve un avviso `nutrition-load` per correggere il pre e il post della seduta.

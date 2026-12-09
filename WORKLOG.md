@@ -18,7 +18,8 @@ caricare: durata, carico, file ZWO e cosa le manca).
   giro dei ruoli in `test/workflows.test.js`).
 - **Le segnalazioni**: atleta, durata o carico mancanti, seduta dall’assistente,
   seduta passata e non rivista — nella riga del calendario, nella finestra evento
-  e nella scheda. Nessuna segnalazione per una seduta completa.
+  e nella scheda. Nessuna segnalazione per una seduta completa, e la seduta
+  passata si chiude con «Segna come rivista» (`reviewedAt`).
 - **Il nutrizionista è avvisato**: un cambio di carico che cambia davvero la
   giornata manda a ogni nutrizionista e nutricoach attivo una notifica
   `nutrition-load` con atleta, giorno e carico nuovo.
