@@ -83,7 +83,12 @@ async function handle(ctx) {
   if ((path === '/api/calendar/events' || path === '/api/calendar/events/move') &&
       ctx.req.method !== 'GET' && ctx.canWriteTraining === false) {
     const body = (await ctx.body(ctx.req)) || {};
-    const type = String(body.type || '');
+    /* La modifica di una visita non rimanda il tipo: si guarda anche quello
+       che l'evento è già, altrimenti il nutrizionista non riesce a correggerla. */
+    const found = Array.isArray(state.calendar.events)
+      ? state.calendar.events.find(function (e) { return e && e.id === String(body.id || ''); })
+      : null;
+    const type = String(body.type || (found && found.type) || '');
     if (['visita', 'scadenza'].indexOf(type) < 0) {
       return ctx.json(ctx.res, 403, {
         error: 'il piano di allenamento è del coach: il nutrizionista mette in calendario visite e scadenze',

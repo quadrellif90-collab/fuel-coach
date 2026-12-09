@@ -1,7 +1,32 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.97 (il piano dell’assistente
-si salva e si programma tutto).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.98 (la seduta pronta da
+caricare: durata, carico, file ZWO e cosa le manca).
+
+## Rilascio 5.64.98 — la seduta, il file da caricare e cosa le manca
+
+- **Cosa ha chiesto**: se il coach può mandare una seduta ai servizi
+  dell’atleta, se l’atleta la può caricare, e se manca qualcosa in calendario.
+- **La seduta porta i dati che servono**: durata in minuti e carico, nella
+  finestra evento, conservati dall’archivio (`calendar.js`, `routes/planning.js`).
+- **Il file ZWO c’è, ed è provato**: `workout.js` costruisce il file dalla
+  durata e dal carico (riscaldamento, tenuta, defaticamento alla potenza del
+  carico) e `GET /api/calendar/workout.zwo?id=…` lo serve come allegato. Il
+  coach, l’amministratore e l’atleta assegnato lo scaricano; la seduta di un
+  altro atleta risponde `403`, una gara `400 workout-not-training`, una seduta
+  senza durata o carico `400 workout-not-usable` (`test/workout.test.js` e il
+  giro dei ruoli in `test/workflows.test.js`).
+- **Le segnalazioni**: atleta, durata o carico mancanti, seduta dall’assistente,
+  seduta passata e non rivista — nella riga del calendario, nella finestra evento
+  e nella scheda. Nessuna segnalazione per una seduta completa.
+- **Il nutrizionista è avvisato**: un cambio di carico che cambia davvero la
+  giornata manda a ogni nutrizionista e nutricoach attivo una notifica
+  `nutrition-load` con atleta, giorno e carico nuovo.
+- **Cosa non c’è, e lo dico chiaro**: Garmin e Intervals.icu restano in
+  **lettura**. Non c’è l’invio di una seduta programmata al loro calendario, e
+  non c’è l’esportazione FIT (formato binario: serve un codificatore). Lo ZWO è
+  il file che Zwift e i rulli leggono.
+- **Non verificato**: il deploy della 5.64.98 su Render.
 
 ## Rilascio 5.64.97 — il piano approvato si salva e si programma
 

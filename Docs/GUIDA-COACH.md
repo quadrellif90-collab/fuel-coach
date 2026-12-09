@@ -163,6 +163,28 @@ coach non può più modificare la dieta finché qualcuno non la riprende in mano
 
 ---
 
+## 5-ter. La seduta: durata, carico, file e cosa manca
+
+Una seduta in calendario porta anche **durata in minuti** e **carico** (riposo,
+leggero, moderato, intenso, molto, gara). Sono i due dati che servono al resto.
+
+- **File ZWO**: con «Scarica .zwo» (nella finestra evento o nella riga del
+  calendario) l'atleta scarica la seduta pronta per Zwift o per il rullo: il
+  file ha riscaldamento, tenuta e defaticamento alla potenza del carico. Lo
+  scarica il coach e l'atleta a cui la seduta è assegnata; nessun altro.
+- **Segnalazioni in calendario**: la seduta è marcata quando le mancano atleta,
+  durata o carico, quando arriva dall'assistente e quando è già passata e non è
+  stata rivista.
+- **Il carico parla con la dieta**: cambiando il carico di un giorno, la dieta
+  può seguirlo (se il nutrizionista ha scelto «automatica») e il nutrizionista
+  riceve un avviso `nutrition-load` per correggere il pre e il post della seduta.
+
+Garmin e Intervals.icu restano in **lettura**: l'app legge le attività svolte, non
+manda una seduta programmata nel loro calendario. Il file ZWO è la strada per
+caricare la seduta su Zwift.
+
+---
+
 ## 6. Amministrazione (utente `admin`)
 
 | Scheda | Cosa fa |

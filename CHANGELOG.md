@@ -1,5 +1,34 @@
 # Changelog
 
+## [5.64.98] — 2026-12-09
+
+### La seduta pronta da caricare: durata, carico, file ZWO e cosa le manca
+
+- **La seduta porta i due dati che le servono**: ogni evento in calendario ha
+  anche **durata in minuti** (0–600) e **carico** (riposo, leggero, moderato,
+  intenso, molto, gara), nella finestra evento e conservati dall’archivio.
+- **Il file ZWO**: `GET /api/calendar/workout.zwo?id=…` costruisce il file della
+  seduta — riscaldamento, tenuta e defaticamento alla potenza del carico — e lo
+  serve come allegato. Lo scarica il coach, chi lo amministra e l’atleta a cui la
+  seduta è assegnata; la seduta di un altro atleta risponde `403`, una gara
+  `400 workout-not-training`, una seduta senza durata o carico
+  `400 workout-not-usable`. Il download è anche nella riga del calendario e nella
+  finestra evento, per il coach e per l’atleta.
+- **Le segnalazioni in calendario**: atleta, durata o carico mancanti, seduta
+  arrivata dall’assistente, seduta passata e non ancora rivista. Si leggono
+  nella riga del calendario e nella finestra evento, non solo nella scheda.
+- **Il carico cambia, il nutrizionista lo sa**: quando il carico di un giorno
+  cambia davvero, oltre all’avviso di sempre ogni nutrizionista e nutricoach
+  attivo riceve una notifica `nutrition-load` con atleta, giorno e carico nuovo:
+  la dieta può seguire il carico e il pre e il post della seduta vanno corretti.
+- **Il limite dichiarato**: Garmin e Intervals.icu restano in **lettura** — non
+  si manda una seduta programmata nel loro calendario, e non si esporta un FIT
+  (formato binario, con un suo codificatore). Il file ZWO è la strada per Zwift.
+- **Prove**: `test/workout.test.js` (file, durate, potenza, rifiuti,
+  segnalazioni); `test/calendar.test.js` per durata e carico; il giro di ogni
+  ruolo (`test/workflows.test.js`) scarica lo ZWO del coach e dell’atleta, prova
+  il `403` dell’altro atleta, i due `400` e la notifica al nutrizionista.
+
 ## [5.64.97] — 2026-12-09
 
 ### Il piano dell’assistente si salva e si programma tutto — e se il salvataggio cade non resta niente

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.97** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.98** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -492,7 +492,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | Area | Cosa c'è |
 |---|---|
 | **Salute** | parametri biometrici con grafici e intervalli, esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
-| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, riepilogo giornaliero al coach |
+| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
 | **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, FatSecret; chiavi per Edamam e Nutritionix; Slack; segreti cifrati AES-256-GCM |
 
@@ -504,6 +504,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
 | `attachments.js` | allegati su Supabase Storage o su disco |
 | `calendar.js` | eventi, ricorrenze, conflitti, promemoria |
+| `workout.js` | file ZWO di una seduta e segnalazioni della seduta |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
 | `client-errors.js` | errori JavaScript degli utenti, contati per firma |
 | `roadmap.js` | i passi di lavoro e la prova che li chiude |
@@ -531,6 +532,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
+| `GET /api/calendar/workout.zwo?id=` | file ZWO della seduta, per Zwift e il rullo |
 | `GET /api/coach/news` | novità degli atleti per il coach |
 | `GET/POST /api/comms`, `/comms/templates`, `/comms/items`, `/comms/run` | comunicazioni e coda |
 | `GET/POST /api/notify-prefs` | canali per evento e fasce di silenzio |

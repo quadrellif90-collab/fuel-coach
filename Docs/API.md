@@ -102,3 +102,19 @@ servono a `/api/race-fuel`.
 
 La traccia **non si conserva**: si leggono durata, distanza e dislivello e si
 scarta il file.
+
+
+## Seduta pronta per Zwift — `GET /api/calendar/workout.zwo?id=<seduta>`
+
+Serve una sessione (coach o staff, oppure l'atleta a cui la seduta è
+assegnata). Risponde al file `application/xml` come allegato: il file ZWO della
+seduta, con riscaldamento, tenuta e defaticamento alla potenza del carico.
+
+| Stato | Significato |
+|---|---|
+| `403` | la seduta è di un altro atleta, oppure il ruolo non ne ha diritto |
+| `404` | la seduta non esiste |
+| `400` | non è un allenamento (`workout-not-training`), oppure le manca una durata fra 5 e 600 minuti o il carico (`workout-not-usable`) |
+
+Il file si costruisce al momento dal titolo, dai minuti e dal carico: non si
+conserva, e ogni download scrive una riga `workout.zwo` nel registro.

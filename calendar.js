@@ -145,6 +145,10 @@
         athleteIds: athleteIds,
         notes: String(raw.notes || '').slice(0, 1000),
         place: String(raw.place || '').slice(0, 120),
+        /* La seduta dice anche quanto dura e con quale carico: sono i due dati
+           che servono al file ZWO e alla segnalazione «manca qualcosa». */
+        minutes: Math.max(0, Math.min(600, Math.round(Number(raw.minutes) || 0))),
+        load: String(raw.load || '').slice(0, 20),
         reminder: raw.reminder === false ? false : true,
         recurrence: {
           freq: freq,

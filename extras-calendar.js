@@ -101,13 +101,22 @@
     '</div>';
   }
 
+  /* Cosa manca a una seduta, o cosa è cambiato: è la stessa lettura della
+     finestra evento, così in calendario si vede senza aprirla. */
+  function flagsOf(occ) {
+    if (!window.FCWorkout || !occ) return '';
+    return window.FCWorkout.flagsText(window.FCWorkout.sessionFlags(occ, X.today()));
+  }
+
   function chip(occ) {
     var color = C.typeColor(occ.type);
     var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
+    var flags = flagsOf(occ);
     return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true" ' +
       'style="border-left-color:' + color + '">' +
       '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
       (names ? '<small>' + esc(names) + (occ.athleteIds.length > 2 ? ' +' + (occ.athleteIds.length - 2) : '') + '</small>' : '') +
+      (flags ? '<small>' + esc(flags) + '</small>' : '') +
     '</button>';
   }
 
@@ -220,11 +229,18 @@
             '<div class="hint" style="margin:0">dal piano dell’atleta</div></div></div>'
           : '') +
         grouped[date].map(function (occ) {
+          var flags = flagsOf(occ);
           return '<div class="list-row"><div><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
             '<div class="hint" style="margin:0">' + esc(C.typeLabel(occ.type)) +
             (occ.athleteIds.length ? ' · ' + esc(occ.athleteIds.map(nameOf).filter(Boolean).join(', ')) : ' · tutti') +
-            (occ.place ? ' · ' + esc(occ.place) : '') + '</div></div>' +
+            (occ.place ? ' · ' + esc(occ.place) : '') +
+            (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
             '<div class="row" style="gap:6px">' +
+              /* La seduta pronta per Zwift e per il rullo, senza passare dalla
+                 finestra evento. */
+              (occ.type === 'allenamento' && occ.minutes && occ.load
+                ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
+                : '') +
               '<button class="btn sm ghost" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Apri</button>' +
               '<button class="btn sm ghost" data-cal-move="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Sposta</button>' +
             '</div></div>';
@@ -303,6 +319,8 @@
   /* ---------------- finestra evento ---------------- */
   function eventForm(occ) {
     var selected = occ ? occ.athleteIds || [] : (view.athleteId ? [view.athleteId] : []);
+    var loads = window.FCWorkout ? window.FCWorkout.LOADS : ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
+    var flags = window.FCWorkout && occ ? window.FCWorkout.sessionFlags(occ, X.today()) : [];
     var days = C.WEEKDAYS.map(function (label, index) {
       return '<label class="chan-pill"><input type="checkbox" id="calDay' + index + '"' +
         (occ && occ.recurrence && (occ.recurrence.days || []).indexOf(index) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
@@ -310,6 +328,10 @@
     return '<div class="row between"><div><span class="chip">' + (occ ? 'Modifica' : 'Nuovo') + ' evento</span>' +
         '<h2 style="margin-top:8px">' + esc(occ ? occ.title : 'Evento in calendario') + '</h2></div>' +
         '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      /* Cosa manca alla seduta: si legge qui, prima di salvarla. */
+      (flags.length ? '<p class="hint" style="margin:8px 0 0">' + flags.map(function (flag) {
+        return '<span class="badge ' + (flag.level === 'bad' ? 'bad' : flag.level === 'warn' ? 'warn' : '') + '" style="margin-right:6px">' + esc(flag.label) + '</span>';
+      }).join('') + '</p>' : '') +
       '<div class="grid g2" style="margin-top:12px">' +
         '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
         '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
@@ -317,6 +339,13 @@
         }).join('') + '</select></label>' +
         '<label class="field"><span>Data</span><input class="input" id="calStart" type="date" value="' + esc(occ ? occ.startDate : (view.anchor || X.today())) + '"></label>' +
         '<label class="field"><span>Ora</span><input class="input" id="calTime" type="time" value="' + esc(occ ? (occ.time || '08:00') : '08:00') + '"></label>' +
+        /* Durata e carico: i due dati che servono al file ZWO e alla dieta che
+           segue il carico. */
+        '<label class="field"><span>Durata (minuti)</span><input class="input num" id="calMinutes" type="number" min="0" max="600" step="5" value="' + esc(occ && occ.minutes ? occ.minutes : '') + '"></label>' +
+        '<label class="field"><span>Carico</span><select class="input" id="calLoad">' +
+          '<option value="">— nessuno —</option>' +
+          loads.map(function (load) { return '<option value="' + esc(load) + '"' + (occ && occ.load === load ? ' selected' : '') + '>' + esc(load) + '</option>'; }).join('') +
+        '</select></label>' +
         '<label class="field"><span>Luogo</span><input class="input" id="calPlace" value="' + esc(occ ? occ.place || '' : '') + '"></label>' +
         '<label class="field"><span>Ricorrenza</span><select class="input" id="calFreq">' + C.FREQUENCIES.map(function (f) {
           return '<option value="' + f + '"' + (occ && occ.recurrence && occ.recurrence.freq === f ? ' selected' : '') + '>' + f + '</option>';
@@ -331,6 +360,10 @@
       '<div class="chan-pills">' + days + '</div>' +
       '<label class="field" style="margin-top:10px"><span>Note</span><textarea class="input" id="calNotes" rows="3">' + esc(occ ? occ.notes || '' : '') + '</textarea></label>' +
       '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:12px">' +
+        /* Il file da caricare sui servizi dell'atleta: Zwift e i rulli leggono ZWO. */
+        (occ && occ.type === 'allenamento' && occ.minutes && occ.load
+          ? '<a class="btn" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>Scarica .zwo</a>'
+          : '') +
         (occ ? '<button class="btn ghost danger" data-cal-delete="' + esc(occ.id) + '">Elimina</button>' : '') +
         '<button class="btn primary" data-cal-save="' + (occ ? esc(occ.id) : '') + '">' + (occ ? 'Salva' : 'Crea evento') + '</button>' +
       '</div>';
@@ -358,6 +391,8 @@
       time: (X.byId('calTime') || {}).value || '08:00',
       place: (X.byId('calPlace') || {}).value || '',
       notes: (X.byId('calNotes') || {}).value || '',
+      minutes: Number((X.byId('calMinutes') || {}).value || 0),
+      load: (X.byId('calLoad') || {}).value || '',
       athleteIds: athleteIds,
       recurrence: {
         freq: (X.byId('calFreq') || {}).value || 'nessuna',
@@ -545,10 +580,17 @@
     return '<div class="card"><div class="card-head"><h2>Prossimi impegni</h2>' +
         '<span class="hint" style="margin:0">prossimi 14 giorni</span></div>' +
       occurrences.map(function (occ) {
+        var flags = flagsOf(occ);
         return '<div class="list-row"><div><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
           (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
-          '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) + '</div></div>' +
-          (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
+          '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
+          (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
+          '<div class="row" style="gap:6px">' +
+            (occ.type === 'allenamento' && occ.minutes && occ.load
+              ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
+              : '') +
+            (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
+          '</div>' +
         '</div>';
       }).join('') +
     '</div>';

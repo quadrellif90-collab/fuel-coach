@@ -169,9 +169,41 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
     apiKey: 'sk-qa-' + crypto.randomBytes(8).toString('hex')
   }), 200);
   is('coach: toglie la chiave', await request('POST', '/api/ai/key', coach, { clear: true }), 200);
-  is('coach: mette una seduta in calendario', await request('POST', '/api/calendar/events', coach, {
-    type: 'allenamento', athleteId: athleteId, date: '2026-12-03', title: 'Seduta del giro'
+  const planned = is('coach: mette una seduta in calendario', await request('POST', '/api/calendar/events', coach, {
+    type: 'allenamento', athleteId: athleteId, date: '2026-12-03', title: 'Seduta del giro',
+    minutes: 90, load: 'moderato'
   }), 200);
+  assert.equal(planned.event.minutes, 90, 'la seduta porta la durata');
+  assert.equal(planned.event.load, 'moderato', 'la seduta porta il carico');
+  const sessionId = planned.event.id;
+
+  /* La seduta pronta per Zwift o per il rullo: il coach la scarica, l'atleta a
+     cui è assegnata la scarica, chiunque altro no. */
+  const zwo = await request('GET', '/api/calendar/workout.zwo?id=' + sessionId, coach);
+  assert.equal(zwo.status, 200, 'il coach scarica lo ZWO: ' + JSON.stringify(zwo.body).slice(0, 200));
+  assert.match(zwo.body.raw || '', /<workout_file>/, 'il file è uno ZWO');
+  const noLoad = is('coach: mette una seduta da completare', await request('POST', '/api/calendar/events', coach, {
+    type: 'allenamento', athleteId: athleteId, date: '2026-12-08', title: 'Seduta da completare'
+  }), 200);
+  const unusable = await request('GET', '/api/calendar/workout.zwo?id=' + noLoad.event.id, coach);
+  assert.equal(unusable.status, 400, 'senza durata il file non si costruisce');
+  assert.equal(unusable.body.code, 'workout-not-usable');
+  const race = is('coach: mette una gara in calendario', await request('POST', '/api/calendar/events', coach, {
+    type: 'gara', athleteId: athleteId, date: '2026-12-06', title: 'Gara del giro', minutes: 90, load: 'gara'
+  }), 200);
+  const notTraining = await request('GET', '/api/calendar/workout.zwo?id=' + race.event.id, coach);
+  assert.equal(notTraining.status, 400, 'lo ZWO è della seduta, non della gara');
+  assert.equal(notTraining.body.code, 'workout-not-training');
+  assert.equal((await request('GET', '/api/calendar/workout.zwo?id=ev_inesistente', coach)).status, 404, 'una seduta che non c’è non ha un file');
+  /* Una seduta di un altro atleta: serve a provare che non si scarica. */
+  let foreignSessionId = '';
+  if (adminState.athletes[1]) {
+    const foreign = is('coach: mette una seduta per un altro atleta', await request('POST', '/api/calendar/events', coach, {
+      type: 'allenamento', athleteId: adminState.athletes[1].id, date: '2026-12-09',
+      title: 'Seduta di un altro', minutes: 60, load: 'leggero'
+    }), 200);
+    foreignSessionId = foreign.event.id;
+  }
   is('coach: cambia il carico di un giorno', await request('POST', '/api/athlete/training', coach, {
     athleteId: athleteId, index: 2, load: 'intenso'
   }), 200);
@@ -186,6 +218,14 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
   const nutri = await login(nutriMade.staff.user, nutriMade.password);
   assert.equal(is('nutrizionista: la sessione dice il ruolo', await request('GET', '/api/session', nutri), 200).role, 'nutrizionista');
   is('nutrizionista: archivio', await request('GET', '/api/state', nutri), 200);
+  /* Il carico di un giorno è cambiato e la dieta può seguirlo: il nutrizionista
+     lo sa, e sa anche che tocca a lui correggere il pre e il post della seduta. */
+  const staffNotices = is('nutrizionista: gli avvisi dello staff', await request('GET', '/api/groups', nutri), 200).notifications;
+  assert.equal(
+    staffNotices.some(n => n.kind === 'nutrition-load' && n.to === nutriMade.staff.id && n.meta && n.meta.athleteId === athleteId),
+    true,
+    'il nutrizionista è avvisato del cambio di carico'
+  );
   is('nutrizionista: piano dell’atleta', await request('GET', '/api/athlete/plan?athleteId=' + athleteId, nutri), 200);
   const scheme = { id: 's_giro', name: 'Giorno del giro', load: 'moderato', meals: [] };
   is('nutrizionista: scrive uno schema', await request('PUT', '/api/state', nutri, {
@@ -266,6 +306,17 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
     '/api/channels'
   ]) {
     is('atleta: ' + route, await request('GET', route, athlete), 200);
+  }
+  /* La propria seduta si scarica; quella di un altro atleta no. */
+  const myWorkout = await request('GET', '/api/calendar/workout.zwo?id=' + sessionId, athlete);
+  assert.equal(myWorkout.status, 200, 'l’atleta scarica la propria seduta: ' + JSON.stringify(myWorkout.body).slice(0, 200));
+  assert.match(myWorkout.body.raw || '', /<workout_file>/, 'il file è uno ZWO');
+  if (foreignSessionId) {
+    assert.equal(
+      (await request('GET', '/api/calendar/workout.zwo?id=' + foreignSessionId, athlete)).status,
+      403,
+      'la seduta di un altro atleta non si scarica'
+    );
   }
   is('atleta: registra un pasto', await request('POST', '/api/product/dish', athlete, {
     name: 'Piatto del giro', grams: 250, kcal: 400, p: 20, c: 50, fat: 12, unit: 'porzione'

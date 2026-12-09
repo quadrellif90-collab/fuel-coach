@@ -26,6 +26,7 @@ const bloodBook = require('./blood.js');
 const attachmentsBook = require('./attachments.js');
 const offsiteBook = require('./offsite.js');
 const calendarBook = require('./calendar.js');
+const workoutBook = require('./workout.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
 const privacyBook = require('./privacy.js');
@@ -56,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.97';
+let APP_VERSION = '5.64.98';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1187,10 +1188,19 @@ function readBody(req) {
   });
 }
 
+/* Il corpo si legge una volta sola: una rotta modulare lo legge per decidere
+   (la separazione dei compiti, per esempio) e poi lo rilegge per scrivere.
+   Rileggerlo da un flusso già consumato non risponde mai: si conserva il
+   primo risultato sulla richiesta. */
 async function bodyJson(req) {
+  if (req.fcBody !== undefined) return req.fcBody;
   const raw = await readBody(req);
-  if (!raw) return {};
-  try { return JSON.parse(raw); } catch (e) { return null; }
+  let parsed = {};
+  if (raw) {
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+  }
+  req.fcBody = parsed;
+  return parsed;
 }
 
 function parseCookies(req) {
@@ -3801,6 +3811,13 @@ async function api(req, res, pathname, searchParams) {
       const text = (athlete.name || 'Un atleta') + ': ' + day + ' da «' + result.before + '» a «' + result.after + '»' +
         (mode === 'auto' ? ' — la dieta segue il predefinito del nutrizionista' : ' — la dieta resta quella fissata dal nutrizionista');
       planNotify('training-change', text, athlete, { day: day });
+      /* Il nutrizionista lo deve sapere: la dieta può seguire il carico, e tocca
+         a lui correggere il pre e il post della seduta. */
+      (Array.isArray(state.staff) ? state.staff : []).forEach(function (row) {
+        if (!row || row.disabled) return;
+        if (row.role !== 'nutrizionista' && row.role !== 'nutricoach') return;
+        pushNotificationTo('nutrition-load', row.id, text, { athleteId: athlete.id, day: day, load: result.after });
+      });
     }
     return sendJson(res, 200, Object.assign(planView(athlete), {
       changed: true,
@@ -4358,6 +4375,35 @@ async function api(req, res, pathname, searchParams) {
     });
     res.end(pdf);
     audit(auditFrom(req, sess, 'report', athleteId, { month: month }));
+    return true;
+  }
+
+  /* Il file ZWO di una seduta: lo scarica il coach, o l'atleta a cui è
+     assegnata, e lo carica su Zwift o sul suo rullo. Il file si costruisce dai
+     dati della seduta: durata e carico. */
+  if (pathname === '/api/calendar/workout.zwo' && req.method === 'GET') {
+    const eventId = String((searchParams && searchParams.get('id')) || '');
+    const eventsList = state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
+    const session = eventsList.find(function (row) { return row && row.id === eventId; }) || null;
+    if (!session) return sendJson(res, 404, { error: 'seduta non trovata' });
+    if (session.type !== 'allenamento') return sendJson(res, 400, { error: 'il file ZWO esiste per una seduta di allenamento', code: 'workout-not-training' });
+    if (sess.role === 'atleta') {
+      if (!Array.isArray(session.athleteIds) || session.athleteIds.indexOf(sess.athleteId) < 0) {
+        return sendJson(res, 403, { error: 'questa seduta non è tua' });
+      }
+    } else if (!access.isStaff(sess.role)) {
+      return sendJson(res, 403, { error: 'accesso non consentito' });
+    }
+    const file = workoutBook.zwo(session);
+    if (file.error) return sendJson(res, 400, { error: file.error, code: 'workout-not-usable' });
+    res.writeHead(200, {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="' + file.name + '"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(file.xml)
+    });
+    res.end(file.xml);
+    audit(auditFrom(req, sess, 'workout.zwo', session.id, { minutes: file.minutes, load: file.load }));
     return true;
   }
 
@@ -7123,6 +7169,7 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
+  '/workout.js': ['workout.js', 'application/javascript; charset=utf-8'],
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
   '/gpx.js': ['gpx.js', 'application/javascript; charset=utf-8'],
   '/expenditure.js': ['expenditure.js', 'application/javascript; charset=utf-8'],

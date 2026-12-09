@@ -121,3 +121,17 @@ test('monthName scrive il mese in italiano', function () {
   assert.strictEqual(calendar.monthName(''), '');
   assert.strictEqual(calendar.MONTHS.length, 12);
 });
+
+
+test('la seduta porta durata e carico, e una durata impossibile si ferma', function () {
+  const cleaned = calendar.cleanEvent({
+    title: 'Seduta', startDate: '2026-05-10', type: 'allenamento',
+    minutes: '95', load: 'intenso'
+  });
+  assert.strictEqual(cleaned.event.minutes, 95);
+  assert.strictEqual(cleaned.event.load, 'intenso');
+
+  const capped = calendar.cleanEvent({ title: 'x', startDate: '2026-05-10', minutes: 900 });
+  assert.strictEqual(capped.event.minutes, 600, 'la durata resta nei limiti del calendario');
+  assert.strictEqual(capped.event.load, '', 'un evento senza carico non ne inventa uno');
+});
