@@ -144,6 +144,32 @@
       '</div>';
   }
 
+  /* Accesso con il proprio account alla piattaforma dell'assistente: niente
+     chiave da incollare. La chiave che il fornitore restituisce resta cifrata
+     sul server, legata a chi ha fatto l'accesso. */
+  function loginBlock(status) {
+    if (!status || !Array.isArray(status.login) || !status.login.length) return '';
+    if (!Array.isArray(status.domains) || !status.domains.length) return '';
+    var connected = status.configured && status.method === 'login';
+    var rows = status.login.map(function (row) {
+      return '<div class="list-row">' +
+        '<div class="grow"><b>' + esc(row.label) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(row.note || '') +
+        (row.cost ? ' · ' + esc(row.cost) : '') + '</div></div>' +
+        (connected
+          ? '<span class="chip">collegato' + (status.masked ? ' · ' + esc(status.masked) : '') + '</span>'
+          : '<button class="btn sm primary" data-ai="connect" data-provider="' + esc(row.key) + '">Collega ' + esc(row.label) + '</button>') +
+        '</div>';
+    }).join('');
+    return '<div class="section-title" style="margin:0 0 6px">Collega il tuo account</div>' +
+      '<p class="hint" style="margin:0 0 8px">Entra nel tuo account ' + esc(status.login[0].label) +
+        ': la chiave la crea la piattaforma per questa app e non passa dal browser. ' +
+        (connected ? 'Puoi scollegarla quando vuoi.' : 'Se preferisci, incolla la chiave qui sotto.') + '</p>' +
+      rows +
+      (connected ? '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<button class="btn sm ghost" data-ai="disconnect">Scollega l’account</button></div>' : '');
+  }
+
   function formBlock(status) {
     if (!status) return '<div class="hint">Carico lo stato dell’assistente…</div>';
     var domains = status && Array.isArray(status.domains) ? status.domains : [];
@@ -154,7 +180,7 @@
       return '<p class="hint" style="margin:0">L’indirizzo del fornitore salvato non è più ammesso dal server: cambialo nel riquadro «La tua chiave del fornitore» o togli la chiave. Finché non lo cambi, l’assistente non propone.</p>';
     }
     if (!status || !status.configured) {
-      return '<p class="hint" style="margin:0">Assistente spento: senza la tua chiave del fornitore non genera proposte. I conti del giorno qui sotto funzionano lo stesso.</p>';
+      return '<p class="hint" style="margin:0">Assistente spento: collega il tuo account qui sotto, oppure incolla la tua chiave del fornitore. I conti del giorno qui sotto funzionano lo stesso.</p>';
     }
     var kindOptions = domains.map(function (domain) {
       return '<option value="' + domain + '">' + (domain === 'nutrition' ? 'Nutrizione (schema)' : 'Allenamento (settimana)') + '</option>';
@@ -189,7 +215,11 @@
       ? status.domains.map(function (domain) { return domain === 'nutrition' ? 'nutrizione' : 'allenamento'; }).join(' e ')
       : 'nessun ambito';
     return '<div class="card"><div class="card-head"><h2>Assistente AI</h2>' +
-        '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · ' + esc(status.model) : ' · spento') + '</span></div>' +
+        '<span class="chip">' + esc(ambito) +
+          (status && status.configured
+            ? ' · ' + esc(status.model) + (status.method === 'login' ? ' · account collegato' : '')
+            : ' · spento') + '</span></div>' +
+      loginBlock(status) +
       keyBlock(status) +
       formBlock(status) +
       '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
@@ -291,10 +321,63 @@
     }
   }
 
+  /* Collegare e scollegare l'account della piattaforma: la chiave arriva al
+     server dall'accesso, sigillata, e non passa dal browser. */
+  function connectAccount(provider) {
+    api('POST', '/api/ai/connect', { provider: provider }).then(function (res) {
+      if (res && res.url) { location.href = res.url; return; }
+      toast('Accesso non avviato', true);
+    }).catch(function (error) {
+      toast((error && (error.message || error.error)) || 'Accesso non avviato', true);
+    });
+  }
+
+  function disconnectAccount() {
+    var go = function () {
+      api('POST', '/api/ai/disconnect', {}).then(function (res) {
+        if (res && res.status) cache.status = res.status;
+        cache.loaded = false;
+        toast('Account scollegato: l’assistente è spento');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (error) {
+        toast((error && (error.message || error.error)) || 'Scollegamento non riuscito', true);
+      });
+    };
+    if (FC.util.confirmDialog) {
+      FC.util.confirmDialog('Scollegare l’account', 'L’assistente smette di generare proposte finché non colleghi di nuovo o incolli una chiave. I piani già approvati non cambiano.', 'Scollega', go);
+    } else {
+      go();
+    }
+  }
+
+  /* Ritorno dall'accesso: il fornitore rimanda qui con l'esito. Il messaggio si
+     legge una volta sola, poi l'indirizzo si pulisce. */
+  function readReturn() {
+    if (typeof location === 'undefined' || !location.search) return;
+    var match = /[?&]ai=([^&]+)/.exec(location.search);
+    if (!match) return;
+    var result = '';
+    var detail = '';
+    try { result = decodeURIComponent(match[1]); } catch (e) { result = ''; }
+    var note = /[?&]messaggio=([^&]+)/.exec(location.search);
+    if (note) { try { detail = decodeURIComponent(note[1]); } catch (e) { detail = ''; } }
+    var text = result === 'ok'
+      ? 'Account collegato: l’assistente è acceso'
+      : result === 'annullato'
+        ? 'Accesso annullato: niente è cambiato'
+        : 'Accesso non riuscito' + (detail ? ': ' + detail : '');
+    toast(text, result !== 'ok' && result !== 'annullato');
+    try { history.replaceState({}, '', location.pathname + (location.hash || '')); } catch (e) { /* indirizzo non modificabile */ }
+    cache.loaded = false;
+  }
+  readReturn();
+
   document.addEventListener('click', function (event) {
     var el = event.target && event.target.closest ? event.target.closest('[data-ai]') : null;
     if (!el) return;
     var action = el.getAttribute('data-ai');
+    if (action === 'connect') { event.preventDefault(); connectAccount(el.getAttribute('data-provider') || 'openrouter'); return; }
+    if (action === 'disconnect') { event.preventDefault(); disconnectAccount(); return; }
     if (action === 'save-key') { event.preventDefault(); saveKey(); return; }
     if (action === 'clear-key') { event.preventDefault(); clearKey(); return; }
     if (action === 'generate') { event.preventDefault(); generate(); return; }

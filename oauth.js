@@ -113,6 +113,23 @@ const PROVIDERS = {
     envKeys: [],
     console: 'https://api.slack.com/messaging/webhooks',
     note: 'Ogni atleta o il coach incolla l’indirizzo del proprio webhook Slack.'
+  },
+  openrouter: {
+    key: 'openrouter',
+    kind: 'ai',
+    label: 'OpenRouter',
+    /* Accesso con PKCE: non serve una credenziale dell'applicazione (niente
+       client id né secret), perché è la persona che autorizza il proprio account.
+       Al fornitore arriva solo la sfida SHA-256 del verifier. */
+    flow: 'oauth2-pkce',
+    authorizeUrl: 'https://openrouter.ai/auth',
+    tokenUrl: 'https://openrouter.ai/api/v1/auth/keys',
+    apiBase: 'https://openrouter.ai/api/v1',
+    model: 'openai/gpt-4o-mini',
+    envKeys: [],
+    console: 'https://openrouter.ai/settings/keys',
+    cost: 'nessun costo per il servizio: si usa il credito dell’account collegato',
+    note: 'La persona entra nel proprio account OpenRouter e l’app riceve una chiave sua: non si incolla niente. La chiave resta cifrata sul server e si revoca dai collegamenti.'
   }
 };
 
@@ -669,6 +686,59 @@ function randomState() {
   return crypto.randomBytes(16).toString('hex');
 }
 
+/* ---------------- accesso al fornitore AI con PKCE ----------------
+   Il verifier resta sul server; al fornitore va solo la sfida SHA-256. Chi
+   intercetta il codice di ritorno non può scambiarlo senza il verifier, quindi
+   la chiave dell'account non si ruba dalla cronologia del browser. */
+function pkceVerifier() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+function pkceChallenge(verifier) {
+  return crypto.createHash('sha256').update(String(verifier || ''), 'utf8').digest('base64url');
+}
+
+function pkceAuthorizeUrl(options) {
+  const opts = options || {};
+  const callbackUrl = String(opts.callbackUrl || '');
+  const verifier = String(opts.verifier || '');
+  if (!/^https:\/\/[^\s]+$/.test(callbackUrl)) return { ok: false, error: 'il ritorno deve essere un indirizzo HTTPS' };
+  if (!verifier) return { ok: false, error: 'manca il verifier dell’accesso' };
+  const url = new URL(PROVIDERS.openrouter.authorizeUrl);
+  url.searchParams.set('callback_url', callbackUrl);
+  url.searchParams.set('code_challenge', pkceChallenge(verifier));
+  url.searchParams.set('code_challenge_method', 'S256');
+  if (opts.state) url.searchParams.set('state', String(opts.state));
+  if (opts.label) url.searchParams.set('key_label', String(opts.label).slice(0, 40));
+  return { ok: true, url: url.toString() };
+}
+
+/* Scambio del codice: la richiesta si costruisce qui e la esegue il server. */
+function pkceTokenRequest(options) {
+  const opts = options || {};
+  const code = String(opts.code || '');
+  const verifier = String(opts.verifier || '');
+  if (!code) return { ok: false, error: 'manca il codice di autorizzazione' };
+  if (!verifier) return { ok: false, error: 'manca il verifier dell’accesso' };
+  return {
+    ok: true,
+    url: PROVIDERS.openrouter.tokenUrl,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ code: code, code_verifier: verifier, code_challenge_method: 'S256' })
+  };
+}
+
+/* La chiave che torna vale per l'account della persona: vuota o troppo corta
+   non si accetta, perché un collegamento rotto è peggio di nessun collegamento. */
+function normalizePkceKey(payload) {
+  const key = payload && typeof payload === 'object' ? String(payload.key || '').trim() : '';
+  if (!key || key.length < 8 || key.length > 200) {
+    return { ok: false, error: 'il fornitore non ha restituito una chiave valida' };
+  }
+  return { ok: true, key: key };
+}
+
 module.exports = {
   TRAINING,
   NUTRITION,
@@ -695,5 +765,10 @@ module.exports = {
   garminTokenExpiry,
   nutritionSearch,
   normalizeFoods,
-  randomState
+  randomState,
+  pkceVerifier,
+  pkceChallenge,
+  pkceAuthorizeUrl,
+  pkceTokenRequest,
+  normalizePkceKey
 };

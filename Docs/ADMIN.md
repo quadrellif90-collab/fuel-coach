@@ -114,6 +114,14 @@ produzione.
   (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo mascherata. Le variabili
   `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal server; senza
   `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Collegare il proprio account (OpenRouter)**: nella stessa scheda, riquadro
+  **Collega il tuo account**, il pulsante *Collega OpenRouter* porta la persona
+  nel proprio account OpenRouter e torna all'app: la chiave la crea la piattaforma
+  e arriva già cifrata sul server, senza incollare niente. Serve un indirizzo
+  **HTTPS** (o `localhost` in prova), perché su HTTP il codice di ritorno
+  viaggerebbe in chiaro. Lo `state` del ritorno è monouso e scade in dieci
+  minuti; *Scollega l'account* toglie la chiave. Le altre piattaforme
+  compatibili (`/chat/completions`) si collegano con la chiave, come prima.
   L'indirizzo del fornitore deve essere HTTPS e avere un nome ammesso: quelli
   predefiniti più quelli in `FC_AI_ALLOWED_HOSTS` (separati da virgola). Un
   indirizzo salvato che non è più ammesso blocca le proposte finché la persona

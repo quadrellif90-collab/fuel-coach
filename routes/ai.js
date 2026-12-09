@@ -16,6 +16,7 @@ const A = require('../ai.js');
 const AUTO = require('../auto.js');
 const secretsBook = require('../secrets.js');
 const outbound = require('../outbound.js');
+const oauthBook = require('../oauth.js');
 
 const list = value => Array.isArray(value) ? value : [];
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
@@ -44,6 +45,27 @@ function rateHit(identity) {
 
 function providerHost(baseUrl) {
   try { return new URL(baseUrl).host; } catch (e) { return ''; }
+}
+
+/* Accesso con login (OpenRouter): lo `state` è monouso, legato alla persona, e
+   scade in dieci minuti. Il verifier resta qui e non finisce mai in un URL. */
+const CONNECT_TTL_MS = 10 * 60 * 1000;
+const connects = new Map();
+
+/* Le piattaforme che si collegano con il proprio account, senza incollare niente. */
+function loginCatalog() {
+  return ['openrouter'].map(function (key) {
+    const info = oauthBook.PROVIDERS[key];
+    return {
+      key: key,
+      label: info.label,
+      console: info.console,
+      cost: info.cost,
+      note: info.note,
+      model: info.model,
+      baseUrl: info.apiBase
+    };
+  });
 }
 
 /* Una richiesta al fornitore, con un tetto di tempo: un modello lento non deve
@@ -86,7 +108,7 @@ function profileOf(ctx) {
   if (!box) return null;
   let key = '';
   try { key = box.keySealed ? secretsBook.open(box.keySealed) : ''; } catch (e) { key = ''; }
-  return { key: key || '', model: box.model || '', baseUrl: box.baseUrl || '', masked: box.masked || '', updatedAt: Number(box.updatedAt) || 0 };
+  return { key: key || '', model: box.model || '', baseUrl: box.baseUrl || '', masked: box.masked || '', updatedAt: Number(box.updatedAt) || 0, provider: box.provider || '', method: box.method || 'key', account: box.account || '', connectedAt: Number(box.connectedAt) || 0 };
 }
 
 function configFor(ctx) {
@@ -105,9 +127,17 @@ function statusFor(role, config, profile) {
     host: config.configured ? providerHost(config.baseUrl) : '',
     /* La chiave non esce: solo le ultime quattro cifre, per riconoscerla. */
     masked: profile && profile.masked ? profile.masked : '',
+    /* Da dove arriva la chiave: collegando l'account o incollandola. */
+    provider: profile && profile.provider ? String(profile.provider) : '',
+    method: profile && profile.method ? String(profile.method) : (config.configured ? 'key' : ''),
+    account: profile && profile.account ? String(profile.account) : '',
+    connectedAt: profile && profile.connectedAt ? Number(profile.connectedAt) : 0,
     endpointAllowed: outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS),
     domains: A.domainsFor(role),
-    promptVersion: A.PROMPT_VERSION
+    promptVersion: A.PROMPT_VERSION,
+    /* Le piattaforme con accesso: la persona entra nel proprio account e la
+       chiave arriva qui cifrata, senza incollare niente. */
+    login: loginCatalog()
   };
 }
 
@@ -133,6 +163,67 @@ async function handle(ctx) {
   if (path === '/api/ai/status' && method === 'GET') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff', code: 'ai-staff-only' });
     return ctx.json(ctx.res, 200, statusFor(role, config, mine));
+  }
+
+  /* Collegare l'account del fornitore invece di incollare una chiave: la
+     persona entra nel proprio account e torna qui. La chiave che il fornitore
+     restituisce resta cifrata sul server, legata a chi l'ha collegata. */
+  if (path === '/api/ai/connect' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const wanted = String(body.provider || 'openrouter').slice(0, 20);
+    if (!A.domainsFor(role).length) {
+      return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff che ha quell’ambito', code: 'ai-staff-only' });
+    }
+    const info = oauthBook.PROVIDERS[wanted];
+    if (!info || info.flow !== 'oauth2-pkce') {
+      return ctx.json(ctx.res, 400, { error: 'questa piattaforma si collega con la chiave, non con l’accesso', code: 'ai-connect-provider' });
+    }
+    if (!secretsBook.available()) {
+      return ctx.json(ctx.res, 503, { error: 'cifratura non disponibile: manca FC_SECRET_KEY sul server', code: 'ai-key-unavailable' });
+    }
+    const origin = String(ctx.origin || '');
+    /* Il ritorno deve essere HTTPS (o localhost in prova): su HTTP il codice
+       viaggia in chiaro e PKCE non basta a proteggerlo. */
+    const secure = /^https:\/\//.test(origin) || /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
+    if (!secure) {
+      return ctx.json(ctx.res, 400, { error: 'l’accesso richiede HTTPS: apri l’app dal sito pubblicato', code: 'ai-connect-insecure' });
+    }
+    const verifier = oauthBook.pkceVerifier();
+    const state = oauthBook.randomState();
+    const made = oauthBook.pkceAuthorizeUrl({
+      callbackUrl: origin + '/api/ai/callback',
+      verifier: verifier,
+      state: state,
+      label: 'Fuel Coach'
+    });
+    if (!made.ok) return ctx.json(ctx.res, 400, { error: made.error, code: 'ai-connect-invalid' });
+    const now = Date.now();
+    /* Un tetto alla memoria: le richieste scadute non servono più. */
+    connects.forEach(function (row, name) { if (!row || now - row.createdAt > CONNECT_TTL_MS) connects.delete(name); });
+    if (connects.size > 200) connects.delete(connects.keys().next().value);
+    connects.set(state, { identity: String(ctx.identity || ''), provider: wanted, verifier: verifier, createdAt: now });
+    ctx.audit('ai.connect', String(ctx.identity || ''), { provider: wanted });
+    return ctx.json(ctx.res, 200, { ok: true, url: made.url, providers: loginCatalog() });
+  }
+
+  /* Scollegare l'account: la chiave ricevuta dall'accesso si toglie insieme
+     alle impostazioni, così il fornitore non resta collegato a chi non vuole. */
+  if (path === '/api/ai/disconnect' && method === 'POST') {
+    if (!A.domainsFor(role).length) {
+      return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff che ha quell’ambito', code: 'ai-staff-only' });
+    }
+    const profiles = ctx.state.aiProfiles && typeof ctx.state.aiProfiles === 'object' ? ctx.state.aiProfiles : {};
+    const previous = profiles[ctx.identity] || null;
+    ctx.state.aiProfiles = profiles;
+    if (!previous) return ctx.json(ctx.res, 200, { ok: true, status: statusFor(role, configFor(ctx), null) });
+    delete profiles[ctx.identity];
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      profiles[ctx.identity] = previous;
+      return ctx.json(ctx.res, 503, { error: 'scollegamento non salvato: riprova', code: 'ai-save' });
+    }
+    ctx.audit('ai.disconnect', String(ctx.identity || ''), { provider: String(previous.provider || '') });
+    return ctx.json(ctx.res, 200, { ok: true, status: statusFor(role, configFor(ctx), null) });
   }
 
   if (path === '/api/auto/daily' && method === 'GET') {
@@ -399,4 +490,77 @@ async function handle(ctx) {
   return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
 }
 
-module.exports = { handle, statusFor };
+/* ---------------- ritorno pubblico dall'accesso ----------------
+   Il browser torna dal fornitore con un rimando: la richiesta è pubblica, ma lo
+   `state` monouso la lega alla persona che ha iniziato l'accesso. Il codice si
+   scambia subito, la chiave si sigilla e resta sul server: al browser si torna
+   con l'esito, mai con la chiave. */
+async function publicHandle(ctx) {
+  const path = ctx.pathname;
+  if (path !== '/api/ai/callback' || ctx.req.method !== 'GET') return false;
+  const state = String(ctx.params.get('state') || '').slice(0, 80);
+  const code = String(ctx.params.get('code') || '').slice(0, 2000);
+  const denied = String(ctx.params.get('error') || '');
+  const entry = connects.get(state);
+  connects.delete(state);
+  const origin = String(ctx.origin || '');
+
+  function back(result, detail) {
+    const target = (origin || '') + '/?ai=' + encodeURIComponent(result) +
+      (detail ? '&messaggio=' + encodeURIComponent(String(detail).slice(0, 160)) : '');
+    ctx.res.writeHead(302, { Location: target || '/' });
+    ctx.res.end();
+    return true;
+  }
+
+  if (denied) return back('annullato', denied);
+  if (!entry || Date.now() - entry.createdAt > CONNECT_TTL_MS) {
+    return back('scaduto', 'L’accesso è scaduto o non è più valido: riprova dall’app.');
+  }
+  if (!secretsBook.available()) {
+    return back('errore', 'FC_SECRET_KEY non impostata: la chiave non si può salvare in modo sicuro.');
+  }
+  if (!code) return back('errore', 'Il fornitore non ha restituito il codice di accesso.');
+  const request = oauthBook.pkceTokenRequest({ code: code, verifier: entry.verifier });
+  if (!request.ok) return back('errore', request.error);
+  try {
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: request.body,
+      signal: AbortSignal.timeout(20000)
+    });
+    const text = await response.text().catch(function () { return ''; });
+    let payload = {};
+    try { payload = JSON.parse(text || '{}'); } catch (e) { payload = {}; }
+    if (!response.ok) {
+      return back('errore', payload && payload.error
+        ? String(payload.error)
+        : 'Scambio del codice non riuscito (HTTP ' + response.status + ').');
+    }
+    const token = oauthBook.normalizePkceKey(payload);
+    if (!token.ok) return back('errore', token.error);
+    const info = oauthBook.PROVIDERS[entry.provider] || oauthBook.PROVIDERS.openrouter;
+    const profiles = ctx.state.aiProfiles && typeof ctx.state.aiProfiles === 'object' ? ctx.state.aiProfiles : {};
+    ctx.state.aiProfiles = profiles;
+    profiles[entry.identity] = {
+      provider: entry.provider,
+      method: 'login',
+      baseUrl: info.apiBase,
+      model: info.model,
+      keySealed: secretsBook.seal(token.key),
+      masked: secretsBook.mask(token.key),
+      account: info.label,
+      connectedAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) return back('errore', 'La chiave non è stata salvata: riprova.');
+    ctx.audit('ai.connected', entry.identity, { provider: entry.provider });
+    return back('ok');
+  } catch (e) {
+    return back('errore', (e && e.message) || 'fornitore non raggiungibile');
+  }
+}
+
+module.exports = { handle, publicHandle, statusFor, profileOf, configFor, CONNECT_TTL_MS };

@@ -286,3 +286,97 @@ test('la data di un giorno già passato slitta alla settimana dopo', function ()
   assert.equal(A.dateForDay('2026-12-02', 0), '2026-12-07', 'il lunedì passato va alla settimana dopo');
   assert.equal(A.weekStart('non-una-data'), '');
 });
+
+
+/* Accesso con il proprio account al fornitore: niente chiave da incollare. La
+   rotta si prova senza rete, perché lo scambio del codice avviene solo nel
+   ritorno dal fornitore. */
+function connectCtx(overrides) {
+  const capture = { code: 0, body: null, redirect: '' };
+  const base = {
+    pathname: '/api/ai/connect',
+    req: { method: 'POST' },
+    params: new URLSearchParams(),
+    role: 'coach',
+    isStaff: true,
+    selfId: '',
+    identity: 'st_prova',
+    origin: 'https://fuel-coach.example',
+    state: {},
+    ready: true,
+    settings: {},
+    today: '2026-12-02',
+    body: async function () { return { provider: 'openrouter' }; },
+    save: async function () { return true; },
+    audit: function () {},
+    json: function (res, code, payload) { capture.code = code; capture.body = payload; return true; }
+  };
+  const box = { capture: capture, ctx: Object.assign(base, overrides || {}) };
+  box.ctx.res = { writeHead: function (code, headers) { capture.code = code; capture.redirect = headers && headers.Location || ''; }, end: function () {} };
+  return box;
+}
+
+test('l’accesso al fornitore è dello staff con un ambito, e solo su HTTPS', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const saved = process.env.FC_SECRET_KEY;
+  try {
+    process.env.FC_SECRET_KEY = '00'.repeat(32);
+
+    /* L’atleta non propone piani, quindi non collega nessun fornitore. */
+    const athlete = connectCtx({ role: 'atleta', identity: 'a1' });
+    await aiRoutes.handle(athlete.ctx);
+    assert.equal(athlete.capture.code, 403);
+    assert.equal(athlete.capture.body.code, 'ai-staff-only');
+
+    /* Su HTTP il codice di ritorno viaggerebbe in chiaro. */
+    const insecure = connectCtx({ origin: 'http://fuel-coach.example' });
+    await aiRoutes.handle(insecure.ctx);
+    assert.equal(insecure.capture.code, 400);
+    assert.equal(insecure.capture.body.code, 'ai-connect-insecure');
+
+    const ok = connectCtx({});
+    await aiRoutes.handle(ok.ctx);
+    assert.equal(ok.capture.code, 200);
+    const url = new URL(ok.capture.body.url);
+    assert.equal(url.origin + url.pathname, 'https://openrouter.ai/auth');
+    assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+    assert.equal(url.searchParams.get('callback_url'), 'https://fuel-coach.example/api/ai/callback');
+    assert.ok(url.searchParams.get('state'), 'lo state monouso lega il ritorno alla persona');
+    assert.ok(typeof url.searchParams.get('code_challenge') === 'string' && url.searchParams.get('code_challenge').length > 20);
+    assert.ok(ok.capture.body.providers.some(function (row) { return row.key === 'openrouter'; }), 'la piattaforma si può collegare');
+
+    /* Chi ha solo la chiave non vede il collegamento: lo stato dice come è
+       arrivata la chiave, e le piattaforme disponibili. */
+    const A2 = require('../ai.js');
+    const status = aiRoutes.statusFor('nutrizionista', A2.config({}), null);
+    assert.equal(status.configured, false);
+    assert.ok(Array.isArray(status.login) && status.login.some(function (row) { return row.key === 'openrouter'; }));
+    const connected = aiRoutes.statusFor('coach', A2.config({ AI_API_KEY: 'sk-or-v1-abcdef123456' }), { provider: 'openrouter', method: 'login', account: 'OpenRouter', masked: '3456' });
+    assert.equal(connected.method, 'login');
+    assert.equal(connected.provider, 'openrouter');
+  } finally {
+    if (saved === undefined) delete process.env.FC_SECRET_KEY;
+    else process.env.FC_SECRET_KEY = saved;
+  }
+});
+
+test('un ritorno senza state valido non collega niente e lo dice', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const box = connectCtx({ pathname: '/api/ai/callback', req: { method: 'GET' } });
+  box.ctx.params = new URLSearchParams('state=inventato&code=codice-1');
+  box.ctx.sess = null;
+  const handled = await aiRoutes.publicHandle(box.ctx);
+  assert.equal(handled, true);
+  assert.equal(box.capture.code, 302, 'si torna all’app con l’esito');
+  assert.match(box.capture.redirect, /ai=scaduto/, 'lo state monouso non vale due volte');
+  assert.doesNotMatch(box.capture.redirect, /codice-1/, 'il codice non resta nell’indirizzo');
+});
+
+test('un ritorno annullato dal fornitore non cambia niente', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const box = connectCtx({ pathname: '/api/ai/callback', req: { method: 'GET' } });
+  box.ctx.params = new URLSearchParams('error=access_denied');
+  const handled = await aiRoutes.publicHandle(box.ctx);
+  assert.equal(handled, true);
+  assert.match(box.capture.redirect, /ai=annullato/);
+});

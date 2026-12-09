@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '4.94.90';
+let APP_VERSION = '5.4.91';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3389,6 +3389,13 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/connections/callback') {
     const handledByConnections = await connectionRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
     if (handledByConnections) return true;
+  }
+
+  /* Ritorno dall'accesso al fornitore AI: arriva dal browser con un rimando,
+     quindi è pubblica, ma lo `state` monouso la lega alla persona. */
+  if (pathname === '/api/ai/callback') {
+    const handledByAi = await aiRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
+    if (handledByAi) return true;
   }
 
   /* Sveglia periodica dall'esterno (GitHub Actions, cron-job.org): prende il

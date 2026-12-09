@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **4.94.90** (vedi `CHANGELOG.md`).
+Versione corrente: **5.4.91** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -127,7 +127,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa piano — uno schema nuovo (o la riscrittura di uno schema scelto dalla persona, che tiene il suo identificativo), il giorno assegnato e l'eventuale predefinito del carico per la nutrizione; eventi di calendario e carico del giorno per l'allenamento. Il registro dice chi ha proposto e chi ha approvato.
 - **L'AI propone anche alimenti nuovi, ma non li inventa in silenzio**: usa gli alimenti della libreria e i giorni 0–6; può proporre alimenti nuovi con i valori per 100 g (le calorie incoerenti si ricalcolano dai macro 4/4/9, i valori fuori scala si fermano ai limiti). Restano nella proposta e entrano in libreria solo con l'approvazione, segnati `source: 'ai'` e `verified: false`; un nome che esiste già non si duplica, un alimento senza valori utilizzabili non entra, e i riferimenti sconosciuti si scartano e si contano (`unknown`).
 - **Allergeni** in interfaccia: nella scheda dell'atleta il nutrizionista spunta gli allergeni (`GET`/`POST /api/coaching/allergens`), salva, e vede quali alimenti degli schemi della settimana li contengono e quali non dichiarano niente (da controllare sull'etichetta); l'assistente scarta un alimento che contiene un allergene invece di proporlo.
-- **La chiave è della persona**: `GET /api/ai/status` dice `configured` e `masked` di chi guarda; `POST /api/ai/key` salva, sostituisce o toglie la propria chiave (sigillata con `secrets.js`, mai restituita in chiaro, `503 ai-key-unavailable` se manca `FC_SECRET_KEY`). Senza chiave l'assistente è spento e il riquadro spiega come accenderlo: la generazione non compare.
+- **La chiave è della persona**: `GET /api/ai/status` dice `configured`, `masked`, `provider` e `method` di chi guarda; `POST /api/ai/key` salva, sostituisce o toglie la propria chiave (sigillata con `secrets.js`, mai restituita in chiaro, `503 ai-key-unavailable` se manca `FC_SECRET_KEY`). Senza chiave l'assistente è spento e il riquadro spiega come accenderlo: la generazione non compare.
+- **Si collega il proprio account, senza incollare chiavi**: `POST /api/ai/connect` avvia l'accesso a OpenRouter con PKCE (`https://openrouter.ai/auth` → `callback_url` con `code_challenge` S256); il ritorno è pubblico ma legato alla persona da uno `state` monouso di dieci minuti, e il codice si scambia in `POST https://openrouter.ai/api/v1/auth/keys` → la chiave arriva già cifrata sul server. Il verifier non esce mai dal server, la chiave non torna al browser, e `POST /api/ai/disconnect` la toglie. Il ritorno richiede HTTPS (o localhost in prova), così il codice non viaggia in chiaro.
 - **Conti del giorno calcolati da soli** (`auto.js`, `GET /api/auto/daily`): carico del giorno, schema effettivo, fabbisogno che ne segue, quanto è registrato, acqua, peso con la differenza sulle misure di almeno sette giorni, minuti degli ultimi sette giorni e **cosa manca**. Nessun dato mancante viene trasformato in una stima.
 
 ### Sicurezza

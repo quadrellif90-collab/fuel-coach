@@ -1,7 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.94.90 (il menù ideale si applica
-a un giorno, alla settimana o al mese).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.4.91 (l’assistente si accende
+collegando il proprio account OpenRouter, senza incollare chiavi).
+
+## Rilascio 5.4.91 — l’account al posto della chiave
+
+- **Cosa ha chiesto**: per la parte AI, per tutti, poter fare accesso a
+  OpenRouter (o un’altra piattaforma) con il proprio account, senza incollare la
+  chiave, e far salvare al sito le proprie impostazioni.
+- **Come funziona**: `POST /api/ai/connect` costruisce l’indirizzo di OpenRouter
+  con PKCE (`callback_url`, `code_challenge` S256, `state`); la persona entra nel
+  proprio account; il ritorno `/api/ai/callback` scambia il codice in
+  `https://openrouter.ai/api/v1/auth/keys` e sigilla la chiave in
+  `aiProfiles[identità]` con `provider`, `method: 'login'`, `masked`, `account`,
+  `baseUrl` e `model`. Da lì l’assistente usa quella chiave come le altre.
+- **Le difese**: il verifier non esce dal server; lo `state` è monouso e scade in
+  dieci minuti; il codice si scambia una volta; il ritorno richiede HTTPS (o
+  localhost in prova) perché su HTTP il codice viaggerebbe in chiaro; la chiave
+  non torna mai al browser; `POST /api/ai/disconnect` la toglie. La chiave
+  manuale resta per le altre piattaforme compatibili.
+- **L’interfaccia**: riquadro «Collega il tuo account» nella scheda Piano, con
+  stato «account collegato», «Scollega l’account» e il messaggio di ritorno letto
+  una volta sola (l’indirizzo si pulisce).
+- **Prove**: `test/oauth.test.js` e `test/ai.test.js`, senza rete: lo scambio si
+  prova nei valori che si mandano, non chiamando il fornitore.
+- **Non verificato**: un accesso reale a OpenRouter (serve un account) e il
+  deploy della 5.4.91.
 
 ## Rilascio 4.94.90 — il menù ideale dove serve, e chi lo sceglie
 

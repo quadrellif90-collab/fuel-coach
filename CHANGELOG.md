@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.4.91] — 2026-12-09
+
+### L’assistente si accende collegando il proprio account, senza incollare chiavi
+
+- **Il difetto**: per usare l’assistente ogni persona doveva procurarsi una
+  chiave API e incollarla. Chi non sa dove prenderla restava spento, e la chiave
+  copiata è un segreto che si perde, si duplica e si revoca male.
+- **La correzione**: `POST /api/ai/connect` avvia l’accesso a **OpenRouter** con
+  PKCE: la persona entra nel proprio account e torna all’app. Il verifier resta
+  sul server, al fornitore va solo la sfida SHA-256, e il codice di ritorno si
+  scambia in `POST https://openrouter.ai/api/v1/auth/keys`. La chiave che torna
+  arriva **già cifrata** sul server, legata a chi ha fatto l’accesso (`aiProfiles`
+  → `provider`, `method: 'login'`, `masked`, `account`), e non passa mai dal
+  browser. `POST /api/ai/disconnect` la toglie.
+- **Sicurezza del ritorno**: la rotta `/api/ai/callback` è pubblica perché il
+  browser torna dal fornitore, ma uno `state` monouso di dieci minuti la lega alla
+  persona; senza, il ritorno dice «scaduto» e non collega niente. Serve HTTPS (o
+  localhost in prova), così il codice non viaggia in chiaro. La chiave manuale
+  resta per le altre piattaforme compatibili con `/chat/completions`.
+- **Interfaccia**: nella scheda Piano, riquadro *Collega il tuo account* con il
+  pulsante **Collega OpenRouter**, lo stato «account collegato» e
+  **Scollega l’account**; il ritorno mostra l’esito e pulisce l’indirizzo.
+- **Prove**: `test/oauth.test.js` (verifier e sfida S256, indirizzo, scambio,
+  chiave rifiutata se vuota o corta) e `test/ai.test.js` (atleta 403, HTTP 400,
+  avvio 200 con `state`, ritorno scaduto e ritorno annullato senza rete).
+
 ## [4.94.90] — 2026-12-08
 
 ### Il menù ideale si applica a un giorno, alla settimana o al mese

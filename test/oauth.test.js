@@ -5,6 +5,65 @@ const assert = require('node:assert');
 const crypto = require('crypto');
 const oauth = require('../oauth.js');
 
+test('l’accesso al fornitore AI usa PKCE: al fornitore va solo la sfida SHA-256', function () {
+  const verifier = oauth.pkceVerifier();
+  assert.match(verifier, /^[A-Za-z0-9_-]{43}$/, 'il verifier è base64url di 32 byte');
+  const challenge = oauth.pkceChallenge(verifier);
+  assert.match(challenge, /^[A-Za-z0-9_-]{43}$/, 'la sfida è base64url senza riempimento');
+  const expected = crypto.createHash('sha256').update(verifier, 'utf8').digest('base64url');
+  assert.strictEqual(challenge, expected);
+  assert.notStrictEqual(oauth.pkceVerifier(), verifier, 'un verifier nuovo per ogni accesso');
+
+  /* L’indirizzo porta al fornitore il ritorno, la sfida e lo state: il
+     verifier non compare da nessuna parte. */
+  const made = oauth.pkceAuthorizeUrl({
+    callbackUrl: 'https://fuel-coach.example/api/ai/callback',
+    verifier: verifier,
+    state: 'stato-monouso',
+    label: 'Fuel Coach'
+  });
+  assert.equal(made.ok, true, made.error || '');
+  const url = new URL(made.url);
+  assert.equal(url.origin + url.pathname, 'https://openrouter.ai/auth');
+  assert.equal(url.searchParams.get('callback_url'), 'https://fuel-coach.example/api/ai/callback');
+  assert.equal(url.searchParams.get('code_challenge'), challenge);
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(url.searchParams.get('state'), 'stato-monouso');
+  assert.equal(url.searchParams.get('key_label'), 'Fuel Coach');
+  assert.equal(made.url.indexOf(verifier), -1, 'il verifier non esce dal server');
+});
+
+test('senza ritorno HTTPS o senza verifier l’accesso non si avvia', function () {
+  assert.ok(oauth.pkceAuthorizeUrl({ callbackUrl: 'http://fuel-coach.example/api/ai/callback', verifier: 'v' }).ok === false);
+  assert.ok(oauth.pkceAuthorizeUrl({ callbackUrl: 'https://fuel-coach.example/api/ai/callback', verifier: '' }).ok === false);
+});
+
+test('lo scambio del codice porta codice e verifier e nient’altro', function () {
+  const request = oauth.pkceTokenRequest({ code: 'codice-1', verifier: 'verifier-1' });
+  assert.equal(request.ok, true, request.error || '');
+  assert.equal(request.url, 'https://openrouter.ai/api/v1/auth/keys');
+  assert.equal(request.method, 'POST');
+  const body = JSON.parse(request.body);
+  assert.deepEqual(body, { code: 'codice-1', code_verifier: 'verifier-1', code_challenge_method: 'S256' });
+  assert.ok(oauth.pkceTokenRequest({ code: '', verifier: 'v' }).ok === false);
+  assert.ok(oauth.pkceTokenRequest({ code: 'c', verifier: '' }).ok === false);
+
+  /* La chiave che torna vale per l’account della persona: vuota o troppo corta
+     non si accetta. */
+  assert.deepEqual(oauth.normalizePkceKey({ key: 'sk-or-v1-abcdef123456' }), { ok: true, key: 'sk-or-v1-abcdef123456' });
+  assert.equal(oauth.normalizePkceKey({ key: 'corta' }).ok, false);
+  assert.equal(oauth.normalizePkceKey({}).ok, false);
+  assert.equal(oauth.normalizePkceKey(null).ok, false);
+});
+
+test('il fornitore AI dichiara di collegarsi con l’accesso, non con la chiave', function () {
+  const info = oauth.PROVIDERS.openrouter;
+  assert.equal(info.kind, 'ai');
+  assert.equal(info.flow, 'oauth2-pkce');
+  assert.equal(info.apiBase, 'https://openrouter.ai/api/v1');
+  assert.deepEqual(info.envKeys, [], 'nessuna credenziale dell’app da configurare');
+});
+
 test('percentEncode segue RFC 3986', function () {
   assert.strictEqual(oauth.percentEncode('a b'), 'a%20b');
   assert.strictEqual(oauth.percentEncode('a+b'), 'a%2Bb');
