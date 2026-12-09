@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.54.96] — 2026-12-09
+
+### Il motore dell’assistente, eseguito per ogni ruolo
+
+- **La domanda**: l’assistente funziona per tutti? La prova nuova
+  `test/ai-engine.test.js` esegue il motore per **coach, nutrizionista,
+  nutricoach, amministratore e atleta** con una risposta finta del fornitore —
+  la stessa forma JSON che il fornitore deve dare — quindi senza rete, senza
+  chiavi e senza credito.
+- **Per ogni ruolo e per ogni suo ambito** si prova: il contesto chiuso (solo
+  alimenti e giorni veri), i due messaggi, la normalizzazione della risposta, e
+  l’applicazione con l’approvazione — una seduta in calendario più il carico per
+  l’allenamento; uno schema nuovo, la dieta del giorno e il predefinito del carico
+  per la nutrizione (senza toccare il carico).
+- **E ciò che deve rifiutare**: l’ambito di un altro ruolo (`allowed` falso) e,
+  senza chiave, il motore spento che non cambia niente (`calendar` e `schemes`
+  restano come sono).
+- **Il limite dichiarato**: la **chiamata al fornitore** (HTTPS con la chiave
+  della persona) non si esegue qui — una generazione vera richiede un account
+  collegato o una chiave con credito. Tutto il resto del motore sì.
+
 ## [5.44.95] — 2026-12-09
 
 ### Altri quattro difetti, trovati leggendo il codice dopo il giro dei ruoli

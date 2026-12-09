@@ -1,7 +1,24 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.44.95 (altri quattro difetti,
-trovati leggendo il codice dopo il giro dei ruoli).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.54.96 (il motore dell’assistente,
+eseguito per ogni ruolo).
+
+## Rilascio 5.54.96 — il motore per tutti, eseguito
+
+- **Cosa ha chiesto**: se il motore dell’assistente funziona per tutti.
+- **Come l’ho verificato**: `test/ai-engine.test.js` esegue il motore per coach,
+  nutrizionista, nutricoach, amministratore e atleta con una risposta finta del
+  fornitore (la stessa forma JSON che il fornitore deve dare): contesto chiuso,
+  due messaggi, normalizzazione, applicazione con l’approvazione — e i rifiuti
+  dell’ambito altrui e del motore spento. Nessuna rete, nessuna chiave, nessun
+  credito.
+- **Esito**: funziona per tutti e cinque i ruoli, ognuno nel proprio ambito —
+  allenamento per coach e atleta (il proprio), nutrizione per il nutrizionista,
+  entrambi per nutricoach e amministratore.
+- **Il limite**: la chiamata al fornitore (HTTPS con la chiave personale) non si
+  esegue qui: una generazione vera richiede un account collegato o una chiave con
+  credito. Senza, l’assistente resta spento e lo dice (`ai-not-configured`).
+- **Non verificato**: una generazione reale e il deploy della 5.54.96.
 
 ## Rilascio 5.44.95 — la caccia agli errori, dopo il giro
 
