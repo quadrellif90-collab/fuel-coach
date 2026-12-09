@@ -14,6 +14,24 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 | Database | Supabase, tabella `fuel_state` (stato), `fuel_state_history` (copie orarie) e bucket `fuel-backups` (copie giornaliere) |
 | Log del servizio | Render → il servizio → Logs |
 
+## Pubblicare una nuova versione
+
+1. **Auto-deploy acceso**: un push su `main` pubblica da solo. Render costruisce
+   il `Dockerfile`, la cui prima fase esegue sintassi, scansione dei segreti,
+   suite con soglia di copertura e prova di ripristino. Se una prova cade il
+   deploy si ferma e il sito resta sulla versione **precedente**: nessun
+   disservizio e nessuna pubblicazione a metà.
+2. **Come si verifica**: `GET /healthz` → `version` dice la versione pubblicata, e
+   `GET /opsz` → `uptimeMinutes` riparte da zero dopo ogni deploy (serve anche per
+   una modifica ai soli documenti, dove la versione non cambia).
+3. **Se il sito resta sulla versione precedente**: Render → il servizio →
+   *Logs* mostra se la build è caduta; Render → *Settings* → **Build & Deploy** →
+   *Auto-Deploy* deve essere **Yes** per il branch `main`. In alternativa
+   *Manual Deploy* → *Deploy latest commit* pubblica l'ultimo commit a mano.
+4. **Dopo il deploy**: nessun dato viene toccato. Migrazioni dello schema,
+   sessioni e copie di sicurezza restano quelle salvate in Supabase; se il
+   deploy è caduto la versione vecchia continua a girare con i suoi dati.
+
 ## Se il sito non risponde
 
 1. Apri `https://fuel-coach.onrender.com/healthz`. Se risponde, è su: il problema
