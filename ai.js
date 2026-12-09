@@ -40,11 +40,13 @@ function config(env) {
 }
 
 /* Chi propone cosa, per ruolo. L'amministratore del sito copre entrambi gli
-   ambiti; l'atleta nessuno: l'AI non scrive al posto suo. */
+   ambiti; l'atleta propone **solo il proprio allenamento** (può già cambiarlo da
+   sé): la dieta resta del nutrizionista, che non è lui. */
 function domainsFor(role) {
   if (role === 'admin' || role === 'nutricoach') return DOMAINS.slice();
   if (role === 'coach') return ['training'];
   if (role === 'nutrizionista') return ['nutrition'];
+  if (role === 'atleta') return ['training'];
   return [];
 }
 

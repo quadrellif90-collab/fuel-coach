@@ -949,6 +949,9 @@
       (window.FCConnections ? window.FCConnections.athleteCard(a) : '') +
       (window.FCTimeline ? window.FCTimeline.card(a) : '') +
       (window.FCCommsView ? window.FCCommsView.prefsCard(a) : '') +
+      /* Il proprio assistente: la connessione e le proposte per sé. Sta nel
+         profilo, non in un pannello dello staff. */
+      (window.FCAi ? window.FCAi.ownCard(a) : '') +
       '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
         '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>';

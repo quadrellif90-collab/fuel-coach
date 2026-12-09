@@ -331,8 +331,12 @@ e non paga il consumo: la spesa è del suo account.
   (`POST https://openrouter.ai/api/v1/auth/keys`), la chiave si sigilla subito
   (`secrets.seal`, AES-256-GCM) e al client arriva solo `masked`, `provider`,
   `method` e `account`. La chiave non si scrive nei log né nell'indirizzo.
-- **Chi può**: solo lo staff che ha un ambito dell'assistente (coach,
-  nutrizionista, nutricoach, amministratore). L'atleta riceve `403 ai-staff-only`.
+- **Chi può**: ogni persona con un ambito dell'assistente — coach, nutrizionista,
+  nutricoach, amministratore — e l'**atleta**, che ha il proprio e propone solo
+  il proprio allenamento. Nessuno vede la chiave di un altro; l'amministratore
+  vede soltanto **se** una persona l'ha collegata (`GET
+  /api/admin/ai-connections`: nessuna chiave, nemmeno mascherata, e nessun
+  modello).
 - **Scollegamento**: `POST /api/ai/disconnect` toglie la chiave e le
   impostazioni; la revoca definitiva resta anche nell'account OpenRouter.
 

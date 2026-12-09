@@ -85,13 +85,10 @@ if (require.main === module) {
   const result = run({ threshold: threshold });
   if (!result.report.ok) {
     /* La coda dell'uscita dice quale prova è caduta: senza, il log della build
-       riporta solo «exit code 1». Si stampano le righe delle prove fallite e il
-       loro errore, non le ultime righe qualsiasi. */
+       riporta solo «exit code 1». Le ultime righe contengono il riepilogo con i
+       nomi delle prove fallite. */
     const lines = result.output.split('\n');
-    const failures = lines.filter(function (row) {
-      return /not ok\s+\d+/.test(row) || /^\s+(error|expected|actual|code):/.test(row) || /^\s+at .*test\//.test(row);
-    });
-    process.stderr.write((failures.length ? failures : lines.slice(-40)).slice(0, 120).join('\n') + '\n');
+    process.stderr.write(lines.slice(-200).join('\n') + '\n');
     process.stderr.write('error: ' + result.report.reason + '\n');
     process.exit(1);
   }

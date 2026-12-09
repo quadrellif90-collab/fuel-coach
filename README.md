@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.4.91** (vedi `CHANGELOG.md`).
+Versione corrente: **5.14.92** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -80,7 +80,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `ai.js` — assistente AI: ambiti per ruolo, messaggi per il fornitore, proposta normalizzata (niente alimenti inventati), applicazione **solo dopo approvazione**
 - `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, chiave personale (`/api/ai/key`), accesso con l'account (`/api/ai/connect`, ritorno pubblico `/api/ai/callback`, `/api/ai/disconnect`), proposte, approvazione, rifiuto, `/api/auto/daily`
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
-- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: collega il tuo account o la tua chiave del fornitore, proponi, approva o rifiuta, oggi calcolato
+- `extras-ai.js` — l'assistente nel proprio profilo (collega l'account o la chiave personale) e nella scheda atleta (proponi, approva o rifiuta, oggi calcolato)
+- `extras-governance.js` — governo dell'app: account staff e, per l'amministratore, **se** ognuno ha collegato il proprio assistente (senza chiavi né modelli)
 - `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
 - `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
@@ -123,7 +124,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, un canale per i messaggi) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
-- **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento, il nutricoach entrambi; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.
+- **Ognuno ha il proprio**: lo staff (coach, nutrizionista, nutricoach, amministratore) e l'**atleta** hanno la propria chiave o il proprio account collegato, impostati nel **proprio profilo** (staff: menu Altro → «Il mio profilo»; atleta: scheda Profilo). Nessuno vede quello di un altro; l'amministratore vede solo **se** una persona l'ha collegato (`GET /api/admin/ai-connections`: nessuna chiave, nemmeno mascherata, e nessun modello).
+- **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento, il nutricoach entrambi; l'amministratore del sito entrambi; l'atleta **solo il proprio allenamento** (che può già cambiare da sé), e solo per sé. Il server rifiuta l'ambito sbagliato con `403 ai-domain` e un altro atleta con `403 ai-own-athlete`.
 - **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa piano — uno schema nuovo (o la riscrittura di uno schema scelto dalla persona, che tiene il suo identificativo), il giorno assegnato e l'eventuale predefinito del carico per la nutrizione; eventi di calendario e carico del giorno per l'allenamento. Il registro dice chi ha proposto e chi ha approvato.
 - **L'AI propone anche alimenti nuovi, ma non li inventa in silenzio**: usa gli alimenti della libreria e i giorni 0–6; può proporre alimenti nuovi con i valori per 100 g (le calorie incoerenti si ricalcolano dai macro 4/4/9, i valori fuori scala si fermano ai limiti). Restano nella proposta e entrano in libreria solo con l'approvazione, segnati `source: 'ai'` e `verified: false`; un nome che esiste già non si duplica, un alimento senza valori utilizzabili non entra, e i riferimenti sconosciuti si scartano e si contano (`unknown`).
 - **Allergeni** in interfaccia: nella scheda dell'atleta il nutrizionista spunta gli allergeni (`GET`/`POST /api/coaching/allergens`), salva, e vede quali alimenti degli schemi della settimana li contengono e quali non dichiarano niente (da controllare sull'etichetta); l'assistente scarta un alimento che contiene un allergene invece di proporlo.
@@ -470,7 +472,7 @@ Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX
 - **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata. Non decide il piano di allenamento e non entra in Amministrazione.
 - **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; non entra in Amministrazione.
 - **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.
-- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività. Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 

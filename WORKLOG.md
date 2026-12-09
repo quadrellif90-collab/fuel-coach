@@ -1,7 +1,29 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.4.91 (l’assistente si accende
-collegando il proprio account OpenRouter, senza incollare chiavi).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.14.92 (ognuno ha il proprio
+assistente, nel proprio profilo).
+
+## Rilascio 5.14.92 — il proprio profilo, e la presenza per l’amministratore
+
+- **Cosa ha chiesto**: ognuno, staff e utenti, ha il proprio servizio AI; nessuno
+  vede quello degli altri; solo l’amministratore vede **se** è collegato, senza i
+  segreti; nutricoach come coach e nutrizionista lo inserisce nel **proprio
+  profilo**; il pannello non deve più avere cose che non competono.
+- **La correzione**: `extras-ai.js` si divide in tre — `personalCard` (la propria
+  connessione), `proposalCard(a)` (proporre per un atleta, senza chiavi) e
+  `ownCard(a)` (l’atleta: connessione e proposte per sé). Lo staff apre
+  `personalCard` da *Altro → Il mio profilo* (`app.js`), l’atleta da **Profilo**
+  (`extras.js`), e la scheda dell’atleta non porta più chiavi né indirizzi.
+- **L’atleta**: `ai.js` → `domainsFor('atleta')` = `['training']`; propone e
+  approva solo per sé (`403 ai-own-athlete` per un altro atleta); chiave, accesso
+  con l’account e scollegamento aperti anche a lui. Il divieto viene prima della
+  chiave, così la risposta dice il motivo vero.
+- **L’amministratore**: `GET /api/admin/ai-connections` (solo admin) e la scheda
+  «Assistente AI delle persone» nel pannello **Staff**: `connected`, `provider` e
+  da quando — nessuna chiave, nemmeno mascherata, e nessun modello.
+- **Prove**: `test/ai.test.js`, `test/roles-matrix.test.js`,
+  `test/security-http.test.js` (l’atleta salva e toglie la propria chiave).
+- **Non verificato**: il deploy della 5.14.92 e un accesso reale a OpenRouter.
 
 ## Rilascio 5.4.91 — l’account al posto della chiave
 

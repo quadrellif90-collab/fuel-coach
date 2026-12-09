@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.4.91';
+let APP_VERSION = '5.14.92';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6513,6 +6513,39 @@ async function api(req, res, pathname, searchParams) {
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'settings', 'state', { changed: Object.keys(patch || {}) }));
     return sendJson(res, 200, { ok: true, settings: state.settings });
+  }
+
+  /* Solo l'amministratore vede **se** una persona ha collegato il proprio
+     assistente: nessuna chiave, nemmeno mascherata, e nemmeno il modello — sono
+     della persona, non del servizio. */
+  if (pathname === '/api/admin/ai-connections' && req.method === 'GET') {
+    const profiles = state.aiProfiles && typeof state.aiProfiles === 'object' ? state.aiProfiles : {};
+    const rows = [];
+    const seen = {};
+    const add = function (id, name, role) {
+      const key = String(id || '');
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      const box = profiles[key] || null;
+      rows.push({
+        id: key,
+        name: name,
+        role: role,
+        connected: !!(box && box.keySealed),
+        provider: box && box.provider ? String(box.provider) : '',
+        since: box && (box.connectedAt || box.updatedAt) ? Number(box.connectedAt || box.updatedAt) : 0
+      });
+    };
+    add('admin', 'Amministratore del sito', 'admin');
+    if (hasCoachCredential()) add('coach', 'Coach', 'coach');
+    (Array.isArray(state.staff) ? state.staff : []).forEach(function (row) {
+      if (!row || !row.id) return;
+      add(String(row.id), String(row.name || row.user || 'Staff'), String(row.role || ''));
+    });
+    state.athletes.forEach(function (a) {
+      if (a && a.id) add(String(a.id), String(a.name || 'Atleta'), 'atleta');
+    });
+    return sendJson(res, 200, { ok: true, rows: rows });
   }
 
   if (pathname === '/api/admin/users' && req.method === 'GET') {

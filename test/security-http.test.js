@@ -92,7 +92,14 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal(qaStatus.status,200);assert.equal(qaStatus.body.configured,false,'la chiave del coach non vale per un’altra persona');assert.equal(qaStatus.body.masked,'');
  assert.equal((await req('POST','/api/code',coach2,{id,code:fresh})).status,200,'al nuovo codice l’atleta rientra');
  const athleteTok=(await login(state.auth[id].user,fresh)).body.token;
- assert.equal((await req('POST','/api/ai/key',athleteTok,{apiKey:newKey})).status,403,'l’atleta non ha una chiave AI');
+ /* L'atleta ha il **proprio** assistente: la chiave è sua, sigillata sul suo
+    account, e non vede quella di nessun altro. */
+ const athleteKey='sk-qa-atleta-'+crypto.randomBytes(8).toString('hex');
+ assert.equal((await req('POST','/api/ai/key',athleteTok,{apiKey:athleteKey})).status,200,'l’atleta ha il proprio assistente');
+ const athleteStatus=await req('GET','/api/ai/status',athleteTok);
+ assert.equal(athleteStatus.body.configured,true);assert.ok(athleteStatus.body.masked,'la maschera c’è');
+ assert.ok(!JSON.stringify(athleteStatus.body).includes(athleteKey),'la chiave dell’atleta non torna in chiaro');
+ assert.equal((await req('POST','/api/ai/key',athleteTok,{clear:true})).status,200,'l’atleta toglie la propria');
  assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com.evil.test/services/T/B/X'})).status,400,'il webhook non può usare un host simile a Slack');
   assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'http://hooks.slack.com/services/T/B/X'})).status,400,'il webhook Slack richiede HTTPS');
   assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com/services/T/B/X'})).status,200,'il webhook Slack ufficiale resta collegabile');

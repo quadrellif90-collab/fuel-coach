@@ -329,7 +329,13 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   /* I divieti dell'atleta. */
   assert.equal((await request('PUT', '/api/state', athlete, { collections: {} })).status, 403, 'l’atleta non riscrive l’archivio');
   assert.equal((await request('POST', '/api/code', athlete, { id: athleteId, regenerate: true })).status, 403, 'l’atleta non genera password ad altri');
-  assert.equal((await request('POST', '/api/ai/key', athlete, { apiKey: key })).status, 403, 'l’atleta non ha una chiave AI');
+  /* L'atleta ha il proprio assistente, ma propone solo per sé. */
+  const athleteKey = 'sk-qa-' + crypto.randomBytes(8).toString('hex');
+  is('atleta: salva la propria chiave AI', await request('POST', '/api/ai/key', athlete, { apiKey: athleteKey }), 200);
+  is('atleta: toglie la propria chiave', await request('POST', '/api/ai/key', athlete, { clear: true }), 200);
+  const athleteOther = await request('POST', '/api/ai/proposal', athlete, { athleteId: 'a_qa_template_target', kind: 'training', brief: 'settimana' });
+  assert.equal(athleteOther.status, 403, 'l’atleta non propone per un altro');
+  assert.equal(athleteOther.body.code, 'ai-own-athlete');
   assert.equal((await request('POST', '/api/messages', athlete, { athleteId, text: 'x', to: 'st_inventato' })).status, 400, 'a un destinatario che non esiste non si scrive');
   for (const route of ['/api/admin/overview', '/api/admin/users']) {
     assert.equal((await request('GET', route, athlete)).status, 403, 'l’atleta non entra in ' + route);

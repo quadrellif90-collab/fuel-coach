@@ -38,14 +38,19 @@
     cache.failedAt = 0;
   }
 
+  /* Con un atleta si leggono proposte e conti; senza atleta (il proprio profilo)
+     basta lo stato personale: la chiave è di chi guarda, non di un atleta. */
   function load(athleteId) {
-    if (!athleteId || cache.loading) return;
+    if (cache.loading) return;
     cache.loading = true;
-    var query = '?athleteId=' + encodeURIComponent(athleteId);
-    Promise.all([
-      api('GET', '/api/ai/proposals' + query).catch(function () { return null; }),
-      api('GET', '/api/auto/daily' + query).catch(function () { return null; })
-    ]).then(function (results) {
+    var wanted = String(athleteId || '');
+    var proposalsTask = wanted
+      ? api('GET', '/api/ai/proposals?athleteId=' + encodeURIComponent(wanted)).catch(function () { return null; })
+      : api('GET', '/api/ai/status').then(function (status) { return { status: status, proposals: [] }; }).catch(function () { return null; });
+    var briefTask = wanted
+      ? api('GET', '/api/auto/daily?athleteId=' + encodeURIComponent(wanted)).catch(function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([proposalsTask, briefTask]).then(function (results) {
       var proposals = results[0];
       var brief = results[1];
       if (!proposals && !brief) {
@@ -63,6 +68,7 @@
       cache.failedAt = Date.now();
     }).then(function () {
       cache.loading = false;
+      refreshSelf();
       if (FC.util.render) FC.util.render();
     });
   }
@@ -208,7 +214,34 @@
       '<button class="btn" data-ai="generate"' + (cache.busy ? ' disabled' : '') + '>' + (cache.busy ? 'L’assistente sta scrivendo…' : 'Genera proposta') + '</button>';
   }
 
-  function staffCard(a) {
+  /* La connessione è **della persona**: sta nel proprio profilo, e nessuno vede
+     quella di un altro. Lo staff la trova in «Il mio profilo» (menu Altro),
+     l'atleta nella scheda Profilo del suo spazio. */
+  function connectionCard() {
+    if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load('');
+    return '<div class="card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
+        '<span class="chip">' + (cache.status && cache.status.configured ? 'acceso' : 'spento') + '</span></div>' +
+      '<div id="aiSelfHost">' + selfBody() + '</div></div>';
+  }
+
+  function selfBody() {
+    var status = cache.status;
+    if (!status) return '<div class="hint">Carico lo stato dell’assistente…</div>';
+    return '<p class="hint" style="margin:0 0 10px">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu. Nessuno legge quella degli altri, nemmeno l’amministratore, che vede soltanto se l’hai collegata.</p>' +
+      loginBlock(status) + keyBlock(status) +
+      (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '');
+  }
+
+  /* Il riquadro del proprio profilo si ridisegna da solo dopo un'azione: in una
+     finestra modale `FC.util.render()` non lo raggiunge. */
+  function refreshSelf() {
+    var node = document.getElementById('aiSelfHost');
+    if (node) node.innerHTML = selfBody();
+  }
+
+  /* Proporre per un atleta: sta nella scheda dell'atleta, dove si lavora. Qui
+     non ci sono chiavi né indirizzi: quelli stanno nel profilo della persona. */
+  function proposalCard(a) {
     if (!a) return '';
     if (cache.key !== a.id) reset(a.id);
     if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load(a.id);
@@ -217,12 +250,8 @@
       ? status.domains.map(function (domain) { return domain === 'nutrition' ? 'nutrizione' : 'allenamento'; }).join(' e ')
       : 'nessun ambito';
     return '<div class="card"><div class="card-head"><h2>Assistente AI</h2>' +
-        '<span class="chip">' + esc(ambito) +
-          (status && status.configured
-            ? ' · ' + esc(status.model) + (status.method === 'login' ? ' · account collegato' : '')
-            : ' · spento') + '</span></div>' +
-      loginBlock(status) +
-      keyBlock(status) +
+        '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · acceso' : ' · spento') + '</span></div>' +
+        '<p class="hint" style="margin:0 0 10px">L’assistente è tuo: la chiave o l’account collegato si impostano in <b>Il mio profilo</b>. Qui si propone per questo atleta, e niente entra nel piano senza il tuo «Approva».</p>' +
       formBlock(status) +
       '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
       proposalsBlock() +
@@ -231,6 +260,16 @@
       briefBlock() +
       (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '') +
       '</div>';
+  }
+
+  /* L'atleta: nel proprio Profilo trova la sua connessione e le proposte per sé. */
+  function ownCard(a) {
+    return connectionCard() + (a ? proposalCard(a) : '');
+  }
+
+  /* Nome storico: la scheda dell'atleta non porta più le chiavi. */
+  function staffCard(a) {
+    return proposalCard(a);
   }
 
   function valueOf(selector) {
@@ -299,6 +338,7 @@
       if (res && res.status) cache.status = res.status;
       var field = document.querySelector('[data-ai-key]');
       if (field) field.value = '';
+      refreshSelf();
       toast('Chiave salvata: l’assistente è acceso');
       if (FC.util.render) FC.util.render();
     }).catch(function (error) {
@@ -310,6 +350,7 @@
     var go = function () {
       api('POST', '/api/ai/key', { clear: true }).then(function (res) {
         if (res && res.status) cache.status = res.status;
+        refreshSelf();
         toast('Chiave rimossa: l’assistente è spento');
         if (FC.util.render) FC.util.render();
       }).catch(function (error) {
@@ -339,6 +380,7 @@
       api('POST', '/api/ai/disconnect', {}).then(function (res) {
         if (res && res.status) cache.status = res.status;
         cache.loaded = false;
+        refreshSelf();
         toast('Account scollegato: l’assistente è spento');
         if (FC.util.render) FC.util.render();
       }).catch(function (error) {
@@ -371,6 +413,7 @@
     toast(text, result !== 'ok' && result !== 'annullato');
     try { history.replaceState({}, '', location.pathname + (location.hash || '')); } catch (e) { /* indirizzo non modificabile */ }
     cache.loaded = false;
+    refreshSelf();
   }
   readReturn();
 
@@ -397,7 +440,13 @@
   });
 
   window.FCAi = {
+    /* Il proprio profilo: connessione e chiave personale. */
+    personalCard: connectionCard,
+    /* La scheda dell'atleta: proporre per lui, senza chiavi. */
+    proposalCard: proposalCard,
     staffCard: staffCard,
+    /* Lo spazio dell'atleta: la propria connessione e le proprie proposte. */
+    ownCard: ownCard,
     reset: reset,
     LOADS: LOADS
   };

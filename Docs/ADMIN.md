@@ -35,7 +35,7 @@ delle copie è in `fuel_state_history` (uno snapshot per riga).
 | **Coach** | account personale creato dall'amministratore (nessun accesso condiviso in servizio) | allenamento: sedute, carichi, periodizzazione, obiettivo peso, valutazioni; messaggi |
 | **Nutrizionista** | account personale creato dall'amministratore | dieta: schemi, alimenti, ricette, base calorica, predefiniti del carico, allergeni, salute dell'atleta, valutazioni; applica il menù ideale a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente |
 | **Nutricoach** | account personale creato dall'amministratore | entrambi: allenamento e dieta, senza essere limitato dalla separazione dei compiti |
-| **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate |
+| **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate, **il proprio assistente AI** (solo il proprio allenamento) |
 
 Gli account di coach, nutrizionisti e nutricoach li crea **l'amministratore** dal pannello
 **Staff** (capitolo 4): nome utente e password iniziale li assegna lui, poi ognuno
@@ -108,14 +108,17 @@ produzione.
 - **Atleti**: password personali salvate con salt e hash scrypt. La migrazione
   conserva l'accesso esistente. Coach e admin possono impostare una nuova
   password o generare un reset mostrato una sola volta; non leggono quella attuale.
-- **Chiave dell'assistente AI**: è **della persona**, non del servizio. Ognuno
-  (amministratore, coach, nutrizionista, nutricoach) incolla la propria nella scheda atleta,
-  riquadro **La tua chiave del fornitore**: resta sigillata nell'archivio
-  (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo mascherata. Le variabili
-  `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal server; senza
-  `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
-- **Collegare il proprio account (OpenRouter)**: nella stessa scheda, riquadro
-  **Collega il tuo account**, il pulsante *Collega OpenRouter* porta la persona
+- **Chiave dell'assistente AI**: è **della persona**, non del servizio. Ognuno —
+  staff e **atleti** — la inserisce nel **proprio profilo** (staff: menu Altro →
+  *Il mio profilo*; atleta: scheda *Profilo*), riquadro **Il mio assistente AI**:
+  resta sigillata nell'archivio (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo
+  mascherata. Nessuno vede quella di un altro, nemmeno l'amministratore: dal
+  pannello **Staff** vede soltanto **se** ognuno l'ha collegata e da quando
+  (`GET /api/admin/ai-connections`, senza chiave, senza maschera e senza modello).
+  Le variabili `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal
+  server; senza `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Collegare il proprio account (OpenRouter)**: nel **proprio profilo**, riquadro
+  **Il mio assistente AI**, il pulsante *Collega OpenRouter* porta la persona
   nel proprio account OpenRouter e torna all'app: la chiave la crea la piattaforma
   e arriva già cifrata sul server, senza incollare niente. Serve un indirizzo
   **HTTPS** (o `localhost` in prova), perché su HTTP il codice di ritorno
@@ -149,7 +152,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 |---|---|
 | **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori |
 | **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
-| **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere |
+| **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere; e **se** ognuno (staff e atleti) ha collegato il proprio assistente AI, senza chiavi né modelli |
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
 | **Backup** | elenco degli snapshot, creazione manuale, **controllo di una copia senza ripristinarla**, ripristino |
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |

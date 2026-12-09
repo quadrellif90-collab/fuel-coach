@@ -1076,9 +1076,10 @@
     if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
     if (window.FCGovernance && UI.tab === 'piano') body += window.FCGovernance.planCards(a);
     if (window.FCNutrition && UI.tab === 'piano') body += window.FCNutrition.staffCard(a);
-    /* Assistente AI: propone, la persona approva. Il riquadro si vede solo per
-       chi ha quell'ambito (nutrizionista la nutrizione, coach l'allenamento). */
-    if (window.FCAi && UI.tab === 'piano') body += window.FCAi.staffCard(a);
+    /* Assistente AI: propone, la persona approva. Le chiavi e l'account
+       collegato stanno **nel profilo della persona** (menu Altro → Il mio
+       profilo); qui si propone per questo atleta. */
+    if (window.FCAi && UI.tab === 'piano') body += window.FCAi.proposalCard(a);
     if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     host.innerHTML =
       '<div class="page-head">' +
@@ -3057,6 +3058,21 @@
         break;
       }
 
+      case 'myProfile':
+        /* Il proprio profilo: nome e ruolo, l'assistente personale e la via alla
+           sicurezza. L'amministratore vede solo **se** gli altri l'hanno
+           collegato, dal pannello. */
+        openModal(
+          '<div class="row between"><div><span class="chip">' +
+            (isAdmin() ? 'Amministratore' : ROLE === 'nutrizionista' ? 'Nutrizionista' : ROLE === 'nutricoach' ? 'Nutricoach' : 'Coach') +
+          '</span><h2 style="margin-top:8px">Il mio profilo</h2></div>' +
+          '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+          '<p class="hint">L’assistente è <b>tuo</b>: la chiave o l’account collegato restano sul tuo profilo e nessuno li vede — l’amministratore vede soltanto se l’hai collegato.</p>' +
+          (window.FCAi ? window.FCAi.personalCard() : '') +
+          '<div style="margin-top:12px"><button class="btn" data-mfa="open">Sicurezza accesso</button></div>'
+        );
+        break;
+
       case 'moreMenu':
         /* Su telefono la barra laterale è nascosta: questi comandi devono
            restare raggiungibili lo stesso. */
@@ -3072,6 +3088,9 @@
           '<div class="section-title">Strumenti</div>' +
           '<div class="grid" style="gap:8px">' +
             (isAdmin() ? '<button class="btn" data-act="adminGoto">Amministrazione</button>' : '') +
+            /* Il proprio profilo: nome, ruolo e il **proprio** assistente. La
+               chiave non sta nella scheda di un atleta, che è il lavoro. */
+            '<button class="btn" data-act="myProfile">Il mio profilo e l’assistente</button>' +
             '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +

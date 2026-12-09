@@ -27,11 +27,12 @@ test('ogni ruolo propone solo nel proprio ambito', function () {
   assert.deepEqual(A.domainsFor('coach'), ['training']);
   assert.deepEqual(A.domainsFor('nutricoach'), ['nutrition', 'training'], 'il nutricoach copre entrambi gli ambiti');
   assert.deepEqual(A.domainsFor('admin'), ['nutrition', 'training']);
-  assert.deepEqual(A.domainsFor('atleta'), [], 'l’atleta non propone piani');
+  assert.deepEqual(A.domainsFor('atleta'), ['training'], 'l’atleta propone solo il proprio allenamento');
   assert.equal(A.allowed('coach', 'nutrition'), false, 'il coach non scrive la nutrizione');
   assert.equal(A.allowed('nutrizionista', 'training'), false, 'il nutrizionista non scrive l’allenamento');
   assert.equal(A.allowed('nutricoach', 'training'), true);
-  assert.equal(A.allowed('atleta', 'training'), false);
+  assert.equal(A.allowed('atleta', 'training'), true);
+  assert.equal(A.allowed('atleta', 'nutrition'), false, 'la dieta non è dell’atleta');
 });
 
 test('senza chiave l’assistente è spento e non espone niente', function () {
@@ -322,11 +323,13 @@ test('l’accesso al fornitore è dello staff con un ambito, e solo su HTTPS', a
   try {
     process.env.FC_SECRET_KEY = '00'.repeat(32);
 
-    /* L’atleta non propone piani, quindi non collega nessun fornitore. */
+    /* Anche l'atleta ha il proprio: collega il proprio account, non quello di
+       un altro, e la chiave che torna resta sigillata sul suo. */
     const athlete = connectCtx({ role: 'atleta', identity: 'a1' });
     await aiRoutes.handle(athlete.ctx);
-    assert.equal(athlete.capture.code, 403);
-    assert.equal(athlete.capture.body.code, 'ai-staff-only');
+    assert.equal(athlete.capture.code, 200);
+    const athleteUrl = new URL(athlete.capture.body.url);
+    assert.equal(athleteUrl.searchParams.get('callback_url'), 'https://fuel-coach.example/api/ai/callback');
 
     /* Su HTTP il codice di ritorno viaggerebbe in chiaro. */
     const insecure = connectCtx({ origin: 'http://fuel-coach.example' });

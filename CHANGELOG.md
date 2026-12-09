@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.14.92] — 2026-12-09
+
+### Ognuno ha il proprio assistente, nel proprio profilo
+
+- **Il difetto**: la chiave dell'assistente stava nella scheda di un atleta — cioè
+  nel lavoro dello staff — e non nel profilo della persona; l'atleta non aveva un
+  assistente; e l'amministratore non vedeva chi l'avesse collegato.
+- **La correzione**: il riquadro **Il mio assistente AI** sta in *Altro → Il mio
+  profilo* per lo staff e nella scheda **Profilo** per l'atleta. La scheda
+  dell'atleta tiene solo il **proporre per lui**, senza chiavi né indirizzi.
+- **L'atleta ha il proprio**: `domainsFor('atleta')` → solo `training` (può già
+  cambiare il proprio allenamento), e `POST /api/ai/proposal` con un altro atleta
+  risponde `403 ai-own-athlete`; l'approvazione e il rifiuto accettano solo le
+  proprie proposte. La chiave, l'accesso con l'account e lo scollegamento sono
+  aperti anche all'atleta.
+- **L'amministratore vede solo la presenza**: `GET /api/admin/ai-connections` e
+  la scheda nel pannello **Staff** dicono se ognuno (staff e atleti) l'ha
+  collegato, con il fornitore e da quando — nessuna chiave, nemmeno mascherata, e
+  nessun modello. La chiave resta della persona.
+- **Prove**: `test/ai.test.js` (ambiti per ruolo, atleta che collega il proprio,
+  proposta per sé), `test/role-matrix` e `test/security-http.test.js` (l'atleta
+  salva e toglie la propria chiave).
+
 ## [5.4.91] — 2026-12-09
 
 ### L’assistente si accende collegando il proprio account, senza incollare chiavi

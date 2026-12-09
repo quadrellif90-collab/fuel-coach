@@ -161,7 +161,8 @@ async function handle(ctx) {
   /* Stato dell'assistente: dice se è acceso, con quale modello e quali ambiti
      ha questa persona. La chiave non esce dal server. */
   if (path === '/api/ai/status' && method === 'GET') {
-    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’assistente è dello staff', code: 'ai-staff-only' });
+    /* Ognuno vede il **proprio** stato, atleta compreso: la chiave degli altri
+       non si vede, nemmeno mascherata. */
     return ctx.json(ctx.res, 200, statusFor(role, config, mine));
   }
 
@@ -241,11 +242,12 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 200, AUTO.brief(ctx.state, athlete, { today: ctx.today }));
   }
 
-  if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'accesso riservato allo staff', code: 'ai-staff-only' });
+  /* Da qui in poi ogni rotta guarda il proprio ambito: lo staff che ha
+     l'assistente (coach, nutrizionista, nutricoach, amministratore) e l'atleta,
+     che ha il proprio e propone solo il proprio allenamento. */
 
-  /* Le proposte in attesa, solo degli ambiti di chi guarda. */
-  /* Aderenza col punto di rottura: per ogni giorno con schema dice quanto
-     manca e quali pasti sono rimasti vuoti. Non è una percentuale. */
+  /* Le proposte in attesa, solo degli ambiti di chi guarda: l'atleta vede le
+     sue, non quelle dello staff. */
   if (path === '/api/auto/adherence' && method === 'GET') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'l’aderenza la legge lo staff' });
     const who = ctx.athlete(String(ctx.params.get('athleteId') || ''));
@@ -275,9 +277,12 @@ async function handle(ctx) {
   }
 
   if (path === '/api/ai/proposals' && method === 'GET') {
+    /* L'atleta vede le proposte che riguardano sé: quelle dello staff restano
+       allo staff. */
+    const wanted = role === 'atleta' ? String(ctx.selfId || '') : String(ctx.params.get('athleteId') || '');
     return ctx.json(ctx.res, 200, {
       status: statusFor(role, config, mine),
-      proposals: pendingFor(ctx.state, role, String(ctx.params.get('athleteId') || ''))
+      proposals: pendingFor(ctx.state, role, wanted)
     });
   }
 
@@ -356,13 +361,19 @@ async function handle(ctx) {
         code: 'ai-domain'
       });
     }
+    /* L'atleta propone per sé: un altro atleta non si tocca. Il divieto viene
+       prima della chiave, così la risposta dice il motivo vero. */
+    if (role === 'atleta' && body.athleteId && String(body.athleteId) !== String(ctx.selfId || '')) {
+      return ctx.json(ctx.res, 403, { error: 'l’assistente propone per te, non per un altro atleta', code: 'ai-own-athlete' });
+    }
     if (!config.configured) {
       return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore', code: 'ai-not-configured' });
     }
     if (!outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
       return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore salvato non è più ammesso: sostituiscilo nel tuo profilo', code: 'ai-endpoint-denied' });
     }
-    const athlete = ctx.athlete(String(body.athleteId || ''));
+    /* L'atleta propone per sé: il proprio spazio, non quello di un altro. */
+    const athlete = ctx.athlete(role === 'atleta' ? String(ctx.selfId || '') : String(body.athleteId || ''));
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     /* Modificare uno schema esistente è una scelta della persona, non del
        modello: qui si controlla che esista, al momento dell'approvazione si
@@ -420,6 +431,10 @@ async function handle(ctx) {
     if (!A.allowed(role, row.kind)) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta la decide chi ha quell’ambito', code: 'ai-domain' });
     }
+    /* L'atleta decide solo le proprie: quella di un altro atleta non è sua. */
+    if (role === 'atleta' && String(row.athleteId) !== String(ctx.selfId || '')) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta non è tua: la decide chi segue quell’atleta', code: 'ai-own-athlete' });
+    }
     /* Alimenti nuovi: entrano in libreria solo con l'approvazione, quindi il
        tetto si controlla qui, prima di toccare l'archivio. */
     const newFoods = row.payload && Array.isArray(row.payload.foods) ? row.payload.foods.length : 0;
@@ -472,6 +487,10 @@ async function handle(ctx) {
     if (row.status !== 'proposta') return ctx.json(ctx.res, 409, { error: 'proposta già decisa' });
     if (!A.allowed(role, row.kind)) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta la decide chi ha quell’ambito', code: 'ai-domain' });
+    }
+    /* L'atleta decide solo le proprie: quella di un altro atleta non è sua. */
+    if (role === 'atleta' && String(row.athleteId) !== String(ctx.selfId || '')) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta non è tua: la decide chi segue quell’atleta', code: 'ai-own-athlete' });
     }
     row.status = 'rifiutata';
     row.decidedAt = Date.now();

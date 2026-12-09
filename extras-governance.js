@@ -88,7 +88,45 @@
       '<button class="btn primary" data-gov="staff-create">Crea accesso</button>' +
       '<p class="err" id="govStaffErr"></p>' +
       '<div id="govStaffHost" style="margin-top:12px">' + staffHostHtml() + '</div>' +
-    '</div>';
+    '</div>' + aiConnectionsCard();
+  }
+
+  /* L'amministratore vede **se** ognuno ha collegato il proprio assistente:
+     niente chiavi, niente modello, niente indirizzo. Quello è della persona. */
+  var aiCache = { rows: null, failedAt: 0, error: '' };
+
+  function aiRowsHtml() {
+    var rows = Array.isArray(aiCache.rows) ? aiCache.rows : [];
+    if (!rows.length) return '<div class="hint">Nessuna persona.</div>';
+    return rows.map(function (row) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(row.name) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(row.role) +
+          (row.connected && row.provider ? ' · ' + esc(row.provider) : '') + '</div></div>' +
+        (row.connected
+          ? '<span class="badge ok">collegato' + (row.since ? ' · ' + esc(when(row.since)) : '') + '</span>'
+          : '<span class="badge">non collegato</span>') +
+        '</div>';
+    }).join('');
+  }
+
+  function aiConnectionsCard() {
+    if (!aiCache.rows && (!aiCache.failedAt || Date.now() - aiCache.failedAt >= 30000)) {
+      api('GET', '/api/admin/ai-connections').then(function (res) {
+        aiCache.rows = (res && res.rows) || aiCache.rows || null;
+        aiCache.failedAt = 0;
+        aiCache.error = '';
+        var node = host('govAiHost');
+        if (node) node.innerHTML = aiRowsHtml();
+      }).catch(function (e) {
+        aiCache.failedAt = Date.now();
+        aiCache.error = (e && (e.message || e.error)) || 'Lettura non riuscita';
+        var node = host('govAiHost');
+        if (node) node.innerHTML = '<div class="hint">' + esc(aiCache.error) + '</div>';
+      });
+    }
+    return '<div class="card"><div class="card-head"><h2>Assistente AI delle persone</h2></div>' +
+      '<p class="hint" style="margin:0 0 10px">Qui si vede soltanto <b>se</b> una persona ha collegato il proprio assistente, e da quando. La chiave — anche mascherata — e il modello non si vedono: sono della persona.</p>' +
+      '<div id="govAiHost">' + (aiCache.rows ? aiRowsHtml() : '<div class="hint">Caricamento…</div>') + '</div></div>';
   }
 
   function loadStaff() {
@@ -522,6 +560,7 @@
 
   window.FCGovernance = {
     staffPane: staffPane,
+    aiConnectionsCard: aiConnectionsCard,
     planCards: planCards,
     annotationsCard: annotationsCard,
     loadAdaptation: loadAdaptation,
