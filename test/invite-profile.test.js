@@ -106,6 +106,12 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
   assert.equal(made.athleteName, 'Giulia Rossi');
   const invitation = tokenOf(made);
 
+  /* L'accesso c'è ma la password no: nessuna password provvisoria inventata
+     (nessuno la conoscerebbe) e il link resta di creazione. */
+  const pending = is('coach: l’accesso è creato senza password', await request('GET', '/api/state', coach), 200);
+  assert.equal(pending.auth[made.athleteId].passwordSet, false, 'nessuna password prima del link');
+  assert.equal(pending.athletes.some(a => a.id === made.athleteId), true, 'l’atleta è già in archivio');
+
   const page = is('pubblico: la pagina dell’invito', await request('GET', '/api/invite/' + invitation), 200);
   assert.equal(page.newProfile, true);
   assert.equal(page.user, 'giulia.rossi');
@@ -137,6 +143,20 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
   assert.equal((await request('POST', '/api/invites', coach, { name: 'Altra Persona', user: 'giulia.rossi' })).status, 409, 'il nome utente è già di qualcuno');
   assert.equal((await request('POST', '/api/invites', coach, { name: 'A' })).status, 400, 'un nome troppo corto si rifiuta');
   assert.equal((await request('POST', '/api/invites', coach, { name: 'Nome Valido', user: 'x' })).status, 400, 'un nome utente troppo corto si rifiuta');
+
+  /* Un link di sola password non rinomina l'atleta: la pagina non mostra il
+     campo del nome, quindi il nome non si cambia da lì. */
+  const nameBefore = coachState.athletes[0];
+  const reset = is('coach: invita un atleta che c’è', await request('POST', '/api/invites', coach, {
+    athleteId: nameBefore.id
+  }), 200);
+  assert.equal(reset.newProfile, false, 'chi ha già una password non completa il profilo');
+  is('pubblico: imposta la password senza rinominare', await request('POST', '/api/invite/' + tokenOf(reset), '', {
+    password: 'reset-' + crypto.randomBytes(8).toString('hex'), name: 'Nome Scelto Da Altri'
+  }), 200);
+  const afterReset = is('coach: rilegge l’atleta', await request('GET', '/api/state', coach), 200)
+    .athletes.find(a => a.id === nameBefore.id);
+  assert.equal(afterReset.name, nameBefore.name, 'il nome resta quello che l’atleta aveva');
   await logout('coach', coach);
 
   /* ---------------- nutrizionista e nutricoach invitano quanto il coach ------ */

@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.101';
+let APP_VERSION = '5.64.102';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -178,7 +178,7 @@ function revokeStaffSessions(staffId, exceptHash) {
 }
 
 function restoreSessionMap(entries) { sessions.clear(); entries.forEach(([key, row]) => sessions.set(key, row)); syncSessionsToState(); }
-function setCredential(entry, password) { entry.password = makePass(password); delete entry.code; }
+function setCredential(entry, password) { entry.password = makePass(password); delete entry.code; delete entry.noPassword; }
 
 /* Chiude una sessione per token: toglie anche la copia nell'archivio. */
 function dropSession(sid) {
@@ -313,7 +313,12 @@ function rebuildAuth(prev, athletes) {
   athletes.forEach((a) => {
     const p = prev[a.id];
     if (p && p.user) {
-      out[a.id] = security.migrateCredential({ ...p });
+      /* Un accesso creato da un invito non ha ancora una password: senza
+         `noPassword` la migrazione ne inventerebbe una che nessuno conosce, e
+         l'invito smetterebbe di chiedere il nome. */
+      out[a.id] = p.noPassword && !p.password
+        ? { user: p.user, password: null, noPassword: true }
+        : security.migrateCredential({ ...p });
       used.add(p.user.toLowerCase());
     }
   });
@@ -3394,8 +3399,12 @@ async function api(req, res, pathname, searchParams) {
     if (req.method === 'GET') {
       const cred = (state.auth || {})[invite.athleteId];
       /* `create` vuol dire che la persona non ha ancora una password: la pagina
-         del link chiede anche il nome, così completa il profilo. */
-      const kind = invite.kind === 'create' || !(cred && cred.password) ? 'create' : 'password';
+         del link chiede anche il nome, così completa il profilo. Il tipo scritto
+         nell'invito vale più del resto: dopo un riavvio l'accesso non cambia
+         tipo, e un link vecchio senza tipo si legge dalla password. */
+      const kind = invite.kind === 'create' ? 'create'
+        : invite.kind === 'password' ? 'password'
+          : (cred && cred.password ? 'password' : 'create');
       return sendJson(res, 200, {
         athleteName: athlete.name,
         user: (cred && cred.user) || invite.user || '',
@@ -3421,15 +3430,16 @@ async function api(req, res, pathname, searchParams) {
       if (pass.length < 8 || pass.length > 64) {
         return sendJson(res, 400, { error: 'la password deve avere tra 8 e 64 caratteri' });
       }
-      /* Il link di creazione raccoglie anche il nome: l'atleta lo corregge con
-         il suo, invece di restare «Atleta 3». */
-      const asksName = body.name != null;
+      /* Il nome lo raccoglie solo il link che crea il profilo: un link di sola
+         password non rinomina l'atleta da una pagina che non mostra il campo. */
+      const entry = state.auth && state.auth[invite.athleteId];
+      if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi allo staff' });
+      const creating = invite.kind === 'create' || !entry.password;
+      const asksName = creating && body.name != null;
       const wantedName = asksName ? String(body.name).trim() : '';
       if (asksName && (wantedName.length < 2 || wantedName.length > 80)) {
         return sendJson(res, 400, { error: 'il nome deve avere tra 2 e 80 caratteri' });
       }
-      const entry = state.auth && state.auth[invite.athleteId];
-      if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi allo staff' });
       const previousName = athlete.name;
       const previousEntry = Object.assign({}, entry);
       const previousInvites = JSON.parse(JSON.stringify(state.invites));
@@ -3455,7 +3465,7 @@ async function api(req, res, pathname, searchParams) {
       }
       audit({
         role: 'atleta', user: entry.user, action: 'invite-password', target: invite.athleteId, ok: true,
-        ip: clientIp(req), meta: { kind: invite.kind === 'create' ? 'create' : 'password', renamed: !!wantedName }
+        ip: clientIp(req), meta: { kind: creating ? 'create' : 'password', renamed: !!wantedName }
       });
       return sendJson(res, 200, { ok: true, user: entry.user, athleteName: athlete.name });
     }
@@ -4093,7 +4103,9 @@ async function api(req, res, pathname, searchParams) {
       athlete = newAthleteFor(name);
       createdAthlete = true;
       state.auth = state.auth || {};
-      state.auth[athlete.id] = { user: wanted || uniqueUserFor(name), password: null };
+      /* Nessuna password provvisoria: la sceglie chi apre il link, e
+         `noPassword` resta scritto finché non la sceglie. */
+      state.auth[athlete.id] = { user: wanted || uniqueUserFor(name), password: null, noPassword: true };
     }
     const entry = state.auth[athlete.id];
     const made = inviteBook.createInvite({
@@ -4142,12 +4154,22 @@ async function api(req, res, pathname, searchParams) {
       athleteName: athlete.name,
       user: entry.user,
       newProfile: made.invite.kind === 'create',
+      /* La scheda Atleti del browser la aggiunge subito: senza, l'atleta
+         appena creato comparirebbe solo ricaricando la pagina. */
+      athlete: createdAthlete ? {
+        id: athlete.id,
+        name: athlete.name,
+        primarySport: athlete.primarySport || 'entrambi',
+        base: Number(athlete.base) || 0,
+        weight: athlete.weight || '',
+        week: Array.isArray(athlete.week) ? athlete.week : []
+      } : null,
       delivery: delivery
     });
   }
 
   if (pathname === '/api/invites' && req.method === 'GET') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
     const athleteId = String((searchParams && searchParams.get('athleteId')) || '');
     const now = Date.now();
     const list = (state.invites || [])
@@ -4501,7 +4523,8 @@ async function api(req, res, pathname, searchParams) {
     const eventsList = state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
     const session = eventsList.find(function (row) { return row && row.id === eventId; }) || null;
     if (!session) return sendJson(res, 404, { error: 'seduta non trovata' });
-    if (session.type !== 'allenamento') return sendJson(res, 400, { error: 'il file ZWO esiste per una seduta di allenamento', code: 'workout-not-training' });
+    /* Prima di chi guarda: chi non è della seduta non deve nemmeno sapere che
+       tipo è (una gara rispondeva 400, cioè «esiste ed è una gara»). */
     if (sess.role === 'atleta') {
       if (!Array.isArray(session.athleteIds) || session.athleteIds.indexOf(sess.athleteId) < 0) {
         return sendJson(res, 403, { error: 'questa seduta non è tua' });
@@ -4509,6 +4532,7 @@ async function api(req, res, pathname, searchParams) {
     } else if (!access.isStaff(sess.role)) {
       return sendJson(res, 403, { error: 'accesso non consentito' });
     }
+    if (session.type !== 'allenamento') return sendJson(res, 400, { error: 'il file ZWO esiste per una seduta di allenamento', code: 'workout-not-training' });
     const file = workoutBook.zwo(session);
     if (file.error) return sendJson(res, 400, { error: file.error, code: 'workout-not-usable' });
     res.writeHead(200, {
@@ -4533,21 +4557,25 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 403, { error: 'la seduta è del coach: il nutrizionista non la manda', code: 'training-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
-    const request_ = (await bodyJson(req)) || {};
+    const body = (await bodyJson(req)) || {};
     const eventsList = state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
-    const session_ = eventsList.find(function (row) { return row && row.id === String(request_.id || ''); }) || null;
+    const session_ = eventsList.find(function (row) { return row && row.id === String(body.id || ''); }) || null;
     if (!session_) return sendJson(res, 404, { error: 'seduta non trovata' });
     if (sess.role === 'atleta' &&
         (!Array.isArray(session_.athleteIds) || session_.athleteIds.indexOf(sess.athleteId) < 0)) {
       return sendJson(res, 403, { error: 'questa seduta non è tua' });
     }
     const targetId = String(
-      request_.athleteId ||
+      body.athleteId ||
       (Array.isArray(session_.athleteIds) ? session_.athleteIds[0] : '') ||
       (sess.role === 'atleta' ? sess.athleteId : '')
     );
     const target = state.athletes.find(function (a) { return a.id === targetId; }) || null;
     if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+    /* Prima la seduta: se non è una seduta utilizzabile è quello il motivo da
+       dire, non «non c'è la chiave». */
+    const plan = workoutBook.intervalsEvent(session_);
+    if (plan.error) return sendJson(res, 400, { error: plan.error, code: 'workout-not-usable' });
     const slot = target.integrations && target.integrations.intervals;
     if (!slot || !slot.apiKey) {
       return sendJson(res, 400, {
@@ -4555,8 +4583,6 @@ async function api(req, res, pathname, searchParams) {
         code: 'intervals-not-connected'
       });
     }
-    const plan = workoutBook.intervalsEvent(session_);
-    if (plan.error) return sendJson(res, 400, { error: plan.error, code: 'workout-not-usable' });
     const previous = session_.intervals ? JSON.parse(JSON.stringify(session_.intervals)) : null;
     let pushed = null;
     try {

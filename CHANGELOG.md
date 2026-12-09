@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.64.102] — 2026-12-09
+
+### Il controllo a tappeto sulle ultime tre funzioni: cinque difetti, corretti
+
+- **Un altro atleta scopriva che cosa è una seduta**: `GET
+  /api/calendar/workout.zwo` controllava il **tipo** prima di chi guarda, quindi
+  una gara di un altro atleta rispondeva `400 workout-not-training` invece di
+  `403` (cioè «esiste ed è una gara»). Ora prima l’appartenenza, poi il tipo.
+- **La password inventata dal riavvio**: un atleta creato da un invito non ha
+  ancora una password, ma al riavvio `rebuildAuth` ne generava una che nessuno
+  conosceva e che nessuno avrebbe mai saputo. Ora l’accesso resta senza password
+  (`noPassword`) finché il link non la fa scegliere, e `passwordSet` dice il vero.
+  Il link resta di **creazione** (chiede il nome) anche dopo un riavvio: il tipo
+  scritto nell’invito vale più della password.
+- **Il nome si cambiava da un link di sola password**: `POST
+  /api/invite/:token` accettava `name` anche su un invito che serve solo a
+  reimpostare la password. Ora il nome si accetta solo dove la pagina lo chiede
+  (link di creazione), e la prova lo verifica.
+- **L’ordine dei motivi su Intervals.icu**: senza chiave collegata una gara
+  rispondeva `intervals-not-connected` («manca la chiave»), che non è il motivo.
+  Ora la seduta si controlla prima: `workout-not-usable`.
+- **L’atleta creato non compariva nella lista**: dopo «Invita atleta» la scheda
+  Atleti restava ferma finché non si ricaricava la pagina. La risposta porta ora
+  l’atleta creato e il browser lo aggiunge subito.
+- **Prove**: `test/workflows.test.js` (gara di un altro atleta → `403`, gara →
+  `workout-not-usable`), `test/invite-profile.test.js` (nessuna password prima
+  del link, `passwordSet` falso, rinominare rifiutato da un link di password).
+
 ## [5.64.101] — 2026-12-09
 
 ### Allineato il racconto: inviti dello staff, sedute e Intervals.icu in ogni documento

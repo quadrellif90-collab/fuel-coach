@@ -112,7 +112,7 @@ seduta, con riscaldamento, tenuta e defaticamento alla potenza del carico.
 
 | Stato | Significato |
 |---|---|
-| `403` | la seduta è di un altro atleta, oppure il ruolo non ne ha diritto |
+| `403` | la seduta è di un altro atleta (si controlla prima del tipo: un altro atleta non scopre nemmeno se è una gara), oppure il ruolo non ne ha diritto |
 | `404` | la seduta non esiste |
 | `400` | non è un allenamento (`workout-not-training`), oppure le manca una durata fra 5 e 600 minuti o il carico (`workout-not-usable`) |
 
@@ -134,8 +134,8 @@ l'atleta ha collegato Garmin e spuntato *Upload planned workouts*.
 
 | Stato | Significato |
 |---|---|
+| `400 workout-not-usable` | non è una seduta, oppure le manca durata o carico (si controlla **prima** della chiave) |
 | `400 intervals-not-connected` | l'atleta non ha collegato la chiave personale |
-| `400 workout-not-usable` | non è una seduta, oppure le manca durata o carico |
 | `403 training-role-required` | la separazione dei compiti è accesa e il ruolo non scrive l'allenamento |
 | `403` | la seduta è di un altro atleta |
 | `502 intervals-failed` | Intervals.icu ha rifiutato o non risponde: il messaggio dice cosa |

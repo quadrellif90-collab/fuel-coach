@@ -89,6 +89,13 @@
       if (host) host.innerHTML = resultHtml(r);
       var copy = X.byId('xInviteCopy');
       if (copy) copy.addEventListener('click', function () { copyText(r.url); });
+      /* L'atleta nuovo entra nella lista subito: senza, la scheda Atleti
+         resterebbe ferma finché la pagina non viene ricaricata. */
+      var list = (X.state() || {}).athletes;
+      if (r && r.athlete && Array.isArray(list) && !list.some(function (a) { return a && a.id === r.athlete.id; })) {
+        list.push(r.athlete);
+        FC.util.render();
+      }
       if (payload.athleteId) loadList(payload.athleteId);
     }).catch(function (error) {
       if (host) host.innerHTML = '<p class="hint" style="color:var(--danger)">' + esc((error && error.message) || 'Invito non creato') + '</p>';

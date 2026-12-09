@@ -1,7 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.101 (testi e documenti
-allineati alle funzioni delle 5.64.98–5.64.100).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.102 (controllo a tappeto:
+cinque difetti trovati e corretti).
+
+## Rilascio 5.64.102 — il controllo a tappeto
+
+- **Cosa ha chiesto**: controllare in modo più invasivo ogni parte.
+- **Come l’ho fatto**: riletto i tre rilasci (5.64.98–5.64.100) cercando i casi
+  che le prove non coprivano — chi guarda e cosa scopre, cosa sopravvive a un
+  riavvio, cosa si può cambiare da un link, e l’ordine dei motivi.
+- **Trovati e corretti**:
+  - il file ZWO controllava il tipo prima dell’appartenenza: la gara di un altro
+    atleta rispondeva `400` invece di `403` (esisteva ed era una gara);
+  - dopo un riavvio l’accesso di un atleta creato da un invito riceveva una
+    password casuale che nessuno conosceva (`rebuildAuth`): ora resta
+    `noPassword` finché il link non la fa scegliere, e il link resta di
+    creazione (chiede il nome);
+  - un link di sola password accettava `name` e rinnovava l’atleta: ora il nome
+    si accetta solo nel link di creazione;
+  - su Intervals.icu una gara senza chiave rispondeva «manca la chiave»: ora il
+    motivo è la seduta (`workout-not-usable`);
+  - l’atleta creato non compariva nella lista Atleti finché non si ricaricava la
+    pagina: la risposta porta l’atleta e il browser lo aggiunge.
+- **Prove**: la suite intera passa, con le nuove asserzioni in
+  `test/workflows.test.js` e `test/invite-profile.test.js`; build verde
+  (sintassi, segreti, suite, prova di ripristino).
+- **Non verificato**: il deploy della 5.64.102 su Render.
 
 ## Rilascio 5.64.101 — allineamento
 

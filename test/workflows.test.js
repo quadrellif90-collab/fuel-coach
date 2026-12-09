@@ -202,6 +202,7 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
   assert.equal(noIntervals.body.code, 'intervals-not-connected');
   const raceIntervals = await request('POST', '/api/calendar/intervals', coach, { id: race.event.id });
   assert.equal(raceIntervals.status, 400, 'una gara non è una seduta da mandare');
+  assert.equal(raceIntervals.body.code, 'workout-not-usable', 'il motivo è la seduta, non la chiave');
   /* La seduta passata si chiude segnandola rivista: la data resta. */
   const reviewedAt = 1730000000000;
   const reviewed = is('coach: segna la seduta come rivista', await request('PATCH', '/api/calendar/events', coach, {
@@ -210,12 +211,18 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
   assert.equal(reviewed.event.reviewedAt, reviewedAt, 'la seduta rivista ricorda quando');
   /* Una seduta di un altro atleta: serve a provare che non si scarica. */
   let foreignSessionId = '';
+  let foreignRaceId = '';
   if (adminState.athletes[1]) {
     const foreign = is('coach: mette una seduta per un altro atleta', await request('POST', '/api/calendar/events', coach, {
       type: 'allenamento', athleteId: adminState.athletes[1].id, date: '2026-12-09',
       title: 'Seduta di un altro', minutes: 60, load: 'leggero'
     }), 200);
     foreignSessionId = foreign.event.id;
+    const foreignRace = is('coach: mette una gara per un altro atleta', await request('POST', '/api/calendar/events', coach, {
+      type: 'gara', athleteId: adminState.athletes[1].id, date: '2026-12-10',
+      title: 'Gara di un altro', minutes: 90, load: 'gara'
+    }), 200);
+    foreignRaceId = foreignRace.event.id;
   }
   is('coach: cambia il carico di un giorno', await request('POST', '/api/athlete/training', coach, {
     athleteId: athleteId, index: 2, load: 'intenso'
@@ -329,6 +336,13 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
       (await request('GET', '/api/calendar/workout.zwo?id=' + foreignSessionId, athlete)).status,
       403,
       'la seduta di un altro atleta non si scarica'
+    );
+  }
+  if (foreignRaceId) {
+    assert.equal(
+      (await request('GET', '/api/calendar/workout.zwo?id=' + foreignRaceId, athlete)).status,
+      403,
+      'la gara di un altro atleta non si scarica: nemmeno il suo tipo si legge'
     );
   }
   is('atleta: registra un pasto', await request('POST', '/api/product/dish', athlete, {
