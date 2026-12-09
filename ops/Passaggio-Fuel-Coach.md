@@ -48,9 +48,9 @@
 3. **Sistema**: nessuna riga «guasto»; le quote sotto il tetto.
 4. **Integrità**: nessun dato orfano da riparare.
 5. **Backup**: la copia più recente si controlla senza ripristinarla.
-6. **Assistente** (scheda dell’atleta): lo stato dice se l’account è collegato o
+6. **Assistente** (nel proprio profilo): lo stato dice se l’account è collegato o
    la chiave è configurata, da dove arriva e se l’indirizzo del fornitore è ancora
-   ammesso.
+   ammesso. L’amministratore vede solo se ognuno l’ha collegato, senza chiavi.
 
 ## Limiti noti
 

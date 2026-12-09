@@ -45,11 +45,13 @@ Il programma non ha dipendenze esterne: bastano Node 20 o successivo e l'immagin
 5. **Crea gli account dello staff** dal pannello **Staff**: coach, nutrizionisti e
    nutricoach, con nome, utente e ruolo. La password iniziale si legge una volta e si
    consegna a voce.
-6. **Ogni persona accende il proprio assistente** dalla scheda atleta: *Collega il
-   tuo account* → **Collega OpenRouter** (si entra nel proprio account e si torna
+6. **Ogni persona accende il proprio assistente** nel **proprio profilo**
+   (staff: *Altro → Il mio profilo*; atleta: scheda *Profilo*): *Collega il tuo
+   account* → **Collega OpenRouter** (si entra nel proprio account e si torna
    all'app, senza incollare chiavi), oppure «La tua chiave del fornitore» (OpenAI o
    un servizio compatibile con `/chat/completions`). In entrambi i casi la chiave
-   resta sigillata sul suo account: nessuno legge quella di un altro.
+   resta sigillata sul suo account: nessuno legge quella di un altro, e
+   l'amministratore vede soltanto se è stata collegata.
 7. **Prova il ciclo**: un atleta entra con un invito, registra un pasto e un check-in,
    il coach legge i conti del giorno e approva una proposta dell'assistente.
 8. **Accende i canali che servono**: posta (Resend), Telegram (bot), WhatsApp — sono
