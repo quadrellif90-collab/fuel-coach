@@ -383,3 +383,131 @@ test('un ritorno annullato dal fornitore non cambia niente', async function () {
   assert.equal(handled, true);
   assert.match(box.capture.redirect, /ai=annullato/);
 });
+
+
+/* L'approvazione salva **tutto** il piano che l'assistente ha scritto: gli
+   alimenti nuovi, lo schema con i suoi pasti, il giorno, il predefinito e — per
+   l'allenamento — ogni seduta in calendario con la sua data e il suo carico.
+   E se il salvataggio non riesce non resta niente: nemmeno un alimento. */
+function approveBox(domain, answer) {
+  const state = {
+    foods: [{ id: 'f1', name: 'Pasta', category: 'Cereali', kcal: 350, p: 12, c: 70, fat: 2 }],
+    schemes: [{ id: 's1', name: 'Base', load: 'moderato', meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }] }] }],
+    athletes: [{ id: 'a1', name: 'Anna', week: [null, null, null, null, null, null, null], dayLoad: ['moderato', 'moderato', 'moderato', 'moderato', 'moderato', 'moderato', 'moderato'] }],
+    nutritionPresets: {},
+    calendar: { events: [] },
+    notifications: [],
+    aiProposals: []
+  };
+  const context = A.buildContext(state, { id: 'a1', name: 'Anna', goal: 'gara' }, domain);
+  const parsed = A.parseProposal(answer, { domain: domain, context });
+  assert.equal(parsed.error, undefined, parsed.error || '');
+  state.aiProposals.push({
+    id: 'ai_1', kind: domain, athleteId: 'a1', status: 'proposta', createdAt: 1,
+    payload: parsed.value, replaceSchemeId: '', summary: A.summary(parsed.value)
+  });
+  const capture = {};
+  const box = {
+    state: state,
+    capture: capture,
+    ctx: {
+      pathname: '/api/ai/proposal/approve',
+      req: { method: 'POST' },
+      params: new URLSearchParams(),
+      role: domain === 'nutrition' ? 'nutrizionista' : 'coach',
+      isStaff: true,
+      selfId: '',
+      identity: 'st_prova',
+      today: '2026-12-02',
+      ready: true,
+      state: state,
+      body: async function () { return { id: 'ai_1' }; },
+      save: async function () { return box.saveOk !== false; },
+      audit: function () {},
+      notify: function (to, text, meta) { state.notifications.push({ to: to, text: text, meta: meta || {} }); },
+      json: function (res, code, payload) { capture.code = code; capture.body = payload; return true; }
+    }
+  };
+  return box;
+}
+
+const NUTRITION_PLAN = JSON.stringify({
+  title: 'Giorno nuovo',
+  load: 'moderato',
+  meals: [{ name: 'Pranzo', items: [{ foodId: 'f1', grams: 100 }, { foodId: 'new:quinoa', grams: 80 }] }],
+  newFoods: [{ key: 'quinoa', name: 'Quinoa', category: 'Cereali', unit: 'g', kcal: 366, p: 14, c: 64, fat: 6 }],
+  assignDay: 2,
+  asPreset: true,
+  note: ''
+});
+
+const TRAINING_WEEK = JSON.stringify({
+  title: 'Settimana nuova',
+  sessions: [
+    { day: 5, title: 'Rulli', sport: 'ciclismo', minutes: 90, load: 'intenso', note: '' },
+    { day: 0, title: 'Corsa', sport: 'corsa', minutes: 30, load: 'leggero', note: '' }
+  ],
+  note: ''
+});
+
+test('approvare la dieta salva alimenti, schema, giorno e predefinito, e lo dice all’atleta', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const box = approveBox('nutrition', NUTRITION_PLAN);
+  await aiRoutes.handle(box.ctx);
+  assert.equal(box.capture.code, 200, JSON.stringify(box.capture.body).slice(0, 200));
+  const state = box.state;
+  assert.equal(state.schemes.length, 2, 'lo schema del piano è salvato');
+  const made = state.schemes[1];
+  assert.equal(made.meals.length, 1);
+  assert.equal(made.meals[0].items.length, 2, 'tutti gli alimenti del pasto');
+  const quinoa = state.foods.find(function (food) { return food.name === 'Quinoa'; });
+  assert.ok(quinoa, 'l’alimento nuovo è in libreria');
+  assert.equal(quinoa.source, 'ai');
+  assert.equal(quinoa.verified, false, 'proposto, non verificato');
+  assert.equal(made.meals[0].items[1].foodId, quinoa.id, 'lo schema punta all’alimento vero');
+  assert.equal(state.athletes[0].week[2], made.id, 'il giorno è assegnato');
+  assert.equal(state.nutritionPresets.moderato, made.id, 'il predefinito del carico è salvato');
+  assert.equal(state.notifications.length, 1, 'l’atleta lo sa');
+  assert.equal(state.notifications[0].to, 'a1');
+  assert.equal(state.aiProposals[0].status, 'approvata');
+});
+
+test('approvare la settimana mette in calendario ogni seduta con data e carico', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const box = approveBox('training', TRAINING_WEEK);
+  await aiRoutes.handle(box.ctx);
+  assert.equal(box.capture.code, 200, JSON.stringify(box.capture.body).slice(0, 200));
+  const state = box.state;
+  assert.equal(state.calendar.events.length, 2, 'una seduta per ogni giorno proposto');
+  /* 2 dicembre 2026 è mercoledì: sabato resta questa settimana, lunedì va alla
+     successiva. Le sedute si cercano per data, non per posizione: l'ordine non è
+     parte del piano. */
+  const eventAt = function (date) {
+    return state.calendar.events.find(function (event) { return event.startDate === date; }) || null;
+  };
+  assert.ok(eventAt('2026-12-05'), 'il sabato di questa settimana');
+  assert.ok(eventAt('2026-12-07'), 'il lunedì della settimana dopo');
+  assert.deepEqual(eventAt('2026-12-05').athleteIds, ['a1']);
+  assert.equal(eventAt('2026-12-05').type, 'allenamento');
+  assert.equal(eventAt('2026-12-05').load, 'intenso');
+  assert.equal(state.athletes[0].dayLoad[5], 'intenso', 'il carico del sabato');
+  assert.equal(state.athletes[0].dayLoad[0], 'leggero', 'il carico del lunedì');
+  assert.equal(state.notifications.length, 1, 'l’atleta lo sa');
+  assert.equal(state.aiProposals[0].status, 'approvata');
+});
+
+test('se il salvataggio non riesce l’approvazione non lascia niente', async function () {
+  const aiRoutes = require('../routes/ai.js');
+  const box = approveBox('nutrition', NUTRITION_PLAN);
+  box.saveOk = false;
+  await aiRoutes.handle(box.ctx);
+  assert.equal(box.capture.code, 503, 'il salvataggio fallito si dice');
+  assert.equal(box.capture.body.code, 'ai-save');
+  const state = box.state;
+  assert.equal(state.schemes.length, 1, 'nessuno schema nuovo');
+  assert.equal(state.foods.length, 1, 'nemmeno un alimento nuovo resta in libreria');
+  assert.equal(state.athletes[0].week[2], null, 'nessun giorno assegnato');
+  assert.deepEqual(state.nutritionPresets, {}, 'nessun predefinito');
+  assert.equal(state.notifications.length, 0, 'nessun avviso per un piano che non c’è');
+  assert.equal(state.aiProposals[0].status, 'proposta', 'la proposta resta da decidere');
+});

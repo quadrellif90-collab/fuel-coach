@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.54.96 (il motore dell’assistente,
-eseguito per ogni ruolo).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.97 (il piano dell’assistente
+si salva e si programma tutto).
+
+## Rilascio 5.64.97 — il piano approvato si salva e si programma
+
+- **Cosa ha chiesto**: se l’assistente salva e programma tutto il piano che
+  scrive.
+- **Sì, ed è provato** (`test/ai.test.js`, tre prove nuove):
+  - dieta → alimenti nuovi in libreria come proposti e non verificati, schema con
+    tutti i pasti e le grammature sugli alimenti veri, giorno assegnato,
+    predefinito del carico, avviso all’atleta;
+  - allenamento → ogni seduta in calendario con la sua data (un giorno passato va
+    alla settimana dopo) e il carico del giorno nell’atleta, avviso all’atleta.
+- **Trovato provandolo**: il ripristino di un salvataggio fallito non rimetteva
+  gli **alimenti** nuovi: restavano in libreria per un piano non applicato. Ora
+  `routes/ai.js` li include nel ripristino, la proposta torna «da decidere» e non
+  parte nessun avviso.
+- **Nota sulla prova**: le sedute si cercano per **data**, non per posizione —
+  l’ordine degli eventi non fa parte del piano.
+- **Non verificato**: una generazione reale dal fornitore e il deploy della
+  5.64.97.
 
 ## Rilascio 5.54.96 — il motore per tutti, eseguito
 

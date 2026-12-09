@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.64.97] — 2026-12-09
+
+### Il piano dell’assistente si salva e si programma tutto — e se il salvataggio cade non resta niente
+
+- **Il difetto**: approvando una dieta con alimenti nuovi, se il salvataggio non
+  riusciva il ripristino rimetteva schemi, atleta, calendario, predefiniti e
+  avvisi — **non gli alimenti**. Restavano in libreria, segnati «proposti» e non
+  verificati, per un piano che non era stato applicato.
+- **La correzione**: il ripristino include anche `state.foods`; la proposta torna
+  «da decidere» e non parte nessun avviso.
+- **Cosa salva e programma l’approvazione, ed è provato**:
+  - **dieta**: gli alimenti nuovi in libreria (`source: 'ai'`, `verified: false`),
+    lo schema con **tutti** i pasti e le grammature (che puntano agli alimenti
+    veri), il **giorno** assegnato all’atleta e il **predefinito del carico**;
+  - **allenamento**: **ogni** seduta diventa un evento in calendario con la sua
+    data (un giorno già passato va alla settimana dopo) e il **carico** di quel
+    giorno nell’atleta;
+  - in entrambi i casi l’**atleta riceve l’avviso** e la proposta passa ad
+    «approvata» con chi l’ha decisa.
+- **Prove**: `test/ai.test.js` — tre prove nuove: dieta completa, settimana
+  completa (sedute cercate per data, non per posizione) e salvataggio fallito che
+  non lascia niente.
+
 ## [5.54.96] — 2026-12-09
 
 ### Il motore dell’assistente, eseguito per ogni ruolo

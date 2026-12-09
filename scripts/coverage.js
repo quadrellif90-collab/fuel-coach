@@ -76,13 +76,16 @@ function run(options) {
       const name = found[1].trim();
       if (names.indexOf(name) < 0) names.push(name.slice(0, 160));
       if (!detail) {
+        const body = [];
         for (let j = i + 1; j < Math.min(lines.length, i + 30); j += 1) {
           const message = /^\s{4,}(\S.*)$/.exec(lines[j]);
-          if (message && !/^\w+_ms:/.test(message[1]) && !/^(type|code|name):/.test(message[1])) {
-            detail = message[1].trim().slice(0, 300);
-            break;
-          }
+          if (!message) continue;
+          if (/^\w+_ms:/.test(message[1]) || /^(type|code|name):/.test(message[1])) continue;
+          if (/^at\s/.test(message[1])) break;
+          body.push(message[1].trim());
+          if (body.length >= 3) break;
         }
+        if (body.length) detail = body.join(' · ').slice(0, 300);
       }
     }
     report.reason = 'prove cadute: ' + report.failures + ' su ' + report.tests +

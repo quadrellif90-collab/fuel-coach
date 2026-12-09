@@ -444,6 +444,7 @@ async function handle(ctx) {
     const before = JSON.parse(JSON.stringify({
       athletes: ctx.state.athletes,
       schemes: ctx.state.schemes,
+      foods: ctx.state.foods,
       calendar: ctx.state.calendar,
       nutritionPresets: ctx.state.nutritionPresets,
       notifications: ctx.state.notifications
@@ -469,6 +470,9 @@ async function handle(ctx) {
     if (!(await ctx.save())) {
       ctx.state.athletes = before.athletes;
       ctx.state.schemes = before.schemes;
+      /* Anche gli alimenti nuovi: senza, restavano in libreria segnati «proposti»
+         per un piano che non è stato applicato. */
+      ctx.state.foods = before.foods;
       ctx.state.calendar = before.calendar;
       ctx.state.nutritionPresets = before.nutritionPresets;
       ctx.state.notifications = before.notifications;
