@@ -397,6 +397,7 @@ module.exports = {
   stravaRefreshToken,
   stravaFetchActivities,
   intervalsFetchActivities,
+  intervalsPushEvent,
   parseTcx,
   parseCsv,
   parseFitSummary,
@@ -513,6 +514,29 @@ async function intervalsFetchActivities(apiKey, athleteId) {
       url: 'https://intervals.icu/activities/' + a.id
     };
   });
+}
+
+/* Una seduta programmata sul calendario Intervals.icu dell'atleta: il file ZWO
+   va come contenuto dell'evento e `uid` lega la stessa seduta, così
+   ripubblicarla la aggiorna invece di crearne una seconda. La chiave è quella
+   personale dell'atleta (gratuita): l'app non ha un account suo. */
+async function intervalsPushEvent(apiKey, athleteId, payload) {
+  if (!apiKey) throw new Error('API key Intervals.icu mancante');
+  if (!payload || !payload.body || !payload.uid) throw new Error('seduta non pronta per Intervals.icu');
+  var auth = Buffer.from('API_KEY:' + apiKey).toString('base64');
+  var url = 'https://intervals.icu/api/v1/athlete/' + encodeURIComponent(athleteId || '0') + '/events?upsertOnUid=true';
+  var resp = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload.body)
+  });
+  var data = await resp.json().catch(function () { return null; });
+  if (!resp.ok) throw new Error('Intervals.icu HTTP ' + resp.status + (data && data.message ? ': ' + data.message : ''));
+  return {
+    id: data && data.id ? data.id : 0,
+    uid: payload.uid,
+    date: payload.body.start_date_local
+  };
 }
 
 /* Benessere quotidiano da Intervals.icu: riposo, HRV, sonno, peso, forma.

@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.100] — 2026-12-09
+
+### La seduta arriva al calendario dell’atleta su Intervals.icu
+
+- **Il pezzo che mancava**: la seduta si scaricava come ZWO ma non partiva
+  verso il servizio dell’atleta. Ora `POST /api/calendar/intervals` la manda sul
+  **calendario Intervals.icu** con la chiave **personale** dell’atleta (gratuita):
+  nessun account dell’app, nessun costo nuovo.
+- **Lo stesso `uid` a ogni invio**: ripubblicare una seduta la **aggiorna** invece
+  di duplicarla (`upsertOnUid`). Nella seduta resta scritto `intervals` (id e
+  quando è stata inviata), e la finestra evento dice «In Intervals.icu dal …».
+- **Da lì all’orologio**: se l’atleta collega Garmin dentro Intervals.icu e
+  spunta *Upload planned workouts*, la seduta arriva a Garmin Connect e, alla
+  sincronizzazione, all’orologio. L’app **non parla con Garmin** per le sedute: il
+  suo programma partner non è richiesto qui, e non cambia niente per l’atleta.
+- **Cosa rifiuta, senza fingere un invio**: atleta senza chiave collegata
+  (`400 intervals-not-connected`), gara o seduta senza durata/carico
+  (`400 workout-not-usable`), nutrizionista con la separazione accesa
+  (`403 training-role-required`), seduta di un altro atleta (`403`), servizio che
+  rifiuta (`502 intervals-failed` con il suo messaggio).
+- **Prove**: `test/workout.test.js` (`intervalsEvent`: campi, uid, file dentro
+  l’evento, rifiuti), `test/integrations.test.js` (richiesta vera con `fetch`
+  finto: URL con `upsertOnUid`, Basic auth, contenuto; errore 422 riportato) e il
+  giro dei ruoli (`test/workflows.test.js`): senza collegamento `400`, una gara
+  `400`.
+
 ## [5.64.99] — 2026-12-09
 
 ### Lo staff invita e l’invito crea l’atleta, il suo accesso e la password

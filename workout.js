@@ -100,6 +100,32 @@
     return flags;
   }
 
+  /* La seduta sul calendario di Intervals.icu: il file ZWO viaggia in
+     `file_contents` (Intervals lo converte nei suoi passi) e `uid` lega la
+     stessa seduta, così ripubblicarla la aggiorna invece di duplicarla. Da lì
+     Intervals può mandarla all'orologio Garmin dell'atleta, se lui collega il
+     suo account: l'app non parla con Garmin. */
+  function intervalsEvent(event) {
+    if (!event || event.type !== 'allenamento') return { error: 'solo una seduta va su Intervals.icu' };
+    if (!isDate(event.startDate)) return { error: 'la seduta non ha una data' };
+    var file = zwo(event);
+    if (file.error) return { error: file.error };
+    var uid = 'fuel-coach-' + String(event.id || '').slice(0, 60);
+    return {
+      uid: uid,
+      body: {
+        category: 'WORKOUT',
+        start_date_local: String(event.startDate) + 'T00:00:00',
+        type: 'Ride',
+        name: String(event.title || 'Seduta').slice(0, 80),
+        description: 'Fuel Coach · carico ' + file.load + ' · ' + file.minutes + ' minuti',
+        uid: uid,
+        external_id: uid,
+        file_contents: file.xml
+      }
+    };
+  }
+
   /* Il riassunto delle segnalazioni: una riga per il calendario. */
   function flagsText(flags) {
     var list = Array.isArray(flags) ? flags : [];
@@ -113,6 +139,7 @@
     MAX_MINUTES: MAX_MINUTES,
     powerOf: powerOf,
     zwo: zwo,
+    intervalsEvent: intervalsEvent,
     sessionFlags: sessionFlags,
     flagsText: flagsText
   };

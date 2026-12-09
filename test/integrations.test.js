@@ -254,3 +254,45 @@ test('mergeActivities: input non validi non producono errori', function () {
   assert.deepStrictEqual(integrations.mergeActivities(null, null), []);
   assert.deepStrictEqual(integrations.mergeActivities([{ id: 'a1' }], [null, {}]), [{ id: 'a1' }]);
 });
+
+test('intervalsPushEvent manda la seduta con uid e file, come evento sul calendario', async function () {
+  const originalFetch = global.fetch;
+  let seen = null;
+  global.fetch = async function (url, options) {
+    seen = { url: String(url), options: options };
+    return { ok: true, json: async function () { return { id: 789 }; } };
+  };
+  try {
+    const pushed = await integrations.intervalsPushEvent('fake_key', 'i123', {
+      uid: 'fuel-coach-ev_1',
+      body: { category: 'WORKOUT', start_date_local: '2026-12-03T00:00:00', file_contents: '<workout_file></workout_file>' }
+    });
+    assert.equal(pushed.id, 789);
+    assert.equal(pushed.uid, 'fuel-coach-ev_1');
+    assert.match(seen.url, /\/athlete\/i123\/events\?upsertOnUid=true$/, 'lo stesso uid aggiorna, non duplica');
+    assert.equal(seen.options.method, 'POST');
+    assert.equal(seen.options.headers.Authorization, 'Basic ' + Buffer.from('API_KEY:fake_key').toString('base64'));
+    assert.match(seen.options.body, /<workout_file>/, 'il file ZWO viaggia nel corpo');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('intervalsPushEvent riporta l’errore del servizio senza fingere un invio', async function () {
+  const originalFetch = global.fetch;
+  global.fetch = async function () {
+    return { ok: false, status: 422, json: async function () { return { message: 'bad workout' }; } };
+  };
+  try {
+    await assert.rejects(
+      () => integrations.intervalsPushEvent('fake_key', '0', { uid: 'u', body: {} }),
+      /422.*bad workout/
+    );
+    await assert.rejects(
+      () => integrations.intervalsPushEvent('', '0', { uid: 'u', body: {} }),
+      /API key/
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

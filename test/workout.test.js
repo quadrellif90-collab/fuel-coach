@@ -95,3 +95,25 @@ test('il riassunto delle segnalazioni è una riga sola', function () {
   assert.equal(workout.flagsText([]), '');
   assert.equal(workout.flagsText(null), '');
 });
+
+
+test('la seduta per Intervals.icu porta il file e la stessa identità', function () {
+  const plan = workout.intervalsEvent(session());
+  assert.equal(plan.error, undefined);
+  assert.equal(plan.uid, 'fuel-coach-ev_1');
+  assert.equal(plan.body.category, 'WORKOUT');
+  assert.equal(plan.body.type, 'Ride');
+  assert.equal(plan.body.start_date_local, '2026-12-03T00:00:00');
+  assert.equal(plan.body.uid, 'fuel-coach-ev_1', 'lo stesso uid fa aggiornare la seduta invece di copiarla');
+  assert.equal(plan.body.external_id, 'fuel-coach-ev_1');
+  assert.match(plan.body.description, /carico moderato · 60 minuti/);
+  assert.match(plan.body.file_contents, /<workout_file>/, 'il file viaggia come contenuto dell’evento');
+  assert.match(plan.body.file_contents, /<SteadyState Duration="2400" Power="0.75"\/>/, 'dieci minuti di caldo e di fresco, il resto tiene');
+});
+
+test('una gara o una seduta senza durata non va su Intervals.icu', function () {
+  assert.ok(workout.intervalsEvent(session({ type: 'gara' })).error);
+  assert.ok(workout.intervalsEvent(session({ startDate: 'ieri' })).error);
+  assert.ok(workout.intervalsEvent(session({ minutes: 0 })).error);
+  assert.ok(workout.intervalsEvent(null).error);
+});

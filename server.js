@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.99';
+let APP_VERSION = '5.64.100';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4520,6 +4520,58 @@ async function api(req, res, pathname, searchParams) {
     res.end(file.xml);
     audit(auditFrom(req, sess, 'workout.zwo', session.id, { minutes: file.minutes, load: file.load }));
     return true;
+  }
+
+  /* La seduta sul calendario Intervals.icu dell'atleta. Il file è lo stesso
+     ZWO, mandato come contenuto dell'evento: Intervals lo converte nei suoi
+     passi e, se l'atleta collega il suo Garmin, lo manda all'orologio. La
+     chiave è quella personale dell'atleta: l'app non ha un account suo e non
+     spende niente. Ripubblicare la stessa seduta la aggiorna (`uid`). */
+  if (pathname === '/api/calendar/intervals' && req.method === 'POST') {
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (sess.role !== 'atleta' && settings().separationOfDuties && !access.isCoachRole(sess.role)) {
+      return sendJson(res, 403, { error: 'la seduta è del coach: il nutrizionista non la manda', code: 'training-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const request_ = (await bodyJson(req)) || {};
+    const eventsList = state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
+    const session_ = eventsList.find(function (row) { return row && row.id === String(request_.id || ''); }) || null;
+    if (!session_) return sendJson(res, 404, { error: 'seduta non trovata' });
+    if (sess.role === 'atleta' &&
+        (!Array.isArray(session_.athleteIds) || session_.athleteIds.indexOf(sess.athleteId) < 0)) {
+      return sendJson(res, 403, { error: 'questa seduta non è tua' });
+    }
+    const targetId = String(
+      request_.athleteId ||
+      (Array.isArray(session_.athleteIds) ? session_.athleteIds[0] : '') ||
+      (sess.role === 'atleta' ? sess.athleteId : '')
+    );
+    const target = state.athletes.find(function (a) { return a.id === targetId; }) || null;
+    if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const slot = target.integrations && target.integrations.intervals;
+    if (!slot || !slot.apiKey) {
+      return sendJson(res, 400, {
+        error: 'l’atleta non ha collegato Intervals.icu: la chiave personale si mette nel suo Profilo → Connessioni',
+        code: 'intervals-not-connected'
+      });
+    }
+    const plan = workoutBook.intervalsEvent(session_);
+    if (plan.error) return sendJson(res, 400, { error: plan.error, code: 'workout-not-usable' });
+    const previous = session_.intervals ? JSON.parse(JSON.stringify(session_.intervals)) : null;
+    let pushed = null;
+    try {
+      pushed = await integrations.intervalsPushEvent(slot.apiKey, slot.athleteId, plan);
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Intervals.icu: ' + ((e && e.message) || 'non raggiungibile'), code: 'intervals-failed' });
+    }
+    session_.intervals = { id: (pushed && pushed.id) || 0, uid: plan.uid, athleteId: target.id, pushedAt: Date.now() };
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      session_.intervals = previous || null;
+      return sendJson(res, 503, { error: 'invio non salvato, riprova' });
+    }
+    audit(auditFrom(req, sess, 'workout.intervals', session_.id, { athleteId: target.id, uid: plan.uid }));
+    return sendJson(res, 200, { ok: true, uid: plan.uid, athleteId: target.id, intervals: session_.intervals });
   }
 
   if (pathname === '/api/athlete/base' && req.method === 'POST') {

@@ -1,7 +1,32 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.99 (lo staff invita e
-l’invito crea l’atleta, l’accesso e la password).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.100 (la seduta arriva al
+calendario Intervals.icu dell’atleta).
+
+## Rilascio 5.64.100 — la seduta sul calendario dell’atleta
+
+- **Cosa ha chiesto**: mandare la seduta ai servizi dell’atleta, compreso
+  Intervals.icu e, da lì, il suo Garmin.
+- **Il pezzo che mancava**: il file ZWO si scaricava, ma niente lo mandava al
+  calendario di Intervals.icu. Ora `POST /api/calendar/intervals` crea l’evento
+  con il file dentro e lo stesso `uid`: ripubblicare la stessa seduta la
+  **aggiorna** invece di duplicarla. La chiave è quella **personale**
+  dell’atleta (gratuita), come per le attività: l’app non ha un account suo e
+  non aggiunge costi.
+- **Garmin**: l’app non manda una seduta a Garmin con un account suo — servirebbe
+  il programma partner (a pagamento o su richiesta). La strada che funziona
+  oggi, senza costi per l’atleta, è Intervals.icu → *Settings* → **Upload
+  planned workouts** con Garmin collegato: da lì la seduta arriva a Garmin
+  Connect e all’orologio. Scritto anche in `Docs/GUIDA-COACH.md`.
+- **Cosa rifiuta**: atleta senza chiave collegata, gara o seduta senza durata o
+  carico, nutrizionista con la separazione accesa, seduta di un altro atleta, e
+  un errore del servizio riportato com’è (`502`).
+- **Prove**: `test/workout.test.js` e `test/integrations.test.js` (richiesta con
+  `fetch` finto: URL, Basic auth, contenuto, errore del servizio) più il giro dei
+  ruoli in `test/workflows.test.js`.
+- **Non verificato**: un invio vero a Intervals.icu — la prova prova la
+  richiesta che parte, non il servizio (servirebbe un account con una chiave
+  vera, che qui non si usa). E il deploy della 5.64.100 su Render.
 
 ## Rilascio 5.64.99 — l’invito crea la persona, non solo la password
 

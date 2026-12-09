@@ -118,3 +118,27 @@ seduta, con riscaldamento, tenuta e defaticamento alla potenza del carico.
 
 Il file si costruisce al momento dal titolo, dai minuti e dal carico: non si
 conserva, e ogni download scrive una riga `workout.zwo` nel registro.
+
+
+## Seduta sul calendario Intervals.icu — `POST /api/calendar/intervals`
+
+Corpo `{ "id": "<seduta>" }` (facoltativo `athleteId` quando la seduta è di più
+atleti). Serve una sessione: il coach (o il nutricoach) per una seduta, l'atleta
+per la propria. La chiave personale Intervals.icu dell'atleta deve essere
+collegata (Profilo → Connessioni).
+
+Manda un evento `WORKOUT` sul calendario dell'atleta con il file ZWO come
+contenuto e lo stesso `uid` a ogni invio: ripubblicare la stessa seduta la
+**aggiorna**, non ne crea una seconda. Intervals la manda all'orologio Garmin se
+l'atleta ha collegato Garmin e spuntato *Upload planned workouts*.
+
+| Stato | Significato |
+|---|---|
+| `400 intervals-not-connected` | l'atleta non ha collegato la chiave personale |
+| `400 workout-not-usable` | non è una seduta, oppure le manca durata o carico |
+| `403 training-role-required` | la separazione dei compiti è accesa e il ruolo non scrive l'allenamento |
+| `403` | la seduta è di un altro atleta |
+| `502 intervals-failed` | Intervals.icu ha rifiutato o non risponde: il messaggio dice cosa |
+
+La risposta riporta `uid`, `athleteId` e `intervals` (id dell'evento e quando è
+stato inviato), che resta scritto nella seduta.

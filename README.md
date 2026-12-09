@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.99** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.100** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -538,6 +538,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
 | `GET /api/calendar/workout.zwo?id=` | file ZWO della seduta, per Zwift e il rullo |
+| `POST /api/calendar/intervals` | la seduta sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarla la aggiorna), e da lì all'orologio quando l'atleta collega il Garmin |
 | `GET /api/coach/news` | novità degli atleti per il coach |
 | `GET/POST /api/comms`, `/comms/templates`, `/comms/items`, `/comms/run` | comunicazioni e coda |
 | `GET/POST /api/notify-prefs` | canali per evento e fasce di silenzio |

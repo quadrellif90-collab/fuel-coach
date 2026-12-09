@@ -184,9 +184,19 @@ leggero, moderato, intenso, molto, gara). Sono i due dati che servono al resto.
   può seguirlo (se il nutrizionista ha scelto «automatica») e il nutrizionista
   riceve un avviso `nutrition-load` per correggere il pre e il post della seduta.
 
-Garmin e Intervals.icu restano in **lettura**: l'app legge le attività svolte, non
-manda una seduta programmata nel loro calendario. Il file ZWO è la strada per
-caricare la seduta su Zwift.
+- **Intervals.icu**: se l'atleta ha collegato la sua **chiave personale**
+  (gratuita, nel suo Profilo → Connessioni), la finestra evento mostra «Invia a
+  Intervals.icu»: la seduta arriva nel suo calendario, con i passi del file.
+  «Aggiorna» la riscrive invece di duplicarla (lo stesso `uid`). Da lì
+  Intervals la manda all'orologio **Garmin** dell'atleta, se lui in
+  Intervals.icu → *Settings* spunta **Upload planned workouts** e autorizza
+  Garmin Connect. Senza quel collegamento la seduta non parte: il pulsante non
+  c'è.
+
+Garmin in sé resta in **lettura** (la chiave personale serve alle attività già
+fatte): l'app non manda una seduta a Garmin con un account suo, perché quel
+programma richiede un'accordo di partner. Il file ZWO resta la strada per Zwift;
+Intervals.icu è quella per l'orologio.
 
 ---
 

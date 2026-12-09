@@ -321,6 +321,10 @@
     var selected = occ ? occ.athleteIds || [] : (view.athleteId ? [view.athleteId] : []);
     var loads = window.FCWorkout ? window.FCWorkout.LOADS : ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
     var flags = window.FCWorkout && occ ? window.FCWorkout.sessionFlags(occ, X.today()) : [];
+    /* Il calendario dell'atleta su Intervals.icu: se ha collegato la chiave
+       personale, la seduta può partire da qui e arrivare al suo Garmin. */
+    var linkAthlete = occ && occ.athleteIds.length ? X.athleteById(occ.athleteIds[0]) : null;
+    var intervalsReady = !!(linkAthlete && linkAthlete.integrations && linkAthlete.integrations.intervals && linkAthlete.integrations.intervals.connected);
     var days = C.WEEKDAYS.map(function (label, index) {
       return '<label class="chan-pill"><input type="checkbox" id="calDay' + index + '"' +
         (occ && occ.recurrence && (occ.recurrence.days || []).indexOf(index) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
@@ -336,6 +340,11 @@
          «da rivedere» resterebbe per sempre. */
       (occ && flags.some(function (flag) { return flag.code === 'to-review'; })
         ? '<button class="btn sm ghost" data-cal-reviewed="' + esc(occ.id) + '" style="margin-top:8px">Segna come rivista</button>'
+        : '') +
+      /* Dove è già arrivata: in Intervals.icu, e da lì all'orologio se l'atleta
+         ha collegato il suo Garmin. */
+      (occ && occ.intervals && occ.intervals.pushedAt
+        ? '<p class="hint" style="margin:8px 0 0">In Intervals.icu dal ' + esc(X.when(occ.intervals.pushedAt)) + '.</p>'
         : '') +
       '<div class="grid g2" style="margin-top:12px">' +
         '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
@@ -368,6 +377,12 @@
         /* Il file da caricare sui servizi dell'atleta: Zwift e i rulli leggono ZWO. */
         (occ && occ.type === 'allenamento' && occ.minutes && occ.load
           ? '<a class="btn" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>Scarica .zwo</a>'
+          : '') +
+        /* Il calendario dell'atleta su Intervals.icu: da lì la seduta arriva
+           all'orologio, se lui ha collegato il Garmin. */
+        (occ && occ.type === 'allenamento' && occ.minutes && occ.load && intervalsReady
+          ? '<button class="btn ghost" data-cal-intervals="' + esc(occ.id) + '">' +
+            (occ.intervals && occ.intervals.pushedAt ? 'Aggiorna Intervals.icu' : 'Invia a Intervals.icu') + '</button>'
           : '') +
         (occ ? '<button class="btn ghost danger" data-cal-delete="' + esc(occ.id) + '">Elimina</button>' : '') +
         '<button class="btn primary" data-cal-save="' + (occ ? esc(occ.id) : '') + '">' + (occ ? 'Salva' : 'Crea evento') + '</button>' +
@@ -531,8 +546,7 @@
       return;
     }
     /* La seduta passata è stata guardata: si segna, e la segnalazione si spegne. */
-    var reviewed = t.closest('[data-cal-reviewed]');
-    if (reviewed) {
+    var reviewed = t.closest('[data-cal-reviewed]');    if (reviewed) {
       var reviewedId = reviewed.getAttribute('data-cal-reviewed');
       api('PATCH', '/api/calendar/events', { id: reviewedId, reviewedAt: Date.now() }).then(function (result) {
         var s = X.state();
@@ -543,6 +557,28 @@
         X.toast('Seduta rivista');
         FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non segnata', true); });
+      return;
+    }
+    /* La seduta sul calendario Intervals.icu dell'atleta: da lì arriva
+       all'orologio, se lui ha collegato il Garmin. */
+    var push = t.closest('[data-cal-intervals]');
+    if (push) {
+      var pushId = push.getAttribute('data-cal-intervals');
+      push.disabled = true;
+      push.textContent = 'Invio…';
+      api('POST', '/api/calendar/intervals', { id: pushId }).then(function (result) {
+        var s = X.state();
+        var found = s && s.calendar
+          ? (s.calendar.events || []).find(function (e) { return e.id === pushId; })
+          : null;
+        if (found && result && result.intervals) found.intervals = result.intervals;
+        X.toast('Seduta inviata a Intervals.icu');
+        FC.util.render();
+      }).catch(function (error) {
+        push.disabled = false;
+        push.textContent = 'Invia a Intervals.icu';
+        X.toast((error && error.message) || 'Intervals.icu non raggiungibile', true);
+      });
       return;
     }
   });
