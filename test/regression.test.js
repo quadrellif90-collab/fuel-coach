@@ -668,7 +668,10 @@ test('il workflow di recupero usa il segreto e non scrive password nel repositor
   assert.match(workflow, /\/api\/ops\/reset-passwords/, 'deve chiamare la rotta di recupero');
   assert.doesNotMatch(workflow, /(\bpass(word)?|\btoken|secret)\s*[:=]\s*['"]/i,
     'nessuna password o token scritto nel workflow: si usano i segreti');
-  assert.match(workflow, /GITHUB_STEP_SUMMARY/, 'i valori vanno nel riepilogo del run');
+  assert.match(workflow, /GITHUB_STEP_SUMMARY/, 'il risultato va nel riepilogo del run');
+  assert.match(workflow, /link monouso/i, 'il riepilogo deve descrivere il link, non una password inviata');
+  assert.match(workflow, /entro 30 minuti/, 'il riepilogo indica la scadenza del link');
+  assert.doesNotMatch(workflow, /La nuova password è stata inviata/, 'la mail contiene un link: la password la sceglie l’utente');
   assert.doesNotMatch(workflow, /::error::Password reimpostate/, 'il run non deve più fallire apposta');
 });
 
