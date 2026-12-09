@@ -7,27 +7,30 @@
 
 const crypto = require('crypto');
 
-const ROLES = ['admin', 'coach', 'nutrizionista', 'atleta'];
+const ROLES = ['admin', 'coach', 'nutrizionista', 'nutricoach', 'atleta'];
 
 /* Permessi in forma "risorsa:azione".
    `*` è riservato all'amministratore del sito. */
 const PERMISSIONS = {
   admin: ['*'],
+  /* Coach: allenamento. Assegna le sedute, decide i carichi, la periodizzazione,
+     l'obiettivo peso, e registra le valutazioni (test). Non scrive la dieta:
+     schemi, alimenti, ricette, predefiniti, allergeni, base calorica e dati di
+     salute sono del nutrizionista. */
   coach: [
     'state:read',
     'state:write',
     'athletes:read',
     'athletes:write',
-    'plans:write',
-    'foods:read',
-    'foods:write',
-    'foods:search',
+    'training:write',
+    'training:loads',
+    'periodization:write',
+    'weight-goal:write',
+    'tests:write',
     'research:search',
     'groups:read',
     'groups:write',
     'notify:send',
-    'recipes:read',
-    'recipes:write',
     'analytics:read',
     'email:send',
     'backup:export',
@@ -35,18 +38,18 @@ const PERMISSIONS = {
     'activities:review',
     'messages:read',
     'messages:write',
-    'tests:write',
     'athlete-targets',
-    'recipes:publish',
     'channels:test',
     'channels:self',
     'password:coach',
     'health:read',
-    'health:write',
     'calendar:write',
     'comms:read',
     'comms:write',
-    'connections:read'
+    'connections:read',
+    'foods:read',
+    'foods:search',
+    'recipes:read'
   ],
   atleta: [
     'state:self',
@@ -72,10 +75,9 @@ const PERMISSIONS = {
     'training:self',
     'shopping:self'
   ],
-  /* Nutrizionista: decide nutrizione, predefiniti per carico, controlli e dati
-     di salute. Non decide il piano di allenamento (è del coach) e non amministra
-     il sito. La separazione dai compiti del coach si accende con l'impostazione
-     `separationOfDuties`. */
+  /* Nutrizionista: dieta, predefiniti per carico, allergeni, base calorica, dati
+     di salute, test e report. Non assegna le sedute né decide i carichi: quelli
+     sono del coach. Non amministra il sito. */
   nutrizionista: [
     'state:read',
     /* Scrivere gli schemi (e i predefiniti per carico) passa dal salvataggio
@@ -111,6 +113,44 @@ const PERMISSIONS = {
     'channels:self',
     /* La propria password: ognuno la cambia conoscendo quella attuale. */
     'password:self'
+  ],
+  /* Nutricoach: fa il lavoro del nutrizionista e quello del coach. Con la
+     separazione dei compiti accesa non è limitato da nessuna delle due metà:
+     è la persona che copre entrambi i ruoli senza doverne cambiare account. */
+  nutricoach: [
+    'state:read',
+    'state:write',
+    'athletes:read',
+    'athletes:write',
+    'training:write',
+    'training:loads',
+    'periodization:write',
+    'weight-goal:write',
+    'plans:write',
+    'nutrition:presets',
+    'foods:read',
+    'foods:write',
+    'foods:search',
+    'research:search',
+    'recipes:read',
+    'recipes:write',
+    'recipes:publish',
+    'groups:read',
+    'groups:write',
+    'notify:send',
+    'analytics:read',
+    'email:send',
+    'messages:read',
+    'messages:write',
+    'tests:write',
+    'health:read',
+    'health:write',
+    'calendar:write',
+    'comms:read',
+    'comms:write',
+    'shopping:read',
+    'channels:self',
+    'password:self'
   ]
 };
 
@@ -143,10 +183,12 @@ function can(role, action) {
    scritture che la separazione dei compiti toglie. Regola del prodotto: **tutti
    vedono tutto**, e ognuno modifica solo ciò che gli compete.
    - con la separazione accesa, il coach non scrive nutrizione né dati di salute;
-   - il nutrizionista non scrive il piano di allenamento (non ne ha il permesso);
-   - gruppi, comunicazioni e messaggi restano a entrambi.
+   - il nutrizionista non scrive l'allenamento (sedute, carichi, periodizzazione);
+   - il nutricoach copre entrambi i ruoli e non è limitato da nessuna delle due metà;
+   - gruppi, comunicazioni, messaggi e test restano a tutti.
    Le letture non si tolgono mai: la separazione riguarda le modifiche. */
-const NUTRITION_WRITES = ['plans:write', 'nutrition:presets', 'health:write', 'tests:write'];
+const NUTRITION_WRITES = ['plans:write', 'nutrition:presets', 'foods:write', 'recipes:write', 'health:write'];
+const TRAINING_WRITES = ['training:write', 'training:loads', 'periodization:write', 'weight-goal:write'];
 
 function effectivePermissions(role, separationOn) {
   const list = permissionsFor(role);
@@ -154,22 +196,25 @@ function effectivePermissions(role, separationOn) {
   if (role === 'coach') {
     return list.filter(function (action) { return NUTRITION_WRITES.indexOf(action) < 0; });
   }
+  if (role === 'nutrizionista') {
+    return list.filter(function (action) { return TRAINING_WRITES.indexOf(action) < 0; });
+  }
   return list;
 }
 
 /* Chi entra nel gestionale vero e proprio (piani, atleti, messaggi). */
 function isStaff(role) {
-  return role === 'admin' || role === 'coach' || role === 'nutrizionista';
+  return role === 'admin' || role === 'coach' || role === 'nutrizionista' || role === 'nutricoach';
 }
 
-/* Chi decide la nutrizione: il nutrizionista (e l'amministratore del sito). */
+/* Chi decide la nutrizione: il nutrizionista, il nutricoach e l'amministratore. */
 function isNutritionist(role) {
-  return role === 'admin' || role === 'nutrizionista';
+  return role === 'admin' || role === 'nutrizionista' || role === 'nutricoach';
 }
 
-/* Chi decide l'allenamento: il coach (e l'amministratore del sito). */
+/* Chi decide l'allenamento: il coach, il nutricoach e l'amministratore. */
 function isCoachRole(role) {
-  return role === 'admin' || role === 'coach';
+  return role === 'admin' || role === 'coach' || role === 'nutricoach';
 }
 
 function isAdmin(role) {
@@ -504,6 +549,7 @@ module.exports = {
   isCoachRole,
   effectivePermissions,
   NUTRITION_WRITES,
+  TRAINING_WRITES,
   hashPassword,
   makePassword,
   verifyPassword,

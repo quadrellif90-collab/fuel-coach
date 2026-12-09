@@ -10,6 +10,10 @@
   var me = FC.getMe;
   var state = FC.getState;
 
+  /* Applicare un modello assegna la dieta dei sette giorni: il comando resta
+     spento a chi non la decide (il server lo rifiuterebbe comunque). */
+  function canWriteDiet() { return !!(FC.can && FC.can('plans:write')); }
+
   var DATA = (window.FCDrillData = { staff: null, drill: null, created: null, error: '', busy: false });
   var host = function (id) { return document.getElementById(id); };
 
@@ -35,6 +39,7 @@
           '<b>' + esc(s.name) + '</b> ' +
           (s.role === 'admin' ? badge(true, 'amministratore')
             : s.role === 'nutrizionista' ? '<span class="badge">nutrizionista</span>'
+            : s.role === 'nutricoach' ? '<span class="badge">nutricoach</span>'
             : '<span class="badge">coach</span>') + ' ' +
           (s.disabled ? badge(false, 'disattivato') : badge(true, 'attivo')) +
           '<div class="hint">' + esc(s.user) + ' · ultimo accesso ' + esc(when(s.lastLoginAt)) + '</div>' +
@@ -43,7 +48,7 @@
           /* Il ruolo si cambia da qui: l'amministratore può trasformare un
              coach in nutrizionista (e viceversa) senza ricreare l'account. */
           '<select class="input" style="min-width:110px" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
-            [['coach', 'Coach'], ['nutrizionista', 'Nutrizionista'], ['admin', 'Amministratore']].map(function (pair) {
+            [['coach', 'Coach'], ['nutrizionista', 'Nutrizionista'], ['nutricoach', 'Nutricoach'], ['admin', 'Amministratore']].map(function (pair) {
               return '<option value="' + pair[0] + '"' + (s.role === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
             }).join('') +
           '</select>' +
@@ -78,7 +83,7 @@
       '<div class="grid g2">' +
         '<label class="field"><span>Nome e cognome</span><input class="input" id="govStaffName" maxlength="80" placeholder="es. Giulia Rossi"></label>' +
         '<label class="field"><span>Nome utente</span><input class="input" id="govStaffUser" maxlength="40" placeholder="es. giulia.rossi" autocapitalize="none"></label>' +
-        '<label class="field"><span>Ruolo</span><select class="input" id="govStaffRole"><option value="coach">Coach</option><option value="nutrizionista">Nutrizionista</option><option value="admin">Amministratore</option></select></label>' +
+        '<label class="field"><span>Ruolo</span><select class="input" id="govStaffRole"><option value="coach">Coach</option><option value="nutrizionista">Nutrizionista</option><option value="nutricoach">Nutricoach</option><option value="admin">Amministratore</option></select></label>' +
       '</div>' +
       '<button class="btn primary" data-gov="staff-create">Crea accesso</button>' +
       '<p class="err" id="govStaffErr"></p>' +
@@ -215,14 +220,17 @@
   }
 
   /* Stima del fabbisogno e modelli di settimana: stanno nella scheda Piano,
-     dove il coach lavora davvero, non nel profilo. */
+     dove si lavora davvero sulla dieta, non nel profilo. Il fabbisogno lo vede
+     chi nutre; i modelli li vede tutto lo staff, e applicarli è di chi nutre. */
   function planCards(a) {
-    if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
-    /* I due riquadri si riempiono dal server dopo il disegno della scheda. */
+    if (!a) return '';
+    var who = role();
+    if (who !== 'coach' && who !== 'nutrizionista' && who !== 'nutricoach' && who !== 'admin') return '';
     setTimeout(function () { loadAdaptation(a.id); loadTemplates(a.id); }, 0);
-    return '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
+    var nutrition = canWriteDiet();
+    return (nutrition ? '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
         '<div id="govAdaptHost"><div class="hint">Calcolo…</div></div>' +
-        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' +
+        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' : '') +
       '<div class="card"><div class="card-head"><h2>Modelli di settimana</h2></div>' +
         '<p class="hint" style="margin:0 0 8px">Salva la settimana di questo atleta e riapplicala a un altro senza ricostruirla.</p>' +
         '<div class="row wrap" style="gap:8px">' +
@@ -233,10 +241,13 @@
 
   function templatesHtml(rows, athleteId) {
     if (!rows || !rows.length) return '<p class="hint" style="margin:0">Nessun modello salvato.</p>';
+    var writable = canWriteDiet();
     return rows.map(function (row) {
       return '<div class="list-row" data-ath="' + esc(athleteId) + '"><div class="grow"><b>' + esc(row.name) + '</b>' +
         '<div class="hint">' + esc(row.days) + ' giorni · ' + esc(when(row.createdAt)) + '</div></div>' +
-        '<button class="btn sm" data-gov="tpl-apply" data-id="' + esc(row.id) + '" data-ath="' + esc(athleteId) + '">Applica</button> ' +
+        (writable
+          ? '<button class="btn sm" data-gov="tpl-apply" data-id="' + esc(row.id) + '" data-ath="' + esc(athleteId) + '">Applica</button> '
+          : '<span class="hint" style="margin:0">La dieta la assegna il nutrizionista</span> ') +
         '<button class="btn sm ghost danger" data-gov="tpl-delete" data-id="' + esc(row.id) + '">Elimina</button></div>';
     }).join('');
   }

@@ -83,7 +83,7 @@
   };
 
   /* ===================== utilità ===================== */
-  function isStaff() { return ROLE === 'coach' || ROLE === 'admin' || ROLE === 'nutrizionista'; }
+  function isStaff() { return ROLE === 'coach' || ROLE === 'admin' || ROLE === 'nutrizionista' || ROLE === 'nutricoach'; }
   function isAdmin() { return ROLE === 'admin'; }
   /* I permessi arrivano dal server con la sessione: qui servono solo a non
      mostrare comandi che verrebbero comunque rifiutati. */
@@ -1116,7 +1116,8 @@
     var i = UI.day;
     var sc = a.week[i] ? schemeById(a.week[i]) : null;
 
-    var select = '<select class="input no-print" style="max-width:300px" data-act="dayScheme" data-day="' + i + '">' +
+    var select = '<select class="input no-print" style="max-width:300px" data-act="dayScheme" data-day="' + i + '"' +
+      (can('plans:write') ? '' : ' disabled title="La dieta la decide il nutrizionista"') + '>' +
       '<option value="">— nessuno schema —</option>' +
       S.schemes.map(function (s) {
         return '<option value="' + s.id + '"' + (s.id === (a.week[i] || '') ? ' selected' : '') + '>' +
@@ -1271,7 +1272,7 @@
         '<div class="card-head"><h2>Fabbisogno e macro</h2>' +
           '<button class="btn sm" data-act="calcKcal">Calcola fabbisogno</button></div>' +
         '<div class="grid g2">' +
-          field('Fabbisogno base (kcal, giorno medio)', '<input class="input num" type="number" step="50" data-ath="base" value="' + a.base + '">') +
+          field('Fabbisogno base (kcal, giorno medio)', '<input class="input num" type="number" step="50" data-ath="base" value="' + a.base + '"' + (can('plans:write') ? '' : ' disabled title="Il fabbisogno lo decide il nutrizionista"') + '>') +
           field('Ripartizione', '<select class="input" data-ath="macroMode">' +
             '<option value="auto"' + (a.macroMode === 'auto' ? ' selected' : '') + '>Automatica per obiettivo</option>' +
             '<option value="manuale"' + (a.macroMode === 'manuale' ? ' selected' : '') + '>Manuale (grammi)</option>' +
@@ -3820,7 +3821,7 @@
     }
 
     if (t.hasAttribute('data-act') && t.getAttribute('data-act') === 'dayScheme') {
-      if (a) { a.week[+t.getAttribute('data-day')] = t.value || null; save(); render(); }
+      if (a && can('plans:write')) { a.week[+t.getAttribute('data-day')] = t.value || null; save(); render(); }
       return;
     }
 
@@ -4301,6 +4302,8 @@
     var rows = d.users.map(function (u) {
       var badge = u.role === 'admin' ? '<span class="badge bad">amministratore</span>'
         : u.role === 'coach' ? '<span class="badge ok">coach</span>'
+        : u.role === 'nutrizionista' ? '<span class="badge ok">nutrizionista</span>'
+        : u.role === 'nutricoach' ? '<span class="badge ok">nutricoach</span>'
         : '<span class="badge">atleta</span>';
       var pass = u.role === 'atleta'
         ? 'protetta con hash'
@@ -4326,7 +4329,9 @@
        d'inizio si spezzava a metà e «Disconnetti» restava fuori dalla scheda. */
     var body = d.sessions.length ? d.sessions.map(function (s) {
       var badge = s.role === 'admin' ? '<span class="badge bad">admin</span>'
-        : s.role === 'coach' ? '<span class="badge ok">coach</span>' : '<span class="badge">atleta</span>';
+        : s.role === 'coach' ? '<span class="badge ok">coach</span>'
+        : s.role === 'nutrizionista' ? '<span class="badge ok">nutrizionista</span>'
+        : s.role === 'nutricoach' ? '<span class="badge ok">nutricoach</span>' : '<span class="badge">atleta</span>';
       return '<div class="list-row"><div style="flex:1 1 200px">' + badge + ' <b>' + esc(s.name) + '</b>' +
         '<div class="hint">' + esc(s.ip || '—') + ' · inizio ' + esc(when(s.created)) + '</div>' +
         '<div class="hint">Ultima attività ' + esc(when(s.seen)) + (s.agent ? ' · ' + esc(s.agent) : '') + '</div></div>' +

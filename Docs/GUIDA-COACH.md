@@ -67,7 +67,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
 | Ricette | ricette con ingredienti e macro | — |
-| Messaggi | scrive al coach e al nutrizionista, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
+| Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
 | Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
@@ -123,10 +123,13 @@ consenso, altrimenti il check-in non passa.
 
 | Cosa | Chi lo decide | Dove |
 |---|---|---|
-| Piano di allenamento (sedute, calendario) | **Coach**; l'**atleta** può cambiare il proprio carico | Calendario · «Come ti alleni» in Piano |
+| Piano di allenamento (sedute, calendario, carichi, periodizzazione, obiettivo peso) | **Coach**; l'**atleta** può cambiare il proprio carico | Calendario · «Come ti alleni» in Piano |
 | Dieta (schemi, grammature) e **predefiniti per carico** | **Nutrizionista** | scheda atleta → Piano → «Nutrizione guidata dall'allenamento» |
 | Se la dieta segue l'allenamento («automatica») o resta fissata | **Nutrizionista**, per ogni atleta | stesso riquadro, tendina «Chi decide la dieta» |
+| Fabbisogno calorico, allergeni, applicare un **modello di settimana** | **Nutrizionista** | scheda atleta → Piano |
+| Menù ideale: a un giorno, alla settimana o al mese (scelto da te o dall'assistente) | **Nutrizionista** | scheda atleta → Piano → «Menù ideale» |
 | Dati di salute (misure, esami, visite, infortuni) | **Nutrizionista** (il coach legge) | scheda atleta → Salute |
+| Test e valutazioni | **Coach** e **Nutrizionista** | scheda atleta → Test |
 | Lista della spesa | la **vede l'atleta** (e lo staff) | Piano → «Lista della spesa», con «Copia la lista» |
 
 **Come funziona in pratica.** Il nutrizionista decide, per ogni carico
@@ -137,6 +140,12 @@ dieta resta quella assegnata e il carico cambia solo l'allenamento. In entrambi 
 casi il cambiamento è **detto a tutti**: notifica al coach e all'atleta e una
 riga nella coda delle comunicazioni, quindi nel recap.
 
+Il **menù ideale** si applica con lo stesso riquadro: a un giorno, a tutta la
+settimana o al mese. Giorno e settimana fissano la dieta; il mese imposta anche
+il predefinito del carico del menù, così da lì la dieta continua a seguire le
+indicazioni dell'allenamento decise dal coach. Il menù lo sceglie il nutrizionista
+oppure lo fa proporre all'assistente AI, e resta comunque lui ad approvarlo.
+
 La **lista della spesa** somma le grammature dei sette giorni della settimana
 effettiva (dieta + allenamenti), divisa per reparto. Se un alimento non è più in
 libreria la lista lo dice invece di inventarlo.
@@ -144,11 +153,12 @@ libreria la lista lo dice invece di inventarlo.
 **Creare il nutrizionista.** Amministrazione → Staff → *Crea accesso*, ruolo
 **Nutrizionista**, poi consegna nome utente e password una volta sola. La
 **separazione dei compiti è accesa di default** dal 4.44.34: il coach non
-modifica più schemi, alimenti e ricette (né i dati di salute), il nutrizionista
+modifica più la dieta (schemi, alimenti, ricette, base, salute), il nutrizionista
 non modifica il carico di allenamento, e tutti leggono tutto. Se lavori da solo e
-copri entrambi i ruoli, spegnila da Impostazioni: la scelta resta anche dopo i
-deploy. Accesa senza un nutrizionista, il coach non può più modificare gli
-schemi finché qualcuno non la riprende in mano.
+copri entrambi i ruoli hai due strade: spegni la separazione da Impostazioni —
+la scelta resta anche dopo i deploy — oppure usa il ruolo **Nutricoach**, che fa
+la dieta e l'allenamento senza essere limitato. Accesa senza un nutrizionista, il
+coach non può più modificare la dieta finché qualcuno non la riprende in mano.
 
 ---
 
@@ -272,8 +282,8 @@ promesso.
 
 ### Assistente AI (scheda atleta → Piano)
 - **Propone solo nel proprio ambito**: il nutrizionista la nutrizione, il coach
-  l'allenamento. Il coach non può generare diete, il nutrizionista non può
-  generare allenamenti: il server rifiuta l'ambito sbagliato.
+  l'allenamento, il nutricoach entrambi. Il coach non può generare diete, il
+  nutrizionista non può generare allenamenti: il server rifiuta l'ambito sbagliato.
 - **Niente entra nel piano senza il tuo «Approva»**: una proposta resta in attesa
   finché non la approvi o la rifiuti. Approvando, la nutrizione diventa uno
   schema (nuovo, oppure la riscrittura di uno schema che scegli tu) e

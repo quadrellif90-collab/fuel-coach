@@ -138,7 +138,7 @@ async function handle(ctx) {
     }
     const staff = row.staffId && ctx.findStaffById ? ctx.findStaffById(row.staffId) : null;
     if (row.staffId && (!staff || staff.disabled)) return ctx.json(ctx.res, 403, { error: 'account disattivato' });
-    if (!row.staffId && !['coach', 'admin', 'nutrizionista'].includes(row.role)) {
+    if (!row.staffId && !['coach', 'admin', 'nutrizionista', 'nutricoach'].includes(row.role)) {
       return ctx.json(ctx.res, 403, { error: 'account non valido' });
     }
     pending.delete('login:' + challenge);

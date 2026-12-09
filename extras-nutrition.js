@@ -19,6 +19,11 @@
   ];
   var DAY_NAMES = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
 
+  function loadLabel(load) {
+    var found = LOADS.filter(function (pair) { return pair[0] === load; })[0];
+    return found ? found[1] : String(load || '');
+  }
+
   function can(action) { return !!(FC.can && FC.can(action)); }
   function role() { return FC.getRole ? FC.getRole() : ''; }
   function me() { return FC.getMe ? FC.getMe() : {}; }
@@ -65,6 +70,9 @@
         '</div>';
     }
     var auto = plan.mode === 'auto';
+    /* Il carico lo cambia chi allena; l'atleta il proprio. Il nutrizionista lo
+       legge soltanto: il comando spento glielo dice, invece di un rifiuto. */
+    var writable = role() === 'atleta' || !!plan.canEditLoads;
     var rows = plan.week.map(function (day) {
       var options = LOADS.map(function (pair) {
         return '<option value="' + pair[0] + '"' + (day.load === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
@@ -73,11 +81,15 @@
         '<div class="hint" style="margin:0">' +
         (day.schemeName ? esc(day.schemeName) : 'nessuno schema assegnato') +
         (auto ? ' · segue il carico' : ' · dieta fissata dal nutrizionista') + '</div></div>' +
-        '<select class="input" style="max-width:150px" data-x-load="' + day.index + '" aria-label="Carico di ' + esc(DAY_NAMES[day.index]) + '">' + options + '</select></div>';
+        (writable
+          ? '<select class="input" style="max-width:150px" data-x-load="' + day.index + '" aria-label="Carico di ' + esc(DAY_NAMES[day.index]) + '">' + options + '</select>'
+          : '<span class="chip">' + esc(loadLabel(day.load)) + '</span>') + '</div>';
     }).join('');
     return '<div class="card"><div class="card-head"><h2>Come ti alleni</h2>' +
         '<span class="chip">' + (auto ? 'dieta automatica' : 'dieta dal nutrizionista') + '</span></div>' +
-      '<p class="hint" style="margin:0 0 10px">Il piano di allenamento lo assegni o lo cambi tu: se il nutrizionista ha scelto «automatico», la dieta del giorno segue il carico che scegli qui.</p>' +
+      '<p class="hint" style="margin:0 0 10px">' + (writable
+        ? 'Il piano di allenamento lo assegni o lo cambi tu: se il nutrizionista ha scelto «automatico», la dieta del giorno segue il carico che scegli qui.'
+        : 'Il carico di allenamento lo decide il coach: qui si legge.') + '</p>' +
       rows + '</div>';
   }
 
@@ -166,6 +178,55 @@
   }
 
   /* ---------------- staff: predefiniti del nutrizionista ---------------- */
+  /* Il menù ideale: lo schema scelto si applica a un giorno, ai sette giorni o al
+     mese. «Al mese» imposta anche il predefinito del carico, così da lì la dieta
+     continua a seguire le indicazioni dell'allenamento. Chi preferisce far
+     scegliere l'assistente lo trova nel riquadro «Assistente AI». */
+  function menuCard(a, plan) {
+    if (!a || !plan || !plan.canEditPresets) return '';
+    var schemes = Array.isArray(state() && state().schemes) ? state().schemes.slice(-80) : [];
+    if (!schemes.length) {
+      return '<div class="card"><div class="card-head"><h2>Menù ideale</h2></div>' +
+        '<p class="hint" style="margin:0">Prima serve uno schema: se ne crea dalla libreria o lo propone l’assistente, poi si applica da qui.</p></div>';
+    }
+    var current = plan.week && plan.week[0] ? plan.week[0].schemeId : '';
+    var options = '<option value="">— scegli il menù —</option>' + schemes.map(function (scheme) {
+      return '<option value="' + esc(scheme.id) + '"' + (scheme.id === current ? ' selected' : '') + '>' +
+        esc(scheme.name || scheme.id) + (scheme.load ? ' · ' + esc(scheme.load) : '') + '</option>';
+    }).join('');
+    var days = '<option value="">— giorno —</option>' + DAY_NAMES.map(function (name, index) {
+      return '<option value="' + index + '">' + name + '</option>';
+    }).join('');
+    return '<div class="card"><div class="card-head"><h2>Menù ideale</h2></div>' +
+      '<p class="hint" style="margin:0 0 8px">Scegli tu il menù e dove vale: un giorno, tutta la settimana o il mese. «Al mese» imposta anche il predefinito del carico, così la dieta segue le indicazioni del coach anche nei giorni che verranno.</p>' +
+      '<label class="field"><span>Menù</span><select class="input" data-x-menu>' + options + '</select></label>' +
+      '<div class="row wrap" style="gap:8px;align-items:flex-end">' +
+        '<label class="field grow" style="margin:0"><span>Giorno</span><select class="input" data-x-menu-day>' + days + '</select></label>' +
+        '<button class="btn sm" data-x-menu-apply="giorno">Al giorno</button>' +
+        '<button class="btn sm" data-x-menu-apply="settimana">Alla settimana</button>' +
+        '<button class="btn sm primary" data-x-menu-apply="mese">Al mese</button>' +
+      '</div></div>';
+  }
+
+  function applyChosenMenu(scope) {
+    var menuEl = document.querySelector('[data-x-menu]');
+    var dayEl = document.querySelector('[data-x-menu-day]');
+    var schemeId = menuEl ? menuEl.value : '';
+    if (!schemeId) { toast('Scegli prima il menù', true); return; }
+    var payload = { athleteId: cache.key, schemeId: schemeId, scope: scope };
+    if (scope === 'giorno') {
+      if (!dayEl || dayEl.value === '') { toast('Scegli il giorno', true); return; }
+      payload.day = Number(dayEl.value);
+    }
+    api('POST', '/api/athlete/nutrition-menu', payload).then(function (res) {
+      cache.plan = res && res.athleteId ? res : null;
+      toast(scope === 'giorno' ? 'Menù applicato al giorno'
+        : scope === 'settimana' ? 'Menù applicato alla settimana'
+        : 'Menù applicato al mese: segue il carico');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) { toast((error && (error.message || error.error)) || 'Menù non applicato', true); });
+  }
+
   function staffCard(a) {
     if (!a) return '';
     var plan = cache.plan && cache.key === a.id ? cache.plan : null;
@@ -200,7 +261,8 @@
         (nutrition ? '<button class="btn sm" data-x-preset-save="1">Salva i predefiniti</button>' : '') + '</div>' +
       modeRow +
       '<p class="hint" style="margin:0 0 8px">Per ogni carico della giornata, lo schema che vale quando la dieta è automatica. Vuoto significa «nessun cambio»: resta la dieta già assegnata.</p>' +
-      '<div class="grid g2">' + presetRows + '</div></div>' + allergensCard(a) + toolsCard(a);
+      '<div class="grid g2">' + presetRows + '</div></div>' +
+      menuCard(a, plan) + allergensCard(a) + toolsCard(a);
   }
 
   /* ---------------- staff: allergeni dell'atleta ---------------- */
@@ -407,6 +469,8 @@
     }
     var save = el.closest('[data-x-preset-save]');
     if (save) { savePresets(); return; }
+    var menuApply = el.closest('[data-x-menu-apply]');
+    if (menuApply) { applyChosenMenu(menuApply.getAttribute('data-x-menu-apply')); return; }
     var allergenSave = el.closest('[data-x-allergen-save]');
     if (allergenSave) { saveAllergens(allergenSave.getAttribute('data-x-allergen-save')); return; }
     var allergenRetry = el.closest('[data-x-allergen-retry]');

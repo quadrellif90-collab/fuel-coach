@@ -1,8 +1,8 @@
 # Fuel Coach
 
-Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include tre ruoli: amministratore del sito, coach/nutrizionista e atleta.
+Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **4.74.88** (vedi `CHANGELOG.md`).
+Versione corrente: **4.94.90** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -123,7 +123,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, un canale per i messaggi) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
-- **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.
+- **Chi propone cosa**: il nutrizionista la nutrizione, il coach l'allenamento, il nutricoach entrambi; l'amministratore del sito entrambi. L'atleta nessuno. Il server rifiuta l'ambito sbagliato con `403 ai-domain`.
 - **Niente entra nel piano senza approvazione**: una proposta vive in `aiProposals` con stato «proposta»; la rotta `POST /api/ai/proposal/approve` è l'unico punto in cui diventa piano — uno schema nuovo (o la riscrittura di uno schema scelto dalla persona, che tiene il suo identificativo), il giorno assegnato e l'eventuale predefinito del carico per la nutrizione; eventi di calendario e carico del giorno per l'allenamento. Il registro dice chi ha proposto e chi ha approvato.
 - **L'AI propone anche alimenti nuovi, ma non li inventa in silenzio**: usa gli alimenti della libreria e i giorni 0–6; può proporre alimenti nuovi con i valori per 100 g (le calorie incoerenti si ricalcolano dai macro 4/4/9, i valori fuori scala si fermano ai limiti). Restano nella proposta e entrano in libreria solo con l'approvazione, segnati `source: 'ai'` e `verified: false`; un nome che esiste già non si duplica, un alimento senza valori utilizzabili non entra, e i riferimenti sconosciuti si scartano e si contano (`unknown`).
 - **Allergeni** in interfaccia: nella scheda dell'atleta il nutrizionista spunta gli allergeni (`GET`/`POST /api/coaching/allergens`), salva, e vede quali alimenti degli schemi della settimana li contengono e quali non dichiarano niente (da controllare sull'etichetta); l'assistente scarta un alimento che contiene un allergene invece di proporlo.
@@ -134,7 +134,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - XSS: sanitizzazione input, escaping output
 - CSRF: richieste riconosciute da `Origin`/`X-Forwarded-Host`, dall'header del client o da `Sec-Fetch-Site: same-origin`
 - Rate limiting: login (max 8 tentativi per 10 minuti per IP)
-- Ruoli e separazione dei compiti: **accesa di default** dal 4.44.34; il coach non scrive nutrizione e dati di salute, il nutrizionista non scrive il piano di allenamento, tutti leggono tutto. Si spegne da Impostazioni e la scelta resta dopo i deploy (`access.effectivePermissions`, `settings().separationOfDuties`; col documento intero la regola vale lo stesso)
+- Ruoli e separazione dei compiti: **accesa di default** dal 4.44.34; il coach scrive l'allenamento (sedute, carichi, periodizzazione, obiettivo peso, test) e non la dieta, il nutrizionista scrive la dieta (schemi, alimenti, ricette, base, predefiniti, salute, test) e applica il menù ideale a un giorno, alla settimana o al mese, il nutricoach fa entrambi, tutti leggono tutto. Si spegne da Impostazioni e la scelta resta dopo i deploy (`access.effectivePermissions`, `settings().separationOfDuties`; col documento intero la regola vale lo stesso)
 - Password: timing-safe comparison, password atleta modificabile dall'atleta e dal coach
 - Token: filtraggio da risposte client, cookie Secure; il token delle automazioni è salvato solo come impronta SHA-256
 - Webhook Telegram verificato con `X-Telegram-Bot-Api-Secret-Token`; WhatsApp con il token di verifica
@@ -464,11 +464,12 @@ Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX
 
 ## Ruoli e funzionalità
 
-- **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach e del nutrizionista.
-- **Coach**: dashboard e analytics, schede atleta, assegnazione settimanale di schemi condivisi, ricette con macros automatici, fueling di gara, grammature adattate al fabbisogno individuale, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, gestione alimenti (anche via barcode), inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta. Decide il **piano di allenamento** (calendario e sedute).
-- **Nutrizionista**: decide **nutrizione, predefiniti per carico e dati di salute** (misure, esami, visite, infortuni, referti), assegnazione degli schemi e scelta se la dieta segue l'allenamento o resta fissata. Non decide il piano di allenamento e non entra in Amministrazione.
-- **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive schemi/alimenti/ricette e il nutrizionista non scrive il carico di allenamento. Spenta finché una sola persona copre i due ruoli.
-- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con il coach, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
+- **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach, del nutrizionista e del nutricoach.
+- **Coach**: decide il **piano di allenamento** — calendario e sedute, carico di ogni giorno, periodizzazione, obiettivo peso — con la propria scelta o con l'assistente; registra test e valutazioni; dashboard e analytics, schede atleta, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta. Legge dieta e alimenti, che non decide.
+- **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata. Non decide il piano di allenamento e non entra in Amministrazione.
+- **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; non entra in Amministrazione.
+- **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 

@@ -32,11 +32,12 @@ delle copie è in `fuel_state_history` (uno snapshot per riga).
 | Ruolo | Utente | Cosa può fare |
 |---|---|---|
 | **Amministratore** | `admin` | tutto: utenti, sessioni, backup, manutenzione, impostazioni, colori, canali; è il titolare dell'installazione |
-| **Coach** | account personale creato dall'amministratore (nessun accesso condiviso in servizio) | atleti, schemi di allenamento, alimenti, ricette, valutazioni, messaggi, obiettivi |
-| **Nutrizionista** | account personale creato dall'amministratore | nutrizione: schemi, predefiniti del carico, allergeni, salute dell'atleta |
+| **Coach** | account personale creato dall'amministratore (nessun accesso condiviso in servizio) | allenamento: sedute, carichi, periodizzazione, obiettivo peso, valutazioni; messaggi |
+| **Nutrizionista** | account personale creato dall'amministratore | dieta: schemi, alimenti, ricette, base calorica, predefiniti del carico, allergeni, salute dell'atleta, valutazioni; applica il menù ideale a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente |
+| **Nutricoach** | account personale creato dall'amministratore | entrambi: allenamento e dieta, senza essere limitato dalla separazione dei compiti |
 | **Atleta** | codice personale | il proprio piano, diario, idratazione, check-in, messaggi, ricette assegnate |
 
-Gli account di coach e nutrizionista li crea **l'amministratore** dal pannello
+Gli account di coach, nutrizionisti e nutricoach li crea **l'amministratore** dal pannello
 **Staff** (capitolo 4): nome utente e password iniziale li assegna lui, poi ognuno
 cambia la propria. **Nessun accesso condiviso**: l'accesso storico `coach`
 (`COACH_PASSWORD`) esiste solo su un'installazione non ancora configurata, e
@@ -108,7 +109,7 @@ produzione.
   conserva l'accesso esistente. Coach e admin possono impostare una nuova
   password o generare un reset mostrato una sola volta; non leggono quella attuale.
 - **Chiave dell'assistente AI**: è **della persona**, non del servizio. Ognuno
-  (amministratore, coach, nutrizionista) incolla la propria nella scheda atleta,
+  (amministratore, coach, nutrizionista, nutricoach) incolla la propria nella scheda atleta,
   riquadro **La tua chiave del fornitore**: resta sigillata nell'archivio
   (AES-256-GCM, `FC_SECRET_KEY`) e si rivede solo mascherata. Le variabili
   `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal server; senza
@@ -122,7 +123,7 @@ produzione.
   configurato). Coach e nutrizionisti non vengono toccati: le loro password le
   assegna l'amministratore dal pannello **Staff**.
 - **Verifica in due passaggi**: ogni account staff (amministratore, coach,
-  nutrizionista) può attivarla da **Sicurezza accesso**, usando un autenticatore
+  nutrizionista, nutricoach) può attivarla da **Sicurezza accesso**, usando un autenticatore
   TOTP e conservando gli otto codici monouso. Richiede la cifratura dei segreti.
   Non viene attivata automaticamente.
 - Cambiare o resettare una password revoca le sessioni di quell'account.
@@ -174,7 +175,7 @@ stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
 | Copia di sicurezza ogni (minuti) | 60 | 30 se i dati cambiano molto |
 | Conservazione copie (giorni) | 14 | 30 se vuoi più storia (occupa poco: ~180 kB per copia) |
 | Durata sessione (giorni) | 30 | 7 su computer condivisi |
-| Separazione dei compiti | accesa | spegnere solo se una sola persona copre nutrizione e allenamento: accesa, il coach non scrive schemi, alimenti, ricette e salute, il nutrizionista non scrive il carico (né la settimana dell'atleta, né applicando un modello di piano) |
+| Separazione dei compiti | accesa | spegnere solo se una sola persona copre nutrizione e allenamento: accesa, il coach non scrive la dieta (schemi, alimenti, ricette, base, salute, dieta del giorno, applicare un modello di settimana), il nutrizionista non scrive il carico (né il carico del giorno, né periodizzazione e obiettivo peso); il nutricoach fa entrambi |
 | Atleta può cambiare la password | attiva | disattivare se consegni codici che non devono cambiare |
 
 ### Colori del sito

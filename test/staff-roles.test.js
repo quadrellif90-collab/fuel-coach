@@ -26,8 +26,8 @@ function archive(rows) {
   };
 }
 
-test('l’amministratore può creare coach, nutrizionisti e amministratori', function () {
-  ['coach', 'nutrizionista', 'admin'].forEach(function (role) {
+test('l’amministratore può creare coach, nutrizionisti, nutricoach e amministratori', function () {
+  ['coach', 'nutrizionista', 'nutricoach', 'admin'].forEach(function (role) {
     const state = archive([]);
     const made = staff.create(state, { name: 'Nuova Persona', user: 'nuova.' + role, role: role });
     assert.ok(made.staff, role + ': non creato — ' + (made.error || ''));
@@ -42,11 +42,13 @@ test('un ruolo inventato è rifiutato', function () {
   assert.ok(made.error, 'un ruolo che non esiste non deve passare');
 });
 
-test('l’amministratore può cambiare il ruolo di un coach in nutrizionista', function () {
+test('l’amministratore può cambiare il ruolo di un coach in nutrizionista o in nutricoach', function () {
   const state = archive([{ id: 'st_a', role: 'coach' }]);
   const changed = staff.update(state, { id: 'st_a', role: 'nutrizionista' });
   assert.equal(changed.staff.role, 'nutrizionista');
   assert.equal(staff.byId(state, 'st_a').role, 'nutrizionista');
+  const both = staff.update(state, { id: 'st_a', role: 'nutricoach' });
+  assert.equal(both.staff.role, 'nutricoach');
 });
 
 test('non si toglie il ruolo all’ultimo amministratore', function () {

@@ -33,7 +33,7 @@ async function handle(ctx) {
      elenco il percorso rispondeva «accesso non consentito» alla persona che la
      nutrizione la decide. I divieti veri restano le guardie dei singoli rami
      (`canWriteNutrition` per gli allergeni, `canWriteTraining` per il resto). */
-  if (!['atleta', 'coach', 'nutrizionista', 'admin'].includes(ctx.role)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
+  if (!['atleta', 'coach', 'nutrizionista', 'nutricoach', 'admin'].includes(ctx.role)) return ctx.json(ctx.res, 403, { error: 'accesso non consentito' });
   const method = ctx.req.method;
   const body = method === 'GET' ? {} : (await ctx.body(ctx.req)) || {};
   /* Il riepilogo settimanale è dell'installazione, non di un atleta: si legge

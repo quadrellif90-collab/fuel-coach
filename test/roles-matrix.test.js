@@ -1,6 +1,6 @@
 'use strict';
-/* La prova più ampia: i quattro ruoli — amministratore, coach, nutrizionista e
-   atleta — uno per uno, sulle rotte vere e con un archivio vero.
+/* La prova più ampia: i cinque ruoli — amministratore, coach, nutrizionista,
+   nutricoach e atleta — uno per uno, sulle rotte vere e con un archivio vero.
 
    Perché un file solo: le prove esistenti guardano una regola ciascuna, e così
    una persona può rompere il ruolo di un altro senza che nessuna si accorga.
@@ -21,7 +21,7 @@ const { once } = require('node:events');
 
 const root = path.join(__dirname, '..');
 
-test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti', { timeout: 90000 }, async t => {
+test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', { timeout: 90000 }, async t => {
   fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true });
   const directory = fs.mkdtempSync(path.join(root, 'artifacts', 'roles-matrix-'));
   const socket = net.createServer();
@@ -103,11 +103,16 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   const nutriMade = is('l’amministratore crea il nutrizionista', await request('POST', '/api/admin/staff', admin, {
     name: 'Nutrizionista QA', user: 'qa.nutri.demo', role: 'nutrizionista'
   }), 200);
+  const nutricoachMade = is('l’amministratore crea il nutricoach', await request('POST', '/api/admin/staff', admin, {
+    name: 'Nutricoach QA', user: 'qa.nutricoach.demo', role: 'nutricoach'
+  }), 200);
 
   const coachSession = await login('qa.coach.demo', coachMade.password);
   const nutriSession = await login('qa.nutri.demo', nutriMade.password);
+  const nutricoachSession = await login('qa.nutricoach.demo', nutricoachMade.password);
   const coach = coachSession.token;
   const nutri = nutriSession.token;
+  const nutricoach = nutricoachSession.token;
 
   /* L'atleta entra con una password che l'amministratore genera e vede una volta
      sola: è la stessa strada di chi consegna il primo accesso a una persona. */
@@ -125,17 +130,20 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   assert.equal(coachSession.role, 'coach');
   assert.equal(nutriSession.role, 'nutrizionista');
   assert.equal(athleteSession.role, 'atleta');
-  for (const [who, session] of [['admin', null], ['coach', coachSession], ['nutrizionista', nutriSession], ['atleta', athleteSession]]) {
+  for (const [who, session] of [['admin', null], ['coach', coachSession], ['nutrizionista', nutriSession], ['nutricoach', nutricoachSession], ['atleta', athleteSession]]) {
     if (!session) continue;
     assert.ok(Array.isArray(session.permissions) && session.permissions.length > 0, who + ': i permessi arrivano con la sessione');
   }
-  /* Con la separazione accesa il coach non ha le scritture della nutrizione e
-     il nutrizionista non ha quelle dell'allenamento: è l'elenco che il client
-     usa per spegnere i comandi. */
-  assert.ok(coachSession.permissions.indexOf('plans:write') < 0, 'al coach non resta la scrittura della nutrizione');
-  assert.ok(coachSession.permissions.indexOf('athletes:write') >= 0, 'il coach scrive gli atleti');
-  assert.ok(nutriSession.permissions.indexOf('plans:write') >= 0, 'il nutrizionista scrive la nutrizione');
-  assert.ok(nutriSession.permissions.indexOf('athletes:write') < 0, 'il nutrizionista non scrive gli atleti');
+  /* Con la separazione accesa il coach non ha le scritture della dieta e il
+     nutrizionista non ha quelle dell'allenamento: è l'elenco che il client usa
+     per spegnere i comandi. Il nutricoach le ha tutte. */
+  assert.equal(nutricoachSession.role, 'nutricoach');
+  assert.ok(coachSession.permissions.indexOf('plans:write') < 0, 'al coach non resta la scrittura della dieta');
+  assert.ok(coachSession.permissions.indexOf('training:write') >= 0, 'il coach scrive l’allenamento');
+  assert.ok(nutriSession.permissions.indexOf('plans:write') >= 0, 'il nutrizionista scrive la dieta');
+  assert.ok(nutriSession.permissions.indexOf('training:write') < 0, 'il nutrizionista non scrive l’allenamento');
+  assert.ok(nutricoachSession.permissions.indexOf('plans:write') >= 0 && nutricoachSession.permissions.indexOf('training:write') >= 0,
+    'il nutricoach scrive dieta e allenamento');
 
   /* ---------------- amministratore ---------------- */
   const overview = is('admin: panoramica', await request('GET', '/api/admin/overview', admin), 200);
@@ -198,7 +206,8 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   is('admin: rimuove lo schema sorgente', await request('PUT', '/api/state', admin, {
     collections: { schemes: { upsert: [], remove: ['s_qa_template'] } }
   }), 200);
-  const appliedTemplate = is('coach: copia la settimana su un altro atleta', await request('POST', '/api/plan-templates/apply', coach, {
+  /* Applicarlo assegna la dieta dei sette giorni: lo fa chi nutre. */
+  const appliedTemplate = is('nutrizionista: copia la settimana su un altro atleta', await request('POST', '/api/plan-templates/apply', nutri, {
     id: savedTemplate.template.id, athleteId: 'a_qa_template_target'
   }), 200);
   assert.deepEqual(appliedTemplate.week, templateWeek);
@@ -229,6 +238,13 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   const coachHealth = await request('POST', '/api/health/visits', coach, { athleteId, date: '2026-11-29', type: 'QA' });
   assert.equal(coachHealth.status, 403);
   assert.equal(coachHealth.body.code, 'nutrition-role-required');
+  /* Nemmeno il menù ideale: assegnare la dieta non è del coach. */
+  const coachMenu = await request('POST', '/api/athlete/nutrition-menu', coach, {
+    athleteId, schemeId: 's_qa_nutri', scope: 'settimana'
+  });
+  assert.equal(coachMenu.status, 403);
+  assert.equal(coachMenu.body.code, 'nutrition-role-required');
+  assert.equal(coachHealth.body.code, 'nutrition-role-required');
   for (const route of ['/api/admin/overview', '/api/admin/users', '/api/admin/settings', '/api/admin/system', '/api/admin/audit']) {
     assert.equal((await request('GET', route, coach)).status, 403, 'il coach non entra in ' + route);
   }
@@ -247,18 +263,47 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   is('nutrizionista: scrive gli allergeni', await request('POST', '/api/coaching/allergens', nutri, {
     athleteId, allergens: ['glutine']
   }), 200);
+  /* Il menù ideale: a un giorno, alla settimana o al mese. Il mese imposta anche
+     il predefinito del carico, così la dieta segue l'allenamento del coach. */
+  const menuDay = is('nutrizionista: menù al giorno', await request('POST', '/api/athlete/nutrition-menu', nutri, {
+    athleteId, schemeId: 's_qa_nutri', scope: 'giorno', day: 2
+  }), 200);
+  assert.equal(menuDay.week[2].schemeId, 's_qa_nutri');
+  assert.equal(menuDay.mode, 'manuale');
+  is('nutrizionista: menù alla settimana', await request('POST', '/api/athlete/nutrition-menu', nutri, {
+    athleteId, schemeId: 's_qa_nutri', scope: 'settimana'
+  }), 200);
+  const menuMonth = is('nutrizionista: menù al mese', await request('POST', '/api/athlete/nutrition-menu', nutri, {
+    athleteId, schemeId: 's_qa_nutri', scope: 'mese'
+  }), 200);
+  assert.equal(menuMonth.presets.moderato, 's_qa_nutri', 'il mese diventa il predefinito del carico');
+  assert.equal(menuMonth.mode, 'auto', 'il mese segue il carico di allenamento');
+  assert.equal((await request('POST', '/api/athlete/nutrition-menu', nutri, {
+    athleteId, schemeId: 's_sparito', scope: 'settimana'
+  })).status, 400, 'un menù che non esiste non si applica');
   is('nutrizionista: scrive un messaggio', await request('POST', '/api/messages', nutri, { athleteId, text: 'Colazione: 80 g di avena.' }), 200);
   is('nutrizionista: confini e baratti', await request('GET', '/api/coaching/allergens?athleteId=' + athleteId, nutri), 200);
+
+  /* Il nutricoach fa la dieta e anche l'allenamento: nessuna delle due rotte lo ferma. */
+  is('nutricoach: crea una seduta in calendario', await request('POST', '/api/calendar/events', nutricoach, {
+    type: 'allenamento', athleteId, date: '2026-12-02', title: 'Seduta QA nutricoach'
+  }), 200);
+  is('nutricoach: registra la dieta con i predefiniti', await request('POST', '/api/nutrition/presets', nutricoach, { presets: {} }), 200);
+  is('nutricoach: scrive i dati di salute', await request('POST', '/api/health/visits', nutricoach, {
+    athleteId, date: '2026-12-02', type: 'QA nutricoach'
+  }), 200);
   /* I divieti del nutrizionista: l'allenamento non è suo, nemmeno passando dagli
-     eventi del calendario o da un modello di piano. */
+     eventi del calendario. */
   const nutriCalendar = await request('POST', '/api/calendar/events', nutri, {
     type: 'allenamento', athleteId, date: '2026-12-01', title: 'Seduta QA'
   });
   assert.equal(nutriCalendar.status, 403);
   assert.equal(nutriCalendar.body.code, 'training-role-required');
-  const nutriApply = await request('POST', '/api/plan-templates/apply', nutri, { id: 'pt_inventato', athleteId });
-  assert.equal(nutriApply.status, 403);
-  assert.equal(nutriApply.body.code, 'training-role-required');
+  /* E i divieti del coach: applicare un modello assegna la dieta dei giorni,
+     quindi non lo fa lui. */
+  const coachApply = await request('POST', '/api/plan-templates/apply', coach, { id: 'pt_inventato', athleteId });
+  assert.equal(coachApply.status, 403);
+  assert.equal(coachApply.body.code, 'nutrition-role-required');
   for (const route of ['/api/admin/overview', '/api/admin/users', '/api/admin/system']) {
     assert.equal((await request('GET', route, nutri)).status, 403, 'il nutrizionista non entra in ' + route);
   }
@@ -291,29 +336,64 @@ test('HTTP: i quattro ruoli, uno per uno, con i loro permessi e i loro divieti',
   }
 
   /* ---------------- la separazione dei compiti, alla prova dei fatti -------
-     Lo stesso salvataggio, dalle stesse due persone: la settimana di allenamento
-     è del coach, e il nutrizionista non la cambia né a voci né con l'archivio
-     intero. */
+     Il carico di un giorno (`dayLoad`) è allenamento: lo cambia il coach. La dieta
+     di un giorno (`week`) è nutrizione: la cambia il nutrizionista. */
   const source = adminState.athletes[0];
-  const schemeId = (adminState.schemes[0] || {}).id || 's_qa_nessuno';
+  /* Lo schema creato dal nutrizionista poco sopra: un identificativo vero, così
+     la riparazione dell'archivio non scarta la dieta appena assegnata. */
+  const schemeId = 's_qa_nutri';
   const changedWeek = (Array.isArray(source.week) ? source.week.slice(0, 7) : []).concat(['', '', '', '', '', '', '']).slice(0, 7);
   changedWeek[0] = changedWeek[0] === schemeId ? '' : schemeId;
-  const item = Object.assign({}, source, { week: changedWeek });
+  const changedLoad = (Array.isArray(source.dayLoad) ? source.dayLoad.slice(0, 7) : []).concat(['', '', '', '', '', '', '']).slice(0, 7);
+  changedLoad[1] = changedLoad[1] === 'intenso' ? 'leggero' : 'intenso';
 
-  const nutriWeek = await request('PUT', '/api/state', nutri, {
-    collections: { athletes: { upsert: [{ item }], remove: [] } }
+  /* Il nutrizionista cambia la dieta del giorno: permesso. */
+  const nutriDiet = await request('PUT', '/api/state', nutri, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, source, { week: changedWeek }) }], remove: [] } }
   });
-  assert.equal(nutriWeek.status, 403);
-  assert.equal(nutriWeek.body.code, 'training-role-required');
+  assert.equal(nutriDiet.status, 200, 'il nutrizionista cambia la dieta del giorno');
+
+  /* Dopo la sua modifica si rilegge: un coach che mandasse la dieta vecchia
+     starebbe annullando il lavoro del nutrizionista, e il server lo ferma. */
+  const fresh = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === athleteId);
+  assert.deepEqual(fresh.week, changedWeek, 'la dieta del giorno è quella appena scritta');
+
+  /* Il carico di allenamento non è suo, né a voci né con l'archivio intero. */
+  const nutriLoad = await request('PUT', '/api/state', nutri, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, fresh, { dayLoad: changedLoad }) }], remove: [] } }
+  });
+  assert.equal(nutriLoad.status, 403);
+  assert.equal(nutriLoad.body.code, 'training-role-required');
 
   const whole = JSON.parse(fs.readFileSync(path.join(directory, 'state.json'), 'utf8'));
-  whole.athletes = whole.athletes.map(row => row.id === athleteId ? Object.assign({}, row, { week: changedWeek }) : row);
+  whole.athletes = whole.athletes.map(row => row.id === athleteId ? Object.assign({}, row, { dayLoad: changedLoad }) : row);
   const nutriWhole = await request('PUT', '/api/state', nutri, whole);
-  assert.equal(nutriWhole.status, 403, 'nemmeno l’archivio intero aggira la regola');
+  assert.equal(nutriWhole.status, 403, 'nemmeno l’archivio intero aggira la regola sul carico');
   assert.equal(nutriWhole.body.code, 'training-role-required');
 
-  is('coach: la stessa settimana la scrive lui', await request('PUT', '/api/state', coach, {
-    collections: { athletes: { upsert: [{ item }], remove: [] } }
+  /* Il coach cambia il carico, non la dieta. */
+  is('coach: cambia il carico di un giorno', await request('PUT', '/api/state', coach, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, fresh, { dayLoad: changedLoad }) }], remove: [] } }
+  }), 200);
+  const coachDiet = await request('PUT', '/api/state', coach, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, source, { week: source.week }) }], remove: [] } }
+  });
+  assert.equal(coachDiet.status, 403, 'il coach non cambia la dieta del giorno');
+  assert.equal(coachDiet.body.code, 'nutrition-role-required');
+
+  /* Il nutricoach fa entrambe le metà: dieta e carico. */
+  const afterCoach = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === athleteId);
+  const dietAgain = (Array.isArray(afterCoach.week) ? afterCoach.week.slice(0, 7) : []).concat(['', '', '', '', '', '', '']).slice(0, 7);
+  dietAgain[2] = dietAgain[2] === schemeId ? '' : schemeId;
+  const loadAgain = (Array.isArray(afterCoach.dayLoad) ? afterCoach.dayLoad.slice(0, 7) : []).concat(['', '', '', '', '', '', '']).slice(0, 7);
+  loadAgain[3] = loadAgain[3] === 'intenso' ? 'leggero' : 'intenso';
+  is('nutricoach: cambia la dieta del giorno', await request('PUT', '/api/state', nutricoach, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, afterCoach, { week: dietAgain }) }], remove: [] } }
+  }), 200);
+  const afterDiet = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === athleteId);
+  assert.deepEqual(afterDiet.week, dietAgain, 'la dieta è quella appena scritta dal nutricoach');
+  is('nutricoach: cambia il carico del giorno', await request('PUT', '/api/state', nutricoach, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, afterDiet, { dayLoad: loadAgain }) }], remove: [] } }
   }), 200);
 
   /* Spenta dal pannello, ognuno torna a fare tutto: è il caso del pilota, dove

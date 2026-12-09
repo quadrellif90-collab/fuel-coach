@@ -60,10 +60,13 @@ module.exports = async function coachingFlow(page, credentials) {
   await page.locator('#coachingPlanReason').fill('Prima versione ' + stamp); await save('plan-save');
   checks.push('Coach registra una versione motivata');
   await page.locator('#view-atleta [data-tab=profilo]').click();
-  const base = page.locator('[data-ath=base]');
-  const original = Number(await base.inputValue());
+  /* Il peso è allenamento e resta del coach; il fabbisogno è nutrizione e con la
+     separazione dei compiti accesa lo scrive il nutrizionista, non il coach. */
+  const weight = page.locator('[data-ath=weight]');
+  const originalBase = Number(await page.locator('[data-ath=base]').inputValue());
+  const original = Number(await weight.inputValue());
   const saved = page.waitForResponse(r => r.url().includes('/api/state') && r.request().method() === 'PUT');
-  await base.fill(String(original + 100)); await base.press('Tab');
+  await weight.fill(String(original + 1)); await weight.press('Tab');
   const savedResponse = await saved;
   const savedBody = await savedResponse.json();
   check(savedResponse.status() === 200 && !(savedBody.conflicts || []).length, 'Salvataggio ordinario preserva i nuovi dati senza conflitti');
@@ -72,7 +75,7 @@ module.exports = async function coachingFlow(page, credentials) {
   await page.locator('[data-coaching=plan-new]').click();
   await page.locator('#coachingPlanReason').fill('Adattamento ' + stamp); await save('plan-save');
   const archive = await page.evaluate(() => { const a = window.FC.model.athlete(); return a.planHistory.slice(-2).map(p => ({ base: p.plan.base, reason: p.reason })); });
-  check(archive[0].base === original && archive[1].base === original + 100, 'La nuova versione non altera la vecchia');
+  check(archive[0].base === originalBase && archive[1].base === originalBase, 'La nuova versione non altera la vecchia');
   await page.locator('[data-act=x-invite]').click();
   const invitesBefore = await page.evaluate(async () => (await window.FC.util.api('GET', '/api/invites?athleteId=' + window.FC.model.athlete().id)).invites.length);
   await page.locator('#modalBox [data-coaching=preview]').click();

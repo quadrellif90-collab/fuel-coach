@@ -21,22 +21,30 @@ problema.
 
 ## Ruoli e permessi
 
-Tre ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
+Cinque ruoli, definiti in `access.js` e verificati dal server su ogni richiesta:
 
 - `admin` — titolare dell'installazione: utenti, sessioni, backup, ripristino,
   impostazioni, manutenzione, registro. Unico ruolo che può ripristinare i dati
   dimostrativi e leggere il registro delle operazioni.
-- `coach` — gestisce piani, atleti, gruppi, messaggi, alimenti, ricerche,
-  l'esportazione manuale, registra la decisione sul piano per le attività
-  sincronizzate (`activities:review`), inserisce le valutazioni fisiologiche
-  (`tests:write`) e fissa obiettivo peso e periodizzazione dei carboidrati
-  (`plans:write`). Non può accedere a `/api/admin/*` né cambiare la password
-  dell'amministratore.
+- `coach` — **allenamento**: calendario e sedute, carico di ogni giorno
+  (`training:write`, `training:loads`), periodizzazione e obiettivo peso
+  (`periodization:write`, `weight-goal:write`), valutazioni fisiologiche e test
+  (`tests:write`), attività sincronizzate con la decisione sul piano
+  (`activities:review`), atleti, gruppi e messaggi. Non scrive la dieta: schemi,
+  alimenti, ricette, base calorica, allergeni, dati di salute e dieta del giorno
+  sono del nutrizionista. Non può accedere a `/api/admin/*` né cambiare la
+  password dell'amministratore.
+- `nutrizionista` — **dieta e salute**: schemi, alimenti, ricette, base calorica,
+  predefiniti per carico, allergeni, dieta del giorno, menù ideale (a un giorno,
+  alla settimana o al mese), dati di salute, test e report. Non assegna le sedute
+  né decide i carichi, e non entra in Amministrazione.
+- `nutricoach` — le due metà insieme, senza essere limitato dalla separazione dei
+  compiti; non entra in Amministrazione.
 - `atleta` — solo i propri dati: settimana, check-in, diario, idratazione,
   messaggi, ricette personali, canali di notifica e integrazioni personali.
   Può cercare nel database alimentare per registrare un pasto, ma non modificare
-  la libreria del coach né leggere le valutazioni inserite da lui (solo
-  consultarle).
+  la libreria del nutrizionista né leggere le valutazioni inserite dallo staff
+  (solo consultarle).
 
 La verifica avviene sempre lato server. Il client riceve i permessi solo per
 nascondere ciò che non compete: non è una difesa.
@@ -155,8 +163,11 @@ illeggibile. Nessun valore del tema viene interpolato in HTML senza escaping.
 12. Le rotte che scrivono dati sanitari (`/api/checkin`, `/api/athlete-tests`,
     `/api/messages`, `/api/channels/*`, `/api/ingest`) verificano ruolo e
     proprietà dell'atleta prima di toccare l'archivio.
-13. Le valutazioni fisiologiche si inseriscono solo con `tests:write` (coach o
-    amministratore); obiettivo peso e periodizzazione richiedono `plans:write`.
+13. Le valutazioni fisiologiche si inseriscono solo con `tests:write` (coach,
+    nutrizionista, nutricoach o amministratore); obiettivo peso e periodizzazione
+    richiedono `weight-goal:write` e `periodization:write` (coach, nutricoach o
+    amministratore), la dieta `plans:write` (nutrizionista, nutricoach o
+    amministratore).
 14. I webhook verificano il segreto prima di leggere il corpo della richiesta.
 
 ## Registro delle operazioni

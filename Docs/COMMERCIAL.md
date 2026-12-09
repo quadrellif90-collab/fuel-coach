@@ -10,11 +10,11 @@ quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.
 |---|---|
 | Applicazione | funzionante, **20 atleti dimostrativi**, 221 alimenti, 7 schemi, diario, calendario, salute, connessioni, radar |
 | Archivio | **un solo documento JSON** per l'intera installazione (Supabase Free, 25 MB su 500 MB) |
-| Inquilini | **uno solo**: un amministratore titolare, che crea dal pannello **Staff** gli account di coach e nutrizionisti (e altri amministratori) |
+| Inquilini | **uno solo**: un amministratore titolare, che crea dal pannello **Staff** gli account di coach, nutrizionisti, nutricoach (e altri amministratori) |
 | Accesso | password; condizioni e privacy accettate al primo accesso (con data e indirizzo); recupero **solo dell'amministratore**, per email |
 | Chiave AI | **della persona**: ognuno mette la propria, sigillata sul suo account; nessun segreto globale |
-| Messaggi | thread per atleta fra coach, nutrizionisti e atleta; l'amministratore legge e non vi scrive |
-| Separazione dei compiti | **accesa di default**: il coach non scrive nutrizione e salute, il nutrizionista non scrive l'allenamento; si spegne dal pannello |
+| Messaggi | thread per atleta fra coach, nutrizionisti, nutricoach e atleta; l'amministratore legge e non vi scrive |
+| Separazione dei compiti | **accesa di default**: il coach non scrive la dieta e la salute, il nutrizionista non scrive l'allenamento; il nutricoach fa entrambi; si spegne dal pannello |
 | Backup | storico orario nel database (14 giorni, tetto 200 copie) + copia giornaliera nello Storage del progetto (30 giorni) |
 | Ripristino | esiste, dal pannello Backup: storico e copie giornaliere; prova automatica di ripristino isolato nel lavoro periodico (4.11.0) e ripristino eseguito in produzione (4.19.0) |
 | Consegna | [CONSEGNA.md](CONSEGNA.md): passo per il cliente, variabili, checklist; `node scripts/package.js` dice se il pacchetto è completo |

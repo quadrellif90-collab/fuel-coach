@@ -25,9 +25,11 @@
   crescono o calano rispetto ai giorni precedenti della stessa durata (al massimo
   quattordici). Se uno dei due periodi non ha giorni con schema il confronto non
   compare: non si inventa una differenza che i dati non sostengono.
-- **Modelli di settimana**: il coach salva una settimana che funziona e la applica
-  a un altro atleta. Il modello porta con sé i giorni e gli schemi, quindi resta
-  valido anche se lo schema di partenza viene poi modificato o eliminato.
+- **Modelli di settimana**: una settimana che funziona si salva come modello e si
+  riapplica a un altro atleta. Il modello porta con sé i giorni e gli schemi, quindi
+  resta valido anche se lo schema di partenza viene poi modificato o eliminato. Lo
+  salva e lo legge lo staff; **applicarlo assegna la dieta dei sette giorni**, quindi
+  con la separazione dei compiti accesa lo fa il nutrizionista (o il nutricoach).
 - **Destinazioni in uscita controllate**: le chiamate che il server fa verso
   l’esterno (il fornitore dell’assistente, il webhook di Slack) accettano solo
   HTTPS e nomi host in un elenco. I fornitori predefiniti sono già ammessi; altri

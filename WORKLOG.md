@@ -1,7 +1,70 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 08/12/2026 — rilascio 4.74.88 (la prova dello stato
-annunciato si legge sul conteggio).
+Ultimo aggiornamento: 08/12/2026 — rilascio 4.94.90 (il menù ideale si applica
+a un giorno, alla settimana o al mese).
+
+## Rilascio 4.94.90 — il menù ideale dove serve, e chi lo sceglie
+
+- **Cosa ha chiesto**: il modello della dieta segue le indicazioni del coach —
+  coach e nutricoach decidono schema e carico, con la propria scelta o con l'AI —
+  e il nutrizionista applica il menù ideale a un giorno, alla settimana o al mese,
+  scegliendolo lui o facendolo proporre all'assistente. Niente deve restare spento.
+- **Il difetto**: la dieta si poteva cambiare solo un giorno per volta, o con i
+  predefiniti del carico. Mancava «questa settimana» e «questo mese».
+- **La correzione**: `nutrition.js` → `applyMenu` (puro): giorno → quel giorno,
+  settimana → i sette giorni, **mese** → i sette giorni più il predefinito del
+  carico del menù, così la dieta continua a seguire l'allenamento del coach anche
+  nei giorni che verranno. Giorno e settimana passano in modalità «fissata».
+- **La rotta**: `POST /api/athlete/nutrition-menu`, con la separazione accesa
+  solo `isNutritionist` (nutrizionista e nutricoach); il coach riceve
+  `403 nutrition-role-required`. Audit, notifica all'atleta e al coach, e la coda
+  delle comunicazioni come per gli altri cambi di dieta. Se il salvataggio non
+  riesce, settimana, modalità e predefiniti tornano com'erano.
+- **L'interfaccia**: riquadro «Menù ideale» nella scheda Piano di chi nutre, con
+  la scelta del menù, il giorno e i tre comandi. L'assistente AI resta acceso per
+  chi ha quell'ambito (coach allenamento, nutrizionista nutrizione, nutricoach
+  entrambi) e la proposta va sempre approvata.
+- **Prove**: `test/nutrition.test.js` (giorno, settimana, mese, menù inesistente,
+  giorno non valido, schema senza carico) e `test/roles-matrix.test.js` (i tre
+  ambiti come nutrizionista, il divieto del coach).
+- **Non verificato**: il deploy della 4.94.90 sul sito.
+
+## Rilascio 4.84.89 — i due ruoli si dividono dalla parte giusta
+
+- **Il difetto, visto nel codice**: lo stesso permesso `plans:write` copriva sia gli
+  schemi alimentari sia la settimana dell'atleta (`week`, la dieta di ogni giorno).
+  Con la separazione accesa il coach scriveva schemi, alimenti, ricette, base
+  calorica e persino la `week`, mentre il nutrizionista veniva fermato dalla guardia
+  `training-role-required` proprio sulla dieta. I due ruoli si sovrapponevano.
+- **La correzione**: due famiglie di scritture, una per metà. La dieta
+  (`plans:write`, `nutrition:presets`, `foods:write`, `recipes:write`,
+  `health:write`) è del nutrizionista; l'allenamento (`training:write`,
+  `training:loads`, `periodization:write`, `weight-goal:write`) è del coach. La
+  `week` dell'atleta è dieta, il `dayLoad` è allenamento: il salvataggio a voci e
+  quello del documento intero confrontano i due campi separatamente, e nessuno dei
+  due ruoli può riportare indietro la metà dell'altro.
+- **Ruolo nuovo `nutricoach`**: copre le due metà e la separazione non lo limita.
+  Entra in Staff, nella tendina dei ruoli, nelle badge, nei thread dei messaggi,
+  nelle passkey, nelle rotte del percorso e nell'assistente (dieta e allenamento).
+- **Rotte ripulite dal permesso sbagliato**: la base calorica passa a
+  `isNutritionist` (era «staff», quindi il coach la scriveva), l'obiettivo peso e
+  la periodizzazione passano a `weight-goal:write` e `periodization:write` (erano
+  `plans:write`, che il coach non ha più). Con la separazione spenta il pilota
+  scrive anche dieta e fabbisogno: la guardia guarda la modalità, non solo il ruolo.
+- **Modelli di settimana**: applicarne uno scrive la `week` dei sette giorni, cioè
+  la dieta, quindi con la separazione accesa lo fa `isNutritionist`; salvare,
+  leggere ed eliminare un modello resta a tutto lo staff. Il riquadro «Piano»
+  (fabbisogno e modelli) compare anche a nutrizionista e nutricoach, con il solo
+  «Applica» spento a chi non assegna la dieta.
+- **Client**: la scelta della dieta del giorno (`dayScheme`) è spenta per chi non ha
+  `plans:write`, e il salvataggio la ignora; le badge di staff e utenti
+  distinguono nutrizionista e nutricoach dall'atleta.
+- **Prove**: `test/access.test.js`, `test/duties-http.test.js`,
+  `test/roles-matrix.test.js` (crea nutrizionista e nutricoach al volo, nessuna
+  credenziale condivisa), `test/ai.test.js`, `test/staff-roles.test.js`.
+- **Non verificato**: la suite qui non gira (nessun Node su questo dispositivo) e
+  il deploy della 4.84.89 non è stato fatto. Le prove del browser
+  (`staff-roles.spec.js`) restano manuali.
 
 ## Rilascio 4.74.88 — la prova si legge sul conteggio, non sulla riga
 

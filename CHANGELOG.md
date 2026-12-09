@@ -1,5 +1,58 @@
 # Changelog
 
+## [4.94.90] — 2026-12-08
+
+### Il menù ideale si applica a un giorno, alla settimana o al mese
+
+- **Il difetto**: il nutrizionista poteva cambiare la dieta **solo un giorno per
+  volta**, o affidarla ai predefiniti del carico. Non c'era un modo per dire
+  «questo menù vale per tutta la settimana» né «per il mese», e nemmeno per farlo
+  scegliere all'assistente e poi applicarlo in blocco.
+- **La correzione**: `POST /api/athlete/nutrition-menu` con
+  `scope: giorno | settimana | mese`. Giorno e settimana fissano la dieta
+  (`nutrition.js` → `applyMenu`, modalità «manuale»); il **mese** scrive i sette
+  giorni **e** il predefinito del carico del menù, così la dieta continua a
+  seguire le indicazioni dell'allenamento decise dal coach. Il menù si sceglie a
+  mano o lo propone l'assistente, e resta la persona ad approvarlo.
+- **Chi lo fa**: con la separazione accesa solo il nutrizionista (e il nutricoach):
+  il coach riceve `403 nutrition-role-required`. Con la separazione spenta lo fa
+  anche il pilota. Il riquadro «Menù ideale» compare nella scheda Piano a chi
+  nutre, con i tre comandi e la scelta del giorno.
+- **Prove**: `test/nutrition.test.js` (`applyMenu` per giorno, settimana e mese,
+  menù inesistente, giorno non valido, schema senza carico) e
+  `test/roles-matrix.test.js` (nutrizionista 200 sui tre ambiti, coach 403).
+
+## [4.84.89] — 2026-12-08
+
+### Cinque ruoli: la dieta al nutrizionista, l'allenamento al coach
+
+- **Il difetto**: lo stesso permesso (`plans:write`) copriva due cose diverse — gli
+  schemi alimentari (dieta) e la settimana dell'atleta (`week`, cioè la dieta di
+  ogni giorno). La guardia dell'allenamento sulla `week` fermava il nutrizionista
+  proprio sulla dieta, mentre il coach scriveva schemi, alimenti, ricette, base
+  calorica e settimana. I due ruoli si sovrapponevano dalla parte sbagliata.
+- **La correzione**: due famiglie di scritture, una per metà. La dieta
+  (`plans:write`, `nutrition:presets`, `foods:write`, `recipes:write`,
+  `health:write`) è del nutrizionista; l'allenamento (`training:write`,
+  `training:loads`, `periodization:write`, `weight-goal:write`) è del coach.
+  La `week` dell'atleta è dieta e la cambia chi nutre; il `dayLoad` è
+  allenamento e lo cambia chi allena. Le letture restano a tutti e i test
+  (`tests:write`) restano a entrambi.
+- **Ruolo nuovo `nutricoach`**: copre le due metà e non è limitato dalla
+  separazione dei compiti; entra in Staff, nei thread dei messaggi, nell'assistente
+  (proposte di dieta e di allenamento) e nelle passkey. Non amministra il sito.
+- **Rotte corrette**: la base calorica passa da «staff» a nutrizionista e
+  l'obiettivo peso e la periodizzazione da `plans:write` ai loro permessi, così
+  il coach non li perde quando smette di scrivere la dieta. Con la separazione
+  spenta il pilota (una persona sola) scrive anche dieta e fabbisogno: la guardia
+  guarda la modalità, non solo il ruolo.
+- **Modelli di settimana**: applicarne uno assegna la dieta dei sette giorni, quindi
+  con la separazione accesa lo fa il nutrizionista (o il nutricoach); salvarli,
+  leggerli ed eliminarli resta a tutto lo staff, e il riquadro «Piano» con
+  fabbisogno e modelli compare anche al nutrizionista.
+- **Prove**: `test/access.test.js`, `test/duties-http.test.js`,
+  `test/roles-matrix.test.js`, `test/ai.test.js`, `test/staff-roles.test.js`.
+
 ## [4.74.88] — 2026-12-08
 
 ### La prova dello stato annunciato si legge sul conteggio

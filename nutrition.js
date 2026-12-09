@@ -89,6 +89,55 @@ function changeLoad(athlete, schemes, presets, options) {
   };
 }
 
+/* Il menù ideale applicato a un giorno, alla settimana o al mese, e chi lo
+   sceglie (la persona) o lo fa scegliere all'assistente.
+   - giorno: quel giorno, dieta fissata (non segue più il carico da sola);
+   - settimana: i sette giorni, dieta fissata;
+   - mese: i sette giorni **e** il predefinito del carico del menù, così la dieta
+     continua a seguire le indicazioni del coach nei giorni che verranno.
+   Restituisce i valori da salvare, non tocca l'atleta: la rotta decide. */
+function applyMenu(athlete, schemes, presets, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const schemeId = String(opts.schemeId || '');
+  const scheme = schemeOf(schemes, schemeId);
+  if (!scheme) return { error: 'il menù scelto non esiste' };
+  const scope = String(opts.scope || 'giorno');
+  if (['giorno', 'settimana', 'mese'].indexOf(scope) < 0) return { error: 'scegli giorno, settimana o mese' };
+  const current = Array.isArray(athlete && athlete.week) ? athlete.week : [];
+  const week = Array.from({ length: DAYS }, function (_, index) { return String(current[index] || ''); });
+  let day = null;
+  if (scope === 'giorno') {
+    day = Number(opts.day);
+    if (!Number.isInteger(day) || day < 0 || day >= DAYS) return { error: 'giorno non valido' };
+    week[day] = schemeId;
+  } else {
+    for (let index = 0; index < DAYS; index += 1) week[index] = schemeId;
+  }
+  const nextPresets = normalizePresets(presets, schemes);
+  let presetChanged = false;
+  if (scope === 'mese') {
+    /* Per il mese il menù deve dire a quale carico appartiene: è quel carico a
+       farlo tornare, giorno per giorno, senza riassegnarlo a mano. */
+    const load = isLoad(scheme.load) ? String(scheme.load) : '';
+    if (!load) return { error: 'il menù non dice il carico: non può valere per il mese' };
+    if (nextPresets[load] !== schemeId) {
+      nextPresets[load] = schemeId;
+      presetChanged = true;
+    }
+  }
+  return {
+    scope: scope,
+    schemeId: schemeId,
+    day: day,
+    week: week,
+    presets: nextPresets,
+    presetChanged: presetChanged,
+    /* Giorno e settimana sono una dieta fissata; il mese segue il carico. */
+    mode: scope === 'mese' ? 'auto' : 'manuale'
+  };
+}
+
+
 /* Lista della spesa: somma le grammature degli alimenti nella settimana
    effettiva (allenamento del coach + dieta del nutrizionista). Gli alimenti
    senza scheda nella libreria non si inventano: si contano a parte. */
@@ -254,6 +303,7 @@ module.exports = {
   dayLoads: dayLoads,
   effectiveWeek: effectiveWeek,
   changeLoad: changeLoad,
+  applyMenu: applyMenu,
   shoppingList: shoppingList,
   shoppingText: shoppingText
 };

@@ -91,7 +91,7 @@
       ? '<label class="field" style="max-width:280px"><span>A chi scrivi</span><select class="input" id="xMsgTo">' +
         rows.map(function (row, index) {
           return '<option value="' + esc(row.id) + '"' + (index === 0 ? ' selected' : '') + '>' +
-            esc(row.name || 'Staff') + (row.role === 'nutrizionista' ? ' · nutrizionista' : '') + '</option>';
+            esc(row.name || 'Staff') + (row.role === 'nutrizionista' ? ' · nutrizionista' : (row.role === 'nutricoach' ? ' · nutricoach' : '')) + '</option>';
         }).join('') + '</select></label>'
       : '';
     return '<div class="composer">' +

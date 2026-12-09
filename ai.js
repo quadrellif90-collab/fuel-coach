@@ -41,7 +41,7 @@ function config(env) {
 /* Chi propone cosa, per ruolo. L'amministratore del sito copre entrambi gli
    ambiti; l'atleta nessuno: l'AI non scrive al posto suo. */
 function domainsFor(role) {
-  if (role === 'admin') return DOMAINS.slice();
+  if (role === 'admin' || role === 'nutricoach') return DOMAINS.slice();
   if (role === 'coach') return ['training'];
   if (role === 'nutrizionista') return ['nutrition'];
   return [];
@@ -110,7 +110,7 @@ function buildMessages(input) {
   const data = input || {};
   const domain = String(data.domain || '');
   const ctx = data.context || {};
-  const who = domain === 'nutrition' ? 'nutrizionista' : 'coach';
+  const who = domain === 'nutrition' ? 'nutrizionista o nutricoach' : 'coach o nutricoach';
   const rules = [
     'Sei un assistente esperto di nutrizione sportiva e allenamento per ciclismo e corsa.',
     'Proponi, non decidi: una persona (' + who + ') legge la proposta e la approva o la rifiuta, e solo la sua approvazione la applica.',
@@ -553,9 +553,9 @@ function applyProposal(state, proposal, options) {
     const day = dayIndex(proposal.assignDay);
     if (day !== null) {
       if (!Array.isArray(athlete.week)) athlete.week = [null, null, null, null, null, null, null];
+      /* La dieta del giorno è nutrizione: si scrive. Il carico di quel giorno è
+         allenamento e resta quello del coach: applicare una dieta non lo cambia. */
       athlete.week[day] = schemeId;
-      if (!Array.isArray(athlete.dayLoad)) athlete.dayLoad = [];
-      athlete.dayLoad[day] = wantedLoad;
     }
     if (proposal.asPreset) {
       if (!state.nutritionPresets || typeof state.nutritionPresets !== 'object') state.nutritionPresets = {};

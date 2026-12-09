@@ -81,6 +81,20 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   });
   assert.equal(coached.status, 200, 'il peso dell’atleta resta del coach');
 
+  /* Il carico di un giorno è allenamento: lo cambia il coach, non il nutrizionista. */
+  const freshAthlete = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === athlete.id);
+  const load = (Array.isArray(freshAthlete.dayLoad) ? freshAthlete.dayLoad.slice(0, 7) : [])
+    .concat(['riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo', 'riposo']).slice(0, 7);
+  load[2] = load[2] === 'intenso' ? 'leggero' : 'intenso';
+  const nutriLoad = await request('PUT', '/api/state', nutritionist, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, freshAthlete, { dayLoad: load }) }], remove: [] } }
+  });
+  assert.equal(nutriLoad.status, 403);
+  assert.equal(nutriLoad.body.code, 'training-role-required');
+  assert.equal((await request('PUT', '/api/state', coach, {
+    collections: { athletes: { upsert: [{ item: Object.assign({}, freshAthlete, { dayLoad: load }) }], remove: [] } }
+  })).status, 200, 'il coach imposta il carico');
+
   /* I dati di salute li scrive il nutrizionista, non il coach. */
   const coachVisit = await request('POST', '/api/health/visits', coach, { athleteId: athlete.id, date: '2026-11-29', type: 'QA' });
   assert.equal(coachVisit.status, 403);

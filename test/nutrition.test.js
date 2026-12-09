@@ -82,6 +82,40 @@ test('un giorno o un carico non validi sono rifiutati', function () {
   assert.ok(N.changeLoad(athlete(), schemes, {}, { index: 0, load: 'maratona' }).error);
 });
 
+test('il menù si applica a un giorno, alla settimana o al mese', function () {
+  const who = athlete({ week: ['', '', '', '', '', '', ''], nutritionMode: 'auto' });
+  const day = N.applyMenu(who, schemes, {}, { schemeId: 's_intenso', scope: 'giorno', day: 3 });
+  assert.equal(day.week[3], 's_intenso');
+  assert.equal(day.week[0], '', 'gli altri giorni non si toccano');
+  assert.equal(day.mode, 'manuale', 'la dieta scelta a mano non segue più il carico da sola');
+  assert.equal(day.presetChanged, false, 'un giorno non cambia i predefiniti');
+
+  const week = N.applyMenu(who, schemes, {}, { schemeId: 's_leggero', scope: 'settimana' });
+  assert.deepEqual(week.week, ['s_leggero', 's_leggero', 's_leggero', 's_leggero', 's_leggero', 's_leggero', 's_leggero']);
+  assert.equal(week.mode, 'manuale');
+
+  /* Il mese è la settimana più il predefinito del carico: da lì la dieta segue
+     le indicazioni dell'allenamento anche nei giorni che verranno. */
+  const month = N.applyMenu(who, schemes, { riposo: 's_riposo' }, { schemeId: 's_gara', scope: 'mese' });
+  assert.equal(month.presets.gara, 's_gara');
+  assert.equal(month.presets.riposo, 's_riposo', 'gli altri predefiniti restano');
+  assert.equal(month.presetChanged, true);
+  assert.equal(month.mode, 'auto');
+  assert.deepEqual(month.week, ['s_gara', 's_gara', 's_gara', 's_gara', 's_gara', 's_gara', 's_gara']);
+});
+
+test('un menù da applicare deve esistere, e il mese vuole il carico', function () {
+  const who = athlete();
+  assert.ok(N.applyMenu(who, schemes, {}, { schemeId: 's_sparito', scope: 'giorno', day: 1 }).error);
+  assert.ok(N.applyMenu(who, schemes, {}, { schemeId: 's_intenso', scope: 'anno' }).error);
+  assert.ok(N.applyMenu(who, schemes, {}, { schemeId: 's_intenso', scope: 'giorno', day: 9 }).error);
+  /* Uno schema senza carico non può valere per il mese: non si saprebbe quando
+     riapplicarlo, e resterebbe appeso a un carico inventato. */
+  const noLoad = [{ id: 's_libero', name: 'Libero', meals: [] }];
+  assert.ok(N.applyMenu(who, noLoad, {}, { schemeId: 's_libero', scope: 'mese' }).error);
+});
+
+
 test('la lista della spesa somma le grammature della settimana effettiva', function () {
   const presets = N.normalizePresets({ riposo: 's_riposo', leggero: 's_leggero', intenso: 's_intenso', gara: 's_gara' }, schemes);
   const who = athlete({ dayLoad: ['riposo', 'leggero', 'intenso', 'intenso', 'leggero', 'gara', 'gara'] });

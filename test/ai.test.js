@@ -25,10 +25,12 @@ const athlete = { id: 'a1', name: 'Anna', goal: 'gara', weight: 60 };
 test('ogni ruolo propone solo nel proprio ambito', function () {
   assert.deepEqual(A.domainsFor('nutrizionista'), ['nutrition']);
   assert.deepEqual(A.domainsFor('coach'), ['training']);
+  assert.deepEqual(A.domainsFor('nutricoach'), ['nutrition', 'training'], 'il nutricoach copre entrambi gli ambiti');
   assert.deepEqual(A.domainsFor('admin'), ['nutrition', 'training']);
   assert.deepEqual(A.domainsFor('atleta'), [], 'l’atleta non propone piani');
   assert.equal(A.allowed('coach', 'nutrition'), false, 'il coach non scrive la nutrizione');
   assert.equal(A.allowed('nutrizionista', 'training'), false, 'il nutrizionista non scrive l’allenamento');
+  assert.equal(A.allowed('nutricoach', 'training'), true);
   assert.equal(A.allowed('atleta', 'training'), false);
 });
 
@@ -136,7 +138,9 @@ test('approvare la nutrizione crea lo schema, lo assegna al giorno e diventa pre
   assert.equal(state.schemes.length, 2, 'lo schema nuovo si aggiunge, non sostituisce');
   assert.equal(state.schemes[1].name, 'Intenso con pasta');
   assert.equal(state.athletes[0].week[2], 'scheme_1');
-  assert.equal(state.athletes[0].dayLoad[2], 'intenso', 'il carico del giorno segue la proposta');
+  /* La dieta è nutrizione, il carico del giorno è allenamento: approvare una
+     dieta non tocca il carico, che resta quello deciso dal coach. */
+  assert.notEqual(state.athletes[0].dayLoad[2], 'intenso', 'il carico del giorno non segue la dieta');
   assert.equal(state.nutritionPresets.intenso, 'scheme_1', 'il predefinito del carico viene dalla proposta');
   assert.equal(state.schemes[1].source, 'ai', 'nello schema resta scritto da dove arriva');
 });
