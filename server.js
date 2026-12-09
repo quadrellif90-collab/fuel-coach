@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.14.92';
+let APP_VERSION = '5.24.93';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4753,6 +4753,17 @@ async function api(req, res, pathname, searchParams) {
   }
 
   /* Opzioni e contatti personali: ogni lato configura i propri canali. */
+  /* I canali di notifica sono del coach (la copia dei messaggi degli atleti) e
+     dell'atleta (i propri). Il nutrizionista e il nutricoach non ne hanno uno:
+     prima il riquadro avrebbe modificato quello del coach. */
+  if ((pathname === '/api/channels' || pathname === '/api/channels/contact') &&
+    (sess.role === 'nutrizionista' || sess.role === 'nutricoach')) {
+    return sendJson(res, 403, {
+      error: 'i canali di notifica sono del coach e dell’atleta',
+      code: 'channels-role-required'
+    });
+  }
+
   if (pathname === '/api/channels' && req.method === 'GET') {
     const owner = contactOwner(sess.role, sess.athleteId);
     if (!owner) return sendJson(res, 404, { error: 'profilo non trovato' });

@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.24.93] — 2026-12-09
+
+### Le impostazioni di ogni ruolo, riviste e messe al loro posto
+
+- **Il difetto, dalla revisione**: il menu **Altro** chiamava «Coach» anche il
+  nutrizionista e il nutricoach, e offriva «Password del coach» a chi ha un
+  account proprio; **Canali** era visibile a tutti, ma il contatto e le
+  preferenze di notifica sono **del coach** — un nutrizionista che apriva quel
+  riquadro modificava le impostazioni del coach; e «Il mio profilo» conteneva solo
+  l'assistente.
+- **La correzione**: il menu dice il **proprio** ruolo (`roleLabel`) e «La mia
+  password» per chi ha un account personale; «Il mio profilo» ha ora ruolo,
+  assistente AI, **cambio password**, **verifica in due passaggi** e **aspetto**;
+  il riquadro **Canali** è del **coach** e dell'**atleta** — il comando sparisce
+  agli altri e il server risponde `403 channels-role-required`, così il contatto
+  del coach non si tocca.
+- **Per ruolo, dopo la revisione**: *amministratore* — impostazioni del sito
+  (accessi, limiti, copie, sessione, separazione, secondo fattore, colori,
+  promemoria), pannello completo, e il proprio profilo; *coach* — profilo proprio
+  (AI, password, sicurezza, aspetto), canali di notifica, allenamento, atleti,
+  messaggi, libreria in lettura; *nutrizionista* e *nutricoach* — profilo proprio
+  e lavoro su dieta/salute (il nutricoach anche allenamento), **senza** canali di
+  notifica né impostazioni del sito; *atleta* — Profilo (dati, canali propri,
+  consenso alla salute, password, installazione, esportazione, assistente per il
+  proprio allenamento).
+- **Prove**: `test/roles-matrix.test.js` (nutrizionista e nutricoach su
+  `/api/channels` → `channels-role-required`).
+
 ## [5.14.92] — 2026-12-09
 
 ### Ognuno ha il proprio assistente, nel proprio profilo

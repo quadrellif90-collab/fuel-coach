@@ -1,7 +1,38 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.14.92 (ognuno ha il proprio
-assistente, nel proprio profilo).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.24.93 (le impostazioni di ogni
+ruolo, riviste e messe al loro posto).
+
+## Rilascio 5.24.93 — revisione delle impostazioni per ruolo
+
+- **Cosa ha chiesto**: rivedere tutte le impostazioni di ogni ruolo e cosa
+  possono fare nelle impostazioni e nei loro profili.
+- **Trovato e corretto**:
+  1. il menu **Altro** chiamava «Coach» nutrizionista e nutricoach, e offriva
+     «Password del coach» a chi ha un account proprio → `roleLabel()` e «La mia
+     password» (`app.js`);
+  2. **Canali** era visibile a tutti, ma `contactOwner` restituisce il contatto
+     **del coach** per qualunque ruolo staff: un nutrizionista modificava le
+     impostazioni del coach → il comando sparisce agli altri e il server risponde
+     `403 channels-role-required` (`app.js`, `server.js`, `extras-channels.js`);
+  3. «Il mio profilo» aveva solo l'assistente → ora ha ruolo, assistente AI,
+     cambio password, verifica in due passaggi e aspetto.
+- **Com'è adesso, per ruolo**:
+  - **amministratore**: impostazioni del sito (tentativi, richieste al minuto,
+    copie, sessione, separazione, secondo fattore, colori, promemoria), canali
+    del sito ed email, pannello completo, assistente AI, il proprio profilo;
+  - **coach**: il proprio profilo (AI, password, sicurezza, aspetto), i canali di
+    notifica (la copia dei messaggi degli atleti), allenamento, atleti, messaggi,
+    libreria in lettura; nessuna impostazione del sito;
+  - **nutrizionista**: il proprio profilo, dieta e salute, test, assistente con
+    la nutrizione; **senza** canali di notifica e senza impostazioni del sito;
+  - **nutricoach**: come i due insieme — dieta, salute, allenamento, test,
+    assistente con entrambi; senza canali di notifica;
+  - **atleta**: Profilo con dati, canali propri, consenso alla salute, password,
+    installazione, esportazione, assistente per il proprio allenamento.
+- **Prove**: `test/roles-matrix.test.js` (nutrizionista e nutricoach su
+  `/api/channels` → `channels-role-required`).
+- **Non verificato**: il deploy della 5.24.93.
 
 ## Rilascio 5.14.92 — il proprio profilo, e la presenza per l’amministratore
 

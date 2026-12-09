@@ -230,6 +230,15 @@
   /* ---------------- riquadro canali ---------------- */
 
   function modal() {
+    /* I canali di notifica sono del coach e dell'atleta: per gli altri il
+       riquadro lo dice, invece di mostrare le impostazioni del coach. */
+    var who = FC.getRole ? FC.getRole() : '';
+    if (who !== 'coach' && who !== 'admin' && who !== 'atleta') {
+      FC.util.openModal('<h2>Canali e notifiche</h2>' +
+        '<p class="hint">I canali di notifica sono del coach — che riceve una copia dei messaggi degli atleti — e dell’atleta, per i propri. Il tuo ruolo non ne ha uno, e le impostazioni del coach non si modificano da qui.</p>' +
+        '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+      return;
+    }
     FC.util.openModal('<h2>Canali e notifiche</h2><p class="hint">Caricamento…</p>');
     /* Lo stato del webhook del bot è una informazione di servizio: la vede
        solo l'amministratore, che è l'unico a poter chiamare /api/admin. */

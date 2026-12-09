@@ -292,6 +292,8 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   is('nutricoach: scrive i dati di salute', await request('POST', '/api/health/visits', nutricoach, {
     athleteId, date: '2026-12-02', type: 'QA nutricoach'
   }), 200);
+  /* Nemmeno il nutricoach ha un canale di notifica proprio: quello è del coach. */
+  assert.equal((await request('GET', '/api/channels', nutricoach)).body.code, 'channels-role-required');
   /* I divieti del nutrizionista: l'allenamento non è suo, nemmeno passando dagli
      eventi del calendario. */
   const nutriCalendar = await request('POST', '/api/calendar/events', nutri, {
@@ -307,6 +309,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   for (const route of ['/api/admin/overview', '/api/admin/users', '/api/admin/system']) {
     assert.equal((await request('GET', route, nutri)).status, 403, 'il nutrizionista non entra in ' + route);
   }
+  /* I canali di notifica sono del coach e dell'atleta: il nutrizionista non ha
+     un proprio canale, e non deve modificare quello del coach. */
+  const nutriChannels = await request('GET', '/api/channels', nutri);
+  assert.equal(nutriChannels.status, 403);
+  assert.equal(nutriChannels.body.code, 'channels-role-required');
   assert.equal((await request('POST', '/api/admin/staff', nutri, { name: 'X', user: 'qa.x.nutri', role: 'coach' })).status, 403);
 
   /* ---------------- atleta ---------------- */

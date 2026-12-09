@@ -129,6 +129,13 @@ produzione.
   predefiniti più quelli in `FC_AI_ALLOWED_HOSTS` (separati da virgola). Un
   indirizzo salvato che non è più ammesso blocca le proposte finché la persona
   non lo cambia; lo stato lo segnala. Lo stesso controllo vale per il webhook Slack.
+- **Canali di notifica**: email, WhatsApp e Telegram sono **del coach** (la copia
+  dei messaggi degli atleti) e **dell'atleta** (i propri). Il nutrizionista e il
+  nutricoach non ne hanno uno: il comando non compare e il server risponde `403
+  channels-role-required`, così non si modificano le impostazioni del coach.
+- **Il proprio profilo**: lo staff lo apre da *Altro → Il mio profilo* (ruolo,
+  assistente AI, password, verifica in due passaggi, aspetto); l'atleta dalla
+  scheda **Profilo**. Le impostazioni del **sito** restano dell'amministratore.
 - **Password dimenticata**: il workflow **Reimposta password** tocca **solo
   l'amministratore** e manda la nuova solo a `RECOVERY_EMAIL` (o al mittente
   configurato). Coach e nutrizionisti non vengono toccati: le loro password le

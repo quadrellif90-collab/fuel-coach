@@ -85,6 +85,18 @@
   /* ===================== utilità ===================== */
   function isStaff() { return ROLE === 'coach' || ROLE === 'admin' || ROLE === 'nutrizionista' || ROLE === 'nutricoach'; }
   function isAdmin() { return ROLE === 'admin'; }
+  /* Il nome del proprio ruolo, per le impostazioni: prima ogni ruolo diverso
+     dall'amministratore si leggeva «Coach». */
+  function roleLabel() {
+    if (ROLE === 'admin') return 'Amministratore';
+    if (ROLE === 'nutrizionista') return 'Nutrizionista';
+    if (ROLE === 'nutricoach') return 'Nutricoach';
+    return 'Coach';
+  }
+  /* I canali di notifica sono del coach (la copia dei messaggi degli atleti) e
+     dell'atleta (i propri): il nutrizionista e il nutricoach non ne hanno uno, e
+     il riquadro avrebbe modificato quello del coach. */
+  function canChannels() { return ROLE === 'coach' || ROLE === 'admin' || ROLE === 'atleta'; }
   /* I permessi arrivano dal server con la sessione: qui servono solo a non
      mostrare comandi che verrebbero comunque rifiutati. */
   function can(action) {
@@ -839,6 +851,11 @@
     var staff = isStaff();
     if (side) side.style.display = staff ? '' : 'none';
     if (bn) bn.style.display = staff ? '' : 'none';
+    /* I canali di notifica sono del coach e dell’atleta: agli altri il comando
+       non compare, così non si modificano le impostazioni di un altro. */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="x-channels"]'), function (button) {
+      button.style.display = canChannels() ? '' : 'none';
+    });
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
@@ -3063,13 +3080,21 @@
            sicurezza. L'amministratore vede solo **se** gli altri l'hanno
            collegato, dal pannello. */
         openModal(
-          '<div class="row between"><div><span class="chip">' +
-            (isAdmin() ? 'Amministratore' : ROLE === 'nutrizionista' ? 'Nutrizionista' : ROLE === 'nutricoach' ? 'Nutricoach' : 'Coach') +
-          '</span><h2 style="margin-top:8px">Il mio profilo</h2></div>' +
+          '<div class="row between"><div><span class="chip">' + esc(roleLabel()) + '</span><h2 style="margin-top:8px">Il mio profilo</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
           '<p class="hint">L’assistente è <b>tuo</b>: la chiave o l’account collegato restano sul tuo profilo e nessuno li vede — l’amministratore vede soltanto se l’hai collegato.</p>' +
           (window.FCAi ? window.FCAi.personalCard() : '') +
-          '<div style="margin-top:12px"><button class="btn" data-mfa="open">Sicurezza accesso</button></div>'
+          '<div class="card"><div class="card-head"><h2>Le mie impostazioni</h2></div>' +
+            '<p class="hint" style="margin:0 0 10px">La password, la verifica in due passaggi e l’aspetto valgono per <b>te</b>, non per il sito: il sito lo amministra l’amministratore.</p>' +
+            '<div class="row wrap" style="gap:8px">' +
+              '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
+              '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
+            '</div>' +
+            '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
+              ['system', 'light', 'dark'].map(function (mode, i) {
+                return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
+              }).join('') + '</select></label>' +
+          '</div>'
         );
         break;
 
@@ -3077,7 +3102,7 @@
         /* Su telefono la barra laterale è nascosta: questi comandi devono
            restare raggiungibili lo stesso. */
         openModal(
-          '<div class="row between"><div><span class="chip">' + (isAdmin() ? 'Amministratore' : 'Coach') + '</span><h2 style="margin-top:8px">Altro</h2></div>' +
+          '<div class="row between"><div><span class="chip">' + esc(roleLabel()) + '</span><h2 style="margin-top:8px">Altro</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
           '<div class="section-title">Viste</div>' +
           '<div class="grid" style="gap:6px">' +
@@ -3095,7 +3120,7 @@
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
-            '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'Password del coach') + '</button>' +
+            '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
@@ -4851,7 +4876,7 @@
       '<h2>' + (isSetup ? 'Password del coach' : 'Cambia la tua password') + '</h2>' +
       '<p class="hint">' + (personal
         ? 'Almeno 10 caratteri. Dopo il cambio si rientra con la password nuova; l’amministratore può reimpostarla dal pannello, non leggerla.'
-        : 'Minimo 6 caratteri. Serve per entrare come nutrizionista; gli atleti usano i propri accessi personali.') + '</p>' +
+        : 'Minimo 6 caratteri. È l’accesso storico del coach: le persone dello staff hanno il proprio account e cambiano la propria password dal loro profilo.') + '</p>' +
       '<label class="field"><span>Password attuale</span><input class="input" id="pwCurrent" type="password" autocomplete="current-password"></label>' +
       '<label class="field"><span>Nuova password</span><input class="input" id="pw1" type="password" autocomplete="new-password"></label>' +
       '<label class="field"><span>Ripetila</span><input class="input" id="pw2" type="password" autocomplete="new-password"></label>' +
