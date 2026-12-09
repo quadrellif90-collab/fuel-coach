@@ -281,11 +281,14 @@
         (isAdmin ? emailConfigBox(mailCfg) : '') +
 
         '<div class="section-title">Verifica</div>' +
-        '<div class="row wrap" style="gap:8px">' +
-          '<button class="btn sm" data-act="x-channels-diagnose">Controlla i canali</button>' +
-          '<span class="hint" style="margin:0">Interroga i fornitori e dice cosa manca davvero</span>' +
-        '</div>' +
-        '<div id="chanDiagnostics" class="hint" style="margin-top:8px"></div>' +
+        /* La diagnostica interroga i fornitori del servizio: è del coach e
+           dell'amministratore, non dell'atleta — il suo pulsante rispondeva 403. */
+        (FC.getRole() === 'atleta' ? '' :
+          '<div class="row wrap" style="gap:8px">' +
+            '<button class="btn sm" data-act="x-channels-diagnose">Controlla i canali</button>' +
+            '<span class="hint" style="margin:0">Interroga i fornitori e dice cosa manca davvero</span>' +
+          '</div>' +
+          '<div id="chanDiagnostics" class="hint" style="margin-top:8px"></div>') +
 
         '<div class="section-title">Attiva i canali</div>' +
         '<div class="chan-pills">' +

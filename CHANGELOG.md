@@ -1,5 +1,35 @@
 # Changelog
 
+## [5.44.95] — 2026-12-09
+
+### Altri quattro difetti, trovati leggendo il codice dopo il giro dei ruoli
+
+- **Il secondo amministratore non poteva cambiare la propria password**: il
+  comando «Cambia password» mandava **chiunque** avesse il ruolo `admin` alla
+  finestra dell'amministratore dell'installazione, che chiede la password di
+  quella credenziale. Un secondo amministratore è un account personale e non ce
+  l'ha. Ora `isInstallationAdmin()` distingue i due casi: l'amministratore
+  dell'installazione usa la sua finestra, gli altri cambiano la **propria**
+  password dal profilo (`POST /api/me/password`).
+- **Le rotte dei canali usavano il contatto del coach per tutti**: la guardia
+  copriva solo `GET /api/channels` e `POST /api/channels/contact`. Un
+  nutrizionista poteva ancora chiamare `/api/channels/telegram-link` (generava un
+  codice sul contatto **del coach**), `/api/channels/telegram-verify` e
+  `/api/channels/test` (mandava una prova sui canali **del coach**). Ora ogni
+  `/api/channels/*` risponde `403 channels-role-required` a nutrizionista e
+  nutricoach; i due webhook (Telegram, WhatsApp) restano pubblici per necessità.
+- **«Controlla i canali» non funzionava per l'atleta**: il pulsante chiamava
+  `/api/channels/diagnostics`, riservata allo staff, e prendeva `403`. Ora il
+  pulsante e il riquadro non compaiono all'atleta: la diagnostica interroga i
+  fornitori del servizio, non i suoi canali.
+- **La scheda dell'assistente dell'atleta faceva due letture che si
+  svuotavano**: connessione e proposte erano due riquadri, ognuno con la propria
+  richiesta; la seconda azzerava la cache della prima (l'elenco delle proposte
+  spariva e riappariva). Ora è un riquadro solo, con una lettura sola.
+- **Prove**: `test/roles-matrix.test.js` copre le tre rotte dei canali per il
+  nutrizionista e verifica che il comando password distingua i due
+  amministratori; `test/workflows.test.js` esegue il giro di ogni ruolo.
+
 ## [5.34.94] — 2026-12-09
 
 ### Il giro di ogni ruolo, dall’accesso alla chiusura, eseguito nella build

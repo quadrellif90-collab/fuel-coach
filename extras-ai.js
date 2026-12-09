@@ -262,9 +262,28 @@
       '</div>';
   }
 
-  /* L'atleta: nel proprio Profilo trova la sua connessione e le proposte per sé. */
+  /* L'atleta: nel proprio Profilo trova la sua connessione e le proposte per sé,
+     in un riquadro solo — due riquadri facevano partire due letture che si
+     svuotavano a vicenda. */
   function ownCard(a) {
-    return connectionCard() + (a ? proposalCard(a) : '');
+    if (!a) return connectionCard();
+    if (cache.key !== a.id) reset(a.id);
+    if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load(a.id);
+    var status = cache.status;
+    var ambito = status && Array.isArray(status.domains) && status.domains.length
+      ? status.domains.map(function (domain) { return domain === 'nutrition' ? 'nutrizione' : 'allenamento'; }).join(' e ')
+      : 'nessun ambito';
+    return '<div class="card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
+        '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · acceso' : ' · spento') + '</span></div>' +
+        '<div id="aiSelfHost">' + selfBody() + '</div>' +
+      formBlock(status) +
+      '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
+      proposalsBlock() +
+      '<div class="section-title" style="margin:14px 0 6px">Oggi, calcolato</div>' +
+      '<p class="hint" style="margin:0 0 6px">Conti del giorno senza AI: dallo schema assegnato e da quello che hai registrato. Se un dato manca, lo dice invece di stimarlo.</p>' +
+      briefBlock() +
+      (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '') +
+      '</div>';
   }
 
   /* Nome storico: la scheda dell'atleta non porta più le chiavi. */

@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.34.94';
+let APP_VERSION = '5.44.95';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4753,8 +4753,11 @@ async function api(req, res, pathname, searchParams) {
   /* Opzioni e contatti personali: ogni lato configura i propri canali. */
   /* I canali di notifica sono del coach (la copia dei messaggi degli atleti) e
      dell'atleta (i propri). Il nutrizionista e il nutricoach non ne hanno uno:
-     prima il riquadro avrebbe modificato quello del coach. */
-  if ((pathname === '/api/channels' || pathname === '/api/channels/contact') &&
+     prima ogni comando dei canali — codice Telegram, verifica, prova — avrebbe
+     modificato quello del coach. I due webhook restano pubblici per necessità. */
+  const channelsPath = pathname === '/api/channels' || pathname.indexOf('/api/channels/') === 0;
+  const channelsWebhook = pathname === '/api/channels/telegram/webhook' || pathname === '/api/channels/whatsapp/webhook';
+  if (channelsPath && !channelsWebhook &&
     (sess.role === 'nutrizionista' || sess.role === 'nutricoach')) {
     return sendJson(res, 403, {
       error: 'i canali di notifica sono del coach e dell’atleta',

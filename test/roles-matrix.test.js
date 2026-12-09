@@ -310,10 +310,14 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     assert.equal((await request('GET', route, nutri)).status, 403, 'il nutrizionista non entra in ' + route);
   }
   /* I canali di notifica sono del coach e dell'atleta: il nutrizionista non ha
-     un proprio canale, e non deve modificare quello del coach. */
-  const nutriChannels = await request('GET', '/api/channels', nutri);
-  assert.equal(nutriChannels.status, 403);
-  assert.equal(nutriChannels.body.code, 'channels-role-required');
+     un proprio canale, e non deve modificare quello del coach — nemmeno con il
+     codice Telegram o la prova di consegna. */
+  for (const [method, route] of [['GET', '/api/channels'], ['POST', '/api/channels/telegram-link'], ['POST', '/api/channels/test']]) {
+    /* Una GET non porta corpo: `fetch` la rifiuta. */
+    const answer = await request(method, route, nutri, method === 'GET' ? null : {});
+    assert.equal(answer.status, 403, 'il nutrizionista non tocca ' + route);
+    assert.equal(answer.body.code, 'channels-role-required');
+  }
   assert.equal((await request('POST', '/api/admin/staff', nutri, { name: 'X', user: 'qa.x.nutri', role: 'coach' })).status, 403);
 
   /* ---------------- atleta ---------------- */
@@ -446,4 +450,8 @@ test('il pannello espone la separazione dei compiti e la manda al server', () =>
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /id="setSeparation"/, 'manca la casella nelle impostazioni');
   assert.match(app, /payload\.separationOfDuties = /, 'il salvataggio non manda la scelta');
+  /* Un secondo amministratore è un account personale: cambia la **propria**
+     password dal profilo, non quella dell'amministrazione. */
+  assert.match(app, /function isInstallationAdmin\(\)/, 'manca la distinzione fra i due amministratori');
+  assert.match(app, /if \(isInstallationAdmin\(\)\) \{ act\('adminAdminPass'\); return; \}/, 'il secondo amministratore finirebbe nella password sbagliata');
 });

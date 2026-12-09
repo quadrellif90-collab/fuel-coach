@@ -93,6 +93,14 @@
     if (ROLE === 'nutricoach') return 'Nutricoach';
     return 'Coach';
   }
+  /* L'amministratore **dell'installazione** non ha una riga staff: la sua
+     password si cambia dalla finestra dell'amministrazione. Un secondo
+     amministratore, che è un account personale, cambia la **propria** dal
+     profilo come ogni altra persona dello staff. */
+  function isInstallationAdmin() {
+    var me = (FC.getMe && FC.getMe()) || {};
+    return isAdmin() && !me.staffId;
+  }
   /* I canali di notifica sono del coach (la copia dei messaggi degli atleti) e
      dell'atleta (i propri): il nutrizionista e il nutricoach non ne hanno uno, e
      il riquadro avrebbe modificato quello del coach. */
@@ -3087,7 +3095,7 @@
           '<div class="card"><div class="card-head"><h2>Le mie impostazioni</h2></div>' +
             '<p class="hint" style="margin:0 0 10px">La password, la verifica in due passaggi e l’aspetto valgono per <b>te</b>, non per il sito: il sito lo amministra l’amministratore.</p>' +
             '<div class="row wrap" style="gap:8px">' +
-              '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
+              '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
               '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '</div>' +
             '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
@@ -3120,7 +3128,7 @@
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
-            '<button class="btn" data-act="changePass">' + (isAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
+            '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
@@ -3655,7 +3663,7 @@
 
       case 'changePass':
         if (!isStaff()) return;
-        if (isAdmin()) { act('adminAdminPass'); return; }
+        if (isInstallationAdmin()) { act('adminAdminPass'); return; }
         passwordModal(false);
         break;
 

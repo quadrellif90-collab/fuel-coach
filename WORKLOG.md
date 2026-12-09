@@ -1,7 +1,31 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.34.94 (il giro di ogni ruolo,
-dall’accesso alla chiusura, eseguito nella build).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.44.95 (altri quattro difetti,
+trovati leggendo il codice dopo il giro dei ruoli).
+
+## Rilascio 5.44.95 — la caccia agli errori, dopo il giro
+
+- **Cosa ha chiesto**: trovare altri errori.
+- **Trovati e corretti**:
+  1. **secondo amministratore senza cambio password**: `changePass` mandava ogni
+     `admin` alla finestra dell'amministratore dell'installazione, che chiede una
+     password che un account personale non ha. Ora `isInstallationAdmin()` separa
+     i due casi (`app.js`);
+  2. **canali del coach manipolabili da altri ruoli**: la guardia copriva solo
+     `GET /api/channels` e `POST /api/channels/contact`; `telegram-link`,
+     `telegram-verify` e `test` usavano `contactOwner`, che per lo staff
+     restituisce **il coach**. Ora ogni `/api/channels/*` (tranne i due webhook)
+     risponde `403 channels-role-required` a nutrizionista e nutricoach
+     (`server.js`);
+  3. **«Controlla i canali» rotto per l'atleta**: la diagnostica è dello staff e
+     rispondeva 403; il pulsante ora non compare all'atleta
+     (`extras-channels.js`);
+  4. **due letture che si svuotavano**: la scheda dell'assistente dell'atleta
+     aveva due riquadri con due richieste, e la seconda azzerava l'elenco della
+     prima. Ora è un riquadro solo, con una lettura sola (`extras-ai.js`).
+- **Prove**: `roles-matrix` (le tre rotte dei canali per il nutrizionista e la
+  distinzione fra i due amministratori), `workflows` (il giro di ogni ruolo).
+- **Non verificato**: il deploy della 5.44.95.
 
 ## Rilascio 5.34.94 — il giro intero di ogni ruolo, provato
 
