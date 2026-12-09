@@ -292,11 +292,14 @@ promesso.
   **solo se approvi** e restano segnati come proposti, non verificati. Un nome che
   esiste già non viene duplicato; un alimento senza valori viene scartato; le
   calorie incoerenti si ricalcolano dai macro.
-- **Si accende con la tua chiave**: ognuno mette la propria nella scheda atleta
-  («La tua chiave del fornitore»: chiave, modello e, se serve, l'indirizzo del
-  fornitore). Resta sigillata sul tuo account, la vedi mascherata e nessuno legge
-  quella di un altro. Senza chiave l'assistente è spento e lo dice: non è un
-  guasto da segnalare.
+- **Si accende col tuo account, o con la tua chiave**: nella scheda atleta il
+  riquadro «Collega il tuo account» porta in OpenRouter, si entra con le proprie
+  credenziali e si torna all'app: la chiave la crea la piattaforma per questa app
+  e non passa dal browser. In alternativa «La tua chiave del fornitore» accetta
+  chiave, modello e, se serve, l'indirizzo del fornitore. In entrambi i casi resta
+  sigillata sul tuo account, la vedi mascherata e nessuno legge quella di un
+  altro. Senza account né chiave l'assistente è spento e lo dice: non è un guasto
+  da segnalare. «Scollega l'account» toglie il collegamento.
 - **Non è un medico**: niente diagnosi, niente integratori prescritti. I numeri
   restano quelli dei test e delle misurazioni.
 
@@ -347,5 +350,6 @@ promesso.
   configurati; nessun push del telefono.
 - Nessuna diagnosi, nessuna prescrizione, nessuna stima al posto di un dato che
   manca.
-- I passi che dipendono da te restano aperti: chiave dell'assistente, dominio
-  Resend per scrivere agli atleti, pinger esterno, DPIA e indirizzo di supporto.
+- I passi che dipendono da te restano aperti: accesso all'assistente (account
+  OpenRouter o chiave personale), dominio Resend per scrivere agli atleti, pinger
+  esterno, DPIA e indirizzo di supporto.

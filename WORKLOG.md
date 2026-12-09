@@ -24,6 +24,10 @@ collegando il proprio account OpenRouter, senza incollare chiavi).
   una volta sola (l’indirizzo si pulisce).
 - **Prove**: `test/oauth.test.js` e `test/ai.test.js`, senza rete: lo scambio si
   prova nei valori che si mandano, non chiamando il fornitore.
+- **Documenti allineati**: `README` (rotte, file, variabili), `Docs/ADMIN.md`,
+  `Docs/GUIDA-COACH.md`, `Docs/CONSEGNA.md`, `SECURITY.md` (sezione PKCE e
+  limiti), `ROADMAP.md` (M7-03), `ops/Passaggio-Fuel-Coach.md` e `.env.example`. Il deploy automatico ha pubblicato da solo la 5.4.91
+  (`/healthz` → `5.4.91`), senza intervento sulla dashboard.
 - **Non verificato**: un accesso reale a OpenRouter (serve un account) e il
   deploy della 5.4.91.
 

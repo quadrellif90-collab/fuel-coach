@@ -187,9 +187,9 @@ dimostrare (un alimento, un giorno, un atleta) non entra.
 - [x] **M7-02** Un alimento proposto dall'AI entra in libreria solo se approvato, marcato come non verificato (P1)
   - *Prova*: `ai.js` (`source: 'ai'`, `verified: false`) e `test/ai.test.js` con `new:quinoa`, un nome che esiste già e un alimento senza valori.
   - *Accetta quando*: un alimento nuovo resta nella proposta finché la persona non l'approva, non duplica un nome già in libreria, non entra senza valori utilizzabili, e una volta approvato si sa che è proposto e non verificato.
-- [x] **M7-03** Senza chiave l'assistente è spento e lo dice (P1)
+- [x] **M7-03** Senza account né chiave l'assistente è spento e lo dice (P1)
   - *Prova*: `routes/ai.js` (`ai-not-configured`, `ai-key-unavailable`), `extras-ai.js` («Assistente spento» e il riquadro «La tua chiave del fornitore»).
-  - *Accetta quando*: senza la propria chiave la generazione non compare e il riquadro spiega come accenderla; i conti del giorno funzionano lo stesso.
+  - *Accetta quando*: senza il proprio account collegato né la propria chiave la generazione non compare e il riquadro spiega come accenderla; i conti del giorno funzionano lo stesso.
 - [x] **M7-04** I conti del giorno si calcolano per ogni atleta e dicono cosa manca (P1)
   - *Prova*: `auto.js` (`brief`), `routes/ai.js` (`/api/auto/daily`), `test/auto.test.js`.
   - *Accetta quando*: carico, schema, fabbisogno, registrato, acqua, peso e minuti degli ultimi sette giorni sono calcolati senza AI, e ogni dato mancante è elencato invece di essere stimato.

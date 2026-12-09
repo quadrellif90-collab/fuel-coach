@@ -28,8 +28,9 @@ const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 
 /* Configurazione dal fornitore: compatibile con qualunque servizio che parla
-   `/chat/completions` (OpenAI, Groq, OpenRouter, un server locale). Senza chiave
-   l'AI è spenta e l'app lo dice: non è un errore da nascondere. */
+   `/chat/completions` (OpenAI, Groq, OpenRouter, un server locale). La chiave
+   arriva dall'account collegato (routes/ai.js) o dalla persona; senza, l'AI è
+   spenta e l'app lo dice: non è un errore da nascondere. */
 function config(env) {
   const source = env || {};
   const key = String(source.AI_API_KEY || '').trim();

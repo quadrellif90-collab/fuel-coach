@@ -48,8 +48,9 @@
 3. **Sistema**: nessuna riga «guasto»; le quote sotto il tetto.
 4. **Integrità**: nessun dato orfano da riparare.
 5. **Backup**: la copia più recente si controlla senza ripristinarla.
-6. **Assistente** (scheda dell’atleta): lo stato dice se la chiave è configurata e
-   se l’indirizzo del fornitore è ancora ammesso.
+6. **Assistente** (scheda dell’atleta): lo stato dice se l’account è collegato o
+   la chiave è configurata, da dove arriva e se l’indirizzo del fornitore è ancora
+   ammesso.
 
 ## Limiti noti
 

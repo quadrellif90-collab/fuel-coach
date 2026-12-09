@@ -78,9 +78,9 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
 - `ai.js` — assistente AI: ambiti per ruolo, messaggi per il fornitore, proposta normalizzata (niente alimenti inventati), applicazione **solo dopo approvazione**
-- `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, chiave personale (`/api/ai/key`), proposte, approvazione, rifiuto, `/api/auto/daily`
+- `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, chiave personale (`/api/ai/key`), accesso con l'account (`/api/ai/connect`, ritorno pubblico `/api/ai/callback`, `/api/ai/disconnect`), proposte, approvazione, rifiuto, `/api/auto/daily`
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
-- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: la tua chiave del fornitore, proponi, approva o rifiuta, oggi calcolato
+- `extras-ai.js` — riquadro «Assistente AI» nella scheda atleta: collega il tuo account o la tua chiave del fornitore, proponi, approva o rifiuta, oggi calcolato
 - `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
 - `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
@@ -196,7 +196,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `TZ` | fuso orario delle date dei check-in | fuso del server |
 | `RESEND_API_KEY`, `EMAIL_FROM` | invio email facoltativo | vuoto |
 | `RECOVERY_EMAIL` | casella che riceve le password del recupero (senza, `EMAIL_FROM`) | vuoto |
-| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | **non più usate**: la chiave del fornitore è della persona e si inserisce dall'app (scheda atleta → «La tua chiave del fornitore»), sigillata sul suo account; serve `FC_SECRET_KEY` per sigillarla | — |
+| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | **non più usate**: l'assistente si accende con il proprio account (scheda atleta → «Collega il tuo account») oppure con la chiave della persona («La tua chiave del fornitore»), sigillata sul suo account; serve `FC_SECRET_KEY` per sigillarla | — |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |

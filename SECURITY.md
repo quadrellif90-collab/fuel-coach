@@ -308,6 +308,39 @@ Questo preserva anche il requisito MFA di accesso quando è attivo.
 
 
 
+## Accesso al fornitore AI con PKCE (5.4.91)
+
+**Perché**: ogni persona dello staff accende il proprio assistente **entrando nel
+proprio account** del fornitore (OpenRouter), invece di incollare una chiave che
+si copia, si perde e si revoca male. Il sito salva le impostazioni della persona
+e non paga il consumo: la spesa è del suo account.
+
+**Come è protetto** (`oauth.js`, `routes/ai.js`):
+
+- **PKCE**: per ogni accesso si genera un `code_verifier` casuale che **resta sul
+  server**; al fornitore va solo la sfida `code_challenge` (SHA-256, base64url,
+  `code_challenge_method=S256`). Chi intercetta il codice di ritorno dal browser
+  non può scambiarlo senza il verifier.
+- **`state` monouso**: il ritorno `/api/ai/callback` è pubblico perché ci torna
+  il browser, ma uno `state` casuale di dieci minuti lo lega all'identità che ha
+  iniziato l'accesso. Senza, o dopo la scadenza, la rotta non collega niente e
+  risponde con «scaduto». Lo `state` si consuma al primo uso.
+- **Solo HTTPS**: l'avvio rifiuta un'origine non HTTPS (localhost ammesso in
+  prova), perché su HTTP il codice viaggia in chiaro e PKCE da solo non basta.
+- **La chiave non torna al browser**: lo scambio avviene sul server
+  (`POST https://openrouter.ai/api/v1/auth/keys`), la chiave si sigilla subito
+  (`secrets.seal`, AES-256-GCM) e al client arriva solo `masked`, `provider`,
+  `method` e `account`. La chiave non si scrive nei log né nell'indirizzo.
+- **Chi può**: solo lo staff che ha un ambito dell'assistente (coach,
+  nutrizionista, nutricoach, amministratore). L'atleta riceve `403 ai-staff-only`.
+- **Scollegamento**: `POST /api/ai/disconnect` toglie la chiave e le
+  impostazioni; la revoca definitiva resta anche nell'account OpenRouter.
+
+**Limiti dichiarati**: un browser compromesso può avviare un accesso che la
+persona approva; la chiave ottenuta spende il credito del suo account finché non
+la revoca. Il collegamento non dà accesso ad altri dati del fornitore e non
+sostituisce la verifica a due fattori dell'account OpenRouter.
+
 ## Passkey e cifratura a riposo (4.44.0)
 
 **Passkey** (`webauthn.js`, `routes/passkeys.js`). Solo per lo staff: un atleta

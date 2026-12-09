@@ -25,6 +25,14 @@
 - **Prove**: `test/oauth.test.js` (verifier e sfida S256, indirizzo, scambio,
   chiave rifiutata se vuota o corta) e `test/ai.test.js` (atleta 403, HTTP 400,
   avvio 200 con `state`, ritorno scaduto e ritorno annullato senza rete).
+- **Documenti allineati**: `README` (file `routes/ai.js` ed `extras-ai.js`,
+  tabella delle variabili), `Docs/ADMIN.md` (accesso e scollegamento),
+  `Docs/GUIDA-COACH.md` (assistente e passi che restano aperti),
+  `Docs/CONSEGNA.md` (passo 6: collegare l’account), `SECURITY.md` (sezione
+  PKCE: verifier sul server, `state` monouso, solo HTTPS, chiave sigillata,
+  limiti), `ROADMAP.md` (M7-03: senza account né chiave), `ops/Passaggio` e
+  `.env.example` (nessuna chiave AI da configurare; elenco host per gli altri
+  fornitori).
 
 ## [4.94.90] — 2026-12-08
 

@@ -1,5 +1,7 @@
 /* Fuel Coach — l'assistente AI nella scheda dell'atleta, per chi ha quell'ambito.
    Tre cose, in un riquadro solo:
+   - **accendi**: collega il tuo account del fornitore (OpenRouter, con PKCE) o
+     incolla la tua chiave; la chiave resta cifrata sul server, legata a te;
    - **proponi**: una richiesta scritta in italiano, l'ambito che spetta al ruolo
      (il nutrizionista la nutrizione, il coach l'allenamento) e la proposta che
      torna indietro con gli alimenti o i giorni veri;
