@@ -1,7 +1,34 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.24.93 (le impostazioni di ogni
-ruolo, riviste e messe al loro posto).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.34.94 (il giro di ogni ruolo,
+dall’accesso alla chiusura, eseguito nella build).
+
+## Rilascio 5.34.94 — il giro intero di ogni ruolo, provato
+
+- **Cosa ha chiesto**: controllare di nuovo il percorso naturale di ogni ruolo,
+  dall’accesso alla chiusura, eseguendo tutto quello che può fare.
+- **Come**: `test/workflows.test.js`, un archivio vero e un server solo: per ogni
+  ruolo entra, legge le proprie schermate, scrive ciò che gli compete, esce. Le
+  password nascono nella prova; nessuna credenziale condivisa.
+- **Trovato eseguendolo**:
+  1. il nutrizionista che rimandava l’atleta letto **prima** della seduta del
+     coach riportava indietro il carico: il server lo fermava
+     (`training-role-required`). La prova ora rilegge l’atleta aggiornato — ed è
+     il comportamento giusto: la copia vecchia non si rimanda;
+  2. dopo l’uscita `/api/session` risponde `200` con `role: null` (non `401`):
+     la prova lo dice così, e `/api/state` risponde `401`.
+- **Il giro, per ruolo**: amministratore (pannello intero, impostazioni, un
+  accesso creato e tolto, account degli altri ruoli, password dell’atleta);
+  coach (piano, spesa, percorso, riepilogo, coda, allergeni, conti, messaggi,
+  modelli, assistente, canali, seduta, carico, valutazione); nutrizionista
+  (schema, dieta, modello e applicazione, predefiniti, modalità, menù, visita,
+  valutazione, allergeni, messaggio, canali negati); nutricoach (entrambi gli
+  ambiti, canali negati); atleta (spazio proprio, pasto, consenso, check-in,
+  assistente proprio, proposta per un altro negata, messaggio). Dopo ogni uscita
+  la sessione è chiusa.
+- **Il registro della build**: `scripts/coverage.js` dice il **nome** della prova
+  caduta e la prima riga dell’errore, non solo «1 su 745».
+- **Non verificato**: il deploy della 5.34.94.
 
 ## Rilascio 5.24.93 — revisione delle impostazioni per ruolo
 

@@ -56,7 +56,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.24.93';
+let APP_VERSION = '5.34.94';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3767,8 +3767,6 @@ async function api(req, res, pathname, searchParams) {
     }));
   }
 
-  /* Il carico di un giorno: lo cambia l'atleta (il proprio) o il coach; con la
-     separazione accesa il nutrizionista non lo cambia, perché è allenamento. */
   /* Il carico di un giorno: lo cambia l'atleta (il proprio) o il coach; con la
      separazione accesa il nutrizionista non lo cambia, perché è allenamento. */
   if (pathname === '/api/athlete/training' && req.method === 'POST') {

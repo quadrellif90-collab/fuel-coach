@@ -1,5 +1,39 @@
 # Changelog
 
+## [5.34.94] — 2026-12-09
+
+### Il giro di ogni ruolo, dall’accesso alla chiusura, eseguito nella build
+
+- **Cosa mancava**: le prove guardavano una regola per volta. Un ruolo poteva
+  rompersi **nel passaggio fra due cose** — entrare, leggere, scrivere, uscire —
+  senza che nessuna prova se ne accorgesse.
+- **La prova nuova** `test/workflows.test.js`: un archivio vero, un server solo, e
+  per ogni ruolo il percorso naturale completo, con le password create dentro la
+  prova e nessuna credenziale condivisa:
+  - **amministratore**: entra, legge pannello, utenti, staff, sistema, quote,
+    integrità, sessioni, backup, registro, passaggio tecnico, presenza
+    dell’assistente, canali; salva le impostazioni; crea e toglie un accesso;
+    crea gli account degli altri ruoli; genera la password dell’atleta; esce;
+  - **coach**: piano, spesa, percorso, riepilogo, coda, allergeni, conti del
+    giorno, messaggi, modelli, assistente (solo allenamento), canali; salva e
+    toglie la chiave, mette una seduta, cambia il carico, registra una
+    valutazione, scrive all’atleta; esce;
+  - **nutrizionista**: schema, dieta del giorno, modello di settimana e sua
+    applicazione, predefiniti, modalità dieta, menù alla settimana, visita,
+    valutazione, allergeni, messaggio; assistente (solo nutrizione); canali del
+    coach negati; esce;
+  - **nutricoach**: entrambi gli ambiti, seduta, carico, dieta del giorno,
+    visita, valutazione; canali negati; esce;
+  - **atleta**: il proprio spazio (un solo atleta), piano, spesa, conti, salute,
+    messaggi, assistente, canali propri; registra un pasto, concede il consenso,
+    check-in, salva e toglie la chiave, prova una proposta per un altro atleta
+    (negata), scrive al coach; esce. Dopo ogni uscita la sessione è chiusa
+    (`role: null`, archivio `401`).
+- **Il registro della build dice quale prova cade**: `scripts/coverage.js` mette
+  nel messaggio il **nome** delle prove cadute e la prima riga dell’errore, invece
+  del solo conteggio.
+- **Pulizia**: tolto un commento duplicato sopra `/api/athlete/training`.
+
 ## [5.24.93] — 2026-12-09
 
 ### Le impostazioni di ogni ruolo, riviste e messe al loro posto

@@ -65,7 +65,29 @@ function run(options) {
     reason: ''
   };
   if ((result.status || 0) !== 0 || report.failures > 0) {
-    report.reason = 'prove cadute: ' + report.failures + ' su ' + report.tests;
+    /* Il nome delle prove cadute e la prima riga del loro errore: senza, il log
+       della build riporta «1 su 745» e non si sa quale passo ha ceduto. */
+    const lines = String(result.output || '').split('\n');
+    const names = [];
+    let detail = '';
+    for (let i = 0; i < lines.length; i += 1) {
+      const found = /^\s*not ok\s+\d+\s+-\s+(.+)$/.exec(lines[i]);
+      if (!found) continue;
+      const name = found[1].trim();
+      if (names.indexOf(name) < 0) names.push(name.slice(0, 160));
+      if (!detail) {
+        for (let j = i + 1; j < Math.min(lines.length, i + 30); j += 1) {
+          const message = /^\s{4,}(\S.*)$/.exec(lines[j]);
+          if (message && !/^\w+_ms:/.test(message[1]) && !/^(type|code|name):/.test(message[1])) {
+            detail = message[1].trim().slice(0, 300);
+            break;
+          }
+        }
+      }
+    }
+    report.reason = 'prove cadute: ' + report.failures + ' su ' + report.tests +
+      (names.length ? ' — ' + names.slice(0, 4).join(' · ') : '') +
+      (detail ? ' — ' + detail : '');
     return { report: report, output: output };
   }
   if (!parsed) {
