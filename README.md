@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.100** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.101** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -108,7 +108,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV
+- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
@@ -477,7 +477,7 @@ Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX
 - **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata; **invita** un atleta nuovo esattamente come il coach. Non decide il piano di allenamento e non entra in Amministrazione.
 - **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; **invita** come gli altri ruoli dello staff; non entra in Amministrazione.
 - **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.
-- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività. Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV, decisioni del coach visibili sulle proprie attività, **scarica la seduta come ZWO** e, con la sua chiave Intervals.icu, la manda al proprio calendario (e da lì all'orologio). Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 

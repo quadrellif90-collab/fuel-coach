@@ -36,6 +36,21 @@
   si aggiungono con `FC_AI_ALLOWED_HOSTS`, separati da virgola, mai indirizzi IP.
   Un indirizzo salvato che non è più ammesso blocca le proposte dell’assistente
   finché la persona non lo cambia, e il pannello lo spiega.
+- **Inviti che creano la persona**: `POST /api/invites` con `name` crea atleta,
+  accesso e invito; il link è monouso, porta il nome utente e il ruolo vero di
+  chi l'ha creato, e chi lo apre scrive il proprio nome e sceglie la password.
+  Lo creano coach, nutrizionista, nutricoach e amministratore (`isStaff`); un
+  atleta riceve `403`. La password non si legge: solo reimpostarla.
+- **Seduta pronta da caricare**: ogni evento porta durata e carico; `GET
+  /api/calendar/workout.zwo?id=` scarica il file ZWO, e `POST
+  /api/calendar/intervals` manda la stessa seduta al calendario Intervals.icu
+  dell'atleta con la sua chiave personale (stesso `uid`, quindi ripubblicarla la
+  aggiorna). Da lì arriva a Garmin solo se l'atleta in Intervals.icu spunta
+  *Upload planned workouts*: l'app non manda sedute a Garmin, e non cambia nulla
+  per la chiave personale Garmin, che resta di sola lettura.
+- **Segnalazioni delle sedute**: atleta, durata o carico mancanti, proposta
+  dall'assistente, e «da rivedere» dopo la seduta (si chiude con «Segna come
+  rivista»). Il cambio di carico avvisa i nutrizionisti (`nutrition-load`).
 - **Questa nota**: si legge da **Amministrazione → Passaggio tecnico**. La serve
   solo l’amministratore (`GET /api/admin/handoff`); non è un file statico, quindi
   non è raggiungibile senza sessione.

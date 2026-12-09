@@ -132,9 +132,11 @@
 
   /* Intervals.icu è la via più semplice: un account gratuito, una API key, e
      arrivano le attività di Polar, COROS, Wahoo e Zwift senza registrare
-     un'applicazione per ogni servizio. Garmin ha invece il suo riquadro con la
-     chiave personale, qui sotto. Strava resta fuori: i suoi termini non
-     permettono di ri-esporre i dati tramite un altro servizio. */
+     un'applicazione per ogni servizio. Dalla stessa chiave partono le **sedute
+     pianificate** del calendario, e da lì arrivano all'orologio Garmin se
+     l'atleta lo collega qui. Garmin ha invece il suo riquadro con la chiave
+     personale, qui sotto. Strava resta fuori: i suoi termini non permettono di
+     ri-esporre i dati tramite un altro servizio. */
   function intervalsBlock(athlete) {
     if (!athlete) return '';
     if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
@@ -144,6 +146,7 @@
       return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">collegato</span>' +
         '<div class="hint" style="margin:0">Polar, COROS, Wahoo e Zwift arrivano qui' +
         (slot.athleteId ? ' · atleta ' + esc(slot.athleteId) : '') + ' · ultima ' + esc(when) + '</div>' +
+        '<div class="hint" style="margin:0">Le sedute pianificate partono dal calendario dell’app, e arrivano all’orologio Garmin se in Intervals.icu → Impostazioni spunti <b>Upload planned workouts</b>.</div>' +
         '</div><div class="row wrap" style="gap:6px">' +
           '<button class="btn sm" data-act="syncActivities" data-provider="intervals">Sincronizza</button>' +
           '<button class="btn sm ghost danger" data-act="intervalsDisconnect">Scollega</button>' +
@@ -152,7 +155,8 @@
     return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">consigliato</span>' +
       '<div class="hint" style="margin:0">Bastano un account gratuito e la <b>API key</b> che trovi in ' +
         '<a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">Impostazioni → Developer Settings</a>. ' +
-        'Raccoglie Polar, COROS, Wahoo e Zwift. Strava no: ha il suo collegamento diretto.</div>' +
+        'Raccoglie Polar, COROS, Wahoo e Zwift, riceve le <b>sedute pianificate</b> e le manda ' +
+        'all’orologio Garmin se spunti <b>Upload planned workouts</b>. Strava no: ha il suo collegamento diretto.</div>' +
       '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
         '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu" style="flex:1 1 160px;min-width:0">' +
         '<button class="btn sm primary" data-conn-intervals-save="1">Collega</button>' +
@@ -160,15 +164,19 @@
   }
 
   /* Garmin Connect Personal: l'atleta crea una chiave personale nel proprio
-     account e la incolla qui. Gratuita, sola lettura, vale solo per i propri
-     dati e non ha refresh: si può ricreare quando scade. */
+     account e la incolla qui. Gratuita, **sola lettura** (attività e salute del
+     suo account): non manda una seduta programmata. Le sedute arrivano
+     all'orologio dal calendario dell'app passando da Intervals.icu, con
+     «Invia a Intervals.icu» e *Upload planned workouts* acceso lì. */
   function garminBlock(athlete) {
     if (!athlete) return '';
     if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
     var slot = (athlete.integrations && athlete.integrations.garmin) || null;
     if (slot && slot.connected) {
-      var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';      return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
+      var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
+      return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
         '<div class="hint" style="margin:0">attività e dati di salute del tuo account · ultima ' + esc(when) + '</div>' +
+        '<div class="hint" style="margin:0">Le sedute pianificate non passano da qui: partono dal calendario su Intervals.icu.</div>' +
         (slot.error ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
         '</div><div class="row wrap" style="gap:6px">' +
           '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>' +
@@ -179,6 +187,7 @@
       '<div class="hint" style="margin:0">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
         '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
+      '<div class="hint" style="margin:0">Serve alle attività e alla salute del tuo account. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
       '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
         '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin" style="flex:1 1 160px;min-width:0">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
@@ -216,7 +225,7 @@
           : '')) +
       intervalsBlock(athlete) +
       garminBlock(athlete) +
-      '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; i token restano cifrati sul server, mai nel browser.</p>' +
+      '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu) e i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
           '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Garmin ha la chiave personale qui sopra; senza credenziali, Intervals.icu basta.</p>' +

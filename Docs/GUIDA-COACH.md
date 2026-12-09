@@ -252,7 +252,7 @@ riguardano le notifiche fuori dall'app e la vendita.
 |---|---|---|
 | **Invio email (Resend)** | Amministrazione → Canali → *Email*, oppure `RESEND_API_KEY` + `EMAIL_FROM` su Render | senza, i promemoria si vedono **solo aprendo l'app**; niente email |
 | **Telegram** | `TELEGRAM_BOT_TOKEN` su Render, poi Profilo/Canali → collega il bot | messaggi e promemoria su Telegram |
-| **Servizio di allenamento per atleta** | Profilo → Connessioni dell'atleta | Intervals.icu: gratis con la API key personale; Garmin: chiave personale (scade in 30–365 giorni); Strava: serve un abbonamento attivo per creare l'app |
+| **Servizio di allenamento per atleta** | Profilo → Connessioni dell'atleta | Intervals.icu: gratis con la API key personale, e da lì partono le **sedute pianificate** (e all'orologio Garmin con *Upload planned workouts*); Garmin: chiave personale, sola lettura (scade in 30–365 giorni); Strava: serve un abbonamento attivo per creare l'app |
 | **Pinger o istanza sempre accesa** | cron-job.org o UptimeRobot su `/api/ping` ogni 5 minuti, oppure piano Render a pagamento | promemoria puntuali; oggi il servizio è tenuto sveglio dal health check di Render, non da una garanzia |
 | **DPIA e registro dei trattamenti** | documento tuo, non nel codice | condizione per gestire dati sanitari di altre persone |
 | **Indirizzo di supporto** | contratto | promessa di risposta |

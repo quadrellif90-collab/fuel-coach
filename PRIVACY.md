@@ -36,6 +36,13 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   Connect si collega con la **chiave personale dell'atleta** (solo i suoi dati);
   Wahoo e TrainingPeaks non hanno connettore diretto: le attività si importano
   come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
+- Le **sedute pianificate** partono solo se l'atleta lo chiede, con la sua chiave
+  personale di Intervals.icu: al servizio vanno titolo, data, durata, carico e i
+  passi della seduta (nessun dato di salute, nessun diario, nessun messaggio).
+  Da Intervals.icu arrivano a Garmin Connect solo se l'atleta lo collega lì e
+  spunta *Upload planned workouts*; l'app non ha un account Garmin suo.
+- Il **link di invito** non contiene dati: porta solo il nome dell'atleta, il nome
+  utente e la scadenza, e chi lo crea è lo staff dell'installazione.
 - Il token di ogni integrazione è conservato nello stato dell'atleta ma **non
   viene mai inviato al client**: viene filtrato da tutte le risposte del server.
   La chiave personale Garmin è sigillata con AES-256-GCM. I token dei provider

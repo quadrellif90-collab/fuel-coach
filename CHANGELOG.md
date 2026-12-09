@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.101] — 2026-12-09
+
+### Allineato il racconto: inviti dello staff, sedute e Intervals.icu in ogni documento
+
+- **Testi dell’app**: la scheda Connessioni dice dove vanno le sedute
+  (Intervals.icu → *Upload planned workouts* per l’orologio) e che la chiave
+  personale Garmin resta di sola lettura; la scheda atleta non presenta più
+  Intervals.icu come «solo attività».
+- **Documenti**: `Docs/ADMIN.md` (inviti creati da tutto lo staff, sedute verso
+  Intervals.icu, Garmin in lettura), `Docs/GUIDA-COACH.md` (passi per invitare,
+  tabella dei servizi), `Docs/CONSEGNA.md` (ciclo di prova con invito e invio),
+  `Docs/RUNBOOK.md` (nuova sezione: se una seduta non arriva a Intervals.icu o
+  all’orologio), `SECURITY.md` (la chiave Intervals.icu si usa anche per la
+  seduta, e cosa esce), `PRIVACY.md` (cosa contiene la seduta inviata),
+  `README.md` (righe delle integrazioni, ruolo atleta, rotte),
+  `ops/Passaggio-Fuel-Coach.md` (inviti che creano la persona, file ZWO,
+  Intervals.icu, segnalazioni).
+- **Nessuna funzione nuova**: solo testi e documenti, allineati al codice delle
+  5.64.98–5.64.100. La build rifà sintassi, segreti, suite e prova di ripristino.
+
 ## [5.64.100] — 2026-12-09
 
 ### La seduta arriva al calendario dell’atleta su Intervals.icu

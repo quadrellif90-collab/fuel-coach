@@ -78,6 +78,24 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
    eliminato, il nome resta in `removedStaffUsers` e l'ambiente non lo ricrea.
 3. Ruota anche `BACKUP_TOKEN` e `CRON_SECRET` se sospetti che siano usciti.
 
+## Se una seduta non arriva a Intervals.icu o all'orologio
+
+1. **Nella finestra evento manca il pulsante** «Invia a Intervals.icu»: l'atleta
+   non ha collegato la chiave personale (Profilo → Connessioni). Senza chiave il
+   server risponde `400 intervals-not-connected`: non è un guasto.
+2. **Il pulsante risponde `400 workout-not-usable`**: alla seduta mancano durata
+   o carico (o non è un allenamento). Si completano nell'evento.
+3. **`502 intervals-failed`**: il servizio ha rifiutato o non risponde; il
+   messaggio riporta il motivo. Con `401`/`403` la chiave personale è scaduta o
+   revocata: l'atleta la ricrea in Intervals.icu → Impostazioni → *Developer
+   Settings* e la incolla di nuovo.
+4. **Arriva in Intervals.icu ma non sull'orologio**: non è un guasto dell'app.
+   L'atleta deve, in Intervals.icu → *Settings*, spuntare **Upload planned
+   workouts** e autorizzare Garmin Connect; poi sincronizzare l'orologio. Valgono
+   solo i prossimi **7 giorni** e la casella a volte si toglie da sola.
+5. Ripubblicare la stessa seduta non duplica niente: lo stesso `uid` aggiorna
+   l'evento già inviato.
+
 ## Se la password dell'amministratore è dimenticata
 
 Nessuna password si può leggere: in archivio ci sono solo hash. Il recupero

@@ -655,7 +655,7 @@
       (loadChart ? '<div class="card"><div class="card-head"><h2>Forma e fatica</h2><span class="hint" style="margin:0">calcolate dai carichi</span></div>' + loadChart + '</div>' : '') +
       '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
-        '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
+        '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
         FC.render.integrations(a) +
       '</div>' +
       '<div class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="hint" style="margin:0">' + activities.length + '</span></div>' +

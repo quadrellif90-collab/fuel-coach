@@ -534,7 +534,11 @@ a ogni riavvio si torna ai dati dimostrativi.
    (Garmin Connect → Impostazioni → API personale, gratuita, valida 30–365
    giorni): l'atleta la incolla in Profilo → Connessioni e le attività arrivano
    ogni mezz'ora. **Polar, COROS, Wahoo, Suunto e Zwift** si collegano tramite
-   Intervals.icu, che non inoltra però le attività Strava.
+   Intervals.icu, che non inoltra però le attività Strava. La chiave personale
+   è di **sola lettura**: le sedute pianificate non passano da lì, partono dal
+   calendario dell'app verso Intervals.icu (`POST /api/calendar/intervals`) e da
+   lì all'orologio se l'atleta in Intervals.icu → Impostazioni spunta *Upload
+   planned workouts* e autorizza Garmin Connect.
 7. **MyFitnessPal, Cronometer, Yazio**: nessuna API pubblica per i dati
    personali; si importa il CSV o si usa il token `POST /api/ingest`.
 

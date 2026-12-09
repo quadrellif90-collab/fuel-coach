@@ -52,8 +52,11 @@ Il programma non ha dipendenze esterne: bastano Node 20 o successivo e l'immagin
    un servizio compatibile con `/chat/completions`). In entrambi i casi la chiave
    resta sigillata sul suo account: nessuno legge quella di un altro, e
    l'amministratore vede soltanto se è stata collegata.
-7. **Prova il ciclo**: un atleta entra con un invito, registra un pasto e un check-in,
-   il coach legge i conti del giorno e approva una proposta dell'assistente.
+7. **Prova il ciclo**: lo staff invita un atleta nuovo (**Atleti → Invita atleta**),
+   lui apre il link, scrive il nome e sceglie la password; poi registra un pasto e
+   un check-in, il coach legge i conti del giorno e approva una proposta
+   dell'assistente, e manda una seduta del calendario a Intervals.icu (se
+   l'atleta ha collegato la chiave personale).
 8. **Accende i canali che servono**: posta (Resend), Telegram (bot), WhatsApp — sono
    facoltativi e si configurano da **Canali**.
 

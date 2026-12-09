@@ -1,7 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.100 (la seduta arriva al
-calendario Intervals.icu dell’atleta).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.101 (testi e documenti
+allineati alle funzioni delle 5.64.98–5.64.100).
+
+## Rilascio 5.64.101 — allineamento
+
+- **Cosa ha chiesto**: allineare tutto.
+- **Cosa non tornava**: dopo tre rilasci il codice diceva una cosa e i documenti
+  un’altra: «invito solo dal coach» (ora lo manda tutto lo staff e crea
+  l’atleta), «Garmin e Intervals.icu restano in lettura» (ora la seduta parte
+  verso Intervals.icu), e i testi dell’app presentavano Intervals.icu come solo
+  attività.
+- **Cosa ho cambiato** (solo testi e documenti, nessuna funzione nuova):
+  - **app**: scheda Connessioni (Intervals.icu collegato e non), riquadro Garmin,
+    frase dei servizi nella scheda atleta;
+  - **documenti**: `README.md`, `Docs/ADMIN.md`, `Docs/GUIDA-COACH.md`,
+    `Docs/CONSEGNA.md`, `Docs/RUNBOOK.md` (sezione nuova sui guasti della
+    seduta), `SECURITY.md`, `PRIVACY.md`, `ops/Passaggio-Fuel-Coach.md`,
+    `Docs/API.md` (già allineato nella 5.64.100);
+  - versione 5.64.101 in `package.json`, `sw.js`, `server.js`, `index.html`,
+    `README.md`.
+- **Prove**: la build rifà sintassi, scansione dei segreti, suite (767 prove) e
+  prova di ripristino. Nessuna prova nuova: qui non cambia il comportamento.
+- **Non verificato**: il deploy della 5.64.100/5.64.101 su Render.
 
 ## Rilascio 5.64.100 — la seduta sul calendario dell’atleta
 

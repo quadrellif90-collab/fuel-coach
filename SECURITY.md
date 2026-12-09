@@ -139,7 +139,10 @@ illeggibile. Nessun valore del tema viene interpolato in HTML senza escaping.
 - I token delle integrazioni (Strava, Intervals.icu, Garmin, Polar, COROS) sono
   conservati nello stato dell'atleta, sigillati con AES-256-GCM, e filtrati da
   ogni risposta al client; i token dei provider senza connettore (Wahoo,
-  TrainingPeaks) non vengono più accettati né conservati.
+  TrainingPeaks) non vengono più accettati né conservati. La chiave personale di
+  Intervals.icu si usa anche per pubblicare una seduta pianificata sul calendario
+  dell'atleta (`POST /api/calendar/intervals`): l'evento porta solo titolo, data,
+  durata, carico e i passi della seduta, e la chiave non esce dal server.
 - `.env` è escluso da `.gitignore`; `.env.example` contiene solo nomi di variabili.
 - Se una chiave viene esposta, va ruotata subito dal provider: rimuoverla dal
   commit non basta, resta nella storia di git.
