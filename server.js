@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.98';
+let APP_VERSION = '5.64.99';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -356,6 +356,51 @@ function revokeInvitesFor(athleteId, now) {
     }
   });
   return n;
+}
+
+/* Il nome utente è di una persona sola: gli atleti non prendono quello di un
+   altro atleta, né quello dello staff. */
+function userTakenIn(user) {
+  const wanted = String(user || '').toLowerCase();
+  if (!wanted) return true;
+  if ([COACH_USER, ADMIN_USER].some(function (u) { return u.toLowerCase() === wanted; })) return true;
+  if (Object.keys(state.auth || {}).some(function (id) {
+    const row = state.auth[id];
+    return row && String(row.user || '').toLowerCase() === wanted;
+  })) return true;
+  return (Array.isArray(state.staff) ? state.staff : []).some(function (row) {
+    return row && String(row.user || '').toLowerCase() === wanted;
+  });
+}
+
+/* Un nome utente libero, ricavato dal nome: «giulia.rossi», e se è preso
+   «giulia.rossi2» e così via. */
+function uniqueUserFor(name) {
+  const base = slug(name);
+  let user = base;
+  let n = 2;
+  while (userTakenIn(user)) { user = base + n; n += 1; }
+  return user;
+}
+
+/* Un atleta nuovo, con tutte le collezioni che la migrazione aggiunge agli
+   altri: si passa dalla migrazione invece di ripetere l'elenco dei campi, così
+   un atleta creato oggi è uguale a uno creato ieri. */
+function newAthleteFor(name) {
+  const record = {
+    id: 'a_' + crypto.randomBytes(5).toString('hex'),
+    name: String(name || '').slice(0, 80),
+    primarySport: 'entrambi',
+    base: 3400,
+    weight: '',
+    week: [null, null, null, null, null, null, null],
+    overrides: {},
+    notes: []
+  };
+  state.athletes = Array.isArray(state.athletes) ? state.athletes : [];
+  state.athletes.push(record);
+  state = migrateState(state);
+  return state.athletes.find(function (a) { return a.id === record.id; }) || record;
 }
 
 function seedState(prevAuth) {
@@ -3348,9 +3393,15 @@ async function api(req, res, pathname, searchParams) {
 
     if (req.method === 'GET') {
       const cred = (state.auth || {})[invite.athleteId];
+      /* `create` vuol dire che la persona non ha ancora una password: la pagina
+         del link chiede anche il nome, così completa il profilo. */
+      const kind = invite.kind === 'create' || !(cred && cred.password) ? 'create' : 'password';
       return sendJson(res, 200, {
         athleteName: athlete.name,
-        user: cred ? cred.user : '',
+        user: (cred && cred.user) || invite.user || '',
+        kind: kind,
+        newProfile: kind === 'create',
+        createdBy: invite.createdBy || 'coach',
         expiresAt: invite.expiresAt
       });
     }
@@ -3365,17 +3416,27 @@ async function api(req, res, pathname, searchParams) {
       if (invite.attempts > inviteBook.MAX_ATTEMPTS) {
         invite.revokedAt = Date.now();
         await persist();
-        return sendJson(res, 429, { error: 'troppi tentativi: chiedi un nuovo invito al coach' });
+        return sendJson(res, 429, { error: 'troppi tentativi: chiedi un nuovo invito allo staff' });
       }
       if (pass.length < 8 || pass.length > 64) {
         return sendJson(res, 400, { error: 'la password deve avere tra 8 e 64 caratteri' });
       }
+      /* Il link di creazione raccoglie anche il nome: l'atleta lo corregge con
+         il suo, invece di restare «Atleta 3». */
+      const asksName = body.name != null;
+      const wantedName = asksName ? String(body.name).trim() : '';
+      if (asksName && (wantedName.length < 2 || wantedName.length > 80)) {
+        return sendJson(res, 400, { error: 'il nome deve avere tra 2 e 80 caratteri' });
+      }
       const entry = state.auth && state.auth[invite.athleteId];
-      if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi al coach' });
-      const previousEntry = { ...entry };
+      if (!entry) return sendJson(res, 404, { error: 'accesso non disponibile: chiedi allo staff' });
+      const previousName = athlete.name;
+      const previousEntry = Object.assign({}, entry);
       const previousInvites = JSON.parse(JSON.stringify(state.invites));
       const previousSessions = revokeAccountSessions('atleta', invite.athleteId);
+      if (!entry.user) entry.user = uniqueUserFor(wantedName || athlete.name);
       setCredential(entry, pass);
+      if (wantedName) athlete.name = wantedName;
       invite.usedAt = Date.now();
       invite.usedByIp = clientIp(req);
       state.invites = Array.isArray(state.invites) ? state.invites : [];
@@ -3385,10 +3446,18 @@ async function api(req, res, pathname, searchParams) {
         }
       });
       state.updatedAt = Date.now();
-      if (!(await persist())) { Object.assign(entry, previousEntry); state.invites = previousInvites; restoreSessionMap(previousSessions);
-      return sendJson(res, 503, { error: 'password non salvata, riprova' }); }
-      audit({ role: 'atleta', user: entry.user, action: 'invite-password', target: invite.athleteId, ok: true, ip: clientIp(req), meta: {} });
-      return sendJson(res, 200, { ok: true, user: entry.user });
+      if (!(await persist())) {
+        Object.assign(entry, previousEntry);
+        athlete.name = previousName;
+        state.invites = previousInvites;
+        restoreSessionMap(previousSessions);
+        return sendJson(res, 503, { error: 'password non salvata, riprova' });
+      }
+      audit({
+        role: 'atleta', user: entry.user, action: 'invite-password', target: invite.athleteId, ok: true,
+        ip: clientIp(req), meta: { kind: invite.kind === 'create' ? 'create' : 'password', renamed: !!wantedName }
+      });
+      return sendJson(res, 200, { ok: true, user: entry.user, athleteName: athlete.name });
     }
 
     return sendJson(res, 405, { error: 'metodo non consentito' });
@@ -3988,17 +4057,53 @@ async function api(req, res, pathname, searchParams) {
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
 
-  /* ==================== inviti: gestione dal coach ==================== */
+  /* ==================== inviti: dallo staff all'atleta ==================== */
+  /* Lo staff invita: coach, nutrizionista, nutricoach e amministratore creano
+     l'atleta e l'accesso con lo stesso link, e chi lo riceve sceglie la
+     password. Nessuno legge la password di un altro. */
   if (pathname === '/api/invites' && req.method === 'POST') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
-    const athlete = state.athletes.find(function (x) { return x.id === body.athleteId; });
-    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
-    if (!state.auth || !state.auth[athlete.id]) {
-      return sendJson(res, 409, { error: 'questo atleta non ha ancora un accesso: crealo da Utenti' });
+    const before = {
+      athletes: (state.athletes || []).slice(),
+      auth: Object.assign({}, state.auth || {}),
+      invites: JSON.parse(JSON.stringify(state.invites || []))
+    };
+    let athlete = null;
+    let createdAthlete = false;
+    if (body.athleteId) {
+      athlete = state.athletes.find(function (x) { return x.id === body.athleteId; });
+      if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+      /* Un atleta senza accesso lo riceve da qui: il link lo crea, invece di
+         rimandare al pannello Utenti. */
+      if (!state.auth || !state.auth[athlete.id]) {
+        const wanted = String(body.user || '').trim();
+        if (wanted && (wanted.length < 2 || wanted.length > 80)) return sendJson(res, 400, { error: 'il nome utente deve avere tra 2 e 80 caratteri' });
+        if (wanted && userTakenIn(wanted)) return sendJson(res, 409, { error: 'nome utente già in uso' });
+        state.auth = state.auth || {};
+        state.auth[athlete.id] = { user: wanted || uniqueUserFor(athlete.name), password: null };
+      }
+    } else {
+      const name = String(body.name || '').trim();
+      if (name.length < 2 || name.length > 80) return sendJson(res, 400, { error: 'il nome dell’atleta deve avere tra 2 e 80 caratteri' });
+      const wanted = String(body.user || '').trim();
+      if (wanted && (wanted.length < 2 || wanted.length > 80)) return sendJson(res, 400, { error: 'il nome utente deve avere tra 2 e 80 caratteri' });
+      if (wanted && userTakenIn(wanted)) return sendJson(res, 409, { error: 'nome utente già in uso' });
+      athlete = newAthleteFor(name);
+      createdAthlete = true;
+      state.auth = state.auth || {};
+      state.auth[athlete.id] = { user: wanted || uniqueUserFor(name), password: null };
     }
-    const made = inviteBook.createInvite({ athleteId: athlete.id, createdBy: sess.role, hours: body.hours });
+    const entry = state.auth[athlete.id];
+    const made = inviteBook.createInvite({
+      athleteId: athlete.id,
+      createdBy: sess.role,
+      createdByRole: sess.role,
+      hours: body.hours,
+      kind: entry.password ? 'password' : 'create',
+      user: entry.user
+    });
     state.invites = inviteBook.prune(state.invites);
     state.invites.push(made.invite);
     state.updatedAt = Date.now();
@@ -4012,7 +4117,7 @@ async function api(req, res, pathname, searchParams) {
       try {
         delivery = await channels.deliver(
           athlete.contact || {},
-          'Il tuo coach ti ha invitato su Fuel Coach. Imposta la password da qui: ' + url +
+          'Sei stato invitato su Fuel Coach. Imposta la password da qui: ' + url +
             ' (scade il ' + new Date(made.invite.expiresAt).toLocaleDateString('it-IT') + ').',
           { channels: wanted }
         );
@@ -4020,13 +4125,23 @@ async function api(req, res, pathname, searchParams) {
         delivery = { errore: { ok: false, error: e.message } };
       }
     }
-    if (!(await persist())) return sendJson(res, 503, { error: 'invito non salvato' });
-    audit(auditFrom(req, sess, 'invite-create', athlete.id, { channels: wanted }));
+    if (!(await persist())) {
+      state.athletes = before.athletes;
+      state.auth = before.auth;
+      state.invites = before.invites;
+      return sendJson(res, 503, { error: 'invito non salvato' });
+    }
+    audit(auditFrom(req, sess, 'invite-create', athlete.id, {
+      channels: wanted, created: createdAthlete, kind: made.invite.kind
+    }));
     return sendJson(res, 200, {
       id: made.invite.id,
       url: url,
       expiresAt: made.invite.expiresAt,
+      athleteId: athlete.id,
       athleteName: athlete.name,
+      user: entry.user,
+      newProfile: made.invite.kind === 'create',
       delivery: delivery
     });
   }

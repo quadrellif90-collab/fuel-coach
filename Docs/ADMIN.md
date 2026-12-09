@@ -170,19 +170,25 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 
 ### Inviti per gli atleti
 
-Invece di consegnare una password già scelta, il coach può far scegliere
-all'atleta la propria:
+Invece di consegnare una password già scelta, lo staff fa scegliere all'atleta
+la propria. Il link lo possono creare **coach, nutrizionista, nutricoach e
+amministratore**; l'invito ricorda il ruolo vero di chi l'ha creato.
 
-1. apri l'atleta e premi **Invito** in alto a destra;
-2. scegli se inviarlo per email, Telegram o WhatsApp (facoltativo) e premi
+1. **Atleti → Invita atleta**, oppure apri l'atleta e premi **Invito** in alto a
+   destra;
+2. scrivi il nome (e, se vuoi, il nome utente: lo ricava il server dal nome), poi
+   scegli se inviarlo per email, Telegram o WhatsApp (facoltativo) e premi
    **Genera il link**;
 3. copia il link e consegnalo come preferisci. Il link vale **72 ore** e una
    sola volta.
 
-Quando l'atleta apre il link sceglie nome utente (già assegnato) e password; da
-quel momento la password è quella che ha scelto e non è recuperabile dal coach. Il link si invalida da solo se il coach cambia
-la password, se l'atleta viene eliminato o se ne viene generato un altro per lo
-stesso atleta. In **Invito** vedi gli inviti aperti con il pulsante **Revoca**.
+Con un atleta nuovo il link crea **l'atleta e il suo accesso**: chi lo apre
+scrive il proprio nome e sceglie la password, quindi entra. Lo stesso vale per un
+atleta che c'era già ma non aveva un accesso: il link lo crea, senza passare dal
+pannello Utenti. Il link si invalida da solo se qualcuno cambia la password, se
+l'atleta viene eliminato o se ne viene generato un altro per lo stesso atleta. In
+**Invito** vedi gli inviti aperti con il pulsante **Revoca**, e
+`POST /api/invites` risponde `409` per un nome utente già in uso.
 
 ### Valori consigliati per le impostazioni
 

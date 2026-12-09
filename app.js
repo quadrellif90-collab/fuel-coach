@@ -977,6 +977,9 @@
         '<div class="head-tools">' +
           storageChip() +
           '<input class="input" id="athSearch" placeholder="Cerca atleta…" value="' + esc(UI.search) + '">' +
+          /* Lo staff invita: il link crea l'atleta e il suo accesso, così
+             nessuno consegna una password a voce. */
+          '<button class="btn ghost" data-act="x-invite-new">Invita atleta</button>' +
           '<button class="btn primary" data-act="newAthlete">+ Nuovo atleta</button>' +
         '</div>' +
       '</div>' +

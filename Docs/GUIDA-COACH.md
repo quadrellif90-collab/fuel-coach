@@ -43,10 +43,14 @@ la versione delle condizioni la fa ricomparire a tutti.
 1. **Atleti** (menù a sinistra): ci sono 20 atleti dimostrativi. Apri uno e
    guarda la scheda: Piano, Diario, Allenamenti, Check-in e test, Radar, Salute,
    Ricette, Profilo, Messaggi, Progressi.
-2. **Invita una persona vera**: nella scheda atleta, pulsante **Invito**. Si
-   crea un indirizzo da mandare all'atleta: lui sceglie la propria password e
-   entra. Nel frattempo la sua password provvisoria si legge in
-   Amministrazione → **Utenti** (serve per consegnarla a voce).
+2. **Invita una persona vera**: in **Atleti**, pulsante **Invita atleta**
+   (oppure, in una scheda, **Invito**). Si scrive il nome e, se vuoi, il nome
+   utente (lo ricava il server dal nome); il link monouso crea l'**atleta** e il
+   suo **accesso**, e chi lo apre scrive il proprio nome e sceglie la password.
+   Lo possono mandare il **coach, il nutrizionista, il nutricoach e
+   l'amministratore**: l'invito ricorda il ruolo vero di chi l'ha creato. In
+   Amministrazione → **Utenti** restano gli accessi, ma la password non è
+   leggibile da nessuno: si può solo reimpostarla.
 3. **Schemi**: sono i piani alimentari (7 già presenti: riposo, breve, forza, medio, lungo, molto lungo, gara). Se ne crea uno nuovo e
    si assegna ai giorni della settimana dell'atleta.
 4. **Alimenti**: 221 voci con fonti (Open Food Facts, USDA, libreria italiana).

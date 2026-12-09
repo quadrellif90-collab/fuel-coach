@@ -85,3 +85,25 @@ test('publicView non espone l\'impronta', function () {
   assert.strictEqual(view.tokenHash, undefined);
   assert.strictEqual(JSON.stringify(view).indexOf(made.invite.tokenHash), -1);
 });
+
+
+test('l’invito ricorda il ruolo vero di chi l’ha creato e cosa deve completare', function () {
+  ['coach', 'nutrizionista', 'nutricoach', 'admin'].forEach(function (role) {
+    const made = invites.createInvite({ athleteId: 'a_1', createdBy: role, createdByRole: role, now: NOW });
+    assert.strictEqual(made.invite.createdBy, role, 'un invito del ' + role + ' resta suo');
+  });
+
+  const create = invites.createInvite({ athleteId: 'a_1', createdBy: 'nutrizionista', kind: 'create', user: 'giulia.rossi', now: NOW });
+  assert.strictEqual(create.invite.kind, 'create');
+  assert.strictEqual(create.invite.user, 'giulia.rossi');
+  const password = invites.createInvite({ athleteId: 'a_1', kind: 'password', now: NOW });
+  assert.strictEqual(password.invite.kind, 'password', 'un invito senza tipo resta sulla password');
+  const legacy = invites.createInvite({ athleteId: 'a_1', now: NOW });
+  assert.strictEqual(legacy.invite.kind, 'password');
+
+  const view = invites.publicView(create.invite, NOW);
+  assert.strictEqual(view.kind, 'create');
+  assert.strictEqual(view.user, 'giulia.rossi');
+  assert.strictEqual(view.createdBy, 'nutrizionista');
+  assert.strictEqual(view.tokenHash, undefined, 'l’impronta non esce dal server');
+});

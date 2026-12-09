@@ -1,5 +1,34 @@
 # Changelog
 
+## [5.64.99] — 2026-12-09
+
+### Lo staff invita e l’invito crea l’atleta, il suo accesso e la password
+
+- **Lo staff può creare una persona**: il link di invito non serve solo a chi
+  c’è già. `POST /api/invites` con `name` **crea l’atleta** e il suo accesso, con
+  `athleteId` crea l’accesso a un atleta che non l’aveva (prima rispondeva
+  `409 questo atleta non ha ancora un accesso`). Il link porta il nome utente
+  scelto (o ricavato dal nome, senza doppioni né quelli dello staff) e il ruolo
+  vero di chi l’ha creato: un invito del nutrizionista non risulta più del coach
+  (`invites.createInvite` conservava solo admin/coach).
+- **Chi apre il link completa il profilo**: la pagina pubblica dice atleta, nome
+  utente e `newProfile`; il `POST` accetta anche `name` (2–80 caratteri) e
+  aggiorna l’atleta. Se il salvataggio non riesce tornano indietro password,
+  nome, inviti e sessioni revocate.
+- **Tutti i ruoli dello staff**: coach, nutrizionista, nutricoach e
+  amministratore creano e mandano il link (`access.isStaff`); l’atleta no
+  (`403`). L’email del link non parla più solo del coach.
+- **Interfaccia**: **Atleti → Invita atleta** (nome, nome utente facoltativo,
+  canali) accanto a «+ Nuovo atleta»; la finestra di invito dell’atleta spiega
+  che il link crea anche l’accesso; il login con `?invito=` mostra il nome da
+  scrivere quando il profilo è da completare e non chiede il nome quando
+  l’atleta c’è già; il messaggio finale dice nome utente e nome del profilo.
+- **Prove**: `test/invite-profile.test.js` fa il giro intero con il server vero
+  (coach crea il link, il pubblico crea il profilo, l’atleta entra e vede solo
+  sé stesso, un nome utente preso → `409`, un nome corto → `400`, nutrizionista e
+  nutricoach invitano, atleta `403`, atleta esistente senza accesso); e
+  `test/invites.test.js` per ruolo, tipo e nome utente dell’invito.
+
 ## [5.64.98] — 2026-12-09
 
 ### La seduta pronta da caricare: durata, carico, file ZWO e cosa le manca

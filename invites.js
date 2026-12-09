@@ -1,9 +1,12 @@
 'use strict';
 
-/* Inviti per gli atleti: un link monouso con cui l'atleta sceglie la propria
-   password. Il token non viene mai salvato in chiaro: nell'archivio resta solo
-   l'impronta SHA-256, come per le sessioni. Il codice della password continua a
-   essere visibile al coach, come richiesto. */
+/* Inviti per gli atleti: un link monouso con cui la persona sceglie la propria
+   password. Se l'atleta non c'è ancora, il link crea anche il profilo; se
+   l'atleta c'è ma non ha un accesso, il link crea l'accesso. Lo manda chiunque
+   faccia parte dello staff (coach, nutrizionista, nutricoach, amministratore), e
+   l'archivio ricorda il ruolo vero di chi l'ha creato. Il token non viene mai
+   salvato in chiaro: nell'archivio resta solo l'impronta SHA-256, come per le
+   sessioni. */
 
 const crypto = require('crypto');
 
@@ -32,7 +35,14 @@ function createInvite(options) {
     athleteId: String(opts.athleteId || ''),
     tokenHash: hashToken(token),
     createdAt: now,
-    createdBy: opts.createdBy === 'admin' ? 'admin' : 'coach',
+    /* Il ruolo vero di chi ha creato il link: un invito del nutrizionista non
+       risulta del coach. */
+    createdBy: String(opts.createdByRole || opts.createdBy || 'coach'),
+    /* `create`: la persona non ha ancora una password, il link completa il
+       profilo; `password`: l'accesso esiste e il link la fa scegliere. */
+    kind: opts.kind === 'create' ? 'create' : 'password',
+    /* Il nome utente con cui entrerà: il link lo mostra a chi apre. */
+    user: String(opts.user || ''),
     expiresAt: now + hours * 3600 * 1000,
     usedAt: 0,
     usedByIp: '',
@@ -78,6 +88,9 @@ function publicView(invite, now) {
     id: invite.id,
     athleteId: invite.athleteId,
     createdAt: invite.createdAt,
+    createdBy: invite.createdBy || 'coach',
+    kind: invite.kind === 'create' ? 'create' : 'password',
+    user: invite.user || '',
     expiresAt: invite.expiresAt,
     usedAt: invite.usedAt || 0,
     revokedAt: invite.revokedAt || 0,

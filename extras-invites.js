@@ -1,6 +1,7 @@
 /* Fuel Coach — inviti per gli atleti.
-   Il coach genera un link monouso; l'atleta sceglie la password e il suo codice
-   resta visibile al coach in Utenti, come prima. */
+   Lo staff (coach, nutrizionista, nutricoach, amministratore) manda un link
+   monouso: chi lo apre completa il profilo, se l'atleta non c'è ancora, e sceglie
+   la password. Nessuno legge la password di un altro. */
 (function () {
   'use strict';
 
@@ -23,7 +24,7 @@
     FC.util.openModal(
       '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-      '<p class="hint">Crea un link monouso, valido 72 ore: l’atleta sceglie la propria password. La password è personale e non sarà leggibile: in <b>Utenti</b> puoi soltanto reimpostarla.</p>' +
+      '<p class="hint">Crea un link monouso, valido 72 ore: chi lo apre sceglie la propria password. Se l’atleta non ha ancora un accesso, il link lo crea. La password è personale e non sarà leggibile: in <b>Utenti</b> puoi soltanto reimpostarla.</p>' +
       (window.FCCoaching ? window.FCCoaching.inviteCheck(a) : '') +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
@@ -38,6 +39,35 @@
     loadList(a.id);
   }
 
+  /* Un atleta nuovo: si scrive il nome, lo staff manda il link, e chi lo apre
+     completa il profilo e sceglie la password. Lo può fare tutto lo staff. */
+  function openNew() {
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Nuovo atleta</span><h2 style="margin-top:8px">Invita atleta</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Il link crea l’atleta <b>e</b> il suo accesso: chi lo riceve scrive il proprio nome e sceglie la password. Lo può mandare chiunque faccia parte dello staff.</p>' +
+      '<label class="field"><span>Nome dell’atleta</span><input class="input" id="xInviteName" placeholder="es. Giulia Rossi"></label>' +
+      '<label class="field"><span>Nome utente (facoltativo)</span><input class="input" id="xInviteUser" placeholder="lo ricava il server dal nome"></label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
+      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteWhatsapp"> Invia su WhatsApp</label>' +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn primary" data-act="x-invite-new-create">Genera il link</button>' +
+      '</div>' +
+      '<div id="xInviteNewResult" style="margin-top:10px"></div>'
+    );
+  }
+
+  function createNewInvite() {
+    var name = String((X.byId('xInviteName') || {}).value || '').trim();
+    if (name.length < 2) { X.toast('Scrivi il nome dell’atleta', true); return; }
+    generate({
+      name: name,
+      user: String((X.byId('xInviteUser') || {}).value || '').trim(),
+      channels: wantedChannels()
+    }, 'xInviteNewResult');
+  }
+
   function wantedChannels() {
     var out = [];
     if ((X.byId('xInviteEmail') || {}).checked) out.push('email');
@@ -47,29 +77,42 @@
   }
 
   function createInvite(athleteId) {
-    var host = X.byId('xInviteResult');
+    generate({ athleteId: athleteId, channels: wantedChannels() });
+  }
+
+  /* Il link si crea allo stesso modo per un atleta che c'è e per uno nuovo: la
+     risposta dice atleta, nome utente e se il profilo è da completare. */
+  function generate(payload, resultId) {
+    var host = X.byId(resultId || 'xInviteResult');
     if (host) host.innerHTML = '<p class="hint">Genero il link…</p>';
-    api('POST', '/api/invites', { athleteId: athleteId, channels: wantedChannels() }).then(function (r) {
-      if (!host) return;
-      var delivery = r.delivery || {};
-      var sent = Object.keys(delivery).filter(function (c) { return delivery[c] && delivery[c].ok; });
-      var failed = Object.keys(delivery).filter(function (c) { return delivery[c] && !delivery[c].ok; });
-      host.innerHTML =
-        '<div class="notice"><b>Link pronto</b><br>' +
-        '<code style="word-break:break-all">' + esc(r.url) + '</code><br>' +
-        '<span class="hint">Scade il ' + esc(X.when(r.expiresAt)) + '.</span></div>' +
-        '<div class="row wrap" style="gap:8px;margin-top:8px">' +
-          '<button class="btn" id="xInviteCopy" type="button">Copia il link</button>' +
-          '<a class="btn ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Aprilo</a>' +
-        '</div>' +
-        (sent.length ? '<p class="hint">Inviato su ' + esc(sent.join(', ')) + '.</p>' : '') +
-        (failed.length ? '<p class="hint" style="color:var(--gold)">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito o canale non configurato.</p>' : '');
+    api('POST', '/api/invites', payload).then(function (r) {
+      if (host) host.innerHTML = resultHtml(r);
       var copy = X.byId('xInviteCopy');
       if (copy) copy.addEventListener('click', function () { copyText(r.url); });
-      loadList(athleteId);
+      if (payload.athleteId) loadList(payload.athleteId);
     }).catch(function (error) {
       if (host) host.innerHTML = '<p class="hint" style="color:var(--danger)">' + esc((error && error.message) || 'Invito non creato') + '</p>';
     });
+  }
+
+  function resultHtml(r) {
+    var delivery = r.delivery || {};
+    var sent = Object.keys(delivery).filter(function (c) { return delivery[c] && delivery[c].ok; });
+    var failed = Object.keys(delivery).filter(function (c) { return delivery[c] && !delivery[c].ok; });
+    return '<div class="notice"><b>Link pronto</b>' +
+      (r.athleteName
+        ? '<br><span class="hint">Atleta: <b>' + esc(r.athleteName) + '</b>' +
+          (r.user ? ' · nome utente <b>' + esc(r.user) + '</b>' : '') +
+          (r.newProfile ? ' · completerà il profilo' : '') + '</span>'
+        : '') +
+      '<br><code style="word-break:break-all">' + esc(r.url) + '</code><br>' +
+      '<span class="hint">Scade il ' + esc(X.when(r.expiresAt)) + '.</span></div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<button class="btn" id="xInviteCopy" type="button">Copia il link</button>' +
+        '<a class="btn ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Aprilo</a>' +
+      '</div>' +
+      (sent.length ? '<p class="hint">Inviato su ' + esc(sent.join(', ')) + '.</p>' : '') +
+      (failed.length ? '<p class="hint" style="color:var(--gold)">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito o canale non configurato.</p>' : '');
   }
 
   function loadList(athleteId) {
@@ -174,16 +217,23 @@
     if (!panel) return;
     var name = data.athleteName || 'atleta';
     var user = data.user || '';
+    var createdBy = ({ coach: 'il tuo coach', nutrizionista: 'il tuo nutrizionista', nutricoach: 'il tuo nutricoach', admin: 'l’amministratore' })[data.createdBy] || 'lo staff';
     panel.innerHTML =
-      '<div class="card"><h2>Crea la tua password</h2>' +
-      '<p class="hint">Ciao <b>' + esc(name) + '</b>. Scegli la password con cui entrerai in Fuel Coach.' +
+      '<div class="card"><h2>' + (data.newProfile ? 'Crea il tuo profilo' : 'Crea la tua password') + '</h2>' +
+      '<p class="hint">Ti ha invitato <b>' + esc(createdBy) + '</b>. ' +
+      (data.newProfile ? 'Scrivi il tuo nome e scegli la password con cui entrerai in Fuel Coach.' : 'Ciao <b>' + esc(name) + '</b>, scegli la password con cui entrerai in Fuel Coach.') +
       (user ? ' Il tuo nome utente è <b>' + esc(user) + '</b>.' : '') +
       ' L’invito scade il ' + esc(X.when(data.expiresAt)) + '.</p>' +
+      (data.newProfile
+        ? '<label class="field"><span>Il tuo nome</span>' +
+          '<input class="input" id="inviteName" value="' + esc(name === 'atleta' ? '' : name) + '" placeholder="Nome e cognome"></label>'
+        : '') +
       '<label class="field"><span>Password (almeno 8 caratteri)</span>' +
       '<input class="input" id="invitePass1" type="password" autocomplete="new-password"></label>' +
       '<label class="field"><span>Ripeti la password</span>' +
       '<input class="input" id="invitePass2" type="password" autocomplete="new-password"></label>' +
-      '<button class="btn primary block" id="inviteSave" type="button">Salva e sono pronto</button>' +
+      '<button class="btn primary block" id="inviteSave" type="button">' +
+      (data.newProfile ? 'Crea il profilo' : 'Salva e sono pronto') + '</button>' +
       '<p class="err" id="inviteErr"></p></div>';
     var btn = X.byId('inviteSave');
     if (btn) btn.addEventListener('click', function () { submitPublic(token); });
@@ -195,7 +245,13 @@
     var err = X.byId('inviteErr');
     var first = (X.byId('invitePass1') || {}).value || '';
     var second = (X.byId('invitePass2') || {}).value || '';
+    var nameEl = X.byId('inviteName');
+    var wantedName = nameEl ? String(nameEl.value || '').trim() : '';
     if (err) err.textContent = '';
+    if (nameEl && wantedName.length < 2) {
+      if (err) err.textContent = 'Scrivi il tuo nome.';
+      return;
+    }
     if (first.length < 8) {
       if (err) err.textContent = 'La password deve avere almeno 8 caratteri.';
       return;
@@ -206,12 +262,15 @@
     }
     var btn = X.byId('inviteSave');
     if (btn) { btn.disabled = true; btn.textContent = 'Salvo…'; }
-    api('POST', '/api/invite/' + encodeURIComponent(token), { password: first }).then(function (r) {
+    var payload = { password: first };
+    if (wantedName) payload.name = wantedName;
+    api('POST', '/api/invite/' + encodeURIComponent(token), payload).then(function (r) {
       var panel = X.byId('invitePanel');
       if (!panel) return;
       panel.innerHTML =
         '<div class="card"><h2>Fatto</h2>' +
         '<p class="hint">Entra con il nome utente <b>' + esc((r && r.user) || '') + '</b> e la password che hai scelto.</p>' +
+        (r && r.athleteName ? '<p class="hint">Il tuo profilo è <b>' + esc(r.athleteName) + '</b>.</p>' : '') +
         '<a class="btn primary block" href="/">Vai al login</a></div>';
     }).catch(function (error) {
       if (btn) { btn.disabled = false; btn.textContent = 'Salva e sono pronto'; }
@@ -287,7 +346,9 @@
     if (String(name).indexOf('x-') !== 0) return;
     var handled = true;
     if (name === 'x-invite') open(el.getAttribute('data-id'));
+    else if (name === 'x-invite-new') openNew();
     else if (name === 'x-invite-create') createInvite(el.getAttribute('data-id'));
+    else if (name === 'x-invite-new-create') createNewInvite();
     else if (name === 'x-invite-revoke') revoke(el.getAttribute('data-id'), el.getAttribute('data-athlete'));
     else handled = false;
     if (handled) { e.preventDefault(); e.stopPropagation(); }
@@ -303,5 +364,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.FCInvites = { open: open, showPublic: showPublic, boot: boot };
+  window.FCInvites = { open: open, openNew: openNew, showPublic: showPublic, boot: boot };
 })();

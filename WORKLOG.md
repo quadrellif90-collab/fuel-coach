@@ -1,7 +1,35 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.98 (la seduta pronta da
-caricare: durata, carico, file ZWO e cosa le manca).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.99 (lo staff invita e
+l’invito crea l’atleta, l’accesso e la password).
+
+## Rilascio 5.64.99 — l’invito crea la persona, non solo la password
+
+- **Cosa ha chiesto**: che tutti i ruoli dello staff possano creare nuovi utenti
+  e mandare inviti per accedere e impostare la password, con il login che funziona
+  da invito.
+- **Cosa mancava**: l’invito esisteva solo per un atleta **già con accesso** —
+  senza, `POST /api/invites` rispondeva `409 questo atleta non ha ancora un
+  accesso`, e non c’era nessun modo di invitare una persona nuova. Inoltre
+  `invites.createInvite` scriveva `createdBy: 'coach'` per chiunque non fosse
+  amministratore: un invito del nutrizionista risultava del coach.
+- **Cosa c’è ora**:
+  - `POST /api/invites` con `name` crea **atleta + accesso + invito** nella
+    stessa transazione, con il salvataggio che torna indietro se fallisce;
+  - `POST /api/invites` con `athleteId` di un atleta senza accesso **crea
+    l’accesso** invece di fermarsi;
+  - il nome utente lo sceglie chi invita o lo ricava il server dal nome
+    (`uniqueUserFor`, niente doppioni e niente nomi dello staff);
+  - l’invito conserva `createdBy` vero, `kind` (`create`/`password`) e `user`;
+  - la pagina pubblica dice `newProfile` e accetta `name`: chi apre scrive il
+    proprio nome e sceglie la password;
+  - **Atleti → Invita atleta** per tutto lo staff; l’atleta che prova a invitare
+    riceve `403`.
+- **Prove**: `test/invite-profile.test.js` (server vero: link, profilo, primo
+  accesso, `409` del nome utente preso, `400` del nome corto, nutrizionista e
+  nutricoach, atleta `403`, atleta esistente senza accesso) e le prove pure in
+  `test/invites.test.js`. La build le esegue tutte.
+- **Non verificato**: il deploy della 5.64.99 su Render.
 
 ## Rilascio 5.64.98 — la seduta, il file da caricare e cosa le manca
 

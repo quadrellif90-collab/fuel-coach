@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.98** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.99** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -432,6 +432,11 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS)
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
+### Accessi e inviti
+- `POST /api/invites` — lo staff (coach, nutrizionista, nutricoach, amministratore) crea il link: con `athleteId` per un atleta che c'è, con `name` per un atleta **nuovo**; l'invito porta anche il suo nome utente e il ruolo vero di chi l'ha creato
+- `GET /api/invite/:token` · `POST /api/invite/:token` — pagina pubblica del link: dice atleta, nome utente e se il profilo è da completare (`newProfile`); il POST con `password` (e `name` alla creazione) imposta la password, crea l'accesso se mancava, chiude gli altri inviti aperti e le sessioni vecchie. Il link è monouso e nell'archivio resta solo l'impronta del token
+- `GET /api/invites?athleteId=` · `POST /api/invites/revoke` — gli inviti di un atleta e la revoca
+
 ### Backup
 - `POST /api/backup/export` — esporta stato
 - `POST /api/backup/import` — importa stato
@@ -468,9 +473,9 @@ Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX
 ## Ruoli e funzionalità
 
 - **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach, del nutrizionista e del nutricoach.
-- **Coach**: decide il **piano di allenamento** — calendario e sedute, carico di ogni giorno, periodizzazione, obiettivo peso — con la propria scelta o con l'assistente; registra test e valutazioni; dashboard e analytics, schede atleta, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, accessi atleta. Legge dieta e alimenti, che non decide.
-- **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata. Non decide il piano di allenamento e non entra in Amministrazione.
-- **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; non entra in Amministrazione.
+- **Coach**: decide il **piano di allenamento** — calendario e sedute, carico di ogni giorno, periodizzazione, obiettivo peso — con la propria scelta o con l'assistente; registra test e valutazioni; dashboard e analytics, schede atleta, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, **inviti** (crea l'atleta nuovo, manda il link, sceglie il nome utente). Legge dieta e alimenti, che non decide.
+- **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata; **invita** un atleta nuovo esattamente come il coach. Non decide il piano di allenamento e non entra in Amministrazione.
+- **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; **invita** come gli altri ruoli dello staff; non entra in Amministrazione.
 - **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.
 - **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV e decisioni del coach visibili sulle proprie attività. Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
