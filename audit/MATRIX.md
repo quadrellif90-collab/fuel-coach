@@ -42,8 +42,8 @@ quando il codice fa altro.
 | /api/terms/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | consenso esplicito, registrato con versione e data | test/security-http.test.js · «senza sessione non si accetta», «serve un consenso esplicito», «l’accettazione si legge dalla sessione» |
 | /api/invite/* | — | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | il link è pubblico; usato o revocato risponde 404 | test/invite-profile.test.js · «il link usato non vale più» |
 | /api/invites | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | creare l'invito crea atleta e accesso; l'atleta non invita | — |
-| /api/invites/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revoca dell'invito | — |
-| /api/me/* | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | la propria password, il proprio consenso, la propria esportazione | — |
+| /api/invites/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revoca dell'invito: lo staff revoca, l'atleta no; il link revocato risponde 404 | test/invite-profile.test.js · «senza sessione non si revoca», «un invito che non c'è non si revoca», «il link revocato non vale più» e «l'atleta non revoca gli inviti» |
+| /api/me/* | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | la propria password, il proprio consenso, la propria esportazione | test/security-http.test.js · /api/me/password · test/health-consent-http.test.js · /api/me/health-consent |
 | /api/connections | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | i servizi collegati: sono dell'atleta, lo staff li guarda dal suo profilo | — |
 | /api/connections/* | — | 200/401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | consenso, autorizzazione, sincronizzazione, revoca; il ritorno dal servizio è pubblico e legato dallo `state` | — |
 | /api/ics-token | GET, POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | token personale del calendario `.ics`: riservato all'atleta | — |

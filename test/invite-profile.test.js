@@ -186,6 +186,7 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
   /* L'atleta non invita e non crea nessuno. */
   const athleteAgain = await login('giulia.rossi', pass);
   assert.equal((await request('POST', '/api/invites', athleteAgain, { name: 'Altro Atleta' })).status, 403, 'l’atleta non invita');
+  assert.equal((await request('POST', '/api/invites/revoke', athleteAgain, { id: 'i_inventato' })).status, 403, 'l’atleta non revoca gli inviti');
   await logout('atleta nuovo', athleteAgain);
 
   /* ---------------- un atleta che c'era già e non aveva un accesso --------- */
@@ -215,5 +216,14 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
   const inside = await login(done.user, pass2);
   assert.equal(is('atleta esistente: dentro', await request('GET', '/api/session', inside), 200).role, 'atleta');
   await logout('atleta esistente', inside);
+
+  /* La revoca: il link aperto smette di valere, e lo può fare solo lo staff. */
+  const toRevoke = is('coach: crea un invito da revocare', await request('POST', '/api/invites', coachAgain, {
+    name: 'Atleta Da Revocare'
+  }), 200);
+  assert.equal((await request('POST', '/api/invites/revoke', '', { id: toRevoke.id })).status, 401, 'senza sessione non si revoca');
+  assert.equal((await request('POST', '/api/invites/revoke', coachAgain, { id: 'i_inventato' })).status, 404, 'un invito che non c’è non si revoca');
+  is('coach: revoca l’invito', await request('POST', '/api/invites/revoke', coachAgain, { id: toRevoke.id }), 200);
+  assert.equal((await request('GET', '/api/invite/' + tokenOf(toRevoke))).status, 404, 'il link revocato non vale più');
   await logout('coach', coachAgain);
 });

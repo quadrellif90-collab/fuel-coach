@@ -1,9 +1,30 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.109 (A1: le condizioni d’uso
-provate, e `/api/login-info` citato).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.110 (A1: la revoca
+dell’invito e le rotte `/api/me/*` provate).
 
-## Rilascio 5.64.109 — le condizioni d’uso e i nomi delle prove
+## Rilascio 5.64.110 — la revoca dell’invito
+
+- **Cosa ha chiesto il piano**: la revoca di un invito, che non aveva una prova.
+- **Cosa ho fatto**: in `test/invite-profile.test.js`, con il coach e con l’atleta
+  veri: `POST /api/invites/revoke` senza sessione → `401`; per un invito che non
+  c’è → `404`; per un invito vero → `200` e il link aperto risponde `404`;
+  dall’atleta → `403`. La prova passa: **non era un difetto**, mancava la prova.
+- **`/api/me/*`**: la password in `test/security-http.test.js` e il consenso in
+  `test/health-consent-http.test.js` avevano già la prova; ora sono nominati
+  nella riga `/api/me/*` della matrice.
+- **Cosa resta di A1** (detto in `audit/STATE.md`): `/api/logout` (la prova va
+  solo citata da `test/workflows.test.js`), `/api/connections*`,
+  `/api/ics-token`, `/api/passkeys*`, `/api/security/*`, `/api/admin-reset`,
+  `/api/ops/*`, `/api/cron/*` e le celle `?` di `/api/ingest`. Una famiglia per
+  rilascio, con la build verde.
+- **Corretto un mio errore**: nel primo giro avevo scritto che A1 aveva tutte le
+  prove tranne `/api/logout`; rileggendo la matrice, le famiglie senza prova sono
+  quelle elencate sopra, e il registro ora lo dice.
+- **Prove**: la suite intera passa e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.110 su Render.
+
+## Rilascio 5.64.109 — le condizioni d’uso
 
 - **Cosa ha chiesto il piano**: finire le attese di A1 che non hanno una prova
   nominata.

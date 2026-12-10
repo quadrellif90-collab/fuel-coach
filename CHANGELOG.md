@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.110] — 2026-12-09
+
+### Le prove di A1: la revoca dell’invito e le rotte personali
+
+- **La revoca dell’invito** (`test/invite-profile.test.js`, asserzioni nuove):
+  - senza sessione → `401`;
+  - un invito che non c’è → `404`;
+  - il coach revoca un invito vero → `200`, e il link risponde `404`: il link
+    revocato non vale più;
+  - l’atleta prova a revocare → `403`: la revoca è un comando dello staff.
+  La prova passa: **non era un difetto**, mancava la prova.
+- **`/api/me/*`**: la password personale (`test/security-http.test.js`) e il
+  consenso ai dati di salute (`test/health-consent-http.test.js`) avevano già la
+  prova; ora sono nominati nella riga `/api/me/*` della matrice.
+- **La riga `/api/invites/*`** di A1 nomina le quattro asserzioni della revoca.
+- **Cosa resta di A1**, detto chiaro in `audit/STATE.md`: `/api/logout` (prova da
+  citare da `test/workflows.test.js`), `/api/connections*`, `/api/ics-token`,
+  `/api/passkeys*`, `/api/security/*`, `/api/admin-reset`, `/api/ops/*`,
+  `/api/cron/*` e le celle `?` di `/api/ingest`. Una famiglia per rilascio.
+
 ## [5.64.109] — 2026-12-09
 
 ### Le condizioni d’uso si accettano con un consenso esplicito, ed è provato
