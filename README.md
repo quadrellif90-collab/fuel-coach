@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.102** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.104** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -13,6 +13,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `CHANGELOG.md` | radice | cosa è cambiato, versione per versione |
 | `ROADMAP.md` | radice | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
 | `WORKLOG.md` | radice | stato e ripresa del lavoro da un altro modello o computer |
+| `audit/PLAN.md` | `audit/` | il controllo a tappeto: metodo, fronti, persone, ciclo di lavoro del progetto e protocollo per chi riprende; il prossimo passo sta in `audit/STATE.md`, la superficie in `audit/MATRIX.md` |
 | `SECURITY.md` | radice | modello di sicurezza, cifratura, ruoli, token di ripristino |
 | `PRIVACY.md` | radice | informativa privacy e diritti dell'atleta (servita dal sito) |
 | `LICENSE` | radice | condizioni d'uso proprietarie |
@@ -48,6 +49,7 @@ fuel-coach/
 │   ├── GUIDA-COACH.md · PILOT.md                         per chi usa l'app
 │   ├── API.md · COMMERCIAL.md · CONSEGNA.md · PROPRIETA.md automazioni, vendita, consegna
 │   └── DESIGN.md                                         regole visive
+├── audit/                                       il controllo a tappeto: metodo (PLAN), superficie (MATRIX), stato (STATE), difetti (FINDINGS)
 ├── index.html · app.js · extras*.js                       interfaccia
 ├── server.js · routes/                                    server e rotte
 ├── *.js (state, coaching, diary, nutrition, …)             logica pura condivisa

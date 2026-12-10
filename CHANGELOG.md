@@ -1,5 +1,61 @@
 # Changelog
 
+## [5.64.104] — 2026-12-09
+
+### L’inventario che non può invecchiare, e il protocollo per chi arriva dopo
+
+- **`audit/MATRIX.md`** — la superficie del programma: una riga per famiglia di
+  rotte (`/api/ai/*`, `/api/admin/*`, `/api/calendar/*`, `/api/state`, …) e una
+  colonna per ciascuna delle otto persone (chi non ha accesso, le due
+  amministrazioni, coach, nutrizionista, nutricoach, atleta nuovo, atleta in
+  corso), con l’esito atteso e la prova che lo tiene. Una cella è un’**attesa**,
+  non una verifica: `?` vuol dire «attesa ancora da scrivere» ed è contata.
+- **`scripts/audit-routes.js`** — ricava le famiglie di rotte dal codice
+  (`server.js`, `mfa.js`, `routes/*.js`) e le confronta con la matrice: una
+  famiglia del codice senza riga, una riga che il codice non ha più, una colonna
+  mancante o un esito inventato fermano la build (`--check`, nel `Dockerfile`).
+  `test/audit-routes.test.js` prova il controllo con testi finti: una regola che
+  non si sa far fallire non è una regola.
+- **`audit/PLAN.md`**, tre sezioni nuove: **§0** il ciclo di lavoro di questo
+  progetto (che cos’è, come si prova, la build come collaudo, la versione in
+  cinque posti, cosa non si chiede all’ambiente); **§3.1** la giornata di ogni
+  persona, passo per passo, perché un fronte non si verifica chiamando rotte ma
+  attraversando un percorso; **§11** il protocollo per un agente che cambia
+  modello (i primi venti minuti, le invarianti, il blocco di passaggio in cinque
+  righe, come si sciolgono le contraddizioni fra i registri, quando fermarsi).
+- **`audit/STATE.md`** — il prossimo passo è ora puntuale: le tre celle `?` di A1
+  (`coach-password`, `admin-claim`, `code`), poi la prima prova mancante.
+- **Nessuna funzione dell’app cambia**: qui si aggiunge il modo di verificarla,
+  non una funzione. La versione sale perché la build ha un controllo in più.
+
+## [5.64.103] — 2026-12-09
+
+### Il controllo a tappeto diventa un metodo che resta
+
+- **`audit/PLAN.md`** — quattordici fronti (dall’accesso alla consegna), con
+  obiettivo, domande fisse, come si verifica e cosa significa «chiuso»; undici
+  persone (P0–P11) con il loro percorso minimo e i loro divieti; cinque onde con
+  l’ordine e la ragione dell’ordine; la procedura in sette passi; le quattordici
+  trappole già viste in questo programma, da ricontrollare a ogni giro.
+- **`audit/STATE.md`** — una riga per fronte con onda, stato, prova, rilascio,
+  data e chi; la riga **«Prossimo passo esatto»** in cima, così un agente che
+  arriva senza memoria sa da dove riprendere in venti minuti. Oggi: onda 1,
+  inventario delle rotte in `audit/MATRIX.md`.
+- **`audit/FINDINGS.md`** — il registro dei difetti, con gravità `S1`–`S3` e tre
+  stati: `aperto`, `corretto` (con la prova e il rilascio), `corretto senza
+  prova` — il codice è cambiato ma nessuna prova lo tiene chiuso: è **debito**,
+  contato a parte, non una chiusura. Riporta i cinque difetti del 5.64.102 e il
+  primo trovato in questo giro (`.env.example` che cita un ambiente di sviluppo
+  che il cliente non ha).
+- **`scripts/audit-plan.js`** — il registro si controlla da solo, e la build lo
+  esegue (`node scripts/audit-plan.js --check`, nel `Dockerfile`): un fronte
+  senza riga, uno stato inventato, un «verificato» senza prova, un difetto
+  citato che non esiste o già chiuso, un difetto chiuso senza rilascio fermano
+  il deploy. `test/audit-plan.test.js` prova il controllo anche con registri
+  finti, perché una regola che non si sa far fallire non è una regola.
+- **Nessuna funzione dell’app cambia**: qui si aggiunge il modo di verificarla,
+  non una funzione. La versione sale perché la build ha un controllo in più.
+
 ## [5.64.102] — 2026-12-09
 
 ### Il controllo a tappeto sulle ultime tre funzioni: cinque difetti, corretti

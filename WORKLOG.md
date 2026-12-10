@@ -1,7 +1,98 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.102 (controllo a tappeto:
-cinque difetti trovati e corretti).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.104 (l’inventario della
+superficie che non può invecchiare, e il protocollo per un agente che cambia
+modello).
+
+## Rilascio 5.64.104 — la superficie in matrice, e le istruzioni per chi arriva
+
+- **Cosa ha chiesto**: un controllo a tappeto su tutti i fronti, ogni minimo
+  problema, sapendo **come lavora il progetto** e **come lavora ogni persona che
+  lo usa**, con un piano che ogni agente continui a seguire **anche cambiando
+  modello**.
+- **Cosa mancava al piano del 5.64.103**: due cose. Il *metodo* c’era, ma (a) la
+  superficie — le rotte vere — era ancora un elenco da scrivere a mano, quindi
+  sarebbe invecchiata al primo rilascio; (b) il piano diceva cosa verificare, non
+  **come si lavora qui** né **che cosa fa una persona in una giornata**, che è il
+  punto di vista da cui i difetti si vedono.
+- **Cosa c’è ora**:
+  - **`audit/MATRIX.md`**: una riga per famiglia di rotte e una colonna per
+    ciascuna delle otto persone. Le celle sono **attese**, non verifiche: chi
+    legge sa cosa deve succedere e — dalla colonna `Prova` — cosa è dimostrato.
+    Le celle `?` sono lavoro dichiarato, e il conto lo fa lo script.
+  - **`scripts/audit-routes.js`**: ricava le famiglie dal codice e confronta. Una
+    famiglia nuova senza riga ferma la build; una riga rimasta da una rotta
+    cancellata pure. È la stessa idea di `audit-plan.js`, applicata alla
+    superficie invece che ai fronti.
+  - **`PLAN.md` §0**: il ciclo di lavoro del progetto — file per file, la build
+    come collaudo (`npm run check`, segreti, copertura, ripristino, i due
+    registri), la versione in cinque posti, come si scrive una prova qui (server
+    in processo, porta effimera, `fetch` finto, credenziali create dalla prova).
+  - **`PLAN.md` §3.1**: la giornata di ogni persona. Coach, nutrizionista,
+    nutricoach, atleta nuovo, atleta in corso, amministratore dell’installazione,
+    amministratore dello staff — con i divieti accanto a ogni percorso. Un fronte
+    si chiude quando **tutte** le persone che tocca hanno attraversato il loro.
+  - **`PLAN.md` §11**: il protocollo per un agente che cambia modello. I primi
+    venti minuti nello stesso ordine, le invarianti che non dipendono dal modello,
+    il **blocco di passaggio** in cinque righe da lasciare in `STATE.md` prima di
+    fermarsi, come si scioglie una contraddizione fra i registri (vince il
+    codice, e la contraddizione è un difetto), e quando ci si ferma.
+- **Perché un controllo automatico sulla matrice**: perché una matrice scritta a
+  mano mente nel giro di un rilascio, e una matrice che mente è peggio di nessuna
+  matrice — dice «verificato» dove nessuno ha guardato.
+- **Prove**: `test/audit-routes.test.js` (otto casi: matrice del repository
+  completa, famiglia ricavata dai segmenti, stringhe che non sono rotte, famiglia
+  mancante, riga sparita, esito inventato, colonne sbagliate, attese `?`
+  contate). Il resto della suite è invariato e gira nella build.
+- **Non verificato**: il deploy della 5.64.104 su Render, e **nessuno dei
+  quattordici fronti** — le celle della matrice con uno stato HTTP sono attese
+  dedotte dal codice letto, non prove eseguite. Il prossimo passo è in
+  `audit/STATE.md`.
+
+## Rilascio 5.64.103 — il piano del controllo, che un altro modello può seguire
+
+- **Cosa ha chiesto**: un controllo a tappeto su tutti i fronti, ogni minimo
+  problema, e un piano che ogni agente continui a seguire **anche cambiando
+  modello**.
+- **Il problema del «piano in chat»**: un piano che vive in una conversazione
+  muore con lei. Chi arriva dopo non sa cosa è stato verificato, da chi, con
+  quale prova, e ricomincia da capo — o peggio, crede «fatto» ciò che nessuno ha
+  guardato.
+- **Cosa c’è ora** (`audit/`):
+  - **`PLAN.md`**: quattordici fronti (A1 accessi, A2 ruoli e proprietà, A3
+    archivio, A4 nutrizione, A5 allenamento, A6 salute, A7 comunicazioni, A8
+    assistente, A9 interfaccia, A10 sicurezza, A11 produzione, A12 documenti,
+    A13 prestazioni, A14 consegna), ognuno con obiettivo, domande fisse, come si
+    verifica e criterio di chiusura; undici persone P0–P11 con percorso minimo e
+    divieti; cinque onde con la ragione dell’ordine (prima la porta, poi i dati,
+    poi i reparti, poi la superficie, poi la consegna); la procedura in sette
+    passi; e le **quattordici trappole già viste** (ordine dei motivi, cosa
+    sopravvive a un riavvio, cosa si cambia da un link, doppia lettura del corpo,
+    ruolo scritto a mano, client non aggiornato, ritorno parziale, secondo
+    amministratore, `Number('0')`, `/api/session` con `role: null`, …).
+  - **`STATE.md`**: una riga per fronte (onda, stato, prova, rilascio, data, chi)
+    e la riga **«Prossimo passo esatto»**: oggi è l’onda 1, cioè l’inventario
+    delle rotte con `search_files` e la matrice in `audit/MATRIX.md`.
+  - **`FINDINGS.md`**: il registro dei difetti con gravità e tre stati. Il terzo,
+    `corretto senza prova`, è il più utile: dice che il codice è cambiato e che
+    niente impedisce al difetto di tornare. Ci sono i cinque difetti del 5.64.102
+    (quattro con prova, uno — la lista atleti che restava ferma — senza) e un
+    difetto nuovo, `F-006`: `.env.example` cita FreeMilk, un ambiente che chi
+    compra non ha.
+  - **`scripts/audit-plan.js`**: legge i tre file e ferma il rilascio se non
+    tornano. È nella build (`Dockerfile`, `--check`) e nella suite
+    (`test/audit-plan.test.js`, che prova anche i casi sbagliati con registri
+    finti).
+- **Perché un controllo automatico su un documento**: perché il registro è
+  l’unica memoria che passa da un agente all’altro. Un registro sciatto è
+  peggio di nessun registro: dice «fatto» dove non è stato fatto.
+- **Prove**: `test/audit-plan.test.js` (dieci casi: registro vero coerente,
+  stato inventato, fronte mancante, «verificato» senza prova, difetto citato che
+  non esiste, difetto citato già chiuso, chiuso senza prova, debito dichiarato,
+  gravità e rilascio). La suite intera e la build rifanno sintassi, segreti,
+  copertura, ripristino e ora anche il registro.
+- **Non verificato**: il deploy della 5.64.103 su Render. E nessun fronte è
+  ancora stato verificato: questo rilascio è l’impianto, non il lavoro.
 
 ## Rilascio 5.64.102 — il controllo a tappeto
 

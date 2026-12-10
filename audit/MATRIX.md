@@ -1,0 +1,179 @@
+# Matrice delle rotte — chi può fare cosa
+
+L'inventario della superficie del programma, una riga per **famiglia di rotte**.
+Il metodo sta in [`audit/PLAN.md`](PLAN.md); qui c'è solo il foglio che si
+compila.
+
+La matrice non si scrive a mano libera e non si legge dalla memoria:
+`scripts/audit-routes.js` ricava le famiglie dal codice (`server.js`, `mfa.js`,
+`routes/*.js`) e la build si ferma se una famiglia del codice non ha la sua riga
+o se una riga non corrisponde più a niente. Una rotta nuova non può quindi
+entrare senza che qualcuno abbia scritto **chi** deve poterla usare.
+
+## Come si legge una cella
+
+| Segno | Cosa vuol dire |
+|---|---|
+| `200` | la rotta fa il suo lavoro, con dati validi e dalla persona giusta |
+| `400` `401` `403` `404` `409` `422` `429` | la rotta rifiuta: dato sbagliato, sessione assente, ruolo o proprietà sbagliati, cosa che non esiste, archivio non pronto, troppi tentativi |
+| `200/403` | due esiti veri nella stessa famiglia, perché le sotto-rotte hanno guardie diverse |
+| `?` | **attesa ancora da scrivere**: è lavoro, non un difetto, e il conteggio lo dice |
+| `—` | quella persona non ha nessun percorso che ci arrivi |
+
+Le persone sono quelle di `PLAN.md` §3: **P0** chi non ha accesso, **P1**
+amministratore dell'installazione, **P2** amministratore dello staff, **P3**
+coach, **P4** nutrizionista, **P5** nutricoach, **P6** atleta nuovo, **P7**
+atleta in corso.
+
+**La cella è un'attesa, non una verifica.** Una riga è chiusa solo quando la
+colonna `Prova` nomina il caso che la tiene (formato in `PLAN.md` §10): finché la
+prova non c'è, la cella dice cosa *deve* succedere, e il difetto si registra
+quando il codice fa altro.
+
+## A1 — Accessi e sessioni
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/session | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice la persona; per chi non ha sessione `role: null`, non `401` | test/roles-matrix.test.js · «dopo l'uscita la sessione è chiusa» |
+| /api/login | POST | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | credenziali giuste 200, sbagliate 401, troppi tentativi 429 | — |
+| /api/logout | — | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | chiude la sessione e il cookie smette di valere | — |
+| /api/login-info | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice quali accessi esistono e se serve il secondo fattore | — |
+| /api/terms | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il testo delle condizioni, pubblico | — |
+| /api/terms/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | consenso esplicito, registrato con versione e data | — |
+| /api/invite/* | — | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | il link è pubblico; usato o revocato risponde 404 | test/invite-profile.test.js · «il link usato non vale più» |
+| /api/invites | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | creare l'invito crea atleta e accesso; l'atleta non invita | — |
+| /api/invites/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revoca dell'invito | — |
+| /api/me/* | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | la propria password, il proprio consenso, la propria esportazione | — |
+| /api/connections | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | i servizi collegati: sono dell'atleta, lo staff li guarda dal suo profilo | — |
+| /api/connections/* | — | 200/401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | consenso, autorizzazione, sincronizzazione, revoca; il ritorno dal servizio è pubblico e legato dallo `state` | — |
+| /api/ics-token | GET, POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | token personale del calendario `.ics`: riservato all'atleta | — |
+| /api/passkeys/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | l'accesso con la passkey è pubblico, la gestione vuole la sessione | — |
+| /api/passkeys | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | l'elenco delle proprie passkey, mai di un altro | — |
+| /api/security/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | secondo fattore della propria persona | — |
+| /api/coach-password | POST | ? | ? | ? | ? | ? | ? | ? | ? | primo avvio e cambio della password del coach | — |
+| /api/admin-claim | POST | ? | ? | ? | ? | ? | ? | ? | ? | presa in carico dell'installazione al primo avvio | — |
+| /api/code | POST | ? | ? | ? | ? | ? | ? | ? | ? | codice monouso per rientrare | — |
+| /api/admin-reset | POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con il token di ripristino dell'ambiente | — |
+| /api/ops/* | GET, POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con `x-backup-token`: copia, ricevuta, ripristino password | — |
+| /api/cron/* | POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con il token del cron | — |
+| /api/ingest | POST | 401 | ? | ? | 200 | ? | 200 | 401 | 401 | token personale: automazioni di coach e nutricoach | — |
+| /api/ingest-token | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | genera il token personale di `POST /api/ingest` | — |
+| /api/athlete-password | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | lo staff imposta la password di un atleta | — |
+
+## A2 — Ruoli, permessi e proprietà dei dati
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/state | GET, PUT | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | lettura e salvataggio; `week` è della nutrizione, `dayLoad` dell'allenamento | test/duties-http.test.js · «il coach non scrive la dieta» |
+| /api/pulse | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | novità e avvisi di chi è dentro | — |
+| /api/backup-status | GET | 401 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | stato delle copie | — |
+| /api/admin/* | — | 401 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | pannello: staff, copie, ripristino, integrità, quote | — |
+| /api/reset | POST | ? | ? | ? | ? | ? | ? | ? | ? | azzeramento dei dati dimostrativi | — |
+
+## A3 — Archivio, migrazioni e ripristino (nessuna rotta propria: si vede su `/api/state` e `/api/admin/*`)
+
+## A4 — Nutrizione
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/nutrition | — | 401 | 404 | 404 | 404 | 404 | 404 | 404 | 404 | solo prefisso di guardia: non ha una rotta propria, le rotte vere stanno in `/api/nutrition/*` | — |
+| /api/nutrition/* | GET, POST, DELETE | 401 | ? | ? | 403 | 200 | 200 | 403 | 403 | chiavi dei fornitori alimentari e ricerca: la nutrizione | — |
+| /api/food-search | GET | 401 | 403 | 403 | 403 | 200 | 200 | 403 | 403 | ricerca alimenti: chi scrive la dieta | — |
+| /api/research-search | GET | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | ricerca bibliografica | — |
+| /api/recipes | GET, POST, PUT, DELETE | 401 | 200 | 200 | 403 | 200 | 200 | 403 | 403 | il catalogo lo scrive la nutrizione, il coach lo legge | — |
+| /api/recipes/* | GET, POST, DELETE | 401 | 200 | 200 | 403 | 200 | 200 | 403 | 403 | ricerca, importazione, assegnazione di una ricetta | — |
+| /api/plan-templates | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | modelli di settimana: si leggono, si creano e si tolgono dallo staff | — |
+| /api/plan-templates/* | POST | 401 | 200 | 200 | 403 | 200 | 200 | 403 | 403 | applicare un modello assegna diete: nutrizione | — |
+| /api/plan/* | GET | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | proposta di adattamento del piano | — |
+| /api/food-log | — | 401 | 403 | 403 | 403 | 200 | 200 | 200 | 200 | diario alimentare: si scrive il proprio | — |
+
+## A5 — Allenamento e calendario
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/calendar | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | gli eventi visibili a chi chiede | — |
+| /api/calendar/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | eventi, spostamento, seduta `.zwo`, invio a Intervals.icu; il feed `.ics` è pubblico col token | test/workflows.test.js · «la seduta di un altro atleta non si scarica» |
+| /api/athlete/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | piano, spesa, allenamento, base, modalità e menù: il proprio o quello del proprio atleta | — |
+| /api/athlete-tests | POST, DELETE | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | test fisiologici: staff con `tests:write` | — |
+| /api/weight-goal | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | obiettivo di peso: allenamento | — |
+| /api/carb-periodization | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | periodizzazione dei carboidrati: allenamento | — |
+| /api/carb-periodization/* | POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | calcolo della periodizzazione | — |
+| /api/race-fuel | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | piano gara dai dati dell'atleta | — |
+| /api/race-fuel/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | traccia GPX della gara | — |
+| /api/activities/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revisione di un'attività importata | — |
+| /api/upload-activity | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | il file dell'allenamento lo carica l'atleta | — |
+| /api/dynamic-plan | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | piano di oggi per l'atleta | — |
+| /api/intervals/* | — | 401 | ? | ? | ? | ? | ? | 200 | 200 | leggere attività e benessere con la chiave dell'atleta | — |
+| /api/garmin/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento in sola lettura con la chiave personale | — |
+| /api/wahoo/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento con la chiave personale | — |
+| /api/trainingpeaks/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento con la chiave personale | — |
+| /api/integrations/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | scollegare un servizio | — |
+| /api/strava/* | — | 200/403 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | il webhook è pubblico con il token di verifica; il resto è dell'atleta | — |
+
+## A6 — Salute e dati sensibili
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/health | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | sonda: versione e stato dell'archivio | — |
+| /api/health/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | metriche, esami, visite, infortuni: con consenso, cifrati a riposo | test/health-consent-http.test.js · «senza consenso non si vede niente» |
+| /api/checkin | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | check-in del giorno | — |
+| /api/diary-import | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | import del diario | — |
+| /api/note | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | nota dello staff su un atleta | — |
+| /api/annotations | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | annotazioni sul diario | — |
+
+## A7 — Comunicazioni e canali
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/channels | GET | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | canali: coach e amministrazione; la nutrizione no | test/roles-matrix.test.js · «il nutrizionista non tocca i canali» |
+| /api/channels/* | — | 200/401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | contatto, Telegram, prova, diagnostica; i due webhook sono pubblici con firma | — |
+| /api/comms | GET | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | comunicazioni schedulate: il coach | — |
+| /api/comms/* | — | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | modelli, voci, esecuzione | — |
+| /api/coach/* | GET, POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | novità per il coach | — |
+| /api/messages | GET, POST | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | thread: coach e atleta | — |
+| /api/messages/* | POST | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | segna come letto | — |
+| /api/notify-group | POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | avviso a un gruppo di atleti | — |
+| /api/groups | — | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | gruppi di atleti | — |
+| /api/notifications | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | i propri avvisi | — |
+| /api/notify-prefs | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | preferenze di notifica | — |
+| /api/email-config | GET, POST | 401 | 200 | 200 | ? | ? | ? | 403 | 403 | configurazione dell'invio email | — |
+| /api/email-config/* | POST | 401 | 200 | 200 | ? | ? | ? | 403 | 403 | prova di invio | — |
+| /api/send-email | POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | email a un atleta | — |
+
+## A8 — Assistente AI
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/ai/* | GET, POST | 401/302 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il proprio assistente: stato, collegamento, proposte, approvazione; l'atleta solo per sé | test/roles-matrix.test.js · «l'atleta propone solo per sé» |
+| /api/auto/* | GET | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | conti del giorno di un atleta | — |
+
+## A9 — Interfaccia (nessuna rotta propria: si vede nelle azioni) — A10 sicurezza e A12 contratti stanno nelle rotte qui sopra
+
+| Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| /api/client-error | POST | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | errore del browser, registrato senza dati personali | — |
+| /api/license | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il testo della licenza | — |
+| /api/ping | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | sonda minima | — |
+| /api/theme | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il tema dell'installazione | — |
+| /api/product | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | cruscotto del prodotto per l'atleta | — |
+| /api/product/* | — | 401 | 200 | 200 | 403 | 403 | 403 | 200 | 200 | diario, piatto, favoriti, gara; `pilot` e `attention` per lo staff | — |
+| /api/analytics | GET | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | analisi di uno o più atleti | — |
+| /api/hydration | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | acqua bevuta | — |
+| /api/barcode | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | lettura di un codice a barre | — |
+| /api/coaching | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | riepilogo del rapporto di coaching | — |
+| /api/coaching/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | richieste, carburante, coda, allergeni, equivalenze | — |
+
+## Come si aggiorna questa matrice
+
+1. **Una famiglia nuova nel codice**: la build si ferma e dice il nome. Si
+   aggiunge la riga con le otto attese **e** l'esito in parole; se l'attesa non si
+   sa scrivere, quella rotta è il primo posto dove guardare nel fronte A2.
+2. **Una famiglia tolta**: si toglie la riga. Il controllo rifiuta le righe che
+   il codice non ha più, perché una documentazione che mente è peggio di nessuna
+   documentazione.
+3. **Una cella `?` si riempie** quando si è letto il codice o si è scritta la
+   prova — non quando si spera. Una cella sbagliata è un difetto (`S2`), e va in
+   [`FINDINGS.md`](FINDINGS.md).
+4. **La colonna `Prova`** nomina il file e il caso (`PLAN.md` §10). Una riga senza
+   prova non chiude il fronte A2: la matrice dice cosa deve succedere, la prova
+   dice che succede.

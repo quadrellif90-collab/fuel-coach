@@ -1,0 +1,144 @@
+'use strict';
+
+/* Il registro del controllo a tappeto non può invecchiare in silenzio.
+   `audit/PLAN.md`, `audit/STATE.md` e `audit/FINDINGS.md` sono l'unica memoria
+   che passa da un agente all'altro: se dicono «verificato» senza una prova, o
+   citano un difetto che non esiste, il prossimo lavoro riparte da una bugia.
+   Qui si controlla la forma del registro (non la completezza del lavoro: quella
+   la dice `STATE.md`), e si prova il controllo con registri finti, perché una
+   regola che non si sa far fallire non è una regola. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const audit = require('../scripts/audit-plan.js');
+
+const root = path.join(__dirname, '..');
+
+/* Un registro minimo valido: `count` fronti, tutti da fare, nessun difetto. */
+function fixture(count) {
+  const plan = ['| Fronte | Nome |', '|---|---|'];
+  const state = ['| Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |', '|---|---|---|---|---|---|---|'];
+  for (let i = 1; i <= count; i += 1) {
+    plan.push('| A' + i + ' | Fronte ' + i + ' |');
+    state.push('| A' + i + ' | 1 | da fare | — | — | — | — |');
+  }
+  return { plan: plan.join('\n'), state: state.join('\n'), findings: '' };
+}
+
+function texts(patch) {
+  const base = fixture(8);
+  const out = { plan: base.plan, state: base.state, findings: base.findings };
+  Object.keys(patch || {}).forEach(function (key) { out[key] = patch[key](out[key]); });
+  return out;
+}
+
+function problems(patch) {
+  return audit.checkTexts(texts(patch)).problems;
+}
+
+function findingRow(cells) {
+  return ['| ID | Gravità | Fronte | Persona | Sintomo | Causa | Correzione | Prova | Rilascio | Stato |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    '| ' + cells.join(' | ') + ' |'].join('\n');
+}
+
+test('il registro del repository è coerente e dice da dove si riprende', function () {
+  const result = audit.check({ root: root });
+  assert.deepEqual(result.problems, [], 'registro incoerente');
+  assert.equal(result.ok, true);
+  assert.ok(result.counts.fronts >= 12, 'fronti nel piano: ' + result.counts.fronts);
+  assert.equal(String(result.next).split(' ')[0], 'A1', 'il primo fronte da verificare è A1: ' + result.next);
+  assert.ok(result.counts.open >= 1, 'il difetto aperto è registrato');
+  assert.ok(result.counts.unproven >= 1, 'il debito di prova è contato a parte');
+  assert.match(audit.report(result), /Prossimo: A1/);
+});
+
+test('un registro minimo valido non produce problemi', function () {
+  assert.deepEqual(problems(), []);
+});
+
+test('uno stato inventato si rifiuta', function () {
+  const found = problems({
+    state: function (text) { return text.replace('| A2 | 1 | da fare |', '| A2 | 1 | fatto |'); }
+  });
+  assert.ok(found.some(function (line) { return line.indexOf('A2') >= 0 && line.indexOf('fatto') >= 0; }), found.join(' · '));
+});
+
+test('un fronte senza riga nel registro si rifiuta', function () {
+  const found = problems({
+    state: function (text) {
+      return text.split('\n').filter(function (line) { return line.indexOf('| A3 |') !== 0; }).join('\n');
+    }
+  });
+  assert.ok(found.some(function (line) { return line.indexOf('A3') >= 0; }), found.join(' · '));
+});
+
+test('«verificato» senza la prova si rifiuta', function () {
+  const found = problems({
+    state: function (text) { return text.replace('| A2 | 1 | da fare | — |', '| A2 | 1 | verificato | — |'); }
+  });
+  assert.ok(found.some(function (line) { return line.indexOf('verificato') >= 0; }), found.join(' · '));
+});
+
+test('«difetti aperti» deve citare un difetto che esiste e che è aperto', function () {
+  const citato = problems({
+    state: function (text) {
+      return text.replace('| A2 | 1 | da fare | — | — | — | — |', '| A2 | 1 | difetti aperti | F-001 | — | — | — |');
+    }
+  });
+  assert.ok(citato.some(function (line) { return line.indexOf('F-001') >= 0; }), citato.join(' · '));
+
+  const chiuso = audit.checkTexts(texts({
+    state: function (text) {
+      return text.replace('| A2 | 1 | da fare | — | — | — | — |', '| A2 | 1 | difetti aperti | F-001 | — | — | — |');
+    },
+    findings: function () {
+      return findingRow(['F-001', 'S2', 'A1', 'P3', 'sintomo', 'causa', 'correzione',
+        'test/x.test.js · «caso»', '5.64.103', 'corretto']);
+    }
+  }));
+  assert.ok(chiuso.problems.some(function (line) { return line.indexOf('non è aperto') >= 0; }), chiuso.problems.join(' · '));
+});
+
+test('un difetto chiuso senza prova è debito, non chiusura', function () {
+  const mancante = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-002', 'S2', 'A1', 'P3', 'sintomo', 'causa', 'correzione', '—', '5.64.103', 'corretto']);
+    }
+  }));
+  assert.equal(mancante.ok, false);
+  assert.ok(mancante.problems.some(function (line) { return line.indexOf('senza la prova') >= 0; }), mancante.problems.join(' · '));
+
+  const dichiarato = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-002', 'S2', 'A1', 'P3', 'sintomo', 'causa', 'correzione', '—', '5.64.103', 'corretto senza prova']);
+    }
+  }));
+  assert.deepEqual(dichiarato.problems, []);
+  assert.equal(dichiarato.counts.unproven, 1);
+  assert.equal(dichiarato.counts.closed, 0);
+});
+
+test('gravità e rilascio si controllano, non si sperano', function () {
+  const gravita = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-003', 'S9', 'A1', 'P3', 'sintomo', 'causa', 'correzione', 'test/x.test.js · «caso»', '5.64.103', 'corretto']);
+    }
+  }));
+  assert.ok(gravita.problems.some(function (line) { return line.indexOf('S9') >= 0; }), gravita.problems.join(' · '));
+
+  const rilascio = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-004', 'S3', 'A1', 'P3', 'sintomo', 'causa', 'correzione', 'test/x.test.js · «caso»', '—', 'corretto']);
+    }
+  }));
+  assert.ok(rilascio.problems.some(function (line) { return line.indexOf('rilascio') >= 0; }), rilascio.problems.join(' · '));
+});
+
+test('i tre file del registro sono quelli che il piano nomina', function () {
+  assert.deepEqual(Object.keys(audit.FILES).sort(), ['findings', 'plan', 'state']);
+  assert.equal(audit.FILES.plan, 'audit/PLAN.md');
+  assert.equal(audit.FILES.state, 'audit/STATE.md');
+  assert.equal(audit.FILES.findings, 'audit/FINDINGS.md');
+});

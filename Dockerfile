@@ -8,10 +8,20 @@ FROM node:22-slim AS prova
 WORKDIR /app
 COPY . .
 # I controlli della build: sintassi, scansione dei segreti, suite con la soglia
-# di copertura, prova di ripristino. La soglia esisteva solo nel workflow CI,
-# che non parte da solo (fatturazione): un calo di copertura non fermava niente.
-# Il numero ora sta in `scripts/coverage.js`: qui non si ripete.
-RUN npm run check && node scripts/secrets-check.js && node scripts/coverage.js && node scripts/verify-backup-restore.js
+# di copertura, prova di ripristino, registro del controllo a tappeto. La soglia
+# esisteva solo nel workflow CI, che non parte da solo (fatturazione): un calo di
+# copertura non fermava niente. Il numero ora sta in `scripts/coverage.js`: qui
+# non si ripete.
+# `audit-plan.js --check` non chiede che il controllo sia finito: chiede che il
+# registro (`audit/PLAN.md`, `STATE.md`, `FINDINGS.md`) non racconti bugie —
+# nessun fronte «verificato» senza prova, nessun difetto chiuso senza la sua.
+# `audit-routes.js --check` fa lo stesso per la superficie: ogni famiglia di
+# rotte del codice deve avere la sua riga in `audit/MATRIX.md`, con l'esito
+# atteso per ciascuna delle otto persone. Una rotta nuova non entra in silenzio.
+# I due registri girano **prima** della suite: sono i controlli più rapidi, e un
+# registro incoerente va detto per intero, non nascosto dietro il primo test che
+# cade (la suite ferma l'uscita con il proprio codice, non con il loro).
+RUN npm run check && node scripts/secrets-check.js && node scripts/audit-plan.js --check && node scripts/audit-routes.js --check && node scripts/verify-backup-restore.js && node scripts/coverage.js
 
 # ---------- immagine pubblicata ----------
 FROM node:22-slim
