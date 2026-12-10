@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.110 (A1: la revoca
-dell’invito e le rotte `/api/me/*` provate).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.111 (A1: `/api/logout`
+citato e `/api/connections` provato, con la cella corretta).
+
+## Rilascio 5.64.111 — i servizi collegati, e una cella sbagliata
+
+- **Cosa ha chiesto il piano**: `/api/connections`, che non aveva prova.
+- **Cosa ho fatto**: in `test/roles-matrix.test.js`, con il coach e l’atleta veri:
+  lo staff legge i servizi con `?athleteId=` → `200`; senza → `404`; l’atleta legge
+  solo i propri anche chiedendone un altro → `200`; nessun `sealed` nella risposta.
+  La prova passa: **non era un difetto**.
+- **La cella della matrice era sbagliata**: diceva `403` per lo staff, ma
+  `athleteOf` legge l’atleta indicato e lo staff lo vede — è la regola del prodotto.
+  La riga ora dice `200/404`, con la prova.
+- **`/api/logout`**: la prova c’era già in `test/workflows.test.js`; ora è citata
+  nella riga, quindi A1 ha una famiglia in meno senza prova.
+- **Cosa resta di A1** (in `audit/STATE.md`): `/api/connections/*`,
+  `/api/ics-token`, `/api/passkeys*`, `/api/security/*`, `/api/admin-reset`,
+  `/api/ops/*`, `/api/cron/*` e le celle `?` di `/api/ingest`. Una famiglia per
+  rilascio.
+- **Prove**: la suite intera passa e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.111 su Render.
 
 ## Rilascio 5.64.110 — la revoca dell’invito
 

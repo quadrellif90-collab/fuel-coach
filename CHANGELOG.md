@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.111] — 2026-12-09
+
+### A1: i servizi collegati si leggono dal profilo dell’atleta, e `/api/logout` è citato
+
+- **`/api/connections`** (`test/roles-matrix.test.js`, asserzioni nuove):
+  - lo staff legge i servizi **dal profilo dell’atleta** con `?athleteId=` → `200`;
+  - senza `athleteId` → `404`: non c’è un atleta di cui leggere i servizi;
+  - l’atleta legge **solo i propri**, anche chiedendone un altro → `200`;
+  - i token non arrivano al browser (nessun `sealed` nella risposta).
+- **La cella della matrice era sbagliata**: diceva `403` per lo staff su
+  `/api/connections`, ma la rotta `athleteOf` legge l’atleta indicato e lo staff lo
+  vede (regola del prodotto: «i servizi sono dell’atleta, lo staff li guarda dal
+  suo profilo»). La riga ora dice `200/404` con la prova.
+- **`/api/logout`**: la prova c’era in `test/workflows.test.js` («esce»: `200`, la
+  sessione non dice più un ruolo e l’archivio risponde `401`); ora è citata nella
+  sua riga.
+- **Cosa resta di A1** (`audit/STATE.md`): `/api/connections/*`,
+  `/api/ics-token`, `/api/passkeys*`, `/api/security/*`, `/api/admin-reset`,
+  `/api/ops/*`, `/api/cron/*` e le celle `?` di `/api/ingest`.
+
 ## [5.64.110] — 2026-12-09
 
 ### Le prove di A1: la revoca dell’invito e le rotte personali

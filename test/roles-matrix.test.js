@@ -179,6 +179,12 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   const coachState = is('coach: legge l’archivio', await request('GET', '/api/state', coach), 200);
   assert.equal(coachState.athletes.length, adminState.athletes.length, 'il coach vede tutti gli atleti');
   is('coach: il passaggio tecnico resta riservato', await request('GET', '/api/admin/handoff', coach), 403);
+  /* I servizi collegati sono dell'atleta: lo staff li legge dal profilo di
+     quello, con il suo `athleteId`, e senza non ne legge nessuno. */
+  const coachConnections = is('coach: i servizi collegati dell’atleta', await request('GET', '/api/connections?athleteId=' + athleteId, coach), 200);
+  assert.ok(Array.isArray(coachConnections.providers), 'la risposta elenca i servizi');
+  assert.equal(JSON.stringify(coachConnections).includes('sealed'), false, 'i token non arrivano al browser');
+  assert.equal((await request('GET', '/api/connections', coach)).status, 404, 'senza atleta non si legge nessun servizio');
 
   /* F6: salva una settimana, elimina lo schema sorgente e la applica a un altro
      atleta. Il modello deve portare con sé sia i sette giorni sia gli schemi. */
@@ -381,6 +387,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   assert.equal(athleteState.athletes.length, 1, 'l’atleta vede solo sé stesso');
   assert.equal(athleteState.athletes[0].id, athleteId);
   is('atleta: i propri dati di salute', await request('GET', '/api/health/summary?athleteId=' + athleteId, athlete), 200);
+  /* I servizi collegati sono i propri: si leggono anche chiedendone un altro, e
+     il server restituisce solo quelli dell'atleta della sessione. */
+  const ownConnections = is('atleta: i propri servizi collegati', await request('GET', '/api/connections?athleteId=un-altro-atleta', athlete), 200);
+  assert.ok(Array.isArray(ownConnections.providers), 'la risposta elenca i servizi');
+  assert.equal(JSON.stringify(ownConnections).includes('sealed'), false, 'i token non arrivano al browser');
   const mine = is('atleta: legge i messaggi', await request('GET', '/api/messages', athlete), 200);
   assert.ok(mine.messages.length >= 2, 'vede quello del coach e quello del nutrizionista');
   assert.ok(mine.counterparts.length >= 2, 'sa a chi può rispondere');

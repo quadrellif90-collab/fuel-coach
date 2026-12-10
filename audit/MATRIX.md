@@ -36,7 +36,7 @@ quando il codice fa altro.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | /api/session | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice la persona; per chi non ha sessione `role: null`, non `401` | test/roles-matrix.test.js · «dopo l'uscita la sessione è chiusa» |
 | /api/login | POST | 200/401/429 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | credenziali giuste 200, sbagliate 401, troppi tentativi 429 (blocco di dieci minuti per indirizzo) | test/security-http.test.js · «credenziali sbagliate: 401» e «dopo troppi tentativi il server risponde 429» |
-| /api/logout | — | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | chiude la sessione e il cookie smette di valere | — |
+| /api/logout | — | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | chiude la sessione e il cookie smette di valere | test/workflows.test.js · «esce»: la sessione non dice più un ruolo e l’archivio risponde `401` |
 | /api/login-info | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice quali accessi esistono e se serve il secondo fattore | test/roles-matrix.test.js · «login-info dopo» |
 | /api/terms | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il testo delle condizioni, pubblico | test/public-routes.test.js · «le condizioni d’uso portano la versione del server» |
 | /api/terms/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | consenso esplicito, registrato con versione e data | test/security-http.test.js · «senza sessione non si accetta», «serve un consenso esplicito», «l’accettazione si legge dalla sessione» |
@@ -44,7 +44,7 @@ quando il codice fa altro.
 | /api/invites | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | creare l'invito crea atleta e accesso; l'atleta non invita | — |
 | /api/invites/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revoca dell'invito: lo staff revoca, l'atleta no; il link revocato risponde 404 | test/invite-profile.test.js · «senza sessione non si revoca», «un invito che non c'è non si revoca», «il link revocato non vale più» e «l'atleta non revoca gli inviti» |
 | /api/me/* | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | la propria password, il proprio consenso, la propria esportazione | test/security-http.test.js · /api/me/password · test/health-consent-http.test.js · /api/me/health-consent |
-| /api/connections | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | i servizi collegati: sono dell'atleta, lo staff li guarda dal suo profilo | — |
+| /api/connections | GET | 401 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200 | 200 | i servizi collegati sono dell’atleta: lo staff li legge dal profilo di quello con `?athleteId=` (`200`), senza `404`; l’atleta legge solo i propri anche chiedendone un altro; i token non arrivano al browser | test/roles-matrix.test.js · «coach: i servizi collegati dell’atleta», «senza atleta non si legge nessun servizio» e «atleta: i propri servizi collegati» |
 | /api/connections/* | — | 200/401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | consenso, autorizzazione, sincronizzazione, revoca; il ritorno dal servizio è pubblico e legato dallo `state` | — |
 | /api/ics-token | GET, POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | token personale del calendario `.ics`: riservato all'atleta | — |
 | /api/passkeys/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | l'accesso con la passkey è pubblico, la gestione vuole la sessione | — |

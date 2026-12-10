@@ -1,7 +1,7 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.110** (A1: la revoca
-dell'invito e le rotte `/api/me/*` provate).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.111** (A1: `/api/logout`
+citato, `/api/connections` provato e la sua cella corretta).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,37 +10,35 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · passo 3 di A1: le famiglie di A1 che non hanno ancora una prova
-nominata.** Oggi sono, nell'ordine della matrice: `/api/logout` (che una prova ce
-l'ha, in `test/workflows.test.js`, e va solo citata), `/api/connections`,
-`/api/connections/*`, `/api/ics-token`, `/api/passkeys`, `/api/passkeys/*`,
-`/api/security/*`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e
-`/api/ingest` (che ha ancora celle `?`).
+**Onda 1 · passo 3 di A1: la famiglia successiva senza prova, `/api/connections/*`.**
 
-1. Citare la prova di `/api/logout` nella riga `/api/logout` della matrice, e
-   scrivere la prova di `/api/connections` (il servizio collegato si legge solo
-   dal suo atleta, e lo staff dal profilo di quello) in un file suo se le
-   installazioni servono diverse. Una famiglia per rilascio, con la build verde.
-2. Poi, una per volta, `/api/ics-token`, `/api/passkeys*`, `/api/security/*`,
-   `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e le celle `?` di
-   `/api/ingest`.
+1. Scrivere la prova di `/api/connections/*` in
+   `test/roles-matrix.test.js` o in un file suo se le installazioni servono
+   diverse: il consenso (`GET /api/connections/consent?provider=`) è pubblico e
+   porta il testo con la versione; autorizzare senza consenso esplicito è `400`;
+   revocare toglie il collegamento e il servizio non riceve più gli invii; e
+   senza sessione le rotte dell'atleta rispondono `401`.
+2. Poi, una famiglia per rilascio, `/api/ics-token`, `/api/passkeys*`,
+   `/api/security/*`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e le celle
+   `?` di `/api/ingest`.
 3. A1 è finito quando ogni sua riga nomina una prova: solo allora si apre `A3`
    (onda 2).
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  citare /api/logout (test/workflows.test.js) nella matrice e
-                        scrivere la prova di /api/connections; una famiglia per
-                        rilascio
+Prossimo passo esatto:  la prova di /api/connections/* (consenso, autorizzazione,
+                        revoca, senza sessione) in test/roles-matrix.test.js o in un
+                        file suo; una famiglia per rilascio
 Fronte e passo:         A1 · onda 1 · passo 3 di §6
-Cosa ho verificato:     la revoca dell'invito (test/invite-profile.test.js: 401
-                        senza sessione, 404 per un invito che non c'è, 200 e il link
-                        revocato risponde 404, 403 per l'atleta), le rotte
-                        /api/me/* (password e consenso) e /api/terms/*; build verde
-Cosa NON ho verificato: il deploy della 5.64.110 su Render; le altre famiglie di A1
-                        senza prova nominata; /api/me/export e la cancellazione dei
-                        propri dati; F-006 (A12) aperto
+Cosa ho verificato:     /api/connections (test/roles-matrix.test.js): lo staff legge
+                        i servizi con ?athleteId= (200), senza è 404, l'atleta legge
+                        solo i propri e i token non arrivano al browser; /api/logout
+                        citato da test/workflows.test.js; build verde
+Cosa NON ho verificato: il deploy della 5.64.111 su Render; /api/connections/*,
+                        /api/ics-token, /api/passkeys*, /api/security/*,
+                        /api/admin-reset, /api/ops/*, /api/cron/* e le celle ? di
+                        /api/ingest; F-006 (A12) aperto
 Rischio lasciato:       F-005 è ancora un difetto chiuso senza prova (debito, onda 4)
 ```
 
@@ -57,7 +55,7 @@ di dieci rilasci fa vale meno.
 
 | Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |
 |---|---|---|---|---|---|---|
-| A1 | 1 | in corso | test/security-http.test.js · /api/login, /api/terms/* e /api/me/password · test/admin-claim.test.js · i quattro casi di F-008 · test/invite-profile.test.js · la revoca degli inviti · test/roles-matrix.test.js · /api/login-info | 5.64.110 | 09/12/2026 | — |
+| A1 | 1 | in corso | test/roles-matrix.test.js · /api/connections: staff con `?athleteId=` `200`, senza `404`, atleta solo i propri · test/security-http.test.js · /api/login, /api/terms/* e /api/me/password · test/admin-claim.test.js · i quattro casi di F-008 · test/invite-profile.test.js · la revoca degli inviti · test/workflows.test.js · /api/logout | 5.64.111 | 09/12/2026 | — |
 | A2 | 1 | in corso | test/roles-matrix.test.js · F-007, F-009 e F-010 chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
 | A3 | 2 | da fare | — | — | — | — |
 | A4 | 3 | da fare | — | — | — | — |
@@ -81,7 +79,7 @@ chiuso «senza difetto» (mancava la prova, non la correzione); `F-005` è debit
 | Onda | Rilascio | Data | Esito |
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
-| 1 | 5.64.105–5.64.110 | 09/12/2026 | in corso: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi), A1 con le prove di accesso, condizioni, inviti, /api/me/* e admin-claim |
+| 1 | 5.64.105–5.64.111 | 09/12/2026 | in corso: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi), A1 con le prove di accesso, condizioni, inviti, /api/me/*, admin-claim e connections |
 
 ## Come si aggiorna questo file
 
