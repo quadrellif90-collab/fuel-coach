@@ -1,9 +1,27 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.111 (A1: `/api/logout`
-citato e `/api/connections` provato, con la cella corretta).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.112 (A1: consenso,
+autorizzazione e revoca dei collegamenti, e la cella «pubblico» corretta).
 
-## Rilascio 5.64.111 — i servizi collegati, e una cella sbagliata
+## Rilascio 5.64.112 — i collegamenti, e una cella che diceva due cose
+
+- **Cosa ha chiesto il piano**: la prova di `/api/connections/*`.
+- **Cosa ho fatto** (`test/security-http.test.js`):
+  - `GET /api/connections/consent`: senza sessione `401`; con l’atleta `200` con
+    testo e versione; un servizio sconosciuto `404`;
+  - `POST /api/connections/authorize` senza `consent: true` → `400`, senza sessione
+    → `401`;
+  - `POST /api/connections/revoke`: senza sessione `401`; con l’atleta `200`, e
+    `/api/connections` mostra il servizio scollegato.
+- **La cella era sbagliata**: diceva `200/401` per chi non ha sessione, cioè che il
+  consenso fosse pubblico. La prova è caduta con `401 !== 200`: il consenso vuole la
+  sessione. La riga è ora divisa in `consent`, `authorize`, `revoke`, `sync` e
+  `callback`: una riga sola non può dire quattro permessi diversi.
+- **Prove**: la suite intera passa e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.112 su Render; `/api/connections/sync` e
+  `/api/connections/callback` (celle `?`).
+
+## Rilascio 5.64.111 — i servizi collegati
 
 - **Cosa ha chiesto il piano**: `/api/connections`, che non aveva prova.
 - **Cosa ho fatto**: in `test/roles-matrix.test.js`, con il coach e l’atleta veri:

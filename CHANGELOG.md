@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.64.112] — 2026-12-09
+
+### A1: consenso, autorizzazione e revoca dei collegamenti, con la cella sbagliata corretta
+
+- **`/api/connections/consent`** (`test/security-http.test.js`): senza sessione
+  `401`; con l’atleta `200` per un servizio vero, con **testo e versione**; un
+  servizio sconosciuto `404`. La prova è caduta con `401 !== 200` quando diceva
+  «pubblico»: la cella `200/401` diceva due cose insieme ed era sbagliata — il
+  consenso **vuole la sessione** (`401` senza), perché è la pagina dell’atleta che
+  sta per collegare il servizio.
+- **`/api/connections/authorize`**: senza `consent: true` → `400`; senza sessione
+  → `401` (i tre casi del webhook Slack restano in prova).
+- **`/api/connections/revoke`**: senza sessione `401`; con l’atleta `200`, e
+  `/api/connections` mostra il servizio **scollegato**.
+- **La riga `/api/connections/*` è stata divisa** in `consent`, `authorize`,
+  `revoke` (con prova), `sync` e `callback` (celle `?`, che sono il prossimo
+  lavoro). Una riga sola non poteva dire quattro permessi diversi.
+- **Cosa resta di A1** (`audit/STATE.md`): `/api/connections/sync`,
+  `/api/connections/callback`, `/api/ics-token`, `/api/passkeys*`,
+  `/api/security/*`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e le celle
+  `?` di `/api/ingest`.
+
 ## [5.64.111] — 2026-12-09
 
 ### A1: i servizi collegati si leggono dal profilo dell’atleta, e `/api/logout` è citato

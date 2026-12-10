@@ -1,7 +1,7 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.111** (A1: `/api/logout`
-citato, `/api/connections` provato e la sua cella corretta).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.112** (A1: consenso,
+autorizzazione e revoca dei collegamenti provati, e la cella «pubblico» corretta).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,35 +10,42 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · passo 3 di A1: la famiglia successiva senza prova, `/api/connections/*`.**
+**Onda 1 · passo 3 di A1: `/api/connections/sync` e `/api/connections/callback`,
+le due celle rimaste `?`.**
 
-1. Scrivere la prova di `/api/connections/*` in
-   `test/roles-matrix.test.js` o in un file suo se le installazioni servono
-   diverse: il consenso (`GET /api/connections/consent?provider=`) è pubblico e
-   porta il testo con la versione; autorizzare senza consenso esplicito è `400`;
-   revocare toglie il collegamento e il servizio non riceve più gli invii; e
-   senza sessione le rotte dell'atleta rispondono `401`.
-2. Poi, una famiglia per rilascio, `/api/ics-token`, `/api/passkeys*`,
+1. Scrivere la prova di `POST /api/connections/sync` con l'atleta:
+   senza un servizio indicato sincronizza quelli collegati e risponde servizio per
+   servizio (`ok`, `added`, `error`); un servizio non collegato si salta; nessun
+   servizio collegato è `200` con `results: []`, non un errore.
+2. Scrivere la prova di `GET /api/connections/callback`: è pubblico e legato dallo
+   `state` monouso, quindi uno `state` sbagliato o vecchio è `403`, e non accetta
+   altro che codici e token del fornitore.
+3. Poi, una famiglia per rilascio, `/api/ics-token`, `/api/passkeys*`,
    `/api/security/*`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e le celle
-   `?` di `/api/ingest`.
-3. A1 è finito quando ogni sua riga nomina una prova: solo allora si apre `A3`
-   (onda 2).
+   `?` di `/api/ingest`. A1 è finito quando ogni sua riga nomina una prova.
+
+Nota sulla matrice: la famiglia `/api/connections/*` è una riga sola perché il
+controllo automatico la ricava così dal codice, e i suoi permessi sono diversi per
+rotta (consenso, autorizzazione, revoca, sync, ritorno): la riga dice l'intervallo,
+e le prove nominate sono quelle di consenso, autorizzazione e revoca. `sync` e
+`callback` restano senza prova.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  la prova di /api/connections/* (consenso, autorizzazione,
-                        revoca, senza sessione) in test/roles-matrix.test.js o in un
-                        file suo; una famiglia per rilascio
+Prossimo passo esatto:  la prova di /api/connections/sync (servizio per servizio) e
+                        di /api/connections/callback (state monouso), una per
+                        rilascio
 Fronte e passo:         A1 · onda 1 · passo 3 di §6
-Cosa ho verificato:     /api/connections (test/roles-matrix.test.js): lo staff legge
-                        i servizi con ?athleteId= (200), senza è 404, l'atleta legge
-                        solo i propri e i token non arrivano al browser; /api/logout
-                        citato da test/workflows.test.js; build verde
-Cosa NON ho verificato: il deploy della 5.64.111 su Render; /api/connections/*,
-                        /api/ics-token, /api/passkeys*, /api/security/*,
-                        /api/admin-reset, /api/ops/*, /api/cron/* e le celle ? di
-                        /api/ingest; F-006 (A12) aperto
+Cosa ho verificato:     /api/connections/consent (401 senza sessione, 200 e 404 con
+                        l'atleta), /api/connections/authorize (400 senza consenso
+                        esplicito, più i tre casi del webhook Slack) e
+                        /api/connections/revoke (401 senza sessione, 200 e il
+                        servizio scollegato dopo); la cella che diceva «pubblico» è
+                        corretta: il consenso vuole la sessione (401); build verde
+Cosa NON ho verificato: il deploy della 5.64.112 su Render; /api/connections/sync e
+                        /api/connections/callback; le altre famiglie di A1 senza
+                        prova; F-006 (A12) aperto
 Rischio lasciato:       F-005 è ancora un difetto chiuso senza prova (debito, onda 4)
 ```
 

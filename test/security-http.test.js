@@ -111,6 +111,22 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com.evil.test/services/T/B/X'})).status,400,'il webhook non può usare un host simile a Slack');
   assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'http://hooks.slack.com/services/T/B/X'})).status,400,'il webhook Slack richiede HTTPS');
   assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'slack',athleteId:id,consent:true,webhookUrl:'https://hooks.slack.com/services/T/B/X'})).status,200,'il webhook Slack ufficiale resta collegabile');
+  /* Il consenso si legge dall'atleta dentro, con la sua versione; senza un
+     consenso esplicito non si collega; il collegamento si revoca e resta
+     scollegato. */
+  assert.equal((await req('GET','/api/connections/consent?provider=polar')).status,401,'senza sessione il consenso non si legge');
+  const consent=await req('GET','/api/connections/consent?provider=polar',athleteTok);
+  assert.equal(consent.status,200,'dall’atleta il consenso si legge');
+  assert.ok(consent.body.text,'il consenso porta il testo');
+  assert.ok(consent.body.version,'il consenso porta la versione');
+  assert.equal((await req('GET','/api/connections/consent?provider=inventato',athleteTok)).status,404,'un servizio sconosciuto non ha un consenso');
+  assert.equal((await req('POST','/api/connections/authorize',athleteTok,{provider:'polar',athleteId:id})).status,400,'senza un consenso esplicito non si collega');
+  assert.equal((await req('POST','/api/connections/revoke','',{provider:'slack'})).status,401,'senza sessione non si revoca');
+  assert.equal((await req('POST','/api/connections/revoke',athleteTok,{provider:'slack',athleteId:id})).status,200,'il collegamento si revoca');
+  const afterRevoke=await req('GET','/api/connections',athleteTok);
+  const slackSlot=(afterRevoke.body.providers||[]).find(function (row) { return row.key==='slack'; });
+  assert.ok(slackSlot,'la risposta elenca il servizio');
+  assert.equal(slackSlot.connected,false,'dopo la revoca il servizio è scollegato');
   const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
  assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
  assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');
