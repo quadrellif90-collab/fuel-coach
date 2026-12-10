@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.105** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.106** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -86,7 +86,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `extras-governance.js` — governo dell'app: account staff e, per l'amministratore, **se** ognuno ha collegato il proprio assistente (senza chiavi né modelli)
 - `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
 - `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
-- `migrations.js` — migrazioni additive e versionate dello stato (schema v17)
+- `migrations.js` — migrazioni additive e versionate dello stato (schema v18)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
 - `Dockerfile` — immagine del server (Node 22-slim)
@@ -157,7 +157,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - Storico su Supabase (`fuel_state_history`, conservazione configurabile: 14 giorni in partenza)
 - Backup manuale esporta/importa alimenti, schemi, atleti, note (senza credenziali)
 - Copia giornaliera fuori dal database nello Storage del progetto (`fuel-backups`, compressa, 30 giorni), scritta dal servizio e ripristinabile dal pannello; il workflow GitHub resta come extra facoltativo se le Actions tornano
-- Migrazioni schema v1→v17 automatiche
+- Migrazioni schema v1→v18 automatiche
 
 ## Percorso atleta e coach (4.10.0)
 
@@ -259,7 +259,9 @@ Il coach **non è più una credenziale pre-creata**: dal 4.44.32 è un account d
 
 La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo. La 3.5.0 non ripete quel ripristino: la migrazione allo schema v8 è additiva e conserva credenziali e tema.
 
-Gli atleti possono cambiare la propria password dal profilo; il coach (o il nutricoach, quando allena lui) reimposta la password di un atleta dalla scheda atleta, e il nutrizionista no.
+Gli atleti possono cambiare la propria password dal profilo; il coach (o il nutricoach, quando allena lui) reimposta la password **dei propri atleti** dalla scheda atleta, e il nutrizionista no. La proprietà (`coachId`) la assegna l'amministratore; un atleta senza proprietario lo prende chi fa il coach, e nessuno se lo prende da solo.
+
+La migrazione **v17 → v18** è additiva: aggiunge `coachId` vuoto e **non inventa un proprietario** per gli atleti che c'erano prima. Un archivio vecchio resta valido e ogni atleta senza coach si legge come «in carico» da prendere.
 
 ### Amministratore del sito
 
@@ -470,12 +472,12 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 npm test
 ```
 
-Dataset alimentare, migrazioni dello schema (v1→v17), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza, salvataggio per differenza, PDF del report mensile, prodotti ed engagement.
+Dataset alimentare, migrazioni dello schema (v1→v18), parser di attività (TCX, CSV, FIT), unione delle attività, permessi e impostazioni, regressioni di sicurezza, salvataggio per differenza, PDF del report mensile, prodotti ed engagement.
 
 ## Ruoli e funzionalità
 
 - **Amministratore**: pannello completo descritto sopra; può anche usare tutte le viste del coach, del nutrizionista e del nutricoach.
-- **Coach**: decide il **piano di allenamento** — calendario e sedute, carico di ogni giorno, periodizzazione, obiettivo peso — con la propria scelta o con l'assistente; registra test e valutazioni; dashboard e analytics, schede atleta, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, **inviti** (crea l'atleta nuovo, manda il link, sceglie il nome utente). Legge dieta e alimenti, che non decide.
+- **Coach**: decide il **piano di allenamento** — calendario e sedute, carico di ogni giorno, periodizzazione, obiettivo peso — con la propria scelta o con l'assistente; registra test e valutazioni; dashboard e analytics, schede atleta, attività sincronizzate con decisione "mantieni" o "adatta" il piano (senza modifiche automatiche ai pasti), gruppi con notifiche, inbox di messaggi/check-in, ricerca e libreria degli studi, esportazione backup, **inviti** (crea l'atleta nuovo, manda il link, sceglie il nome utente) e **la password dei propri atleti**. Vede tutti gli atleti dell'installazione (è una sola squadra), ma la password la imposta solo sui suoi: l'amministratore assegna l'atleta a un coach salvando `coachId`; un atleta senza coach lo prende chi fa il coach. Legge dieta e alimenti, che non decide.
 - **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata; **invita** un atleta nuovo esattamente come il coach. Non decide il piano di allenamento e non entra in Amministrazione.
 - **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; **invita** come gli altri ruoli dello staff; non entra in Amministrazione.
 - **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.

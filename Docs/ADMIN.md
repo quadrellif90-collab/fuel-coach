@@ -190,6 +190,16 @@ l'atleta viene eliminato o se ne viene generato un altro per lo stesso atleta. I
 **Invito** vedi gli inviti aperti con il pulsante **Revoca**, e
 `POST /api/invites` risponde `409` per un nome utente già in uso.
 
+**Di chi è l'atleta.** La password di un atleta la imposta **il coach che lo
+allena** (o il nutricoach, quando è lui il coach), non il nutrizionista e non un
+altro coach. L'atleta creato dal coach è suo (`coachId` scritto da solo); quello
+creato dall'amministratore resta senza proprietario e lo prende chi fa il coach
+non appena gli imposta la password. La proprietà si cambia solo
+dall'amministratore, salvando l'atleta con l'archivio: un coach che prova a
+prendersi l'atleta di un altro riceve `403 athletes-own-coach`. La migrazione
+v17 → v18 aggiunge il campo vuoto: per un atleta vecchio la proprietà non si
+inventa.
+
 ### Valori consigliati per le impostazioni
 
 | Impostazione | Predefinito | Quando cambiarlo |

@@ -193,8 +193,19 @@ test('migrateState: aggiunge source ai cibi legacy', function () {
   });
 });
 
-test('CURRENT_SCHEMA_VERSION è 17', function () {
-  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 17);
+test('migrateState: v17 → v18 aggiunge la proprietà dell’atleta senza inventarla', function () {
+  const s = makeState_v2();
+  s.schemaVersion = 17;
+  s.athletes[0].coachId = undefined;
+  s.athletes[1].coachId = 'st_qa_coach';
+  const result = migrations.migrateState(s);
+  assert.strictEqual(result.schemaVersion, 18);
+  assert.strictEqual(result.athletes[0].coachId, '', 'la migrazione non inventa un proprietario');
+  assert.strictEqual(result.athletes[1].coachId, 'st_qa_coach', 'un proprietario che c’era resta');
+});
+
+test('CURRENT_SCHEMA_VERSION è 18', function () {
+  assert.strictEqual(migrations.CURRENT_SCHEMA_VERSION, 18);
 });
 
 test('migrateState: v8 → v12 aggiunge salute, calendario, comunicazioni e connessioni', function () {
@@ -229,7 +240,7 @@ test('v12 → v13 conserva i dati e inizializza il percorso in modo idempotente'
   s.schemaVersion = 12;
   s.athletes[0].foodLog = [{ id: 'existing', date: '2026-11-29' }];
   const result = migrations.migrateState(s);
-  assert.equal(result.schemaVersion, 17);
+  assert.equal(result.schemaVersion, 18);
   assert.deepEqual(result.athletes[0].fuelTrials, []);
   assert.deepEqual(result.athletes[0].planRequests, []);
   assert.deepEqual(result.athletes[0].planHistory, []);

@@ -1,7 +1,37 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.105 (F-007 corretto: la
-password di un atleta la imposta chi allena, non la nutrizione).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.106 (F-010 corretto: il
+legame atleta → coach, con migrazione e prova).
+
+## Rilascio 5.64.106 — la proprietà dell’atleta
+
+- **Cosa ha chiesto**: aggiungere il legame atleta → coach (cambio di schema sui
+  dati delle persone, con migrazione e prova) per fare davvero «solo il coach sui
+  propri atleti».
+- **Cosa ho fatto, nell’ordine del piano**:
+  1. **Prove prima** (`test/roles-matrix.test.js`), con due coach veri creati
+     dall’amministratore e un atleta assegnato al primo: «un coach non si prende
+     l’atleta di un altro» e «un coach non imposta la password dell’atleta di un
+     altro». Sono cadute entrambe con `200 !== 403` — per il motivo giusto, non
+     perché scritte male.
+  2. **Migrazione** (`migrations.js`, schema **v18**): `coachId` su ogni atleta,
+     vuoto quando non si sa. Non inventa proprietari per gli atleti che c’erano
+     prima, quindi un archivio vecchio resta valido.
+  3. **La regola in `/api/code`**: si tocca l’atleta senza proprietario o il
+     proprio; quello di un altro coach riceve `403 athletes-own-coach`.
+     L’amministratore non è limitato.
+  4. **La proprietà non si ruba**: nel salvataggio dell’archivio, cambiare
+     `coachId` dell’atleta di un altro riceve `403 athletes-own-coach`.
+  5. **L’atleta creato dal coach è suo** (`coachId`), quello creato
+     dall’amministratore no.
+  6. **Build verde** con tutta la suite.
+- **I limiti, detti chiaro**: lo staff continua a **vedere tutti** gli atleti
+  (regola del prodotto: tutti vedono tutto), quindi la proprietà limita la
+  password, non la lettura; un atleta senza proprietario resta gestibile da ogni
+  coach finché uno non se lo prende; non c’è un comando nel pannello per
+  assegnare l’atleta a un coach — si fa dall’archivio, e il campo si legge nella
+  scheda.
+- **Non verificato**: il deploy della 5.64.106 su Render.
 
 ## Rilascio 5.64.105 — il primo difetto del piano, chiuso con la prova davanti
 

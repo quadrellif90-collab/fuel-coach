@@ -134,6 +134,7 @@ consenso, altrimenti il check-in non passa.
 | Menù ideale: a un giorno, alla settimana o al mese (scelto da te o dall'assistente) | **Nutrizionista** | scheda atleta → Piano → «Menù ideale» |
 | Dati di salute (misure, esami, visite, infortuni) | **Nutrizionista** (il coach legge) | scheda atleta → Salute |
 | Test e valutazioni | **Coach** e **Nutrizionista** | scheda atleta → Test |
+| Password di un atleta | **Coach** che lo allena (o **nutricoach**, se è lui il coach); **Amministratore** assegna l'atleta a un coach | scheda atleta → Utenti; un atleta senza coach lo prende chi fa il coach |
 | Canali di notifica (email, WhatsApp, Telegram) | **Coach** (riceve la copia dei messaggi degli atleti) e **Atleta** (i propri); nutrizionista e nutricoach non ne hanno uno | Altro → Canali, nel proprio profilo |
 | Lista della spesa | la **vede l'atleta** (e lo staff) | Piano → «Lista della spesa», con «Copia la lista» |
 

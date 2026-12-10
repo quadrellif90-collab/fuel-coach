@@ -3,7 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
-const CURRENT_SCHEMA_VERSION = 17;
+const CURRENT_SCHEMA_VERSION = 18;
 
 function migrateState(input) {
   if (!input || !Array.isArray(input.foods) || !Array.isArray(input.schemes) || !Array.isArray(input.athletes)) {
@@ -198,6 +198,17 @@ function migrateState(input) {
       if (!Array.isArray(a.annotations)) a.annotations = [];
     });
     state.schemaVersion = 17;
+  }
+
+  if (version < 18) {
+    /* Schema v18: la proprietà dell'atleta — il coach che lo allena. Vuoto vuol
+       dire «nessun coach l'ha ancora in carico»: la migrazione **non inventa un
+       proprietario** per gli atleti che c'erano prima, e uno senza proprietario
+       resta a chi fa il coach finché uno se lo prende. */
+    state.athletes.forEach(function (a) {
+      if (typeof a.coachId !== 'string') a.coachId = '';
+    });
+    state.schemaVersion = 18;
   }
 
   if (!Array.isArray(state.savedStudies)) state.savedStudies = [];

@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.64.106] — 2026-12-09
+
+### F-010 corretto: la password la imposta il coach dell’atleta, e la proprietà non si ruba
+
+- **La decisione** (dall’utente, in chat): «solo il coach sui propri atleti; il
+  nutricoach lo stesso, se è lui il coach». Per eseguirla serviva il legame
+  atleta → coach, che non c’era: ora c’è.
+- **Il legame** (`migrations.js`, schema **v18**): ogni atleta ha `coachId`. La
+  migrazione è **additiva** e non inventa un proprietario: per gli atleti che
+  c’erano prima il campo è vuoto, e uno senza proprietario lo prende chi fa il
+  coach. L’atleta creato da un coach è suo; quello creato dall’amministratore
+  resta senza proprietario.
+- **La regola in `/api/code`**: si imposta la password di un atleta che non ha
+  proprietario, oppure del proprio; quella di un altro coach riceve
+  `403 athletes-own-coach`. L’amministratore non è limitato, il nutrizionista non
+  passa mai (già dalla 5.64.105), e la variante `/api/admin/athlete-password`
+  resta del solo amministratore.
+- **La proprietà non si cambia da fuori**: salvando l’archivio, un coach che prova
+  a prendersi l’atleta di un altro cambiando `coachId` riceve
+  `403 athletes-own-coach`; l’amministratore assegna.
+- **Le prove, scritte prima della correzione e cadute per il motivo giusto**:
+  «un coach non si prende l’atleta di un altro» (`200 !== 403`) e «un coach non
+  imposta la password dell’atleta di un altro» (`200 !== 403`) in
+  `test/roles-matrix.test.js`; ora passano, con il caso opposto del coach
+  proprietario (`200`).
+- **I limiti dichiarati**: lo staff continua a **vedere tutti** gli atleti (la
+  regola del prodotto è «tutti vedono tutto»), quindi la proprietà limita la
+  password, non la lettura; un atleta senza proprietario resta gestibile da ogni
+  coach finché uno non se lo prende; nessun comando nuovo nel pannello per
+  assegnare l’atleta (si fa dall’archivio, e il campo si legge nella scheda).
+
 ## [5.64.105] — 2026-12-09
 
 ### F-007 corretto: la password di un atleta la imposta chi allena, non la nutrizione

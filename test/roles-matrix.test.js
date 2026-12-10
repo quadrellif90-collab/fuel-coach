@@ -329,6 +329,38 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   assert.equal(nutriCode.status, 403, 'il nutrizionista non imposta la password di un atleta');
   assert.equal(nutriCode.body.code, 'athletes-role-required');
 
+  /* F-010 — la proprietà: la password di un atleta la imposta **il coach che lo
+     allena**. Un secondo coach non tocca l'atleta del primo. Oggi nessun legame
+     è letto, quindi il secondo passa: questa prova deve cadere finché la proprietà
+     non vale. */
+  const coachTwoMade = is('admin: crea il secondo coach', await request('POST', '/api/admin/staff', admin, {
+    name: 'Coach Due QA', user: 'qa.coach.two', role: 'coach'
+  }), 200);
+  const coachTwoSession = await login('qa.coach.two', coachTwoMade.password);
+  const coachTwo = coachTwoSession.token;
+  const ownedState = is('admin: rilegge l’archivio', await request('GET', '/api/state', admin), 200);
+  const ownedAthlete = Object.assign({}, ownedState.athletes[1], { coachId: coachMade.staff.id });
+  is('admin: assegna l’atleta al primo coach', await request('PUT', '/api/state', admin, {
+    collections: { athletes: { upsert: [{ item: ownedAthlete }], remove: [] } }
+  }), 200);
+  /* La proprietà non si cambia da fuori: un coach non si prende l'atleta di un
+     altro cambiando `coachId` nell'archivio. */
+  const steal = await request('PUT', '/api/state', coachTwo, {
+    collections: {
+      athletes: { upsert: [{ item: Object.assign({}, ownedAthlete, { coachId: coachTwoMade.staff.id }) }], remove: [] }
+    }
+  });
+  assert.equal(steal.status, 403, 'un coach non si prende l’atleta di un altro');
+  assert.equal(steal.body.code, 'athletes-own-coach');
+  const foreignCode = await request('POST', '/api/code', coachTwo, {
+    id: ownedAthlete.id, code: crypto.randomBytes(12).toString('hex')
+  });
+  assert.equal(foreignCode.status, 403, 'un coach non imposta la password dell’atleta di un altro');
+  assert.equal(foreignCode.body.code, 'athletes-own-coach');
+  is('coach: imposta la password del proprio atleta', await request('POST', '/api/code', coach, {
+    id: ownedAthlete.id, code: crypto.randomBytes(12).toString('hex')
+  }), 200);
+
   /* ---------------- atleta ---------------- */
   const athleteState = is('atleta: legge il proprio spazio', await request('GET', '/api/state', athlete), 200);
   assert.equal(athleteState.athletes.length, 1, 'l’atleta vede solo sé stesso');

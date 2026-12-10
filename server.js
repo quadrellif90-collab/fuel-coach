@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.105';
+let APP_VERSION = '5.64.106';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2859,6 +2859,27 @@ async function applyStatePatch(res, sess, req, body) {
       });
     }
   }
+  /* La proprietà dell'atleta non si cambia da fuori: un coach non si prende (e
+     non molla) l'atleta di un altro cambiando `coachId` nell'archivio.
+     L'amministratore assegna; un atleta nuovo non ha un proprietario. */
+  if (sess.role !== 'admin') {
+    const ownedUpserts = body && body.collections && body.collections.athletes &&
+      Array.isArray(body.collections.athletes.upsert) ? body.collections.athletes.upsert : [];
+    const ownStaffId = String(sess.staffId || '');
+    const steals = ownedUpserts.some(function (row) {
+      const item = row && row.item && typeof row.item === 'object' ? row.item : null;
+      if (!item || item.coachId === undefined) return false;
+      const reference = row.base && typeof row.base === 'object' ? row.base
+        : (state.athletes || []).find(function (a) { return a && String(a.id) === String(item.id); }) || null;
+      if (!reference) return false;
+      const before = String(reference.coachId || '');
+      const after = String(item.coachId || '');
+      return after !== before && before !== ownStaffId;
+    });
+    if (steals) {
+      return sendJson(res, 403, { error: 'questo atleta è di un altro coach', code: 'athletes-own-coach' });
+    }
+  }
   /* Eliminare un atleta non è nutrizione e non dipende dalla separazione dei
      compiti: il nutrizionista ha gli atleti in sola lettura, quindi non li toglie
      mai. Il divieto vale per entrambi i formati che il client può mandare. */
@@ -4102,6 +4123,9 @@ async function api(req, res, pathname, searchParams) {
       if (wanted && userTakenIn(wanted)) return sendJson(res, 409, { error: 'nome utente già in uso' });
       athlete = newAthleteFor(name);
       createdAthlete = true;
+      /* L'atleta creato dal coach è suo; quello creato dall'amministratore
+         resta senza proprietario e lo prende chi fa il coach. */
+      athlete.coachId = access.isCoachRole(sess.role) ? String(sess.staffId || '') : '';
       state.auth = state.auth || {};
       /* Nessuna password provvisoria: la sceglie chi apre il link, e
          `noPassword` resta scritto finché non la sceglie. */
@@ -5211,6 +5235,16 @@ async function api(req, res, pathname, searchParams) {
     const body = (await bodyJson(req)) || {};
     const entry = state.auth[body.id];
     if (!entry) return sendJson(res, 404, { error: 'accesso non trovato' });
+    /* La proprietà: un atleta che ha già un coach lo tocca **solo lui**; uno
+       senza coach resta a chi fa il coach finché uno se lo prende in carico (la
+       migrazione non inventa proprietari). L'amministratore non è limitato. */
+    if (sess.role !== 'admin') {
+      const ownedAthlete = (state.athletes || []).find(function (a) { return a && a.id === body.id; }) || null;
+      const ownerId = String((ownedAthlete && ownedAthlete.coachId) || '');
+      if (ownerId && ownerId !== String(sess.staffId || '')) {
+        return sendJson(res, 403, { error: 'questo atleta è di un altro coach', code: 'athletes-own-coach' });
+      }
+    }
     const next = { ...entry };
     if (body.user != null) {
       const wanted = String(body.user).trim();
