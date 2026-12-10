@@ -1,7 +1,7 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.108** (F-009 corretto con due
-prove cadute prima; l'onda 1 non ha più difetti aperti in A2).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.109** (A1: `/api/terms` e
+`/api/terms/accept` provati; `/api/login-info` citato dalla prova dei ruoli).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,30 +10,31 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · passo 3 di A1: le attese che non hanno ancora una prova nominata.**
+**Onda 1 · passo 3 di A1: la revoca di un invito, che non ha una prova.**
 
-1. Aprire `audit/MATRIX.md`, riga per riga di A1, e segnare quali famiglie hanno
-   una prova nella colonna `Prova` e quali no. La prima **senza** prova è il
-   prossimo lavoro: oggi sono `/api/logout`, `/api/login-info`, `/api/terms`
-   (GET e POST), la revoca degli inviti e `/api/me/*` che non hanno una prova
-   nominata.
-2. Scrivere quella prova in `test/security-http.test.js` (che ha già l'impianto,
-   con il server in processo e la porta effimera), o in un file suo se le
-   installazioni servono diverse, e tenerla verde.
-3. Poi aprire `A3` (onda 2) solo dopo che A1 ha una prova per ogni attesa.
+1. Scrivere in `test/invite-profile.test.js` (che ha già l'impianto e gli inviti
+   veri) la prova di `POST /api/invites/revoke`: il coach crea un invito, lo
+   revoca (`200`), e il link risponde `404`; senza sessione `401`, e l'atleta
+   non revoca (`403`). Il percorso dell'invito è quello di `state.invites`, e la
+   colonna `Prova` della riga `/api/invites/*` va riempita con questa prova.
+2. Poi le attese di `/api/me/*` che non hanno una prova nominata
+   (`/api/me/export` e la cancellazione dei propri dati), e infine `/api/logout`,
+   che ha già la prova in `test/workflows.test.js` e va solo citata nella matrice.
+3. A1 è finito quando ogni sua riga nomina una prova: solo allora si apre `A3`
+   (onda 2).
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  la prima attesa di A1 senza prova nominata (elenco
-                        sopra) in test/security-http.test.js
+Prossimo passo esatto:  prova della revoca dell'invito in test/invite-profile.test.js
 Fronte e passo:         A1 · onda 1 · passo 3 di §6 (dopo F-008 e F-009 chiusi)
-Cosa ho verificato:     F-009 chiuso: due prove cadute con «200 !== 403» e poi
-                        passate · test/roles-matrix.test.js · «il nutrizionista
-                        non cambia la password del coach» e «il nutricoach non
-                        cambia la password del coach»; build verde
-Cosa NON ho verificato: il deploy della 5.64.108 su Render; le attese di A1 senza
-                        prova nominata; F-006 (A12) aperto
+Cosa ho verificato:     /api/terms (test/public-routes.test.js) e /api/terms/accept
+                        (test/security-http.test.js: 401 senza sessione, 400 con
+                        un consenso che non è vero, 200 e la sessione lo dice);
+                        /api/login-info è citato da test/roles-matrix.test.js;
+                        build verde
+Cosa NON ho verificato: il deploy della 5.64.109 su Render; la revoca degli
+                        inviti e /api/me/* senza prova nominata; F-006 (A12) aperto
 Rischio lasciato:       F-005 è ancora un difetto chiuso senza prova (debito, onda 4)
 ```
 

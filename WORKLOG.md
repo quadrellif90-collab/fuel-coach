@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.108 (F-009 corretto: la
-password del coach la cambia il coach o l’amministratore).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.109 (A1: le condizioni d’uso
+provate, e `/api/login-info` citato).
+
+## Rilascio 5.64.109 — le condizioni d’uso e i nomi delle prove
+
+- **Cosa ha chiesto il piano**: finire le attese di A1 che non hanno una prova
+  nominata.
+- **Cosa ho fatto**:
+  1. **`/api/terms/accept`** in `test/security-http.test.js`, con l’atleta vero:
+     senza sessione `401`, con un consenso che non è `true` `400`, con
+     `accept: true` `200`, e `/api/session` passa da `termsAccepted: false` a
+     `true`. La prova passa: **non c’era un difetto**, mancava la prova.
+  2. **`/api/terms`**: aveva già la prova in `test/public-routes.test.js`; ora è
+     nominata nella matrice, insieme a `/api/login-info` («login-info dopo» in
+     `test/roles-matrix.test.js`).
+- **Cosa resta ad A1** (scritto in `audit/STATE.md`): la revoca di un invito
+  (`POST /api/invites/revoke`, senza prova), poi `/api/me/export` e la
+  cancellazione dei propri dati; `/api/logout` ha già la prova in
+  `test/workflows.test.js` e va solo citata.
+- **Prove**: la suite intera passa e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.109 su Render.
 
 ## Rilascio 5.64.108 — la password del coach
 

@@ -37,9 +37,9 @@ quando il codice fa altro.
 | /api/session | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice la persona; per chi non ha sessione `role: null`, non `401` | test/roles-matrix.test.js · «dopo l'uscita la sessione è chiusa» |
 | /api/login | POST | 200/401/429 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | credenziali giuste 200, sbagliate 401, troppi tentativi 429 (blocco di dieci minuti per indirizzo) | test/security-http.test.js · «credenziali sbagliate: 401» e «dopo troppi tentativi il server risponde 429» |
 | /api/logout | — | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | chiude la sessione e il cookie smette di valere | — |
-| /api/login-info | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice quali accessi esistono e se serve il secondo fattore | — |
-| /api/terms | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il testo delle condizioni, pubblico | — |
-| /api/terms/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | consenso esplicito, registrato con versione e data | — |
+| /api/login-info | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | dice quali accessi esistono e se serve il secondo fattore | test/roles-matrix.test.js · «login-info dopo» |
+| /api/terms | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il testo delle condizioni, pubblico | test/public-routes.test.js · «le condizioni d’uso portano la versione del server» |
+| /api/terms/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | consenso esplicito, registrato con versione e data | test/security-http.test.js · «senza sessione non si accetta», «serve un consenso esplicito», «l’accettazione si legge dalla sessione» |
 | /api/invite/* | — | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | 200/404 | il link è pubblico; usato o revocato risponde 404 | test/invite-profile.test.js · «il link usato non vale più» |
 | /api/invites | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | creare l'invito crea atleta e accesso; l'atleta non invita | — |
 | /api/invites/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revoca dell'invito | — |

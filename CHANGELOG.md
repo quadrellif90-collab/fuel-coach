@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.109] — 2026-12-09
+
+### Le condizioni d’uso si accettano con un consenso esplicito, ed è provato
+
+- **`/api/terms`**: il testo delle condizioni è pubblico e porta la versione del
+  server e i documenti (`/PRIVACY.md`); la prova era già in
+  `test/public-routes.test.js` e ora è nominata nella matrice.
+- **`/api/terms/accept`** (`test/security-http.test.js`, asserzioni nuove):
+  - senza sessione → `401`;
+  - con un consenso che non è `true` (per esempio `"sì"`) → `400`;
+  - con `accept: true` → `200`, e da quel momento `/api/session` dice
+    `termsAccepted: true` (prima era `false`);
+  - al primo accesso la sessione dice `termsAccepted: false`: è la schermata del
+    consenso che il client apre prima dell’archivio.
+- **`/api/login-info`**: aveva già la prova in `test/roles-matrix.test.js`
+  («login-info dopo»); ora è nominata nella matrice.
+- **Nessuna riga di codice è cambiata**: erano prove mancanti, non difetti. Le
+  righe `/api/terms`, `/api/terms/*` e `/api/login-info` di A1 hanno ora una
+  prova nella colonna `Prova`.
+
 ## [5.64.108] — 2026-12-09
 
 ### F-009 corretto: la password del coach la cambia il coach, non chi entra per la dieta

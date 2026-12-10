@@ -21,6 +21,14 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.ok(!JSON.stringify(state.auth).includes('hash'));assert.ok(!state.mfa);
  assert.equal((await req('POST','/api/code',coach,{id,code:fresh})).status,200);
  const athlete=(await login(state.auth[id].user,fresh)).body.token;
+ /* Le condizioni d'uso si accettano al primo accesso, con un consenso esplicito:
+    senza sessione non si accetta, un consenso che non è `true` è 400, e dopo
+    l'accettazione la sessione lo dice. */
+ assert.equal((await req('GET','/api/session',athlete)).body.termsAccepted,false,'al primo accesso le condizioni non sono accettate');
+ assert.equal((await req('POST','/api/terms/accept','',{accept:true})).status,401,'senza sessione non si accetta');
+ assert.equal((await req('POST','/api/terms/accept',athlete,{accept:'sì'})).status,400,'serve un consenso esplicito');
+ assert.equal((await req('POST','/api/terms/accept',athlete,{accept:true})).status,200,'con il consenso si accetta');
+ assert.equal((await req('GET','/api/session',athlete)).body.termsAccepted,true,'l’accettazione si legge dalla sessione');
  assert.equal((await req('POST','/api/coach-password',athlete,{oldPass:pass,newPass:pass})).status,403);
  fs.mkdirSync(path.join(dir,'state.json.tmp'));
  const denied=await req('POST','/api/code',coach,{id,regenerate:true});assert.equal(denied.status,503);
