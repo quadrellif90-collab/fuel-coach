@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.104** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.105** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -259,7 +259,7 @@ Il coach **non è più una credenziale pre-creata**: dal 4.44.32 è un account d
 
 La versione 3.4.2 ripristina una volta gli archivi già esistenti: password coach iniziale, nuovi codici per gli atleti (visibili al coach in **Amministrazione → Utenti**) e password amministratore rigenerata, con la consueta finestra **Configura ora l'amministratore**. Le sessioni aperte vengono chiuse e occorre accedere di nuovo. La 3.5.0 non ripete quel ripristino: la migrazione allo schema v8 è additiva e conserva credenziali e tema.
 
-Gli atleti possono cambiare la propria password dal profilo; il coach può reimpostare la password di un atleta dalla scheda atleta.
+Gli atleti possono cambiare la propria password dal profilo; il coach (o il nutricoach, quando allena lui) reimposta la password di un atleta dalla scheda atleta, e il nutrizionista no.
 
 ### Amministratore del sito
 

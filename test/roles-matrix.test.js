@@ -319,6 +319,15 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     assert.equal(answer.body.code, 'channels-role-required');
   }
   assert.equal((await request('POST', '/api/admin/staff', nutri, { name: 'X', user: 'qa.x.nutri', role: 'coach' })).status, 403);
+  /* La password di un atleta è un **accesso**, non una scrittura della dieta: la
+     imposta il coach che lo allena, non il nutrizionista. Oggi la guardia della
+     rotta è `isStaff`, quindi il nutrizionista passa: questa prova deve cadere
+     finché la regola non è quella vera. */
+  const nutriCode = await request('POST', '/api/code', nutri, {
+    id: athleteId, code: crypto.randomBytes(12).toString('hex')
+  });
+  assert.equal(nutriCode.status, 403, 'il nutrizionista non imposta la password di un atleta');
+  assert.equal(nutriCode.body.code, 'athletes-role-required');
 
   /* ---------------- atleta ---------------- */
   const athleteState = is('atleta: legge il proprio spazio', await request('GET', '/api/state', athlete), 200);
@@ -436,6 +445,15 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
 
   const athleteAfter = is('atleta: i destinatari dopo', await request('GET', '/api/messages', athlete), 200);
   assert.ok(!athleteAfter.counterparts.some(row => row.role === 'coach' && !row.id), 'l’atleta non vede un coach che non c’è');
+
+  /* Il nutricoach è un coach: la password di un atleta la imposta lui, come il
+     coach. È l'ultima verifica del giro perché impostarla chiude le sessioni di
+     quell'atleta, e si rientra con la password nuova. */
+  const nutricoachCode = await request('POST', '/api/code', nutricoach, {
+    id: athleteId, code: crypto.randomBytes(12).toString('hex')
+  });
+  assert.equal(nutricoachCode.status, 200, 'il nutricoach imposta la password di un atleta come il coach');
+  assert.equal(nutricoachCode.body.passwordSet, true);
 
   const infoAfter = is('login-info dopo', await request('GET', '/api/login-info'), 200);
   assert.equal(infoAfter.coachPasswordFromEnv, false, 'la pagina di accesso non parla più di una password del coach');

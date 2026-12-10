@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.104';
+let APP_VERSION = '5.64.105';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5199,7 +5199,14 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if ((pathname === '/api/code' || pathname === '/api/admin/athlete-password') && req.method === 'POST') {
-    if (!access.isStaff(sess.role) || (pathname.indexOf('/admin/') >= 0 && sess.role !== 'admin')) return sendJson(res, 403, { error: 'accesso non consentito' });
+    /* Impostare la password di un atleta è un **accesso**, non una scrittura
+       della dieta: vale per chi ha `athletes:write` (coach, nutricoach,
+       amministratore) e non per il nutrizionista, che pure entra nel
+       gestionale. La variante sotto `/admin/` resta del solo amministratore. */
+    const canSetAthletePassword = access.can(sess.role, 'athletes:write');
+    if (!canSetAthletePassword || (pathname.indexOf('/admin/') >= 0 && sess.role !== 'admin')) {
+      return sendJson(res, 403, { error: 'impostare la password di un atleta spetta al coach o all’amministratore', code: 'athletes-role-required' });
+    }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio non pronto' });
     const body = (await bodyJson(req)) || {};
     const entry = state.auth[body.id];

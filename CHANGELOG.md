@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.105] — 2026-12-09
+
+### F-007 corretto: la password di un atleta la imposta chi allena, non la nutrizione
+
+- **La regola decisa** (dall’utente, in chat): la password di un atleta la
+  imposta **solo il coach, sui propri atleti**; il nutricoach allo stesso modo,
+  quando è lui il coach di quell’atleta.
+- **Il difetto**: `POST /api/code` si fidava di `isStaff`, quindi anche il
+  **nutrizionista** — che non ha `athletes:write` — poteva impostare la password
+  di qualunque atleta. La rotta rispondeva `accesso non consentito` senza dire
+  quale permesso mancava.
+- **La correzione**: la guardia ora è il permesso che esiste già,
+  `access.can(sess.role, 'athletes:write')` — coach, nutricoach e amministratore;
+  la variante `/api/admin/athlete-password` resta del solo amministratore; il
+  rifiuto porta il codice `athletes-role-required`, così il client sa cosa aprire.
+- **La prova, scritta prima della correzione**: in `test/roles-matrix.test.js`,
+  «il nutrizionista non imposta la password di un atleta» (403) e «il nutricoach
+  imposta la password di un atleta come il coach» (200). La prima è caduta con
+  `200 !== 403` nella build del 5.64.104, cioè per il motivo giusto.
+- **La metà della decisione che il modello non sa esprimere** (`F-010`, `S2`,
+  aperto): il legame **atleta → coach** non esiste — lo staff vede tutti gli
+  atleti dell’installazione, e la proprietà vive solo nei gruppi. «Sui propri
+  atleti» oggi coincide con «gli atleti dell’installazione». Introdurre il legame
+  è un cambio di schema sui dati delle persone: `audit/PLAN.md` §11.5 dice di
+  fermarsi e chiedere, e la domanda è in `FINDINGS.md` con le due strade.
+
 ## [5.64.104] — 2026-12-09
 
 ### L’inventario che non può invecchiare, e il protocollo per chi arriva dopo

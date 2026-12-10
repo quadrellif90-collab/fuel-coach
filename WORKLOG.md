@@ -1,8 +1,35 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.104 (l’inventario della
-superficie che non può invecchiare, e il protocollo per un agente che cambia
-modello).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.105 (F-007 corretto: la
+password di un atleta la imposta chi allena, non la nutrizione).
+
+## Rilascio 5.64.105 — il primo difetto del piano, chiuso con la prova davanti
+
+- **Cosa ha chiesto**: partire col piano, e alla domanda su F-007 ha risposto
+  «solo il coach sui propri atleti, il nutricoach lo stesso se ne è il coach»; e
+  «sì, prova prima, poi correzione».
+- **Cosa ho fatto, nell'ordine del piano**:
+  1. **Prova prima** (`test/roles-matrix.test.js`): il nutrizionista su
+     `POST /api/code` deve ricevere `403` con il codice `athletes-role-required`;
+     il nutricoach deve ricevere `200`. La prima è caduta nella build con
+     `200 !== 403`, cioè per il motivo giusto — non perché la prova fosse scritta
+     male.
+  2. **Correzione minima** (`server.js`): la guardia di `/api/code` era
+     `isStaff`; ora è `access.can(sess.role, 'athletes:write')`. Il permesso
+     esisteva già: nessun permesso nuovo, nessuna dipendenza nuova. La variante
+     `/api/admin/athlete-password` resta del solo amministratore, e il rifiuto
+     ora porta un codice che il client può aprire.
+  3. **La build verde** con tutta la suite (`publish_preview`).
+- **La metà che non si può correggere** (`F-010`, `S2`, aperto): «sui **propri**
+  atleti» non è esprimibile, perché l'atleta non ha un legame con un coach e lo
+  staff vede tutti gli atleti (`test/roles-matrix.test.js`: «il coach vede tutti
+  gli atleti»). Due strade, e la scelta è dell'utente: introdurre il legame
+  atleta → coach (cambio di schema, §11.5: fermarsi e chiedere), oppure tenere
+  la regola attuale e scriverla nei documenti come tale.
+- **Prove**: `test/roles-matrix.test.js`, due casi nuovi nel giro dei cinque
+  ruoli, un archivio vero e un server in processo.
+- **Non verificato**: il deploy della 5.64.105 su Render; e nessun fronte di
+  `audit/STATE.md` è ancora verificato.
 
 ## Rilascio 5.64.104 — la superficie in matrice, e le istruzioni per chi arriva
 

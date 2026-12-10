@@ -50,15 +50,16 @@ quando il codice fa altro.
 | /api/passkeys/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | l'accesso con la passkey è pubblico, la gestione vuole la sessione | — |
 | /api/passkeys | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | l'elenco delle proprie passkey, mai di un altro | — |
 | /api/security/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | secondo fattore della propria persona | — |
-| /api/coach-password | POST | ? | ? | ? | ? | ? | ? | ? | ? | primo avvio e cambio della password del coach | — |
-| /api/admin-claim | POST | ? | ? | ? | ? | ? | ? | ? | ? | presa in carico dell'installazione al primo avvio | — |
-| /api/code | POST | ? | ? | ? | ? | ? | ? | ? | ? | codice monouso per rientrare | — |
+| /api/coach-password | POST | 200/401 | 200 | 200 | 200/403 | 403 | 403 | 403 | 403 | senza sessione solo su installazione da configurare; il coach cambia la propria password conoscendo quella attuale (403 se sbagliata); l'amministratore assegna senza · **F-009: il nutrizionista e il nutricoach oggi passano la guardia `isStaff`** | test/security-http.test.js · «il coach cambia la propria password conoscendo quella attuale» (manca il caso del nutrizionista: 403) |
+| /api/admin-claim | POST | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | 200/403/409/429 | nessuna sessione richiesta: la rotta riconosce la password del coach; 403 se è sbagliata, 409 se non è disponibile (con `ADMIN_PASSWORD`, senza coach, o dopo 72 ore), 429 dopo troppi tentativi · **F-008: la prova copre solo il 429** | test/regression.test.js · «admin-claim applica il blocco per tentativi di password falliti» (solo il 429) |
+| /api/code | POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | imposta o rigenera la password di un atleta: chi ha `athletes:write` (coach, nutricoach, amministratore); il nutrizionista no · la proprietà per singolo atleta non esiste ancora: **F-010** | test/roles-matrix.test.js · «il nutrizionista non imposta la password di un atleta» e «il nutricoach imposta la password di un atleta come il coach» |
+
 | /api/admin-reset | POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con il token di ripristino dell'ambiente | — |
 | /api/ops/* | GET, POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con `x-backup-token`: copia, ricevuta, ripristino password | — |
 | /api/cron/* | POST | 403 | 403 | 403 | 403 | 403 | 403 | 403 | 403 | solo con il token del cron | — |
 | /api/ingest | POST | 401 | ? | ? | 200 | ? | 200 | 401 | 401 | token personale: automazioni di coach e nutricoach | — |
 | /api/ingest-token | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | genera il token personale di `POST /api/ingest` | — |
-| /api/athlete-password | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | lo staff imposta la password di un atleta | — |
+| /api/athlete-password | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200/403 | 200/403 | l'atleta cambia la **propria** password conoscendo quella attuale; `403` se l'amministratore ha spento «l'atleta può cambiare la propria password». Lo staff non la usa: la imposta da `/api/code` o dal pannello | test/security-http.test.js · «l'atleta cambia la propria password» |
 
 ## A2 — Ruoli, permessi e proprietà dei dati
 
