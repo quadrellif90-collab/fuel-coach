@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.107';
+let APP_VERSION = '5.64.108';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3343,7 +3343,16 @@ async function api(req, res, pathname, searchParams) {
      4.44.32 la password vive nella riga dello staff con l'utente `coach`, non in
      una credenziale a parte: chi la cambia qui cambia quel conto. */
   if (pathname === '/api/coach-password' && req.method === 'POST') {
-    if (sess && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
+    /* La password è quella dell'accesso `coach`: la cambia il coach stesso, o
+       l'amministratore senza conoscerla. Il nutrizionista e il nutricoach non la
+       toccano, nemmeno conoscendola: chi entra per la dieta non deve poter
+       chiudere fuori chi allena. */
+    if (sess && sess.role !== 'admin' && sess.role !== 'coach') {
+      return sendJson(res, 403, {
+        error: 'la password del coach la cambia il coach o l’amministratore',
+        code: 'coach-password-role-required'
+      });
+    }
     /* Senza sessione si imposta la password soltanto su un'installazione ancora
        da configurare. Con l'amministratore già attivo, un account coach eliminato
        dal pannello non deve potersi ricreare da fuori: la password la assegna

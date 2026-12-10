@@ -294,6 +294,12 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   }), 200);
   /* Nemmeno il nutricoach ha un canale di notifica proprio: quello è del coach. */
   assert.equal((await request('GET', '/api/channels', nutricoach)).body.code, 'channels-role-required');
+  /* E la password dell'accesso `coach` non è sua, nemmeno conoscendola. */
+  const nutricoachPass = await request('POST', '/api/coach-password', nutricoach, {
+    oldPass: coachPass, newPass: 'password-lunga-nuova'
+  });
+  assert.equal(nutricoachPass.status, 403, 'il nutricoach non cambia la password del coach');
+  assert.equal(nutricoachPass.body.code, 'coach-password-role-required');
   /* I divieti del nutrizionista: l'allenamento non è suo, nemmeno passando dagli
      eventi del calendario. */
   const nutriCalendar = await request('POST', '/api/calendar/events', nutri, {
@@ -352,6 +358,15 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   });
   assert.equal(steal.status, 403, 'un coach non si prende l’atleta di un altro');
   assert.equal(steal.body.code, 'athletes-own-coach');
+  /* F-009 — la password dell'accesso `coach` la cambia il coach stesso o
+     l'amministratore: il nutrizionista e il nutricoach non la toccano, nemmeno
+     conoscendola. Oggi la guardia è `isStaff`, quindi passano: questa prova deve
+     cadere finché la regola non è quella vera. */
+  const nutriCoachPass = await request('POST', '/api/coach-password', nutri, {
+    oldPass: coachPass, newPass: 'password-lunga-nuova'
+  });
+  assert.equal(nutriCoachPass.status, 403, 'il nutrizionista non cambia la password del coach');
+  assert.equal(nutriCoachPass.body.code, 'coach-password-role-required');
   const foreignCode = await request('POST', '/api/code', coachTwo, {
     id: ownedAthlete.id, code: crypto.randomBytes(12).toString('hex')
   });

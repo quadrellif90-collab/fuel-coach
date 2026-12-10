@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.107 (prove di A1 e i quattro
-casi di F-008, chiuso «senza difetto»).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.108 (F-009 corretto: la
+password del coach la cambia il coach o l’amministratore).
+
+## Rilascio 5.64.108 — la password del coach
+
+- **Cosa ha chiesto il piano**: F-009, prova prima e correzione dopo.
+- **La prova, scritta prima** (`test/roles-matrix.test.js`): il nutrizionista e il
+  nutricoach chiamano `POST /api/coach-password` con la password **vera** del
+  coach e devono ricevere `403 coach-password-role-required`. Il primo giro è
+  caduto con `200 !== 403` — cioè per il motivo giusto: la guardia era `isStaff`
+  e la rotta rispondeva senza un codice.
+- **La correzione** (`server.js`): la guardia lascia passare solo `admin` e
+  `coach`, prima della lettura del corpo; l’amministratore assegna senza la
+  vecchia, il coach la cambia conoscendola. Nutrizionista e nutricoach ricevono
+  `403 coach-password-role-required`.
+- **La UI era già coerente**: chi ha un account personale usa `/api/me/password`
+  dal proprio profilo; `/api/coach-password` resta l’accesso storico. Nessuna
+  modifica all’interfaccia, e nessuna alla password personale.
+- **Prove**: due casi nuovi nel giro dei cinque ruoli; «il coach cambia la propria
+  password» resta in `test/security-http.test.js`. Build verde.
+- **Non verificato**: il deploy della 5.64.108 su Render.
 
 ## Rilascio 5.64.107 — le prove di A1, e F-008
 

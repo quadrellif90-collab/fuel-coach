@@ -1,7 +1,7 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.107** (prove di A1: `/api/login`
-con 401 e 429, e i quattro casi di F-008, chiuso «senza difetto»; resta aperto F-009).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.108** (F-009 corretto con due
+prove cadute prima; l'onda 1 non ha più difetti aperti in A2).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,33 +10,31 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**F-009 (`/api/coach-password`): la prova prima, poi la correzione.**
+**Onda 1 · passo 3 di A1: le attese che non hanno ancora una prova nominata.**
 
-1. Scrivere in `test/security-http.test.js` la prova che **deve cadere**: il
-   nutrizionista e il nutricoach chiamano `POST /api/coach-password` e devono
-   ricevere `403` («riservato al coach o all’amministratore»); oggi la guardia è
-   `isStaff`, quindi passano.
-2. Correggere la guardia della rotta con il permesso che esiste già o con
-   `access.isCoachRole` più l’amministratore, senza inventare permessi; il rifiuto
-   porta un codice che il client sa aprire.
-3. Poi tornare alle attese di A1 ancora senza prova: `/api/logout`,
-   `/api/login-info`, `/api/terms` (GET e POST), la revoca degli inviti e
-   `/api/me/*` che non hanno una prova nominata nella matrice.
+1. Aprire `audit/MATRIX.md`, riga per riga di A1, e segnare quali famiglie hanno
+   una prova nella colonna `Prova` e quali no. La prima **senza** prova è il
+   prossimo lavoro: oggi sono `/api/logout`, `/api/login-info`, `/api/terms`
+   (GET e POST), la revoca degli inviti e `/api/me/*` che non hanno una prova
+   nominata.
+2. Scrivere quella prova in `test/security-http.test.js` (che ha già l'impianto,
+   con il server in processo e la porta effimera), o in un file suo se le
+   installazioni servono diverse, e tenerla verde.
+3. Poi aprire `A3` (onda 2) solo dopo che A1 ha una prova per ogni attesa.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  prova che fallisce per F-009: nutrizionista e nutricoach
-                        su POST /api/coach-password devono ricevere 403
-Fronte e passo:         A1 e A2 · onda 1 · passo 3 (F-008 chiuso) e passo 5 di §6
-Cosa ho verificato:     F-008 chiuso «senza difetto» con la prova vera
-                        (test/admin-claim.test.js: env, senza coach, 72 ore,
-                        password valida) e /api/login con 401 e 429
-                        (test/security-http.test.js); build verde
-Cosa NON ho verificato: il deploy della 5.64.107 su Render; F-009 aperto; le
-                        altre attese di A1 senza prova nominata
-Rischio lasciato:       F-009 (S2): /api/coach-password accetta ogni staff, e un
-                        nutrizionista può cambiare la password del coach
+Prossimo passo esatto:  la prima attesa di A1 senza prova nominata (elenco
+                        sopra) in test/security-http.test.js
+Fronte e passo:         A1 · onda 1 · passo 3 di §6 (dopo F-008 e F-009 chiusi)
+Cosa ho verificato:     F-009 chiuso: due prove cadute con «200 !== 403» e poi
+                        passate · test/roles-matrix.test.js · «il nutrizionista
+                        non cambia la password del coach» e «il nutricoach non
+                        cambia la password del coach»; build verde
+Cosa NON ho verificato: il deploy della 5.64.108 su Render; le attese di A1 senza
+                        prova nominata; F-006 (A12) aperto
+Rischio lasciato:       F-005 è ancora un difetto chiuso senza prova (debito, onda 4)
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -53,7 +51,7 @@ di dieci rilasci fa vale meno.
 | Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |
 |---|---|---|---|---|---|---|
 | A1 | 1 | in corso | test/security-http.test.js · /api/login 200/401/429 · test/admin-claim.test.js · i quattro casi di F-008 | 5.64.107 | 09/12/2026 | — |
-| A2 | 1 | difetti aperti | audit/MATRIX.md · inventario completo, attese parziali; F-009 | 5.64.107 | 09/12/2026 | — |
+| A2 | 1 | in corso | test/roles-matrix.test.js · F-007, F-009 e F-010 chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
 | A3 | 2 | da fare | — | — | — | — |
 | A4 | 3 | da fare | — | — | — | — |
 | A5 | 3 | da fare | — | — | — | — |
@@ -67,10 +65,9 @@ di dieci rilasci fa vale meno.
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |
 
-Fuori dalla tabella, ma da sapere: sono **aperti** `F-009` (fronte A2, `/api/coach-password`
-accetta ogni staff) e `F-006` (fronte A12, `S3`); e resta **un difetto chiuso senza prova**
-(`F-005`, fronte A9). I chiusi con prova sono `F-001`–`F-004`, `F-007` e `F-010`; `F-008`
-è chiuso «senza difetto», perché mancava la prova e non il codice.
+Fuori dalla tabella, ma da sapere: fra i difetti resta aperto solo `F-006` (fronte A12,
+`S3`); i chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009` e `F-010`; `F-008` è
+chiuso «senza difetto» (mancava la prova, non la correzione); `F-005` è debito.
 
 ## Onde
 

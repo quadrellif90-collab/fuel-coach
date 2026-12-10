@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.64.108] — 2026-12-09
+
+### F-009 corretto: la password del coach la cambia il coach, non chi entra per la dieta
+
+- **La regola**: la password dell’accesso `coach` la cambia **il coach stesso** o
+  **l’amministratore** (che può assegnarla senza conoscerla). Il nutrizionista e
+  il nutricoach non la toccano, **nemmeno conoscendola**: chi entra per la dieta
+  non deve poter chiudere fuori chi allena.
+- **Il difetto**: `POST /api/coach-password` si fermava solo su `isStaff`, quindi
+  ogni persona dello staff passava e il testo dell’errore («riservato a coach e
+  amministratore») non corrispondeva alla regola. Con la password attuale, il
+  nutrizionista riusciva a cambiarla.
+- **La correzione**: la guardia tiene solo `admin` e `coach`, prima della lettura
+  del corpo (T1), e il rifiuto porta `403 coach-password-role-required`.
+- **Le prove, scritte prima e cadute per il motivo giusto**: «il nutrizionista non
+  cambia la password del coach» e «il nutricoach non cambia la password del coach»
+  in `test/roles-matrix.test.js`, entrambe con la password **vera** del coach
+  (`200 !== 403` nella build prima della correzione). «Il coach cambia la propria
+  password conoscendo quella attuale» resta in `test/security-http.test.js`.
+- **La UI era già coerente**: chi ha un account personale usa `/api/me/password`
+  dal proprio profilo; `/api/coach-password` era raggiungibile solo dall’accesso
+  storico. Nessuna modifica all’interfaccia.
+
 ## [5.64.107] — 2026-12-09
 
 ### Le prove di A1: l’accesso con 401 e 429, e i quattro casi di F-008
