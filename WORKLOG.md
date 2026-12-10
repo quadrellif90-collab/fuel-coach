@@ -1,7 +1,32 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.106 (F-010 corretto: il
-legame atleta → coach, con migrazione e prova).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.107 (prove di A1 e i quattro
+casi di F-008, chiuso «senza difetto»).
+
+## Rilascio 5.64.107 — le prove di A1, e F-008
+
+- **Cosa ho chiesto al piano**: il prossimo passo era «la prima attesa di A1
+  senza prova»; poi i quattro casi di F-008.
+- **Cosa ho fatto**:
+  1. `/api/login` in `test/security-http.test.js`: `401` con le credenziali
+     sbagliate e `429` dopo **troppi tentativi**. Il blocco si prova per
+     ultimo, perché chiude l’accesso da quell’indirizzo per dieci minuti: è il
+     motivo per cui la prova mancava.
+  2. **F-008** in `test/admin-claim.test.js` (file nuovo, quattro
+     installazioni usa e getta): con `ADMIN_PASSWORD` → `409`; senza coach →
+     `409`; dopo **72 ore** (data di creazione spostata nell’archivio e riavvio)
+     → `409`; password generata e valida → `403` con il coach sbagliato, `400`
+     con una nuova password corta, `200` con una valida, **l’amministratore entra**
+     con quella scelta e una seconda volta è `409`.
+- **Cosa NON era**: F-008 non era un difetto del codice — `adminClaimAvailable()`
+  ha già le quattro condizioni. Era una prova mancante. Il registro ha ora lo
+  stato `senza difetto`, invece di chiamare «corretto» ciò che non era rotto.
+- **Errori miei, durante la prova** (corretti nella prova, non nel codice): il
+  primo giro leggeva l’archivio prima che esistesse (il primo avvio tiene lo
+  stato in memoria), e il secondo chiamava `file` come una funzione. Nessuno dei
+  due ha toccato il prodotto.
+- **Prove**: la suite intera passa (788 prove) e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.107 su Render.
 
 ## Rilascio 5.64.106 — la proprietà dell’atleta
 

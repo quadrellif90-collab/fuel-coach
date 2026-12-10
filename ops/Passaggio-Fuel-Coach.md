@@ -66,6 +66,11 @@
 6. **Assistente** (nel proprio profilo): lo stato dice se l’account è collegato o
    la chiave è configurata, da dove arriva e se l’indirizzo del fornitore è ancora
    ammesso. L’amministratore vede solo se ognuno l’ha collegato, senza chiavi.
+7. **Configurazione iniziale dell’amministratore**: `POST /api/admin-claim`
+   risponde `409` quando la finestra è chiusa (con `ADMIN_PASSWORD`, senza coach,
+   o dopo 72 ore) e `200` una volta sola con la password del coach e una nuova
+   password di almeno dieci caratteri. Dopo la prima volta è di nuovo `409`: la
+   password dell’amministratore si cambia dall’app.
 
 ## Limiti noti
 

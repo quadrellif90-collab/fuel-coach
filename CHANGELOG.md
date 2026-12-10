@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.107] — 2026-12-09
+
+### Le prove di A1: l’accesso con 401 e 429, e i quattro casi di F-008
+
+- **`/api/login`** (`test/security-http.test.js`): la porta dice 200 con le
+  credenziali giuste (già provato), `401` con quelle sbagliate, e dopo **troppi
+  tentativi** `429` con «troppi tentativi». La prova del blocco si fa per ultima,
+  perché chiude l’accesso da quell’indirizzo per dieci minuti — ed è per questo
+  che mancava.
+- **F-008 chiuso «senza difetto»** (`test/admin-claim.test.js`, file nuovo, con
+  quattro installazioni usa e getta): la finestra dell’amministratore si apre solo
+  con **le condizioni vere**, una per volta:
+  - con `ADMIN_PASSWORD` nell’ambiente → `409` e il motivo dice quale variabile
+    la gestisce;
+  - senza un accesso coach → `409 non è più disponibile`;
+  - dopo la **finestra di 72 ore** (la data di creazione si sposta
+    nell’archivio e si riavvia) → `409`;
+  - con la password generata e valida → `403` con la password del coach
+    sbagliata, `400` con una nuova password troppo corta, `200` con una valida;
+    l’amministratore **entra** con quella scelta, e una seconda volta è `409`.
+- **Nessuna riga di codice è cambiata**: `adminClaimAvailable()` aveva già le
+  quattro condizioni; mancava la prova, e ora c’è. Il vocabolario del registro ha
+  lo stato `senza difetto`, invece di chiamare «corretto» ciò che non era rotto.
+- **Prove**: due asserzioni nuove nel file della sicurezza e un file nuovo di
+  quattro casi; la build le esegue tutte (788 prove).
+
 ## [5.64.106] — 2026-12-09
 
 ### F-010 corretto: la password la imposta il coach dell’atleta, e la proprietà non si ruba

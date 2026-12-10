@@ -501,6 +501,11 @@ Un difetto corretto ma senza una prova che lo tenga chiuso si registra come
 separato apposta, perché è la prima cosa che un altro agente deve poter vedere:
 il codice è cambiato e niente impedisce al difetto di tornare.
 
+Un sospetto che si rivela **non** un difetto — mancava la prova, non la
+correzione — si registra `senza difetto`: porta la prova e il rilascio come un
+`corretto`, ma si conta a parte, perché non ha corretto niente e non deve
+gonfiare il numero dei difetti chiusi.
+
 ---
 
 ## 9. Cosa qui non si può verificare (e resta dichiarato)

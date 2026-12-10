@@ -107,4 +107,17 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
  assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');
  assert.equal((await req('GET','/opsz')).status,200);
+ /* La porta dell'accesso: con le credenziali giuste 200 (usato sopra), sbagliate
+    401, e dopo troppi tentativi 429. Si prova per ultima: il blocco chiude
+    l'accesso da quell'indirizzo per dieci minuti. */
+ const wrong=await login('coach','password-sbagliata');
+ assert.equal(wrong.status,401,'credenziali sbagliate: 401');
+ let blocked=null;
+ for(let i=0;i<12&&!blocked;i+=1){
+   const answer=await login('coach','password-sbagliata-'+i);
+   if(answer.status===429)blocked=answer;
+   else assert.equal(answer.status,401,'ogni tentativo sbagliato risponde 401: '+JSON.stringify(answer.body));
+ }
+ assert.ok(blocked,'dopo troppi tentativi il server risponde 429');
+ assert.match(blocked.body.error,/troppi tentativi/,'il 429 dice che si è tentato troppo');
 });

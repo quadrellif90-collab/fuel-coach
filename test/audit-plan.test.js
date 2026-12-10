@@ -120,6 +120,25 @@ test('un difetto chiuso senza prova è debito, non chiusura', function () {
   assert.equal(dichiarato.counts.closed, 0);
 });
 
+test('senza difetto non si chiama «corretto»: vuole la prova e si conta a parte', function () {
+  const senzaProva = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-006', 'S2', 'A1', 'P3', 'sintomo', 'causa', 'nessuna', '—', '5.64.107', 'senza difetto']);
+    }
+  }));
+  assert.ok(senzaProva.problems.some(function (line) { return line.indexOf('senza la prova') >= 0; }), senzaProva.problems.join(' · '));
+
+  const dichiarato = audit.checkTexts(texts({
+    findings: function () {
+      return findingRow(['F-006', 'S2', 'A1', 'P3', 'sintomo', 'causa', 'nessuna', 'test/x.test.js · «caso»', '5.64.107', 'senza difetto']);
+    }
+  }));
+  assert.deepEqual(dichiarato.problems, []);
+  assert.equal(dichiarato.counts.noDefect, 1, 'si conta a parte');
+  assert.equal(dichiarato.counts.closed, 0, 'non è una correzione');
+  assert.equal(dichiarato.counts.unproven, 0);
+});
+
 test('gravità e rilascio si controllano, non si sperano', function () {
   const gravita = audit.checkTexts(texts({
     findings: function () {

@@ -1,7 +1,7 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.106** (F-010 corretto: legame
-atleta → coach, migrazione v18 e due prove; resta aperto F-009).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.107** (prove di A1: `/api/login`
+con 401 e 429, e i quattro casi di F-008, chiuso «senza difetto»; resta aperto F-009).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,34 +10,33 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · passo 3 di A1 (finire le prove di A1).**
+**F-009 (`/api/coach-password`): la prova prima, poi la correzione.**
 
-1. Aprire `test/security-http.test.js` e `test/roles-matrix.test.js` e segnare,
-   riga per riga della matrice A1, quali famiglie hanno una prova e quali no.
-   La prima attesa di A1 **senza** prova è il prossimo lavoro (passo 5 del §6):
-   oggi senza prova sono `/api/login` (429 compreso), `/api/logout`,
-   `/api/login-info`, `/api/terms`, la revoca degli inviti e `/api/me/*`.
-2. Portare a termine la prova di F-008 (`/api/admin-claim`): i quattro casi di
-   disponibilità (con `ADMIN_PASSWORD` → 409, senza coach → 409, finestra di 72
-   ore scaduta → 409, password generata e valida → 200).
-3. Poi F-009 (`/api/coach-password` restringe a coach e amministratore) con la
-   sua prova.
+1. Scrivere in `test/security-http.test.js` la prova che **deve cadere**: il
+   nutrizionista e il nutricoach chiamano `POST /api/coach-password` e devono
+   ricevere `403` («riservato al coach o all’amministratore»); oggi la guardia è
+   `isStaff`, quindi passano.
+2. Correggere la guardia della rotta con il permesso che esiste già o con
+   `access.isCoachRole` più l’amministratore, senza inventare permessi; il rifiuto
+   porta un codice che il client sa aprire.
+3. Poi tornare alle attese di A1 ancora senza prova: `/api/logout`,
+   `/api/login-info`, `/api/terms` (GET e POST), la revoca degli inviti e
+   `/api/me/*` che non hanno una prova nominata nella matrice.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  la prima attesa di A1 senza prova (elenco sopra) in
-                        test/security-http.test.js; in alternativa i quattro casi
-                        di F-008 in test/roles-matrix.test.js
-Fronte e passo:         A1 e A2 · onda 1 · passo 3 e 5 di §6
-Cosa ho verificato:     F-010 chiuso: due prove cadute con «200 !== 403» prima
-                        della correzione e poi passate · proprietà dell'atleta
-                        (coachId, migrazione v18) e migrazione provata in
-                        test/migrations.test.js
-Cosa NON ho verificato: il deploy della 5.64.106 su Render; le altre famiglie di
-                        A1 senza prova; F-008 e F-009 aperti
-Rischio lasciato:       F-009 (S2): /api/coach-password accetta ogni staff anche se
-                        il messaggio dice «riservato a coach e amministratore»
+Prossimo passo esatto:  prova che fallisce per F-009: nutrizionista e nutricoach
+                        su POST /api/coach-password devono ricevere 403
+Fronte e passo:         A1 e A2 · onda 1 · passo 3 (F-008 chiuso) e passo 5 di §6
+Cosa ho verificato:     F-008 chiuso «senza difetto» con la prova vera
+                        (test/admin-claim.test.js: env, senza coach, 72 ore,
+                        password valida) e /api/login con 401 e 429
+                        (test/security-http.test.js); build verde
+Cosa NON ho verificato: il deploy della 5.64.107 su Render; F-009 aperto; le
+                        altre attese di A1 senza prova nominata
+Rischio lasciato:       F-009 (S2): /api/coach-password accetta ogni staff, e un
+                        nutrizionista può cambiare la password del coach
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -53,8 +52,8 @@ di dieci rilasci fa vale meno.
 
 | Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |
 |---|---|---|---|---|---|---|
-| A1 | 1 | in corso | test/roles-matrix.test.js · «il nutrizionista non imposta la password di un atleta» (una famiglia su undici) | 5.64.105 | 09/12/2026 | — |
-| A2 | 1 | difetti aperti | audit/MATRIX.md · inventario completo, attese parziali; F-008 e F-009 | 5.64.106 | 09/12/2026 | — |
+| A1 | 1 | in corso | test/security-http.test.js · /api/login 200/401/429 · test/admin-claim.test.js · i quattro casi di F-008 | 5.64.107 | 09/12/2026 | — |
+| A2 | 1 | difetti aperti | audit/MATRIX.md · inventario completo, attese parziali; F-009 | 5.64.107 | 09/12/2026 | — |
 | A3 | 2 | da fare | — | — | — | — |
 | A4 | 3 | da fare | — | — | — | — |
 | A5 | 3 | da fare | — | — | — | — |
@@ -68,11 +67,10 @@ di dieci rilasci fa vale meno.
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |
 
-Fuori dalla tabella, ma da sapere: sono **aperti** `F-008` (fronte A2, `/api/admin-claim`:
-la prova copre solo il rate limit, non i quattro casi di disponibilità) e `F-009`
-(fronte A2, `/api/coach-password` accetta ogni staff), più `F-006` (fronte A12, `S3`); e
-resta **un difetto chiuso senza prova** (`F-005`, fronte A9). I chiusi con prova
-davanti sono `F-007` e `F-010`, e le prove sono quelle nominate nelle loro righe.
+Fuori dalla tabella, ma da sapere: sono **aperti** `F-009` (fronte A2, `/api/coach-password`
+accetta ogni staff) e `F-006` (fronte A12, `S3`); e resta **un difetto chiuso senza prova**
+(`F-005`, fronte A9). I chiusi con prova sono `F-001`–`F-004`, `F-007` e `F-010`; `F-008`
+è chiuso «senza difetto», perché mancava la prova e non il codice.
 
 ## Onde
 

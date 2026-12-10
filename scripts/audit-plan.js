@@ -24,8 +24,10 @@ const STATUSES = ['da fare', 'in corso', 'verificato', 'difetti aperti'];
 const SEVERITIES = ['S1', 'S2', 'S3'];
 /* `corretto senza prova` è uno stato vero, non una scorciatoia: dice che la
    correzione c'è ma nessuna prova la tiene chiusa. È il debito da pagare, e
-   senza una colonna sua si confonderebbe con un difetto chiuso per bene. */
-const FINDING_STATES = ['aperto', 'corretto', 'corretto senza prova'];
+   senza una colonna sua si confonderebbe con un difetto chiuso per bene.
+   `senza difetto` dice che il difetto non c'era: mancava la prova, e ora c'è.
+   Non è una chiusura: si conta a parte, perché non ha corretto niente. */
+const FINDING_STATES = ['aperto', 'corretto', 'corretto senza prova', 'senza difetto'];
 const EMPTY = '—';
 const FRONT_ID = /^A\d+$/;
 const FINDING_ID = /^F-\d{3}$/;
@@ -144,8 +146,8 @@ function checkTexts(input) {
       return;
     }
     if (!item.symptom || item.symptom === EMPTY) problems.push('FINDINGS ' + item.id + ': manca il sintomo');
-    if (item.status === 'corretto' && (!item.proof || item.proof === EMPTY)) {
-      problems.push('FINDINGS ' + item.id + ': corretto senza la prova che lo tiene chiuso (usa «corretto senza prova» e dillo)');
+    if ((item.status === 'corretto' || item.status === 'senza difetto') && (!item.proof || item.proof === EMPTY)) {
+      problems.push('FINDINGS ' + item.id + ': «' + item.status + '» senza la prova che lo tiene chiuso (usa «corretto senza prova» e dillo)');
     }
     if (item.status !== 'aperto' && !VERSION.test(String(item.release || ''))) {
       problems.push('FINDINGS ' + item.id + ': chiuso senza il rilascio in cui è stato corretto («' + item.release + '»)');
@@ -155,6 +157,7 @@ function checkTexts(input) {
   const verified = state.filter(function (row) { return row.status === 'verificato'; }).length;
   const open = findings.filter(function (item) { return item.status === 'aperto'; }).length;
   const unproven = findings.filter(function (item) { return item.status === 'corretto senza prova'; }).length;
+  const noDefect = findings.filter(function (item) { return item.status === 'senza difetto'; }).length;
   const remaining = plan.filter(function (front) {
     const row = state.filter(function (item) { return item.id === front.id; })[0];
     return !row || row.status !== 'verificato';
@@ -175,7 +178,8 @@ function checkTexts(input) {
       verified: verified,
       open: open,
       unproven: unproven,
-      closed: findings.length - open - unproven
+      noDefect: noDefect,
+      closed: findings.filter(function (item) { return item.status === 'corretto'; }).length
     },
     next: remaining ? remaining.id + ' — ' + remaining.name : null
   };
