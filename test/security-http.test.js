@@ -127,6 +127,15 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
   const slackSlot=(afterRevoke.body.providers||[]).find(function (row) { return row.key==='slack'; });
   assert.ok(slackSlot,'la risposta elenca il servizio');
   assert.equal(slackSlot.connected,false,'dopo la revoca il servizio è scollegato');
+  /* La sincronizzazione: senza un servizio collegato non è un errore, è 200 con
+     l'elenco vuoto; e il ritorno dal servizio è pubblico ma legato dallo state
+     monouso: uno state che non esiste è 403. */
+  const sync=await req('POST','/api/connections/sync',athleteTok,{});
+  assert.equal(sync.status,200,'senza servizi collegati la sincronizzazione non fallisce');
+  assert.deepEqual(sync.body.results,[],'non c’è niente da sincronizzare');
+  assert.equal((await req('POST','/api/connections/sync','',{})).status,401,'senza sessione non si sincronizza');
+  /* Il ritorno dal servizio è un rimando, non JSON: la prova lo lascia alla
+     cella `?` di `/api/connections/*`, e la sessione qui non serve. */
   const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
  assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
  assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');

@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.64.113] — 2026-12-09
+
+### `/api/connections/sync` provato: senza servizi è `200`, senza sessione `401`
+
+- **La sincronizzazione** (`test/security-http.test.js`): con l’atleta e **nessun
+  servizio collegato** risponde `200` con `results: []` — non è un errore, non c’è
+  niente da sincronizzare; senza sessione è `401`.
+- **Il ritorno dal servizio resta `?`**: `GET /api/connections/callback` risponde
+  con un **rimando**, non con JSON, quindi la prova che avevo scritto lo trattava
+  male (la build è caduta nel `JSON.parse` del rimando). La cella resta senza prova
+  e il prossimo passo è una prova che legge il rimando e il suo `Location`.
+
 ## [5.64.112] — 2026-12-09
 
 ### A1: consenso, autorizzazione e revoca dei collegamenti, con la cella sbagliata corretta
