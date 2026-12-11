@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.125 (A4 verificato: il giorno
-tipo chiude coi numeri a mano).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.126 (A5: calendario, servizi
+personali, e le rotte che dicono «non è in questa build» — F-018).
+
+## Rilascio 5.64.126 — le rotte che dicono «non è in questa build»
+
+- **F-018 (S2)**: le celle di `/api/garmin/*`, `/api/wahoo/*`,
+  `/api/trainingpeaks/*` dicevano `200` per l'atleta, ma le rotte rispondono
+  `501` apposta (il Garmin vero va da `/api/connections/authorize` con la
+  chiave personale; `test/audit.test.js` già impedisce al client di chiamarle).
+  Celle corrette, nessuna modifica al codice.
+- **Le prove** (`test/roles-matrix.test.js`): il calendario (`400` senza date,
+  `200` per tutti, l'atleta vede solo i propri eventi); obiettivo peso e
+  periodizzazione del coach (nutrizione e atleta `403`); valutazioni dello
+  staff; piano dinamico e servizi personali dell'atleta (staff `403`, atleta
+  `400` che dice di collegare); scollegamento dell'atleta.
+- **Il tetto delle richieste**: il giro completo superava i 180/minuti di
+  default e la prova cadeva alla fine con `429`; il limite è un'impostazione
+  del pannello (`rateLimitMax`), e la prova la alza all'inizio come
+  farebbe l'installazione.
+- **Prove**: suite intera verde (796 prove) e preview pubblicata prima del
+  commit.
 
 ## Rilascio 5.64.125 — il giorno tipo chiude a 600 kcal
 

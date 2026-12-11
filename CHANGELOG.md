@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.64.126] — 2026-12-11
+
+### A5: il calendario, i servizi personali, e le rotte che dicono «non è in questa build»
+
+- **F-018 (S2)**: le celle di `/api/garmin/*`, `/api/wahoo/*` e
+  `/api/trainingpeaks/*` dicevano `200` per l'atleta che collega il servizio,
+  ma le rotte rispondono **`501` apposta** — niente token fittizi: il Garmin
+  vero si collega da **Connessioni** con la chiave personale
+  (`/api/connections/authorize`), e l'importazione diretta è un file FIT. Celle
+  corrette (`403` per lo staff, `501` per l'atleta con la via d'uscita).
+- **Le prove di ruolo** (`test/roles-matrix.test.js`): il calendario si legge
+  tutti con due date valide (`400` senza), l'atleta vede solo i propri eventi
+  (quello di un altro non c'è nell'elenco); l'obiettivo peso e la
+  periodizzazione dei carboidrati sono del coach (nutrizionista e atleta
+  `403`); le valutazioni fisiologiche sono dello staff; il piano dinamico e i
+  servizi personali (Intervals, upload del file, scollegamento) sono
+  dell'atleta — lo staff riceve `403`, e senza il servizio collegato l'atleta
+  riceve un `400` che dice di collegarlo.
+- **Il tetto delle richieste al minuto è un'impostazione**: la prova del giro
+  completo lo alza via pannello (`rateLimitMax`, come farebbe un'installazione
+  che serve una squadra grande) invece di agire sotto quota.
+
 ## [5.64.125] — 2026-12-11
 
 ### A4 verificato: il giorno tipo chiude coi numeri a mano

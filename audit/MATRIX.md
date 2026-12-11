@@ -144,23 +144,23 @@ fiducia.
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/calendar | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | gli eventi visibili a chi chiede | — |
-| /api/calendar/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | eventi, spostamento, seduta `.zwo`, invio a Intervals.icu; il feed `.ics` è pubblico col token | test/workflows.test.js · «la seduta di un altro atleta non si scarica» |
+| /api/calendar | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | tutti leggono; l'atleta solo i propri eventi; senza due date `400` | test/roles-matrix.test.js · «senza due date il calendario non si legge», «coach: legge il calendario» e «atleta: legge il proprio calendario» |
+| /api/calendar/* | — | 200/401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | eventi, spostamento, seduta `.zwo`, invio a Intervals.icu; il feed `.ics` è pubblico col token | test/workflows.test.js · «la seduta di un altro atleta non si scarica» · test/roles-matrix.test.js · «coach: mette in calendario la seduta dell'atleta» e «atleta: legge il proprio calendario» |
 | /api/athlete/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | piano, spesa, allenamento, base, modalità e menù: il proprio o quello del proprio atleta | — |
-| /api/athlete-tests | POST, DELETE | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | test fisiologici: staff con `tests:write` | — |
-| /api/weight-goal | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | obiettivo di peso: allenamento | — |
-| /api/carb-periodization | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | periodizzazione dei carboidrati: allenamento | — |
+| /api/athlete-tests | POST, DELETE | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | test fisiologici: staff con `tests:write` | test/roles-matrix.test.js · «nutrizionista: registra una valutazione» e «l'atleta non scrive le valutazioni» · test/workflows.test.js · «coach: registra una valutazione» e «nutricoach: registra una valutazione» |
+| /api/weight-goal | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | obiettivo di peso: allenamento | test/roles-matrix.test.js · «coach: fissa l'obiettivo peso», «il nutrizionista non fissa l'obiettivo peso» e «l'atleta non fissa l'obiettivo peso» |
+| /api/carb-periodization | GET, POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | periodizzazione dei carboidrati: allenamento | test/roles-matrix.test.js · «coach: imposta la periodizzazione dei carboidrati» e «il nutrizionista non imposta la periodizzazione» |
 | /api/carb-periodization/* | POST | 401 | 200 | 200 | 200 | 403 | 200 | 403 | 403 | calcolo della periodizzazione | — |
 | /api/race-fuel | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | piano gara dai dati dell'atleta | — |
 | /api/race-fuel/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | traccia GPX della gara | — |
 | /api/activities/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | revisione di un'attività importata | — |
-| /api/upload-activity | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | il file dell'allenamento lo carica l'atleta | — |
-| /api/dynamic-plan | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | piano di oggi per l'atleta | — |
-| /api/intervals/* | — | 401 | ? | ? | ? | ? | ? | 200 | 200 | leggere attività e benessere con la chiave dell'atleta | — |
-| /api/garmin/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento in sola lettura con la chiave personale | — |
-| /api/wahoo/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento con la chiave personale | — |
-| /api/trainingpeaks/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | collegamento con la chiave personale | — |
-| /api/integrations/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | scollegare un servizio | — |
+| /api/upload-activity | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | il file dell'allenamento lo carica l'atleta | test/roles-matrix.test.js · «il file dell'allenamento lo carica l'atleta» (lo staff `403`) |
+| /api/dynamic-plan | GET | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | piano di oggi per l'atleta | test/roles-matrix.test.js · «il piano dinamico è dell'atleta» e «atleta: legge il piano dinamico» |
+| /api/intervals/* | — | 401 | 403 | 403 | 403 | 403 | 403 | 200/400 | 200/400 | leggere attività e benessere con la chiave dell'atleta: per lo staff `403`, per l'atleta `200` se collegato, `400` che dice di collegarlo | test/roles-matrix.test.js · «i servizi personali non entrano per lo staff» e «senza il servizio collegato il motivo è chiaro» |
+| /api/garmin/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 501 | 501 | il collegamento diretto non è in questa build (F-018): il Garmin vero si collega con la chiave personale da Connessioni (`/api/connections/authorize`, A1), la rotta risponde `501` con la via d'uscita | test/roles-matrix.test.js · «il collegamento diretto risponde 501 e dice dove andare» e «nemmeno il collegamento diretto è per lo staff» · test/audit.test.js · «Garmin è offerto con la chiave personale, non con un token inesistente» |
+| /api/wahoo/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 501 | 501 | come `/api/garmin/*`: niente token fittizi, l'importazione è un file FIT | test/roles-matrix.test.js · «il collegamento diretto risponde 501 e dice dove andare» |
+| /api/trainingpeaks/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 501 | 501 | come `/api/garmin/*`: niente token fittizi, l'importazione è un file FIT | test/roles-matrix.test.js · «il collegamento diretto risponde 501 e dice dove andare» |
+| /api/integrations/* | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | scollegare un servizio: l'atleta | test/roles-matrix.test.js · «scollegare è dell'atleta» (lo staff `403`) |
 | /api/strava/* | — | 200/403 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | il webhook è pubblico con il token di verifica; il resto è dell'atleta | — |
 
 ## A6 — Salute e dati sensibili

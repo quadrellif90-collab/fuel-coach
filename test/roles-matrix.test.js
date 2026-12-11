@@ -97,6 +97,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
 
   /* ---------------- si prepara la squadra ---------------- */
   const admin = (await login('admin', adminPass)).token;
+  /* Il giro completo tocca il tetto delle richieste al minuto (180 di
+     default): è un'impostazione del pannello, e la prova la alza come
+     farebbe l'installazione che serve una squadra grande. */
+  is('admin: alza il tetto delle richieste al minuto',
+    await request('POST', '/api/admin/settings', admin, { rateLimitMax: 2000 }), 200);
   const coachMade = is('l’amministratore crea il coach', await request('POST', '/api/admin/staff', admin, {
     name: 'Coach QA', user: 'qa.coach.demo', role: 'coach'
   }), 200);
@@ -516,6 +521,73 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   is('admin: spegne la separazione', await request('POST', '/api/admin/settings', admin, { separationOfDuties: false }), 200);
   const afterOff = (await login('qa.nutri.demo', nutriMade.password)).token;
   is('nutrizionista: spenta la separazione, applica il modello', await request('POST', '/api/plan-templates/apply', afterOff, { id: 'pt_inventato', athleteId }), 404);
+
+  /* ---------------- A5 · calendario: chi vede cosa ----------------
+     Tutti leggono il calendario, l'atleta solo i propri eventi; le rotte
+     personali dei servizi di allenamento sono dell'atleta (l'obiettivo peso e
+     la periodizzazione sono del coach, il diario fisiologico è dello staff). */
+  const firstEvent = is('coach: mette in calendario la seduta dell’atleta',
+    await request('POST', '/api/calendar/events', coach, {
+      type: 'allenamento', athleteId, date: '2026-12-05', title: 'Seduta QA di A5', minutes: 90, load: 'moderato'
+    }), 200);
+  const otherAthlete = adminState.athletes[1];
+  const foreignEvent = is('coach: mette in calendario la seduta di un altro',
+    await request('POST', '/api/calendar/events', coach, {
+      type: 'allenamento', athleteId: otherAthlete.id, date: '2026-12-06', title: 'Seduta QA dell’altro', minutes: 60, load: 'leggero'
+    }), 200);
+  assert.equal((await request('GET', '/api/calendar', coach)).status, 400,
+    'senza due date il calendario non si legge');
+  const coachCalendar = is('coach: legge il calendario', await request('GET', '/api/calendar?from=2026-12-01&to=2026-12-31', coach), 200);
+  const coachIds = coachCalendar.occurrences.map(function (row) { return row.id; });
+  assert.ok(coachIds.indexOf(firstEvent.event.id) >= 0, 'il coach vede la seduta dell’atleta');
+  assert.ok(coachIds.indexOf(foreignEvent.event.id) >= 0, 'il coach vede la seduta dell’altro');
+  const athleteCalendar = is('atleta: legge il proprio calendario',
+    await request('GET', '/api/calendar?from=2026-12-01&to=2026-12-31', athlete), 200);
+  const athleteIds = athleteCalendar.occurrences.map(function (row) { return row.id; });
+  assert.ok(athleteIds.indexOf(firstEvent.event.id) >= 0, 'l’atleta vede la propria seduta');
+  assert.ok(athleteIds.indexOf(foreignEvent.event.id) < 0, 'l’atleta non vede la seduta dell’altro');
+
+  /* Obiettivo peso e periodizzazione: allenamento. La nutrizione non li tocca. */
+  is('coach: fissa l’obiettivo peso', await request('POST', '/api/weight-goal', coach, {
+    athleteId, target: 70, note: 'QA'
+  }), 200);
+  const nutriGoal = await request('POST', '/api/weight-goal', nutri, { athleteId, target: 68 });
+  assert.equal(nutriGoal.status, 403, 'il nutrizionista non fissa l’obiettivo peso');
+  assert.match(nutriGoal.body.error, /solo il coach/);
+  assert.equal((await request('POST', '/api/weight-goal', athlete, { target: 70 })).status, 403,
+    'l’atleta non fissa l’obiettivo peso');
+  is('coach: imposta la periodizzazione dei carboidrati', await request('POST', '/api/carb-periodization', coach, {
+    athleteId, enabled: true, method: 'moderate'
+  }), 200);
+  const nutriCarb = await request('POST', '/api/carb-periodization', nutri, { athleteId, enabled: false });
+  assert.equal(nutriCarb.status, 403, 'il nutrizionista non imposta la periodizzazione');
+  assert.match(nutriCarb.body.error, /solo il coach/);
+  /* Il diario fisiologico è dello staff; il piano dinamico e i servizi
+     personali sono dell'atleta. */
+  is('nutrizionista: registra una valutazione', await request('POST', '/api/athlete-tests', nutri, {
+    athleteId, kind: 'bia', weight: 70, fatPct: 15
+  }), 200);
+  assert.equal((await request('POST', '/api/athlete-tests', athlete, { athleteId, kind: 'bia', weight: 70 })).status, 403,
+    'l’atleta non scrive le valutazioni');
+  assert.equal((await request('GET', '/api/intervals/activities', nutri)).status, 403,
+    'i servizi personali non entrano per lo staff');
+  assert.equal((await request('GET', '/api/intervals/activities', athlete)).status, 400,
+    'senza il servizio collegato il motivo è chiaro');
+  assert.equal((await request('POST', '/api/upload-activity', nutri, { name: 'qa.fit', content: 'x' })).status, 403,
+    'il file dell’allenamento lo carica l’atleta');
+  assert.equal((await request('GET', '/api/dynamic-plan', nutri)).status, 403,
+    'il piano dinamico è dell’atleta');
+  is('atleta: legge il piano dinamico', await request('GET', '/api/dynamic-plan', athlete), 200);
+  assert.equal((await request('POST', '/api/integrations/disconnect', nutri, { provider: 'garmin' })).status, 403,
+    'scollegare è dell’atleta');
+  /* Il collegamento diretto a Garmin/Wahoo/TrainingPeaks non è in questa build:
+     il Garmin vero si collega con la chiave personale da Connessioni
+     (/api/connections/authorize, A1), la rotta risponde 501 con la via d'uscita. */
+  assert.equal((await request('POST', '/api/garmin/connect', nutri, {})).status, 403,
+    'nemmeno il collegamento diretto è per lo staff');
+  assert.equal((await request('POST', '/api/garmin/connect', athlete, {})).status, 501,
+    'il collegamento diretto risponde 501 e dice dove andare');
+  assert.equal((await request('POST', '/api/trainingpeaks/connect', athlete, {})).status, 501);
 
   /* ---------------- A4 · nutrizione: chi cerca e chi collega ----------------
      La matrice diceva coach e atleta `403` su /api/food-search e atleta `403`

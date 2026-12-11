@@ -1,14 +1,14 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.125**: **A4 è verificato**.
-Le dieci righe della matrice hanno la loro prova e il criterio di chiusura
-numerico del piano è soddisfatto (`test/nutrition-day.test.js`): il giorno tipo
-mangiato dall'atleta chiude a **600 kcal** con le calorie ricalcolate a mano
-(4·110 + 4·22 + 9·8), il mese applicato mette la dieta in automatico con il
-predefinito del carico, e il coach alza il carico del giovedì a gara con la
-dieta che segue il predefinito nuovo (`schemeAfter`). Nel fronte sono chiusi
-tre difetti: F-015 (S2, celle), F-016 (S1, il coach scriveva le ricette),
-F-017 (S2, il diario dello staff).
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.126**: **A5 si apre con la
+sua prima prova di ruolo** (`test/roles-matrix.test.js`): il calendario si
+legge tutti (l'atleta solo i propri eventi), l'obiettivo peso e la
+periodizzazione sono del coach, il diario fisiologico dello staff, il piano
+dinamico e i servizi personali dell'atleta; e **F-018 (S2)** — le rotte
+Garmin/Wahoo/TrainingPeaks rispondono `501` apposta (il Garmin vero va da
+Connessioni con la chiave personale), le celle dicevano `200`. Anche il tetto
+delle richieste al minuto è un'impostazione che la prova usa (`rateLimitMax`
+alzato via pannello, come farebbe un'installazione grande).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -17,38 +17,40 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A5 · la prima attesa senza prova: allenamento e calendario.**
+**Onda 3 · A5 · le attese sui dati: dal calendario al file ZWO e a Intervals.icu.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A5`: le celle sono scritte, la colonna
-   `Prova` è vuota quasi ovunque (solo `/api/calendar/*` ne ha una).
-2. Due metodi consolidati: celle di ruolo in `test/roles-matrix.test.js`
-   (i collegamenti personali dei servizi dell'atleta, l'obiettivo peso e la
-   periodizzazione che il nutrizionista non tocca), attese sui dati in un file
-   nuovo (lo ZWO valido, l'`uid` che aggiorna su Intervals.icu, la copia della
-   seduta su un altro atleta, i blocchi 3:1 e lo scarico).
-3. Se una cella è sbagliata rispetto al server, è un difetto: prima
-   `FINDINGS.md`, poi la correzione. Il criterio di chiusura di A5 sta in
-   `audit/PLAN.md` §A5: una settimana di sedute di due atleti diversi provata
-   dal calendario al file, e la notifica al nutrizionista sul cambio di carico.
+1. Aprire `audit/MATRIX.md`, sezione `A5`: restano senza prova `/api/athlete/*`,
+   `/api/race-fuel*`, `/api/activities/*`, `/api/strava/*` e le attese sui dati
+   del criterio di chiusura (`audit/PLAN.md` §A5: una settimana di sedute di due
+   atleti diversi provata dal calendario al file, e la notifica al
+   nutrizionista sul cambio di carico — quest'ultima già provata in
+   `test/workflows.test.js`).
+2. La prova dei dati segue l'impianto di `test/workflows.test.js` (che ha già
+   lo ZWO e l'invio a Intervals con `fetch` finto per la chiave): la copia di
+   una seduta su un altro atleta, i blocchi 3:1 e lo scarico, il `.ics` col
+   token.
+3. Se una cella è sbagliata rispetto al server, è un difetto (F-015, F-016,
+   F-017, F-018): prima `FINDINGS.md`, poi la correzione.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A5 · onda 3 · le celle di ruolo di /api/calendar e dei
-                        collegamenti personali, poi le attese sui dati (ZWO,
-                        uid, blocchi), dal MATRIX
-Fronte e passo:         A5 · onda 3 · inizio del fronte
-Cosa ho verificato:     A4 · verificato: rotte e numeri. Il giorno tipo
-                        end-to-end in test/nutrition-day.test.js: il menù al
-                        mese (sette giorni + predefinito del carico, mode
-                        auto), il coach alza il carico del giovedì e la dieta
-                        segue (schemeAfter s_qa_gara), l'atleta mangia e il
-                        diario chiude a 600 kcal con 4·110+4·22+9·8,
-                        ricalcolate a mano ·
-                        F-015 (S2) · F-016 (S1) · F-017 (S2) chiusi con prova ·
-                        A3 verificato (quattro prove) · A11 · A1 · A2 verificati
-Cosa NON ho verificato: A13 (onda 2, resta da fare); F-005 (debito, onda 4);
-                        F-006 (A12, aperto)
+Prossimo passo esatto:  A5 · onda 3 · le attese sui dati: /api/athlete/*,
+                        race-fuel, activities, strava; poi i blocchi 3:1 e la
+                        copia della seduta, dal MATRIX e dal piano
+Fronte e passo:         A5 · onda 3 · passo 2
+Cosa ho verificato:     A5 · le prime celle di ruolo: /api/calendar (tutti
+                        leggono, l'atleta solo i propri, 400 senza date),
+                        obiettivo peso e periodizzazione (coach sì, nutrizione
+                        no), valutazioni (staff, non atleta), piano dinamico e
+                        servizi personali dell'atleta (staff 403) ·
+                        F-018 (S2) corretto: le rotte Garmin/Wahoo/
+                        TrainingPeaks rispondono 501 apposta, le celle dicevano
+                        200 ·
+                        A4 verificato (rotte e numeri) · A3 · A11 · A1 · A2
+Cosa NON ho verificato: le attese sui dati di A5 (/api/athlete/*, race-fuel,
+                        activities, strava, i blocchi 3:1); A13 (onda 2);
+                        F-005 (debito, onda 4); F-006 (A12, aperto)
 Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
                         il servizio Supabase; il limite è dichiarato nel MATRIX
 ```
