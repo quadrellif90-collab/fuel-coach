@@ -1,11 +1,14 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.123**: **F-016 (S1) trovato e
-corretto su A4** — il coach creava, modificava, eliminava e importava ricette
-nel catalogo pur non avendo `recipes:write` né `recipes:publish`; ora le
-scritture del catalogo guardano il permesso (`403 recipes-role-required`) e
-l'assegnazione dice la verità («le ricette le assegna chi cura la
-nutrizione»). La prova è in `test/roles-matrix.test.js`.
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.124**: **A4 è verificato**.
+Tutte le righe della sezione A4 della matrice hanno la loro prova, le ultime
+quattro scritte in `test/roles-matrix.test.js` (modelli di settimana, proposta
+di adattamento, diario alimentare con la dose corretta ed eliminata). La
+richiesta del client che mostra al coach i pulsanti di scrittura delle ricette
+è soddisfatta: ora compaiono solo a chi ha `recipes:write`/`recipes:publish`,
+letti dai permessi della sessione. Difetti chiusi in questo fronte: F-015 (S2,
+celle della matrice), F-016 (S1, il coach scriveva nel catalogo), F-017 (S2,
+il diario non è dello staff).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -14,39 +17,39 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A4 · la prova seguente: i modelli di settimana e il piano di
-adattamento.**
+**Onda 3 · A4 · l'ultima attesa, quella numerica: il giorno tipo con i numeri
+rifatti a mano.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A4`: restano senza prova `/api/plan-templates`
-   (si leggono, si creano e si tolgono dallo staff), `/api/plan-templates/*`
-   (applicare assegna diete: nutrizione — già provato a metà in
-   `test/roles-matrix.test.js` con `coachApply` e il modello), `/api/plan/*` e
-   `/api/food-log`.
-2. La prova segue il metodo di `test/roles-matrix.test.js`. Se una cella è
-   sbagliata rispetto al server, è un difetto (F-015, F-016): prima
-   `FINDINGS.md`, poi la correzione.
-3. Le attese numeriche di A4 (calorie 4/4/9, giorno tipo rifatto a mano) stanno
-   dopo: prima chi può chiamare cosa, poi i numeri.
+1. Il criterio di chiusura di A4 sta in `audit/PLAN.md` §A4: «un giorno tipo, un
+   mese applicato e un cambio di carico sono provati end-to-end, con i numeri
+   ricalcolati a mano una volta». Le rotte sono tutte provate; i numeri no.
+2. La prova segue l'impianto di `test/archive-http.test.js` (server in
+   processo): il nutrizionista applica il menù al mese con la libreria della
+   prova, il coach cambia il carico di un giorno, l'atleta mangia, e i conteggi
+   del diario confrontano le calorie **ricalcolate a mano nella prova**
+   (4 kcal/g per carboidrati e proteine, 9 per i grassi) con quelle che il
+   server scrive.
+3. Se un numero non torna, è un difetto: prima `FINDINGS.md`, poi la correzione.
+   Poi A4 va a `verificato` e si apre A5.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A4 · onda 3 · /api/plan-templates, /api/plan-templates/*
-                        e /api/plan/*, dalla matrice (colonna Prova vuota)
-Fronte e passo:         A4 · onda 3 · passo 3
-Cosa ho verificato:     F-016 (S1) corretto con la prova: il coach non scrive,
-                        non aggiorna né elimina ricette e non importa nel
-                        catalogo (403 recipes-role-required); la nutrizione
-                        scrive e assegna; l'atleta crea le sue private, le
-                        corregge, non tocca le altre; il testo dell'assegnazione
-                        dice chi assegna davvero ·
-                        F-015 (S2) corretto con la prova (celle di /api/food-
-                        search e /api/nutrition/*) ·
+Prossimo passo esatto:  A4 · onda 3 · il giorno tipo end-to-end con le calorie
+                        ricalcolate a mano nella prova, poi il cambio di carico
+Fronte e passo:         A4 · onda 3 · passo 4 (criterio di chiusura)
+Cosa ho verificato:     A4 · tutte le rotte del MATRIX con la loro prova; gli
+                        ultimi casi in test/roles-matrix.test.js (modelli di
+                        settimana, proposta di adattamento, diario dell'atleta
+                        con dose corretta ed eliminata) · il client nasconde i
+                        pulsanti di scrittura delle ricette a chi non ha il
+                        permesso (F-016) ·
+                        F-017 (S2) corretto con la prova: il diario non è dello
+                        staff · F-015 (S2) · F-016 (S1) ·
                         A3 verificato (quattro prove) · A11 · A1 · A2 verificati
-Cosa NON ho verificato: i modelli di settimana e il resto di A4; il client che
-                        mostra al coach i pulsanti di modifica delle ricette
-                        (il server ora rifiuta con un testo chiaro: da nascondere);
-                        A13 (onda 2); F-005 (debito, onda 4); F-006 (A12)
+Cosa NON ho verificato: i numeri di A4 (giorno tipo, mese, cambio di carico,
+                        4/4/9); A13 (onda 2, resta da fare); F-005 (debito,
+                        onda 4); F-006 (A12, aperto)
 Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
                         il servizio Supabase; il limite è dichiarato nel MATRIX
 ```
@@ -66,7 +69,7 @@ di dieci rilasci fa vale meno.
 | A1 | 1 | verificato | una prova nominata per ogni riga: `test/roles-matrix.test.js` (/api/session, /api/connections, /api/logout, /api/athlete-password), `test/security-http.test.js` (/api/login 200/401/429, /api/terms/*, /api/me/password, /api/connections/*, /api/security/*, /api/ops/*, /api/cron/*), `test/admin-claim.test.js` (i quattro casi di F-008), `test/invite-profile.test.js` (/api/invites in tutti i suoi esiti e la revoca), `test/ics-http.test.js` (/api/ics-token), `test/passkeys.test.js`, `test/admin-reset.test.js`, `test/ingest-http.test.js` e `test/workflows.test.js` (/api/logout) | 5.64.116 | 09/12/2026 | — |
 | A2 | 1 | verificato | test/roles-matrix.test.js · F-007 (`/api/code` con la proprietà), F-009 (`/api/coach-password`) e F-010 (`coachId`, la proprietà non si ruba), chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
 | A3 | 2 | verificato | test/archive-http.test.js · «l’archivio esportato si ripristina, e senza credenziali lo dice» (F-012 chiuso); test/archive-integrity.test.js · «un archivio rotto apposta si elenca, e uno sano non inventa problemi» (F-013 chiuso, 5.64.118); test/offsite-restore.test.js (5.64.120) · «la copia fuori dal database si ripristina dalla rotta»: copia scritta dal servizio con il tick su un finto Supabase, controllo della copia dallo Storage, ripristino che riporta la password di prima, tre guardie; test/archive-old-install.test.js (5.64.121) · «l’archivio di una versione precedente si apre su un’installazione di prova»: schema v1, dati e password conservati, accesso ricreato senza password che si elenca in Integrità, secondo avvio che non cambia niente; le migrazioni come funzione in `test/migrations.test.js` | 5.64.121 | 11/12/2026 | — |
-| A4 | 3 | da fare | — | — | — | — |
+| A4 | 3 | in corso | test/roles-matrix.test.js · le dieci righe del MATRIX A4 con la loro prova: prefisso `/api/nutrition`, chiavi personali, ricerca alimenti, letteratura, ricette (F-016: il coach non scrive), modelli di settimana, adattamento, diario dell'atleta (F-017: non è dello staff); resta il criterio di chiusura numerico: il giorno tipo, il mese applicato e il cambio di carico con le calorie ricalcolate a mano (4/4/9) | 5.64.124 | 11/12/2026 | — |
 | A5 | 3 | da fare | — | — | — | — |
 | A6 | 3 | da fare | — | — | — | — |
 | A7 | 4 | da fare | — | — | — | — |

@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.124] — 2026-12-11
+
+### A4: le ultime righe della matrice provate, il diario resta dell'atleta
+
+- **F-017 (S2), trovato leggendo la rotta contro la cella**: `/api/food-log`
+  è **riservata agli atleti** (GET, POST, PATCH e DELETE con la guardia
+  `sess.role !== 'atleta'` → `403 riservato agli atleti`), ma la matrice
+  diceva `200` per nutrizionista e nutricoach. Il diario lo scrive la persona
+  che mangia: celle corrette.
+- **Le prove** (`test/roles-matrix.test.js`): l'atleta legge, scrive, corregge
+  la dose (il server conserva la revisione) ed elimina una voce del proprio
+  diario; coach, nutrizionista e nutricoach ricevono `403`. La proposta di
+  adattamento del piano (`GET /api/plan/adaptation`) provata per coach e
+  nutrizionista (`200` con `?athleteId=`), per l'atleta (`403`) e senza atleta
+  (`404`). I modelli di settimana: le prove di `test/roles-matrix.test.js` e
+  `test/workflows.test.js` sono nominate nella colonna `Prova` della matrice.
+- **Il client nasconde ciò che il server rifiuta** (chiusura del seguito di
+  F-016): nella vista Ricette, i pulsanti di scrittura («Nuova ricetta»,
+  «Cerca online», «Importa», «Modifica», «Elimina») compaiono solo a chi ha
+  `recipes:write`, e «Assegna» solo a chi ha `recipes:publish`, letti dai
+  permessi effettivi della sessione. Il coach vede il catalogo e l'avviso «il
+  catalogo lo scrive il nutrizionista».
+- **Resta di A4 il criterio numerico** (in `audit/PLAN.md` §A4): il giorno
+  tipo, il mese applicato e il cambio di carico end-to-end con le calorie
+  ricalcolate a mano (4/4/9). È il prossimo passo.
+
 ## [5.64.123] — 2026-12-11
 
 ### F-016 (S1): il coach scriveva nel catalogo delle ricette

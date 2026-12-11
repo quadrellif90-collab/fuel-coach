@@ -28,6 +28,14 @@
   function foods() { return (state() || {}).foods || []; }
   function foodById(id) { return X.foodById(id); }
   function recipes() { return (state() || {}).recipes || []; }
+  /* I permessi li dice la sessione, con lo stesso elenco che il server usa per
+     decidere: il catalogo delle ricette lo scrive chi nutre (F-016). */
+  function permissions() {
+    var me = FC.getMe ? FC.getMe() : null;
+    return (me && Array.isArray(me.permissions)) ? me.permissions : [];
+  }
+  function canWriteRecipes() { return permissions().indexOf('recipes:write') >= 0; }
+  function canAssignRecipes() { return permissions().indexOf('recipes:publish') >= 0; }
 
   /* ---------------- scheda ricetta ---------------- */
 
@@ -71,9 +79,9 @@
           (o.assigned ? '<button class="btn sm ghost" data-act="x-assign-remove" data-id="' + esc(recipe.id) + '">Togli</button>' : '') +
         '</div>'
       : '<div class="row wrap" style="gap:6px">' +
-          '<button class="btn sm primary" data-act="x-assign" data-id="' + esc(recipe.id) + '">Assegna</button>' +
-          '<button class="btn sm ghost" data-act="x-recipe-edit" data-id="' + esc(recipe.id) + '">Modifica</button>' +
-          '<button class="btn sm ghost danger" data-act="x-recipe-del" data-id="' + esc(recipe.id) + '">Elimina</button>' +
+          (canAssignRecipes() ? '<button class="btn sm primary" data-act="x-assign" data-id="' + esc(recipe.id) + '">Assegna</button>' : '') +
+          (canWriteRecipes() ? '<button class="btn sm ghost" data-act="x-recipe-edit" data-id="' + esc(recipe.id) + '">Modifica</button>' +
+          '<button class="btn sm ghost danger" data-act="x-recipe-del" data-id="' + esc(recipe.id) + '">Elimina</button>' : '') +
         '</div>';
     return '<article class="card recipe-card">' +
       '<div class="card-head"><div><h2>' + esc(recipe.name) + '</h2>' +
@@ -314,8 +322,10 @@
     var personal = list.filter(function (r) { return r.visibility === 'private'; });
     var header = '<div class="page-head"><div><h1>Ricette</h1>' +
       '<div class="sub">Catalogo pronto con porzioni e procedimento, ricette dei tuoi atleti e importazione da TheMealDB. Le grammature si adattano ai fabbisogni.</div></div>' +
-      '<div class="head-tools"><button class="btn" data-act="x-recipe-new">+ Nuova ricetta</button>' +
-      '<button class="btn ghost" data-act="x-catalog-online">Cerca online</button></div></div>' +
+      '<div class="head-tools">' + (canWriteRecipes()
+        ? '<button class="btn" data-act="x-recipe-new">+ Nuova ricetta</button>' +
+          '<button class="btn ghost" data-act="x-catalog-online">Cerca online</button>'
+        : '<span class="hint">Il catalogo lo scrive il nutrizionista: il coach lo legge e lo usa.</span>') + '</div></div>' +
       '<div class="tabs">' +
         '<button data-act="x-coach-tab" data-tab="catalogo" class="' + (tab === 'catalogo' ? 'on' : '') + '">Catalogo (' + catalog.length + ')</button>' +
         '<button data-act="x-coach-tab" data-tab="atleti" class="' + (tab === 'atleti' ? 'on' : '') + '">Degli atleti (' + personal.length + ')</button>' +
@@ -335,7 +345,7 @@
         '<div style="margin-top:12px">' + (ui.searchResults.length ? ui.searchResults.map(function (recipe, index) {
           return '<article class="card flat"><div class="card-head"><div><h2>' + esc(recipe.name) + '</h2>' +
             '<div class="hint">' + esc(recipe.description || '') + ' · ' + recipe.ingredients.length + ' ingredienti</div></div>' +
-            '<button class="btn primary sm" data-act="x-recipe-import" data-index="' + index + '">Importa</button></div>' +
+            (canWriteRecipes() ? '<button class="btn primary sm" data-act="x-recipe-import" data-index="' + index + '">Importa</button>' : '') + '</div>' +
             '<details><summary class="hint" style="cursor:pointer">Ingredienti</summary>' +
             recipe.ingredients.map(function (ing) {
               var f=foods().find(function(f){return f.id===ing.foodId;});

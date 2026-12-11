@@ -1,7 +1,28 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.123 (F-016: il coach scriveva
-nel catalogo delle ricette).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.124 (A4: le ultime righe della
+matrice provate; il diario resta dell'atleta — F-017).
+
+## Rilascio 5.64.124 — il diario non è dello staff
+
+- **F-017 (S2)**: la cella di `/api/food-log` per nutrizionista e nutricoach
+  diceva `200`, ma la rotta (GET, POST, PATCH, DELETE) è riservata agli atleti
+  (`403 riservato agli atleti`). Celle corrette, difetto registrato prima.
+- **Le prove** (`test/roles-matrix.test.js`): l'atleta legge il diario, scrive
+  una voce (`foodId` della libreria, 80 g, Colazione), corregge la dose (120 g —
+  il server conserva la revisione), la elimina; coach, nutrizionista e
+  nutricoach ricevono `403`. La proposta di adattamento (`/api/plan/adaptation`)
+  provata per lo staff, l'atleta (`403`) e senza atleta (`404`). Le colonne
+  `Prova` di `/api/plan-templates` e `/api/plan-templates/*` nominano le prove
+  che già esistevano in `roles-matrix` e `workflows`.
+- **Il seguito di F-016 nel client**: i pulsanti di scrittura delle ricette
+  («Nuova ricetta», «Cerca online», «Importa», «Modifica», «Elimina») compaiono
+  solo con `recipes:write`, «Assegna» solo con `recipes:publish`, letti dai
+  permessi effettivi della sessione (`FC.getMe().permissions`); al coach resta
+  il catalogo in lettura con l'avviso «il catalogo lo scrive il nutrizionista».
+- **Resta di A4** il criterio numerico del piano: giorno tipo, mese applicato e
+  cambio di carico con le calorie ricalcolate a mano (4/4/9). Prossimo passo.
+- **Prove**: suite intera verde e preview pubblicata prima del commit.
 
 ## Rilascio 5.64.123 — il coach scriveva nel catalogo delle ricette
 

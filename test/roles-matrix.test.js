@@ -586,6 +586,39 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     athleteId: athleteId
   }), 200);
 
+  /* ---------------- A4 · modelli, adattamento e diario ----------------
+     I modelli di settimana si salvano, leggono e tolgono da tutto lo staff,
+     applicarli assegna la dieta (nutrizione); la proposta di adattamento è
+     dello staff; il diario alimentare è dell'atleta, soltanto suo (F-017:
+     la matrice diceva 200 per nutrizionista e nutricoach, il server no). */
+  const coachAdaptation = is('coach: proposta di adattamento del piano',
+    await request('GET', '/api/plan/adaptation?athleteId=' + athleteId, coach), 200);
+  assert.ok(coachAdaptation.proposal !== undefined || coachAdaptation.athleteId, 'la risposta dice la proposta');
+  is('nutrizionista: proposta di adattamento del piano',
+    await request('GET', '/api/plan/adaptation?athleteId=' + athleteId, nutri), 200);
+  assert.equal((await request('GET', '/api/plan/adaptation?athleteId=' + athleteId, athlete)).status, 403,
+    'l’atleta non legge la proposta di adattamento');
+  assert.equal((await request('GET', '/api/plan/adaptation', nutri)).status, 404,
+    'senza atleta non c’è proposta');
+  const athleteLog = is('atleta: legge il proprio diario alimentare',
+    await request('GET', '/api/food-log', athlete), 200);
+  assert.ok(Array.isArray(athleteLog.logs), 'il diario è un elenco');
+  for (const [who, token] of [['coach', coach], ['nutrizionista', nutri], ['nutricoach', nutricoach]]) {
+    assert.equal((await request('GET', '/api/food-log', token)).status, 403,
+      'il diario non è di ' + who + ': è dell’atleta');
+  }
+  const loggedEntry = is('atleta: scrive una voce del proprio diario',
+    await request('POST', '/api/food-log', athlete, {
+      foodId: adminState.foods[0].id, grams: 80, meal: 'Colazione', date: '2026-12-11'
+    }), 200);
+  assert.ok(loggedEntry.entry, 'la voce torna con i valori ricalcolati');
+  is('atleta: corregge la dose della voce', await request('PATCH', '/api/food-log', athlete, {
+    id: loggedEntry.entry.id, grams: 120
+  }), 200);
+  is('atleta: elimina la voce', await request('DELETE', '/api/food-log', athlete, {
+    id: loggedEntry.entry.id
+  }), 200);
+
   /* ---------------- si toglie l'accesso storico del coach ----------------
      Dopo averlo eliminato dal pannello Staff non deve più comparire da nessuna
      parte — né nella tabella degli utenti, né fra i destinatari dell'atleta, né
