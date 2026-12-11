@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.64.119] — 2026-12-11
+
+### A11: l’auto-deploy era acceso — era la build che cadeva
+
+- **Il fatto, letto dall’API di Render** (integrazione «Render API»): il servizio
+  `fuel-coach` ha `autoDeployTrigger: commit` sul branch `main`, quindi **ogni
+  push fa partire una build**; e **ogni** build esce `failed` con
+  `buildFailed: Exited with status 1`. La produzione è ferma alla 5.64.106 non
+  perché l’auto-deploy sia spento, ma perché nulla si pubblica.
+- **F-014 (S2) trovato nei log della build** `bld-dce04nm0tbcc73dka340`:
+  «prove cadute: 4 su 790», e sono quattro file HTTP che dicono **«il server non
+  è partito»** — `test/health-consent-http.test.js`, `test/ics-http.test.js`,
+  `test/ingest-http.test.js` e `test/ops-probe.test.js`.
+- **La causa**: quei quattro aspettavano il server per **dieci secondi**
+  (200 × 50 ms). La regola del progetto, scritta in `test/product-http.test.js`,
+  è **trenta**: nella build di Render, che ha meno CPU e avvia 790 prove
+  insieme, l’avvio supera i dieci secondi; le altre prove, che aspettano trenta,
+  passano. Dieci secondi non nascondevano un guasto, producevano un rosso a caso
+  — e il rosso a caso fermava il deploy da dodici rilasci.
+- **La correzione**: trenta secondi (300 × 100 ms) nei quattro file, con il
+  ciclo che esce subito quando il processo muore (un guasto vero resta
+  visibile); la prova di `/opsz`, che durava 30 secondi in tutto, ne ha 120.
+- **Prove**: la suite intera passa (790 prove) e la preview è pubblicata. Il
+  deploy che pubblica questa versione è la verifica vera: `/healthz` deve dire
+  `5.64.119` e `/opsz` deve avere `uptimeMinutes` ripartito da zero.
+- **Documenti**: `audit/FINDINGS.md` (F-014), `audit/STATE.md` (A11: la causa
+  non era l’impostazione) e `Docs/RUNBOOK.md` (dove si legge una build caduta).
+
 ## [5.64.118] — 2026-12-09
 
 ### A3: l’archivio che si controlla da solo, e l’accesso perso che non si inventa più

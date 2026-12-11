@@ -42,10 +42,13 @@ test('HTTP: il diario da servizi esterni va all’atleta del token, e il token s
   });
   const base = 'http://127.0.0.1:' + port;
   let up = false;
-  for (let i = 0; i < 200; i += 1) {
+  /* Trenta secondi, come le altre prove HTTP: la build di Render ha meno CPU
+     della macchina di sviluppo, e con dieci secondi questo file cadeva a caso
+     (F-014). Un processo morto si vede subito, perché il ciclo esce. */
+  for (let i = 0; i < 300; i += 1) {
     try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(400) })).ok) { up = true; break; } } catch (_) { /* avvio */ }
     if (child.exitCode !== null) break;
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(up, 'il server non è partito');
 

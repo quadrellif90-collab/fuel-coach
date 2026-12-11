@@ -1,7 +1,33 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.118 (A3: la seconda prova,
-quella del controllo su un archivio rotto, e F-013 chiuso).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.119 (A11: l'auto-deploy era
+acceso, era la build che cadeva — F-014).
+
+## Rilascio 5.64.119 — l'auto-deploy era acceso, cadeva la build
+
+- **Cosa ha chiesto la persona**: attivare l'auto-deploy su Render. Non si poteva
+  sapere senza guardare: dal repository l'impostazione non si legge.
+- **Come si è guardato**: con l'integrazione **Render API** (chiave della persona,
+  inserita da lei, non in chat): `GET /services` dice che `fuel-coach` ha
+  `autoDeployTrigger: commit` su `main`, e `GET /services/{id}/events` dice che
+  **ogni push ha fatto partire una build** e che **ogni build è caduta**
+  (`buildFailed: Exited with status 1`) — l'ultima sulla `676ab69`, la 5.64.118.
+  Quindi l'auto-deploy era già acceso: mancava il deploy, perché la build si
+  fermava prima.
+- **F-014 (S2) nei log della build** (`GET /logs`, build
+  `bld-dce04nm0tbcc73dka340`): «prove cadute: 4 su 790», quattro file HTTP che
+  dicono «il server non è partito»: `health-consent-http`, `ics-http`,
+  `ingest-http`, `ops-probe`.
+- **La causa**: quei quattro aspettavano il server **dieci secondi** (200 × 50 ms);
+  la regola del progetto (`test/product-http.test.js`) è **trenta**. Nella build di
+  Render, con meno CPU e 790 prove insieme, l'avvio li supera. Le altre prove, che
+  aspettano trenta secondi, passano: per questo il rosso non si vedeva altrove.
+- **La correzione**: 300 × 100 ms nei quattro file, con l'uscita immediata se il
+  processo muore; `/opsz`, che durava 30 secondi in tutto, ora ne ha 120.
+- **Prove**: suite intera verde (790 prove) e preview pubblicata; il deploy che
+  pubblica la 5.64.119 è la verifica vera, con `/healthz` e `/opsz`.
+- **Non verificato**: che la build di Render passi davvero — la prima build della
+  5.64.119 lo dirà; se cade, i log nominano il file e il controllo.
 
 ## Rilascio 5.64.118 — l'archivio che si controlla da solo
 

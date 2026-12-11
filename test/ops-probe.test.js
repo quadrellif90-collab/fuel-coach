@@ -17,7 +17,7 @@ function freePort() {
   });
 }
 
-test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino', { timeout: 30000 }, async (t) => {
+test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino', { timeout: 120000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-ops-'));
   const pass = crypto.randomBytes(18).toString('hex');
   const token = crypto.randomBytes(20).toString('hex');
@@ -49,12 +49,16 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
     return { status: r.status, body: await r.json() };
   };
   let ready = null;
-  for (let i = 0; i < 200; i += 1) {
+  /* Trenta secondi, come le altre prove HTTP: la build di Render ha meno CPU
+     della macchina di sviluppo, e con dieci secondi questo file cadeva a caso
+     (F-014). Un processo morto si vede subito, perché il ciclo esce. */
+  for (let i = 0; i < 300; i += 1) {
     try {
       const r = await get('/readyz');
       if (r.status === 200) { ready = r; break; }
     } catch (e) { /* il server sta ancora ascoltando */ }
-    await new Promise((r) => setTimeout(r, 50));
+    if (child.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(ready, 'il server non è diventato pronto: ' + output.slice(-500));
   assert.equal(ready.body.ready, true);
@@ -200,7 +204,7 @@ test('stato operativo: un backup fuori sede troppo vecchio fa scattare la sonda'
   assert.equal(opsStatus(Object.assign({}, base, { backupAt: hoursAgo(1), workAt: hoursAgo(30), bootAt: hoursAgo(9) })).ok, false);
 });
 
-test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout: 30000 }, async (t) => {
+test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout: 120000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-readyz-'));
   const pass = crypto.randomBytes(18).toString('hex');
   const port = await freePort();
@@ -229,12 +233,16 @@ test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout:
     return { status: r.status, body: await r.json() };
   };
   let ready = null;
-  for (let i = 0; i < 200; i += 1) {
+  /* Trenta secondi, come le altre prove HTTP: la build di Render ha meno CPU
+     della macchina di sviluppo, e con dieci secondi questo file cadeva a caso
+     (F-014). Un processo morto si vede subito, perché il ciclo esce. */
+  for (let i = 0; i < 300; i += 1) {
     try {
       const r = await get('/readyz');
       if (r.status === 200) { ready = r; break; }
     } catch (e) { /* il server sta ancora ascoltando */ }
-    await new Promise((r) => setTimeout(r, 50));
+    if (child.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(ready, 'il server non è diventato pronto: ' + output.slice(-500));
 
