@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.117';
+let APP_VERSION = '5.64.118';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -305,10 +305,22 @@ function slug(name) {
   return s || 'atleta';
 }
 
-/* Un accesso per atleta: nome utente stabile, password rigenerabile. */
-function rebuildAuth(prev, athletes) {
+/* Gli atleti il cui accesso è stato ricreato leggendo l'archivio: la ricevuta
+   vive quanto il processo, e la legge il controllo di integrità. */
+let accessRebuilt = [];
+
+/* Un accesso per atleta: nome utente stabile, password rigenerabile.
+
+   `opts.recover` dice come trattare un atleta che nell'archivio non ha più
+   nessun accesso: senza firma se ne inventa una password (i dati dimostrativi
+   nascono così), con `recover` l'accesso si ricrea **senza password** — una
+   password inventata non la conosce nessuno — e l'identificativo finisce in
+   `opts.missing`, che è la ricevuta letta dal controllo di integrità (F-013). */
+function rebuildAuth(prev, athletes, opts) {
   const out = {};
   const used = new Set();
+  const recover = !!(opts && opts.recover);
+  const missing = opts && Array.isArray(opts.missing) ? opts.missing : null;
 
   athletes.forEach((a) => {
     const p = prev[a.id];
@@ -330,6 +342,11 @@ function rebuildAuth(prev, athletes) {
     let n = 2;
     while (used.has(user.toLowerCase())) { user = base + n; n += 1; }
     used.add(user.toLowerCase());
+    if (recover) {
+      out[a.id] = { user: user, password: null, noPassword: true };
+      if (missing) missing.push(a.id);
+      return;
+    }
     out[a.id] = security.migrateCredential({ user, code: randomCode() });
   });
 
@@ -409,6 +426,8 @@ function newAthleteFor(name) {
 }
 
 function seedState(prevAuth) {
+  /* Un archivio nuovo nasce pulito: nessun accesso da ricreare. */
+  accessRebuilt = [];
   const athletes = seed.buildDefaultAthletes();
   const foods = SEED_FOODS.map((f) => Object.assign({}, f));
   /* Lo stato nuovo nasce come v8 e attraversa le migrazioni: così ogni
@@ -452,7 +471,12 @@ function loadState() {
   const parsed = fieldcrypto.openState(JSON.parse(raw), process.env).state;
   const previousVersion = Number(parsed && parsed.schemaVersion || 1);
   const migrated = migrateState(parsed);
-  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
+  /* Un accesso che l'archivio non ha più non si reinventa in silenzio: si
+     ricrea senza password e si scrive nella ricevuta, così l'amministratore lo
+     legge invece di scoprirlo dal telefono dell'atleta (F-013). */
+  const rebuilt = [];
+  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes, { recover: true, missing: rebuilt });
+  accessRebuilt = rebuilt;
   return { state: migrated, migrated: previousVersion < CURRENT_SCHEMA_VERSION };
 }
 
@@ -2915,7 +2939,9 @@ async function applyStatePatch(res, sess, req, body) {
   });
   state.schemaVersion = CURRENT_SCHEMA_VERSION;
   state.updatedAt = Date.now();
-  state.auth = rebuildAuth(state.auth || {}, state.athletes);
+  /* Un client che ha perso un accesso non ne fa nascere una password che
+     nessuno conosce: l'accesso si ricrea senza, e chi lo legge lo vede. */
+  state.auth = rebuildAuth(state.auth || {}, state.athletes, { recover: true });
   cleanupRemovedAthletes(beforeWrite.athletes);
   if (!(await persist())) { state = beforeWrite; restoreSessionMap(beforeSessions); return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' }); }
   await attachmentDeletes.drain(state, persist);
@@ -4441,7 +4467,9 @@ async function api(req, res, pathname, searchParams) {
        riportare a "non letto" quelli già letti dagli atleti. */
     state.schemaVersion = CURRENT_SCHEMA_VERSION;
     state.updatedAt = Date.now();
-    state.auth = rebuildAuth(state.auth || {}, state.athletes);
+    /* Come per la modifica a pezzi: un accesso mancante si ricrea senza
+       password, e nessuno crede di conoscerne una. */
+    state.auth = rebuildAuth(state.auth || {}, state.athletes, { recover: true });
     cleanupRemovedAthletes(beforeWrite.athletes);
     if (!(await persist())) { state = beforeWrite; restoreSessionMap(beforeSessions); return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' }); }
     await attachmentDeletes.drain(state, persist);
@@ -7229,9 +7257,12 @@ async function api(req, res, pathname, searchParams) {
        la riga sparisce di nuovo con la sua ricevuta. */
     restored.tombstones = Array.isArray(state.tombstones) ? state.tombstones : [];
     const tombstoned = privacyBook.applyTombstones(restored, { by: 'ripristino' });
-    restored.auth = rebuildAuth(restored.auth || {}, restored.athletes);
+    /* Una copia senza credenziali non inventa password: gli accessi si ricreano
+       senza, e la risposta dice quanti ne ha azzerati. */
+    restored.auth = rebuildAuth(restored.auth || {}, restored.athletes, { recover: true });
     restored.updatedAt = Date.now();
     state = restored;
+    accessRebuilt = [];
     /* Lo stato ripristinato non deve resuscitare sessioni vecchie: restano
        quelle aperte adesso. Lo stesso vale per i link di invito. */
     syncSessionsToState();
@@ -7287,7 +7318,21 @@ async function api(req, res, pathname, searchParams) {
       if (!a.id) add('error', 'athlete-senza-id', 'Atleta senza identificativo', a.name || '');
       if (athleteIds[a.id]) add('error', 'atleta-duplicato', 'Identificativo atleta duplicato', a.id);
       athleteIds[a.id] = true;
-      if (!(state.auth || {})[a.id]) add('error', 'atleta-senza-accesso', 'Atleta senza credenziali: non può entrare', a.name || a.id);
+      const entry = (state.auth || {})[a.id];
+      if (!entry) add('error', 'atleta-senza-accesso', 'Atleta senza credenziali: non può entrare', a.name || a.id);
+      else if (accessRebuilt.indexOf(a.id) >= 0) {
+        /* L'accesso c'era e l'archivio non lo aveva più: il riavvio lo ha
+           ricreato senza password, e nessuno la conosce (F-013). */
+        add('error', 'atleta-senza-accesso',
+          'Accesso ricreato leggendo l’archivio: nessuna password, non può entrare',
+          (entry.user || '') + ' · ' + (a.name || a.id));
+      } else if (!entry.password) {
+        /* Mai avuto una password — appena invitato, o mai invitato: non è un
+           allarme, è la coda di lavoro dell'amministratore. */
+        add('info', 'atleta-senza-password',
+          'Nessuna password: non può entrare finché non gli dai un codice',
+          (entry.user || '') + ' · ' + (a.name || a.id));
+      }
       (a.week || []).forEach(function (schemeId, index) {
         if (schemeId && !state.schemes.some(function (s) { return s.id === schemeId; })) {
           add('error', 'giorno-schema-mancante', 'Il giorno ' + (index + 1) + ' punta a uno schema inesistente', (a.name || a.id) + ' → ' + schemeId);
@@ -7672,7 +7717,9 @@ async function loadRemote() {
   const opened = fieldcrypto.openState(remote, process.env).state;
   const previousVersion = Number(opened.schemaVersion || 1);
   const migrated = migrateState(opened);
-  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes);
+  const rebuilt = [];
+  migrated.auth = rebuildAuth(migrated.auth || {}, migrated.athletes, { recover: true, missing: rebuilt });
+  accessRebuilt = rebuilt;
   return { state: migrated, migrated: previousVersion < CURRENT_SCHEMA_VERSION };
 }
 

@@ -1,9 +1,9 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.117**: **A1 è verificato**, e
-**A3 ha la sua prima prova** (`test/archive-http.test.js`), che ha trovato e
-chiuso **F-012**. **La produzione è ferma alla 5.64.106** (F-011): i rilasci
-107–117 non sono in esecuzione finché Render non pubblica.
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.118**: **A1 è verificato**, e
+**A3 ha la sua seconda prova** (`test/archive-integrity.test.js`), che ha trovato e
+chiuso **F-013**. **La produzione è ferma alla 5.64.106** (F-011): i rilasci
+107–118 non sono in esecuzione finché Render non pubblica.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -12,20 +12,19 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 2 · A3 · la seconda attesa senza prova: il controllo di coerenza su un
-archivio rotto apposta.**
+**Onda 2 · A3 · la terza attesa senza prova: ripristinare la copia fuori sede
+da `/api/admin/restore`.**
 
 1. Aprire `audit/MATRIX.md`, sezione `A3`: le attese sono in elenco, e ognuna
-   nomina la prova che la tiene. Quella senza prova è l'elenco di
-   `GET /api/admin/integrity`.
-2. Scrivere la prova della **prima attesa che non ne ha una**, in un file suo o in
-   quello del fronte (formato in `PLAN.md` §10), con il server in processo e la
-   porta effimera quando l'attesa è di una persona: un archivio con un atleta
-   senza accesso, un giorno che punta a uno schema che non c'è e una
-   personalizzazione su un pasto rimosso deve far comparire i tre problemi con il
-   loro codice, e un archivio sano non deve inventarne nessuno.
-3. Se la prova **cade**, registrare il difetto in `FINDINGS.md` prima di correggere,
-   come per F-007, F-009, F-010 e F-012.
+   nomina la prova che la tiene. Quella senza prova è il ripristino della copia
+   giornaliera dallo Storage (`offsite.js` la scrive, `sbOffsiteOpen` la legge).
+2. Scrivere la prova **senza Supabase**: la copia fuori sede si simula con un
+   `fetch` finto, come fa `test/offsite.test.js`, e la rotta di ripristino si
+   prova in HTTP con il server in processo e la porta effimera. L'attesa: un
+   archivio rotto si riprende dalla copia del giorno prima, e la risposta dice
+   **quale copia** ha usato e quante righe ha ripreso.
+3. Se la prova **cade**, registrare il difetto in `FINDINGS.md` prima di
+   correggere, come per F-007, F-009, F-010, F-012 e F-013.
 4. **Prima di aprire un altro fronte**, togliere `F-011`: la produzione deve dire
    la versione nuova su `/healthz` (Auto-Deploy su Render, o *Manual Deploy* del
    commit su `main`). Finché non lo dice, il codice nuovo è codice che nessuno usa.
@@ -33,18 +32,20 @@ archivio rotto apposta.**
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  la prima attesa di A3 senza prova, dal MATRIX; una prova
-                        per rilascio, e il difetto registrato prima della correzione
+Prossimo passo esatto:  la terza attesa di A3 senza prova, dal MATRIX: la copia fuori
+                        sede che si ripristina dalla rotta, con un `fetch` finto
 Fronte e passo:         A3 · onda 2 · passo 4 di §6 (inizio del fronte)
-Cosa ho verificato:     A3 · l'archivio esportato con ?credentials=1 si ripristina
-                        e la password dell'atleta resta la sua (test/archive-http);
-                        senza credenziali il ripristino risponde 409 e, con
-                        resetCredentials: true, dice quanti accessi azzera ·
+Cosa ho verificato:     A3 · l'archivio si controlla da solo: i tre problemi veri
+                        (atleta senza accesso, giorno che punta a uno schema che
+                        non c'è, personalizzazione su un pasto rimosso) compaiono
+                        con il loro codice e la loro riga, e un archivio sano non
+                        ne inventa nessuno (test/archive-integrity) · F-013 chiuso ·
                         A1 verificato · build verde
-Cosa NON ho verificato: il deploy della 5.64.117 (Render ferma alla 5.64.106, F-011);
-                        l'elenco di /api/admin/integrity su un archivio rotto
-Rischio lasciato:       la produzione serve il codice vecchio: F-007, F-009 e F-010 non
-                        sono attivi per le persone che usano il sito
+Cosa NON ho verificato: il deploy della 5.64.118 (Render ferma alla 5.64.106, F-011);
+                        il ripristino della copia fuori sede; la copia vecchia su
+                        un'installazione di prova
+Rischio lasciato:       la produzione serve il codice vecchio: F-007, F-009, F-010,
+                        F-012 e F-013 non sono attivi per le persone che usano il sito
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -61,7 +62,7 @@ di dieci rilasci fa vale meno.
 |---|---|---|---|---|---|---|
 | A1 | 1 | verificato | una prova nominata per ogni riga: `test/roles-matrix.test.js` (/api/session, /api/connections, /api/logout, /api/athlete-password), `test/security-http.test.js` (/api/login 200/401/429, /api/terms/*, /api/me/password, /api/connections/*, /api/security/*, /api/ops/*, /api/cron/*), `test/admin-claim.test.js` (i quattro casi di F-008), `test/invite-profile.test.js` (/api/invites in tutti i suoi esiti e la revoca), `test/ics-http.test.js` (/api/ics-token), `test/passkeys.test.js`, `test/admin-reset.test.js`, `test/ingest-http.test.js` e `test/workflows.test.js` (/api/logout) | 5.64.116 | 09/12/2026 | — |
 | A2 | 1 | verificato | test/roles-matrix.test.js · F-007 (`/api/code` con la proprietà), F-009 (`/api/coach-password`) e F-010 (`coachId`, la proprietà non si ruba), chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
-| A3 | 2 | in corso | test/archive-http.test.js · «l’archivio esportato si ripristina, e senza credenziali lo dice»: la copia con le credenziali non azzera nessun accesso, quella senza risponde `409` e dice quanti ne azzera (F-012 chiuso); le migrazioni in `test/migrations.test.js`; restano senza prova il controllo di coerenza su un archivio rotto apposta, il ripristino della copia fuori sede e la copia vecchia su un'installazione di prova | 5.64.117 | 09/12/2026 | — |
+| A3 | 2 | in corso | test/archive-http.test.js · «l’archivio esportato si ripristina, e senza credenziali lo dice»: la copia con le credenziali non azzera nessun accesso, quella senza risponde `409` e dice quanti ne azzera (F-012 chiuso); le migrazioni in `test/migrations.test.js`; test/archive-integrity.test.js · «un archivio rotto apposta si elenca, e uno sano non inventa problemi»: i tre problemi veri compaiono con il loro codice e la loro riga, e chi ha perso l’accesso si elenca invece di ricevere una password inventata (F-013 chiuso, 5.64.118); restano senza prova il ripristino della copia fuori sede e la copia vecchia su un'installazione di prova | 5.64.118 | 09/12/2026 | — |
 | A4 | 3 | da fare | — | — | — | — |
 | A5 | 3 | da fare | — | — | — | — |
 | A6 | 3 | da fare | — | — | — | — |
@@ -69,14 +70,14 @@ di dieci rilasci fa vale meno.
 | A8 | 3 | da fare | — | — | — | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
 | A10 | 4 | da fare | — | — | — | — |
-| A11 | 2 | in corso | F-011: produzione ferma alla 5.64.106 mentre il repository è alla 5.64.116 | 5.64.106 | 09/12/2026 | — |
+| A11 | 2 | in corso | F-011: produzione ferma alla 5.64.106 mentre il repository è alla 5.64.118 | 5.64.106 | 09/12/2026 | — |
 | A12 | 4 | difetti aperti | F-006 | — | 09/12/2026 | — |
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |
 
 Fuori dalla tabella, ma da sapere: fra i difetti restano aperti `F-006` (A12, `S3`)
 e **`F-011` (A11, `S2`: il deploy non è arrivato in produzione)**. I chiusi con prova
-sono `F-001`–`F-004`, `F-007`, `F-009` e `F-010`; `F-008` è chiuso «senza difetto»;
+sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-012` e `F-013`; `F-008` è chiuso «senza difetto»;
 `F-005` è debito.
 
 ## Onde
@@ -84,7 +85,8 @@ sono `F-001`–`F-004`, `F-007`, `F-009` e `F-010`; `F-008` è chiuso «senza di
 | Onda | Rilascio | Data | Esito |
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
-| 1 | 5.64.105–5.64.115 | 09/12/2026 | in corso: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi); A1 con tutte le famiglie provate tranne le celle di ruolo di `/api/athlete-password`; produzione ferma alla 5.64.106 (F-011) |
+| 1 | 5.64.105–5.64.116 | 09/12/2026 | chiusa: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi) e A1 verificato con una prova nominata per ogni riga |
+| 2 | 5.64.117–5.64.118 | 09/12/2026 | in corso: A3 (l’archivio si ripristina e si controlla da solo), F-012 e F-013 chiusi con la prova davanti; produzione ferma alla 5.64.106 (F-011) |
 
 ## Come si aggiorna questo file
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.118] — 2026-12-09
+
+### A3: l’archivio che si controlla da solo, e l’accesso perso che non si inventa più
+
+- **La seconda prova del fronte A3** (`test/archive-integrity.test.js`, nuovo):
+  l’amministratore legge l’archivio **sano** e non ci trova problemi; poi la
+  prova rompe `state.json` in tre punti veri — l’accesso di un atleta tolto, il
+  primo giorno che punta a uno schema che non esiste, una personalizzazione su un
+  pasto rimosso — riaccende il server e rilegge **`GET /api/admin/integrity`**:
+  i tre problemi compaiono con il loro codice, e la riga dice chi e dove.
+- **F-013 (S2) trovato da quella prova**: `atleta-senza-accesso` non compariva
+  **mai**. `rebuildAuth`, leggendo l’archivio, ricreava l’accesso mancante con una
+  password casuale: l’atleta restava fuori con una password che nessuno conosceva,
+  e la scheda Integrità diceva che andava tutto bene.
+- **La correzione** (`server.js`): `rebuildAuth` accetta `{ recover, missing }`. Con
+  `recover` — caricamento da file, caricamento da Supabase, ripristino,
+  `PUT /api/state` e modifica a pezzi — un accesso che l’archivio non ha più si
+  ricrea **senza password** (`noPassword`, la regola di F-001), e il suo
+  identificativo entra nella ricevuta letta dalla rotta. Un archivio nuovo nasce
+  come prima, senza ricevuta.
+- **La rotta** (`/api/admin/integrity`): `atleta-senza-accesso` (**grave**) per chi
+  non ha nessun accesso o per chi l’ha appena ricevuto dal caricamento, con nome
+  utente e atleta; `atleta-senza-password` (**informativo**) per chi non ha **mai**
+  avuto una password: è la coda di lavoro dell’amministratore, non un allarme.
+- **Resta `F-011` (S2)**: la produzione dice ancora `5.64.106` su `/healthz`.
+
 ## [5.64.117] — 2026-12-09
 
 ### A3 aperto: l’archivio si ripristina, e una copia senza credenziali non lascia fuori nessuno in silenzio

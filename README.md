@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.117** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.118** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -458,7 +458,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/admin/repairs` · `POST /api/admin/repairs` — riparazioni guidate: prima l'anteprima di cosa è rotto, poi solo quello scelto e solo con `confirm: true`; se il salvataggio non riesce l'archivio torna indietro
 - `GET /api/admin/quotas` — quanto si sta usando di ogni tetto (atleti, staff, alimenti, notifiche, proposte AI), con «attenzione» all'80% e «pieno» al tetto; `maxAthletes` alza il tetto senza toccare la regola
 - `GET /api/admin/system` — stato del sistema in una lettura: versione, uptime, lavoro periodico, archivio, ultima copia, email, quote, errori del client, ognuno con soglia e stato («ok», «attenzione», «guasto», «spento»). Le tre rotte di stato, quote e riparazioni si leggono insieme nella scheda **Sistema** del pannello
-- `GET /api/admin/integrity` — controllo coerenza dati
+- `GET /api/admin/integrity` — controllo coerenza dati: i problemi veri con il loro codice e la riga (atleta, schema, pasto). `atleta-senza-accesso` è **grave**: chi non ha accesso, o chi l'ha ricevuto dal caricamento dell'archivio **senza password** (una password inventata non la conosce nessuno: dagli un codice); `atleta-senza-password` è informativo, e dice chi non è ancora entrato
 - `POST /api/admin/cleanup` — pulizia sessioni e notifiche
 - `POST /api/admin/coach-password` · `POST /api/admin/admin-password` · `POST /api/admin/athlete-password`
 - `POST /api/ops/reset-passwords` — recupero con `x-backup-token` e `{"confirm":"RESET"}`: password nuova, sessioni chiuse, valore restituito una sola volta; con `"email":true` manda un **link monouso** di 30 minuti (nessuna password nella posta)

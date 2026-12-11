@@ -1,7 +1,47 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.117 (A3 aperto: la prova del
-ripristino, e F-012 chiuso).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.118 (A3: la seconda prova,
+quella del controllo su un archivio rotto, e F-013 chiuso).
+
+## Rilascio 5.64.118 — l'archivio che si controlla da solo
+
+- **Cosa ha chiesto il piano**: la **seconda** attesa di A3 senza prova, cioè
+  l'elenco di `GET /api/admin/integrity` su un archivio rotto apposta.
+- **La prova scritta** (`test/archive-integrity.test.js`, nuovo): server in
+  processo, porta effimera, password nate dentro la prova, archivio su file in
+  chiaro (nessuna chiave di cifratura nell'ambiente). Prima si legge un archivio
+  **sano**; poi la prova spegne il server, rompe `state.json` in tre punti veri
+  — toglie l'accesso di un atleta, punta il primo giorno a uno schema che non
+  esiste, aggiunge una personalizzazione su un pasto rimosso — riaccende il
+  server e rilegge l'elenco. La riga deve nominare l'atleta e lo schema.
+- **F-013 (S2) trovato**: la prova è caduta perché `atleta-senza-accesso` non
+  compariva **mai**. `rebuildAuth`, leggendo l'archivio, ricreava l'accesso
+  mancante con una password casuale (`migrateCredential({ code })`): la regola
+  della rotta non poteva scattare (l'accesso c'era, la password no) e l'atleta
+  restava fuori con una password che nessuno conosceva — la stessa classe di
+  F-001, dalla porta del caricamento invece che da quella dell'invito.
+- **La correzione** (`server.js`): `rebuildAuth` accetta `{ recover, missing }`.
+  Con `recover` — caricamento da file, caricamento da Supabase, ripristino,
+  salvataggio dell'archivio e modifica a pezzi — un accesso che l'archivio non ha
+  più si ricrea **senza password** (`noPassword`, la regola di F-001) e il suo
+  identificativo entra nella ricevuta letta dalla rotta. L'archivio nuovo
+  (`seedState`) resta come prima: i dati dimostrativi nascono con un accesso
+  generato, e la ricevuta si azzera.
+- **La rotta** (`/api/admin/integrity`): `atleta-senza-accesso` (**grave**) per
+  chi non ha nessun accesso o per chi l'ha appena ricevuto dal caricamento — la
+  riga dice nome utente e atleta; `atleta-senza-password` (**informativo**) per
+  chi non ha **mai** avuto una password (invitato, o mai invitato): è la coda di
+  lavoro dell'amministratore, non un allarme.
+- **Cosa resta di A3**: il ripristino della copia fuori sede dalla rotta, e la
+  prova che una copia vecchia si apre su un'installazione di prova.
+- **Prove**: la suite intera passa (790 prove) — `npm run check`,
+  `secrets-check`, `audit-plan --check`, `audit-routes --check`,
+  `verify-backup-restore` e `coverage` — e la preview è pubblicata.
+- **Non verificato**: il deploy delle 5.64.107–5.64.118 su Render — la
+  produzione dice ancora `5.64.106` su `/healthz` (F-011, `uptimeMinutes` che
+  cresce senza scalino). Serve **Auto-Deploy su `main`** o *Manual Deploy* dalle
+  impostazioni di Render: nessuno strumento di questa chat può premerlo.
+
 
 ## Rilascio 5.64.117 — A3, e una copia che lasciava fuori tutti
 

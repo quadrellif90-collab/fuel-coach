@@ -98,8 +98,12 @@ fiducia.
 - **L'archivio si controlla da solo**: `GET /api/admin/integrity` elenca i
   problemi veri (atleta senza accesso, giorno che punta a uno schema che non c'è,
   personalizzazione su un pasto rimosso). L'amministratore legge `200` in
-  `test/roles-matrix.test.js`; **l'elenco su un archivio rotto apposta non ha
-  ancora una prova**.
+  `test/roles-matrix.test.js`; l'elenco su un archivio rotto apposta ha la sua
+  prova in `test/archive-integrity.test.js` · «un archivio rotto apposta si
+  elenca, e uno sano non inventa problemi»: i tre problemi compaiono con il loro
+  codice e la riga dice chi (F-013: l'accesso perso si ricrea **senza** password
+  e si elenca, invece di inventarne una che nessuno conosce). Chi non ha mai
+  avuto una password compare come `atleta-senza-password`, informativo.
 - **La copia fuori sede si nomina, scade e si carica** (una al giorno, conserva
   quello che dichiara, upload con un `fetch` finto) — `test/offsite.test.js`;
   **ripristinarla da `/api/admin/restore` non è ancora provato**.
