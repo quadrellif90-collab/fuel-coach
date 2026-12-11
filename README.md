@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.116** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.117** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -453,7 +453,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/admin/users` — amministratore, coach e atleti con accessi e sessioni
 - `GET /api/admin/sessions` · `POST /api/admin/sessions/revoke` — sessioni attive e revoca
 - `GET /api/admin/settings` · `POST /api/admin/settings` — impostazioni operative
-- `GET /api/admin/backups` · `POST /api/admin/backups/create` · `GET /api/admin/backups/get?id=` · `POST /api/admin/restore` — copie e ripristino
+- `GET /api/admin/backups` · `POST /api/admin/backups/create` · `GET /api/admin/backups/get?id=` · `POST /api/admin/restore` — copie e ripristino (una copia **senza credenziali** si ripristina solo con `resetCredentials: true`, e la risposta dice quanti accessi ha azzerato: `409 credentials-missing` senza)
 - `GET /api/admin/audit` — registro delle operazioni (`?format=csv` con `who`, `action`, `from`, `to`: file scaricabile, senza formule)
 - `GET /api/admin/repairs` · `POST /api/admin/repairs` — riparazioni guidate: prima l'anteprima di cosa è rotto, poi solo quello scelto e solo con `confirm: true`; se il salvataggio non riesce l'archivio torna indietro
 - `GET /api/admin/quotas` — quanto si sta usando di ogni tetto (atleti, staff, alimenti, notifiche, proposte AI), con «attenzione» all'80% e «pieno» al tetto; `maxAthletes` alza il tetto senza toccare la regola

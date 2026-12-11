@@ -79,6 +79,14 @@ quella che alimenta la ricevuta letta da `/opsz`. Se lo spazio finisce, il
 server elimina prima le copie più vecchie e riprova: il salvataggio dei dati non
 si ferma mai per colpa delle copie.
 
+L'**esportazione** è l'unico file che esce dal servizio, e non porta le
+credenziali degli atleti: ripristinarla rigenera la password di ognuno, quindi il
+ripristino la rifiuta con `409 credentials-missing` finché non si dice
+`resetCredentials: true` — e in quel caso la risposta dice quanti accessi ha
+azzerato. Per una copia che si ripristina senza toccare nessuno, si esporta con
+`?credentials=1` (o si usa lo storico e la copia giornaliera, che le credenziali
+le portano dentro, sigillate).
+
 ## Il recupero password
 
 `ADMIN_PASSWORD` su Render **non** reimposta la password: la variabile non viene

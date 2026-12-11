@@ -318,6 +318,13 @@ a app chiusa le notifiche arrivano per email, Telegram o WhatsApp.
 | Copia giornaliera fuori dal database | Storage del progetto, bucket privato `fuel-backups` | una al giorno, tenuta 30 giorni | **Backup** → *Ripristina* sulla riga del giorno |
 | Export JSON | il tuo computer | quando vuoi | **Amministrazione → Esporta** |
 
+L'export non porta le credenziali degli atleti: ripristinarlo rigenera la
+password di ognuno, quindi `POST /api/admin/restore` lo rifiuta con `409
+credentials-missing` finché non si invia `resetCredentials: true` — e in quel caso
+la risposta dice quanti accessi ha azzerato. Chi vuole una copia che si ripristina
+senza toccare nessuno la esporta con `?credentials=1`, oppure usa lo storico o la
+copia giornaliera, che le credenziali le portano dentro sigillate.
+
 La copia giornaliera la scrive il servizio e non richiede secret. Il workflow
 GitHub resta facoltativo: se lo si usa serve il secret
 **`SUPABASE_BACKUP_PASSPHRASE`**, e senza quello il workflow si ferma prima di

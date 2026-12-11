@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.116';
+let APP_VERSION = '5.64.117';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -7203,6 +7203,22 @@ async function api(req, res, pathname, searchParams) {
     } catch (e) {
       return sendJson(res, 400, { error: 'copia non ripristinabile: ' + e.message });
     }
+    /* Una copia senza credenziali rigenera la password di ogni atleta: chi le
+       aveva non entra più, e prima la risposta diceva soltanto «ok». La copia che
+       il pannello scarica è proprio quella, quindi il ripristino non la accetta in
+       silenzio: o si esporta con `?credentials=1`, o si dice `resetCredentials:
+       true` e la risposta conta gli accessi azzerati. */
+    const keptCredentials = restored.auth && typeof restored.auth === 'object' ? Object.keys(restored.auth).length : 0;
+    const currentCredentials = state.auth && typeof state.auth === 'object' ? Object.keys(state.auth).length : 0;
+    const resetsCredentials = keptCredentials === 0 && currentCredentials > 0;
+    if (resetsCredentials && (body && body.resetCredentials) !== true) {
+      return sendJson(res, 409, {
+        error: 'copia senza credenziali: ripristinandola gli atleti resterebbero fuori. ' +
+          'Esportare con ?credentials=1, oppure inviare resetCredentials: true per ripristinare lo stesso',
+        code: 'credentials-missing',
+        athletes: restored.athletes.length
+      });
+    }
     /* Copia di sicurezza dello stato attuale prima di sostituirlo. */
     try { await sbHistoryInsert(fieldcrypto.sealState(state, process.env).state, 'pre-ripristino'); lastSnapshotAt = Date.now(); } catch (e) { /* non blocca */ }
     restored.adminPass = state.adminPass;
@@ -7230,6 +7246,9 @@ async function api(req, res, pathname, searchParams) {
       /* Chi era stato cancellato non è tornato indietro: il numero lo dice. */
       tombstoned: tombstoned.removed,
       schemaVersion: state.schemaVersion,
+      /* Una copia senza credenziali azzera gli accessi: il numero lo dice, così
+         non lo si scopre dal telefono di un atleta. */
+      credentialsReset: resetsCredentials ? Object.keys(state.auth || {}).length : 0,
       ms: Date.now() - restoreStartedAt
     });
   }

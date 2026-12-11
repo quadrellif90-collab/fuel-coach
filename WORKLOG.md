@@ -1,7 +1,42 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.116 (A1 chiuso con una prova
-per riga; si apre l’onda 2, fronte A3).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.117 (A3 aperto: la prova del
+ripristino, e F-012 chiuso).
+
+## Rilascio 5.64.117 — A3, e una copia che lasciava fuori tutti
+
+- **Cosa ha chiesto il piano**: aprire l’onda 2, fronte **A3** (archivio,
+  migrazioni e ripristino), scrivendo la prova della **prima** attesa che non ne
+  aveva una.
+- **Il fronte non aveva le sue attese scritte**: la sezione `A3` di
+  `audit/MATRIX.md` era un titolo con una nota. Ora elenca le attese sui dati —
+  migrazioni, esportazione, ripristino, pietre tombali, controllo di coerenza,
+  copia fuori sede — ognuna con la prova che la tiene, e quelle senza prova si
+  vedono.
+- **La prova scritta** (`test/archive-http.test.js`, nuovo): server in processo,
+  porta effimera, password nate dentro la prova. L’amministratore esporta con
+  `?credentials=1`, ripristina con `confirm: "RIPRISTINA"`, e **l’atleta entra
+  con la password di prima**.
+- **F-012 (S1) trovato**: `GET /api/admin/export` — quello che il pannello
+  scarica — non porta le credenziali, e ripristinarlo **rigenerava la password di
+  ogni atleta** dicendo soltanto «ok». La prova è caduta con `undefined !== 0` e
+  `200 !== 409`.
+- **La correzione**: `POST /api/admin/restore` risponde **`409
+  credentials-missing`** a una copia senza credenziali, e dice come uscirne; con
+  `resetCredentials: true` procede e la risposta porta **`credentialsReset`**
+  (quanti accessi ha azzerato). La guardia sta prima della copia di sicurezza del
+  pre-ripristino: un ripristino rifiutato non scrive niente.
+- **Cosa resta di A3**: il controllo di coerenza su un archivio rotto apposta,
+  il ripristino della copia fuori sede, e la prova che una copia vecchia si apre
+  su un’installazione di prova.
+- **Prove**: la suite intera passa — `npm run check`, `secrets-check`,
+  `audit-plan --check`, `audit-routes --check`, `verify-backup-restore` e
+  `coverage` — e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.116 e della 5.64.117 su Render — la
+  produzione dice ancora `5.64.106` su `/healthz` (F-011, `uptimeMinutes` che
+  cresce senza scalino). Serve **Auto-Deploy su `main`** o *Manual Deploy* dalle
+  impostazioni di Render: nessuno strumento di questa chat può premerlo.
+
 
 ## Rilascio 5.64.116 — A1 chiuso con una prova per riga, e l’onda 2 che si apre
 

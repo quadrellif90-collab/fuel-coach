@@ -73,6 +73,40 @@ quando il codice fa altro.
 
 ## A3 — Archivio, migrazioni e ripristino (nessuna rotta propria: si vede su `/api/state` e `/api/admin/*`)
 
+Le attese di questo fronte non sono celle di ruolo: sono cose che si provano sui
+**dati**. Ognuna nomina la prova che la tiene; una senza prova è il lavoro da
+fare. L'ordine è quello del pericolo: prima si perde un archivio, poi si perde la
+fiducia.
+
+- **Un archivio di ogni versione precedente (v1…v17) si apre e conserva i dati**,
+  e migrare due volte lo stesso archivio non cambia niente —
+  `test/migrations.test.js`.
+- **Un archivio più nuovo del server si rifiuta e dice le due versioni**
+  (`archive-too-new`), invece di aprirlo a metà — `test/migrations.test.js`.
+- **Una copia esportata con `?credentials=1` porta le credenziali, e ripristinarla
+  non cambia la password di nessuno**: l'atleta entra con quella di prima —
+  `test/archive-http.test.js`.
+- **Una copia senza credenziali non si ripristina in silenzio**: il ripristino
+  risponde `409` con `credentials-missing`, e solo con `resetCredentials: true`
+  procede e dice quanti accessi ha azzerato — `test/archive-http.test.js`.
+- **Il ripristino vuole `confirm: "RIPRISTINA"` e un archivio vero**: senza
+  conferma `400`, un corpo senza atleti `400` — `test/archive-http.test.js`.
+- **Chi ha chiesto la cancellazione non torna indietro con un ripristino**: le
+  pietre tombali valgono anche per la copia, e la risposta dice quante —
+  `test/tombstone.test.js` · «la cancellazione registra la pietra tombale e il
+  ripristino la rispetta» (legge il codice della rotta, non la chiama).
+- **L'archivio si controlla da solo**: `GET /api/admin/integrity` elenca i
+  problemi veri (atleta senza accesso, giorno che punta a uno schema che non c'è,
+  personalizzazione su un pasto rimosso). L'amministratore legge `200` in
+  `test/roles-matrix.test.js`; **l'elenco su un archivio rotto apposta non ha
+  ancora una prova**.
+- **La copia fuori sede si nomina, scade e si carica** (una al giorno, conserva
+  quello che dichiara, upload con un `fetch` finto) — `test/offsite.test.js`;
+  **ripristinarla da `/api/admin/restore` non è ancora provato**.
+- **La prova di ripristino non tocca i dati veri e rilegge le etichette dal
+  codice** — `test/governance.test.js` · «prova di ripristino: le voci si leggono
+  dal codice, non dalla copia salvata» (legge la rotta `restore-drill`).
+
 ## A4 — Nutrizione
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |

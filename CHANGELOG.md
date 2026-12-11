@@ -1,5 +1,30 @@
 # Changelog
 
+## [5.64.117] — 2026-12-09
+
+### A3 aperto: l’archivio si ripristina, e una copia senza credenziali non lascia fuori nessuno in silenzio
+
+- **La prova del fronte A3** (`test/archive-http.test.js`, nuovo): l’amministratore
+  esporta con `?credentials=1`, ripristina la copia con `confirm: "RIPRISTINA"` e
+  **l’atleta entra con la password di prima**; la copia porta atleti, alimenti e
+  schemi allo schema corrente, e non porta sessioni né link di invito.
+- **F-012 (S1) trovato da quella prova**: l’archivio che il pannello scarica
+  (`GET /api/admin/export`, senza `?credentials=1`) non porta le credenziali, e
+  ripristinarlo rigenerava la password di **ogni** atleta dicendo soltanto «ok».
+  La prova è caduta con `undefined !== 0` (la risposta non diceva niente) e
+  `200 !== 409` (il ripristino partiva lo stesso).
+- **La correzione** (`server.js` · `POST /api/admin/restore`): una copia senza
+  credenziali, su un archivio che le ha, risponde **`409 credentials-missing`** e
+  dice la via d’uscita; solo con `resetCredentials: true` procede, e allora la
+  risposta porta **`credentialsReset`**, il numero di accessi azzerati. La copia
+  con le credenziali non azzera niente (`0`). La guardia sta prima della copia di
+  sicurezza del pre-ripristino, così un ripristino rifiutato non scrive niente.
+- **Le due guardie che c’erano** sono ora provate anche in HTTP: senza
+  `confirm: "RIPRISTINA"` `400`, un corpo senza atleti `400`.
+- **Documenti**: `README.md`, `Docs/ADMIN.md` e `Docs/SOLO-CLOUD.md` dicono che
+  l’esportazione non porta le credenziali e che cosa serve per ripristinarla.
+- **Resta `F-011` (S2)**: la produzione dice ancora `5.64.106`.
+
 ## [5.64.116] — 2026-12-09
 
 ### A1 verificato: ogni riga di accessi e sessioni ha una prova, e il piano apre l’onda 2
