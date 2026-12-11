@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.64.128] — 2026-12-11
+
+### A5 verificato: la copia è una seduta a sé, il blocco finisce in calendario
+
+- **Il criterio di chiusura di A5** (da `audit/PLAN.md` §A5) è soddisfatto con
+  `test/session-copy.test.js` (nuovo), end-to-end su un server vero:
+  - **Due atleti, dal calendario al file**: il coach mette la seduta
+    dell'atleta A e la copia sull'atleta B (stesso contenuto, identificativo e
+    data nuovi — quello che `calendar.sessionLibrary` costruisce); toccare la
+    copia non cambia l'originale (i due file ZWO sono diversi, l'originale è
+    identico prima e dopo); l'atleta A vede nel calendario la sua seduta, non
+    quella dell'altro.
+  - **Il blocco 3:1 si applica**: `calendar.periodizationBlocks` legge le sei
+    settimane (carico, carico, scarico, … — la logica pura sta in
+    `test/blocks.test.js`); il coach applica le prime tre in calendario e il
+    calendario le ridà con le date vere del blocco.
+  - **La traccia GPX diventa piano**: due punti con due tempi → dieci minuti
+    di durata e la distanza calcolata dai punti; la leggono coach e atleta,
+    chi la sceglie.
+  - **Il calcolo dei carboidrati è dell'atleta** — **F-020 (S2)**: la riga
+    `/api/carb-periodization/*` mescolava l'impostazione (del coach) col
+    calcolo (`/api/carb-periodization/calculate`, riservato agli atleti). Celle
+    corrette, e i numeri ricalcolati a mano nella prova: 5 g/kg × 69 kg =
+    345 g, totale = fabbisogno 3900 kcal, cinque pasti.
+- **A5 è `verificato`**: la notifica al nutrizionista sul cambio di carico era
+  già provata in `test/workflows.test.js`. Tre difetti chiusi nel fronte
+  (F-018, F-019, F-020). Prossimo fronte: **A6** (salute e dati sensibili).
+
 ## [5.64.127] — 2026-12-11
 
 ### A5: Strava è dell'atleta, e la revisione del piano è del coach

@@ -1,7 +1,30 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.127 (A5: Strava è dell'atleta
-e la revisione del piano è del coach — F-019).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.128 (A5 verificato: la copia
+è una seduta a sé, il blocco finisce in calendario).
+
+## Rilascio 5.64.128 — la copia è una seduta a sé
+
+- **Il passo del piano**: A5, il criterio di chiusura (la settimana di due
+  atleti dal calendario al file).
+- **La prova** (`test/session-copy.test.js`, nuovo): due atleti, due sedute
+  (l'originale e la copia che `sessionLibrary` costruirebbe), PATCH sulla copia
+  e i due file ZWO confrontati — l'originale identico prima e dopo, la copia
+  diversa. Il blocco 3:1 letto con `periodizationBlocks` (sei settimane) e
+  applicato in calendario (le tre prime settimane dell'atleta A, con le date
+  vere del blocco — la finestra della lettura era finita prima della terza
+  settimana: corretta la prova, non il server). La traccia GPX di due punti
+  con due tempi → 10 minuti e la distanza dai punti. Il calcolo dei
+  carboidrati dell'atleta: 5 g/kg × 69 kg = 345 g, totale 3900 — e lo staff
+  `403` (**F-020 S2**, la riga mescolava l'impostazione col calcolo).
+- **Due difetti della prova corretti in prova** (non del server): `is()`
+  restituisce il corpo, non l'intera risposta (il `raw` del file ZWO andava
+  catturato a parte); la finestra del calendario copriva due settimane del
+  blocco invece di tre.
+- **A5 va a `verificato`** (F-018, F-019, F-020 chiusi nel fronte). Si apre A6
+  (salute e dati sensibili).
+- **Prove**: suite intera verde (799 prove) e preview pubblicata prima del
+  commit.
 
 ## Rilascio 5.64.127 — due famiglie di A5 dicevano 200 dove il server risponde 403
 
