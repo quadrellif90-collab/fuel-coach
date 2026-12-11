@@ -1,7 +1,36 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.122 (A4: la matrice diceva 403
-dove il server dà il permesso — F-015).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.123 (F-016: il coach scriveva
+nel catalogo delle ricette).
+
+## Rilascio 5.64.123 — il coach scriveva nel catalogo delle ricette
+
+- **Il passo del piano**: A4, `/api/recipes` e `/api/recipes/*` (le celle
+  dicevano già il giusto: «il catalogo lo scrive la nutrizione, il coach lo
+  legge» — il server no).
+- **F-016 (S1)**: `POST/PUT/DELETE /api/recipes` non controllavano nessun
+  permesso, e `POST /api/recipes/import` controllava solo `isStaff`: il coach —
+  che ha solo `recipes:read` — scriveva, importava ed eliminava nel catalogo
+  condiviso. `access.js` lo diceva («non scrive la dieta: schemi, alimenti,
+  ricette… sono del nutrizionista»); le rotte non lo pretendevano. E
+  `/api/recipes/assign` rispondeva «solo il coach assegna le ricette» proprio al
+  coach, l'unico dello staff a non avere `recipes:publish`.
+- **La correzione**: guardia `access.can(sess.role, 'recipes:write')` su
+  creazione, aggiornamento ed eliminazione (l'atleta passa: le sue private le
+  crea e le corregge, il ramo `visibility: private` non cambia); importazione
+  `isStaff` **e** `recipes:write`; l'assegnazione resta `recipes:publish` con
+  il testo vero («le ricette le assegna chi cura la nutrizione») e il codice
+  `recipes-role-required`. La guardia sta prima della lettura del corpo, come
+  per F-009 (T1).
+- **La prova** (`test/roles-matrix.test.js`): coach `403` su crea/aggiorna/
+  elimina (con il codice), nutrizionista `200` sulla creazione, atleta
+  `200` sulla privata con `visibility: private` e `ownerId`, `403` su quella
+  del catalogo, `200` sulla propria, nutricoach assegna `200`, coach assegna
+  `403`, nutrizionista toglie l'assegnazione `200`.
+- **Registrato in `audit/FINDINGS.md`** prima della correzione; celle di
+  `audit/MATRIX.md` aggiornate. Resta da nascondere nel client il pulsante di
+  modifica visto al coach (il server ora dice il perché).
+- **Prove**: suite intera verde e preview pubblicata prima del commit.
 
 ## Rilascio 5.64.122 — la matrice diceva «403» dove il server dà il permesso
 

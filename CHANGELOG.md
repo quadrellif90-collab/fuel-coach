@@ -1,5 +1,35 @@
 # Changelog
 
+## [5.64.123] — 2026-12-11
+
+### F-016 (S1): il coach scriveva nel catalogo delle ricette
+
+- **Trovato dalla prova di A4**: le rotte delle ricette non controllavano il
+  permesso. Il coach — che per il progetto dei ruoli **non scrive la dieta**
+  (schemi, alimenti, ricette, predefiniti sono del nutrizionista, e
+  `access.js` gli dà solo `recipes:read`) — poteva `POST`, `PUT` e `DELETE`
+  `/api/recipes` e importare nel catalogo condiviso con
+  `POST /api/recipes/import` (che controllava solo `isStaff`). Fare il lavoro
+  di un altro ruolo: S1.
+- **La correzione**: le scritture del catalogo guardano `recipes:write` —
+  nutrizionista, nutricoach e amministratore passano, il coach riceve
+  `403 recipes-role-required` **prima** di leggere il corpo; l'atleta continua
+  a creare e correggere le sue ricette private (`recipes:write`) e non tocca
+  le altre; l'importazione vuole `isStaff` **e** `recipes:write`.
+- **L'assegnazione dice la verità**: `POST/DELETE /api/recipes/assign`
+  controllavano già `recipes:publish` (che il coach non ha), ma il testo
+  dell'errore diceva «solo il coach assegna le ricette». Ora dice «le ricette
+  le assegna chi cura la nutrizione», con il codice `recipes-role-required`.
+- **La prova** (`test/roles-matrix.test.js`): il coach riceve `403` su creazione,
+  aggiornamento ed eliminazione; il nutrizionista scrive nel catalogo; l'atleta
+  crea la propria ricetta privata, la corregge, non tocca quella del catalogo;
+  il nutricoach assegna (ha il permesso), il coach no, e la nutrizione toglie
+  l'assegnazione.
+- **Resta da fare nel client**: la vista Ricette del coach mostra ancora i
+  pulsanti di modifica; il server ora rifiuta con un testo chiaro, e i pulsanti
+  andranno nascosti a chi non ha il permesso.
+- **Le celle corrette** in `audit/MATRIX.md` (`/api/recipes`, `/api/recipes/*`).
+
 ## [5.64.122] — 2026-12-11
 
 ### A4: la matrice diceva «403» dove il server dà il permesso

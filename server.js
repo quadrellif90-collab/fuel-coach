@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.122';
+let APP_VERSION = '5.64.123';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5977,6 +5977,12 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/recipes' && req.method === 'POST') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    /* Il catalogo delle ricette è della nutrizione (F-016): lo scrive chi ha
+       `recipes:write` — il nutrizionista, il nutricoach, l'amministratore — e
+       l'atleta, che le sue private le crea. Il coach le legge. */
+    if (sess.role !== 'atleta' && !access.can(sess.role, 'recipes:write')) {
+      return sendJson(res, 403, { error: 'il catalogo delle ricette lo scrive il nutrizionista', code: 'recipes-role-required' });
+    }
     const rb = await bodyJson(req);
     const athleteOwn = sess.role === 'atleta';
     const cleaned = cleanRecipeInput(rb, state.foods);
@@ -5998,6 +6004,11 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/recipes' && req.method === 'PUT') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    /* Stessa regola della creazione (F-016): il catalogo lo modifica chi nutre,
+       l'atleta solo le sue. */
+    if (sess.role !== 'atleta' && !access.can(sess.role, 'recipes:write')) {
+      return sendJson(res, 403, { error: 'il catalogo delle ricette lo scrive il nutrizionista', code: 'recipes-role-required' });
+    }
     const body = await bodyJson(req);
     const entry = (state.recipes || []).find(function (r) { return r.id === (body && body.id); });
     if (!entry) return sendJson(res, 404, { error: 'ricetta non trovata' });
@@ -6017,6 +6028,10 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/recipes' && req.method === 'DELETE') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    /* Stessa regola della creazione (F-016). */
+    if (sess.role !== 'atleta' && !access.can(sess.role, 'recipes:write')) {
+      return sendJson(res, 403, { error: 'il catalogo delle ricette lo scrive il nutrizionista', code: 'recipes-role-required' });
+    }
     const body = await bodyJson(req);
     const id = body && body.id;
     const entry = (state.recipes || []).find(function (r) { return r.id === id; });
@@ -6052,7 +6067,10 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/recipes/import' && req.method === 'POST') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach può importare nel catalogo' });
+    /* L'importazione scrive nel catalogo condiviso: nutrizione (F-016). */
+    if (!access.isStaff(sess.role) || !access.can(sess.role, 'recipes:write')) {
+      return sendJson(res, 403, { error: 'il catalogo lo alimenta il nutrizionista', code: 'recipes-role-required' });
+    }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
     const cleaned = cleanRecipeInput(body, state.foods);
@@ -6070,10 +6088,11 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, recipe: recipe, recipes: state.recipes });
   }
 
-  /* Il coach assegna una ricetta a un atleta, adattata ai suoi fabbisogni:
-     una copia con le grammature scalate resta nello storico dell'atleta. */
+  /* La ricetta assegnata a un atleta: una copia con le grammature scalate
+     resta nello storico dell'atleta. La fa chi cura la nutrizione
+     (`recipes:publish`), non il coach (F-016). */
   if (pathname === '/api/recipes/assign' && req.method === 'POST') {
-    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'solo il coach assegna le ricette' });
+    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'le ricette le assegna chi cura la nutrizione', code: 'recipes-role-required' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
     const recipe = (state.recipes || []).find(function (r) { return r.id === String(body.recipeId || ''); });
@@ -6124,7 +6143,7 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/recipes/assign' && req.method === 'DELETE') {
-    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.can(sess.role, 'recipes:publish')) return sendJson(res, 403, { error: 'le ricette le assegna chi cura la nutrizione', code: 'recipes-role-required' });
     const body = (await bodyJson(req)) || {};
     let removed = 0;
     const athletes = body.athleteId

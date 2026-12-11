@@ -1,12 +1,11 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.122**: **A4 si apre con la
-sua prima prova di ruolo** (`test/roles-matrix.test.js`: prefisso
-`/api/nutrition`, ricerca alimenti, chiavi personali dei servizi nutrizionali,
-letteratura) e ha trovato **F-015**: le celle della matrice dicevano `403` dove
-il server dà il permesso — la ricerca alimentare è di tutti i sessionati e le
-chiavi nutrizionali le imposta l'atleta per sé, lo staff per l'atleta. A3 è
-verificato (quattro prove).
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.123**: **F-016 (S1) trovato e
+corretto su A4** — il coach creava, modificava, eliminava e importava ricette
+nel catalogo pur non avendo `recipes:write` né `recipes:publish`; ora le
+scritture del catalogo guardano il permesso (`403 recipes-role-required`) e
+l'assegnazione dice la verità («le ricette le assegna chi cura la
+nutrizione»). La prova è in `test/roles-matrix.test.js`.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -15,36 +14,39 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A4 · la prova seguente: il catalogo delle ricette e i modelli di
-settimana.**
+**Onda 3 · A4 · la prova seguente: i modelli di settimana e il piano di
+adattamento.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A4`: la colonna `Prova` è vuota da
-   `/api/recipes` in giù. La riga seguente è `/api/recipes` (il catalogo lo
-   scrive la nutrizione, il coach lo legge) e `/api/recipes/*` (ricerca,
-   importazione, assegnazione).
-2. La prova segue il metodo di `test/roles-matrix.test.js`: le otto persone, le
-   rotte vere. Se una cella è sbagliata rispetto al server, è un difetto
-   (come F-015): prima `FINDINGS.md`, poi la correzione della cella.
+1. Aprire `audit/MATRIX.md`, sezione `A4`: restano senza prova `/api/plan-templates`
+   (si leggono, si creano e si tolgono dallo staff), `/api/plan-templates/*`
+   (applicare assegna diete: nutrizione — già provato a metà in
+   `test/roles-matrix.test.js` con `coachApply` e il modello), `/api/plan/*` e
+   `/api/food-log`.
+2. La prova segue il metodo di `test/roles-matrix.test.js`. Se una cella è
+   sbagliata rispetto al server, è un difetto (F-015, F-016): prima
+   `FINDINGS.md`, poi la correzione.
 3. Le attese numeriche di A4 (calorie 4/4/9, giorno tipo rifatto a mano) stanno
    dopo: prima chi può chiamare cosa, poi i numeri.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A4 · onda 3 · il catalogo delle ricette e i modelli di
-                        settimana: /api/recipes e /api/recipes/*, dalla matrice
-Fronte e passo:         A4 · onda 3 · passo 2
-Cosa ho verificato:     A4 · le attese di ruolo del prefisso /api/nutrition (404
-                        a tutti i sessionati, 401 senza), della ricerca
-                        alimenti (200 a tutti i sessionati) e delle chiavi
-                        personali dei servizi nutrizionali (l'atleta per sé, lo
-                        staff per l'atleta), in test/roles-matrix.test.js;
-                        l'atleta escluso dalla letteratura (403) ·
-                        F-015 (S2) registrato e corretto: le celle dicevano 403
-                        dove il server dà il permesso ·
+Prossimo passo esatto:  A4 · onda 3 · /api/plan-templates, /api/plan-templates/*
+                        e /api/plan/*, dalla matrice (colonna Prova vuota)
+Fronte e passo:         A4 · onda 3 · passo 3
+Cosa ho verificato:     F-016 (S1) corretto con la prova: il coach non scrive,
+                        non aggiorna né elimina ricette e non importa nel
+                        catalogo (403 recipes-role-required); la nutrizione
+                        scrive e assegna; l'atleta crea le sue private, le
+                        corregge, non tocca le altre; il testo dell'assegnazione
+                        dice chi assegna davvero ·
+                        F-015 (S2) corretto con la prova (celle di /api/food-
+                        search e /api/nutrition/*) ·
                         A3 verificato (quattro prove) · A11 · A1 · A2 verificati
-Cosa NON ho verificato: /api/recipes e il resto di A4; A13 (onda 2, resta da
-                        fare); F-005 (debito, onda 4); F-006 (A12, aperto)
+Cosa NON ho verificato: i modelli di settimana e il resto di A4; il client che
+                        mostra al coach i pulsanti di modifica delle ricette
+                        (il server ora rifiuta con un testo chiaro: da nascondere);
+                        A13 (onda 2); F-005 (debito, onda 4); F-006 (A12)
 Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
                         il servizio Supabase; il limite è dichiarato nel MATRIX
 ```

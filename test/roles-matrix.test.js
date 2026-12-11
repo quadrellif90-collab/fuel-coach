@@ -546,6 +546,46 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   }), 200);
   is('l’atleta non cerca nella letteratura', await request('GET', '/api/research-search?q=pasta', athlete), 403);
 
+  /* ---------------- F-016 · il catalogo delle ricette ----------------
+     Il progetto dei ruoli dice che le ricette sono della nutrizione
+     («non scrive la dieta: schemi, alimenti, ricette… sono del
+     nutrizionista») e il server ora lo pretende: chi nutre scrive e assegna,
+     il coach legge, l'atleta crea le sue private e non tocca quelle degli
+     altri. */
+  const recipeBody = {
+    name: 'Risotto QA di A4',
+    meal: 'Pranzo',
+    ingredients: [{ foodId: adminState.foods[0].id, grams: 100 }],
+    instructions: 'Cucina e pesa.'
+  };
+  const recipeMade = is('nutrizionista: scrive nel catalogo delle ricette',
+    await request('POST', '/api/recipes', nutri, recipeBody), 200);
+  const recipeId = recipeMade.recipe.id;
+  const coachRecipe = await request('POST', '/api/recipes', coach, Object.assign({}, recipeBody, { name: 'Risotto del coach' }));
+  assert.equal(coachRecipe.status, 403, 'il coach non scrive nel catalogo delle ricette');
+  assert.equal(coachRecipe.body.code, 'recipes-role-required');
+  assert.equal((await request('PUT', '/api/recipes', coach, { id: recipeId, name: 'Rinominata dal coach' })).status, 403,
+    'nemmeno aggiornare o eliminare è del coach');
+  assert.equal((await request('DELETE', '/api/recipes', coach, { id: recipeId })).status, 403);
+  const athleteRecipe = is('atleta: crea la propria ricetta privata',
+    await request('POST', '/api/recipes', athlete, Object.assign({}, recipeBody, { name: 'La mia ricetta QA' })), 200);
+  assert.equal(athleteRecipe.recipe.visibility, 'private', 'la ricetta dell’atleta è privata');
+  assert.equal(athleteRecipe.recipe.ownerId, athleteId, 'è sua');
+  assert.equal((await request('PUT', '/api/recipes', athlete, { id: recipeId, name: 'Non mia' })).status, 403,
+    'l’atleta non tocca le ricette del catalogo');
+  assert.equal((await request('PUT', '/api/recipes', athlete, {
+    id: athleteRecipe.recipe.id, name: 'La mia ricetta QA, corretta'
+  })).status, 200, 'le sue le modifica');
+  is('nutricoach: assegna la ricetta (ha il permesso)', await request('POST', '/api/recipes/assign', nutricoach, {
+    recipeId: recipeId, athleteId: athleteId, factor: 1
+  }), 200);
+  const coachAssign = await request('POST', '/api/recipes/assign', coach, { recipeId: recipeId, athleteId: athleteId });
+  assert.equal(coachAssign.status, 403, 'l’assegnazione non è del coach');
+  assert.equal(coachAssign.body.code, 'recipes-role-required');
+  is('nutrizionista: toglie l’assegnazione', await request('DELETE', '/api/recipes/assign', nutri, {
+    athleteId: athleteId
+  }), 200);
+
   /* ---------------- si toglie l'accesso storico del coach ----------------
      Dopo averlo eliminato dal pannello Staff non deve più comparire da nessuna
      parte — né nella tabella degli utenti, né fra i destinatari dell'atleta, né
