@@ -1,14 +1,12 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.126**: **A5 si apre con la
-sua prima prova di ruolo** (`test/roles-matrix.test.js`): il calendario si
-legge tutti (l'atleta solo i propri eventi), l'obiettivo peso e la
-periodizzazione sono del coach, il diario fisiologico dello staff, il piano
-dinamico e i servizi personali dell'atleta; e **F-018 (S2)** — le rotte
-Garmin/Wahoo/TrainingPeaks rispondono `501` apposta (il Garmin vero va da
-Connessioni con la chiave personale), le celle dicevano `200`. Anche il tetto
-delle richieste al minuto è un'impostazione che la prova usa (`rateLimitMax`
-alzato via pannello, come farebbe un'installazione grande).
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.127**: **F-019 (S2)** — due
+famiglie di A5 dicevano `200` al coach (e alla nutrizione) dove il server
+risponde `403`: `/api/strava/*` è dell'atleta, e la revisione del piano su
+un'attività guarda `activities:review`, che solo coach e amministratore hanno.
+Le prove sono in `test/roles-matrix.test.js` (con l'attività creata e la
+decisione confermata). Anche `/api/athlete/*` e race-fuel hanno la loro prova
+nominata. La 5.64.126 è live in produzione.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -17,40 +15,36 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A5 · le attese sui dati: dal calendario al file ZWO e a Intervals.icu.**
+**Onda 3 · A5 · le attese sui dati: i blocchi 3:1 e la copia di una seduta.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A5`: restano senza prova `/api/athlete/*`,
-   `/api/race-fuel*`, `/api/activities/*`, `/api/strava/*` e le attese sui dati
-   del criterio di chiusura (`audit/PLAN.md` §A5: una settimana di sedute di due
-   atleti diversi provata dal calendario al file, e la notifica al
-   nutrizionista sul cambio di carico — quest'ultima già provata in
-   `test/workflows.test.js`).
-2. La prova dei dati segue l'impianto di `test/workflows.test.js` (che ha già
-   lo ZWO e l'invio a Intervals con `fetch` finto per la chiave): la copia di
-   una seduta su un altro atleta, i blocchi 3:1 e lo scarico, il `.ics` col
-   token.
-3. Se una cella è sbagliata rispetto al server, è un difetto (F-015, F-016,
-   F-017, F-018): prima `FINDINGS.md`, poi la correzione.
+1. Il criterio di chiusura di A5 sta in `audit/PLAN.md` §A5: «una settimana di
+   sedute di due atleti diversi è provata dal calendario al file, e la
+   notifica al nutrizionista sul cambio di carico» — la notifica è già provata
+   in `test/workflows.test.js`, il calendario al file in parte (`workouts`,
+   `roles-matrix`). Restano i blocchi 3:1 e lo scarico (`test/blocks.test.js`
+   prova la logica pura: manca il giro end-to-end), la copia di una seduta su
+   un altro atleta che non tocca l'originale, e il `.ics` col token
+   (`test/ics-http.test.js` lo ha già).
+2. Le celle senza prova restanti in A5: `/api/carb-periodization/*` e
+   `/api/race-fuel/*` (traccia GPX).
+3. Se una cella è sbagliata rispetto al server, è un difetto: prima
+   `FINDINGS.md`, poi la correzione.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A5 · onda 3 · le attese sui dati: /api/athlete/*,
-                        race-fuel, activities, strava; poi i blocchi 3:1 e la
-                        copia della seduta, dal MATRIX e dal piano
-Fronte e passo:         A5 · onda 3 · passo 2
-Cosa ho verificato:     A5 · le prime celle di ruolo: /api/calendar (tutti
-                        leggono, l'atleta solo i propri, 400 senza date),
-                        obiettivo peso e periodizzazione (coach sì, nutrizione
-                        no), valutazioni (staff, non atleta), piano dinamico e
-                        servizi personali dell'atleta (staff 403) ·
-                        F-018 (S2) corretto: le rotte Garmin/Wahoo/
-                        TrainingPeaks rispondono 501 apposta, le celle dicevano
-                        200 ·
-                        A4 verificato (rotte e numeri) · A3 · A11 · A1 · A2
-Cosa NON ho verificato: le attese sui dati di A5 (/api/athlete/*, race-fuel,
-                        activities, strava, i blocchi 3:1); A13 (onda 2);
-                        F-005 (debito, onda 4); F-006 (A12, aperto)
+Prossimo passo esatto:  A5 · onda 3 · i blocchi 3:1 end-to-end e la copia di
+                        una seduta su un altro atleta, poi le celle restanti
+Fronte e passo:         A5 · onda 3 · passo 3
+Cosa ho verificato:     F-019 (S2) corretto con la prova: /api/strava/* è
+                        dell'atleta e la revisione del piano è di coach e
+                        amministratore (l'attività creata, la decisione
+                        confermata, la nutrizione e l'atleta fuori) ·
+                        /api/athlete/* e race-fuel con la prova nominata ·
+                        A5 · calendario e servizi personali (5.64.126) ·
+                        F-018 (S2) · A4 verificato · A3 · A11 · A1 · A2
+Cosa NON ho verificato: i blocchi 3:1 end-to-end; la copia della seduta;
+                        A13 (onda 2); F-005 (debito, onda 4); F-006 (A12)
 Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
                         il servizio Supabase; il limite è dichiarato nel MATRIX
 ```

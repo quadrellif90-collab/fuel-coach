@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.64.127] — 2026-12-11
+
+### A5: Strava è dell'atleta, e la revisione del piano è del coach
+
+- **F-019 (S2)**: due famiglie di A5 dicevano `200` al coach (e alla
+  nutrizione) dove il server risponde `403`. Le rotte Strava (auth-url,
+  disconnect, activities, sync) hanno la guardia `sess.role !== 'atleta'` —
+  solo il webhook resta pubblico col token di verifica. E la revisione del
+  piano su un'attività guarda `activities:review`, che **solo coach e
+  amministratore** hanno: il nutrizionista e il nutricoach ricevono `403`.
+  Celle corrette.
+- **Le prove** (`test/roles-matrix.test.js`): l'atleta si scollega Strava
+  anche senza collegamento (`200`) e senza credenziali l'auth-url risponde
+  `503` che dice il motivo (lo staff `403`); il coach aggiunge un'attività
+  all'atleta via archivio, conferma il piano sull'attività (`200` con la
+  revisione conservata), e la nutrizione e l'atleta ricevono `403`. Il piano
+  gara (`/api/race-fuel`) provato per coach e atleta: non è di un ruolo.
+- **Le colonne `Prova` di `/api/athlete/*` nominate**: le prove che già
+  esistevano in `test/nutrition-day.test.js`, `test/workflows.test.js` e
+  `test/roles-matrix.test.js`.
+
 ## [5.64.126] — 2026-12-11
 
 ### A5: il calendario, i servizi personali, e le rotte che dicono «non è in questa build»

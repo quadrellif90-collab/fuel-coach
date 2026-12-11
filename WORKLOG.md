@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.126 (A5: calendario, servizi
-personali, e le rotte che dicono «non è in questa build» — F-018).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.127 (A5: Strava è dell'atleta
+e la revisione del piano è del coach — F-019).
+
+## Rilascio 5.64.127 — due famiglie di A5 dicevano 200 dove il server risponde 403
+
+- **F-019 (S2)**: `/api/strava/*` (auth-url, disconnect, activities, sync) ha
+  la guardia `sess.role !== 'atleta'` — solo il webhook resta pubblico col
+  token di verifica — e `POST /api/activities/review` guarda
+  `activities:review`, che solo coach e amministratore hanno (nutrizionista e
+  nutricoach no). Le celle dicevano `200` al coach e alla nutrizione: corrette.
+- **La prova** (`test/roles-matrix.test.js`): lo staff riceve `403` su auth-url
+  e disconnect; l'atleta si scollega anche senza collegamento (`200`) e senza
+  credenziali l'auth-url risponde `503` che dice il motivo. Per la revisione:
+  il coach aggiunge un'attività all'atleta via `PUT /api/state` (l'atleta
+  **intero**, perché l'upsert sostituisce la voce — lo dice `statepatch.js`),
+  conferma il piano (`200`, la revisione resta), e la nutrizione e l'atleta
+  ricevono `403`. Il piano gara provato per coach e atleta.
+- **Le colonne `Prova` di `/api/athlete/*` e race-fuel nominate** con le prove
+  che già esistevano.
+- **Prove**: suite intera verde (798 prove) e preview pubblicata prima del
+  commit.
 
 ## Rilascio 5.64.126 — le rotte che dicono «non è in questa build»
 

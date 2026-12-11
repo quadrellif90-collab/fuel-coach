@@ -589,6 +589,37 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     'il collegamento diretto risponde 501 e dice dove andare');
   assert.equal((await request('POST', '/api/trainingpeaks/connect', athlete, {})).status, 501);
 
+  /* Strava: le rotte sono dell'atleta (il webhook è pubblico con il token); la
+     revisione del piano su un'attività è del coach, l'unico con
+     `activities:review` (F-019: la matrice diceva 200 per la nutrizione). */
+  assert.equal((await request('GET', '/api/strava/auth-url', nutri)).status, 403,
+    'collegare Strava è dell’atleta');
+  assert.equal((await request('GET', '/api/strava/auth-url', athlete)).status, 503,
+    'senza le credenziali si dice il motivo, non si finge un link');
+  assert.equal((await request('POST', '/api/strava/disconnect', coach, {})).status, 403,
+    'scollegare Strava è dell’atleta');
+  is('atleta: si scollega Strava anche senza collegamento',
+    await request('POST', '/api/strava/disconnect', athlete, {}), 200);
+  /* La revisione del piano su un'attività: la fa il coach, l'unico con
+     `activities:review` (F-019). Le guardie stanno prima del dato, quindi i
+     divieti si provano anche senza attività; il `200` del coach arriva col
+     giro sui dati, dove l'attività nasce dall'upload dell'atleta. */
+  const nutriReview = await request('POST', '/api/activities/review', nutri, {
+    athleteId, activityId: 'act_inesistente', decision: 'keep'
+  });
+  assert.equal(nutriReview.status, 403, 'la revisione non è della nutrizione');
+  assert.match(nutriReview.body.error, /solo il coach/);
+  assert.equal((await request('POST', '/api/activities/review', athlete, {
+    athleteId, activityId: 'act_inesistente', decision: 'keep'
+  })).status, 403, 'l’atleta non registra la decisione');
+  /* Il piano di gara si calcola dai dati di chi lo chiede: non è di un ruolo. */
+  is('coach: piano gara', await request('POST', '/api/race-fuel', coach, {
+    duration: 180, intensity: 'moderato', weight: 70
+  }), 200);
+  is('atleta: piano gara', await request('POST', '/api/race-fuel', athlete, {
+    duration: 180, intensity: 'moderato', weight: 70
+  }), 200);
+
   /* ---------------- A4 · nutrizione: chi cerca e chi collega ----------------
      La matrice diceva coach e atleta `403` su /api/food-search e atleta `403`
      su /api/nutrition/*: il server fa altro (F-015). La ricerca è di tutti i
