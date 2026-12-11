@@ -620,6 +620,37 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     duration: 180, intensity: 'moderato', weight: 70
   }), 200);
 
+  /* ---------------- A6 · salute: check-in, diario, nota, annotazioni --------
+     Il check-in, l'import del diario e la nota sono dell'atleta (F-021: la
+     matrice diceva 200 per lo staff, e il check-in senza consenso si rifiuta
+     con il codice che il client sa aprire). Le annotazioni le scrive chi le
+     guarda, e il dettaglio della sonda resta dell'amministratore. */
+  is('atleta: concede il consenso alla salute', await request('POST', '/api/me/health-consent', athlete, { accept: true }), 200);
+  is('atleta: registra il check-in', await request('POST', '/api/checkin', athlete, {
+    weight: 70, energy: 4, sleepHours: 8, adherence: 'high'
+  }), 200);
+  assert.equal((await request('POST', '/api/checkin', coach, { weight: 70, energy: 4 })).status, 403,
+    'il check-in non è dello staff');
+  const imported = is('atleta: importa il proprio diario da CSV', await request('POST', '/api/diary-import', athlete, {
+    csv: 'data,pasto,alimento,grammi,calorie,proteine,carboidrati,grassi\n2026-12-10,Pranzo,Pasta QA,100,350,12,70,2',
+    source: 'qa'
+  }), 200);
+  assert.ok(imported.added >= 1, 'la voce del CSV entra nel diario');
+  assert.equal((await request('POST', '/api/diary-import', coach, {
+    csv: 'data,pasto,alimento,calorie\n2026-12-10,Pranzo,Pasta QA,350'
+  })).status, 403, 'l’import del diario non è dello staff');
+  is('atleta: scrive la propria nota', await request('POST', '/api/note', athlete, {
+    text: 'QA: la settimana è andata bene'
+  }), 200);
+  assert.equal((await request('POST', '/api/note', coach, { text: 'QA' })).status, 403,
+    'la nota è dell’atleta, non dello staff');
+  is('coach: scrive un’annotazione sull’andamento', await request('POST', '/api/annotations', coach, {
+    athleteId, date: '2026-12-10', text: 'QA: peso in linea'
+  }), 200);
+  assert.equal((await request('GET', '/api/health')).status, 401,
+    'la sonda dello stato richiede una sessione');
+  is('l’amministratore legge il dettaglio della sonda', await request('GET', '/api/health', admin), 200);
+
   /* ---------------- A4 · nutrizione: chi cerca e chi collega ----------------
      La matrice diceva coach e atleta `403` su /api/food-search e atleta `403`
      su /api/nutrition/*: il server fa altro (F-015). La ricerca è di tutti i

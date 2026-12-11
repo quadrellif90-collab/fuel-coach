@@ -1,5 +1,29 @@
 # Changelog
 
+## [5.64.129] — 2026-12-11
+
+### A6: il check-in, l'import e la nota sono dell'atleta — F-021
+
+- **F-021 (S2)**: quattro celle di A6 dicevano il contrario del server.
+  `/api/checkin`, `/api/diary-import` e `/api/note` hanno la guardia
+  `sess.role !== 'atleta'` → `403 riservato agli atleti` (la nota è il
+  messaggio della persona a chi la segue), mentre la matrice dava `200` allo
+  staff e, per la nota, il divieto all'atleta. E la sonda `/api/health` sta
+  dentro il blocco autenticato — il `README` lo dice («richiede sessione») —
+  quindi senza sessione è `401`, con i dettagli operativi riservati
+  all'amministratore. Celle corrette.
+- **Le prove** (`test/roles-matrix.test.js`): l'atleta concede il consenso alla
+  salute e registra il check-in (`200`; senza consenso il server risponde
+  `409 health-consent`, come provato in `test/health-consent-http.test.js`);
+  il coach riceve `403`. L'atleta importa il proprio diario da un CSV
+  (`200`, la voce entra nel diario; lo staff `403`). L'atleta scrive la
+  propria nota (`200`; lo staff `403`). Il coach scrive un'annotazione
+  sull'andamento; la sonda senza sessione `401`, con i dettagli solo
+  all'amministratore.
+- **Resta di A6** il criterio di chiusura: il giro intero della cifratura a
+  riposo su un'installazione (consenso, visita ed esame scritti,
+  `state.json` cifrato, lettura che riapre).
+
 ## [5.64.128] — 2026-12-11
 
 ### A5 verificato: la copia è una seduta a sé, il blocco finisce in calendario

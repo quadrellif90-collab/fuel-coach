@@ -167,12 +167,12 @@ fiducia.
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/health | GET | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | sonda: versione e stato dell'archivio | — |
+| /api/health | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | sonda: versione e stato dell'archivio; senza sessione `401` (F-021), i dettagli operativi solo all'amministratore | test/roles-matrix.test.js · «la sonda dello stato richiede una sessione» e «l'amministratore legge il dettaglio della sonda» |
 | /api/health/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | metriche, esami, visite, infortuni: con consenso, cifrati a riposo | test/health-consent-http.test.js · «senza consenso non si vede niente» |
-| /api/checkin | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | check-in del giorno | — |
-| /api/diary-import | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | import del diario | — |
-| /api/note | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | nota dello staff su un atleta | — |
-| /api/annotations | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | annotazioni sul diario | — |
+| /api/checkin | POST | 401 | 403 | 403 | 403 | 403 | 403 | 409/200 | 409/200 | check-in del giorno: dell'atleta (F-021); senza consenso alla salute `409 health-consent`, con il consenso `200` | test/roles-matrix.test.js · «atleta: registra il check-in» (dopo il consenso) e «il check-in non è dello staff» · test/health-consent-http.test.js · il giro del consenso |
+| /api/diary-import | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | import del diario: dell'atleta (F-021), con i conteggi nella risposta | test/roles-matrix.test.js · «atleta: importa il proprio diario da CSV» e «l'import del diario non è dello staff» |
+| /api/note | POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | nota della persona a chi la segue: dell'atleta (F-021) | test/roles-matrix.test.js · «atleta: scrive la propria nota» e «la nota è dell'atleta, non dello staff» |
+| /api/annotations | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | annotazioni sull'andamento: le scrive chi le guarda, l'atleta per sé | test/roles-matrix.test.js · «coach: scrive un'annotazione sull'andamento» |
 
 ## A7 — Comunicazioni e canali
 

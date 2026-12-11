@@ -1,7 +1,27 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.128 (A5 verificato: la copia
-è una seduta a sé, il blocco finisce in calendario).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.129 (A6: il check-in,
+l'import e la nota sono dell'atleta — F-021).
+
+## Rilascio 5.64.129 — quattro celle di A6 dicevano il contrario del server
+
+- **F-021 (S2)**: `/api/checkin`, `/api/diary-import` e `/api/note` hanno la
+  guardia `sess.role !== 'atleta'` — la nota è il messaggio della persona a
+  chi la segue — mentre la matrice dava `200` allo staff e, per la nota, il
+  divieto all'atleta. E `/api/health` sta dentro il blocco autenticato: senza
+  sessione `401` (il `README` lo diceva, la matrice no).
+- **La prova** (`test/roles-matrix.test.js`): l'atleta concede il consenso
+  alla salute e registra il check-in (senza consenso il server risponde
+  `409 health-consent`, già provato in `test/health-consent-http.test.js`);
+  lo staff `403` su check-in, import e nota. L'import del CSV con le colonne
+  riconosciute (data, pasto, alimento, grammi, calorie, macro) entra nel
+  diario con `added ≥ 1`. La sonda senza sessione `401`, con i dettagli solo
+  all'amministratore.
+- **Registrato in `audit/FINDINGS.md`** prima della correzione; celle di
+  `audit/MATRIX.md` (sezione A6) aggiornate.
+- **Resta di A6** il criterio di chiusura: il giro intero della cifratura a
+  riposo su un'installazione. Prossimo passo.
+- **Prove**: suite intera verde e preview pubblicata prima del commit.
 
 ## Rilascio 5.64.128 — la copia è una seduta a sé
 
