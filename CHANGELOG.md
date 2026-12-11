@@ -1,5 +1,30 @@
 # Changelog
 
+## [5.64.125] — 2026-12-11
+
+### A4 verificato: il giorno tipo chiude coi numeri a mano
+
+- **Il criterio di chiusura numerico di A4** (da `audit/PLAN.md` §A4) è
+  soddisfatto con `test/nutrition-day.test.js` (nuovo), end-to-end su un
+  server vero: due alimenti costruiti perché il conteggio **Atwater torni
+  esatto** (165 kcal = 4·20 + 4·10 + 9·5, e 290 = 4·60 + 4·8 + 9·2 per
+  100 g), un giorno tipo di due pasti.
+- **Il mese applicato**: il menù ideale in `scope: 'mese'` mette il giorno tipo
+  nei sette giorni, la dieta in `auto` e se stesso come predefinito del suo
+  carico — e con il predefinito di gara impostato, **il coach alza il carico
+  del giovedì e la dieta segue**: la risposta dice `significant`,
+  `schemeBefore` il giorno tipo, `schemeAfter` il predefinito di gara, e il
+  piano rilegge la settimana effettiva con il giovedì cambiato e gli altri
+  giorni fermi.
+- **L'atleta mangia il piano**: 100 g del primo e 150 g del secondo; le voci
+  del diario tornano con i numeri a mano (165 kcal · 10 P · 20 C · 5 G e
+  435 kcal · 12 P · 90 C · 3 G) e il giorno chiude a **600 kcal**, con
+  4·110 + 4·22 + 9·8 = 600 ricalcolato sui totali del diario.
+- **A4 è `verificato`**: dieci righe di matrice con la loro prova
+  (`test/roles-matrix.test.js`) più questa; tre difetti chiusi nel fronte
+  (F-015 S2, F-016 S1, F-017 S2). Prossimo fronte: **A5** (allenamento e
+  calendario), onda 3.
+
 ## [5.64.124] — 2026-12-11
 
 ### A4: le ultime righe della matrice provate, il diario resta dell'atleta

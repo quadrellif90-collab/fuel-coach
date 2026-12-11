@@ -1,7 +1,27 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.124 (A4: le ultime righe della
-matrice provate; il diario resta dell'atleta — F-017).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.125 (A4 verificato: il giorno
+tipo chiude coi numeri a mano).
+
+## Rilascio 5.64.125 — il giorno tipo chiude a 600 kcal
+
+- **Il passo del piano**: A4, il criterio di chiusura numerico («un giorno
+  tipo, un mese applicato e un cambio di carico provati end-to-end, con i
+  numeri ricalcolati a mano una volta»).
+- **La prova** (`test/nutrition-day.test.js`, nuovo): server in processo; due
+  alimenti scritti con macro scelte perché l'Atwater torni esatto (165 =
+  4·20+4·10+9·5; 290 = 4·60+4·8+9·2); il menù al mese (sette giorni uguali +
+  predefinito `riposo` + mode `auto`); il predefinito di gara impostato; il
+  coach alza il carico del giovedì → risposta `significant`, `schemeBefore`
+  il giorno tipo, `schemeAfter` `s_qa_gara`; il piano rilegge la settimana
+  effettiva (giovedì cambiato, gli altri fermi); l'atleta mangia 100 g e
+  150 g, le voci tornano coi valori a mano (165/10/20/5 e 435/12/90/3) e il
+  giorno chiude a **600 kcal**, con 4·110+4·22+9·8 = 600 ricalcolato sui
+  totali del diario.
+- **Nessun difetto**: i numeri tornano al primo giro. A4 va a `verificato`
+  (rotte + numeri); si apre A5 (allenamento e calendario).
+- **Prove**: suite intera verde (795 prove) e preview pubblicata prima del
+  commit.
 
 ## Rilascio 5.64.124 — il diario non è dello staff
 
