@@ -185,6 +185,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   assert.ok(Array.isArray(coachConnections.providers), 'la risposta elenca i servizi');
   assert.equal(JSON.stringify(coachConnections).includes('sealed'), false, 'i token non arrivano al browser');
   assert.equal((await request('GET', '/api/connections', coach)).status, 404, 'senza atleta non si legge nessun servizio');
+  /* La password personale dell’atleta non è dello staff: nemmeno il coach la
+     cambia, e senza sessione non si cambia affatto. */
+  assert.equal((await request('POST', '/api/athlete-password', coach, {
+    oldPass: 'qualsiasi', newPass: 'password-nuova-lunga'
+  })).status, 403, 'il coach non cambia la password dell’atleta');
 
   /* F6: salva una settimana, elimina lo schema sorgente e la applica a un altro
      atleta. Il modello deve portare con sé sia i sette giorni sia gli schemi. */
@@ -331,6 +336,10 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     assert.equal(answer.body.code, 'channels-role-required');
   }
   assert.equal((await request('POST', '/api/admin/staff', nutri, { name: 'X', user: 'qa.x.nutri', role: 'coach' })).status, 403);
+  /* La password personale dell’atleta non è della nutrizione. */
+  assert.equal((await request('POST', '/api/athlete-password', nutri, {
+    oldPass: 'qualsiasi', newPass: 'password-nuova-lunga'
+  })).status, 403, 'il nutrizionista non cambia la password dell’atleta');
   /* La password di un atleta è un **accesso**, non una scrittura della dieta: la
      imposta il coach che lo allena, non il nutrizionista. Oggi la guardia della
      rotta è `isStaff`, quindi il nutrizionista passa: questa prova deve cadere
@@ -392,6 +401,28 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   const ownConnections = is('atleta: i propri servizi collegati', await request('GET', '/api/connections?athleteId=un-altro-atleta', athlete), 200);
   assert.ok(Array.isArray(ownConnections.providers), 'la risposta elenca i servizi');
   assert.equal(JSON.stringify(ownConnections).includes('sealed'), false, 'i token non arrivano al browser');
+  /* La password personale: senza la password attuale è 403, una nuova troppo
+     corta è 400, e con la casella spenta dall’amministratore è 403 anche per
+     l’atleta. La prova del cambio riuscito è in test/security-http.test.js. */
+  assert.equal((await request('POST', '/api/athlete-password', '', {
+    oldPass: 'qualsiasi', newPass: 'password-nuova-lunga'
+  })).status, 401, 'senza sessione non si cambia la password');
+  assert.equal((await request('POST', '/api/athlete-password', athlete, {
+    oldPass: 'sbagliata', newPass: 'password-nuova-lunga'
+  })).status, 403, 'senza la password attuale non si cambia');
+  assert.equal((await request('POST', '/api/athlete-password', athlete, {
+    oldPass: given.temporaryPassword, newPass: 'corta'
+  })).status, 400, 'la nuova password ha un minimo');
+  const adminAgain = (await login('admin', adminPass)).token;
+  is('admin: spegne «l’atleta cambia la propria password»', await request('POST', '/api/admin/settings', adminAgain, {
+    allowAthleteSelfPassword: false
+  }), 200);
+  assert.equal((await request('POST', '/api/athlete-password', athlete, {
+    oldPass: given.temporaryPassword, newPass: 'password-nuova-lunga'
+  })).status, 403, 'con la casella spenta l’atleta non cambia la password');
+  is('admin: riaccende «l’atleta cambia la propria password»', await request('POST', '/api/admin/settings', adminAgain, {
+    allowAthleteSelfPassword: true
+  }), 200);
   const mine = is('atleta: legge i messaggi', await request('GET', '/api/messages', athlete), 200);
   assert.ok(mine.messages.length >= 2, 'vede quello del coach e quello del nutrizionista');
   assert.ok(mine.counterparts.length >= 2, 'sa a chi può rispondere');

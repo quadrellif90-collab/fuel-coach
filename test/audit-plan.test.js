@@ -10,6 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const audit = require('../scripts/audit-plan.js');
 
@@ -48,10 +49,15 @@ test('il registro del repository è coerente e dice da dove si riprende', functi
   assert.deepEqual(result.problems, [], 'registro incoerente');
   assert.equal(result.ok, true);
   assert.ok(result.counts.fronts >= 12, 'fronti nel piano: ' + result.counts.fronts);
-  assert.equal(String(result.next).split(' ')[0], 'A1', 'il primo fronte da verificare è A1: ' + result.next);
+  /* Il prossimo fronte è il primo che non è «verificato»: si legge dallo stato,
+     non si scrive a mano, così non va aggiornato a ogni fronte chiuso. */
+  const stateText = fs.readFileSync(path.join(root, 'audit/STATE.md'), 'utf8');
+  const firstOpen = (stateText.match(/^\| (A\d+) \| \d+ \| (?!verificato)/m) || [])[1];
+  assert.ok(firstOpen, 'nessun fronte senza verifica nello stato');
+  assert.equal(String(result.next).split(' ')[0], firstOpen, 'il primo fronte da verificare è ' + firstOpen + ': ' + result.next);
   assert.ok(result.counts.open >= 1, 'il difetto aperto è registrato');
   assert.ok(result.counts.unproven >= 1, 'il debito di prova è contato a parte');
-  assert.match(audit.report(result), /Prossimo: A1/);
+  assert.match(audit.report(result), new RegExp('Prossimo: ' + firstOpen));
 });
 
 test('un registro minimo valido non produce problemi', function () {

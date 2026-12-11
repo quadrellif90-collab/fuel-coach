@@ -1,7 +1,46 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.112 (A1: consenso,
-autorizzazione e revoca dei collegamenti, e la cella «pubblico» corretta).
+Ultimo aggiornamento: 09/12/2026 — rilascio 5.64.116 (A1 chiuso con una prova
+per riga; si apre l’onda 2, fronte A3).
+
+## Rilascio 5.64.116 — A1 chiuso con una prova per riga, e l’onda 2 che si apre
+
+- **Cosa ha chiesto il piano**: chiudere A1 — una prova nominata per **ogni**
+  famiglia di accessi e sessioni — e poi aprire l’onda 2.
+- **Cosa ho fatto**:
+  - **`POST /api/athlete-password`** (`test/roles-matrix.test.js`, asserzioni
+    nuove): l’atleta cambia la **propria** password conoscendo quella attuale;
+    senza la password attuale `403`; con una nuova troppo corta `400`; senza
+    sessione `401`; con l’amministratore che spegne «l’atleta può cambiare la
+    propria password» `403`; lo **staff** non la cambia (`403` per il coach e per
+    il nutrizionista).
+  - **`/api/connections/callback`** (`test/security-http.test.js`): la prova legge
+    il **rimando**, non il JSON — `302` con `Location` che dice `connessione
+    scaduta`; la cella è rimasta `?` finché la prova non ha smesso di trattare
+    un rimando come un corpo.
+  - **Ogni riga di `audit/MATRIX.md` per A1 ha la sua prova nominata**: sessioni
+    e accessi, inviti, `/api/me/*`, collegamenti, `ics-token`, passkeys, sicurezza,
+    password dello staff, claim e reset dell’amministratore, operazioni, cron e
+    ingest.
+- **Due errori miei, trovati dalla build**:
+  - `login()` restituisce il **corpo** della sessione, non il token: passato come
+    `Authorization` diventava `[object Object]` e la prova cadeva con `401`. La
+    build l’ha detto con il nome della prova.
+  - `test/audit-plan.test.js` leggeva `audit/STATE.md` con `fs` **senza averlo
+    richiesto**: la prova non falliva, si rompeva. Ora il prossimo fronte si legge
+    dallo stato e non si scrive a mano, così non va aggiornato a ogni chiusura.
+- **A1 è `verificato`** in `audit/STATE.md`, e lo stato apre l’**onda 2**.
+- **Cosa resta** (`audit/STATE.md`): la **prima attesa di A3 senza prova**, letta
+  riga per riga dal `MATRIX`; `F-006` (A12, S3) e `F-011` (A11, S2) restano
+  aperti; `F-005` è debito (corretto senza prova, si paga in onda 4).
+- **Prove**: la suite intera passa — `npm run check`, `secrets-check`,
+  `audit-plan --check`, `audit-routes --check`, `verify-backup-restore` e
+  `coverage` — e la preview è pubblicata.
+- **Non verificato**: il deploy della 5.64.116 su Render. La produzione dice
+  ancora `5.64.106` su `/healthz` (`uptimeMinutes` che cresce senza scalino):
+  serve **Auto-Deploy su `main`** oppure *Manual Deploy → Deploy latest commit*
+  dalle impostazioni di Render. Nessuno strumento di questa chat può premerlo, e
+  finché non succede F-007, F-009 e F-010 sono attivi solo nel repository.
 
 ## Rilascio 5.64.112 — i collegamenti, e una cella che diceva due cose
 

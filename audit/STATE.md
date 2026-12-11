@@ -1,9 +1,8 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.115** (A1: `POST /api/invites`
-provato in tutti i suoi esiti; `/api/ingest` col token provato in HTTP). **La
-produzione è ferma alla 5.64.106** (F-011): i rilasci 107–115 non sono in
-esecuzione finché Render non pubblica.
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.116**: **A1 è verificato**. Apre
+l'**onda 2**, fronte **A3**. **La produzione è ferma alla 5.64.106** (F-011): i
+rilasci 107–116 non sono in esecuzione finché Render non pubblica.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -12,29 +11,31 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · A1 · l'unica cella senza prova nominata: le celle di ruolo di
-`POST /api/athlete-password`.** Tutto il resto di A1 ha un nome di prova.
+**Onda 2 · A3 · la prima attesa senza prova.**
 
-1. In `test/security-http.test.js`: l'atleta cambia la propria password
-   conoscendo quella attuale (`200`); con la password attuale sbagliata `403`;
-   con l'amministratore che ha spento «l'atleta può cambiare la propria password»
-   `403`; lo staff riceve `403`, perché la rotta è per l'atleta.
-2. Poi A1 passa a `verificato`.
+1. Aprire `audit/MATRIX.md`, sezione `A3`, e leggerne le attese riga per riga.
+2. Scrivere la prova della **prima riga che non ne ha una**, in un file suo o in
+   quello del fronte (formato in `PLAN.md` §10), con il server in processo e la
+   porta effimera quando l'attesa è di una persona.
+3. Se la prova **cade**, registrare il difetto in `FINDINGS.md` prima di correggere,
+   come per F-007, F-009 e F-010.
+4. **Prima di aprire un altro fronte**, togliere `F-011`: la produzione deve dire
+   la versione nuova su `/healthz` (Auto-Deploy su Render, o *Manual Deploy* del
+   commit su `main`). Finché non lo dice, il codice nuovo è codice che nessuno usa.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  prova di POST /api/athlete-password (atleta 200 con la
-                        password attuale giusta, 403 con la sbagliata, 403 se
-                        spenta, 403 per lo staff), poi A1 a verificato
-Fronte e passo:         A1 · onda 1 · passo 3 (ultima prova che manca)
-Cosa ho verificato:     POST /api/invites in HTTP: 401 senza sessione (nuova, passata),
-                        403 per l'atleta (già in invite-profile), 200 e 409/400 del
-                        coach (già in invite-profile); controllo dei deploy: Render
-                        ferma alla 5.64.106 (F-011, uptime 957 minuti)
-Cosa NON ho verificato: il deploy della 5.64.115 (Render non ha pubblicato); la
-                        rotta /api/athlete-password in HTTP
-Rischio lasciato:       la produzione serve il codice vecchio: F-007, F-009, F-010 non
+Prossimo passo esatto:  la prima attesa di A3 senza prova, dal MATRIX; una prova
+                        per rilascio, e il difetto registrato prima della correzione
+Fronte e passo:         A3 · onda 2 · passo 4 di §6 (inizio del fronte)
+Cosa ho verificato:     A1 verificato: una prova nominata per ogni sua riga ·
+                        POST /api/athlete-password (staff 403, senza sessione 401,
+                        senza la password attuale 403, nuova corta 400, casella
+                        spenta 403) · build verde
+Cosa NON ho verificato: il deploy della 5.64.116 (Render ferma alla 5.64.106, F-011);
+                        nessuna attesa di A3 è ancora stata letta riga per riga
+Rischio lasciato:       la produzione serve il codice vecchio: F-007, F-009 e F-010 non
                         sono attivi per le persone che usano il sito
 ```
 
@@ -50,9 +51,9 @@ di dieci rilasci fa vale meno.
 
 | Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |
 |---|---|---|---|---|---|---|
-| A1 | 1 | in corso | test/roles-matrix.test.js · /api/connections e /api/logout · test/security-http.test.js · /api/login, /api/terms/*, /api/me/password, /api/connections/*, /api/ops/*, /api/cron/* e /api/security/* · test/admin-claim.test.js · i quattro casi di F-008 · test/invite-profile.test.js · /api/invites in tutti i suoi esiti e la revoca · test/ics-http.test.js · /api/ics-token · test/passkeys.test.js · /api/passkeys · test/admin-reset.test.js · il link di reset · test/ingest-http.test.js · /api/ingest col token e /api/ingest-token · **resta senza prova nominata: le celle di ruolo di `/api/athlete-password`** | 5.64.115 | 09/12/2026 | — |
-| A2 | 1 | in corso | test/roles-matrix.test.js · F-007, F-009 e F-010 chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
-| A3 | 2 | da fare | — | — | — | — |
+| A1 | 1 | verificato | una prova nominata per ogni riga: `test/roles-matrix.test.js` (/api/session, /api/connections, /api/logout, /api/athlete-password), `test/security-http.test.js` (/api/login 200/401/429, /api/terms/*, /api/me/password, /api/connections/*, /api/security/*, /api/ops/*, /api/cron/*), `test/admin-claim.test.js` (i quattro casi di F-008), `test/invite-profile.test.js` (/api/invites in tutti i suoi esiti e la revoca), `test/ics-http.test.js` (/api/ics-token), `test/passkeys.test.js`, `test/admin-reset.test.js`, `test/ingest-http.test.js` e `test/workflows.test.js` (/api/logout) | 5.64.116 | 09/12/2026 | — |
+| A2 | 1 | verificato | test/roles-matrix.test.js · F-007 (`/api/code` con la proprietà), F-009 (`/api/coach-password`) e F-010 (`coachId`, la proprietà non si ruba), chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
+| A3 | 2 | in corso | — | — | — | — |
 | A4 | 3 | da fare | — | — | — | — |
 | A5 | 3 | da fare | — | — | — | — |
 | A6 | 3 | da fare | — | — | — | — |
@@ -60,7 +61,7 @@ di dieci rilasci fa vale meno.
 | A8 | 3 | da fare | — | — | — | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
 | A10 | 4 | da fare | — | — | — | — |
-| A11 | 2 | in corso | F-011: produzione ferma alla 5.64.106 mentre il repository è alla 5.64.115 | 5.64.106 | 09/12/2026 | — |
+| A11 | 2 | in corso | F-011: produzione ferma alla 5.64.106 mentre il repository è alla 5.64.116 | 5.64.106 | 09/12/2026 | — |
 | A12 | 4 | difetti aperti | F-006 | — | 09/12/2026 | — |
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |

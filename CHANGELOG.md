@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.64.116] — 2026-12-09
+
+### A1 verificato: ogni riga di accessi e sessioni ha una prova, e il piano apre l’onda 2
+
+- **`POST /api/athlete-password`, le celle di ruolo** (`test/roles-matrix.test.js`,
+  asserzioni nuove): l’atleta cambia la **propria** password conoscendo quella
+  attuale (la prova del `200` era già in `test/security-http.test.js`); senza la
+  password attuale `403`; con una nuova troppo corta `400`; **senza sessione**
+  `401`; con l’amministratore che spegne «l’atleta può cambiare la propria
+  password» `403` (e poi la casella si riaccende nella stessa prova). Lo **staff**
+  non la cambia: `403` per il coach e per il nutrizionista.
+- **Un errore mio, corretto nella prova**: `login()` restituisce il corpo della
+  sessione, non il token, e l’avevo passato come `Authorization` (`[object
+  Object]` → `401`). La build l’ha detto con il nome della prova.
+- **A1 è ora `verificato`**: `/api/session`, `/api/login` (200/401/429),
+  `/api/logout`, `/api/login-info`, `/api/terms` (GET e POST), `/api/invite/*`,
+  `/api/invites` (creazione, elenco, revoca), `/api/me/*`, `/api/connections`
+  (elenco, consenso, autorizzazione, revoca, sincronizzazione, ritorno),
+  `/api/ics-token`, `/api/passkeys*`, `/api/security/*`, `/api/coach-password`,
+  `/api/admin-claim`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*`,
+  `/api/ingest`, `/api/ingest-token` e `/api/athlete-password`: ognuna con una
+  prova nominata nella sua riga di `audit/MATRIX.md`.
+- **Si apre l’onda 2**, fronte **A3**: il prossimo passo è la sua prima attesa
+  senza prova, letto dal `MATRIX`.
+- **Resta `F-011` (S2)**: la produzione dice ancora `5.64.106`, quindi F-007,
+  F-009 e F-010 sono attivi solo nel repository. Il passo è su Render (Auto-Deploy
+  o *Manual Deploy*), non nel codice.
+
 ## [5.64.113] — 2026-12-09
 
 ### `/api/connections/sync` provato: senza servizi è `200`, senza sessione `401`
