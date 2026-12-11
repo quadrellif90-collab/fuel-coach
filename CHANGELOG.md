@@ -22,9 +22,13 @@
 - **La correzione**: trenta secondi (300 × 100 ms) nei quattro file, con il
   ciclo che esce subito quando il processo muore (un guasto vero resta
   visibile); la prova di `/opsz`, che durava 30 secondi in tutto, ne ha 120.
-- **Prove**: la suite intera passa (790 prove) e la preview è pubblicata. Il
-  deploy che pubblica questa versione è la verifica vera: `/healthz` deve dire
-  `5.64.119` e `/opsz` deve avere `uptimeMinutes` ripartito da zero.
+- **La verifica, fatta dalla sonda**: la build `bld-dce2cjm0tbcc73fnqp0g`
+  della 5.64.119 dice «prove 790/790» e «Copertura righe 92,15%»; il deploy
+  `dep-dce2cjm0tbcc73fnqp00` è `live`; `https://fuel-coach.onrender.com/healthz`
+  dice `{"ok":true,"version":"5.64.119","ready":true}` e `/opsz` ha
+  `uptimeMinutes: 1` (il processo è ripartito). **F-011 e F-014 sono chiusi**, e
+  le correzioni di F-007, F-009, F-010, F-012 e F-013 sono attive per chi usa il
+  sito.
 - **Documenti**: `audit/FINDINGS.md` (F-014), `audit/STATE.md` (A11: la causa
   non era l’impostazione) e `Docs/RUNBOOK.md` (dove si legge una build caduta).
 

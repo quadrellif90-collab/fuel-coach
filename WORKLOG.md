@@ -26,8 +26,9 @@ acceso, era la build che cadeva — F-014).
   processo muore; `/opsz`, che durava 30 secondi in tutto, ora ne ha 120.
 - **Prove**: suite intera verde (790 prove) e preview pubblicata; il deploy che
   pubblica la 5.64.119 è la verifica vera, con `/healthz` e `/opsz`.
-- **Non verificato**: che la build di Render passi davvero — la prima build della
-  5.64.119 lo dirà; se cade, i log nominano il file e il controllo.
+- **Verificato con la sonda**: la build `bld-dce2cjm0tbcc73fnqp0g` dice «prove
+  790/790», il deploy `dep-dce2cjm0tbcc73fnqp00` è `live`, `/healthz` dice
+  `5.64.119` e `/opsz` ha `uptimeMinutes: 1`. F-011 e F-014 chiusi.
 
 ## Rilascio 5.64.118 — l'archivio che si controlla da solo
 

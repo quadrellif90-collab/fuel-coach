@@ -1,11 +1,14 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.119**: **A1 è verificato**, e
-**A3 ha la sua seconda prova** (`test/archive-integrity.test.js`), che ha trovato e
-chiuso **F-013**. **F-011 ha la sua causa vera** (F-014): su Render l'auto-deploy
-è **acceso** (`autoDeployTrigger: commit` su `main`) e **ogni build cade** su quattro
-prove HTTP che aspettavano il server dieci secondi invece di trenta; la correzione è
-nella 5.64.119, in attesa del deploy.
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.119 in produzione**: **A11 è
+verificato**. L'auto-deploy su Render era **acceso** (`autoDeployTrigger: commit` su
+`main`) e **ogni build cadeva** su quattro prove HTTP che aspettavano il server dieci
+secondi invece di trenta (F-014); corretta l'attesa, la build della 5.64.119 è passata
+(790 prove su 790), il deploy `dep-dce2cjm0tbcc73fnqp00` è `live` e `/healthz` dice
+`5.64.119`, con `/opsz` a `uptimeMinutes: 1`. **F-011 e F-014 sono chiusi**: le
+correzioni di F-007, F-009, F-010, F-012 e F-013 sono ora attive per chi usa il sito.
+**A1 è verificato**; **A3 ha la sua seconda prova** (`test/archive-integrity.test.js`),
+che ha trovato e chiuso **F-013**.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -14,37 +17,36 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**A11 · il deploy della 5.64.119.**
+**Onda 2 · A3 · la terza attesa senza prova: ripristinare la copia fuori sede
+da `/api/admin/restore`.**
 
-1. La build parte da sola (auto-deploy acceso): leggerla con l'integrazione Render
-   API — `GET /services/{id}/deploys` finché è `live`, oppure `build_failed`.
-2. Se è `live`: `GET https://fuel-coach.onrender.com/healthz` deve dire
-   `5.64.119`, e `/opsz` deve avere `uptimeMinutes` ripartito da zero. Allora
-   `F-011`, `F-014`, `F-007`, `F-009`, `F-010`, `F-012` e `F-013` sono attivi per
-   le persone che usano il sito, e si chiudono in `FINDINGS.md`.
-3. Se è `build_failed`: i log della build (`GET /logs` con `build`) nominano il
-   file e il controllo; il difetto si registra in `FINDINGS.md` **prima** di
-   correggerlo.
-4. Poi si riprende **A3 · la terza attesa senza prova**: ripristinare la copia
-   fuori sede da `/api/admin/restore` (la prova si scrive con un `fetch` finto,
-   `test/offsite.test.js` mostra come).
+1. Aprire `audit/MATRIX.md`, sezione `A3`: le attese sono in elenco, e ognuna
+   nomina la prova che la tiene. Quella senza prova è il ripristino della copia
+   giornaliera dallo Storage (`offsite.js` la scrive, `sbOffsiteOpen` la legge).
+2. Scrivere la prova **senza Supabase**: la copia fuori sede si simula con un
+   `fetch` finto, come fa `test/offsite.test.js`; se la rotta non si può provare
+   con un finto `fetch` (lo stato e la copia usano la stessa configurazione),
+   registrare il limite nel MATRIX e nel `PLAN.md` invece di fingere una prova.
+3. Se la prova **cade**, registrare il difetto in `FINDINGS.md` prima di
+   correggere, come per F-007, F-009, F-010, F-012, F-013 e F-014.
+4. Poi **la copia vecchia su un'installazione di prova**, l'ultima attesa di A3.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  leggere il deploy della 5.64.119 (auto-deploy acceso) e
-                        /healthz: se è live, F-011 si chiude con la versione nuova
-Fronte e passo:         A11 · onda 2 · la causa vera del deploy fermo (F-014)
-Cosa ho verificato:     A11 · con l'API di Render: auto-deploy acceso (commit su
-                        main); ogni push ha fatto partire una build e ogni build è
-                        caduta (buildFailed, Exited with status 1); i log nominano
-                        quattro prove HTTP cadute (F-014) · A3 · l'archivio si
-                        controlla da solo (test/archive-integrity) · A1 verificato ·
-                        suite verde (790 prove) e preview pubblicata
-Cosa NON ho verificato: che la build della 5.64.119 passi; il ripristino della copia
-                        fuori sede; la copia vecchia su un'installazione di prova
-Rischio lasciato:       la produzione serve ancora la 5.64.106: F-007, F-009, F-010,
-                        F-012 e F-013 non sono attivi per chi usa il sito
+Prossimo passo esatto:  la terza attesa di A3 senza prova, dal MATRIX: la copia fuori
+                        sede che si ripristina dalla rotta, con un `fetch` finto
+Fronte e passo:         A3 · onda 2 · passo 4 di §6 (inizio del fronte)
+Cosa ho verificato:     A11 · auto-deploy acceso (commit su main) e build cadute per
+                        quattro prove HTTP con dieci secondi di attesa (F-014); corretta
+                        l'attesa, la build della 5.64.119 passa (790/790), il deploy
+                        è live, /healthz dice 5.64.119 e /opsz riparte (uptime 1) ·
+                        A3 · l'archivio si controlla da solo (test/archive-integrity) ·
+                        A1 verificato · F-011 chiuso con la produzione davanti
+Cosa NON ho verificato: il ripristino della copia fuori sede; la copia vecchia su
+                        un'installazione di prova
+Rischio lasciato:       niente di noto in produzione: la versione in esecuzione è
+                        quella del repository, e le prove della build la tengono
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -69,17 +71,14 @@ di dieci rilasci fa vale meno.
 | A8 | 3 | da fare | — | — | — | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
 | A10 | 4 | da fare | — | — | — | — |
-| A11 | 2 | in corso | F-011 e la sua causa (F-014): su Render l'auto-deploy è **acceso** (`autoDeployTrigger: commit` su `main`) e **ogni build cade** — quattro prove HTTP aspettavano il server dieci secondi invece di trenta, e la build di Render li supera (log della `bld-dce04nm0tbcc73dka340`: 4 su 790). Correzione nella 5.64.119, la prima build della nuova versione è la prova | 5.64.106 | 11/12/2026 | — |
+| A11 | 2 | verificato | F-011 chiuso, con la causa (F-014): l'auto-deploy su Render era **acceso** (`autoDeployTrigger: commit` su `main`) e ogni build cadeva su quattro prove HTTP che aspettavano il server dieci secondi invece di trenta; corretta l'attesa a trenta, la build `bld-dce2cjm0tbcc73fnqp0g` della 5.64.119 dice «prove 790/790», il deploy `dep-dce2cjm0tbcc73fnqp00` è `live`, `/healthz` dice `5.64.119` e `/opsz` riparte (`uptimeMinutes: 1`) | 5.64.119 | 11/12/2026 | — |
 | A12 | 4 | difetti aperti | F-006 | — | 09/12/2026 | — |
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |
 
-Fuori dalla tabella, ma da sapere: fra i difetti restano aperti `F-006` (A12, `S3`),
-**`F-011` (A11, `S2`: la produzione serve ancora la 5.64.106)** e **`F-014` (A11, `S2`:
-la causa — quattro prove aspettavano il server dieci secondi invece di trenta, e la build
-di Render cadeva lì)**. I chiusi con prova
-sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-012` e `F-013`; `F-008` è chiuso «senza difetto»;
-`F-005` è debito.
+Fuori dalla tabella, ma da sapere: fra i difetti resta aperto `F-006` (A12, `S3`).
+I chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-011`, `F-012`,
+`F-013` e `F-014`; `F-008` è chiuso «senza difetto»; `F-005` è debito.
 
 ## Onde
 
@@ -87,7 +86,7 @@ sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-012` e `F-013`; `F-008` è
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
 | 1 | 5.64.105–5.64.116 | 09/12/2026 | chiusa: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi) e A1 verificato con una prova nominata per ogni riga |
-| 2 | 5.64.117–5.64.118 | 09/12/2026 | in corso: A3 (l’archivio si ripristina e si controlla da solo), F-012 e F-013 chiusi con la prova davanti; produzione ferma alla 5.64.106 (F-011) |
+| 2 | 5.64.117–5.64.119 | 11/12/2026 | in corso: A3 (l’archivio si ripristina e si controlla da solo), F-012 e F-013 chiusi con la prova davanti; A11 verificato e F-011 chiuso: la produzione dice 5.64.119 |
 
 ## Come si aggiorna questo file
 
