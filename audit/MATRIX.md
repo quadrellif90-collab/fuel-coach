@@ -106,7 +106,16 @@ fiducia.
   avuto una password compare come `atleta-senza-password`, informativo.
 - **La copia fuori sede si nomina, scade e si carica** (una al giorno, conserva
   quello che dichiara, upload con un `fetch` finto) — `test/offsite.test.js`;
-  **ripristinarla da `/api/admin/restore` non è ancora provato**.
+  **e si ripristina dalla rotta**: il server parte con un finto Supabase
+  (`test/fake-sb.js`, precaricato, nessuna rete), la copia la scrive il
+  servizio stesso con `POST /api/cron/tick` e il ripristino da
+  `/api/admin/restore` la riporta — l'atleta entra di nuovo con la password di
+  prima, scritta prima della copia, e non con quella del dopo (`credentialsReset:
+  0`); le guardie valgono anche qui (senza conferma `400`, copia mancante e
+  nome non valido rispondono lo stesso `404`) — `test/offsite-restore.test.js`.
+  Il limite dichiarato: la finta rete copia *le chiamate*, non il servizio
+  Supabase — il resto del percorso (il bucket vero, la chiave di servizio)
+  resta coperto solo dalle attese di `test/offsite.test.js`.
 - **La prova di ripristino non tocca i dati veri e rilegge le etichette dal
   codice** — `test/governance.test.js` · «prova di ripristino: le voci si leggono
   dal codice, non dalla copia salvata» (legge la rotta `restore-drill`).

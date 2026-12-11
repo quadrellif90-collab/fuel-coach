@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.64.120] — 2026-12-11
+
+### A3: la copia fuori dal database si ripristina davvero
+
+- **La terza prova del fronte A3** (`test/offsite-restore.test.js`, nuovo): la
+  copia giornaliera che `offsite.js` scrive nello Storage aveva la sua strada di
+  ripristino (`POST /api/admin/restore` con `offside: '…'`) mai percorsa da una
+  prova. Ora la si percorre: e la rete di sicurezza si *percorre*, non si
+  promette — un backup mai provato è una promessa, non una garanzia.
+- **Come si prova senza Supabase**: `test/fake-sb.js` (nuovo) viene precaricato
+  nel processo del server con `node --require`; sostituisce `fetch` e risponde
+  all'host finto `https://sb-fake.test` con le stesse chiamate del vero
+  (`fuel_state`, `fuel_state_history` e lo Storage della copia). Nessuna rete,
+  nessuna credenziale reale. Ogni percorso non previsto risponde 404 con il suo
+  nome: se il server usasse una chiamata nuova, la prova lo dice invece di
+  fingere.
+- **Cosa dice la prova**: la copia la scrive **il servizio stesso** —
+  `POST /api/cron/tick` è l'unico giro del lavoro periodico (con
+  `FC_DISABLE_JOBS=1` non parte né all'avvio né col timer, e così la copia è
+  quella di dopo la password dell'atleta, non quella dell'avvio); l'elenco
+  delle copie la mostra, il controllo (`POST /api/admin/snapshot-check`) la
+  legge dallo Storage e dice che porta gli accessi, il ripristino risponde 200
+  con `credentialsReset: 0` e **l'atleta entra di nuovo con la password di
+  prima**, scritta prima della copia; le guardie valgono anche dalla copia
+  fuori sede (senza conferma `400`, copia mancante e nome non valido lo stesso
+  `404`).
+- **Limite dichiarato** (in `audit/MATRIX.md` e `audit/STATE.md`): la finta rete
+  copia *le chiamate*, non il servizio Supabase — il resto del percorso (il
+  bucket vero, la chiave di servizio) resta coperto dalle attese di
+  `test/offsite.test.js`.
+
 ## [5.64.119] — 2026-12-11
 
 ### A11: l’auto-deploy era acceso — era la build che cadeva

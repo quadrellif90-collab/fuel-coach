@@ -1,7 +1,42 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.119 (A11: l'auto-deploy era
-acceso, era la build che cadeva — F-014).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.120 (A3: la copia fuori dal
+database si ripristina davvero, con un finto Supabase).
+
+## Rilascio 5.64.120 — la copia fuori dal database si ripristina davvero
+
+- **Il passo del piano**: A3, la terza attesa senza prova — il ripristino della
+  copia giornaliera dallo Storage (`offsite.js` la scrive, `sbOffsiteOpen` la
+  legge, la rotta la accetta con `offside: '…'`) non era mai stato percorso da
+  una prova.
+- **Come si è aperta la strada** (`test/fake-sb.js`, nuovo): il figlio parte
+  con `node --require test/fake-sb.js server.js` e `SUPABASE_URL` che punta
+  all'host finto. Il modulo sostituisce `fetch` nel processo e risponde con le
+  stesse chiamate del vero: la riga `fuel_state`, lo storico
+  `fuel_state_history` e lo Storage (bucket → 409 «c'è già», upload, elenco,
+  lettura, pulizia). Percorsi non previsti → 404 con il nome: una chiamata
+  nuova del server farebbe cadere la prova, non passare in silenzio.
+- **Il punto delicato, trovato leggendo l'avvio**: senza interruttore il server
+  gira il lavoro periodico **subito dopo il caricamento**, quindi la copia si
+  sarebbe scritta prima che la prova desse la password all'atleta — e il tick
+  successivo sarebbe stato saltato per le venti ore di throttle. Con
+  `NODE_ENV=test` + `FC_DISABLE_JOBS=1` non parte né all'avvio né col timer, e
+  `POST /api/cron/tick` funziona lo stesso: la copia la scrive la prova quando
+  vuole lei, nel momento vero (dopo la password).
+- **La prova** (`test/offsite-restore.test.js`, nuovo): amministratore entra,
+  dà la password all'atleta (P1); tick → la copia va nello Storage; l'elenco
+  delle copie la mostra; `snapshot-check {offsite}` la legge dallo Storage e
+  dice che porta gli accessi (`credentials >= 1`: una copia scritta prima
+  avrebbe zero — se fosse successo, la prova l'avrebbe detto); l'amministratore
+  cambia la password (P2), P1 non vale più; ripristino `{offsite, confirm:
+  "RIPRISTINA"}` → 200, `credentialsReset: 0`, **l'atleta entra di nuovo con
+  P1** e P2 non esiste più; le guardie valgono anche qui (400 senza conferma,
+  404 due volte, con lo stesso 404 per nome mancante e non valido).
+- **Nessun difetto trovato questa volta**: la rotta si è comportata come la
+  matrice dice. Il limite resta dichiarato nel MATRIX: la finta rete copia le
+  chiamate, non il servizio Supabase.
+- **Prove**: suite intera (`npm run check`, `secrets-check`, `audit-plan`,
+  `audit-routes`, 791 prove) e preview pubblicata prima del commit.
 
 ## Rilascio 5.64.119 — l'auto-deploy era acceso, cadeva la build
 
