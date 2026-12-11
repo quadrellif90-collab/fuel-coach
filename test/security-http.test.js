@@ -134,8 +134,11 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
   assert.equal(sync.status,200,'senza servizi collegati la sincronizzazione non fallisce');
   assert.deepEqual(sync.body.results,[],'non c’è niente da sincronizzare');
   assert.equal((await req('POST','/api/connections/sync','',{})).status,401,'senza sessione non si sincronizza');
-  /* Il ritorno dal servizio è un rimando, non JSON: la prova lo lascia alla
-     cella `?` di `/api/connections/*`, e la sessione qui non serve. */
+  /* Il ritorno dal servizio è un rimando, non JSON: uno state che non esiste
+     rimanda all'app dicendo che il collegamento è scaduto. */
+  const callback=await fetch(base+'/api/connections/callback?provider=polar&state=inventato',{redirect:'manual'});
+  assert.equal(callback.status,302,'il ritorno dal servizio è un rimando');
+  assert.match(callback.headers.get('location')||'',/connessione=scaduta/,'uno state che non esiste dice che è scaduto');
   const cleared=await req('POST','/api/ai/key',coach2,{clear:true});
  assert.equal(cleared.status,200);assert.equal(cleared.body.status.configured,false,'tolta la chiave, l’assistente torna spento');
  assert.equal((await req('GET','/api/ai/status',coach2)).body.masked,'');
