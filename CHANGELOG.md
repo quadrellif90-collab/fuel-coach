@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.64.121] — 2026-12-11
+
+### A3 verificato: l'archivio di una volta apre un'installazione di prova
+
+- **L'ultima attesa del fronte A3, ora provata** (`test/archive-old-install.test.js`,
+  nuovo): le migrazioni come *funzione* erano provate
+  (`test/migrations.test.js`); la migrazione *eseguita* no. Ora un server parte
+  con uno `state.json` a schema v1 — la forma che `makeState_v1()` di
+  `test/migrations.test.js` già aveva — e l'installazione si dimostra viva:
+  l'amministratore entra, l'atleta di una volta ritrova nome, peso e la
+  settimana che puntava allo stesso schema, il suo alimento c'è ancora e la
+  migrazione l'ha **marcato** (`source.type: 'legacy'`, `verified: false`:
+  aggiungere non significa dichiarare verificato).
+- **L'accesso perso si dichiara, non si inventa**: l'archivio v1 non ha
+  accessi, il caricamento lo ricrea senza password (F-013) e il controllo di
+  integrità lo elenca come grave **prima** che l'amministratore ne dia uno.
+  Poi l'atleta entra con la password data e ritrova il proprio archivio.
+- **Un secondo avvio non cambia niente**: il server si spegne e si riaccende,
+  schema e dati restano, e la password data all'atleta vale ancora —
+  «migrare due volte lo stesso archivio» provato su un processo vero, non solo
+  sulla funzione.
+- **Due difetti della prova, non del prodotto**, corretti in prova: il nome
+  utente si legge dall'accesso (`state.auth`), non dall'atleta; e la vista
+  dell'atleta non porta `schemaVersion`. Nessun registro in `FINDINGS.md`.
+- **A3 è `verificato`**: quattro prove nominano le sue attese
+  (`archive-http`, `archive-integrity`, `offsite-restore`,
+  `archive-old-install`). Prossimo fronte, per l'ordine della tabella: **A4**
+  (nutrizione); l'onda 2 resta con A13 in debito.
+- **In produzione**: il deploy `dep-dce30a8u01pc73e2g03g` della 5.64.120 è
+  `live` e `/healthz` dice `{"ok":true,"version":"5.64.120","ready":true}`.
+
 ## [5.64.120] — 2026-12-11
 
 ### A3: la copia fuori dal database si ripristina davvero

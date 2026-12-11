@@ -1,12 +1,12 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.120**: **A3 ha la sua terza
-prova** (`test/offsite-restore.test.js`), il ripristino della copia giornaliera
-fuori dal database dalla rotta, con un finto Supabase precaricato nel processo
-(`test/fake-sb.js`, nessuna rete). La copia la scrive il servizio stesso
-(`POST /api/cron/tick`, l'unico giro del lavoro con `FC_DISABLE_JOBS=1`) e il
-ripristino riporta l'atleta con la password di prima: la rete di sicurezza si
-percorre, non si promette.
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.121**: **A3 è verificato**.
+Con la prova dell'archivio vecchio su un'installazione di prova
+(`test/archive-old-install.test.js`) tutte le attese del fronte hanno la loro
+prova: l'archivio si esporta, si ripristina (anche senza credenziali, con la
+guardia), si controlla da solo, la copia fuori sede si ripristina dalla rotta e
+un archivio a schema v1 apre un'installazione vera conservando dati, accessi
+dichiarati e password. Onda 2: A3 e A11 verificati; resta A13.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -15,41 +15,39 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 2 · A3 · l'ultima attesa senza prova: una copia vecchia si apre su
-un'installazione di prova.**
+**Onda 3 · A4 · la prima attesa senza prova: i ruoli della nutrizione nella
+matrice.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A3`: resta senza prova «un archivio di
-   ogni versione precedente (v1…v17) si apre e conserva i dati» su
-   **un'installazione di prova**, cioè il ripristino *eseguito* (non letto nel
-   codice): `test/migrations.test.js` prova le migrazioni come funzione, non
-   l'installazione che si ripristina.
-2. La prova si scrive con lo stesso impianto di
-   `test/archive-http.test.js` (server in processo, porta effimera): un archivio
-   con schema vecchio dentro `state.json`, il server che parte, l'accesso che
-   funziona, i dati conservati. Se la migrazione eseguita diverge da quella
-   della funzione, è un difetto: si registra in `FINDINGS.md` prima di correggere.
-3. Poi si chiude A3: la riga dello STATE va a `verificato` con l'elenco delle
-   sue prove, l'onda 2 si chiude nella tabella delle onde.
+1. Aprire `audit/MATRIX.md`, sezione `A4`: le celle di ruolo sono scritte, la
+   colonna `Prova` è vuota. La prima riga da chiudere è `/api/nutrition`
+   (solo prefisso di guardia: `404` a tutti, le rotte vere stanno in
+   `/api/nutrition/*`) e poi `/api/food-search`, dove la separazione dei
+   compiti fa la differenza (coach `403`, nutrizione `200`).
+2. La prova segue il metodo di `test/roles-matrix.test.js`: otto persone, una
+   rotta, un'attesa per cella. Se una cella del MATRIX è sbagliata rispetto a
+   quello che il server fa, è un difetto: prima `FINDINGS.md`, poi la correzione.
+3. Le attese numeriche di A4 (calorie 4/4/9, giorno tipo rifatto a mano) stanno
+   dopo: prima chi può chiamare cosa, poi i numeri.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A3 · l'ultima attesa: la copia vecchia si ripristina su
-                        un'installazione di prova (server che parte con un
-                        state.json a schema vecchio e la migra eseguendo)
-Fronte e passo:         A3 · onda 2 · passo 5 (fine del fronte)
-Cosa ho verificato:     A3 · la copia fuori sede si ripristina dalla rotta con un
-                        finto Supabase (test/offsite-restore.test.js): la copia
-                        scritta dal servizio con il tick, il controllo che la
-                        legge dallo Storage (credentials >= 1), il ripristino che
-                        riporta la password di prima (credentialsReset 0) e le
-                        tre guardie (400 senza conferma, 404 due volte) ·
+Prossimo passo esatto:  A4 · onda 3 · le attese di ruolo di /api/nutrition e
+                        /api/food-search, dalla matrice (colonna Prova vuota)
+Fronte e passo:         A4 · onda 3 · inizio del fronte
+Cosa ho verificato:     A3 · verificato con quattro prove: l'export e il
+                        ripristino con e senza credenziali (test/archive-http,
+                        F-012), l'archivio che si controlla da solo
+                        (test/archive-integrity, F-013), la copia fuori sede che
+                        si ripristina dalla rotta con un finto Supabase
+                        (test/offsite-restore) e l'archivio a schema v1 che apre
+                        un'installazione di prova conservando dati, accessi
+                        dichiarati e password (test/archive-old-install) ·
                         A11 verificato · A1 verificato · A2 verificato
-Cosa NON ho verificato: la copia vecchia su un'installazione di prova; F-005
-                        (debito, onda 4); F-006 (A12, aperto)
-Rischio lasciato:       la finta rete copia le chiamate, non il servizio
-                        Supabase: il resto del percorso resta coperto dalle
-                        attese di test/offsite.test.js
+Cosa NON ho verificato: A13 (onda 2, resta da fare: prestazioni e scala);
+                        F-005 (debito, onda 4); F-006 (A12, aperto)
+Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
+                        il servizio Supabase; il limite è dichiarato nel MATRIX
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -66,7 +64,7 @@ di dieci rilasci fa vale meno.
 |---|---|---|---|---|---|---|
 | A1 | 1 | verificato | una prova nominata per ogni riga: `test/roles-matrix.test.js` (/api/session, /api/connections, /api/logout, /api/athlete-password), `test/security-http.test.js` (/api/login 200/401/429, /api/terms/*, /api/me/password, /api/connections/*, /api/security/*, /api/ops/*, /api/cron/*), `test/admin-claim.test.js` (i quattro casi di F-008), `test/invite-profile.test.js` (/api/invites in tutti i suoi esiti e la revoca), `test/ics-http.test.js` (/api/ics-token), `test/passkeys.test.js`, `test/admin-reset.test.js`, `test/ingest-http.test.js` e `test/workflows.test.js` (/api/logout) | 5.64.116 | 09/12/2026 | — |
 | A2 | 1 | verificato | test/roles-matrix.test.js · F-007 (`/api/code` con la proprietà), F-009 (`/api/coach-password`) e F-010 (`coachId`, la proprietà non si ruba), chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
-| A3 | 2 | in corso | test/archive-http.test.js · «l’archivio esportato si ripristina, e senza credenziali lo dice»: la copia con le credenziali non azzera nessun accesso, quella senza risponde `409` e dice quanti ne azzera (F-012 chiuso); le migrazioni in `test/migrations.test.js`; test/archive-integrity.test.js · «un archivio rotto apposta si elenca, e uno sano non inventa problemi»: i tre problemi veri compaiono con il loro codice e la loro riga, e chi ha perso l’accesso si elenca invece di ricevere una password inventata (F-013 chiuso, 5.64.118); test/offsite-restore.test.js (5.64.120) · «la copia fuori dal database si ripristina dalla rotta»: copia scritta dal servizio con il tick su un finto Supabase, controllo della copia dallo Storage, ripristino che riporta la password di prima, tre guardie; resta senza prova la copia vecchia su un'installazione di prova | 5.64.120 | 11/12/2026 | — |
+| A3 | 2 | verificato | test/archive-http.test.js · «l’archivio esportato si ripristina, e senza credenziali lo dice» (F-012 chiuso); test/archive-integrity.test.js · «un archivio rotto apposta si elenca, e uno sano non inventa problemi» (F-013 chiuso, 5.64.118); test/offsite-restore.test.js (5.64.120) · «la copia fuori dal database si ripristina dalla rotta»: copia scritta dal servizio con il tick su un finto Supabase, controllo della copia dallo Storage, ripristino che riporta la password di prima, tre guardie; test/archive-old-install.test.js (5.64.121) · «l’archivio di una versione precedente si apre su un’installazione di prova»: schema v1, dati e password conservati, accesso ricreato senza password che si elenca in Integrità, secondo avvio che non cambia niente; le migrazioni come funzione in `test/migrations.test.js` | 5.64.121 | 11/12/2026 | — |
 | A4 | 3 | da fare | — | — | — | — |
 | A5 | 3 | da fare | — | — | — | — |
 | A6 | 3 | da fare | — | — | — | — |
@@ -89,7 +87,7 @@ I chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-011`, `
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
 | 1 | 5.64.105–5.64.116 | 09/12/2026 | chiusa: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi) e A1 verificato con una prova nominata per ogni riga |
-| 2 | 5.64.117–5.64.120 | 11/12/2026 | in corso: A3 (l’archivio si ripristina, si controlla da solo e la copia fuori sede si ripristina dalla rotta), F-012 e F-013 chiusi con la prova davanti; A11 verificato e F-011 chiuso: la produzione dice 5.64.119; resta l'ultima attesa di A3 |
+| 2 | 5.64.117–5.64.121 | 11/12/2026 | A3 verificato con quattro prove (F-012 e F-013 chiusi con la prova davanti) e A11 verificato con la produzione davanti; resta **A13** dell'onda 2, che l'ordine della tabella porta dopo A4 |
 
 ## Come si aggiorna questo file
 

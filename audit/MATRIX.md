@@ -80,7 +80,12 @@ fiducia.
 
 - **Un archivio di ogni versione precedente (v1…v17) si apre e conserva i dati**,
   e migrare due volte lo stesso archivio non cambia niente —
-  `test/migrations.test.js`.
+  `test/migrations.test.js` (la funzione); **e si apre su un'installazione di
+  prova**: il server parte con uno `state.json` a schema v1, l'atleta di una
+  volta ritrova nome, peso, settimana e il suo alimento (marcato `legacy`,
+  `verified: false` dalla migrazione), l'accesso ricreato senza password si
+  elenca in Integrità invece di essere inventato, chi lo usa entra e un secondo
+  avvio conserva dati e password — `test/archive-old-install.test.js`.
 - **Un archivio più nuovo del server si rifiuta e dice le due versioni**
   (`archive-too-new`), invece di aprirlo a metà — `test/migrations.test.js`.
 - **Una copia esportata con `?credentials=1` porta le credenziali, e ripristinarla

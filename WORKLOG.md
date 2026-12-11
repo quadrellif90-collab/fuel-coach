@@ -1,7 +1,35 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.120 (A3: la copia fuori dal
-database si ripristina davvero, con un finto Supabase).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.121 (A3 verificato: l'archivio
+vecchio apre un'installazione di prova).
+
+## Rilascio 5.64.121 — l'archivio di una volta apre un'installazione di prova
+
+- **Il passo del piano**: A3, l'ultima attesa — la migrazione *eseguita* su
+  un'installazione, non solo come funzione.
+- **La prova** (`test/archive-old-install.test.js`, nuovo): `state.json` a
+  schema v1 (la forma di `makeState_v1()` di `test/migrations.test.js`, con
+  identificativi di prova), server che parte, archivio migrato a v18; l'atleta
+  di una volta ritrova nome, peso, settimana e alimento; l'alimento senza
+  fonte è marcato `legacy`/`verified: false` dalla migrazione v2; l'accesso
+  ricreato senza password si elenca in `GET /api/admin/integrity` (F-013)
+  **prima** che l'amministratore ne dia uno; poi l'atleta entra e legge il
+  proprio archivio; secondo avvio: schema, dati e password restano.
+- **Due difetti della prova corretti in prova** (non del prodotto, niente in
+  `FINDINGS.md`): il nome utente sta nell'accesso (`state.auth`), non
+  sull'atleta — la prima versione della prova entrava con `undefined`; e la
+  vista `/api/state` dell'atleta non porta `schemaVersion`, che sta nella
+  vista dello staff.
+- **A3 chiuso**: la riga dello STATE va a `verificato`, con quattro prove.
+  Prossimo fronte per l'ordine della tabella: A4 (nutrizione, onda 3). L'onda
+  2 lascia A13 (prestazioni e scala) in debito, da pagare dopo.
+- **Prove**: suite intera verde (792 prove: `npm run check`, `secrets-check`,
+  `audit-plan --check`, `audit-routes --check`, `verify-backup-restore`,
+  `coverage`) e preview pubblicata prima del commit.
+- **Verificato con la sonda**: il deploy `dep-dce30a8u01pc73e2g03g` della
+  5.64.120 è `live` e `https://fuel-coach.onrender.com/healthz` dice
+  `{"ok":true,"version":"5.64.120","ready":true}` — l'auto-deploy su Render
+  funziona: push → build → deploy, senza tocco manuale.
 
 ## Rilascio 5.64.120 — la copia fuori dal database si ripristina davvero
 
