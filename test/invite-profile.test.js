@@ -217,6 +217,9 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
   assert.equal(is('atleta esistente: dentro', await request('GET', '/api/session', inside), 200).role, 'atleta');
   await logout('atleta esistente', inside);
 
+  /* La creazione chiede una sessione: senza, nessun atleta e nessun link. */
+  assert.equal((await request('POST', '/api/invites', '', { name: 'Senza Sessione' })).status, 401, 'senza sessione non si invita');
+
   /* La revoca: il link aperto smette di valere, e lo può fare solo lo staff. */
   const toRevoke = is('coach: crea un invito da revocare', await request('POST', '/api/invites', coachAgain, {
     name: 'Atleta Da Revocare'

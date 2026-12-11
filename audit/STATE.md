@@ -1,7 +1,9 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.112** (A1: consenso,
-autorizzazione e revoca dei collegamenti provati, e la cella «pubblico» corretta).
+Ultimo aggiornamento: 09/12/2026 — rilascio **5.64.115** (A1: `POST /api/invites`
+provato in tutti i suoi esiti; `/api/ingest` col token provato in HTTP). **La
+produzione è ferma alla 5.64.106** (F-011): i rilasci 107–115 non sono in
+esecuzione finché Render non pubblica.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -10,48 +12,34 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 1 · passo 3 di A1: `/api/connections/sync` e `/api/connections/callback`,
-le due celle rimaste `?`.**
+**Onda 1 · A1 · l'unica cella senza prova nominata: le celle di ruolo di
+`POST /api/athlete-password`.** Tutto il resto di A1 ha un nome di prova.
 
-1. Scrivere la prova di `POST /api/connections/sync` con l'atleta:
-   senza un servizio indicato sincronizza quelli collegati e risponde servizio per
-   servizio (`ok`, `added`, `error`); un servizio non collegato si salta; nessun
-   servizio collegato è `200` con `results: []`, non un errore.
-2. Scrivere la prova di `GET /api/connections/callback`: è pubblico e legato dallo
-   `state` monouso, quindi uno `state` sbagliato o vecchio è `403`, e non accetta
-   altro che codici e token del fornitore.
-3. Poi, una famiglia per rilascio, `/api/ics-token`, `/api/passkeys*`,
-   `/api/security/*`, `/api/admin-reset`, `/api/ops/*`, `/api/cron/*` e le celle
-   `?` di `/api/ingest`. A1 è finito quando ogni sua riga nomina una prova.
-
-Nota sulla matrice: la famiglia `/api/connections/*` è una riga sola perché il
-controllo automatico la ricava così dal codice, e i suoi permessi sono diversi per
-rotta (consenso, autorizzazione, revoca, sync, ritorno): la riga dice l'intervallo,
-e le prove nominate sono quelle di consenso, autorizzazione e revoca. `sync` e
-`callback` restano senza prova.
+1. In `test/security-http.test.js`: l'atleta cambia la propria password
+   conoscendo quella attuale (`200`); con la password attuale sbagliata `403`;
+   con l'amministratore che ha spento «l'atleta può cambiare la propria password»
+   `403`; lo staff riceve `403`, perché la rotta è per l'atleta.
+2. Poi A1 passa a `verificato`.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  la prova di /api/connections/sync (servizio per servizio) e
-                        di /api/connections/callback (state monouso), una per
-                        rilascio
-Fronte e passo:         A1 · onda 1 · passo 3 di §6
-Cosa ho verificato:     /api/connections/consent (401 senza sessione, 200 e 404 con
-                        l'atleta), /api/connections/authorize (400 senza consenso
-                        esplicito, più i tre casi del webhook Slack) e
-                        /api/connections/revoke (401 senza sessione, 200 e il
-                        servizio scollegato dopo); la cella che diceva «pubblico» è
-                        corretta: il consenso vuole la sessione (401); build verde
-Cosa NON ho verificato: il deploy della 5.64.112 su Render; /api/connections/sync e
-                        /api/connections/callback; le altre famiglie di A1 senza
-                        prova; F-006 (A12) aperto
-Rischio lasciato:       F-005 è ancora un difetto chiuso senza prova (debito, onda 4)
+Prossimo passo esatto:  prova di POST /api/athlete-password (atleta 200 con la
+                        password attuale giusta, 403 con la sbagliata, 403 se
+                        spenta, 403 per lo staff), poi A1 a verificato
+Fronte e passo:         A1 · onda 1 · passo 3 (ultima prova che manca)
+Cosa ho verificato:     POST /api/invites in HTTP: 401 senza sessione (nuova, passata),
+                        403 per l'atleta (già in invite-profile), 200 e 409/400 del
+                        coach (già in invite-profile); controllo dei deploy: Render
+                        ferma alla 5.64.106 (F-011, uptime 957 minuti)
+Cosa NON ho verificato: il deploy della 5.64.115 (Render non ha pubblicato); la
+                        rotta /api/athlete-password in HTTP
+Rischio lasciato:       la produzione serve il codice vecchio: F-007, F-009, F-010 non
+                        sono attivi per le persone che usano il sito
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
 la vecchia) è una rotta diversa da `/api/coach-password` e non è stata toccata.
-
 
 ## I fronti
 
@@ -62,7 +50,7 @@ di dieci rilasci fa vale meno.
 
 | Fronte | Onda | Stato | Prova | Rilascio | Data | Chi |
 |---|---|---|---|---|---|---|
-| A1 | 1 | in corso | test/roles-matrix.test.js · /api/connections: staff con `?athleteId=` `200`, senza `404`, atleta solo i propri · test/security-http.test.js · /api/login, /api/terms/* e /api/me/password · test/admin-claim.test.js · i quattro casi di F-008 · test/invite-profile.test.js · la revoca degli inviti · test/workflows.test.js · /api/logout | 5.64.111 | 09/12/2026 | — |
+| A1 | 1 | in corso | test/roles-matrix.test.js · /api/connections e /api/logout · test/security-http.test.js · /api/login, /api/terms/*, /api/me/password, /api/connections/*, /api/ops/*, /api/cron/* e /api/security/* · test/admin-claim.test.js · i quattro casi di F-008 · test/invite-profile.test.js · /api/invites in tutti i suoi esiti e la revoca · test/ics-http.test.js · /api/ics-token · test/passkeys.test.js · /api/passkeys · test/admin-reset.test.js · il link di reset · test/ingest-http.test.js · /api/ingest col token e /api/ingest-token · **resta senza prova nominata: le celle di ruolo di `/api/athlete-password`** | 5.64.115 | 09/12/2026 | — |
 | A2 | 1 | in corso | test/roles-matrix.test.js · F-007, F-009 e F-010 chiusi con la prova davanti | 5.64.108 | 09/12/2026 | — |
 | A3 | 2 | da fare | — | — | — | — |
 | A4 | 3 | da fare | — | — | — | — |
@@ -72,21 +60,22 @@ di dieci rilasci fa vale meno.
 | A8 | 3 | da fare | — | — | — | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
 | A10 | 4 | da fare | — | — | — | — |
-| A11 | 2 | da fare | — | — | — | — |
+| A11 | 2 | in corso | F-011: produzione ferma alla 5.64.106 mentre il repository è alla 5.64.115 | 5.64.106 | 09/12/2026 | — |
 | A12 | 4 | difetti aperti | F-006 | — | 09/12/2026 | — |
 | A13 | 2 | da fare | — | — | — | — |
 | A14 | 5 | da fare | — | — | — | — |
 
-Fuori dalla tabella, ma da sapere: fra i difetti resta aperto solo `F-006` (fronte A12,
-`S3`); i chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009` e `F-010`; `F-008` è
-chiuso «senza difetto» (mancava la prova, non la correzione); `F-005` è debito.
+Fuori dalla tabella, ma da sapere: fra i difetti restano aperti `F-006` (A12, `S3`)
+e **`F-011` (A11, `S2`: il deploy non è arrivato in produzione)**. I chiusi con prova
+sono `F-001`–`F-004`, `F-007`, `F-009` e `F-010`; `F-008` è chiuso «senza difetto»;
+`F-005` è debito.
 
 ## Onde
 
 | Onda | Rilascio | Data | Esito |
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
-| 1 | 5.64.105–5.64.111 | 09/12/2026 | in corso: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi), A1 con le prove di accesso, condizioni, inviti, /api/me/*, admin-claim e connections |
+| 1 | 5.64.105–5.64.115 | 09/12/2026 | in corso: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi); A1 con tutte le famiglie provate tranne le celle di ruolo di `/api/athlete-password`; produzione ferma alla 5.64.106 (F-011) |
 
 ## Come si aggiorna questo file
 

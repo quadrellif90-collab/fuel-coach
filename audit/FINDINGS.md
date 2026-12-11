@@ -54,3 +54,5 @@ Quattro funzioni, dieci colonne. `Prova` si scrive `file · «il caso»` (format
    pagare, e non si finge.
 5. Un difetto che non è di questo programma (un limite del piano gratuito di
    Render, per esempio) non entra qui: sta in `Docs/ADMIN.md`, § limiti noti.
+
+| F-011 | S2 | A11 | P1 | La produzione resta sulla 5.64.106 da molte ore mentre il repository è alla 5.64.114: i rilasci 107–114 non sono in produzione, e le correzioni F-007, F-009 e F-010 non sono attive per le persone che usano il sito | `/opsz` dice `uptimeMinutes: 957`: il processo non è stato riavviato da un deploy; i commit sono su `main` ma Render non ha costruito o pubblicato dopo il 106. La build del preview passa, quindi il codice è buono: manca il deploy | Da fare su Render, dall'utente: Settings → Build & Deploy → Auto-Deploy su `main`, oppure Manual Deploy → Deploy latest commit; poi rileggere `/healthz` e `/opsz` (`uptimeMinutes` deve ripartire) | sonda: Render · /healthz 5.64.106 · /opsz uptime 957 min | — | aperto |
