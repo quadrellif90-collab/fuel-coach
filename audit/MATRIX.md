@@ -129,10 +129,10 @@ fiducia.
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/nutrition | — | 401 | 404 | 404 | 404 | 404 | 404 | 404 | 404 | solo prefisso di guardia: non ha una rotta propria, le rotte vere stanno in `/api/nutrition/*` | — |
-| /api/nutrition/* | GET, POST, DELETE | 401 | ? | ? | 403 | 200 | 200 | 403 | 403 | chiavi dei fornitori alimentari e ricerca: la nutrizione | — |
-| /api/food-search | GET | 401 | 403 | 403 | 403 | 200 | 200 | 403 | 403 | ricerca alimenti: chi scrive la dieta | — |
-| /api/research-search | GET | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | ricerca bibliografica | — |
+| /api/nutrition | — | 401 | 404 | 404 | 404 | 404 | 404 | 404 | 404 | solo prefisso di guardia: non ha una rotta propria, le rotte vere stanno in `/api/nutrition/*` | test/roles-matrix.test.js · «senza sessione il prefisso /api/nutrition risponde 401» e «il prefisso /api/nutrition non è una rotta» (per amministratore, coach, nutrizionista, nutricoach e atleta) |
+| /api/nutrition/* | GET, POST, DELETE | 401 | 200/400 | 200/400 | 200/400 | 200/400 | 200/400 | 200/400 | 200/400 | chiavi personali dei servizi nutrizionali: le imposta l'atleta per sé (il pannello Connessioni) e lo staff per l'atleta; la ricerca online senza chiave collegata risponde `400` che dice di collegarlo, un servizio sconosciuto `404`; la chiave non esce mai dal server | test/roles-matrix.test.js · «collega il proprio servizio nutrizionale», «la ricerca senza il servizio collegato chiede di collegarlo» e «nutrizionista: collega il servizio dell'atleta» |
+| /api/food-search | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | la ricerca è di tutti i sessionati: il coach la usa nel diario dell'atleta e l'atleta nel proprio (F-015: le celle dicevano `403`, il server fa altro) | test/roles-matrix.test.js · «coach: cerca un alimento», «atleta: cerca un alimento» e «nutrizionista: cerca un alimento» |
+| /api/research-search | GET | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | ricerca bibliografica: solo lo staff (P6/P7 letti dal codice, la prova dell'atleta è scritta) | test/roles-matrix.test.js · «l'atleta non cerca nella letteratura» |
 | /api/recipes | GET, POST, PUT, DELETE | 401 | 200 | 200 | 403 | 200 | 200 | 403 | 403 | il catalogo lo scrive la nutrizione, il coach lo legge | — |
 | /api/recipes/* | GET, POST, DELETE | 401 | 200 | 200 | 403 | 200 | 200 | 403 | 403 | ricerca, importazione, assegnazione di una ricetta | — |
 | /api/plan-templates | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | modelli di settimana: si leggono, si creano e si tolgono dallo staff | — |

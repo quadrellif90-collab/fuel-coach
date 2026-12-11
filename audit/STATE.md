@@ -1,12 +1,12 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.121**: **A3 è verificato**.
-Con la prova dell'archivio vecchio su un'installazione di prova
-(`test/archive-old-install.test.js`) tutte le attese del fronte hanno la loro
-prova: l'archivio si esporta, si ripristina (anche senza credenziali, con la
-guardia), si controlla da solo, la copia fuori sede si ripristina dalla rotta e
-un archivio a schema v1 apre un'installazione vera conservando dati, accessi
-dichiarati e password. Onda 2: A3 e A11 verificati; resta A13.
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.122**: **A4 si apre con la
+sua prima prova di ruolo** (`test/roles-matrix.test.js`: prefisso
+`/api/nutrition`, ricerca alimenti, chiavi personali dei servizi nutrizionali,
+letteratura) e ha trovato **F-015**: le celle della matrice dicevano `403` dove
+il server dà il permesso — la ricerca alimentare è di tutti i sessionati e le
+chiavi nutrizionali le imposta l'atleta per sé, lo staff per l'atleta. A3 è
+verificato (quattro prove).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -15,37 +15,36 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A4 · la prima attesa senza prova: i ruoli della nutrizione nella
-matrice.**
+**Onda 3 · A4 · la prova seguente: il catalogo delle ricette e i modelli di
+settimana.**
 
-1. Aprire `audit/MATRIX.md`, sezione `A4`: le celle di ruolo sono scritte, la
-   colonna `Prova` è vuota. La prima riga da chiudere è `/api/nutrition`
-   (solo prefisso di guardia: `404` a tutti, le rotte vere stanno in
-   `/api/nutrition/*`) e poi `/api/food-search`, dove la separazione dei
-   compiti fa la differenza (coach `403`, nutrizione `200`).
-2. La prova segue il metodo di `test/roles-matrix.test.js`: otto persone, una
-   rotta, un'attesa per cella. Se una cella del MATRIX è sbagliata rispetto a
-   quello che il server fa, è un difetto: prima `FINDINGS.md`, poi la correzione.
+1. Aprire `audit/MATRIX.md`, sezione `A4`: la colonna `Prova` è vuota da
+   `/api/recipes` in giù. La riga seguente è `/api/recipes` (il catalogo lo
+   scrive la nutrizione, il coach lo legge) e `/api/recipes/*` (ricerca,
+   importazione, assegnazione).
+2. La prova segue il metodo di `test/roles-matrix.test.js`: le otto persone, le
+   rotte vere. Se una cella è sbagliata rispetto al server, è un difetto
+   (come F-015): prima `FINDINGS.md`, poi la correzione della cella.
 3. Le attese numeriche di A4 (calorie 4/4/9, giorno tipo rifatto a mano) stanno
    dopo: prima chi può chiamare cosa, poi i numeri.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A4 · onda 3 · le attese di ruolo di /api/nutrition e
-                        /api/food-search, dalla matrice (colonna Prova vuota)
-Fronte e passo:         A4 · onda 3 · inizio del fronte
-Cosa ho verificato:     A3 · verificato con quattro prove: l'export e il
-                        ripristino con e senza credenziali (test/archive-http,
-                        F-012), l'archivio che si controlla da solo
-                        (test/archive-integrity, F-013), la copia fuori sede che
-                        si ripristina dalla rotta con un finto Supabase
-                        (test/offsite-restore) e l'archivio a schema v1 che apre
-                        un'installazione di prova conservando dati, accessi
-                        dichiarati e password (test/archive-old-install) ·
-                        A11 verificato · A1 verificato · A2 verificato
-Cosa NON ho verificato: A13 (onda 2, resta da fare: prestazioni e scala);
-                        F-005 (debito, onda 4); F-006 (A12, aperto)
+Prossimo passo esatto:  A4 · onda 3 · il catalogo delle ricette e i modelli di
+                        settimana: /api/recipes e /api/recipes/*, dalla matrice
+Fronte e passo:         A4 · onda 3 · passo 2
+Cosa ho verificato:     A4 · le attese di ruolo del prefisso /api/nutrition (404
+                        a tutti i sessionati, 401 senza), della ricerca
+                        alimenti (200 a tutti i sessionati) e delle chiavi
+                        personali dei servizi nutrizionali (l'atleta per sé, lo
+                        staff per l'atleta), in test/roles-matrix.test.js;
+                        l'atleta escluso dalla letteratura (403) ·
+                        F-015 (S2) registrato e corretto: le celle dicevano 403
+                        dove il server dà il permesso ·
+                        A3 verificato (quattro prove) · A11 · A1 · A2 verificati
+Cosa NON ho verificato: /api/recipes e il resto di A4; A13 (onda 2, resta da
+                        fare); F-005 (debito, onda 4); F-006 (A12, aperto)
 Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
                         il servizio Supabase; il limite è dichiarato nel MATRIX
 ```

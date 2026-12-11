@@ -1,5 +1,31 @@
 # Changelog
 
+## [5.64.122] — 2026-12-11
+
+### A4: la matrice diceva «403» dove il server dà il permesso
+
+- **F-015 (S2), trovato aprendo il fronte A4**: le celle della matrice per
+  `/api/food-search` e `/api/nutrition/*` non corrispondevano al server. Il
+  coach e l'atleta ricevono **200** dalla ricerca alimenti (il server lo dice
+  nel proprio commento: «atleti e coach cercano nello stesso modo», perché il
+  diario dell'atleta cerca), e le chiavi personali dei servizi nutrizionali
+  **le imposta l'atleta per sé** (il pannello Connessioni) e **lo staff per
+  l'atleta** (`athleteOf` risolve l'atleta con `?athleteId=` per lo staff, il
+  proprio per l'atleta): nessuna rotta chiave ha un `403` di ruolo.
+- **Le prove** (`test/roles-matrix.test.js`, blocco nuovo): senza sessione
+  `401`; il prefisso esatto `/api/nutrition` non è una rotta — `404` a
+  amministratore, coach, nutrizionista, nutricoach e atleta, `401` senza
+  sessione; la ricerca alimenti `200` per coach, atleta e nutrizionista; la
+  ricerca online senza servizio collegato risponde `400` che dice di
+  collegarlo; l'atleta collega la propria chiave (`200`, con `FC_SECRET_KEY`
+  attiva) e la chiave non esce mai dal server; l'atleta è escluso dalla
+  ricerca bibliografica (`403`, cella `?` riempita dal codice).
+- **Le celle corrette** in `audit/MATRIX.md`; la regola di F-007 non è toccata:
+  le chiavi nutrizionali non sono la dieta, e la separazione dei compiti resta
+  su `/api/state` e sulle rotte di scrittura del piano.
+- **Prossimo passo di A4**: `/api/recipes` e `/api/recipes/*` (il catalogo lo
+  scrive la nutrizione, il coach lo legge), poi i numeri (4/4/9, giorno tipo).
+
 ## [5.64.121] — 2026-12-11
 
 ### A3 verificato: l'archivio di una volta apre un'installazione di prova

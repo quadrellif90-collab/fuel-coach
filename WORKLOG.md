@@ -1,7 +1,29 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.121 (A3 verificato: l'archivio
-vecchio apre un'installazione di prova).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.122 (A4: la matrice diceva 403
+dove il server dà il permesso — F-015).
+
+## Rilascio 5.64.122 — la matrice diceva «403» dove il server dà il permesso
+
+- **Il passo del piano**: A4 (nutrizione), le prime attese di ruolo: prefisso
+  `/api/nutrition`, `/api/food-search`, `/api/nutrition/*`.
+- **F-015 (S2) trovato leggendo le rotte contro le celle**: `/api/food-search`
+  non ha guardia di ruolo — chiunque abbia una sessione cerca (il commento del
+  server lo dice: il diario dell'atleta cerca); `/api/nutrition/keys` risolve
+  l'atleta con `athleteOf` (lo staff con `?athleteId=`, l'atleta il proprio):
+  nessun `403` di ruolo. La matrice diceva coach/atleta `403`: celle sbagliate,
+  un difetto S2 per le regole del piano.
+- **La prova** (`test/roles-matrix.test.js`, blocco nuovo): 401 senza sessione
+  (ricerca e prefisso), 404 del prefisso per le cinque persone, 200 della
+  ricerca per coach, atleta e nutrizionista, 400 della ricerca online senza
+  chiave, 200 del collegamento della chiave (atleta e nutrizionista), 403
+  dell'atleta sulla letteratura (cella `?` di `/api/research-search` riempita
+  dal codice).
+- **Le celle corrette** in `audit/MATRIX.md` (F-015 registrato prima, come da
+  metodo). Niente toccato nel codice: il server era già come il suo commento
+  dice, era la documentazione a mentire.
+- **Prove**: suite intera verde (793 prove) e preview pubblicata prima del
+  commit.
 
 ## Rilascio 5.64.121 — l'archivio di una volta apre un'installazione di prova
 

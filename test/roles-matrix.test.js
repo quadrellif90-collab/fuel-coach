@@ -517,6 +517,35 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   const afterOff = (await login('qa.nutri.demo', nutriMade.password)).token;
   is('nutrizionista: spenta la separazione, applica il modello', await request('POST', '/api/plan-templates/apply', afterOff, { id: 'pt_inventato', athleteId }), 404);
 
+  /* ---------------- A4 · nutrizione: chi cerca e chi collega ----------------
+     La matrice diceva coach e atleta `403` su /api/food-search e atleta `403`
+     su /api/nutrition/*: il server fa altro (F-015). La ricerca è di tutti i
+     sessionati — il coach la usa nel diario dell'atleta, l'atleta nel proprio —
+     e le chiavi dei servizi nutrizionali sono personali: le imposta l'atleta
+     per sé (il pannello Connessioni) e lo staff per l'atleta. */
+  is('senza sessione non si cerca', await request('GET', '/api/food-search?q=pasta'), 401);
+  is('senza sessione il prefisso /api/nutrition risponde 401', await request('GET', '/api/nutrition'), 401);
+  for (const [who, token] of [
+    ['amministratore', admin], ['coach', coach], ['nutrizionista', nutri],
+    ['nutricoach', nutricoach], ['atleta', athlete]
+  ]) {
+    is(who + ': il prefisso /api/nutrition non è una rotta', await request('GET', '/api/nutrition', token), 404);
+  }
+  is('coach: cerca un alimento', await request('GET', '/api/food-search?q=pasta', coach), 200);
+  is('atleta: cerca un alimento', await request('GET', '/api/food-search?q=pasta', athlete), 200);
+  is('nutrizionista: cerca un alimento', await request('GET', '/api/food-search?q=pasta', nutri), 200);
+  /* La ricerca online vuole il servizio collegato prima: il `400` dice cosa
+     manca, non è un guasto. */
+  is('atleta: la ricerca senza il servizio collegato chiede di collegarlo',
+    await request('GET', '/api/nutrition/search?provider=edamam&q=pasta', athlete), 400);
+  is('atleta: collega il proprio servizio nutrizionale', await request('POST', '/api/nutrition/keys', athlete, {
+    provider: 'edamam', appId: 'qa-app-id', appKey: crypto.randomBytes(8).toString('hex')
+  }), 200);
+  is('nutrizionista: collega il servizio dell’atleta', await request('POST', '/api/nutrition/keys', nutri, {
+    athleteId: athleteId, provider: 'edamam', appId: 'qa-app-id', appKey: crypto.randomBytes(8).toString('hex')
+  }), 200);
+  is('l’atleta non cerca nella letteratura', await request('GET', '/api/research-search?q=pasta', athlete), 403);
+
   /* ---------------- si toglie l'accesso storico del coach ----------------
      Dopo averlo eliminato dal pannello Staff non deve più comparire da nessuna
      parte — né nella tabella degli utenti, né fra i destinatari dell'atleta, né
