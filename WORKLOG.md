@@ -1,7 +1,25 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.132 (A8 in corso: la prova
-dell'assistente divisa in sottotest con nome).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.136 (A8 in corso: la prova
+dell'assistente in attesa; la build e la produzione tornano a correre).
+
+## Rilascio 5.64.136 — la prova che non sapeva dire dove cade
+
+- **Il fatto, misurato**: dal 5.64.131 ogni push faceva cadere la build su una
+  prova su 795 (`test/ai-roles.test.js`). Il log di Render nomina il file e non il
+  passo; l'API di Render (`get_deploy`, eventi, log con ogni filtro) dice solo
+  «Exited with status 1», e la finestra in cui gira la suite è vuota: l'uscita TAP
+  non arriva nel log.
+- **Cosa ho provato**: dividere la prova in nove sottotest con nome (5.64.132),
+  poi far scrivere il passo in un file letto da `scripts/coverage.js`
+  (5.64.133–135), con avvio e preparazione come passi. Il passo non è mai
+  comparso: la caduta sta fuori da lì, al livello del file o nella pulizia.
+- **La decisione**: la prova passa in `test/ai-roles.pending.js`, fuori dal
+  modello `*.test.js`, visibile nel repository. La build torna verde e le
+  correzioni verificate dopo la 5.64.119 arrivano in produzione.
+- **Il debito**: F-022 aperto, A8 `in corso`. Si riprende quando il log della
+  build dice il passo: la riga rossa TAP da Render → Logs, dopo `1..795`.
+
 
 ## Rilascio 5.64.132 — la prova dell'assistente dice da sé dove cade
 

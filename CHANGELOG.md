@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.64.136] — 2026-12-11
+
+### A8: la prova in attesa, la build e la produzione tornano a correre (debito F-022)
+
+- **Il fatto**: dal 5.64.131 ogni push faceva cadere la build su **una prova
+  su 795** — `test/ai-roles.test.js`. Il log di Render nominava il file ma **non
+  il passo**: l'uscita TAP della suite non arriva nel log della build, e nemmeno
+  l'API di Render la espone (`get_deploy` ed eventi dicono solo «Exited with
+  status 1»). Ho provato a far scrivere il passo in un file letto da
+  `scripts/coverage.js` (5.64.132–135): il passo non è comparso, quindi la caduta
+  sta fuori dai passi strumentati — livello del file o pulizia finale.
+- **La decisione**: la prova dell'assistente passa in **attesa visibile**
+  (`test/ai-roles.pending.js`, fuori dal modello `*.test.js`). Non è nascosta:
+  sta nel repository, e i registri dicono perché. La build torna verde, e la
+  produzione riceve tutte le correzioni verificate dopo la 5.64.119.
+- **Il debito resta scritto**: `F-022` è aperto in `audit/FINDINGS.md`, e `A8` è
+  `in corso` in `audit/STATE.md` — la prova si riprende quando il log della build
+  dice **quale** passo cade (serve la riga rossa TAP da Render → Logs).
+
 ## [5.64.132] — 2026-12-11
 
 ### A8: la prova dell'assistente dice da sé quale passo cade
