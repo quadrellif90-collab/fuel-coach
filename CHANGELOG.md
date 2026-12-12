@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.64.132] — 2026-12-11
+
+### A8: la prova dell'assistente dice da sé quale passo cade
+
+- La build della 5.64.131 è caduta su una prova su 796, senza dire quale passo:
+  la prova era **una sola** da 275 righe, e il riepilogo nominava il file, non
+  l'asserzione. Ora è divisa in **nove sottotest con il loro nome** (ambiti, la
+  chiave che non esce, l'ambito sbagliato, la proposta che non scrive nel piano,
+  chi la vede, l'approvazione, il rifiuto, l'istruzione ostile, l'assistente
+  spento), dentro lo **stesso server**: la prova resta veloce, e il prossimo log
+  dirà il nome del passo e il messaggio.
+- F-022 resta **aperto** finché la causa non è letta: la correzione non è
+  ancora fatta, e la produzione resta alla 5.64.130.
+
+Versione 5.64.132 in `package.json`, `server.js`, `sw.js`, `README.md`, `index.html`.
+
 ## [5.64.131] — 2026-12-11
 
 ### A8 in corso: la prova dell'assistente AI sulle rotte vere

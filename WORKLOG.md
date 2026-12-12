@@ -1,7 +1,19 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.131 (A8 in corso: la prova
-dell'assistente AI è scritta, da far passare in build).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.132 (A8 in corso: la prova
+dell'assistente divisa in sottotest con nome).
+
+## Rilascio 5.64.132 — la prova dell'assistente dice da sé dove cade
+
+- **Il difetto di metodo (F-022)**: la prova `test/ai-roles.test.js` era una
+  sola, da 275 righe. Quando la build è caduta, il log ha detto «fail 1» e il nome
+  del file: nessun passo. Una prova che non dice dove cade costa un giro intero.
+- **La correzione**: nove sottotest con il loro nome, dentro lo stesso server
+  (`t.test`), così il prossimo log nomina il passo e il messaggio d'asserzione.
+- **Il lavoro che non si è potuto fare**: eseguire la prova. Nessun tool qui la
+  lancia: la build di Render è l'unico posto dove passa o cade.
+- F-022 resta aperto: la causa non è ancora letta, e la produzione resta alla
+  5.64.130.
 
 ## Rilascio 5.64.131 — l'assistente AI, provato sulle rotte
 
