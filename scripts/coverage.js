@@ -10,9 +10,22 @@
 
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const DEFAULT_THRESHOLD = 30;
+
+/* Il passo che è caduto, scritto dalla prova in un file temporaneo. Il log della
+   build di Render riporta il riepilogo di questo script ma **non** l'uscita TAP
+   della suite: senza questo canale, «1 su 796» non dice quale passo, e un giro
+   intero va via per leggere un'asserzione. Il nome del passo entra nella riga di
+   riepilogo, che è quella che si vede. */
+const STEP_FILE = path.join(os.tmpdir(), 'fuel-test-step.txt');
+
+function readStep() {
+  try { return String(fs.readFileSync(STEP_FILE, 'utf8') || '').trim().slice(0, 300); }
+  catch (e) { return ''; }
+}
 
 /* Riga del riepilogo: `# all files | 42.5 | ...`. La forma cambia fra le
    versioni di Node, quindi la riga si cerca per nome e si legge il campo dopo la
@@ -50,6 +63,9 @@ function run(options) {
     .filter(function (name) { return /\.test\.js$/.test(name); })
     .sort()
     .map(function (name) { return 'test/' + name; });
+  /* Il passo della prova precedente non deve restare appiccicato a una caduta
+     nuova: si toglie prima di eseguire la suite. */
+  try { fs.unlinkSync(STEP_FILE); } catch (e) { /* nessun passo precedente */ }
   const result = spawnSync(process.execPath, ['--test', '--experimental-test-coverage'].concat(files), {
     cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
   });
@@ -88,9 +104,11 @@ function run(options) {
         if (body.length) detail = body.join(' · ').slice(0, 300);
       }
     }
+    const step = readStep();
     report.reason = 'prove cadute: ' + report.failures + ' su ' + report.tests +
       (names.length ? ' — ' + names.slice(0, 4).join(' · ') : '') +
-      (detail ? ' — ' + detail : '');
+      (detail ? ' — ' + detail : '') +
+      (step ? ' — passo: ' + step : '');
     return { report: report, output: output };
   }
   if (!parsed) {
