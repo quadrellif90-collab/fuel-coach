@@ -1,13 +1,15 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.130**: **A6 è verificato**.
-Il criterio di chiusura è soddisfatto con `test/encryption-install.test.js`:
-una visita con i campi sensibili (medico, studio, esito) entra attraverso
-l'API e si legge **in chiaro**; il server spento, il `state.json` su disco
-contiene il sigillo (`sealed_`, i tre campi sigillati uno per uno) e **non
-contiene il testo**; al riavvio la lettura attraverso l'API riporta i campi
-in chiaro, con lo stesso identificativo. Il consenso e le rotte salute erano
-già provate (F-021, `health-consent-http`, `fieldcrypto`).
+Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.136**: **A6 è verificato**
+(`test/encryption-install.test.js`, il criterio di chiusura: una visita con i campi
+sensibili si legge in chiaro, il `state.json` su disco contiene il sigillo e non il
+testo, e al riavvio i campi tornano in chiaro con lo stesso identificativo).
+**A8 è `in corso` con un debito dichiarato**: la prova dell'assistente cade nella
+build e il log di Render non dice **quale** passo — l'uscita TAP non arriva nel log
+né nell'API. La prova è in **attesa visibile** (`test/ai-roles.pending.js`, fuori
+dal modello `*.test.js`), così la build torna verde e le correzioni verificate
+dopo la 5.64.119 arrivano in produzione. **F-022 è aperto** in
+[`audit/FINDINGS.md`](FINDINGS.md).
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -16,15 +18,23 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A8 · assistente AI: far passare `test/ai-roles.test.js` in build, poi chiudere il fronte.**
+**A8 · il passo che cade, letto dalla riga rossa della build.**
 
-0. La prova è scritta ma **non è stata eseguita**: nessun tool qui esegue i test.
-   La build di GitHub/Render è l'unico posto dove passa o cade. Se cade, la
-   causa si legge dal log e si registra in `audit/FINDINGS.md` prima di
-   correggere: o è un difetto del prodotto, o un errore della prova. Quando la
-   build è verde, A8 va a `verificato` con la prova nella colonna `Prova`.
-   Il salvataggio fallito è in `test/ai.test.js` (`saveOk = false`), non nella
-   prova HTTP.
+1. Aprire Render → il servizio `fuel-coach` → **Logs** e cercare il blocco rosso
+   dopo `1..795`: la riga dice il nome del sottotest e il messaggio
+   d'asserzione. L'API di Render non ce l'ha (provato: `get_deploy`, eventi,
+   log con ogni filtro): solo il pannello.
+2. Con quella riga, decidere: se è la prova, correggerla; se è il prodotto,
+   registrare il difetto **prima** di correggerlo (come per F-007, F-009–F-021).
+3. Rimettere `test/ai-roles.pending.js` nel modello (`test/ai-roles.test.js`),
+   togliere il `skip` dalla sua riga in `audit/STATE.md`, e far tornare verde
+   la build. Allora A8 va a `verificato` con la prova nella colonna `Prova`, e
+   **F-022 si chiude**.
+4. Poi l'onda 4: **A7** (comunicazioni e canali), **A9** (interfaccia, con il
+   debito F-005), **A10** (sicurezza applicativa), **A12** (contratti e
+   documenti: F-006). In coda: **A13** (debito onda 2) e l'onda 5 (**A14** e la
+   ripassata).
+
 
 Il passo di lettura che segue è stato eseguito, ed è ancora valido:
 
