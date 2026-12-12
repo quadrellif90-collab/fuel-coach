@@ -1,7 +1,24 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.129 (A6: il check-in,
-l'import e la nota sono dell'atleta — F-021).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.130 (A6 verificato: la visita
+entra in chiaro, sta cifrata su disco e riapre).
+
+## Rilascio 5.64.130 — i dati sanitari cifrati a riposo, provati su un'installazione
+
+- **Il passo del piano**: A6, il criterio di chiusura (cifratura a riposo
+  end-to-end su un'installazione).
+- **La prova** (`test/encryption-install.test.js`, nuovo): l'amministratore
+  registra una visita con medico, studio ed esito attraverso l'API; la lettura
+  API torna in chiaro (il server lavora in chiaro); server spento, il
+  `state.json` su disco contiene `sealed_` — i tre campi sigillati uno per uno
+  (`sealed_doctor`, `sealed_place`, `sealed_outcome`) — e **non** contiene il
+  testo del medico né dello studio né dell'esito; al riavvio la lettura API
+  riporta i tre campi in chiaro con lo stesso identificativo della visita.
+- **Nessun difetto**: il giro torna al primo colpo. A6 va a `verificato`;
+  si apre A8 (assistente AI).
+- **Prove**: suite intera verde (800 prove) e preview pubblicata prima del
+  commit. La 5.64.129 è `live` in produzione (verificata dalla sonda prima
+  del commit).
 
 ## Rilascio 5.64.129 — quattro celle di A6 dicevano il contrario del server
 

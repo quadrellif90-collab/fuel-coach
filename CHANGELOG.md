@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.130] — 2026-12-11
+
+### A6 verificato: la visita entra in chiaro, sta cifrata su disco e riapre
+
+- **Il criterio di chiusura di A6** (da `audit/PLAN.md` §A6) è soddisfatto con
+  `test/encryption-install.test.js` (nuovo), su un'installazione vera:
+  - l'amministratore registra una visita con i **campi sensibili** — medico,
+    studio, esito — attraverso l'API;
+  - la lettura attraverso l'API torna **in chiaro** (il server lavora in
+    chiaro: è quello che i pannelli mostrano);
+  - il server spento, il `state.json` su disco contiene il **sigillo**
+    (`sealed_`, i tre campi sigillati uno per uno) e **non contiene il testo**:
+    chi legge il file senza la chiave non legge il referto;
+  - il server riaccende: la lettura attraverso l'API riporta i campi in
+    chiaro, con lo **stesso identificativo** della visita.
+- **A6 è `verificato`**: le rotte del fronte erano già provate (F-021,
+  `test/health-consent-http.test.js` per il giro del consenso,
+  `test/fieldcrypto.test.js` per la cifratura). Prossimo fronte: **A8**
+  (assistente AI), onda 3.
+
 ## [5.64.129] — 2026-12-11
 
 ### A6: il check-in, l'import e la nota sono dell'atleta — F-021
