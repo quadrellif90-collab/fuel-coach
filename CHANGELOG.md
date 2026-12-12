@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.64.131] — 2026-12-11
+
+### A8 in corso: la prova dell'assistente AI sulle rotte vere
+
+- **Nuova prova** `test/ai-roles.test.js`: i cinque ruoli su un archivio vero e
+  un fornitore finto su un host `.test` (nessuna rete, nessuna credenziale). Copre
+  gli ambiti per ruolo (il divieto arriva prima del fornitore), la proposta che
+  non scrive nel piano, approvazione e rifiuto, la chiave che non esce e non è
+  nello stato di nessun altro, un testo ostile che non applica niente, l'assistente
+  spento senza chiave.
+- **Il salvataggio fallito** resta in `test/ai.test.js` (`saveOk = false`): nella
+  prova HTTP non si ripete, perché togliere i permessi alla cartella dati non è
+  affidabile in ogni ambiente.
+- Celle di `/api/auto/*` lette dal codice e scritte in `audit/MATRIX.md`
+  (`/api/auto/daily` a chi è sessionato, `/api/auto/adherence` dello staff).
+- Il fronte A8 è **in corso**: la prova è scritta ma non ancora eseguita dalla
+  build. Si chiude quando passa.
+
+Versione 5.64.131 in `package.json`, `server.js`, `sw.js`, `README.md`, `index.html`.
+
 ## [5.64.130] — 2026-12-11
 
 ### A6 verificato: la visita entra in chiaro, sta cifrata su disco e riapre

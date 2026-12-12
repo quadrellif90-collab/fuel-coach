@@ -1,7 +1,26 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.130 (A6 verificato: la visita
-entra in chiaro, sta cifrata su disco e riapre).
+Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.131 (A8 in corso: la prova
+dell'assistente AI è scritta, da far passare in build).
+
+## Rilascio 5.64.131 — l'assistente AI, provato sulle rotte
+
+- **Il passo del piano**: A8, l'assistente AI per i cinque ruoli.
+- **La prova** `test/ai-roles.test.js` usa un fornitore finto su un host `.test`,
+  precaricato nel processo del server con `--require`, come `offsite-restore`.
+  Il fornitore legge la risposta da un file che la prova scrive, e conta le
+  chiamate: così il divieto d'ambito si dimostra anche con il conteggio (il
+  fornitore non viene chiamato).
+- **Cosa non si è potuto fare qui**: eseguire la prova. Nessun tool del
+  progetto la lancia: passa o cade solo in build. Il fronte resta `in corso`
+  finché la build non la conferma.
+- **Il salvataggio fallito** non è nella prova HTTP: è in `test/ai.test.js`, con
+  `saveOk = false`, dove la rottura è sicura e non dipende dai permessi del
+  file system.
+- **Nessun difetto registrato**: la prova è stata scritta a partire dalle rotte
+  lette nel codice (`routes/ai.js`, `ai.js`, `outbound.js`), e in lettura nessuna
+  cella contraddiceva il server. Se la build cade, la causa va in `FINDINGS.md`
+  prima della correzione.
 
 ## Rilascio 5.64.130 — i dati sanitari cifrati a riposo, provati su un'installazione
 

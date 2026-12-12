@@ -197,8 +197,8 @@ fiducia.
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/ai/* | GET, POST | 401/302 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il proprio assistente: stato, collegamento, proposte, approvazione; l'atleta solo per sé | test/roles-matrix.test.js · «l'atleta propone solo per sé» |
-| /api/auto/* | GET | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | conti del giorno di un atleta | — |
+| /api/ai/* | GET, POST | 401/302 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il proprio assistente: stato, collegamento, proposte, approvazione; l'atleta solo per sé | test/ai-roles.test.js · «l’assistente propone per il proprio ambito, approva e rifiuta, senza toccare il piano da solo» (ambiti per ruolo, proposta che non scrive, approvazione e rifiuto, chiave invisibile, istruzione ostile, assistente spento senza chiave) · test/roles-matrix.test.js · «l'atleta propone solo per sé» |
+| /api/auto/* | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200/403 | 200/403 | conti del giorno di un atleta: `/api/auto/daily` lo legge chi è sessionato (l'atleta solo il suo); `/api/auto/adherence` è dello staff (`403` all'atleta) | — |
 
 ## A9 — Interfaccia (nessuna rotta propria: si vede nelle azioni) — A10 sicurezza e A12 contratti stanno nelle rotte qui sopra
 

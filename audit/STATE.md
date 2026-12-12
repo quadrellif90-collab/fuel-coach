@@ -16,7 +16,17 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Onda 3 · A8 · assistente AI: le cinque persone provano proporre–approvare.**
+**Onda 3 · A8 · assistente AI: far passare `test/ai-roles.test.js` in build, poi chiudere il fronte.**
+
+0. La prova è scritta ma **non è stata eseguita**: nessun tool qui esegue i test.
+   La build di GitHub/Render è l'unico posto dove passa o cade. Se cade, la
+   causa si legge dal log e si registra in `audit/FINDINGS.md` prima di
+   correggere: o è un difetto del prodotto, o un errore della prova. Quando la
+   build è verde, A8 va a `verificato` con la prova nella colonna `Prova`.
+   Il salvataggio fallito è in `test/ai.test.js` (`saveOk = false`), non nella
+   prova HTTP.
+
+Il passo di lettura che segue è stato eseguito, ed è ancora valido:
 
 1. Aprire `audit/MATRIX.md`, sezione `A8` e il criterio di `audit/PLAN.md`
    §A8: i cinque ruoli provano proporre–approvare–rifiutare (l'ambito segue il
@@ -32,10 +42,10 @@ il lavoro, e da dove riprende chi arriva adesso.
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A8 · onda 3 · proposta–approvazione per i cinque ruoli
-                        (ambito, chiave altrui invisibile, salvataggio che non
-                        lascia residui), dal MATRIX e dal piano
-Fronte e passo:         A8 · onda 3 · inizio del fronte
+Prossimo passo esatto:  A8 · onda 3 · far passare test/ai-roles.test.js in build
+                        (scritto, non ancora eseguito); se cade, FINDINGS prima
+                        della correzione; se passa, A8 a verificato
+Fronte e passo:         A8 · onda 3 · in corso (prova scritta, build da vedere)
 Cosa ho verificato:     A6 · verificato: il criterio di chiusura in
                         test/encryption-install.test.js — la visita con i
                         campi sensibili entra via API e si legge in chiaro, sul
@@ -68,7 +78,7 @@ di dieci rilasci fa vale meno.
 | A5 | 3 | verificato | test/session-copy.test.js (5.64.128) · «la copia è una seduta a sé»: due atleti, la copia che non tocca l'originale (i due file ZWO sono diversi, l'originale identico prima e dopo), il blocco 3:1 letto con `periodizationBlocks` e applicato in calendario con le sue date, la traccia GPX che diventa piano (10 min, distanza dai punti), il calcolo carboidrati dell'atleta a mano (F-020); le celle di ruolo in test/roles-matrix.test.js (calendario, obiettivo peso, periodizzazione, valutazioni, servizi personali, Strava con F-019, revisione); la notifica al nutrizionista in test/workflows.test.js · «nutrizionista: gli avvisi dello staff» | 5.64.128 | 11/12/2026 | — |
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | da fare | — | — | — | — |
-| A8 | 3 | da fare | — | — | — | — |
+| A8 | 3 | in corso | test/ai-roles.test.js (scritto, da far passare in build) · «l’assistente propone per il proprio ambito, approva e rifiuta, senza toccare il piano da solo»: ambiti per ruolo e divieti senza chiamata al fornitore, la proposta non scrive nel piano, approvazione e rifiuto, chiave invisibile tra le persone, istruzione ostile che non applica niente, assistente spento senza chiave · il salvataggio fallito è in test/ai.test.js (`saveOk = false`) | — | 11/12/2026 | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
 | A10 | 4 | da fare | — | — | — | — |
 | A11 | 2 | verificato | F-011 chiuso, con la causa (F-014): l'auto-deploy su Render era **acceso** (`autoDeployTrigger: commit` su `main`) e ogni build cadeva su quattro prove HTTP che aspettavano il server dieci secondi invece di trenta; corretta l'attesa a trenta, la build `bld-dce2cjm0tbcc73fnqp0g` della 5.64.119 dice «prove 790/790», il deploy `dep-dce2cjm0tbcc73fnqp00` è `live`, `/healthz` dice `5.64.119` e `/opsz` riparte (`uptimeMinutes: 1`) | 5.64.119 | 11/12/2026 | — |
