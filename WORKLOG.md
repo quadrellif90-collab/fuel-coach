@@ -1,8 +1,8 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 12/12/2026 — 5.64.141: A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser. Nessun commit/push/deploy live.
+Ultimo aggiornamento: 12/12/2026 — 5.64.141 committata (`aba0e3a`), pushatа e in produzione (sonda `/healthz` → 5.64.141, `/opsz` ok). A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
 
-Non verificato: F-005, layout a 320 px, Tab/menu profilo a runtime e F-036 (controlli dinamici) — Chromium/WebKit non si avviano sul Mac remoto; nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase/Render reali.
+Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
 
 ## Audit A10/A12/A13/A14 — 5.64.141
 

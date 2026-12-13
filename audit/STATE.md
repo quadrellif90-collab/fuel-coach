@@ -1,11 +1,12 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 12/12/2026 — **A10, A12, A13 e A14 verificati** in
-5.64.141; **A9 resta in corso** solo per la prova browser runtime (F-005,
-320 px, F-034/F-035 a runtime, F-036). A7 verificato in preview a 5.64.138,
-A8 a 5.64.137. La preview è stata aperta soltanto sulla schermata di login,
-senza credenziali, accesso o verifiche autenticate. Nessun commit, push o
-deploy live.
+Ultimo aggiornamento: 12/12/2026 — **5.64.141 in produzione**: commit
+`aba0e3a` pushato su `main`, deploy Render seguito da sonda (`/healthz` →
+`5.64.141`, `/opsz` ok con uptime 1 min, header di sicurezza reali presenti).
+**A9 resta in corso** solo per la prova browser runtime autenticata (F-005,
+320 px esatti, F-034/F-035 a runtime, F-036), che su questa macchina non può
+partire (Crashpad/SIGSEGV nella sandbox). A7 verificato in preview a 5.64.138,
+A8 a 5.64.137, A10/A12/A13/A14 verificati in 5.64.141.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
