@@ -1,4 +1,4 @@
-/* Le stesse schermate a larghezza desktop e tablet.
+/* Le stesse schermate a larghezza desktop, tablet e telefono.
    Non guarda l'estetica: verifica due cose che si rompono davvero e che a occhio
    si notano solo quando l'utente le trova — la pagina che scorre in orizzontale e
    il modulo di accesso che resta sotto la finestra del consenso. */
@@ -107,7 +107,11 @@ test('dopo l’accesso il modulo sparisce e resta il consenso', async ({ page })
   await expect(page.locator('#view-consenso')).toBeHidden();
 });
 
-for (const size of [{ width: 1280, height: 900, name: 'desktop' }, { width: 834, height: 1112, name: 'tablet' }]) {
+for (const size of [
+  { width: 1280, height: 900, name: 'desktop' },
+  { width: 834, height: 1112, name: 'tablet' },
+  { width: 320, height: 640, name: 'telefono (320 px)' }
+]) {
   test('schermate di coach e amministratore a ' + size.name + ' senza scorrimento orizzontale', async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await login(page);

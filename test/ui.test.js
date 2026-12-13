@@ -69,10 +69,31 @@ test('il consenso resta non chiudibile', function () {
   assert.match(app, /if \(TERMS_GATE\) return;\s*closeModal\(\);/);
 });
 
-test('l’accesso chiede i campi obbligatori e mostra cosa è stato digitato', function () {
+test('il login ha campi essenziali e il controllo password è accessibile', function () {
+  assert.match(html, /<h1 class="login-title" id="loginTitle">Accedi<\/h1>/);
   assert.match(html, /id="loginUser"[^>]*autofocus required/);
   assert.match(html, /id="loginPass"[^>]*enterkeyhint="go" required/);
-  assert.match(html, /id="loginShow"/);
+  assert.match(html, /id="loginShow"[^>]*aria-pressed="false"/);
+  assert.match(app, /showBtn\.setAttribute\('aria-pressed', hidden \? 'true' : 'false'\)/);
+});
+
+test('il setup password indica il contesto e guida la correzione degli errori', function () {
+  assert.match(html, /id="setupPass1"[^>]*required[^>]*aria-describedby="setupHint setupErr"/);
+  assert.match(html, /id="setupPass2"[^>]*required[^>]*aria-describedby="setupHint setupErr"/);
+  assert.match(html, /id="setupErr" role="alert"/);
+  assert.match(html, /id="setupShow1"[^>]*aria-pressed="false"/);
+  assert.match(app, /title\.textContent = 'Imposta la password'/);
+  assert.match(app, /if \(second\) \{ second\.focus\(\); if \(second\.select\) second\.select\(\); \}/);
+  assert.match(app, /setupSubmit\.disabled = true; setupSubmit\.textContent = 'Salvataggio…'/);
+});
+
+test('il codice di verifica è progressivo e il login guida al campo quando serve', function () {
+  assert.match(html, /<details id="loginVerification" class="login-verification">/);
+  assert.match(html, /<summary>Hai un codice di verifica\?<\/summary>/);
+  assert.match(html, /id="loginOtp"[^>]*aria-describedby="loginOtpHint"/);
+  assert.match(app, /verification\.open = true;/);
+  assert.match(app, /submitBtn\.disabled = true; submitBtn\.textContent = 'Accesso in corso…'/);
+  assert.match(app, /submitBtn\.disabled = false; submitBtn\.textContent = submitLabel/);
 });
 
 
@@ -104,9 +125,9 @@ test('il modulo di accesso resta allineato anche su schermo largo', function () 
      (.field>span) la mandava a capo e sembrava testo semplice. */
   assert.match(html, /\.field>span\.row\{display:flex/, 'il pulsante «Mostra» va tenuto nella riga del campo');
   assert.match(html, /\.btn\.block\{display:flex;width:100%\}/, 'un pulsante a tutta larghezza non deve coprire il campo successivo');
-  /* Codice ed errore prima del pulsante: l'errore deve stare vicino alla causa. */
+  /* Il codice e l’errore restano prima dell’azione principale. */
   assert.ok(html.indexOf('id="loginOtp"') < html.indexOf('id="loginErr"'), 'l’errore segue il campo del codice');
-  assert.ok(html.indexOf('id="loginErr"') < html.indexOf('Entra</button>'), 'l’errore deve stare prima del pulsante Entra');
+  assert.ok(html.indexOf('id="loginErr"') < html.indexOf('id="loginSubmit"'), 'l’errore deve stare prima dell’azione di accesso');
   assert.match(app, /var pass = \$\('#loginPass'\);[\s\S]{0,140}pass\.select\(\)/, 'dopo un rifiuto il cursore torna nella password');
 });
 
@@ -174,4 +195,61 @@ test('la scheda attiva si annuncia, non solo si colora', function () {
     const list = new RegExp(attribute + '="', 'g');
     assert.ok((app.match(list) || []).length > 0, 'manca ' + attribute);
   });
+});
+
+
+
+test('F-033: senza il modulo Ricette il fallback non offre una modifica inesistente', function () {
+  const host = {};
+  const context = {
+    $: () => host,
+    S: { recipes: [{ id: 'qa', name: 'Ricetta QA' }] },
+    esc: String,
+    can: () => true
+  };
+  const start = app.indexOf('  function renderRicette()');
+  const end = app.indexOf('  /* ===================== vista: analytics', start);
+  require('node:vm').runInNewContext(app.slice(start, end) + '\nrenderRicette();', context);
+  assert.match(host.innerHTML, /Ricetta QA/);
+  assert.match(host.innerHTML, /data-recipe-del="qa"/);
+  assert.doesNotMatch(host.innerHTML, />Modifica<|data-recipe-edit/);
+  assert.match(host.innerHTML, /Ricarica la pagina per modificare le ricette/);
+});
+
+test('F-032: le schede admin e le connessioni usano i dispatcher attivi', function () {
+  assert.match(app, /adminLoad\(adminTabEl\.getAttribute\('data-admin-tab'\)\)/);
+  assert.match(read('extras-connections.js'), /syncNow\(syncBtn\.getAttribute\('data-conn-sync'\)/);
+  assert.doesNotMatch(app, /case '(adminTab|connectGarmin|connectWahoo|connectTrainingPeaks|disconnectIntegration|garminInfo|tpInfo)'/);
+});
+
+
+
+test('F-034: il modale confina Tab e non lascia raggiungere la pagina dietro', function () {
+  const modalStart = app.indexOf('  function openModal(html)');
+  const modalEnd = app.indexOf('  function confirmDialog', modalStart);
+  const modalCode = app.slice(modalStart, modalEnd);
+  const chrome = app.slice(app.indexOf('  function bindChrome()'), app.indexOf('    var form =', app.indexOf('  function bindChrome()')));
+  assert.match(modalCode, /MODAL_RETURN = document\.activeElement;/);
+  assert.match(chrome, /e\.key !== 'Tab'/);
+  assert.match(chrome, /\[data-close\]/);
+  assert.match(chrome, /modalBox\.contains\(document\.activeElement\)/);
+  assert.match(chrome, /modalBox\.querySelectorAll\('a\[href\],button:not\(\[disabled\]\),input:not\(\[type="hidden"\]\):not\(\[disabled\]\),select,textarea,\[tabindex\]:not\(\[tabindex="-1"\]\)'\)/);
+});
+
+test('F-035: il menu profilo dichiara lo stato, sposta il fuoco e si chiude con Escape', function () {
+  const extras = read('extras.js');
+  const menu = extras.slice(extras.indexOf('  function openProfileMenu()'), extras.indexOf('  function onInput(e)'));
+  assert.match(extras, /data-x-profile="1" aria-haspopup="menu" aria-expanded="false"/);
+  assert.match(menu, /trigger\.setAttribute\('aria-expanded', 'true'\)/);
+  assert.match(menu, /first\.focus\(\)/);
+  assert.match(menu, /trigger\.setAttribute\('aria-expanded', 'false'\)/);
+  assert.match(menu, /trigger\.focus\(\)/);
+  assert.match(extras, /if \(event\.key === 'Escape' && menu && menu\.classList\.contains\('on'\)\) \{\s*event\.preventDefault\(\); closePopover\(true\); return; \}/);
+});
+
+test('F-037: Connessioni non conserva rami per controlli mai generati', function () {
+  const conn = read('extras-connections.js');
+  assert.doesNotMatch(conn, /data-conn-(nutrition|slack)/);
+  assert.doesNotMatch(conn, /nutritionProvider|nutritionAppId|nutritionAppKey|slackWebhook/);
+  assert.doesNotMatch(conn, /var nutrition = providers\.filter|var messaging = providers\.filter/);
 });

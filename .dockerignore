@@ -5,8 +5,4 @@ coverage
 artifacts
 PACCHETTO.txt
 *.log
-.env
-.env.*
-# `.env.example` è solo nomi di variabili, e la prova lo legge: resta nel
-# contesto della build (l'immagine finale non lo copia comunque).
 !.env.example

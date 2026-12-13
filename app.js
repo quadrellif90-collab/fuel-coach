@@ -1499,7 +1499,7 @@
     '[data-meal-name]', '[data-del-meal]', '[data-add-item]', '[data-del-item]', '[data-add-alt]', '[data-del-alt]',
     '[data-pick-item]', '[data-grams-base]', '[data-act="newMeal"]', '[data-act="delScheme"]'];
   var FOOD_WRITE_CONTROLS = ['[data-food-field]', '[data-food-scale]', '[data-del-food]', '[data-food-import]', '[data-act="newFood"]'];
-  var RECIPE_WRITE_CONTROLS = ['[data-recipe-edit]', '[data-recipe-del]', '[data-act="newRecipe"]'];
+  var RECIPE_WRITE_CONTROLS = ['[data-recipe-del]', '[data-act="newRecipe"]'];
 
   function lockWrites(host, selectors) {
     if (!host || !selectors) return;
@@ -2074,7 +2074,6 @@
         '<div class="card-head"><div><h2>' + esc(r.name) + '</h2>' +
         '<div class="hint">' + esc(r.description || '') + ' · ' + (r.servings || 1) + ' porzioni</div></div>' +
         '<div class="row wrap">' +
-        '<button class="btn ghost sm" data-recipe-edit="' + esc(r.id) + '">Modifica</button>' +
         '<button class="btn ghost sm danger" data-recipe-del="' + esc(r.id) + '">Elimina</button>' +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:6px"><b>Ingredienti:</b> ' + ingNames + '</div>' +
@@ -2085,6 +2084,7 @@
 
     host.innerHTML = '<div class="page-head"><div><h1>Ricette</h1><div class="sub">Componi pasti con ingredienti e calcolo automatico dei macros.</div></div>' +
       (can('recipes:write') ? '<button class="btn primary" data-act="newRecipe">+ Nuova ricetta</button>' : '') + '</div>' +
+      (can('recipes:write') ? '<p class="notice">Ricarica la pagina per modificare le ricette.</p>' : '') +
       '<div class="card"><div class="card-head"><div><h2>Ricette create</h2><div class="hint">' + recipes.length + ' ricette</div></div></div>' +
       cards + '</div>';
     if (!can('recipes:write')) lockWrites(host, RECIPE_WRITE_CONTROLS);
@@ -2783,12 +2783,6 @@
       return;
     }
 
-    var recipeEdit = t.closest('[data-recipe-edit]');
-    if (recipeEdit) {
-      toast('Modifica ricetta: funzionalità in arrivo', true);
-      return;
-    }
-
     var actEl = t.closest('[data-act]');
     if (!actEl) return;
     act(actEl.getAttribute('data-act'), actEl);
@@ -2800,10 +2794,6 @@
 
     switch (name) {
       /* ---------- amministrazione ---------- */
-      case 'adminTab':
-        adminLoad(el.getAttribute('data-tab'));
-        break;
-
       case 'adminGoto':
         UI.view = 'admin';
         render();
@@ -3463,37 +3453,6 @@
         break;
       }
 
-      case 'connectGarmin': {
-        /* Garmin si collega solo con la chiave personale dell'atleta, che si
-           gestisce in Profilo → Connessioni: qui si spiega dove, invece di
-           chiedere un token che nessun endpoint accetterebbe. */
-        openModal('<h2>Garmin Connect</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Crea la chiave personale in Garmin Connect → Impostazioni → API personale e incollala in <b>Profilo → Connessioni</b>. Da lì parte anche la sincronizzazione.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
-        break;
-      }
-
-      case 'connectWahoo': {
-        openModal('<h2>Wahoo</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Wahoo non ha un collegamento diretto attivo. Esporta le attività e importale come file FIT, TCX o CSV dalla scheda <b>Training</b>.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
-        break;
-      }
-
-      case 'connectTrainingPeaks': {
-        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">TrainingPeaks non accetta nuovi partner API: non esiste un collegamento diretto. Esporta le attività in TCX o CSV e importale dalla scheda <b>Training</b>.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
-        break;
-      }
-
-      case 'disconnectIntegration': {
-        var provider = el.getAttribute('data-provider');
-        if (!provider) return;
-        api('POST', '/api/integrations/disconnect', { provider: provider }).then(function (r) {
-          if (r.ok) {
-            var ath = athlete() || (S.athletes && S.athletes[0]);
-            if (ath && ath.integrations) delete ath.integrations[provider];
-            save(); render(); toast(provider + ' disconnesso');
-          } else { toast(r.error || 'Errore', true); }
-        });
-        break;
-      }
-
       case 'newAthlete': {
         var n = S.athletes.length + 1;
         var na = {
@@ -3655,14 +3614,6 @@
           .catch(function (e) { toast((e && e.message) || 'Decisione non salvata', true); });
         break;
       }
-
-      case 'garminInfo':
-        openModal('<h2>Garmin Connect</h2><p class="hint" style="margin:12px 0;font-size:13.5px">Il collegamento usa la <b>chiave personale</b> che ogni atleta crea in Garmin Connect → Impostazioni → API personale (vale 30, 90, 180 o 365 giorni). Si incolla in <b>Profilo → Connessioni</b>, dove resta cifrata e viene validata subito.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
-        break;
-
-      case 'tpInfo':
-        openModal('<h2>TrainingPeaks</h2><p class="hint" style="margin:12px 0;font-size:13.5px">TrainingPeaks non accetta nuovi partner API e non ha chiavi personali: non esiste un collegamento diretto. Esporta le attività in TCX o CSV da TrainingPeaks e importale qui.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
-        break;
 
       case 'changePass':
         if (!isStaff()) return;
@@ -4567,12 +4518,29 @@
       closeModal();
     });
 
-    /* Escape chiude le finestre, ma non il consenso obbligatorio. */
+    /* Escape chiude le finestre, ma non il consenso obbligatorio. Tab resta
+       confinato nella finestra aperta: il contenuto dietro non è raggiungibile
+       da tastiera finché il modale è visibile. */
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && modal && modal.classList.contains('on') && !TERMS_GATE) closeModal();
+      if (e.key !== 'Tab' || !modal || !modal.classList.contains('on')) return;
+      var modalBox = $('#modalBox');
+      if (!modalBox) return;
+      var focusable = Array.prototype.slice.call(modalBox.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])'));
+      var closeBtn = modalBox.querySelector('[data-close]');
+      if (closeBtn && focusable.indexOf(closeBtn) < 0) focusable.push(closeBtn);
+      if (!focusable.length) { e.preventDefault(); return; }
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (!modalBox.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
 
     var form = $('#loginForm');
+    var verification = $('#loginVerification');
+    var submitBtn = form && form.querySelector('button[type="submit"]');
+    var submitLabel = submitBtn ? submitBtn.textContent : '';
     /* «Mostra» aiuta a vedere cosa è stato digitato (o suggerito dal telefono)
        prima di sprecare un tentativo. */
     var showBtn = $('#loginShow');
@@ -4582,20 +4550,33 @@
       var hidden = field.type === 'password';
       field.type = hidden ? 'text' : 'password';
       showBtn.textContent = hidden ? 'Nascondi' : 'Mostra';
+      showBtn.setAttribute('aria-label', hidden ? 'Nascondi la password' : 'Mostra la password');
+      showBtn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
     });
     if (form) form.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (submitBtn && submitBtn.disabled) return;
       var err = $('#loginErr');
       if (err) err.textContent = '';
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Accesso in corso…'; }
+      form.setAttribute('aria-busy', 'true');
       api('POST', '/api/login', { user: $('#loginUser').value.trim(), pass: $('#loginPass').value, otp: ($('#loginOtp') || {}).value || '' })
         .then(function (d) {
           if (d && d.token) setToken(d.token);
           location.reload();
         })
         .catch(function (e) {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = submitLabel; }
+          form.removeAttribute('aria-busy');
           if (err) err.textContent = (e.status === 401)
             ? (e.message || 'Nome utente o password non validi.')
             : 'Accesso non riuscito (' + ((e && (e.message || e.status)) || 'errore') + '). Riprova.';
+          var needsVerification = /codice dell.?autenticatore|codice di recupero/i.test(String((e && e.message) || ''));
+          if (needsVerification && verification) {
+            verification.open = true;
+            var otp = $('#loginOtp');
+            if (otp) { otp.focus(); return; }
+          }
           /* Dopo un rifiuto il cursore torna dove va corretto e la password
              resta selezionata: si riscrive senza cancellarla a mano. */
           var pass = $('#loginPass');
@@ -4673,16 +4654,45 @@
       });
     }
 
+    function bindSetupPassword(fieldId, buttonId) {
+      var field = $('#' + fieldId);
+      var button = $('#' + buttonId);
+      if (!field || !button) return;
+      button.addEventListener('click', function () {
+        var hidden = field.type === 'password';
+        field.type = hidden ? 'text' : 'password';
+        button.textContent = hidden ? 'Nascondi' : 'Mostra';
+        button.setAttribute('aria-label', hidden ? 'Nascondi la password' : 'Mostra la password');
+        button.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      });
+    }
+    bindSetupPassword('setupPass1', 'setupShow1');
+    bindSetupPassword('setupPass2', 'setupShow2');
+
     var setup = $('#setupForm');
+    var setupSubmit = setup && setup.querySelector('button[type="submit"]');
+    var setupSubmitLabel = setupSubmit ? setupSubmit.textContent : '';
     if (setup) setup.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (setupSubmit && setupSubmit.disabled) return;
       var err = $('#setupErr');
       if (err) err.textContent = '';
-      var a = $('#setupPass1').value;
-      var b = $('#setupPass2').value;
-      if (a.length < 6) { if (err) err.textContent = 'Servono almeno 6 caratteri.'; return; }
-      if (a !== b) { if (err) err.textContent = 'Le due password non coincidono.'; return; }
-
+      var first = $('#setupPass1');
+      var second = $('#setupPass2');
+      var a = first ? first.value : '';
+      var b = second ? second.value : '';
+      if (a.length < 6) {
+        if (err) err.textContent = 'Servono almeno 6 caratteri.';
+        if (first) first.focus();
+        return;
+      }
+      if (a !== b) {
+        if (err) err.textContent = 'Le due password non coincidono.';
+        if (second) { second.focus(); if (second.select) second.select(); }
+        return;
+      }
+      if (setupSubmit) { setupSubmit.disabled = true; setupSubmit.textContent = 'Salvataggio…'; }
+      setup.setAttribute('aria-busy', 'true');
       api('POST', '/api/coach-password', { newPass: a, oldPass: ($('#pwCurrent') || {}).value || '' })
         .then(function () {
           return api('POST', '/api/login', {
@@ -4695,6 +4705,8 @@
           location.reload();
         })
         .catch(function (e) {
+          if (setupSubmit) { setupSubmit.disabled = false; setupSubmit.textContent = setupSubmitLabel; }
+          setup.removeAttribute('aria-busy');
           if (err) err.textContent = 'Non riuscito: ' + ((e && (e.message || e.status)) || 'errore');
         });
     });
@@ -4866,6 +4878,10 @@
     if (!f || !s) return;
     f.style.display = 'none';
     s.style.display = 'block';
+    var title = $('#loginTitle');
+    var lead = $('#loginLead');
+    if (title) title.textContent = 'Imposta la password';
+    if (lead) lead.textContent = 'Crea la password per il tuo account coach.';
     var el = $('#setupPass1');
     if (el) el.focus();
   }
@@ -4876,6 +4892,12 @@
     if (!f || !s) return;
     s.style.display = 'none';
     f.style.display = 'block';
+    var title = $('#loginTitle');
+    var lead = $('#loginLead');
+    if (title) title.textContent = 'Accedi';
+    if (lead) lead.textContent = 'Inserisci il nome utente e la password del tuo account.';
+    var user = $('#loginUser');
+    if (user) user.focus();
   }
 
   function passwordModal(isSetup) {

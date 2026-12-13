@@ -178,26 +178,26 @@ fiducia.
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/channels | GET | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | canali: coach e amministrazione; la nutrizione no | test/roles-matrix.test.js · «il nutrizionista non tocca i canali» |
-| /api/channels/* | — | 200/401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | contatto, Telegram, prova, diagnostica; i due webhook sono pubblici con firma | — |
-| /api/comms | GET | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | comunicazioni schedulate: il coach | — |
-| /api/comms/* | — | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | modelli, voci, esecuzione | — |
-| /api/coach/* | GET, POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | novità per il coach | — |
-| /api/messages | GET, POST | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | thread: coach e atleta | — |
-| /api/messages/* | POST | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | segna come letto | — |
-| /api/notify-group | POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | avviso a un gruppo di atleti | — |
-| /api/groups | — | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | gruppi di atleti | — |
-| /api/notifications | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | i propri avvisi | — |
-| /api/notify-prefs | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | preferenze di notifica | — |
-| /api/email-config | GET, POST | 401 | 200 | 200 | ? | ? | ? | 403 | 403 | configurazione dell'invio email | — |
-| /api/email-config/* | POST | 401 | 200 | 200 | ? | ? | ? | 403 | 403 | prova di invio | — |
-| /api/send-email | POST | 401 | 200 | 200 | 200 | 403 | 403 | 403 | 403 | email a un atleta | — |
+| /api/channels | GET | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | canali personali: coach/amministrazione e atleta; nutrizione esclusa | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/channels/* | — | 200/403/503 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | contatto e collegamenti personali; webhook pubblici: firma errata 403, configurazione WhatsApp incompleta 503 | test/a7-comms.test.js · casi Telegram/WhatsApp e contatto atleta temporaneo |
+| /api/comms | GET | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | comunicazioni schedulate: tutto lo staff, non l'atleta | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/comms/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | modelli, voci ed esecuzione per tutto lo staff | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» e «retry della coda dopo il riavvio: l’avviso in-app esiste una sola volta» |
+| /api/coach/* | GET, POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | novità per tutto lo staff, non per l'atleta | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/messages | GET, POST | 401 | 200/403 | 200/403 | 200 | 200 | 200 | 200 | 200 | thread leggibile dallo staff; scrittura esclusa all'admin, ammessa a coach/nutrizione/atleta | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/messages/* | POST | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | segna come letto nei ruoli autenticati | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/notify-group | POST | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | avviso a un gruppo per tutto lo staff | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/groups | — | 401 | 200 | 200 | 200 | 200 | 200 | 403 | 403 | gruppi di atleti per tutto lo staff | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/notifications | GET, POST | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 | avvisi personali dell'atleta | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/notify-prefs | GET, POST | 401 | 200 | 200 | 200 | 403 | 403 | 200 | 200 | preferenze dell'atleta, coach e admin; `403 notify-prefs-role-required` alla nutrizione prima del body | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/email-config | GET, POST | 401 | 200/403 | 200/403 | 200/403 | 200/403 | 200/403 | 403 | 403 | configurazione: GET per lo staff, POST solo admin | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/email-config/* | POST | 401 | 200 | 403 | 403 | 403 | 403 | 403 | 403 | prova di invio solo admin | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
+| /api/send-email | POST | 401 | 200/400 | 200/400 | 200/400 | 200/400 | 200/400 | 403 | 403 | email per lo staff; senza destinatario il dato di prova risponde 400, non invia | test/a7-comms.test.js · «A7: i canali, le comunicazioni e i gruppi rispettano i ruoli reali» |
 
 ## A8 — Assistente AI
 
 | Famiglia | Metodi | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | Esito atteso | Prova |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| /api/ai/* | GET, POST | 401/302 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | il proprio assistente: stato, collegamento, proposte, approvazione; l'atleta solo per sé | test/ai-roles.test.js · «l’assistente propone per il proprio ambito, approva e rifiuta, senza toccare il piano da solo» (ambiti per ruolo, proposta che non scrive, approvazione e rifiuto, chiave invisibile, istruzione ostile, assistente spento senza chiave) · test/roles-matrix.test.js · «l'atleta propone solo per sé» |
+| /api/ai/* | GET, POST | 401/302 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | assistente personale; l'atleta vede e decide solo le proprie proposte di allenamento | test/ai-roles.test.js · «l’assistente propone per il proprio ambito, approva e rifiuta, senza toccare il piano da solo» (chiave privata, l'atleta non vede né approva/rifiuta la proposta del coach, approva la propria, calendario, istruzione ostile e assistente spento) · test/roles-matrix.test.js · «l'atleta propone solo per sé» |
 | /api/auto/* | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200/403 | 200/403 | conti del giorno di un atleta: `/api/auto/daily` lo legge chi è sessionato (l'atleta solo il suo); `/api/auto/adherence` è dello staff (`403` all'atleta) | — |
 
 ## A9 — Interfaccia (nessuna rotta propria: si vede nelle azioni) — A10 sicurezza e A12 contratti stanno nelle rotte qui sopra

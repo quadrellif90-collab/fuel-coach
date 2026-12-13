@@ -53,7 +53,8 @@ function docs() {
 }
 
 const SECRET_NAMES = ['FC_SECRET_KEY', 'BACKUP_TOKEN', 'CRON_SECRET', 'ADMIN_PASSWORD', 'COACH_PASSWORD',
-  'SUPABASE_SERVICE_KEY', 'AI_API_KEY', 'RESEND_API_KEY', 'TELEGRAM_BOT_TOKEN', 'WHATSAPP_TOKEN'];
+  'SUPABASE_SERVICE_KEY', 'AI_API_KEY', 'RESEND_API_KEY', 'TELEGRAM_BOT_TOKEN', 'WHATSAPP_TOKEN',
+  'WHATSAPP_APP_SECRET'];
 
 /* Un nome seguito da un valore vero: 16 caratteri o più senza spazi. `.env.example`
    con i valori vuoti passa; `test/` e la storia (WORKLOG, CHANGELOG) non si

@@ -205,8 +205,6 @@
     }
     var providers = data.providers || [];
     var training = providers.filter(function (p) { return p.kind === 'training'; });
-    var nutrition = providers.filter(function (p) { return p.kind === 'nutrition'; });
-    var messaging = providers.filter(function (p) { return p.kind === 'messaging'; });
     var encryption = data.encryption || {};
     /* Il collegamento diretto a Strava vive nella scheda «Attività e
        integrazioni»: qui si mostra solo se è stato aperto da questo pannello,
@@ -447,33 +445,6 @@
       }).catch(function (error) {
         X.toast((error && error.message) || 'Collegamento non riuscito', true);
       });
-      return;
-    }
-
-    var nutrition = t.closest('[data-conn-nutrition]');
-    if (nutrition) {
-      api('POST', '/api/nutrition/keys', {
-        athleteId: nutrition.getAttribute('data-athlete') || cache.athleteId,
-        provider: (X.byId('nutritionProvider') || {}).value || '',
-        appId: (X.byId('nutritionAppId') || {}).value || '',
-        appKey: (X.byId('nutritionAppKey') || {}).value || ''
-      }).then(function (r) {
-        X.toast('Chiavi salvate (' + (r.hint || '••••') + ')');
-        cache.at = 0;
-        X.render();
-      }).catch(function (error) { X.toast((error && error.message) || 'Non salvate', true); });
-      return;
-    }
-
-    var slack = t.closest('[data-conn-slack]');
-    if (slack) {
-      api('POST', '/api/connections/authorize', {
-        provider: 'slack',
-        athleteId: slack.getAttribute('data-athlete'),
-        consent: true,
-        webhookUrl: (X.byId('slackWebhook') || {}).value || ''
-      }).then(function () { X.toast('Slack collegato'); cache.at = 0; X.render(); })
-        .catch(function (error) { X.toast((error && error.message) || 'Collegamento non riuscito', true); });
       return;
     }
 

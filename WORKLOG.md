@@ -1,7 +1,46 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 11/12/2026 — rilascio 5.64.136 (A8 in corso: la prova
-dell'assistente in attesa; la build e la produzione tornano a correre).
+Ultimo aggiornamento: 12/12/2026 — 5.64.141: A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser. Nessun commit/push/deploy live.
+
+Non verificato: F-005, layout a 320 px, Tab/menu profilo a runtime e F-036 (controlli dinamici) — Chromium/WebKit non si avviano sul Mac remoto; nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase/Render reali.
+
+## Audit A10/A12/A13/A14 — 5.64.141
+
+- A10: 413 reale oltre 4 MB, header di sicurezza provati su HTTP, segreto Telegram di riserva casuale (F-038–F-040).
+- A12: `.env.example` per il cliente e intestazioni delle guide allineate (F-006, F-041, F-042).
+- A13: misure a 200 atleti (~298 kB, soglie 8/20 MB, 304) e tetti di crescita nel codice.
+- A14: percorso di consegna da zero provato (admin, staff, invito, reset demo); corretta la rotta citata in CONSEGNA (F-043); pacchetto completo e PROVENANCE rigenerato.
+
+- Tab confinato nel modale e menu profilo con stato/focus/Escape (F-034/F-035); rimossi i rami Connessioni senza controlli generati (F-037).
+
+## Audit A9 — 5.64.139
+
+- Allineati piano e stato ai percorsi Playwright effettivi e ai tre tipi di dispatch. Aggiunte la verifica dell'invito senza ricarica (F-005, nessun invio esterno) e la larghezza 320 px alla prova responsive.
+- Inventariate le azioni principali; rimossi sette gestori senza chiamanti (F-032) e il controllo «Modifica» non operativo nel solo fallback Ricette (F-033).
+
+## 5.64.138 — A7 verificato, F-024–F-027 chiusi
+
+- Le prove HTTP hanno riprodotto i difetti A7; dopo le correzioni la suite completa e i controlli di build sono passati nella preview.
+- `/api/notify-prefs` ora nega i ruoli nutrizionali prima del body. WhatsApp valida la firma sul corpo grezzo e resta chiuso se manca uno dei segreti. Retry di coda dopo riavvio senza avviso duplicato; una ricorrenza nuova resta distinta.
+- Le prove usano account e segreti generati, archivio temporaneo e nessun canale esterno reale. Documentato `WHATSAPP_APP_SECRET`, distinto dal token di challenge.
+- Matrice e finding A7 riallineati agli esiti osservati. Prossimo passo esatto: A9, inventario `data-act`/gestori e verifica degli stati UI; vedere `audit/STATE.md`.
+- Nessun servizio acquistato, credenziale reale, commit, push o deploy live. Sulla preview privata è stata ispezionata soltanto la schermata di accesso, senza login.
+
+## 5.64.137 — A8 verificato, F-022/F-023 chiusi
+
+- La build iniziale ha trovato il test HTTP AI sintatticamente incompleto; aggiunta
+  la chiusura mancante e migliorata la diagnosi per conservare il primo sottotest
+  fallito. La suite della preview è poi passata.
+- La prima asserzione runtime ha provato F-023: l’atleta poteva vedere e decidere
+  una proposta del coach per il suo profilo. In `routes/ai.js` elenco, approvazione
+  e rifiuto ora rispettano `createdBy`; il test verifica anche che l’atleta possa
+  proporre e approvare la propria seduta.
+- Corretto nel test il confronto del calendario: si confrontano i contenuti delle
+  risposte HTTP, non l’identità degli array appena decodificati.
+- **A8 è verificato**; F-022 e F-023 sono chiusi con la build verde della preview.
+  Nessun commit, push o deploy live è stato eseguito.
+- **Prossimo passo**: avviare A7 · comunicazioni e canali, includendo firma del
+  webhook Telegram e persistenza della coda al riavvio.
 
 ## Rilascio 5.64.136 — la prova che non sapeva dire dove cade
 

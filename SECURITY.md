@@ -98,14 +98,19 @@ gli host confrontati, senza dati personali.
 
 - **Telegram**: l'endpoint `/api/channels/telegram/webhook` accetta solo richieste
   con `X-Telegram-Bot-Api-Secret-Token` uguale al segreto del server; senza
-  corrispondenza risponde 403 e non tocca l'archivio. Il codice di collegamento
+  corrispondenza risponde 403 e non tocca l'archivio. Se `TELEGRAM_WEBHOOK_SECRET`
+  non è impostata, il server ne genera una casuale per processo (mai un valore
+  deterministico ricavabile dal codice). Il codice di collegamento
   è casuale, scade in 15 minuti e viene cancellato al primo uso. La
   registrazione del webhook (`POST /api/admin/channels/telegram-webhook`) è
   riservata all'amministratore, accetta solo indirizzi `https` e ricava
   l'indirizzo pubblico dalle intestazioni del proxy, non da un valore inviato
   dall'utente.
-- **WhatsApp**: la verifica dell'indirizzo richiede `WHATSAPP_VERIFY_TOKEN`; senza
-  quella variabile il webhook resta spento (503).
+- **WhatsApp**: la challenge GET usa `WHATSAPP_VERIFY_TOKEN`; ogni POST verifica
+  `X-Hub-Signature-256` con HMAC-SHA256 sul corpo grezzo usando il distinto
+  `WHATSAPP_APP_SECRET`, con confronto a tempo costante prima del parsing JSON o
+  di qualsiasi modifica all'archivio. Se manca uno dei due segreti risponde 503;
+  firma assente o non valida risponde 403 senza mutare lo stato.
 - **Invio**: le chiavi vivono solo nelle variabili d'ambiente. Il browser vede
   soltanto quali canali sono configurati, mai i valori.
 - **Dati dei contatti**: email, numero WhatsApp e identificativo della chat
@@ -134,6 +139,7 @@ illeggibile. Nessun valore del tema viene interpolato in HTML senza escaping.
 - `SUPABASE_SERVICE_KEY` esiste solo come variabile d'ambiente del server.
 - `RESEND_API_KEY`, `EMAIL_FROM`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
   `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`,
+  `WHATSAPP_APP_SECRET`,
   `USDA_API_KEY`, `STRAVA_CLIENT_SECRET`, `STRAVA_CLIENT_ID`,
   `STRAVA_REDIRECT_URI` e le altre chiavi seguono la stessa regola.
 - I token delle integrazioni (Strava, Intervals.icu, Garmin, Polar, COROS) sono

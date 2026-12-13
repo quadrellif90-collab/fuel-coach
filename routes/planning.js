@@ -334,6 +334,9 @@ async function handle(ctx) {
   /* Preferenze di notifica dell'atleta (o del coach): canali per evento e
      fasce di silenzio. */
   if (path === '/api/notify-prefs') {
+    if (['atleta', 'coach', 'admin'].indexOf(ctx.role) < 0) {
+      return ctx.json(ctx.res, 403, { error: 'preferenze di notifica riservate ad atleta, coach e amministratore', code: 'notify-prefs-role-required' });
+    }
     const owner = ctx.role === 'atleta' ? ctx.athlete(ctx.selfId) : null;
     if (ctx.req.method === 'GET') {
       const current = ctx.role === 'atleta'

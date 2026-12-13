@@ -60,6 +60,38 @@ test('il registro del repository è coerente e dice da dove si riprende', functi
   assert.match(audit.report(result), new RegExp('Prossimo: ' + firstOpen));
 });
 
+test('A9: piano e passaggio indicano prove browser esistenti e tutti i percorsi di dispatch', function () {
+  const plan = fs.readFileSync(path.join(root, 'audit/PLAN.md'), 'utf8');
+  const state = fs.readFileSync(path.join(root, 'audit/STATE.md'), 'utf8');
+  const a9 = plan.split('### A9 —')[1].split('\n### A10 —')[0];
+  const handoff = state.split('## Prossimo passo esatto')[1].split('\n## ')[0];
+  const sections = /^\*\*A9\b/m.test(handoff) ? [a9, handoff] : [a9];
+  for (const text of sections) {
+    const refs = Array.from(text.matchAll(/`(test\/[^`\s]+\.spec\.js)`/g), function (m) { return m[1]; });
+    for (const file of ['a11y.spec.js', 'responsive.spec.js', 'staff-roles.spec.js']) {
+      assert.ok(refs.includes('test/browser/ci/' + file), 'prova browser non indicata: ' + file);
+    }
+    for (const ref of refs) assert.ok(fs.existsSync(path.join(root, ref)), 'prova inesistente: ' + ref);
+    assert.match(text, /`data-act`/);
+    assert.match(text, /`x-\*`/);
+    assert.match(text, /`data-admin-tab`/);
+  }
+});
+
+test('il WORKLOG inizia con una nota «Non verificato»', function () {
+  const top = fs.readFileSync(path.join(root, 'WORKLOG.md'), 'utf8').split('\n').slice(0, 8).join('\n');
+  assert.match(top, /^Non verificato: \S/m);
+});
+
+test('la nota sulla preview distingue la schermata iniziale da un accesso autenticato', function () {
+  const worklog = fs.readFileSync(path.join(root, 'WORKLOG.md'), 'utf8');
+  const a7 = worklog.split('## 5.64.138 — A7')[1].split('\n## ')[0];
+  const state = fs.readFileSync(path.join(root, 'audit/STATE.md'), 'utf8').split('\n## ')[0];
+  assert.doesNotMatch(a7, /preview non è stata aperta/i);
+  assert.match(a7, /soltanto la schermata di accesso, senza login/);
+  assert.match(state, /soltanto sulla schermata di login,\s*senza credenziali, accesso o verifiche autenticate/);
+});
+
 test('un registro minimo valido non produce problemi', function () {
   assert.deepEqual(problems(), []);
 });

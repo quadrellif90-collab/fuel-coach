@@ -1178,11 +1178,26 @@ select.input{background-position:right 10px center}
 }
 /* ---------- accesso: una card sola, centro ---------- */
 body[data-role="none"] .main{padding:24px 16px}
-.login-wrap{max-width:392px;border-radius:10px;padding:32px 30px;border:1px solid var(--line);box-shadow:var(--shadow-lg);background:var(--card)}
-.login-wrap .brand{font-size:24px;letter-spacing:-.02em}
+.login-wrap{max-width:440px;border-radius:10px;padding:34px 32px;border:1px solid var(--line);box-shadow:var(--shadow-lg);background:var(--card)}
+.login-brand-row{margin-bottom:24px}
+.login-wrap .brand{margin:0;padding:0;font-size:24px;letter-spacing:-.02em}
 .login-wrap .brand .mark{width:34px;height:34px;border-radius:8px}
-.login-wrap .lead{font-size:12.5px;margin-bottom:20px}
-.login-wrap .field{margin-bottom:12px}
+.login-wrap .login-title{font-family:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:26px;font-weight:650;letter-spacing:-.025em;margin-bottom:6px}
+.login-wrap .lead{font-size:14px;line-height:1.55;color:var(--muted);margin:0 0 22px}
+.login-wrap .field{margin-bottom:14px}
+.login-wrap .field>span:not(.row){font-family:inherit;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--ink)}
+.login-password-row{gap:6px}
+.login-password-row .input{flex:1 1 auto;min-width:0}
+.login-verification{margin:0 0 14px}
+.login-verification summary{min-height:44px;padding:10px 0;color:var(--navy);font-size:13px;font-weight:600;cursor:pointer}
+.login-verification summary:hover{color:var(--accent-dark);text-decoration:underline;text-underline-offset:3px}
+.login-verification summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.login-verification .field{margin:6px 0 0}
+.login-verification .hint{margin:0 0 4px}
+.login-wrap .btn.primary.block{min-height:48px;margin-top:2px}
+.login-wrap .err:not(:empty){margin:0 0 12px;padding:10px 12px;border:1px solid var(--danger);background:var(--danger-soft);line-height:1.45}
+#loginInfo{margin-top:18px!important;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.55}
+#loginInfo:empty{display:none}
 /* ---------- calendario, grafici, radar ---------- */
 .cal-day{border-radius:4px;border-color:var(--line);background:transparent}
 .cal-day.today{border-color:var(--accent);box-shadow:none}
@@ -1286,7 +1301,7 @@ body[data-role="none"] .main{padding:24px 16px}
    spezzava in due e il pulsante cresceva accanto ad «Aggiorna». */
 .btn,.side .side-actions .btn{white-space:nowrap}
 </style>
-<script src="theme.js?v=5.64.136"></script>
+<script src="theme.js?v=5.64.141"></script>
 </head>
 <body data-role="none">
 
@@ -1314,50 +1329,59 @@ body[data-role="none"] .main{padding:24px 16px}
   <main class="main">
     <section class="view on" id="view-login">
       <div class="login-wrap">
-        <div class="row between" style="margin-bottom:8px">
-          <h1 class="brand">
+        <div class="row between login-brand-row">
+          <div class="brand">
             <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
             <span>Fuel <em>Coach</em></span>
-          </h1>
+          </div>
           <button class="btn ghost sm" id="themeBtn" aria-label="Cambia tema">Tema</button>
         </div>
-        <p class="lead">Il tuo spazio per nutrizione e allenamento. Accedi con le credenziali da coach, nutrizionista o atleta.</p>
+        <h1 class="login-title" id="loginTitle">Accedi</h1>
+        <p class="lead" id="loginLead">Inserisci il nome utente e la password del tuo account.</p>
         <noscript><p class="err">Per accedere serve JavaScript attivo e il server Fuel Coach in esecuzione.</p></noscript>
         <form id="loginForm">
           <label class="field"><span>Nome utente</span>
             <input class="input" id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" autofocus required>
           </label>
           <label class="field"><span>Password</span>
-            <span class="row" style="gap:6px">
-              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required style="flex:1 1 auto;min-width:0">
-              <button class="btn sm ghost" type="button" id="loginShow" aria-label="Mostra la password">Mostra</button>
+            <span class="row login-password-row">
+              <input class="input" id="loginPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+              <button class="btn sm ghost" type="button" id="loginShow" aria-label="Mostra la password" aria-pressed="false">Mostra</button>
             </span>
           </label>
-          <!-- Il codice e l'errore stanno prima del pulsante: riguardano
-               l'accesso che si sta facendo, non la schermata. -->
-          <label class="field"><span>Codice autenticatore o recupero (se attivo)</span>
-            <input class="input" id="loginOtp" autocomplete="one-time-code" maxlength="32">
-          </label>
+          <details id="loginVerification" class="login-verification">
+            <summary>Hai un codice di verifica?</summary>
+            <label class="field"><span>Codice di verifica</span>
+              <input class="input" id="loginOtp" autocomplete="one-time-code" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="loginOtpHint">
+            </label>
+            <p class="hint" id="loginOtpHint">Inserisci il codice dell’autenticatore o un codice di recupero.</p>
+          </details>
           <p class="err" id="loginErr" role="alert"></p>
-          <button class="btn primary block" type="submit">Entra</button>
+          <button class="btn primary block" id="loginSubmit" type="submit">Accedi</button>
           <!-- Passkey: compare solo se il browser la supporta. Il pulsante non
                sostituisce la password, la affianca. -->
-          <button class="btn ghost block" type="button" id="loginPasskey" style="margin-top:8px;display:none">Entra con l’impronta o Face ID</button>
+          <button class="btn ghost block" type="button" id="loginPasskey" aria-describedby="loginPasskeyNote" style="margin-top:8px;display:none">Entra con l’impronta o Face ID</button>
           <p class="hint" id="loginPasskeyNote" style="margin:6px 0 0;display:none"></p>
-          <div class="hint" id="loginInfo" style="margin-top:10px"></div>
+          <div class="hint" id="loginInfo"></div>
           <p class="hint copyline" style="margin:12px 0 0;font-size:10.5px">© 2026 Francesco Quadrelli · tutti i diritti riservati · uso concesso, non ceduto</p>
         </form>
-        <form id="setupForm" style="display:none">
-          <p class="hint" style="margin:0 0 12px">Crea la password con cui entrerai come nutrizionista. Almeno 6 caratteri: la userai dal prossimo accesso.</p>
+        <form id="setupForm" style="display:none" aria-labelledby="loginTitle">
+          <p class="hint" id="setupHint">Almeno 6 caratteri. Ripeti la password nel secondo campo.</p>
           <label class="field"><span>Nuova password</span>
-            <input class="input" id="setupPass1" type="password" autocomplete="new-password">
+            <span class="row login-password-row">
+              <input class="input" id="setupPass1" type="password" autocomplete="new-password" required aria-describedby="setupHint setupErr">
+              <button class="btn sm ghost" type="button" id="setupShow1" aria-label="Mostra la password" aria-pressed="false">Mostra</button>
+            </span>
           </label>
-          <label class="field"><span>Ripetila</span>
-            <input class="input" id="setupPass2" type="password" autocomplete="new-password">
+          <label class="field"><span>Ripeti la password</span>
+            <span class="row login-password-row">
+              <input class="input" id="setupPass2" type="password" autocomplete="new-password" required aria-describedby="setupHint setupErr">
+              <button class="btn sm ghost" type="button" id="setupShow2" aria-label="Mostra la password" aria-pressed="false">Mostra</button>
+            </span>
           </label>
-          <button class="btn primary block" type="submit">Salva ed entra</button>
-          <p class="err" id="setupErr"></p>
-          <button class="btn ghost block" type="button" id="setupCancel" style="margin-top:6px">Annulla</button>
+          <p class="err" id="setupErr" role="alert"></p>
+          <button class="btn primary block" id="setupSubmit" type="submit">Salva e accedi</button>
+          <button class="btn ghost block" type="button" id="setupCancel" style="margin-top:6px">Torna all’accesso</button>
         </form>
         <div id="invitePanel" style="display:none"></div>
       </div>
@@ -1405,44 +1429,44 @@ body[data-role="none"] .main{padding:24px 16px}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.136"></script>
-<script src="physio.js?v=5.64.136"></script>
-<script src="radar.js?v=5.64.136"></script>
-<script src="health.js?v=5.64.136"></script>
-<script src="blood.js?v=5.64.136"></script>
-<script src="calendar.js?v=5.64.136"></script>
-<script src="workout.js?v=5.64.136"></script>
-<script src="timeline.js?v=5.64.136"></script>
-<script src="comms.js?v=5.64.136"></script>
-<script src="recipes.js?v=5.64.136"></script>
-<script src="device.js?v=5.64.136"></script>
-<script src="coaching.js?v=5.64.136"></script>
-<script src="product.js?v=5.64.136"></script>
-<script src="install.js?v=5.64.136"></script>
-<script src="portions.js?v=5.64.136"></script>
-<script src="app.js?v=5.64.136"></script>
-<script src="gpx.js?v=5.64.136"></script>
-<script src="expenditure.js?v=5.64.136"></script>
-<script src="extras.js?v=5.64.136"></script>
-<script src="extras-admin.js?v=5.64.136"></script>
-<script src="extras-governance.js?v=5.64.136"></script>
-<script src="extras-health.js?v=5.64.136"></script>
-<script src="extras-channels.js?v=5.64.136"></script>
-<script src="extras-recipes.js?v=5.64.136"></script>
-<script src="offline.js?v=5.64.136"></script>
-<script src="extras-product.js?v=5.64.136"></script>
-<script src="extras-coaching.js?v=5.64.136"></script>
-<script src="extras-nutrition.js?v=5.64.136"></script>
-<script src="extras-ai.js?v=5.64.136"></script>
-<script src="share.js?v=5.64.136"></script>
-<script src="extras-share.js?v=5.64.136"></script>
-<script src="extras-security.js?v=5.64.136"></script>
-<script src="extras-invites.js?v=5.64.136"></script>
-<script src="extras-clinic.js?v=5.64.136"></script>
-<script src="extras-calendar.js?v=5.64.136"></script>
-<script src="extras-comms.js?v=5.64.136"></script>
-<script src="extras-connections.js?v=5.64.136"></script>
-<script src="extras-radar.js?v=5.64.136"></script>
-<script src="extras-timeline.js?v=5.64.136"></script>
+<script src="data.js?v=5.64.141"></script>
+<script src="physio.js?v=5.64.141"></script>
+<script src="radar.js?v=5.64.141"></script>
+<script src="health.js?v=5.64.141"></script>
+<script src="blood.js?v=5.64.141"></script>
+<script src="calendar.js?v=5.64.141"></script>
+<script src="workout.js?v=5.64.141"></script>
+<script src="timeline.js?v=5.64.141"></script>
+<script src="comms.js?v=5.64.141"></script>
+<script src="recipes.js?v=5.64.141"></script>
+<script src="device.js?v=5.64.141"></script>
+<script src="coaching.js?v=5.64.141"></script>
+<script src="product.js?v=5.64.141"></script>
+<script src="install.js?v=5.64.141"></script>
+<script src="portions.js?v=5.64.141"></script>
+<script src="app.js?v=5.64.141"></script>
+<script src="gpx.js?v=5.64.141"></script>
+<script src="expenditure.js?v=5.64.141"></script>
+<script src="extras.js?v=5.64.141"></script>
+<script src="extras-admin.js?v=5.64.141"></script>
+<script src="extras-governance.js?v=5.64.141"></script>
+<script src="extras-health.js?v=5.64.141"></script>
+<script src="extras-channels.js?v=5.64.141"></script>
+<script src="extras-recipes.js?v=5.64.141"></script>
+<script src="offline.js?v=5.64.141"></script>
+<script src="extras-product.js?v=5.64.141"></script>
+<script src="extras-coaching.js?v=5.64.141"></script>
+<script src="extras-nutrition.js?v=5.64.141"></script>
+<script src="extras-ai.js?v=5.64.141"></script>
+<script src="share.js?v=5.64.141"></script>
+<script src="extras-share.js?v=5.64.141"></script>
+<script src="extras-security.js?v=5.64.141"></script>
+<script src="extras-invites.js?v=5.64.141"></script>
+<script src="extras-clinic.js?v=5.64.141"></script>
+<script src="extras-calendar.js?v=5.64.141"></script>
+<script src="extras-comms.js?v=5.64.141"></script>
+<script src="extras-connections.js?v=5.64.141"></script>
+<script src="extras-radar.js?v=5.64.141"></script>
+<script src="extras-timeline.js?v=5.64.141"></script>
 </body>
 </html>

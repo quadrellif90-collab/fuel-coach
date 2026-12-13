@@ -46,3 +46,15 @@ test('la soglia di copertura ha una definizione sola, letta dalla build e dalla 
   assert.ok(declared, 'lo script non dichiara una soglia');
   assert.ok(Number(declared[1]) > 0, 'la soglia deve essere sopra zero');
 });
+
+
+
+test('la riprova isolata riconosce i sottotest AI dal location e dal passo', function () {
+  assert.equal(C.shouldRerunAI(
+    ['approvare è l’unico punto in cui si scrive'],
+    "location: '/app/test/ai-roles.test.js:159:13'",
+    ''
+  ), true);
+  assert.equal(C.shouldRerunAI([], '', 'FUEL AI TEST STEP: approvare è l’unico punto in cui si scrive'), true);
+  assert.equal(C.shouldRerunAI(['un’altra prova'], 'test/other.test.js:12:3', ''), false);
+});

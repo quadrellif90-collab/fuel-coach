@@ -55,6 +55,14 @@ function lineCount(output, name) {
   return found ? Number(found[1]) : 0;
 }
 
+function shouldRerunAI(names, output, step) {
+  const text = [String(output || ''), String(step || '')].join(' ');
+  if (String(step || '').trim() || /ai-roles\.test\.js/i.test(text)) return true;
+  return (Array.isArray(names) ? names : []).some(function (name) {
+    return /^(?:ambiti: ognuno vede e propone il suo|la chiave non esce e non è di nessun altro|un ambito sbagliato è fermato prima del fornitore|la proposta nasce senza toccare il piano|la proposta si vede solo nell’ambito che l’ha chiesta|approvare è l’unico punto in cui si scrive|rifiutare chiude senza applicare|un testo ostile non diventa un’azione|senza chiave l’assistente è spento)$/.test(name);
+  });
+}
+
 function run(options) {
   const opts = options || {};
   const root = opts.root || path.join(__dirname, '..');
@@ -83,7 +91,7 @@ function run(options) {
   if ((result.status || 0) !== 0 || report.failures > 0) {
     /* Il nome delle prove cadute e la prima riga del loro errore: senza, il log
        della build riporta «1 su 745» e non si sa quale passo ha ceduto. */
-    const lines = String(result.output || '').split('\n');
+    const lines = output.split('\n');
     const names = [];
     let detail = '';
     for (let i = 0; i < lines.length; i += 1) {
@@ -94,6 +102,11 @@ function run(options) {
       if (!detail) {
         const body = [];
         for (let j = i + 1; j < Math.min(lines.length, i + 30); j += 1) {
+          const errorLine = /^\s{2,}error:\s*(.+)$/.exec(lines[j]);
+          if (errorLine) {
+            body.push(errorLine[1].trim());
+            break;
+          }
           const message = /^\s{4,}(\S.*)$/.exec(lines[j]);
           if (!message) continue;
           if (/^\w+_ms:/.test(message[1]) || /^(type|code|name):/.test(message[1])) continue;
@@ -104,11 +117,27 @@ function run(options) {
         if (body.length) detail = body.join(' · ').slice(0, 300);
       }
     }
-    const step = readStep();
+    const workerStep = /FUEL AI TEST STEP: ([^\r\n]+)/.exec(output);
+    const step = readStep() || (workerStep ? workerStep[1].trim().slice(0, 300) : '');
+    let isolated = '';
+    /* Se il worker ha già registrato il primo passo, la riprova duplicata non
+       aggiunge informazione: si riserva al caso senza diagnosi nel run completo. */
+    if (!step && shouldRerunAI(names, output, step)) {
+      const rerun = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'test/ai-roles.test.js'], {
+        cwd: root, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024
+      });
+      const rerunOutput = (rerun.stdout || '') + (rerun.stderr || '');
+      const details = rerunOutput.split('\n').filter(function (row) {
+        return /(?:✖|error:|AssertionError|FUEL AI TEST STEP|timed out|ERR_TEST_FAILURE)/i.test(row);
+      }).slice(0, 6).join(' · ').slice(0, 700);
+      isolated = rerun.error ? ' — riprova isolata: ' + rerun.error.message :
+        (rerun.status === 0 ? ' — riprova isolata: passata' :
+          ' — riprova isolata: ' + (details || 'fallita senza dettaglio'));
+    }
     report.reason = 'prove cadute: ' + report.failures + ' su ' + report.tests +
       (names.length ? ' — ' + names.slice(0, 4).join(' · ') : '') +
       (detail ? ' — ' + detail : '') +
-      (step ? ' — passo: ' + step : '');
+      (step ? ' — passo: ' + step : '') + isolated;
     return { report: report, output: output };
   }
   if (!parsed) {
@@ -130,7 +159,7 @@ if (require.main === module) {
     /* La coda dell'uscita dice quale prova è caduta: senza, il log della build
        riporta solo «exit code 1». Le ultime righe contengono il riepilogo con i
        nomi delle prove fallite. */
-    const lines = result.output.split('\n');
+    const lines = String(result.output || '').split('\n');
     process.stderr.write(lines.slice(-200).join('\n') + '\n');
     process.stderr.write('error: ' + result.report.reason + '\n');
     process.exit(1);
@@ -139,4 +168,4 @@ if (require.main === module) {
     '%), prove ' + result.report.passed + '/' + result.report.tests + '.\n');
 }
 
-module.exports = { parse: parse, run: run, DEFAULT_THRESHOLD: DEFAULT_THRESHOLD };
+module.exports = { parse: parse, run: run, shouldRerunAI: shouldRerunAI, DEFAULT_THRESHOLD: DEFAULT_THRESHOLD };

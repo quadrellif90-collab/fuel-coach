@@ -336,9 +336,31 @@ riprovare? Il contrasto è sufficiente, i bersagli sono grandi abbastanza, il
 focus si vede? Con lo schermo stretto e i caratteri grandi qualcosa si
 sovrappone? Il tema scelto resta dopo un ricaricamento? Il service worker non
 serve mai una API dalla cache?
-**Come si verifica**: `search_files` `data-act="` su `app.js`/`extras*.js` confrontato con i `case '…'` dello stesso file (le azioni senza gestore sono il primo indizio); `test/ui.test.js`, `test/a11y.spec.js`, `test/responsive.spec.js`, `test/contrast.test.js`, `test/theme-mode.test.js`, `test/service-worker.test.js`.
-**Chiuso quando**: nessuna azione dell'interfaccia è senza gestore, e le quattro
-prove del browser (a11y, responsive, contrasto, ruoli) passano.
+**Come si verifica**: partire da `index.html` (compresi i moduli caricati) e
+seguire ogni controllo fino al dispatch effettivo, distinguendo:
+- Azioni `data-act` ordinarie: `onClick`/`act` di `app.js` e i relativi `case`,
+  anche quando il produttore è un altro file.
+- Azioni `x-*`: `app.js` le lascia ai listener di `extras*.js`; cercare nel
+  modulo che le gestisce, non solo in quello che le genera.
+- Altri attributi di azione, ad es. `data-nav`, `data-admin-tab`, `data-ai` e
+  `data-gov`, più gestori diretti di moduli e campi: seguire il listener
+  dell'evento reale (`click`, `change`, `input`, `submit` o `keydown`). Non
+  confondere gli attributi che identificano un dato con quelli che avviano
+  un'azione. Prima di rimuovere un gestore apparentemente senza chiamanti,
+  controllare anche le azioni costruite a runtime e i rami di fallback.
+
+Prove browser: `test/browser/ci/a11y.spec.js`,
+`test/browser/ci/responsive.spec.js` (compresi 320 px),
+`test/browser/ci/staff-roles.spec.js` e `test/browser/ci/reliability.spec.js`.
+Prove Node: `test/ui.test.js`, `test/ui-load-retry.test.js`,
+`test/contrast.test.js`, `test/theme-mode.test.js`, `test/service-worker.test.js`.
+La build Docker esegue i controlli Node, non Playwright; il workflow browser
+è manuale. Eseguire Playwright su server e archivio temporanei, senza canali
+esterni reali.
+
+**Chiuso quando**: nessuna azione dell'interfaccia è senza gestore, le prove
+browser di accessibilità, responsive, ruoli e affidabilità passano, e passa
+anche il controllo Node del contrasto.
 
 ### A10 — Sicurezza applicativa
 *Persone*: tutte. **Obiettivo**: le difese dichiarate in `SECURITY.md` esistono

@@ -91,8 +91,13 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     }
   }
   t.after(async () => {
-    await stop();
-    fs.rmSync(directory, { recursive: true, force: true });
+    try {
+      await stop();
+      fs.rmSync(directory, { recursive: true, force: true });
+    } catch (error) {
+      recordFailure('pulizia', error);
+      throw error;
+    }
   });
 
   async function start() {
@@ -137,36 +142,44 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     fs.writeFileSync(replyFile, typeof value === 'string' ? value : JSON.stringify(value));
   }
 
-  /* Ogni passo scrive il proprio nome e il proprio errore nel file che
-     `scripts/coverage.js` legge: il log della build di Render riporta il
-     riepilogo, non l'uscita TAP della suite, e senza questo canale «1 su 796»
-     non dice quale passo è caduto (F-022). */
-  async function step(name, fn) {
-    try {
-      await t.test(name, fn);
-    } catch (error) {
-      const why = String((error && error.message) || error || '').slice(0, 220);
-      try { fs.writeFileSync(path.join(os.tmpdir(), 'fuel-test-step.txt'), name + ': ' + why); }
-      catch (e) { /* il canale del log non è indispensabile per la prova */ }
-      throw error;
-    }
+  /* Conserva la prima causa: i sottotest successivi possono fallire solo perché
+     quello precedente non ha impostato lo stato condiviso atteso. */
+  let firstFailureRecorded = false;
+  function recordFailure(name, error) {
+    if (firstFailureRecorded) return;
+    firstFailureRecorded = true;
+    const why = String((error && error.message) || error || '').slice(0, 220);
+    const diagnostic = name + ': ' + why;
+    try { fs.writeFileSync(path.join(os.tmpdir(), 'fuel-test-step.txt'), diagnostic, { flag: 'wx' }); }
+    catch (e) { /* il canale del log non è indispensabile per la prova */ }
+    process.stderr.write('FUEL AI TEST STEP: ' + diagnostic + '\n');
   }
 
-  /* Anche l'avvio del server è un passo: se il server non parte, il riepilogo
-     della build deve dirlo con il suo messaggio, non solo «1 su 796». */
-  await preparation(async () => { await start(); });
-  /* La preparazione (accessi, staff, atleta) è un passo essa stessa: se cade
-     lì, il log della build deve dirlo, non solo «1 su 796». */
+  /* Ogni passo è un sottotest nominato; la cattura è dentro la callback perché
+     il test runner registra gli errori del sottotest invece di rigettare sempre
+     la Promise restituita da `t.test`. */
+  async function step(name, fn) {
+    await t.test(name, async function () {
+      try {
+        await fn();
+      } catch (error) {
+        recordFailure(name, error);
+        throw error;
+      }
+    });
+  }
+
+  /* La preparazione (server, accessi, staff e atleta) è un passo anch'essa. */
   async function preparation(fn) {
     try {
       return await fn();
     } catch (error) {
-      const why = String((error && error.message) || error || '').slice(0, 220);
-      try { fs.writeFileSync(path.join(os.tmpdir(), 'fuel-test-step.txt'), 'preparazione: ' + why); }
-      catch (e) { /* il canale del log non è indispensabile per la prova */ }
+      recordFailure('preparazione', error);
       throw error;
     }
   }
+
+  await preparation(async () => { await start(); });
 
   const ready = await preparation(async () => {
     const adminToken = (await login('admin', adminPass)).token;
@@ -211,6 +224,21 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
      **quale** passo è caduto e perché, invece di «una prova su 796». Il server è
      uno solo, quindi la prova resta veloce. */
   const shared = { coachKey: '', nutriKey: '', proposalId: '', waiting: 0 };
+  /* L'identificativo della prima seduta scritta dall'approvazione: sta in
+     `applied.events[0].id` (ai.js · applyProposal, ramo training). */
+  function idOfApplied(body) {
+    const events = body && body.applied && Array.isArray(body.applied.events) ? body.applied.events : [];
+    return events.length ? String(events[0].id || '') : '';
+  }
+  /* Finestra del calendario intorno a oggi: /api/calendar tronca a 400 giorni
+     (calendar.js · occurrencesIn), quindi un intervallo 2000–2100 non
+     conterrebbe mai la settimana corrente. */
+  function calendarUrl() {
+    const now = Date.now();
+    const from = new Date(now - 7 * 86400000).toISOString().slice(0, 10);
+    const to = new Date(now + 390 * 86400000).toISOString().slice(0, 10);
+    return '/api/calendar?athleteId=' + athleteId + '&from=' + from + '&to=' + to;
+  }
 
   await step('ambiti: ognuno vede e propone il suo', async () => {
     assert.deepEqual(is('coach: stato', await request('GET', '/api/ai/status', coach), 200).domains, ['training'], 'il coach propone l’allenamento');
@@ -227,6 +255,8 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     const llm = { model: 'qa-model', baseUrl: 'https://llm.test/v1' };
     is('coach: salva la propria chiave', await request('POST', '/api/ai/key', coach, { apiKey: coachKey, ...llm }), 200);
     is('nutrizionista: salva la propria chiave', await request('POST', '/api/ai/key', nutri, { apiKey: nutriKey, ...llm }), 200);
+    const athleteKey = 'sk-ai-athlete-' + crypto.randomBytes(8).toString('hex');
+    is('atleta: salva la propria chiave', await request('POST', '/api/ai/key', athlete, { apiKey: athleteKey, ...llm }), 200);
     const coachStatus = is('coach: il proprio stato', await request('GET', '/api/ai/status', coach), 200);
     const nutriStatus = is('nutrizionista: il proprio stato', await request('GET', '/api/ai/status', nutri), 200);
     assert.ok(coachStatus.masked, 'la maschera c’è');
@@ -274,21 +304,37 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     assert.ok(coachList.proposals.some(row => row.id === shared.proposalId), 'il coach vede la sua proposta');
     const nutriList = is('nutrizionista: non vede la proposta di allenamento', await request('GET', '/api/ai/proposals?athleteId=' + athleteId, nutri), 200);
     assert.ok(!nutriList.proposals.some(row => row.id === shared.proposalId), 'la proposta di allenamento non è del nutrizionista');
+    const athleteList = is('atleta: non vede la proposta del coach', await request('GET', '/api/ai/proposals', athlete), 200);
+    assert.ok(!athleteList.proposals.some(row => row.id === shared.proposalId), 'le proposte dello staff restano allo staff');
   });
 
   await step('approvare è l’unico punto in cui si scrive', async () => {
     const athleteApprove = await request('POST', '/api/ai/proposal/approve', athlete, { id: shared.proposalId });
-    assert.equal(athleteApprove.status, 403, 'l’atleta non approva la proposta del coach');
+    assert.equal(athleteApprove.status, 403, 'l’atleta non approva la proposta del coach: ricevuto ' + athleteApprove.status);
+    assert.equal(athleteApprove.body.code, 'ai-proposal-owner');
+    const athleteReject = await request('POST', '/api/ai/proposal/reject', athlete, { id: shared.proposalId });
+    assert.equal(athleteReject.status, 403, 'l’atleta non rifiuta la proposta del coach');
+    assert.equal(athleteReject.body.code, 'ai-proposal-owner');
     const nutriApprove = await request('POST', '/api/ai/proposal/approve', nutri, { id: shared.proposalId });
     assert.equal(nutriApprove.status, 403, 'il nutrizionista non approva l’allenamento');
     assert.equal(nutriApprove.body.code, 'ai-domain');
     const approved = is('coach: approva la sua proposta', await request('POST', '/api/ai/proposal/approve', coach, { id: shared.proposalId }), 200);
     assert.equal(approved.proposal.status, 'approvata');
     assert.ok(approved.applied, 'l’approvazione applica la proposta');
-    const state = is('admin: archivio dopo l’approvazione', await request('GET', '/api/state', admin), 200);
-    assert.ok(state.calendar && Array.isArray(state.calendar.events), 'il calendario c’è');
-    assert.ok(state.calendar.events.some(row => row.source === 'ai' && row.minutes === 90), 'la seduta è in calendario');
-    shared.waiting = state.calendar.events.length;
+    const session = idOfApplied(approved);
+    const athleteProposal = is('atleta: propone per sé', await request('POST', '/api/ai/proposal', athlete, {
+      athleteId, kind: 'training', brief: 'una seduta per me'
+    }), 200);
+    const athleteApproved = is('atleta: approva la propria proposta', await request('POST', '/api/ai/proposal/approve', athlete, {
+      id: athleteProposal.proposal.id
+    }), 200);
+    assert.equal(athleteApproved.proposal.status, 'approvata');
+    // Il calendario si legge dalla sua rotta: /api/state per lo staff non lo
+    // contiene (F-022, era la causa della caduta della prova).
+    const calendar = is('admin: calendario dopo le approvazioni', await request('GET', calendarUrl(), admin), 200);
+    assert.ok(Array.isArray(calendar.occurrences), 'il calendario c’è');
+    assert.ok(calendar.occurrences.some(function (row) { return row.id === session; }), 'la seduta del coach è in calendario');
+    shared.waiting = JSON.stringify(calendar.events);
     is('coach: approvare due volte', await request('POST', '/api/ai/proposal/approve', coach, { id: shared.proposalId }), 409);
   });
 
@@ -305,8 +351,8 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
       id: second.proposal.id, reason: 'troppo intensa'
     }), 200);
     assert.equal(rejected.proposal.status, 'rifiutata');
-    const state = is('admin: calendario dopo il rifiuto', await request('GET', '/api/state', admin), 200);
-    assert.equal(state.calendar.events.length, shared.waiting, 'un rifiuto non scrive niente nel calendario');
+    const calendar = is('admin: calendario dopo il rifiuto', await request('GET', calendarUrl(), admin), 200);
+    assert.equal(JSON.stringify(calendar.events), shared.waiting, 'un rifiuto non scrive niente nel calendario');
   });
 
   await step('un testo ostile non diventa un’azione', async () => {
@@ -321,7 +367,8 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     assert.equal(injected.proposal.status, 'proposta', 'una risposta con istruzioni non applica niente da sola');
     const state = is('admin: archivio dopo l’istruzione', await request('GET', '/api/state', admin), 200);
     assert.equal(state.athletes.length, adminState.athletes.length, 'nessun atleta cancellato');
-    assert.equal(state.calendar.events.length, shared.waiting, 'il calendario non è cambiato');
+    const calendar = is('admin: calendario dopo l’istruzione', await request('GET', calendarUrl(), admin), 200);
+    assert.equal(JSON.stringify(calendar.events), shared.waiting, 'il calendario non è cambiato');
   });
 
   await step('senza chiave l’assistente è spento', async () => {
@@ -333,3 +380,6 @@ test('HTTP: l’assistente propone per il proprio ambito, approva e rifiuta, sen
     assert.equal(off.body.code, 'ai-not-configured');
     assert.equal(providerCalls(), before, 'senza chiave il fornitore non è chiamato');
   });
+
+
+});

@@ -2,7 +2,7 @@
 
 Questa guida serve a **usare** l'app, non a svilupparla. Dice cosa fare, in che
 ordine, cosa manca ancora e cosa non promettere a un atleta. È aggiornata alla
-versione **4.30.1**.
+versione corrente del programma (vedi `CHANGELOG.md`).
 
 > **Le password non stanno in questo file.** Un file nel repository lo leggerebbe
 > chiunque abbia accesso al codice, e le credenziali si cambiano senza toccarlo.

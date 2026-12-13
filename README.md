@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.64.136** (vedi `CHANGELOG.md`).
+Versione corrente: **5.64.141** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -204,7 +204,9 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API facoltativa | vuoto |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | invio WhatsApp Cloud API facoltativo | vuoto |
+| `WHATSAPP_VERIFY_TOKEN` | verifica della challenge GET Meta | vuoto |
+| `WHATSAPP_APP_SECRET` | firma HMAC-SHA256 dei POST del webhook WhatsApp | vuoto; senza, il webhook risponde 503 |
 | `USDA_API_KEY` | chiave gratuita FoodData Central; senza si usa `DEMO_KEY` | `DEMO_KEY` |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava facoltativo | vuoto |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | token di verifica del webhook Strava (facoltativo: senza, resta la sincronizzazione periodica) | vuoto |

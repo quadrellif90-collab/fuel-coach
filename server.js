@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.136';
+let APP_VERSION = '5.64.141';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -85,9 +85,11 @@ const ADMIN_USER = (process.env.ADMIN_USER || 'admin').trim();
 const ADMIN_PASSWORD_ENV = (process.env.ADMIN_PASSWORD || '').trim();
 const STARTED_AT = Date.now();
 /* Segreto condiviso con Telegram per il webhook del bot: se manca, il webhook
-   accetta solo la firma standard di Telegram tramite questo token casuale. */
+   accetta solo la firma standard di Telegram tramite questo token casuale.
+   F-040: senza variabile si genera un segreto casuale per processo, mai un
+   valore deterministico noto a chi conosce il codice. */
 const TELEGRAM_WEBHOOK_SECRET = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim() ||
-  crypto.createHash('sha256').update('fuel-coach-telegram:' + (process.env.COACH_PASSWORD || 'fuelcoach')).digest('hex').slice(0, 32);
+  crypto.randomBytes(32).toString('hex');
 
 /* I dati di esempio partono dallo stesso dataset della libreria alimentare. */
 const SEED_FOODS = seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
@@ -1247,18 +1249,37 @@ function sendStateJson(req, res, obj) {
 
 /* Il caricamento delle attività (FIT/TCX/CSV) è limitato a 10 MB. */
 const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
+const BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
+    let settled = false;
     req.on('data', (c) => {
+      if (settled) return;
       size += c.length;
-      if (size > 4 * 1024 * 1024) { reject(new Error('richiesta troppo grande')); req.destroy(); return; }
+      if (size > BODY_LIMIT_BYTES) {
+        settled = true;
+        const error = new Error('richiesta troppo grande: il limite è 4 MB');
+        error.code = 'BODY_TOO_LARGE';
+        error.status = 413;
+        reject(error);
+        return;
+      }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      req.fcRawBody = Buffer.concat(chunks);
+      resolve(req.fcRawBody.toString('utf8'));
+    });
+    req.on('error', (e) => {
+      if (settled) return;
+      settled = true;
+      reject(e);
+    });
   });
 }
 
@@ -1268,13 +1289,21 @@ function readBody(req) {
    primo risultato sulla richiesta. */
 async function bodyJson(req) {
   if (req.fcBody !== undefined) return req.fcBody;
-  const raw = await readBody(req);
+  const raw = req.fcRawBody !== undefined ? req.fcRawBody.toString('utf8') : await readBody(req);
   let parsed = {};
   if (raw) {
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
   }
   req.fcBody = parsed;
   return parsed;
+}
+
+function validWhatsAppSignature(raw, header, secret) {
+  const match = /^sha256=([a-f0-9]{64})$/i.exec(String(header || ''));
+  if (!Buffer.isBuffer(raw) || !secret || !match) return false;
+  const received = Buffer.from(match[1], 'hex');
+  const expected = crypto.createHmac('sha256', secret).update(raw).digest();
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
 }
 
 function parseCookies(req) {
@@ -2107,7 +2136,24 @@ async function deliverQueueEntry(entry) {
     }
   }
 
-  pushNotificationTo('message', athlete.id, entry.text, { from: 'coach', itemId: entry.itemId });
+  const queueId = String(entry.id || '');
+  const queuedAt = Number(entry.created) || 0;
+  const alreadyNotified = (state.notifications || []).some(function (notification) {
+    if (!notification || String(notification.to || '') !== String(athlete.id)) return false;
+    const meta = notification.meta && typeof notification.meta === 'object' ? notification.meta : {};
+    if (meta.queueId) return !!queueId && String(meta.queueId) === queueId;
+    const notificationAt = Number(notification.created) || 0;
+    /* Legacy rows lack a queue ID; the original creation instant distinguishes
+       a retry from a later recurrence with the same text and item. */
+    return !!entry.itemId && String(meta.itemId || '') === String(entry.itemId) &&
+      String(notification.text || '') === String(entry.text || '') && queuedAt > 0 && notificationAt > 0 &&
+      Math.abs(notificationAt - queuedAt) <= 30000;
+  });
+  if (!alreadyNotified) {
+    const meta = { from: 'coach', itemId: entry.itemId };
+    if (queueId) meta.queueId = queueId;
+    pushNotificationTo('message', athlete.id, entry.text, meta);
+  }
 
   /* Se non c'è nessun canale esterno, la consegna è l'avviso in app: la voce è
      conclusa e non deve restare in coda a ritentare. */
@@ -3181,7 +3227,12 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/channels/whatsapp/webhook' && req.method === 'POST') {
     const conf = channels.config().whatsapp;
-    if (!conf.verify) return sendJson(res, 503, { ok: false });
+    const appSecret = String(process.env.WHATSAPP_APP_SECRET || '');
+    if (!conf.verify || !appSecret) return sendJson(res, 503, { ok: false });
+    if (req.fcRawBody === undefined) await readBody(req);
+    if (!validWhatsAppSignature(req.fcRawBody, req.headers['x-hub-signature-256'], appSecret)) {
+      return sendJson(res, 403, { ok: false });
+    }
     const payload = await bodyJson(req);
     const entries = (payload && Array.isArray(payload.entry)) ? payload.entry : [];
     entries.forEach(function (entry) {
@@ -7715,7 +7766,13 @@ const server = http.createServer((req, res) => {
   if (isApi) {
     api(req, res, pathname, parsedUrl.searchParams).catch((e) => {
       console.error('API:', e && e.message);
-      if (!res.headersSent) sendJson(res, 500, { error: 'errore interno' });
+      if (res.headersSent) return;
+      if (e && (e.code === 'BODY_TOO_LARGE' || e.status === 413)) {
+        sendJson(res, 413, { error: 'richiesta troppo grande: il limite è 4 MB' });
+        if (req.socket) req.socket.destroy();
+        return;
+      }
+      sendJson(res, 500, { error: 'errore interno' });
     });
     return;
   }

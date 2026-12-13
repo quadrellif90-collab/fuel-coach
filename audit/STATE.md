@@ -1,15 +1,11 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 11/12/2026 — rilascio **5.64.136**: **A6 è verificato**
-(`test/encryption-install.test.js`, il criterio di chiusura: una visita con i campi
-sensibili si legge in chiaro, il `state.json` su disco contiene il sigillo e non il
-testo, e al riavvio i campi tornano in chiaro con lo stesso identificativo).
-**A8 è `in corso` con un debito dichiarato**: la prova dell'assistente cade nella
-build e il log di Render non dice **quale** passo — l'uscita TAP non arriva nel log
-né nell'API. La prova è in **attesa visibile** (`test/ai-roles.pending.js`, fuori
-dal modello `*.test.js`), così la build torna verde e le correzioni verificate
-dopo la 5.64.119 arrivano in produzione. **F-022 è aperto** in
-[`audit/FINDINGS.md`](FINDINGS.md).
+Ultimo aggiornamento: 12/12/2026 — **A10, A12, A13 e A14 verificati** in
+5.64.141; **A9 resta in corso** solo per la prova browser runtime (F-005,
+320 px, F-034/F-035 a runtime, F-036). A7 verificato in preview a 5.64.138,
+A8 a 5.64.137. La preview è stata aperta soltanto sulla schermata di login,
+senza credenziali, accesso o verifiche autenticate. Nessun commit, push o
+deploy live.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -18,58 +14,64 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**A8 · il passo che cade, letto dalla riga rossa della build.**
+**A9 · Interfaccia, accessibilità e stati vuoti (onda 4) — chiusura browser:**
+distinguere il dispatch centrale di `data-act`, le azioni `x-*` dei moduli
+extras e i listener per altri attributi come `data-admin-tab`. Su QA Linux:
+prove Playwright `test/browser/ci/a11y.spec.js`,
+`test/browser/ci/responsive.spec.js` (1280, 834 e 320 px),
+`test/browser/ci/staff-roles.spec.js` (compreso F-005) e
+`test/browser/ci/reliability.spec.js`; poi la suite completa. Correggere solo
+ciò che la prova smentisce, registrando prima il finding.
 
-1. Aprire Render → il servizio `fuel-coach` → **Logs** e cercare il blocco rosso
-   dopo `1..795`: la riga dice il nome del sottotest e il messaggio
-   d'asserzione. L'API di Render non ce l'ha (provato: `get_deploy`, eventi,
-   log con ogni filtro): solo il pannello.
-2. Con quella riga, decidere: se è la prova, correggerla; se è il prodotto,
-   registrare il difetto **prima** di correggerlo (come per F-007, F-009–F-021).
-3. Rimettere `test/ai-roles.pending.js` nel modello (`test/ai-roles.test.js`),
-   togliere il `skip` dalla sua riga in `audit/STATE.md`, e far tornare verde
-   la build. Allora A8 va a `verificato` con la prova nella colonna `Prova`, e
-   **F-022 si chiude**.
-4. Poi l'onda 4: **A7** (comunicazioni e canali), **A9** (interfaccia, con il
-   debito F-005), **A10** (sicurezza applicativa), **A12** (contratti e
-   documenti: F-006). In coda: **A13** (debito onda 2) e l'onda 5 (**A14** e la
-   ripassata).
+## Riscontro statico A9
 
-
-Il passo di lettura che segue è stato eseguito, ed è ancora valido:
-
-1. Aprire `audit/MATRIX.md`, sezione `A8` e il criterio di `audit/PLAN.md`
-   §A8: i cinque ruoli provano proporre–approvare–rifiutare (l'ambito segue il
-   ruolo: il coach propone allenamento, il nutrizionista dieta, il nutricoach
-   entrambi, l'atleta solo per sé), la chiave di uno è invisibile all'altro
-   (solo `connected`), e un salvataggio fallito non lascia residui.
-2. La prova segue l'impianto di `test/roles-matrix.test.js`, con la proposta
-   costruita da `ai.js` (`test/ai.test.js` ha già i casi puri): l'API con un
-   `fetch` finto per il fornitore.
-3. Se una cella è sbagliata rispetto al server, è un difetto: prima
-   `FINDINGS.md`, poi la correzione.
+- `index.html`, `app.js` e 19 moduli extras caricati: 125 valori letterali
+  di `data-act` prima della pulizia, 56 con prefisso `x-*`. `dayScheme` è un
+  `change`, non un `case` di `act`; `extras-channels.js` compone dinamicamente
+  l'azione di invio e `extras.js` assegna `moreMenu` via `setAttribute`.
+- `data-admin-tab`, `data-nav`, `data-tab` e `data-athlete` sono gestiti in
+  `app.js`; le famiglie `data-ai`, `data-gov`, `data-coaching`, `data-cal-*`,
+  `data-conn-*`, `data-cm-*`, `data-clinic-*`, `data-mfa` e `data-passkey`
+  hanno listener nei moduli. Resta da verificare in browser cosa fanno i
+  controlli, compresi gli stati vuoti e i listener diretti di form e tastiera.
+- Rimossi i sette `case` senza produttore (F-032); `setupPass` è rimasto fuori
+  dalla pulizia, dato il controllo esistente sul dispatch prima dell'accesso.
+  Nel solo fallback Ricette è sparito il pulsante non operativo (F-033).
+- Tab è confinato nel modale (F-034); il menu profilo dichiara lo stato,
+  sposta il fuoco e si chiude con Escape (F-035). Rimossi i rami Connessioni
+  per controlli mai generati (F-037). Le prove runtime in browser restano
+  da eseguire; F-036 resta aperto.
+- A10 verificato (F-038–F-040), A12 verificato (F-006, F-041, F-042),
+  A13 verificato con misure a 200 atleti, A14 verificato con installazione
+  da zero su archivio temporaneo (F-043).
+- Inventario statico completato: tutti i `data-act` con gestore; namespace
+  dinamici (`data-coaching`, `data-gov`, `data-ai`, `data-share`,
+  `data-admin-system`, clinica in `change`) coperti, incluso `staff-role`
+  gestito in `change`.
+  Prova anonima sulla preview privata (login, desktop 1280 e telefono 430 px,
+  in un browser vero): nessun overflow orizzontale (misurato su
+  `getBoundingClientRect`: card entro 416/430 px), campi etichettati, pulsanti
+  nominati, toggle password con `aria-pressed`, nessun tabindex positivo,
+  bersagli ≥24 px; anche con caratteri a 20 px nessun overflow. Lo screenshot
+  a piena larghezza appariva tagliato solo per la scala di rendering
+  (`devicePixelRatio` 3): le misure lo smentiscono, e uno screenshot in primo
+  piano a 430 px conferma la card interamente visibile. Chromium sul Mac remoto
+  va in SIGSEGV (headless shell) o SIGABRT (build completa: Crashpad non può
+  registrarsi su Mach per `Permission denied` nella sandbox, e
+  `--disable-crashpad`/`--disable-breakpad` non bastano) in ogni configurazione
+  e WebKit abortisce: la prova autenticata Playwright (F-005, 320 px esatti,
+  Tab/menu a runtime) resta da eseguire su Linux; il workflow GitHub `browser`
+  è pronto ma solo manuale (`workflow_dispatch`, billing) e il Dockerfile non
+  esegue Playwright.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A8 · onda 3 · la build 5.64.131 è caduta: 795 prove su 796
-                        passano, una cade (F-022, la prova nuova `test/ai-roles.test.js`).
-                        Prima: leggere la riga «not ok» con l'asserzione dal log completo
-                        di `bld-dce96hojo6nc73bq48i0` (Render → Logs), che l'API non
-                        restituisce per intero. Poi decidere: errore della prova o difetto
-                        del prodotto. Se del prodotto, FINDINGS prima della correzione.
-Fronte e passo:         A8 · onda 3 · in corso (prova scritta, una caduta da leggere)
-Cosa ho verificato:     A6 · verificato: il criterio di chiusura in
-                        test/encryption-install.test.js — la visita con i
-                        campi sensibili entra via API e si legge in chiaro, sul
-                        disco c'è il sigillo (sealed_ per i tre campi) e non il
-                        testo, al riavvio riapre con lo stesso identificativo ·
-                        F-021 (S2) · A5 verificato · F-018 · F-019 · F-020 ·
-                        A4 verificato · A3 · A11 · A1 · A2
-Cosa NON ho verificato: A13 (onda 2, resta da fare); F-005 (debito, onda 4);
-                        F-006 (A12, aperto)
-Rischio lasciato:       la finta rete della prova offsite copia le chiamate, non
-                        il servizio Supabase; il limite è dichiarato nel MATRIX
+Prossimo passo esatto:  Su QA Linux, `npm ci --prefix test/browser`, poi `(cd test/browser && npx playwright install --with-deps chromium webkit)` e `npm test --prefix test/browser -- -g 'F-005|320 px|F-034|F-035'`; quindi la suite completa con `npm test --prefix test/browser`.
+Fronte e passo:         A9 · onda 4; §4 A9 e §6 di `audit/PLAN.md`: prova browser e riscontro sugli stati UI.
+Cosa ho verificato:     A10/A12/A13/A14 chiusi con prove HTTP/Node (F-038–F-043, misure A13 a 200 atleti, installazione A14 da zero); suite Node completa in 5.64.141. Inventario A9 statico ricontrollato (tutti i comandi con gestore, `staff-role` incluso) e login anonimo in browser vero a 1280 e 430 px, anche con caratteri a 20 px: nessun overflow né difetti a11y statici. F-036 resta aperto in A9 per la sola prova autenticata.
+Cosa NON ho verificato: F-005, 320 px esatti, Tab/menu profilo in browser autenticato (Chromium SIGSEGV e WebKit Abort trap sul Mac remoto, sandbox EPERM; CI browser solo manuale). Nessun login in preview, nessun Supabase/Render reale in A14, nessun controllo in produzione.
+Rischio lasciato:       A9 resta in corso; F-005 è corretto senza prova e F-036 è aperto. Nessun commit, push o deploy live; produzione ferma alla 5.64.119 contro la 5.64.141 in preview.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -90,18 +92,20 @@ di dieci rilasci fa vale meno.
 | A4 | 3 | verificato | test/roles-matrix.test.js · le dieci righe del MATRIX A4 con la loro prova (prefisso `/api/nutrition`, chiavi personali, ricerca alimenti, letteratura, ricette con F-016, modelli di settimana, adattamento, diario con F-017) · test/nutrition-day.test.js (5.64.125) · «il giorno tipo chiude coi numeri a mano»: due alimenti con l'Atwater esatto (165 e 290 kcal/100 g), il mese applicato (sette giorni + predefinito `riposo`, mode `auto`), il coach alza il carico del giovedì a gara e la dieta segue (`schemeAfter` `s_qa_gara`), l'atleta mangia 100 g e 150 g e il diario chiude a 600 kcal con 4·110 + 4·22 + 9·8 | 5.64.125 | 11/12/2026 | — |
 | A5 | 3 | verificato | test/session-copy.test.js (5.64.128) · «la copia è una seduta a sé»: due atleti, la copia che non tocca l'originale (i due file ZWO sono diversi, l'originale identico prima e dopo), il blocco 3:1 letto con `periodizationBlocks` e applicato in calendario con le sue date, la traccia GPX che diventa piano (10 min, distanza dai punti), il calcolo carboidrati dell'atleta a mano (F-020); le celle di ruolo in test/roles-matrix.test.js (calendario, obiettivo peso, periodizzazione, valutazioni, servizi personali, Strava con F-019, revisione); la notifica al nutrizionista in test/workflows.test.js · «nutrizionista: gli avvisi dello staff» | 5.64.128 | 11/12/2026 | — |
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
-| A7 | 4 | da fare | — | — | — | — |
-| A8 | 3 | in corso | test/ai-roles.test.js (scritto; la build 5.64.131 ne cade una prova su 796, F-022: da leggere e decidere) · «l’assistente propone per il proprio ambito, approva e rifiuta, senza toccare il piano da solo»: ambiti per ruolo e divieti senza chiamata al fornitore, la proposta non scrive nel piano, approvazione e rifiuto, chiave invisibile tra le persone, istruzione ostile che non applica niente, assistente spento senza chiave · il salvataggio fallito è in test/ai.test.js (`saveOk = false`) | — | 11/12/2026 | — |
+| A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
+| A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
 | A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
-| A10 | 4 | da fare | — | — | — | — |
+| A10 | 4 | verificato | test/a10-security.test.js · header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040 chiusi); suite sicurezza esistente verde | 5.64.141 | 12/12/2026 | — |
 | A11 | 2 | verificato | F-011 chiuso, con la causa (F-014): l'auto-deploy su Render era **acceso** (`autoDeployTrigger: commit` su `main`) e ogni build cadeva su quattro prove HTTP che aspettavano il server dieci secondi invece di trenta; corretta l'attesa a trenta, la build `bld-dce2cjm0tbcc73fnqp0g` della 5.64.119 dice «prove 790/790», il deploy `dep-dce2cjm0tbcc73fnqp00` è `live`, `/healthz` dice `5.64.119` e `/opsz` riparte (`uptimeMinutes: 1`) | 5.64.119 | 11/12/2026 | — |
-| A12 | 4 | difetti aperti | F-006 | — | 09/12/2026 | — |
-| A13 | 2 | da fare | — | — | — | — |
-| A14 | 5 | da fare | — | — | — | — |
+| A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |
+| A13 | 2 | verificato | test/a13-scale.test.js · 200 atleti: /api/state ~298 kB sotto la soglia 8 MB, 304 senza corpo, soglie 8/20 MB in Panoramica; tetti di diario/acqua/notifiche/audit/coda nel codice | 5.64.141 | 12/12/2026 | — |
+| A14 | 5 | verificato | test/a14-delivery.test.js · installazione da zero su archivio temporaneo (admin, staff dal pannello, invito senza canali, reset demo), pacchetto completo, PROVENANCE rigenerato (F-043 chiuso) | 5.64.141 | 12/12/2026 | — |
 
-Fuori dalla tabella, ma da sapere: fra i difetti resta aperto `F-006` (A12, `S3`).
-I chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-011`, `F-012`,
-`F-013` e `F-014`; `F-008` è chiuso «senza difetto»; `F-005` è debito.
+Fuori dalla tabella, ma da sapere: fra i difetti resta aperto `F-036` (A9, `S3`).
+F-028–F-035, F-037–F-043 sono corretti con prova in 5.64.139–5.64.141.
+I chiusi con prova sono `F-001`–`F-004`, `F-006`, `F-007`, `F-009`, `F-010`, `F-011`, `F-012`,
+`F-013`, `F-014`, `F-022`–`F-035`, `F-037`–`F-043`; `F-008` è chiuso «senza difetto»;
+`F-005` è debito. `F-036` resta aperto.
 
 ## Onde
 
@@ -109,8 +113,10 @@ I chiusi con prova sono `F-001`–`F-004`, `F-007`, `F-009`, `F-010`, `F-011`, `
 |---|---|---|---|
 | 0 | 5.64.103–5.64.104 | 09/12/2026 | impianto: metodo, registro, protocollo dell'agente, inventario della superficie con `scripts/audit-routes.js` |
 | 1 | 5.64.105–5.64.116 | 09/12/2026 | chiusa: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi) e A1 verificato con una prova nominata per ogni riga |
-| 2 | 5.64.117–5.64.121 | 11/12/2026 | A3 verificato con quattro prove (F-012 e F-013 chiusi con la prova davanti) e A11 verificato con la produzione davanti; resta **A13** dell'onda 2, che l'ordine della tabella porta dopo A4 |
-| 3 | 5.64.122–5.64.130 | 11/12/2026 | in corso: A4 verificato (rotte e numeri; F-015, F-016, F-017 chiusi), A5 verificato (calendario al file, copia, blocco 3:1, GPX, carboidrati; F-018, F-019, F-020 chiusi) e A6 verificato (cifratura a riposo end-to-end; F-021 chiuso); resta A8 |
+| 2 | 5.64.117–5.64.141 | 12/12/2026 | A3 verificato con quattro prove (F-012 e F-013 chiusi con la prova davanti) e A11 verificato con la produzione davanti; **A13 verificato in 5.64.141** (misure a 200 atleti) |
+| 3 | 5.64.122–5.64.137 | 12/12/2026 | A4 verificato (F-015–F-017), A5 verificato (F-018–F-020), A6 verificato (F-021), A8 verificato in preview (F-022 e F-023 corretti con prova) |
+| 4 | 5.64.138–5.64.141 | 12/12/2026 | A7, A10, A12 e A13 verificati; **resta A9** per la sola prova browser runtime (F-005, F-036) |
+| 5 | 5.64.141 | 12/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; la ripassata finale attende la chiusura A9 in browser |
 
 ## Come si aggiorna questo file
 

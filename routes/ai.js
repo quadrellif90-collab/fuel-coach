@@ -141,9 +141,15 @@ function statusFor(role, config, profile) {
   };
 }
 
-function pendingFor(state, role, athleteId) {
+function athleteCreatedProposal(row, identity) {
+  return !!(row && row.createdBy && row.createdBy.role === 'atleta' &&
+    String(row.createdBy.id || '') === String(identity || ''));
+}
+
+function pendingFor(state, role, athleteId, identity) {
   return list(state.aiProposals)
     .filter(row => row && row.status === 'proposta' && A.allowed(role, row.kind))
+    .filter(row => role !== 'atleta' || athleteCreatedProposal(row, identity))
     .filter(row => !athleteId || row.athleteId === String(athleteId))
     .slice(-20)
     .reverse()
@@ -282,7 +288,7 @@ async function handle(ctx) {
     const wanted = role === 'atleta' ? String(ctx.selfId || '') : String(ctx.params.get('athleteId') || '');
     return ctx.json(ctx.res, 200, {
       status: statusFor(role, config, mine),
-      proposals: pendingFor(ctx.state, role, wanted)
+      proposals: pendingFor(ctx.state, role, wanted, ctx.identity)
     });
   }
 
@@ -435,6 +441,9 @@ async function handle(ctx) {
     if (role === 'atleta' && String(row.athleteId) !== String(ctx.selfId || '')) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta non è tua: la decide chi segue quell’atleta', code: 'ai-own-athlete' });
     }
+    if (role === 'atleta' && !athleteCreatedProposal(row, ctx.identity)) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta non appartiene al tuo assistente', code: 'ai-proposal-owner' });
+    }
     /* Alimenti nuovi: entrano in libreria solo con l'approvazione, quindi il
        tetto si controlla qui, prima di toccare l'archivio. */
     const newFoods = row.payload && Array.isArray(row.payload.foods) ? row.payload.foods.length : 0;
@@ -495,6 +504,9 @@ async function handle(ctx) {
     /* L'atleta decide solo le proprie: quella di un altro atleta non è sua. */
     if (role === 'atleta' && String(row.athleteId) !== String(ctx.selfId || '')) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta non è tua: la decide chi segue quell’atleta', code: 'ai-own-athlete' });
+    }
+    if (role === 'atleta' && !athleteCreatedProposal(row, ctx.identity)) {
+      return ctx.json(ctx.res, 403, { error: 'questa proposta non appartiene al tuo assistente', code: 'ai-proposal-owner' });
     }
     row.status = 'rifiutata';
     row.decidedAt = Date.now();

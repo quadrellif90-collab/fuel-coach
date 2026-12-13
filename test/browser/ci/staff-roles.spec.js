@@ -112,3 +112,37 @@ test('amministratore: crea nutrizionista e amministratore, e ognuno entra nel su
   await expect(page.locator('#view-admin')).toBeVisible();
   await expect(page.locator('#view-admin')).toContainText('Amministrazione del sito');
 });
+
+test('F-005: il nuovo atleta compare in Atleti dopo l’invito senza ricaricare', async ({ page }) => {
+  const name = 'QA Invito ' + crypto.randomBytes(5).toString('hex');
+  await login(page, 'admin', password);
+  expect(await page.evaluate(() => window.FC.getRole())).toBe('admin');
+  await page.locator('[data-nav="atleti"]:visible').first().click();
+
+  const athletes = page.locator('#view-atleti');
+  const card = athletes.locator('.ath-card[data-athlete]').filter({ hasText: name });
+  await expect(athletes).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await athletes.getByRole('button', { name: 'Invita atleta', exact: true }).click();
+
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#xInviteName').fill(name);
+  for (const id of ['xInviteEmail', 'xInviteTelegram', 'xInviteWhatsapp']) {
+    await expect(dialog.locator('#' + id)).not.toBeChecked();
+  }
+
+  const navigations = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) navigations.push(frame.url());
+  });
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).pathname === '/api/invites' && r.request().method() === 'POST'),
+    dialog.getByRole('button', { name: 'Genera il link' }).click()
+  ]);
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().channels).toEqual([]);
+  await expect(dialog.getByText('Link pronto', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  await expect(card).toBeVisible();
+  expect(navigations).toEqual([]);
+});

@@ -5,7 +5,7 @@ come si sposta su un altro host o su un altro database, e cosa controllare
 quando qualcosa non va.
 
 Versione dell'app descritta: quella **in esecuzione** (`GET /healthz` → `version`, e
-Panoramica) — schema dell'archivio **v17**.
+Panoramica) — schema dell'archivio **v18**.
 
 ---
 
@@ -241,7 +241,9 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram | no |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto del webhook (se manca, è derivato) | no |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per la registrazione automatica del webhook; su Render vale `RENDER_EXTERNAL_URL` | no |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp Cloud API | no |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | invio WhatsApp Cloud API | no |
+| `WHATSAPP_VERIFY_TOKEN` | token separato per la challenge GET di verifica Meta | no |
+| `WHATSAPP_APP_SECRET` | segreto dell'app Meta per convalidare la firma HMAC-SHA256 dei POST | necessario per il webhook in ingresso |
 | `USDA_API_KEY` | chiave gratuita FoodData Central | no (`DEMO_KEY`) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava | no |
 | `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`), pubblicato in `/.well-known/security.txt`; senza, il file non dichiara un contatto e la scheda Sistema lo segnala | no |
@@ -287,9 +289,13 @@ salvata nel pannello ha la precedenza su quella dell'ambiente.
 ### WhatsApp
 
 Cloud API di Meta: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
-`WHATSAPP_VERIFY_TOKEN`; nell'app di Meta punta il webhook a
-`https://tuo-sito/api/channels/whatsapp/webhook` con lo stesso verify token.
-Senza Cloud API resta il collegamento diretto `wa.me`.
+`WHATSAPP_VERIFY_TOKEN` e `WHATSAPP_APP_SECRET`. Il verify token serve solo alla
+challenge GET; il segreto dell'app, distinto, verifica `X-Hub-Signature-256` sui
+POST prima che il corpo venga analizzato. Nell'app di Meta punta il webhook a
+`https://tuo-sito/api/channels/whatsapp/webhook` con il verify token e configura
+entrambi i segreti nell'ambiente del server. Se manca uno dei due il webhook
+risponde 503; firma assente o non valida risponde 403. Senza Cloud API resta il
+collegamento diretto `wa.me`.
 
 ### Suoni e avvisi
 

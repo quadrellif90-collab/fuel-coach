@@ -1,5 +1,61 @@
 # Changelog
 
+## [5.64.141] — 2026-12-12 · A10, A12, A13 e A14 verificati (A9 in chiusura)
+
+### A10 — Sicurezza applicativa
+- Un corpo JSON oltre 4 MB riceve ora `413` con messaggio chiaro, invece di una connessione chiusa (F-038).
+- Prove HTTP sugli header di sicurezza su 200, 401, 403 cross-origin, sonda e statico (F-039).
+- Il segreto webhook Telegram di riserva è casuale per processo, non più deterministico (F-040).
+
+### A12 — Contratti e documentazione
+- `.env.example` parla al cliente (Render/Supabase), non allo sviluppatore (F-006/F-041).
+- Intestazioni di `Docs/ADMIN.md` (schema v18) e `Docs/GUIDA-COACH.md` allineate al codice (F-042).
+
+### A13 — Prestazioni e scala
+- Misure su 200 atleti: `/api/state` ~298 kB, sotto la soglia di avviso di 8 MB; polling invariato in 304; tetti di crescita verificati nel codice.
+
+### A14 — Consegna
+- `Docs/CONSEGNA.md` cita la rotta vera del reset dimostrativo (`POST /api/reset`, F-043); percorso da zero provato su archivio temporaneo; pacchetto completo e `PROVENANCE.txt` rigenerato.
+
+## [5.64.140] — 2026-12-12 · A9 in corso
+
+- Il modale confina Tab al suo contenuto e resta chiuso dal consenso obbligatorio; il `close-button` è incluso nel percorso di focus.
+- Il menu profilo dichiara `aria-expanded`, muove il fuoco al primo comando, si chiude con Escape o clic fuori e restituisce il fuoco al trigger.
+- Rimossi da Connessioni i rami per controlli mai generati (chiavi nutrizionali e webhook Slack); le route server restano invariate.
+
+## [5.64.139] — 2026-12-12 · A9 in corso
+
+- Rimossi sette gestori staff senza chiamanti; amministrazione e Connessioni mantengono i dispatcher attivi.
+- Se il modulo Ricette non si carica, l’elenco di riserva non mostra più «Modifica» come azione disponibile e indica di ricaricare la pagina.
+- Aggiunte le prove browser per aggiornamento degli Atleti dopo un invito senza invii esterni e per le schermate staff a 320 px. Esiti e limiti in `audit/STATE.md`.
+
+## [5.64.138] — 2026-12-12 · A7 verificato
+
+### A7: comunicazioni, ruoli, webhook e retry
+
+- `test/a7-comms.test.js` copre i cinque ruoli su server e archivio temporanei; credenziali generate e canali esterni spenti.
+- `/api/notify-prefs` limita l'accesso ad atleta, coach e admin prima di leggere il corpo.
+- Il webhook WhatsApp verifica in tempo costante l'HMAC-SHA256 dei byte grezzi; `WHATSAPP_VERIFY_TOKEN` e `WHATSAPP_APP_SECRET` sono distinti e necessari.
+- La coda registra l'ID dell'avviso in-app, evita i duplicati al retry e distingue le ricorrenze dai record legacy.
+- Build completa della preview verde; F-024–F-027 chiusi con le prove A7. Nessun deploy live, commit o push.
+
+Versione 5.64.138 in `package.json`, `server.js`, `sw.js`, `README.md`, `index.html`.
+
+## [5.64.137] — 2026-12-12 · A8 verificato
+
+### A8: l’atleta vede e decide solo le proposte del proprio assistente
+
+- La prova della preview ha ripreso l’esecuzione dopo aver chiuso il test HTTP
+  (`test/ai-roles.test.js`); la build verde esegue ora la suite completa.
+- Registrato e corretto F-023: `/api/ai/proposals` nasconde all’atleta le proposte
+  create dallo staff; approvazione e rifiuto accettano dall’atleta solo una sua
+  proposta (`createdBy` combacia con la sessione). Il test copre anche l’approvazione
+  della proposta propria, senza bloccare il flusso dell’atleta.
+- F-022 è chiuso con la suite verde; F-023 è chiuso con il test HTTP dei due ruoli.
+  Nessun deploy live, commit o push è stato eseguito.
+
+Versione 5.64.137 in `package.json`, `server.js`, `sw.js`, `README.md`, `index.html`.
+
 ## [5.64.136] — 2026-12-11
 
 ### A8: la prova in attesa, la build e la produzione tornano a correre (debito F-022)
