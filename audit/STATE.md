@@ -6,7 +6,9 @@ Ultimo aggiornamento: 12/12/2026 — **5.64.141 in produzione**: commit
 **A9 resta in corso** solo per la prova browser runtime autenticata (F-005,
 320 px esatti, F-034/F-035 a runtime, F-036), che su questa macchina non può
 partire (Crashpad/SIGSEGV nella sandbox). A7 verificato in preview a 5.64.138,
-A8 a 5.64.137, A10/A12/A13/A14 verificati in 5.64.141.
+A8 a 5.64.137, A10/A12/A13/A14 verificati in 5.64.141. Della preview privata
+è stata aperta soltanto la schermata di login, senza credenziali, accesso o
+verifiche autenticate.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in

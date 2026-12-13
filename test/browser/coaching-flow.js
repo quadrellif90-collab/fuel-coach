@@ -15,7 +15,7 @@ module.exports = async function coachingFlow(page, credentials) {
   async function login(user, pass) {
     await page.locator('#loginUser').fill(user);
     await page.locator('#loginPass').fill(pass);
-    await page.getByRole('button', { name: 'Entra', exact: true }).click();
+    await page.getByRole('button', { name: 'Accedi', exact: true }).click();
     await page.waitForFunction(() => window.FC.getRole() != null || document.querySelector('#termsOk'));
     await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
     if (await page.locator('#termsOk').isVisible()) { await page.locator('#termsOk').check(); await page.locator('#termsGo').click(); }

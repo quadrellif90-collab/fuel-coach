@@ -89,7 +89,7 @@ test('la nota sulla preview distingue la schermata iniziale da un accesso autent
   const state = fs.readFileSync(path.join(root, 'audit/STATE.md'), 'utf8').split('\n## ')[0];
   assert.doesNotMatch(a7, /preview non è stata aperta/i);
   assert.match(a7, /soltanto la schermata di accesso, senza login/);
-  assert.match(state, /soltanto sulla schermata di login,\s*senza credenziali, accesso o verifiche autenticate/);
+  assert.match(state, /soltanto(?: la schermata| sulla schermata) di login,\s*senza credenziali, accesso o\s*verifiche autenticate/);
 });
 
 test('un registro minimo valido non produce problemi', function () {
