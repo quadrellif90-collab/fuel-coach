@@ -1333,6 +1333,12 @@ body[data-role="none"] .main{padding:24px 16px}
 .today-strip-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 .today-strip .bar{height:8px}
 @media (max-width:560px){.today-strip{padding:12px}.today-strip-actions .btn{flex:1 1 auto}}
+/* Diario rapido: «Ripeti l’ultimo» in testa alla scheda, un tocco solo.
+   Il filo rosso a sinistra è la stessa firma della voce attiva/da rispondere. */
+.quick-repeat{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.quick-repeat-label{font-family:var(--serif);text-transform:uppercase;letter-spacing:.14em;font-size:10.5px;font-weight:600;color:var(--muted)}
+.quick-repeat-name{font-size:14px;margin-top:2px}
+@media (max-width:560px){.quick-repeat .btn{flex:1 1 auto}}
 </style>
 <script src="theme.js?v=5.64.145"></script>
 </head>

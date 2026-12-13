@@ -309,3 +309,13 @@ test('Inbox unica: messaggi, check-in e richieste del coach in una coda sola', f
   assert.match(app, /data-inbox-read=/);
   assert.match(html, /\.inbox-item\.unread\{/);
 });
+
+
+
+test('Diario rapido: ripeti l’ultimo pasto con un tocco, prima della ricerca', function () {
+  const product = read('extras-product.js');
+  assert.match(product, /Ripeti l'ultimo/);
+  assert.match(product, /quick-add|repeat/);
+  assert.match(product, /quickGrams|quickFood/);
+  assert.match(html, /\.quick-repeat\{/);
+});
