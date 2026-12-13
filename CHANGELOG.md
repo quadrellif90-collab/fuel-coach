@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.146] — 2026-12-13 · Diario rapido: «Ripeti l’ultimo»
+
+- In testa alla scheda «Registra velocemente» del Diario compare l’ultima voce registrata in un giorno precedente (nome, grammi, pasto, data): un tocco su «Aggiungi» la rimette nel diario di oggi con la dose di allora e il pasto selezionato, riusando la coda offline esistente. Il vecchio pulsante «Ripeti ultimo pasto di questo tipo» (stesso pasto, giorni prima) resta disponibile solo come comportamento interno della coda, non più come riga separata. Nessuna rotta nuova.
+- Prove: `test/ui.test.js` · «Diario rapido» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.145] — 2026-12-13 · Inbox unica del coach
 
 - La schermata Inbox riunisce in una coda sola messaggi non letti, richieste sul piano aperte (prima visibili solo nella scheda del singolo atleta) e check-in di oggi, ordinata con «da rispondere» in cima (filo rosso) e il resto sotto in ordine cronologico. Il sottotitolo conta le tre cose a parte; «Apri scheda»/«Vai alla richiesta» portano alla scheda, dove si risponde e si prende in carico come già previsto. Nessuna rotta nuova.
