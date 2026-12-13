@@ -1150,25 +1150,60 @@
           entries.push({ athlete: a, item: l, kind: 'Check-in' });
         }
       });
+      /* Le richieste sul piano vivono nella scheda atleta (Coaching): qui
+         entrano nella stessa coda, così il coach le vede senza aprire ogni
+         scheda. Solo quelle non ancora gestite contano come «da rispondere»;
+         «Apri scheda» porta alla scheda, dove rispondi e prendi in carico. */
+      (a.planRequests || []).forEach(function (r) {
+        if (r && !r._deleted) entries.push({ athlete: a, item: r, kind: 'Richiesta sul piano', request: true });
+      });
     });
-    entries.sort(function (x, y) { return String(y.item.date || '').localeCompare(String(x.item.date || '')); });
+    function requestDone(r) { return r.status === 'resolved' || r.status === 'closed'; }
+    function needsReply(entry) {
+      if (entry.kind === 'Messaggio') return !entry.item.readAt;
+      if (entry.request) return !requestDone(entry.item);
+      return entry.item.date === todayStr();
+    }
+    function sortKey(entry) {
+      return String(entry.item.date || entry.item.createdAt || '');
+    }
+    entries.sort(function (x, y) {
+      var nx = needsReply(x) ? 0 : 1;
+      var ny = needsReply(y) ? 0 : 1;
+      if (nx !== ny) return nx - ny;
+      return sortKey(y).localeCompare(sortKey(x));
+    });
     var unread = entries.filter(function (entry) { return entry.kind === 'Messaggio' && !entry.item.readAt; }).length;
+    var openRequests = entries.filter(function (entry) { return entry.request && !requestDone(entry.item); }).length;
+    var todayCheckins = entries.filter(function (entry) { return entry.kind === 'Check-in' && entry.item.date === todayStr(); }).length;
     var cards = entries.map(function (entry) {
       var item = entry.item;
       var isMessage = entry.kind === 'Messaggio';
+      var isRequest = !!entry.request;
       var openKey = entry.athlete.id + '|' + item.id;
-      var text = isMessage ? item.text : (item.note || 'Check-in inviato');
-      var details = !isMessage ? checkinDetails(item, true) : '';
-      return '<article class="card inbox-item' + (isMessage && !item.readAt ? ' unread' : '') + '">' +
+      var text = isMessage ? item.text : (isRequest ? (item.note || 'Richiesta sul piano') : (item.note || 'Check-in inviato'));
+      var details = '';
+      if (isRequest) {
+        details = [item.date || '', item.reason ? (window.FCCoachingBook && FCCoachingBook.REASONS && FCCoachingBook.REASONS[item.reason]) || item.reason : ''].filter(Boolean).join(' · ');
+      } else if (!isMessage) {
+        details = checkinDetails(item, true);
+      }
+      var reply = needsReply(entry);
+      return '<article class="card inbox-item' + (reply ? ' unread' : '') + '">' +
         '<div class="card-head"><div class="row"><span class="avatar">' + esc(initials(entry.athlete.name)) + '</span>' +
-          '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint" style="margin:0">' + esc(entry.kind) + ' · ' + esc(item.date || '') + '</div></div></div>' +
+          '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint" style="margin:0">' + esc(entry.kind) + ' · ' + esc(item.date || '') + (isRequest && item.takenBy ? ' · presa in carico da ' + esc(item.takenBy) : '') + '</div></div></div>' +
           '<button class="btn sm" data-inbox-open="' + esc(openKey) + '">Apri scheda</button></div>' +
-        (text ? '<p class="inbox-text">' + esc(text) + '</p>' : '') +
+        (text ? '<p class="inbox-text">' + esc(isRequest && text.length > 180 ? text.slice(0, 180) + '…' : text) + '</p>' : '') +
         (details ? '<div class="chip">' + esc(details) + '</div>' : '') +
         (isMessage && !item.readAt ? '<button class="btn ghost sm" data-inbox-read="' + esc(openKey) + '">Segna come gestito</button>' : '') +
+        (isRequest && !requestDone(item) ? '<button class="btn ghost sm" data-inbox-open="' + esc(openKey) + '">Vai alla richiesta</button>' : '') +
       '</article>';
-    }).join('') || '<div class="empty-box">Nessun messaggio o check-in ricevuto. Le comunicazioni dei tuoi atleti compariranno qui.</div>';
-    host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1><div class="sub">Messaggi e check-in degli atleti in un unico posto · ' + unread + ' da leggere</div></div>' +
+    }).join('') || '<div class="empty-box">Nessun messaggio, check-in o richiesta ricevuto. Le comunicazioni dei tuoi atleti compariranno qui.</div>';
+    var toReply = unread + openRequests;
+    host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1><div class="sub">Messaggi, check-in e richieste degli atleti in un unico posto · ' +
+      (toReply ? '<b>' + toReply + ' da rispondere</b> (' + unread + ' messaggi · ' + openRequests + ' richieste)' : 'niente da rispondere') +
+      (todayCheckins ? ' · ' + todayCheckins + ' check-in di oggi' : '') +
+      '</div></div>' +
       '<button class="btn" data-nav="atleti">Vai agli atleti</button></div>' + (window.FCProductView ? FCProductView.attention(S) : '') + cards;
   }
 

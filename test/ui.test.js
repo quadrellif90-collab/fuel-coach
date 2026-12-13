@@ -297,3 +297,15 @@ test('striscia Oggi: stato del giorno in una riga, con azioni esistenti', functi
   assert.match(html, /\.today-strip\{/);
   assert.match(html, /\.today-strip-kcal/);
 });
+
+
+
+test('Inbox unica: messaggi, check-in e richieste del coach in una coda sola', function () {
+  assert.match(app, /function renderInbox\(\)/);
+  assert.match(app, /planRequests/);
+  assert.match(app, /Richiesta sul piano/);
+  assert.match(app, /da rispondere/);
+  assert.match(app, /data-inbox-open=/);
+  assert.match(app, /data-inbox-read=/);
+  assert.match(html, /\.inbox-item\.unread\{/);
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.145] — 2026-12-13 · Inbox unica del coach
+
+- La schermata Inbox riunisce in una coda sola messaggi non letti, richieste sul piano aperte (prima visibili solo nella scheda del singolo atleta) e check-in di oggi, ordinata con «da rispondere» in cima (filo rosso) e il resto sotto in ordine cronologico. Il sottotitolo conta le tre cose a parte; «Apri scheda»/«Vai alla richiesta» portano alla scheda, dove si risponde e si prende in carico come già previsto. Nessuna rotta nuova.
+- Prove: `test/ui.test.js` · «Inbox unica» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.144] — 2026-12-13 · Striscia «Oggi» dell’atleta
 
 - La home atleta apre con una striscia riassuntiva: kcal assunte su obiettivo con barra e resto (o «obiettivo da impostare», mai un numero inventato), acqua del giorno, stato del check-in e messaggi non letti del coach, con le tre azioni rapide esistenti (Registra un pasto, +250 ml, Check-in). Il dettaglio resta sotto, invariato. Stesso linguaggio: spigoli vivi, rosso solo sulla barra kcal.
