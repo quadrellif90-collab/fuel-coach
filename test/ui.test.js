@@ -268,3 +268,19 @@ test('⌘K: comando rapido — scorciatoia, modale accessibile e voci con gestor
   assert.doesNotMatch(app, /data-act="quickSearchGo"/);
   assert.match(html, /\.quick-hit\.on\{/);
 });
+
+
+
+test('F-044: login essenziale — niente tema duplicato, rigo legale e nota di routine', function () {
+  assert.doesNotMatch(html, /id="themeBtn"/, 'il pulsante tema di testa è duplicato dalla barra laterale');
+  assert.match(html, /id="themeBtnSide"/, 'il tema resta nella barra laterale');
+  const loginForm = html.split('id="loginForm"')[1].split('</form>')[0];
+  assert.doesNotMatch(loginForm, /© 2026 Francesco Quadrelli/, 'il rigo legale non sta nel modulo di accesso');
+  const infoFn = app.slice(app.indexOf('  function loginInfo()'), app.indexOf('  function showSetup()'));
+  assert.doesNotMatch(infoFn, /Utente coach:/, 'niente nota informativa di routine quando tutto va bene');
+  assert.doesNotMatch(infoFn, /password attiva\. Accedi per cambiarla/, 'niente consiglio di routine nel modulo');
+  assert.match(infoFn, /schemaMissing/, 'il guasto tabella mancante resta segnalato');
+  assert.match(infoFn, /canWrite/, 'l’archivio non pronto resta segnalato');
+  assert.match(infoFn, /needsSetup/, 'il setup senza coach resta segnalato');
+  assert.match(infoFn, /adminClaimAvailable/, 'l’azione di configurazione admin resta quando serve');
+});

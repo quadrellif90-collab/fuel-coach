@@ -1,5 +1,9 @@
 # Changelog
 
+## [5.64.143] — 2026-12-13 · Login essenziale
+
+- La pagina di accesso non mostra più il pulsante «Tema» duplicato (resta nella barra laterale), il rigo legale nel modulo (resta nel consenso e nella licenza) e la nota informativa di routine di `loginInfo` quando archivio e accesso sono a posto. Restano visibili solo i guasti veri: tabella Supabase mancante, archivio non pronto, errori, setup senza account coach e l’azione «Configura ora l’amministratore» quando serve (F-044).
+
 ## [5.64.142] — 2026-12-13 · Comando rapido ⌘K
 
 - **⌘K / Ctrl-K** apre un comando rapido accessibile (combobox + listbox, frecce, Invio, Esc, Tab confinato nel modale) che cerca nello stato già caricato: schermate del ruolo, atleti (con carico e kcal del giorno), alimenti (con kcal/100 g), ricette ed eventi; per l’atleta anche «Registra un pasto» e «Check-in di oggi». Nessuna richiesta di rete nuova. Stesso linguaggio visivo del sistema (spigoli vivi, rosso solo sulla riga attiva, numeri in mono tabulare); la scorciatoia non si attiva senza sessione, né sopra il consenso obbligatorio.

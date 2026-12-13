@@ -4973,23 +4973,12 @@
            nuova, non un guasto. */
         text += 'Nessun account coach: entra come amministratore e creane uno dal pannello <b>Staff</b>, oppure imposta la variabile <b>COACH_PASSWORD</b>.';
       } else {
-        text += 'Utente coach: <b>' + esc(i.coachUser) + '</b> · ';
-        if (i.coachPasswordGenerated) {
-          text += 'password coach generata casualmente al primo avvio e mostrata una sola volta nei log privati del servizio. ' +
-            'Dopo l’accesso puoi cambiarla dal pulsante <b>Password</b>.';
-        } else if (i.coachPasswordFromEnv) {
-          text += 'password coach inizializzata dal servizio: puoi cambiarla dall’app; la scelta resta valida dopo i deploy.';
-        } else {
-          text += 'password attiva. Accedi per cambiarla dalle impostazioni.';
-        }
-        if (i.storage === 'file') text += ' · archivio temporaneo: i dati possono andare persi al riavvio.';
-        if (i.adminUser && i.adminPasswordGenerated) {
-          text += '<br><span class="hint">Amministratore: <b>' + esc(i.adminUser) + '</b>. La password è stata generata al primo avvio e si legge una sola volta nel log del servizio (Render → Logs), oppure si imposta la variabile <b>ADMIN_PASSWORD</b>.</span>';
-          if (i.adminClaimAvailable) {
-            text += '<br><button class="btn sm" type="button" data-act="adminClaim" style="margin-top:8px">Configura ora l\'amministratore</button>';
-          }
-        } else if (i.adminUser && i.adminConfigured) {
-          text += '<br><span class="hint">Amministratore del sito: utente <b>' + esc(i.adminUser) + '</b>' + (i.adminPasswordFromEnv ? ', password inizializzata da ambiente e modificabile dall’app.' : '.') + '</span>';
+        /* Autobuono e pronto: nessuna nota di routine nel modulo. Restano
+           solo gli avvisi veri (archivio temporaneo, errori) e, quando il
+           primo avvio lo richiede, l’azione per configurare l’amministratore. */
+        if (i.storage === 'file') text += red('Archivio temporaneo: i dati possono andare persi al riavvio.');
+        if (i.adminUser && i.adminPasswordGenerated && i.adminClaimAvailable) {
+          text += '<br><button class="btn sm" type="button" data-act="adminClaim" style="margin-top:8px">Configura ora l\'amministratore</button>';
         }
         if (i.supabaseError) text += red('Errore Supabase: ' + esc(i.supabaseError));
         if (i.storageError) text += red('Archivio protetto in sola lettura: ' + esc(i.storageError));
