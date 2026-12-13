@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.147] — 2026-12-13 · Scheda atleta a colonne (desktop)
+
+- Nella scheda atleta dello staff, da 1000 px in su le dieci sezioni non sono più una striscia orizzontale scorrevole: diventano una colonna fissa a sinistra (sticky, stessa filettatura rossa della voce attiva della barra principale), col contenuto a destra. Sotto i 1000 px resta la striscia di oggi, invariata. Solo markup/CSS: nessun gestore, nessuna rotta nuova.
+- Prove: `test/ui.test.js` · «Scheda atleta a colonne» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.146] — 2026-12-13 · Diario rapido: «Ripeti l’ultimo»
 
 - In testa alla scheda «Registra velocemente» del Diario compare l’ultima voce registrata in un giorno precedente (nome, grammi, pasto, data): un tocco su «Aggiungi» la rimette nel diario di oggi con la dose di allora e il pasto selezionato, riusando la coda offline esistente. Il vecchio pulsante «Ripeti ultimo pasto di questo tipo» (stesso pasto, giorni prima) resta disponibile solo come comportamento interno della coda, non più come riga separata. Nessuna rotta nuova.

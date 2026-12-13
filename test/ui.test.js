@@ -319,3 +319,13 @@ test('Diario rapido: ripeti l’ultimo pasto con un tocco, prima della ricerca',
   assert.match(product, /quickGrams|quickFood/);
   assert.match(html, /\.quick-repeat\{/);
 });
+
+
+
+test('Scheda atleta a colonne: su desktop le tab sono una colonna, non una striscia', function () {
+  assert.match(app, /athlete-cols/);
+  assert.match(app, /athlete-cols-nav/);
+  assert.match(html, /\.athlete-cols\{/);
+  assert.match(html, /@media \(min-width:1000px\)\{[^}]*\.athlete-cols\{[^}]*grid-template-columns/);
+  assert.match(html, /\.athlete-cols-nav button\.on\{[^}]*border-left:3px solid var\(--accent\)/);
+});

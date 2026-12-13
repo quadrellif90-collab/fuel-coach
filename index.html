@@ -1339,8 +1339,20 @@ body[data-role="none"] .main{padding:24px 16px}
 .quick-repeat-label{font-family:var(--serif);text-transform:uppercase;letter-spacing:.14em;font-size:10.5px;font-weight:600;color:var(--muted)}
 .quick-repeat-name{font-size:14px;margin-top:2px}
 @media (max-width:560px){.quick-repeat .btn{flex:1 1 auto}}
+/* Scheda atleta (staff): su desktop le sezioni sono una colonna a sinistra —
+   stessa filettatura rossa della barra principale — invece di una striscia
+   orizzontale. Sul telefono resta la striscia scorrevole di oggi. */
+.athlete-cols{display:block}
+.athlete-cols-nav{margin-bottom:14px}
+.athlete-cols-body{min-width:0}
+@media (min-width:1000px){
+  .athlete-cols{display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px;align-items:start}
+  .athlete-cols-nav{position:sticky;top:16px;display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow:visible;margin-bottom:0;border-bottom:0;padding:0}
+  .athlete-cols-nav button{text-align:left;border-bottom:0;border-left:3px solid transparent;padding:9px 12px;font-size:13.5px;min-height:44px}
+  .athlete-cols-nav button.on{border-left:3px solid var(--accent);border-bottom-color:transparent;background:var(--accent-soft)}
+}
 </style>
-<script src="theme.js?v=5.64.146"></script>
+<script src="theme.js?v=5.64.147"></script>
 </head>
 <body data-role="none">
 
@@ -1466,44 +1478,44 @@ body[data-role="none"] .main{padding:24px 16px}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.146"></script>
-<script src="physio.js?v=5.64.146"></script>
-<script src="radar.js?v=5.64.146"></script>
-<script src="health.js?v=5.64.146"></script>
-<script src="blood.js?v=5.64.146"></script>
-<script src="calendar.js?v=5.64.146"></script>
-<script src="workout.js?v=5.64.146"></script>
-<script src="timeline.js?v=5.64.146"></script>
-<script src="comms.js?v=5.64.146"></script>
-<script src="recipes.js?v=5.64.146"></script>
-<script src="device.js?v=5.64.146"></script>
-<script src="coaching.js?v=5.64.146"></script>
-<script src="product.js?v=5.64.146"></script>
-<script src="install.js?v=5.64.146"></script>
-<script src="portions.js?v=5.64.146"></script>
-<script src="app.js?v=5.64.146"></script>
-<script src="gpx.js?v=5.64.146"></script>
-<script src="expenditure.js?v=5.64.146"></script>
-<script src="extras.js?v=5.64.146"></script>
-<script src="extras-admin.js?v=5.64.146"></script>
-<script src="extras-governance.js?v=5.64.146"></script>
-<script src="extras-health.js?v=5.64.146"></script>
-<script src="extras-channels.js?v=5.64.146"></script>
-<script src="extras-recipes.js?v=5.64.146"></script>
-<script src="offline.js?v=5.64.146"></script>
-<script src="extras-product.js?v=5.64.146"></script>
-<script src="extras-coaching.js?v=5.64.146"></script>
-<script src="extras-nutrition.js?v=5.64.146"></script>
-<script src="extras-ai.js?v=5.64.146"></script>
-<script src="share.js?v=5.64.146"></script>
-<script src="extras-share.js?v=5.64.146"></script>
-<script src="extras-security.js?v=5.64.146"></script>
-<script src="extras-invites.js?v=5.64.146"></script>
-<script src="extras-clinic.js?v=5.64.146"></script>
-<script src="extras-calendar.js?v=5.64.146"></script>
-<script src="extras-comms.js?v=5.64.146"></script>
-<script src="extras-connections.js?v=5.64.146"></script>
-<script src="extras-radar.js?v=5.64.146"></script>
-<script src="extras-timeline.js?v=5.64.146"></script>
+<script src="data.js?v=5.64.147"></script>
+<script src="physio.js?v=5.64.147"></script>
+<script src="radar.js?v=5.64.147"></script>
+<script src="health.js?v=5.64.147"></script>
+<script src="blood.js?v=5.64.147"></script>
+<script src="calendar.js?v=5.64.147"></script>
+<script src="workout.js?v=5.64.147"></script>
+<script src="timeline.js?v=5.64.147"></script>
+<script src="comms.js?v=5.64.147"></script>
+<script src="recipes.js?v=5.64.147"></script>
+<script src="device.js?v=5.64.147"></script>
+<script src="coaching.js?v=5.64.147"></script>
+<script src="product.js?v=5.64.147"></script>
+<script src="install.js?v=5.64.147"></script>
+<script src="portions.js?v=5.64.147"></script>
+<script src="app.js?v=5.64.147"></script>
+<script src="gpx.js?v=5.64.147"></script>
+<script src="expenditure.js?v=5.64.147"></script>
+<script src="extras.js?v=5.64.147"></script>
+<script src="extras-admin.js?v=5.64.147"></script>
+<script src="extras-governance.js?v=5.64.147"></script>
+<script src="extras-health.js?v=5.64.147"></script>
+<script src="extras-channels.js?v=5.64.147"></script>
+<script src="extras-recipes.js?v=5.64.147"></script>
+<script src="offline.js?v=5.64.147"></script>
+<script src="extras-product.js?v=5.64.147"></script>
+<script src="extras-coaching.js?v=5.64.147"></script>
+<script src="extras-nutrition.js?v=5.64.147"></script>
+<script src="extras-ai.js?v=5.64.147"></script>
+<script src="share.js?v=5.64.147"></script>
+<script src="extras-share.js?v=5.64.147"></script>
+<script src="extras-security.js?v=5.64.147"></script>
+<script src="extras-invites.js?v=5.64.147"></script>
+<script src="extras-clinic.js?v=5.64.147"></script>
+<script src="extras-calendar.js?v=5.64.147"></script>
+<script src="extras-comms.js?v=5.64.147"></script>
+<script src="extras-connections.js?v=5.64.147"></script>
+<script src="extras-radar.js?v=5.64.147"></script>
+<script src="extras-timeline.js?v=5.64.147"></script>
 </body>
 </html>

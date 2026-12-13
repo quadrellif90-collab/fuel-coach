@@ -1307,11 +1307,15 @@
           (can('athletes:write') ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '') +
         '</div>' +
       '</div>' +
-      '<div class="tabs" style="margin-bottom:14px">' + tabHtml + '</div>' +
-      (UI.tab === 'clinica' && !can('health:write')
-        ? readOnlyNote('health:write', 'I dati di salute li modifica il nutrizionista: qui li puoi leggere.')
-        : '') +
-      body;
+      '<div class="athlete-cols">' +
+        '<div class="athlete-cols-nav tabs" role="tablist" aria-label="Sezioni della scheda atleta">' + tabHtml + '</div>' +
+        '<div class="athlete-cols-body">' +
+          (UI.tab === 'clinica' && !can('health:write')
+            ? readOnlyNote('health:write', 'I dati di salute li modifica il nutrizionista: qui li puoi leggere.')
+            : '') +
+          body +
+        '</div>' +
+      '</div>';
   }
 
   /* ---- scheda: piano ---- */
