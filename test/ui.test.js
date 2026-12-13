@@ -253,3 +253,18 @@ test('F-037: Connessioni non conserva rami per controlli mai generati', function
   assert.doesNotMatch(conn, /nutritionProvider|nutritionAppId|nutritionAppKey|slackWebhook/);
   assert.doesNotMatch(conn, /var nutrition = providers\.filter|var messaging = providers\.filter/);
 });
+
+
+
+test('⌘K: comando rapido — scorciatoia, modale accessibile e voci con gestore', function () {
+  assert.match(app, /function openQuickSearch\(\)/);
+  assert.match(app, /e\.key === 'k' && \(e\.metaKey \|\| e\.ctrlKey\)/);
+  assert.match(app, /ROLE && S && !TERMS_GATE/);
+  assert.match(app, /id="quickSearchInput"[^>]*role="combobox" aria-expanded="true" aria-controls="quickSearchList" aria-activedescendant=/);
+  assert.match(app, /id="quickSearchList" class="quick-list" role="listbox" aria-label="Risultati"/);
+  assert.match(app, /role="option" id="quick-opt-/);
+  assert.match(app, /quickSearchGo\(\)/);
+  assert.match(app, /function quickSearchGo\(\)/);
+  assert.doesNotMatch(app, /data-act="quickSearchGo"/);
+  assert.match(html, /\.quick-hit\.on\{/);
+});

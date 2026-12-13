@@ -743,6 +743,145 @@
     $('#confirmOk').addEventListener('click', function () { closeModal(); onOk(); });
   }
 
+  /* ⌘K — comando rapido: cerca atleti, alimenti, ricette ed eventi nello
+     stato già caricato (niente rete) e apre la schermata giusta. Il modale
+     confina Tab (F-034); qui le frecce muovono la selezione attiva. */
+  var QUICK = { items: [], active: 0, open: false };
+  function quickNorm(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  }
+  function quickTargets() {
+    var out = [];
+    function add(group, label, hint, run) { out.push({ group: group, label: label, hint: hint || '', run: run }); }
+    var navLabel = {};
+    navForRole().forEach(function (n) { navLabel[n.id] = n.label; });
+    Object.keys(navLabel).forEach(function (id) {
+      add('Schermate', navLabel[id], '', function () { UI.view = id; render(); });
+    });
+    if (S) {
+      (S.athletes || []).forEach(function (a) {
+        if (!a || a._deleted) return;
+        var sc = a.week && a.week[(new Date().getDay() + 6) % 7] ? schemeById(a.week[(new Date().getDay() + 6) % 7]) : null;
+        add('Atleti', a.name || a.id, sc ? (LOADS[sc.load] ? LOADS[sc.load].label : '') + ' · ' + r0(dayTarget(a, sc)) + ' kcal' : 'giorno libero', function () {
+          UI.athleteId = a.id; UI.view = 'atleta'; render();
+        });
+      });
+      (S.foods || []).slice(0, 400).forEach(function (f) {
+        if (!f || !f.name) return;
+        add('Alimenti', f.name, r0(f.kcal || 0) + ' kcal/100 g', function () {
+          UI.view = 'alimenti'; render();
+          var row = document.querySelector('[data-food-field="name"][data-id="' + String(f.id).replace(/"/g, '') + '"]');
+          if (row) { row.focus(); }
+        });
+      });
+      (S.recipes || []).forEach(function (r) {
+        if (!r || !r.name) return;
+        add('Ricette', r.name, (r.servings || 1) + ' porzioni', function () { UI.view = 'ricette'; render(); });
+      });
+      var events = (S.calendar && S.calendar.events) || [];
+      events.slice(0, 200).forEach(function (e) {
+        if (!e || !e.title) return;
+        add('Eventi', e.title, e.startDate || '', function () { UI.view = 'calendario'; render(); });
+      });
+    }
+    if (ROLE === 'atleta') {
+      add('Azioni', 'Registra un pasto', 'Diario', function () { goAthleteTab('diario'); });
+      add('Azioni', 'Check-in di oggi', 'Salute', function () { goAthleteTab('salute'); });
+    } else if (ROLE) {
+      add('Azioni', 'Nuovo atleta', 'Atleti', function () { UI.view = 'atleti'; render(); });
+      add('Azioni', 'Invita atleta', 'Atleti', function () { UI.view = 'atleti'; render(); });
+    }
+    return out;
+  }
+  function goAthleteTab(tab) {
+    if (window.FCAthlete && FCAthlete.render) { UI.view = 'mio'; render(); }
+    /* La scheda è costruita da extras.js: senza render sincrono la voce
+       può non esistere ancora; il retry breve la raggiunge quando c’è. */
+    var tries = 0;
+    (function tap() {
+      var el = document.querySelector('[data-x-tab="' + tab + '"]');
+      if (el) { el.click(); return; }
+      if (tries++ < 8) setTimeout(tap, 60);
+    })();
+  }
+  function quickRenderList() {
+    var host = $('#quickSearchList');
+    var input = $('#quickSearchInput');
+    if (!host || !input) return;
+    var q = quickNorm(input.value);
+    var items = QUICK.items.filter(function (it) {
+      return !q || quickNorm(it.group + ' ' + it.label + ' ' + it.hint).indexOf(q) >= 0;
+    }).slice(0, 30);
+    QUICK.visible = items;
+    if (!items.length) {
+      host.innerHTML = '<p class="hint" style="margin:10px 2px">Nessun risultato per «' + esc(input.value.trim()) + '».</p>';
+      input.setAttribute('aria-activedescendant', '');
+      return;
+    }
+    if (QUICK.active >= items.length) QUICK.active = items.length - 1;
+    if (QUICK.active < 0) QUICK.active = 0;
+    var lastGroup = '';
+    host.innerHTML = items.map(function (it, i) {
+      var head = it.group !== lastGroup ? '<div class="quick-group">' + esc(it.group) + '</div>' : '';
+      lastGroup = it.group;
+      return head +
+        '<button type="button" role="option" id="quick-opt-' + i + '" class="quick-hit' + (i === QUICK.active ? ' on' : '') + '" aria-selected="' + (i === QUICK.active) + '" data-quick-index="' + i + '">' +
+          '<span>' + esc(it.label) + '</span>' +
+          (it.hint ? '<span class="quick-hint">' + esc(it.hint) + '</span>' : '') +
+        '</button>';
+    }).join('');
+    input.setAttribute('aria-activedescendant', 'quick-opt-' + QUICK.active);
+  }
+  function quickSearchGo() {
+    var items = QUICK.visible || [];
+    var it = items[QUICK.active];
+    if (!it || !it.run) return;
+    QUICK.open = false;
+    closeModal();
+    it.run();
+  }
+  function openQuickSearch() {
+    if (!ROLE || !S || TERMS_GATE) return;
+    QUICK.items = quickTargets();
+    QUICK.visible = null;
+    QUICK.active = 0;
+    QUICK.open = true;
+    openModal(
+      '<div class="quick-search">' +
+        '<label class="field quick-field"><span>Cerca</span>' +
+          '<input class="input quick-input" id="quickSearchInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Atleti, alimenti, schermate…" role="combobox" aria-expanded="true" aria-controls="quickSearchList" aria-activedescendant="" aria-autocomplete="list">' +
+        '</label>' +
+        '<div id="quickSearchList" class="quick-list" role="listbox" aria-label="Risultati" tabindex="-1"></div>' +
+        '<p class="hint quick-foot">↑↓ naviga · Invio conferma · Esc chiude</p>' +
+      '</div>'
+    );
+    var input = $('#quickSearchInput');
+    if (!input) return;
+    quickRenderList();
+    input.focus();
+    input.addEventListener('input', function () { QUICK.active = 0; quickRenderList(); });
+    input.addEventListener('keydown', function (e) {
+      var items = QUICK.visible || [];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!items.length) return;
+        QUICK.active = e.key === 'ArrowDown'
+          ? Math.min(items.length - 1, QUICK.active + 1)
+          : Math.max(0, QUICK.active - 1);
+        quickRenderList();
+        return;
+      }
+      if (e.key === 'Enter') { e.preventDefault(); quickSearchGo(); }
+    });
+    var list = $('#quickSearchList');
+    if (list) list.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-quick-index]');
+      if (!btn) return;
+      QUICK.active = Number(btn.getAttribute('data-quick-index')) || 0;
+      quickSearchGo();
+    });
+  }
+
   function pickFood(onPick) {
     pickCb = onPick;
     var q = '';
@@ -4522,6 +4661,13 @@
        confinato nella finestra aperta: il contenuto dietro non è raggiungibile
        da tastiera finché il modale è visibile. */
     document.addEventListener('keydown', function (e) {
+      /* ⌘K / Ctrl-K apre il comando rapido (solo con sessione e stato
+         caricato, e mai sopra il consenso obbligatorio). */
+      if (e.key === 'k' && (e.metaKey || e.ctrlKey) && ROLE && S && !TERMS_GATE) {
+        e.preventDefault();
+        openQuickSearch();
+        return;
+      }
       if (e.key === 'Escape' && modal && modal.classList.contains('on') && !TERMS_GATE) closeModal();
       if (e.key !== 'Tab' || !modal || !modal.classList.contains('on')) return;
       var modalBox = $('#modalBox');

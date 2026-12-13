@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.142] — 2026-12-13 · Comando rapido ⌘K
+
+- **⌘K / Ctrl-K** apre un comando rapido accessibile (combobox + listbox, frecce, Invio, Esc, Tab confinato nel modale) che cerca nello stato già caricato: schermate del ruolo, atleti (con carico e kcal del giorno), alimenti (con kcal/100 g), ricette ed eventi; per l’atleta anche «Registra un pasto» e «Check-in di oggi». Nessuna richiesta di rete nuova. Stesso linguaggio visivo del sistema (spigoli vivi, rosso solo sulla riga attiva, numeri in mono tabulare); la scorciatoia non si attiva senza sessione, né sopra il consenso obbligatorio.
+- Prove: `test/ui.test.js` · «⌘K: comando rapido» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.141] — 2026-12-12 · A10, A12, A13 e A14 verificati (A9 in chiusura)
 
 ### A10 — Sicurezza applicativa
