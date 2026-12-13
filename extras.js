@@ -339,6 +339,31 @@
       '<div class="energy-caption"><span>' + (target ? Math.round(kcalEaten / target * 100) + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +
         (target ? (kcalEaten > target ? X.r0(kcalEaten - target) + ' kcal oltre l’obiettivo' : X.r0(target - kcalEaten) + ' kcal rimanenti') : '') + '</b></div>' +
       '<div class="macro-grid">' + macroCards + '</div></section>';
+    /* Striscia «Oggi»: lo stato del giorno in una riga leggibile in un secondo,
+       prima del dettaglio. Stessi dati già calcolati qui sopra; la si legge
+       anche senza piano (allora dice che l’obiettivo manca, non inventa). */
+    var checkinDone = (a.log || []).some(function (l) { return l && l.date === X.today() && l.author === 'atleta'; });
+    var stripPct = target ? Math.round(kcalEaten / target * 100) : 0;
+    var stripRest = target
+      ? (kcalEaten > target ? ' · ' + X.r0(kcalEaten - target) + ' oltre' : ' · ' + X.r0(target - kcalEaten) + ' rimanenti')
+      : '';
+    var strip = '<section class="today-strip" aria-label="Oggi in breve">' +
+      '<div class="today-strip-kcal">' +
+        '<div class="today-strip-line"><span><b>' + X.r0(kcalEaten) + '</b> / ' + (target ? X.r0(target) : '—') + ' kcal assunte</span>' +
+        '<span class="today-strip-pct">' + (target ? stripPct + '%' + stripRest : 'obiettivo da impostare') + '</span></div>' +
+        (target ? X.progressBar(kcalEaten, target) : '') +
+      '</div>' +
+      '<div class="today-strip-meta">' +
+        '<span>Acqua <b>' + (hydration / 1000).toFixed(1).replace('.', ',') + ' / ' + (hydrationGoalFor(a, null) / 1000).toFixed(1).replace('.', ',') + ' L</b></span>' +
+        '<span class="today-strip-checkin">Check-in ' + (checkinDone ? '<b class="ok">fatto</b>' : '<b>non ancora</b>') + '</span>' +
+        '<span>Coach ' + (unreadFor(a) ? '<b class="bad">' + unreadFor(a) + ' nuovi</b>' : 'nessun messaggio') + '</span>' +
+      '</div>' +
+      '<div class="today-strip-actions">' +
+        '<button class="btn primary" data-x-tab="diario">＋ Registra un pasto</button>' +
+        '<button class="btn" data-x-hydration="250">+250 ml</button>' +
+        '<button class="btn ghost" data-x-tab="salute">Check-in</button>' +
+      '</div>' +
+    '</section>';
     var dayPlan = '<section class="card day-plan"><span class="eyebrow">Il piano di oggi</span><svg class="plan-icon icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>' +
       '<h2>' + (sc ? esc(sc.name) : 'Giornata senza piano') + '</h2><p>' + (sc ? 'Alimentazione calibrata sul carico della giornata.' : 'Chiedi al coach di assegnare un piano per oggi.') + '</p>' +
       (sc ? '<span class="chip">' + esc(FC.LOADS[sc.load].label) + ' · ' + X.r0(target) + ' kcal</span>' : '') +
@@ -406,6 +431,7 @@
     return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1>' +
         '<div class="sub">Ciao' + (a.name ? ', ' + esc(String(a.name).split(' ')[0]) : '') + '. Qui trovi il tuo piano e i progressi di oggi.</div></div>' +
         '<div class="head-tools"><button class="btn primary" data-x-tab="diario"><span aria-hidden="true">＋</span> Registra un pasto</button></div></div>' +
+      strip +
       '<div class="daily-layout">' + hero + dayPlan + '</div>' +
       '<div class="section-heading"><h2>Il tuo equilibrio quotidiano</h2><span>Piccoli gesti, ogni giorno</span></div>' +
       '<div class="tiles today-support">' + tiles + '</div>' +

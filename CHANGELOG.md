@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.144] — 2026-12-13 · Striscia «Oggi» dell’atleta
+
+- La home atleta apre con una striscia riassuntiva: kcal assunte su obiettivo con barra e resto (o «obiettivo da impostare», mai un numero inventato), acqua del giorno, stato del check-in e messaggi non letti del coach, con le tre azioni rapide esistenti (Registra un pasto, +250 ml, Check-in). Il dettaglio resta sotto, invariato. Stesso linguaggio: spigoli vivi, rosso solo sulla barra kcal.
+- Prove: `test/ui.test.js` · «striscia Oggi» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.143] — 2026-12-13 · Login essenziale
 
 - La pagina di accesso non mostra più il pulsante «Tema» duplicato (resta nella barra laterale), il rigo legale nel modulo (resta nel consenso e nella licenza) e la nota informativa di routine di `loginInfo` quando archivio e accesso sono a posto. Restano visibili solo i guasti veri: tabella Supabase mancante, archivio non pronto, errori, setup senza account coach e l’azione «Configura ora l’amministratore» quando serve (F-044).

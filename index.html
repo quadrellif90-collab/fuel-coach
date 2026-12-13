@@ -1313,8 +1313,24 @@ body[data-role="none"] .main{padding:24px 16px}
 .quick-hit.on .quick-hint{color:var(--accent-dark)}
 .quick-foot{margin:0}
 @media (prefers-reduced-motion: reduce){.modal-box{animation:none}}
+/* Striscia «Oggi» (home atleta): lo stato del giorno in una riga, prima del
+   dettaglio. Stesso linguaggio del sistema: spigoli vivi, il rosso sta solo
+   sulla barra kcal (un’azione colorata per schermata, più il primario). */
+.today-strip{border:1px solid var(--line);border-top:3px solid var(--line-strong);background:var(--card);padding:var(--s3) var(--s4);margin-bottom:var(--s4);display:flex;flex-direction:column;gap:10px}
+.today-strip-kcal{display:flex;flex-direction:column;gap:6px}
+.today-strip-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:14px}
+.today-strip-line b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700}
+.today-strip-pct{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
+.today-strip-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.today-strip-meta b{color:var(--ink)}
+.today-strip-meta b.ok{color:var(--ok)}
+.today-strip-meta b.bad{color:var(--danger)}
+.today-strip-checkin b{font-weight:700}
+.today-strip-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.today-strip .bar{height:8px}
+@media (max-width:560px){.today-strip{padding:12px}.today-strip-actions .btn{flex:1 1 auto}}
 </style>
-<script src="theme.js?v=5.64.143"></script>
+<script src="theme.js?v=5.64.144"></script>
 </head>
 <body data-role="none">
 
@@ -1440,44 +1456,44 @@ body[data-role="none"] .main{padding:24px 16px}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.143"></script>
-<script src="physio.js?v=5.64.143"></script>
-<script src="radar.js?v=5.64.143"></script>
-<script src="health.js?v=5.64.143"></script>
-<script src="blood.js?v=5.64.143"></script>
-<script src="calendar.js?v=5.64.143"></script>
-<script src="workout.js?v=5.64.143"></script>
-<script src="timeline.js?v=5.64.143"></script>
-<script src="comms.js?v=5.64.143"></script>
-<script src="recipes.js?v=5.64.143"></script>
-<script src="device.js?v=5.64.143"></script>
-<script src="coaching.js?v=5.64.143"></script>
-<script src="product.js?v=5.64.143"></script>
-<script src="install.js?v=5.64.143"></script>
-<script src="portions.js?v=5.64.143"></script>
-<script src="app.js?v=5.64.143"></script>
-<script src="gpx.js?v=5.64.143"></script>
-<script src="expenditure.js?v=5.64.143"></script>
-<script src="extras.js?v=5.64.143"></script>
-<script src="extras-admin.js?v=5.64.143"></script>
-<script src="extras-governance.js?v=5.64.143"></script>
-<script src="extras-health.js?v=5.64.143"></script>
-<script src="extras-channels.js?v=5.64.143"></script>
-<script src="extras-recipes.js?v=5.64.143"></script>
-<script src="offline.js?v=5.64.143"></script>
-<script src="extras-product.js?v=5.64.143"></script>
-<script src="extras-coaching.js?v=5.64.143"></script>
-<script src="extras-nutrition.js?v=5.64.143"></script>
-<script src="extras-ai.js?v=5.64.143"></script>
-<script src="share.js?v=5.64.143"></script>
-<script src="extras-share.js?v=5.64.143"></script>
-<script src="extras-security.js?v=5.64.143"></script>
-<script src="extras-invites.js?v=5.64.143"></script>
-<script src="extras-clinic.js?v=5.64.143"></script>
-<script src="extras-calendar.js?v=5.64.143"></script>
-<script src="extras-comms.js?v=5.64.143"></script>
-<script src="extras-connections.js?v=5.64.143"></script>
-<script src="extras-radar.js?v=5.64.143"></script>
-<script src="extras-timeline.js?v=5.64.143"></script>
+<script src="data.js?v=5.64.144"></script>
+<script src="physio.js?v=5.64.144"></script>
+<script src="radar.js?v=5.64.144"></script>
+<script src="health.js?v=5.64.144"></script>
+<script src="blood.js?v=5.64.144"></script>
+<script src="calendar.js?v=5.64.144"></script>
+<script src="workout.js?v=5.64.144"></script>
+<script src="timeline.js?v=5.64.144"></script>
+<script src="comms.js?v=5.64.144"></script>
+<script src="recipes.js?v=5.64.144"></script>
+<script src="device.js?v=5.64.144"></script>
+<script src="coaching.js?v=5.64.144"></script>
+<script src="product.js?v=5.64.144"></script>
+<script src="install.js?v=5.64.144"></script>
+<script src="portions.js?v=5.64.144"></script>
+<script src="app.js?v=5.64.144"></script>
+<script src="gpx.js?v=5.64.144"></script>
+<script src="expenditure.js?v=5.64.144"></script>
+<script src="extras.js?v=5.64.144"></script>
+<script src="extras-admin.js?v=5.64.144"></script>
+<script src="extras-governance.js?v=5.64.144"></script>
+<script src="extras-health.js?v=5.64.144"></script>
+<script src="extras-channels.js?v=5.64.144"></script>
+<script src="extras-recipes.js?v=5.64.144"></script>
+<script src="offline.js?v=5.64.144"></script>
+<script src="extras-product.js?v=5.64.144"></script>
+<script src="extras-coaching.js?v=5.64.144"></script>
+<script src="extras-nutrition.js?v=5.64.144"></script>
+<script src="extras-ai.js?v=5.64.144"></script>
+<script src="share.js?v=5.64.144"></script>
+<script src="extras-share.js?v=5.64.144"></script>
+<script src="extras-security.js?v=5.64.144"></script>
+<script src="extras-invites.js?v=5.64.144"></script>
+<script src="extras-clinic.js?v=5.64.144"></script>
+<script src="extras-calendar.js?v=5.64.144"></script>
+<script src="extras-comms.js?v=5.64.144"></script>
+<script src="extras-connections.js?v=5.64.144"></script>
+<script src="extras-radar.js?v=5.64.144"></script>
+<script src="extras-timeline.js?v=5.64.144"></script>
 </body>
 </html>

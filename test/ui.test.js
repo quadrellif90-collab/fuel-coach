@@ -284,3 +284,16 @@ test('F-044: login essenziale — niente tema duplicato, rigo legale e nota di r
   assert.match(infoFn, /needsSetup/, 'il setup senza coach resta segnalato');
   assert.match(infoFn, /adminClaimAvailable/, 'l’azione di configurazione admin resta quando serve');
 });
+
+
+
+test('striscia Oggi: stato del giorno in una riga, con azioni esistenti', function () {
+  const extras = read('extras.js');
+  assert.match(extras, /today-strip/);
+  assert.match(extras, /today-strip-kcal/);
+  assert.match(extras, /kcal assunte/);
+  assert.match(extras, /today-strip-checkin/);
+  assert.match(extras, /data-x-hydration="250"/);
+  assert.match(html, /\.today-strip\{/);
+  assert.match(html, /\.today-strip-kcal/);
+});
