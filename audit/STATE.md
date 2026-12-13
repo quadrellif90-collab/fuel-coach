@@ -60,12 +60,16 @@ ciò che la prova smentisce, registrando prima il finding.
   (`devicePixelRatio` 3): le misure lo smentiscono, e uno screenshot in primo
   piano a 430 px conferma la card interamente visibile. Chromium sul Mac remoto
   va in SIGSEGV (headless shell) o SIGABRT (build completa: Crashpad non può
-  registrarsi su Mach per `Permission denied` nella sandbox, e
-  `--disable-crashpad`/`--disable-breakpad` non bastano) in ogni configurazione
-  e WebKit abortisce: la prova autenticata Playwright (F-005, 320 px esatti,
-  Tab/menu a runtime) resta da eseguire su Linux; il workflow GitHub `browser`
-  è pronto ma solo manuale (`workflow_dispatch`, billing) e il Dockerfile non
-  esegue Playwright.
+  registrarsi su Mach per `Permission denied` nella sandbox; provati anche
+  `CRASHPAD_DISABLE=1`, `--disable-dev-shm-usage`, `--headless=new` e
+  `--disable-crash-reporter`: stesso abort in bootstrap Mach) in ogni
+  configurazione e WebKit abortisce: la prova autenticata Playwright (F-005,
+  320 px esatti, Tab/menu a runtime) resta da eseguire su Linux; il workflow
+  GitHub `browser` è pronto ma solo manuale (`workflow_dispatch`, billing) e
+  il Dockerfile non esegue Playwright. Run-book chiuso: su Linux
+  `npm test --prefix test/browser` (tutta la suite) oppure, se si vuole prima
+  il sottoinsieme, `-- -g 'F-005|320 px|F-034|F-035'`; poi, se verde, A9 si
+  chiude e F-005/F-036 si segnano corretti con quella prova.
 
 ## Blocco di passaggio (§11.3 del piano)
 
