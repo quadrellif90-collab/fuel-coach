@@ -39,6 +39,7 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
     fs.rmSync(dir, { recursive: true, force: true });
   });
   let output = '';
+  const startedAt = Date.now();
   child = spawn(process.execPath, ['server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (b) => { output += b; });
   child.stderr.on('data', (b) => { output += b; });
@@ -110,10 +111,19 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
-  assert.equal(after.body.workMinutes, 0, 'il lavoro appena concluso ha età zero');
-  /* La sveglia si misura, non si indovina: questo processo è appena nato e ha
-     già ricevuto le sonde del test. */
-  assert.equal(after.body.uptimeMinutes, 0, 'processo appena avviato');
+  /* L'età del lavoro periodico si confronta con il suo periodo (55 s), non con
+     zero: fra un giro e l'altro l'età cresce fino al giro successivo, e su una
+     macchina lenta la lettura arriva a metà intervallo. F-045: la build di
+     Render si fermava qui due volte di fila, e la riprova isolata — più veloce
+     — passava. «Meno di un minuto» è la stessa regola che legge chi guarda
+     `/opsz` (Docs/ADMIN.md: oltre 25 minuti il lavoro non gira). */
+  assert.ok(Number.isFinite(after.body.workMinutes) && after.body.workMinutes <= 1,
+    'il lavoro periodico deve essere in corso (età entro il suo periodo): ' + after.body.workMinutes);
+  /* L'uptime si confronta con il tempo davvero trascorso da quando il processo
+     è stato avviato, non con zero: su una build lenta il minuto scade. */
+  const elapsedMinutes = Math.round((Date.now() - startedAt) / 60000);
+  assert.ok(Math.abs(after.body.uptimeMinutes - elapsedMinutes) <= 1,
+    'uptimeMinutes ' + after.body.uptimeMinutes + ' non corrisponde ai ' + elapsedMinutes + ' minuti trascorsi');
   assert.ok(after.body.probes.readyz >= 1, 'il polling su /readyz deve essere contato');
   assert.ok(after.body.probes.opsz >= 2, 'ogni lettura di /opsz si conta');
   assert.equal(after.body.probes.lastPath, '/opsz');
@@ -247,10 +257,13 @@ test('la sonda /readyz sveglia il lavoro periodico anche senza ping', { timeout:
   assert.ok(ready, 'il server non è diventato pronto: ' + output.slice(-500));
 
   /* Il primo /readyz del polling ha già svegliato il lavoro: la sonda lo
-     dichiara con workMinutes a zero e la cron fresca. Nessun /api/ping viene
-     chiamato in questo test. */
+     dichiara con l'età del lavoro entro il suo periodo e la cron fresca.
+     Nessun /api/ping viene chiamato in questo test. L'età si legge come nel
+     primo caso (F-045): zero sarebbe un'affermazione sull'orologio, non sul
+     comportamento. */
   let ops = await get('/opsz');
-  assert.equal(ops.body.workMinutes, 0, '/readyz deve far partire il lavoro periodico');
+  assert.ok(Number.isFinite(ops.body.workMinutes) && ops.body.workMinutes <= 1,
+    '/readyz deve far partire il lavoro periodico: ' + ops.body.workMinutes);
   assert.equal(ops.body.cron, true, 'senza sveglia esterna la cron resterebbe ferma');
   assert.ok(ops.body.probes.readyz >= 1, 'le sonde del polling sono state contate');
   assert.equal(ops.body.probes.ping, 0, 'il test non ha mai chiamato /api/ping');

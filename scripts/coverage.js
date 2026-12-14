@@ -102,14 +102,20 @@ function run(options) {
       if (!detail) {
         const body = [];
         for (let j = i + 1; j < Math.min(lines.length, i + 30); j += 1) {
-          const errorLine = /^\s{2,}error:\s*(.+)$/.exec(lines[j]);
+          const errorLine = /^\s{2,}error:\s*(.*)$/.exec(lines[j]);
           if (errorLine) {
-            body.push(errorLine[1].trim());
-            break;
+            /* Node scrive il messaggio o su questa riga o, quando è lungo, in un
+               blocco YAML introdotto da `|-`: senza leggere il blocco, il
+               riepilogo della build diceva soltanto «|-» e non quale asserzione
+               fosse caduta (F-045). */
+            const value = errorLine[1].trim();
+            if (value && !/^\|[-+]?$/.test(value)) { body.push(value); break; }
+            continue;
           }
           const message = /^\s{4,}(\S.*)$/.exec(lines[j]);
           if (!message) continue;
-          if (/^\w+_ms:/.test(message[1]) || /^(type|code|name):/.test(message[1])) continue;
+          if (/^\w+_ms:/.test(message[1]) || /^(type|code|name|location|failureType|stack):/.test(message[1])) continue;
+          if (/^(-{3}|\.\.\.|\.\.\.|---)$/.test(message[1])) { if (body.length) break; continue; }
           if (/^at\s/.test(message[1])) break;
           body.push(message[1].trim());
           if (body.length >= 3) break;

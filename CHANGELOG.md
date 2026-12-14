@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.64.149] — 2026-12-14 · La build non si ferma più sull’orologio (F-045)
+
+- La build di produzione si era fermata **due volte di fila** sulla prova `HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino`, lasciando il sito sulla 5.64.147. Le due asserzioni misuravano l’orologio invece del comportamento: l’età del lavoro periodico doveva essere esattamente zero (ma il periodo è 55 s: a metà intervallo è 1 minuto) e l’uptime doveva essere zero (ma su un builder lento il minuto scade). Ora si confrontano con ciò che misurano — età entro il periodo, uptime con i minuti davvero trascorsi — senza allentare la regola che conta.
+- `scripts/coverage.js` riportava il marcatore YAML `|-` al posto dell’asserzione caduta: ora legge il blocco di `error:` e il riepilogo della build dice quale messaggio è caduto. La prossima caduta non costerà un giro intero.
+- La sezione Gara (5.64.148) arriva finalmente in produzione con questo rilascio.
+
 ## [5.64.148] — 2026-12-13 · «La mia gara»: una schermata sola
 
 - Nuova sezione **Gara** per l’atleta (e per lo staff nella scheda atleta): conto alla rovescia al via, titolo, data e ora di partenza, durata, stato dell’approvazione e i numeri della strategia — carboidrati e liquidi per ora, totali, quanto bere — ricavati **dalle righe del piano**: se una riga manca il numero resta «—», non si inventa. Sotto, la sequenza dei rifornimenti con il distacco fra un passaggio e l’altro, le indicazioni concordate e le azioni esistenti (Modifica, Scarica per gara/offline, Stampa, Calcolatore carboidrati). Per lo staff compare anche «Approva il piano» finché è bozza.
