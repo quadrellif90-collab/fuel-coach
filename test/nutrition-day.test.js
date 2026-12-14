@@ -26,6 +26,8 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const root = path.join(__dirname, '..');
 
@@ -53,11 +55,7 @@ const HAND = {
 
 test('HTTP: il giorno tipo chiude coi numeri a mano, il mese segue il carico', { timeout: 90000 }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fuel-numbers-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
 
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
@@ -90,7 +88,7 @@ test('HTTP: il giorno tipo chiude coi numeri a mano, il mese segue il carico', {
   async function start() {
     child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
     for (let attempt = 0; attempt < 300; attempt++) {
-      try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) return; } catch (_) { /* avvio */ }
+      try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
       if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
       await new Promise(resolve => setTimeout(resolve, 100));
     }

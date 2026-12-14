@@ -29,16 +29,14 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const root = path.join(__dirname, '..');
 
 test('HTTP: la copia fuori dal database si ripristina dalla rotta', { timeout: 90000 }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fuel-offsite-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
 
   const adminPass = crypto.randomBytes(18).toString('hex');
   const env = {
@@ -84,7 +82,7 @@ test('HTTP: la copia fuori dal database si ripristina dalla rotta', { timeout: 9
     child.stdout.on('data', function (chunk) { output += chunk; });
     child.stderr.on('data', function (chunk) { output += chunk; });
     for (let attempt = 0; attempt < 300; attempt++) {
-      try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) return; } catch (_) { /* avvio */ }
+      try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
       if (child.exitCode != null) {
         throw new Error('server terminato durante l’avvio (codice ' + child.exitCode + '): ' +
           (output.trim() || 'nessun messaggio').slice(-1200));

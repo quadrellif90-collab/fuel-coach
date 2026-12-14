@@ -24,14 +24,12 @@ const { once } = require('node:events');
 
 const root = path.join(__dirname, '..');
 const seed = require('../data.js');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 test('HTTP: l’archivio di una versione precedente si apre su un’installazione di prova', { timeout: 120000 }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fuel-old-install-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
 
   const adminPass = crypto.randomBytes(18).toString('hex');
   const env = {
@@ -66,7 +64,7 @@ test('HTTP: l’archivio di una versione precedente si apre su un’installazion
     child.stdout.on('data', function (chunk) { output += chunk; });
     child.stderr.on('data', function (chunk) { output += chunk; });
     for (let attempt = 0; attempt < 300; attempt++) {
-      try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) return; } catch (_) { /* avvio */ }
+      try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
       if (child.exitCode != null) {
         throw new Error('server terminato durante l’avvio (codice ' + child.exitCode + '): ' +
           (output.trim() || 'nessun messaggio').slice(-1200));

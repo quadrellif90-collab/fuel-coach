@@ -11,13 +11,11 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 async function freePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise((resolve) => socket.close(resolve));
+  const port = portPick();
   return port;
 }
 
@@ -42,7 +40,7 @@ test('HTTP: senza consenso ai dati sanitari il server rifiuta, con il consenso a
      della macchina di sviluppo, e con dieci secondi questo file cadeva a caso
      (F-014). Un processo morto si vede subito, perché il ciclo esce. */
   for (let i = 0; i < 300; i += 1) {
-    try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(400) })).ok) { up = true; break; } } catch (_) { /* avvio */ }
+    try { if (await waitReady(base)) { up = true; break; } } catch (_) { /* avvio */ }
     if (child.exitCode !== null) break;
     await new Promise((r) => setTimeout(r, 100));
   }

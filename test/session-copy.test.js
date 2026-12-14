@@ -28,6 +28,8 @@ const { once } = require('node:events');
 
 const root = path.join(__dirname, '..');
 const calendar = require('../calendar.js');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const GPX = '<gpx version="1.1"><trk><name>QA</name><trkseg>' +
   '<trkpt lat="45.0000" lon="9.0000"><ele>100</ele><time>2026-12-14T09:00:00Z</time></trkpt>' +
@@ -36,11 +38,7 @@ const GPX = '<gpx version="1.1"><trk><name>QA</name><trkseg>' +
 
 test('HTTP: la copia è una seduta a sé, il blocco finisce in calendario, la traccia diventa piano', { timeout: 90000 }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fuel-week-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
 
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
@@ -73,7 +71,7 @@ test('HTTP: la copia è una seduta a sé, il blocco finisce in calendario, la tr
   async function start() {
     child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
     for (let attempt = 0; attempt < 300; attempt++) {
-      try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) return; } catch (_) { /* avvio */ }
+      try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
       if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
       await new Promise(resolve => setTimeout(resolve, 100));
     }

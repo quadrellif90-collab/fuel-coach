@@ -14,17 +14,15 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const root = path.join(__dirname, '..');
 
 test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingresso', { timeout: 120000 }, async t => {
   fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true });
   const directory = fs.mkdtempSync(path.join(root, 'artifacts', 'invite-profile-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
 
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
@@ -53,7 +51,7 @@ test('HTTP: l’invito dello staff crea l’atleta, l’accesso e il primo ingre
 
   child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
   for (let attempt = 0; attempt < 300; attempt++) {
-    try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) break; } catch (_) { /* avvio */ }
+    try { if (await waitReady(base)) break; } catch (_) { /* avvio */ }
     if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
     await new Promise(resolve => setTimeout(resolve, 100));
     if (attempt === 299) throw new Error('server non pronto');

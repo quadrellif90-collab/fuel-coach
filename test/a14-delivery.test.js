@@ -12,6 +12,8 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
@@ -29,11 +31,7 @@ test('A14: CONSEGNA cita solo rotte che esistono nel server', () => {
 
 test('A14: installazione da zero — admin, staff dal pannello, invito, reset demo', { timeout: 60000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-a14-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise((resolve) => socket.close(resolve));
+  const port = portPick();
   const base = 'http://127.0.0.1:' + port;
   const adminPass = crypto.randomBytes(9).toString('hex');
   // Niente COACH_PASSWORD: la consegna dice che gli account staff li crea
@@ -56,7 +54,7 @@ test('A14: installazione da zero — admin, staff dal pannello, invito, reset de
     fs.rmSync(dir, { recursive: true, force: true });
   });
   for (let i = 0; i < 300; i += 1) {
-    try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(400) })).ok) break; } catch (_) { /* attesa */ }
+    try { if (await waitReady(base)) break; } catch (_) { /* attesa */ }
     if (child.exitCode !== null) throw new Error('server terminato durante l\'avvio');
     await new Promise((r) => setTimeout(r, 100));
   }

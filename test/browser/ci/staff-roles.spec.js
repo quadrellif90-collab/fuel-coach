@@ -11,25 +11,41 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const crypto = require('node:crypto');
+const net = require('node:net');
+const { base, port } = require('./port.js');
 
 const root = path.resolve(__dirname, '../../..');
 const directory = path.join(root, 'artifacts', 'browser-roles-' + process.pid);
 const password = crypto.randomBytes(18).toString('hex');
 let server;
 
+/* La porta è quella di `playwright.config.js` (`FC_QA_PORT`, 3000 di norma):
+   se un altro servizio la occupa la suite non parte a metà. */
+function portFree(value) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(value, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
+}
+
 test.beforeAll(async () => {
   fs.mkdirSync(directory, { recursive: true });
+  if (!(await portFree(port))) {
+    throw new Error('la porta ' + port + ' è occupata: ferma il servizio o lancia con FC_QA_PORT=<porta libera>');
+  }
   server = spawn(process.execPath, ['server.js'], {
     cwd: root,
     env: {
-      PATH: process.env.PATH, DATA_DIR: directory, PORT: '3000', NODE_ENV: 'test',
+      PATH: process.env.PATH, DATA_DIR: directory, PORT: String(port), NODE_ENV: 'test',
       FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password,
       FC_SECRET_KEY: crypto.randomBytes(32).toString('hex')
     },
     stdio: 'ignore'
   });
   for (let i = 0; i < 300; i++) {
-    try { if ((await fetch('http://127.0.0.1:3000/readyz')).ok) return; } catch (_) { /* attesa */ }
+    if (server.exitCode !== null) throw new Error('Server QA terminato durante l’avvio');
+    try { if ((await fetch(base + '/readyz')).ok) return; } catch (_) { /* attesa */ }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error('Server QA non pronto');

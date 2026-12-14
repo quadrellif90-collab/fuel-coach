@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.66.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.66.2** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -21,6 +21,8 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/ADMIN.md` | `Docs/` | pannello, credenziali, backup, canali, colori, altri host |
 | `Docs/RUNBOOK.md` | `Docs/` | qualcosa non va: guasti, ripristino, accessi, password dimenticate |
 | `Docs/SOLO-CLOUD.md` | `Docs/` | tutto nel cloud a costo zero con quattro account, senza macchina: prove nella build, sveglia, backup, recupero password |
+| `Docs/HOSTING-GRATIS.md` | `Docs/` | **l'alternativa a costo zero**: Oracle Always Free + Coolify + Forgejo, macchina tua, nessun limite di ore, migrazione dei dati |
+| `Docs/SENZA-EMAIL.md` | `Docs/` | **il prodotto senza email**: cosa c'è già, Telegram come canale principale, Web Push, WhatsApp solo per rispondere |
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, limiti, errori |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |

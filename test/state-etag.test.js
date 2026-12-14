@@ -11,13 +11,13 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 test('HTTP: /api/state risponde 304 quando l’archivio non è cambiato', { timeout: 60000 }, async (t) => {
   const root = path.join(__dirname, '..');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-etag-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
-  const port = socket.address().port; await new Promise((resolve) => socket.close(resolve));
+  const port = portPick();
   const pass = crypto.randomBytes(18).toString('hex');
   const env = {
     ...process.env,
@@ -33,7 +33,7 @@ test('HTTP: /api/state risponde 304 quando l’archivio non è cambiato', { time
   });
   child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
   for (let attempt = 0; attempt < 300; attempt += 1) {
-    try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) break; } catch (_) { /* startup */ }
+    try { if (await waitReady(base)) break; } catch (_) { /* startup */ }
     if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

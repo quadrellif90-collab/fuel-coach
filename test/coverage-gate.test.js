@@ -30,6 +30,23 @@ test('senza riepilogo non si inventa una percentuale', function () {
   assert.equal(C.parse(''), null);
 });
 
+/* Da Node 24 il reporter usa `ℹ` al posto di `#` (F-053): con il solo `#` la
+   soglia non veniva confrontata con niente e la build si fermava per un errore
+   diverso, senza dire la percentuale. */
+test('il riepilogo si legge anche nel formato nuovo di Node (ℹ)', function () {
+  const output = [
+    'ℹ tests 846',
+    'ℹ pass 846',
+    'ℹ fail 0',
+    'ℹ start of coverage report',
+    'ℹ all files | 85.47 | 69.61 | 89.27 |',
+    'ℹ end of coverage report'
+  ].join('\n');
+  const parsed = C.parse(output);
+  assert.equal(parsed.percent, 85.47);
+  assert.equal(parsed.failures, 0);
+});
+
 test('la soglia di copertura ha una definizione sola, letta dalla build e dalla CI', function () {
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
   assert.match(dockerfile, /node scripts\/coverage\.js(?: |$)/m, 'la build non misura la copertura');

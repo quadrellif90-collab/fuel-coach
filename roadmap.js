@@ -158,7 +158,12 @@ const RULES = [
     { file: 'test/browser/ci/reliability.spec.js' }
   ] },
   { id: 'M6-03', evidence: [
-    { file: '.github/workflows/ci.yml', has: 'SOGLIA_COPERTURA=30' }
+    /* La soglia non vive più in `ci.yml`: è in `scripts/coverage.js`
+       (`DEFAULT_THRESHOLD`), che il workflow e la build chiamano. Due numeri
+       diversi sarebbero due verità, e per un periodo lo sono stati: la soglia
+       cieca su Node 24 (F-053) faceva passare una copertura non misurata. */
+    { file: 'scripts/coverage.js', has: 'DEFAULT_THRESHOLD = 30' },
+    { file: '.github/workflows/ci.yml', has: 'node scripts/coverage.js' }
   ] },
   { id: 'M6-04', evidence: [
     /* Il controllo di accessibilità non usa axe: è uno scenario Playwright senza
@@ -373,8 +378,10 @@ const RULES = [
 
   /* ---------- M13 — le rotte nuove si vedono in interfaccia ---------- */
   { id: 'M13-01', evidence: [
-    { file: 'extras-admin.js', has: 'function pane' },
-    { file: 'app.js', has: "{ id: 'sistema', label: 'Sistema' }" },
+    { file: 'extras-admin.js', has: 'function pane()' },
+    /* La scheda «Sistema» si dichiara in `app.js` come parte dell'elenco delle
+       schede amministrative, non più come oggetto `{id, label}` isolato. */
+    { file: 'app.js', has: "['sistema', 'Sistema']" },
     /* Lettura e applicazione: la riparazione passa dal pannello in due punti. */
     { file: 'extras-admin.js', has: '/api/admin/repairs', min: 2 },
     { file: 'test/admin-panel.test.js' }

@@ -1,5 +1,45 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 5.66.2 · la suite torna verde e la barra del telefono entra
+
+- **Versione 5.66.2**, non ancora in produzione: il deploy parte con il push su
+  `main` e va verificato con `/healthz` prima di dichiararlo pubblicato. Se il
+  deploy non è ancora avvenuto, la produzione è alla versione precedente.
+- **Cosa è cambiato rispetto alla 5.66.1**, in ordine di gravità:
+  - **F-055** — sotto i 380 px la barra inferiore perdeva «Altro» oltre il bordo
+    destro (332 px su 284 disponibili): l'unica via alle sezioni non in barra si
+    scopriva solo scorrendo. Le voci ora si dividono lo spazio, l'etichetta si
+    accorcia e l'altezza resta 52 px. Prova:
+    `test/browser/ci/responsive.spec.js` · «F-055».
+  - **F-056** — la prova del percorso coach cadeva a intervalli su WebKit, in un
+    punto diverso ogni volta, mentre la ripetizione subito dopo passava. Il
+    percorso toccava il comando della schermata successiva mentre `render()`
+    stava sostituendo i nodi. Ora aspetta condizioni vere (scheda atleta
+    visibile con le sue schede), non la velocità del motore.
+    `test/browser/product-staff-flow.js`.
+  - **F-048–F-050** chiusi, non più «aperto»: erano corretti ma la prova non era
+    mai stata eseguita qui.
+- **`test/browser/playwright.config.js` accetta `FC_CHROMIUM_PATH`.** Dove la
+  revisione di Chromium pretesa da `@playwright/test` 1.56.1 non è scaricabile
+  ma un Chromium completo è già installato, si indica l'eseguibile e la suite
+  gira. Senza la variabile il comportamento è quello di sempre (build e CI).
+- **Verifica eseguita:** `npm test` 847/847 a concorrenza piena, copertura
+  85,47% (soglia 30%), `node scripts/audit-plan.js --check` e
+  `node scripts/audit-routes.js --check` a exit 0; suite browser 50/50 su
+  Chromium 1234 e WebKit 2215 (25 per motore: `a11y`, `reliability`,
+  `responsive`, `staff-roles`). Nessun Docker su questa macchina:
+  `Dockerfile` e `Dockerfile.browser` non sono stati costruiti qui.
+- **Nuovi documenti:**
+  [HOSTING-GRATIS.md](HOSTING-GRATIS.md) — Oracle Always Free A1 + Coolify +
+  Forgejo, tutto a costo zero, con la migrazione dei dati e i limiti dichiarati;
+  [SENZA-EMAIL.md](SENZA-EMAIL.md) — cosa il codice sa già fare senza email,
+  Telegram come canale principale, Web Push come rinforzo, WhatsApp solo per
+  rispondere.
+- **Prossimo lavoro sul prodotto**, in ordine: (1) collegamento Telegram guidato
+  con token monouso (`/start <token>` sul webhook esistente); (2) Web Push con
+  VAPID e handler `push`/`notificationclick` in `sw.js`; (3) se serve l'email,
+  dominio + Resend verificato, per ultimo perché è l'unico passo che costa.
+
 ## Ripresa 5.66.0 · sei interfacce operative
 
 - L’utente ha approvato tutte le direzioni come interfacce selezionabili. Il

@@ -11,14 +11,14 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 test('HTTP: la separazione dei compiti è accesa di default e comanda il pannello', { timeout: 60000 }, async t => {
   const root = path.join(__dirname, '..');
   fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true });
   const directory = fs.mkdtempSync(path.join(root, 'artifacts', 'duties-http-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
-  const port = socket.address().port; await new Promise(resolve => socket.close(resolve));
+  const port = portPick();
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
   const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '' };
@@ -29,7 +29,7 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   async function start() {
     child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
     for (let attempt = 0; attempt < 300; attempt++) {
-      try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(500) })).ok) return; } catch (_) { /* avvio */ }
+      try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
       if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
       await new Promise(resolve => setTimeout(resolve, 100));
     }

@@ -1,18 +1,28 @@
 # Dove siamo — il registro del controllo a tappeto
 
-**Revisione UI successiva alla 5.64.153.** Sul ramo di lavoro sono registrati
-F-048–F-050 e i relativi scenari Playwright. La correzione è nella copia di
-lavoro, in attesa di un rilascio verificato. L'esito storico A9 della
-5.64.153 qui sotto resta il riferimento per quella versione.
+**Revisione UI chiusa in 5.66.2.** F-048–F-050 sono corretti e tenuti chiusi da
+prove eseguite, non da correzioni in attesa: la suite browser è stata eseguita
+qui con Chromium 1234 e WebKit 2215, 50 prove verdi (25 per motore) sui quattro
+scenari `a11y`, `reliability`, `responsive`, `staff-roles`. In questa ripresa si
+è chiuso anche il sesto giro di difetti della suite: F-051 e F-052 (porte di
+prova contese e lettura di `state.json` prima dell'archivio), F-053 (soglia di
+copertura cieca da Node 24) e F-054 (porta 3000 fissa nella suite browser). Il
+difetto trovato durante la verifica a 320 px — «Altro» fuori dal bordo della
+barra inferiore — è F-055; quello trovato eseguendo la suite su WebKit — il
+percorso coach che cadeva fra due ridisegni — è F-056. Entrambi corretti con la
+prova davanti, rossa prima e verde dopo.
 
-Ultimo aggiornamento: 14/12/2026 — **5.64.153 in produzione**: commit `150fe7f`
-pushato su `main`, build `bld-dcfss78u01pc73brf450` `succeeded`, sonda
-`/healthz` → `5.64.152` e `/opsz` con `cron`, `backup` e `snapshot` verdi.
-**A9 è verificato**: la suite browser è stata eseguita qui, in Docker
-(`Dockerfile.browser`), su Chromium e WebKit, ed è verde — invito senza
-ricaricare (F-005), 1280/834/320 px, modale, menu profilo, zoom al 200%
-(F-047 corretto in questa ripresa) e controlli di accessibilità. A1–A8 e A10–A14
-verificati con le prove Node e HTTP. Della preview privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate: la prova autenticata è quella in Docker, non quella ispezione.
+Ultimo aggiornamento: 14/12/2026 — **5.66.2 nel repository**, non ancora in
+produzione: il deploy su Render parte con il push su `main` e va verificato con
+`/healthz` prima di dichiararlo pubblicato. Il riferimento storico della 5.64.153
+(commit `150fe7f`, build `bld-dcfss78u01pc73brf450`, sonda `/healthz` →
+`5.64.152`) resta sotto, nelle onde.
+**A9 è verificato** in 5.64.153 (Docker, Chromium e WebKit) e **ri-verificato**
+in 5.66.2 con il Chromium locale: F-047 (zoom 200%), F-048 (menu Profilo),
+F-049 (Altro e secondo dialogo), F-050 (scala degli spazi), F-055 (barra a 320
+px), F-005 (invito senza ricaricare) e le sei interfacce. A1–A8 e A10–A14
+restano verificati dalle prove Node e HTTP elencate nei fronti. Della preview
+privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -21,14 +31,14 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**A9 · Interfaccia, accessibilità e stati vuoti (onda 4) — chiusura browser:**
-distinguere il dispatch centrale di `data-act`, le azioni `x-*` dei moduli
-extras e i listener per altri attributi come `data-admin-tab`. Su QA Linux:
-prove Playwright `test/browser/ci/a11y.spec.js`,
-`test/browser/ci/responsive.spec.js` (1280, 834 e 320 px),
-`test/browser/ci/staff-roles.spec.js` (compreso F-005) e
-`test/browser/ci/reliability.spec.js`; poi la suite completa. Correggere solo
-ciò che la prova smentisce, registrando prima il finding.
+**Rilascio della 5.66.2.** Il codice è pronto e verificato in locale; manca la
+pubblicazione: commit su `main`, push, attesa della build Render e controllo di
+`/healthz` → `5.66.2` e della pagina `/opsz` (`cron` e `backup` verdi). Poi
+allineare `Docs/AGENT-HANDOFF.md` al rilascio reale, che oggi parla della
+5.66.0 e della PR #14. Se la build cade, la causa si legge nei suoi passi: in
+questa ripresa le prove Node sono verdi tre giri su tre e la soglia di
+copertura misura 85.47%, quindi un rosso in build è un difetto nuovo, non il
+residuo dei quattro fix.
 
 ## Riscontro statico A9
 
@@ -39,18 +49,38 @@ ciò che la prova smentisce, registrando prima il finding.
 - `data-admin-tab`, `data-nav`, `data-tab` e `data-athlete` sono gestiti in
   `app.js`; le famiglie `data-ai`, `data-gov`, `data-coaching`, `data-cal-*`,
   `data-conn-*`, `data-cm-*`, `data-clinic-*`, `data-mfa` e `data-passkey`
-  hanno listener nei moduli. Resta da verificare in browser cosa fanno i
-  controlli, compresi gli stati vuoti e i listener diretti di form e tastiera.
+  hanno listener nei moduli, e gli scenari autenticati li percorrono davvero
+  (clinica, radar, ricette, diario veloce, approvazione gara, «Altro»).
 - Rimossi i sette `case` senza produttore (F-032); `setupPass` è rimasto fuori
   dalla pulizia, dato il controllo esistente sul dispatch prima dell'accesso.
   Nel solo fallback Ricette è sparito il pulsante non operativo (F-033).
 - Tab è confinato nel modale (F-034); il menu profilo dichiara lo stato,
-  sposta il fuoco e si chiude con Escape (F-035). Rimossi i rami Connessioni
-  per controlli mai generati (F-037). Le prove runtime in browser restano
-  da eseguire; F-036 resta aperto.
+  sposta il fuoco e si chiude con Escape (F-035, F-048). Rimossi i rami
+  Connessioni per controlli mai generati (F-037). F-036 è chiuso con la prova
+  runtime (inventario statico completo + suite browser).
 - A10 verificato (F-038–F-040), A12 verificato (F-006, F-041, F-042),
   A13 verificato con misure a 200 atleti, A14 verificato con installazione
   da zero su archivio temporaneo (F-043).
+- **5.66.2 — verifica locale ripetuta con il Chromium già installato** (rev.
+  1234) **e con WebKit 2215** (la rev. 1194 di Chromium richiesta da
+  `@playwright/test` 1.56.1 non è scaricabile qui: `FC_CHROMIUM_PATH` punta al
+  Chromium completo già presente). `a11y.spec.js` 6/6, `reliability.spec.js`
+  7/7, `responsive.spec.js` 6/6, `staff-roles.spec.js` 6/6 — 25 prove per
+  motore, 50 in tutto, verdi su entrambi. Le sei interfacce non producono
+  scorrimento orizzontale a 1280, 834 e 320 px (`scrollWidth === clientWidth`
+  su tutte e sette le modalità, Classico compreso). Il popup «Altro» ha nome
+  accessibile, selettore Interfaccia e comandi account.
+- **F-055**, trovato in questa verifica: a 320 px la barra inferiore offriva
+  284 px e le cinque voci ne volevano 326, quindi «Altro» usciva dal bordo
+  (332 px) e si raggiungeva solo scorrendo. Corretto con una regola sotto i
+  380 px; la prova è rossa senza la regola («Altro esce a destra della barra»,
+  332.2 > 309) e verde con.
+- **F-056**, trovato eseguendo la suite su WebKit: il percorso coach cadeva a
+  intervalli e in punti diversi (`[data-product="review"]`, `#reviewNote`,
+  `#loginUser`), mentre la ripetizione subito dopo passava. Causa: il percorso
+  toccava il comando della schermata successiva mentre `render()` stava
+  sostituendo i nodi. Corretto aspettando condizioni vere (scheda atleta
+  visibile con le sue schede); cinque giri consecutivi verdi su WebKit.
 - Inventario statico completato: tutti i `data-act` con gestore; namespace
   dinamici (`data-coaching`, `data-gov`, `data-ai`, `data-share`,
   `data-admin-system`, clinica in `change`) coperti, incluso `staff-role`
@@ -59,41 +89,32 @@ ciò che la prova smentisce, registrando prima il finding.
   in un browser vero): nessun overflow orizzontale (misurato su
   `getBoundingClientRect`: card entro 416/430 px), campi etichettati, pulsanti
   nominati, toggle password con `aria-pressed`, nessun tabindex positivo,
-  bersagli ≥24 px; anche con caratteri a 20 px nessun overflow. Lo screenshot
-  a piena larghezza appariva tagliato solo per la scala di rendering
-  (`devicePixelRatio` 3): le misure lo smentiscono, e uno screenshot in primo
-  piano a 430 px conferma la card interamente visibile. Chromium sul Mac remoto
-  va in SIGSEGV (headless shell) o SIGABRT (build completa: Crashpad non può
-  registrarsi su Mach per `Permission denied` nella sandbox; provati anche
-  `CRASHPAD_DISABLE=1`, `--disable-dev-shm-usage`, `--headless=new` e
-  `--disable-crash-reporter`: stesso abort in bootstrap Mach) in ogni
-  configurazione e WebKit abortisce: la prova autenticata Playwright (F-005,
-  320 px esatti, Tab/menu a runtime) resta da eseguire su Linux; il workflow
-  GitHub `browser` è pronto ma solo manuale (`workflow_dispatch`, billing) e
-  il Dockerfile non esegue Playwright. Run-book chiuso: su Linux
-  `npm test --prefix test/browser` (tutta la suite) oppure, se si vuole prima
-  il sottoinsieme, `-- -g 'F-005|320 px|F-034|F-035'`; poi, se verde, A9 si
-  chiude e F-005/F-036 si segnano corretti con quella prova.
+  bersagli ≥24 px; anche con caratteri a 20 px nessun overflow.
 
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  nessuno sul codice. La suite browser si esegue qui, con
-                        `docker build -f Dockerfile.browser -t fuel-coach-browser .`
-                        (Chromium e WebKit, dati e password generati al volo).
-Fronte e passo:         A9 · onda 4 · chiuso con la prova browser in Docker;
-                        restano aperti solo i difetti che la prova smentisce.
-Cosa ho verificato:     A9 con la suite browser in Docker, Chromium e WebKit
-                        verdi: F-005 (invito senza ricaricare), 1280/834/320 px,
-                        modale e menu profilo, zoom 200% (F-047, corretto in
-                        questa ripresa) e controlli di accessibilità. A10/A12/A13/
-                        A14 chiusi con prove HTTP/Node; A11 chiuso due volte con
-                        il deploy davanti (F-045 in 5.64.149, F-046 in 5.64.152).
-Cosa NON ho verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop»
-                        compreso): il meccanismo è coperto da una funzione pura con
-                        quattro user-agent reali, non da un dispositivo.
-Rischio lasciato:       nessun difetto aperto. Produzione, repository e preview
-                        restano allineati alla 5.64.153, da verificare a ogni rilascio.
+Prossimo passo esatto:  pubblicare la 5.66.2: commit su `main`, push, build
+                        Render, `/healthz` → 5.66.2 e `/opsz` con cron/backup
+                        verdi. Poi allineare `Docs/AGENT-HANDOFF.md`.
+Fronte e passo:         A9 · onda 6 · chiuso in locale con 25 prove browser;
+                        F-048–F-050 e F-055 corretti con la prova davanti.
+Cosa ho verificato:     a11y 6/6, reliability 7/7, responsive 6/6,
+                        staff-roles 6/6 su Chromium 1234 **e** WebKit 2215
+                        (50 prove); «coach» cinque giri di fila su WebKit dopo
+                        F-056; `npm test` 847/847 a concorrenza piena;
+                        copertura 85.47% (soglia 30%) con
+                        `node scripts/coverage.js`; `node scripts/audit-plan.js
+                        --check` e `node scripts/audit-routes.js --check` a
+                        exit 0.
+Cosa NON ho verificato: nessun iPhone o iPad fisico («Sito desktop» compreso);
+                        nessun Docker su questa macchina, quindi `Dockerfile` e
+                        `Dockerfile.browser` non sono stati costruiti qui; la
+                        build Render della 5.66.2 non è ancora partita.
+Rischio lasciato:       nessun difetto aperto. La produzione è ancora alla
+                        versione precedente finché il deploy non parte; il
+                        registro dice 5.66.2 perché è la versione del codice,
+                        non del sito.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -116,19 +137,21 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | verificato | Prova browser in Docker (`Dockerfile.browser`, Chromium e WebKit, verdi): `staff-roles.spec.js` (F-005: invito senza canali, card in Atleti senza ricaricare), `reliability.spec.js` (priorità, decisione e approvazione gara, zoom 200% e tastiera — F-047 corretto), `responsive.spec.js` (1280, 834 e 320 px), `a11y.spec.js` (lingua, etichette, nomi, simboli, ordine di tabulazione, regioni). F-035 e F-036 chiusi con quella prova; F-034 chiuso dal modale | 5.64.153 | 14/12/2026 | — |
+| A9 | 4 | verificato | **5.66.2, prova browser locale su Chromium 1234 e WebKit 2215**: `a11y.spec.js` 6/6, `reliability.spec.js` 7/7 (compresi F-047 zoom 200%, F-048 menu Profilo, F-049 Altro e secondo dialogo, F-050 scala degli spazi, F-056 percorso coach stabile), `responsive.spec.js` 6/6 (1280/834/320 px, sei interfacce, F-055 barra inferiore), `staff-roles.spec.js` 6/6 (F-005). 50 prove, 25 per motore | 5.66.2 | 14/12/2026 | — |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |
 | A13 | 2 | verificato | test/a13-scale.test.js · 200 atleti: /api/state ~298 kB sotto la soglia 8 MB, 304 senza corpo, soglie 8/20 MB in Panoramica; tetti di diario/acqua/notifiche/audit/coda nel codice | 5.64.141 | 12/12/2026 | — |
 | A14 | 5 | verificato | test/a14-delivery.test.js · installazione da zero su archivio temporaneo (admin, staff dal pannello, invito senza canali, reset demo), pacchetto completo, PROVENANCE rigenerato (F-043 chiuso) | 5.64.141 | 12/12/2026 | — |
 
-Fuori dalla tabella, ma da sapere: **nessun difetto è aperto**. F-005 e F-036
-si chiudono in 5.64.153 con la prova browser in Docker; F-045, F-046 e F-047 sono
-chiusi con il deploy e la prova davanti.
-I chiusi con prova sono `F-001`–`F-005`, `F-006`, `F-007`, `F-009`–`F-047`
-(47 difetti); `F-008` è chiuso «senza difetto». `F-005`, `F-036` e `F-034`/`F-035`
-sono passati da «corretto senza prova»/statico a «corretto» con la prova browser.
+Fuori dalla tabella, ma da sapere: **nessun difetto è aperto**. In 5.66.2 sono
+chiusi con la prova davanti F-048, F-049, F-050 (difetti dell'interfaccia
+rimasti `aperto` solo perché la prova non era mai stata eseguita qui) e F-055
+(barra inferiore a 320 px, trovato durante questa verifica). F-045, F-046 e
+F-047 restano chiusi con il deploy e la prova davanti.
+I chiusi con prova sono `F-001`–`F-055`; `F-008` è chiuso «senza difetto» perché
+il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
+`node scripts/audit-plan.js` («chiusi con prova», «chiusi senza prova»).
 
 ## Onde
 
@@ -140,6 +163,7 @@ sono passati da «corretto senza prova»/statico a «corretto» con la prova bro
 | 3 | 5.64.122–5.64.137 | 12/12/2026 | A4 verificato (F-015–F-017), A5 verificato (F-018–F-020), A6 verificato (F-021), A8 verificato in preview (F-022 e F-023 corretti con prova) |
 | 4 | 5.64.138–5.64.153 | 14/12/2026 | A7, A10, A12 e A13 verificati; **A9 verificato in 5.64.153** con la prova browser in Docker (Chromium e WebKit) e F-047 corretto |
 | 5 | 5.64.141–5.64.153 | 14/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; ripassata finale dentro 5.64.152–5.64.153 |
+| 6 | 5.66.1–5.66.2 | 14/12/2026 | F-051–F-054 (suite verde a ogni giro, soglia di copertura, porta della suite browser) e F-055 (barra a 320 px); F-048–F-050 chiusi con la prova browser eseguita in locale |
 
 ## Come si aggiorna questo file
 

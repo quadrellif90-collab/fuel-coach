@@ -12,9 +12,11 @@ const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
 const directory = path.join(root, 'artifacts', 'responsive-' + process.pid);
 const password = crypto.randomBytes(18).toString('hex');
-/* Porta diversa da 3000: l'altro scenario ha il suo server e i file girano
-   uno alla volta, ma due server sulla stessa porta si scontrerebbero. */
-const port = 3400 + (process.pid % 200);
+/* Porta diversa da quella della `baseURL` (vedi `port.js`): l'altro scenario ha
+   il suo server e i file girano uno alla volta, ma due server sulla stessa porta
+   si scontrerebbero. `sibling` sta nello stesso intervallo di `FC_QA_PORT`. */
+const { sibling } = require('./port.js');
+const port = sibling(1);
 const base = 'http://127.0.0.1:' + port;
 let server;
 
@@ -151,6 +153,46 @@ for (const size of [
     }
   });
 }
+
+/* La barra inferiore a 320 px: cinque voci, l'ultima è «Altro», cioè l'unica
+   via alle sezioni che non stanno in barra. Se esce dal bordo, chi ha un
+   telefono piccolo non la vede, perché la barra sembra ferma. */
+test('F-055: a 320 px le cinque voci della barra inferiore restano dentro il bordo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await login(page);
+  const box = await page.evaluate(() => {
+    const nav = document.getElementById('bottomnav');
+    if (!nav || getComputedStyle(nav).display === 'none') return { hidden: true };
+    const area = nav.getBoundingClientRect();
+    const items = Array.from(nav.querySelectorAll('button')).map((b) => {
+      const r = b.getBoundingClientRect();
+      return { label: (b.innerText || '').trim(), left: r.left, right: r.right, height: r.height };
+    });
+    return {
+      hidden: false,
+      navLeft: area.left,
+      navRight: area.right,
+      scroll: nav.scrollWidth,
+      client: nav.clientWidth,
+      items
+    };
+  });
+  expect(box.hidden, 'a 320 px la barra inferiore deve esserci').toBe(false);
+  /* Le quattro voci cambiano con il ruolo; l'ultima è sempre «Altro». */
+  expect(box.items.length, 'la barra inferiore ha quattro voci più Altro').toBe(5);
+  expect(box.items[box.items.length - 1].label, 'l\'ultima voce è Altro').toBe('Altro');
+  for (const item of box.items) {
+    expect(item.label.length, 'una voce della barra senza etichetta').toBeGreaterThan(0);
+    expect(item.left, item.label + ' esce a sinistra della barra')
+      .toBeGreaterThanOrEqual(box.navLeft - 1);
+    expect(item.right, item.label + ' esce a destra della barra')
+      .toBeLessThanOrEqual(box.navRight + 1);
+    expect(item.height, item.label + ' è più basso del bersaglio minimo')
+      .toBeGreaterThanOrEqual(44);
+  }
+  expect(box.scroll, 'la barra inferiore a 320 px deve entrare senza scorrimento')
+    .toBeLessThanOrEqual(box.client + 1);
+});
 
 test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

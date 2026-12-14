@@ -12,6 +12,8 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pick: portPick } = require('./port.js');
+const { ready: waitReady } = require('./wait.js');
 
 const root = path.join(__dirname, '..');
 
@@ -29,11 +31,7 @@ async function stop() {
 
 test.before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-a13-'));
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise((resolve) => socket.close(resolve));
+  const port = portPick();
   child = spawn(process.execPath, ['server.js'], {
     cwd: root,
     env: {
@@ -46,7 +44,7 @@ test.before(async () => {
   });
   base = 'http://127.0.0.1:' + port;
   for (let i = 0; i < 300; i += 1) {
-    try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(400) })).ok) return; } catch (_) { /* attesa */ }
+    try { if (await waitReady(base)) return; } catch (_) { /* attesa */ }
     if (child.exitCode !== null) throw new Error('server terminato');
     await new Promise((r) => setTimeout(r, 100));
   }

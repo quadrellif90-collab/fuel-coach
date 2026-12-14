@@ -1,14 +1,22 @@
 # Solo cloud, a costo zero, senza workstation
 
 Come è impostato tutto con **quattro account** e nessuna macchina da tenere accesa
-o da amministrare. Aggiornato con la versione 4.44.55.
+o da amministrare. Aggiornato con la versione 5.66.2.
+
+> **Due strade, entrambe a costo zero.** Questa pagina descrive la pila attuale
+> (Render + Supabase + Resend): è la più semplice, un push e basta. Se i limiti
+> del piano gratuito di Render (750 ore per un solo servizio) o la sospensione
+> di Supabase per inattività diventano stretti, la via alternativa è
+> [HOSTING-GRATIS.md](HOSTING-GRATIS.md): Oracle Always Free + Coolify + Forgejo,
+> una macchina tua, nessun limite di ore e nessun servizio obbligatorio.
+> Per togliere la dipendenza dalle email vedi [SENZA-EMAIL.md](SENZA-EMAIL.md).
 
 | Account | Cosa fa | Cosa configuri (una volta) |
 |---|---|---|
 | **GitHub** | solo il codice: repository privato | niente; si pusha dall'app |
 | **Render** | costruisce l'immagine, esegue i controlli e le prove, tiene il servizio, l'HTTPS e il health check | le variabili d'ambiente |
 | **Supabase** | archivio (stato dell'app), storico delle copie e Storage (allegati e copie giornaliere) | URL e chiave di servizio |
-| **Resend** | email di password e recupero | chiave e mittente |
+| **Resend** (facoltativo) | email di password e recupero | chiave e mittente; senza, il prodotto funziona lo stesso |
 
 Nessun altro servizio: niente GitHub Actions, niente pinger, niente runner,
 niente macchina di chi sviluppa.

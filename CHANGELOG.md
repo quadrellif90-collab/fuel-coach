@@ -1,5 +1,63 @@
 # Changelog
 
+## 5.66.2 — 2026-12-14 · La barra del telefono entra, e i tre difetti dell'interfaccia si chiudono
+
+- **A 320 px «Altro» non è più fuori dalla barra.** Cinque voci da 60 px con
+  `white-space:nowrap` occupavano 326 px in una barra che ne offriva 284:
+  l'ultima, cioè l'unica che apre le sezioni non presenti in barra, finiva oltre
+  il bordo destro e si scopriva solo scorrendo una barra che sembra ferma.
+  Sotto i 380 px le voci ora si dividono lo spazio e l'etichetta si accorcia con
+  i puntini; l'altezza resta 52 px, sopra il bersaglio minimo (F-055).
+- **F-048, F-049 e F-050 chiusi con la prova davanti.** Il menu Profilo
+  dell'atleta annuncia l'apertura sul pulsante visibile e torna lì dopo Escape;
+  il popup Altro prende il nome dal titolo e restituisce il fuoco al trigger
+  giusto quando si apre un secondo dialogo; la scala degli spazi è tornata
+  valida, quindi la distanza fra i controlli è di nuovo 8 px.
+- Verifica browser con il Chromium già installato (rev. 1234) e con WebKit
+  2215: `a11y`, `reliability`, `responsive` e `staff-roles` — 50 prove verdi,
+  25 per motore. La suite Node è a 847/847.
+- **La prova del percorso coach non è più instabile su WebKit** (F-056). Il
+  percorso cliccava «Apri scheda» e toccava subito il comando successivo,
+  mentre la pagina si ridisegna per intero: su WebKit il clic cadeva fra due
+  disegni e il locator aspettava un nodo mai dipinto. Ora aspetta che la scheda
+  atleta sia visibile con le sue schede, non che il motore sia veloce.
+- `test/browser/playwright.config.js` accetta `FC_CHROMIUM_PATH`: dove la
+  revisione pretesa da Playwright non è scaricabile ma un Chromium completo è
+  già installato, la suite gira lo stesso. Senza la variabile non cambia nulla.
+- **La roadmap non perde più passi da sola** (F-057). Due passi chiusi (M6-03,
+  soglia di copertura; M13-01, scheda Sistema) risultavano aperti perché
+  `roadmap.js` cercava stringhe che il codice aveva rinominato: la soglia è in
+  `scripts/coverage.js`, la scheda è una voce di `ADMIN_TABS`. Ancore aggiornate:
+  torna 79/91 (87%).
+- Nuove guide: [Docs/HOSTING-GRATIS.md](Docs/HOSTING-GRATIS.md) (Oracle Always
+  Free + Coolify + Forgejo, a costo zero, con migrazione dei dati) e
+  [Docs/SENZA-EMAIL.md](Docs/SENZA-EMAIL.md) (Telegram come canale principale,
+  Web Push come rinforzo, WhatsApp solo per rispondere).
+
+## 5.66.1 — 2026-12-14 · La suite torna verde a ogni giro, e la soglia misura di nuovo
+
+- **La suite Node non è più rossa a caso.** Ventidue file di prova aprivano un
+  socket sulla porta 0, ne leggevano il numero e la chiudevano prima di passarla
+  a `server.js`: con la concorrenza di default due file potevano prendere la
+  stessa porta, il secondo server non nasceva e il login finiva sul primo (F-051).
+  Ora la porta viene dal processo (`test/port.js`), quindi file diversi non si
+  contendono il numero. Tre giri consecutivi a concorrenza piena: 846/846.
+- **L'attesa dell'archivio guarda il dato vero.** Le prove aspettavano `/healthz`,
+  che risponde 200 appena il processo ascolta, e leggevano `state.json` prima che
+  `initStorage()` l'avesse scritto (F-052). L'attesa ora guarda il campo `ready`
+  (`test/wait.js`) e non usa `/readyz`, che chiama `wakeScheduledWork()` e scrive
+  la copia giornaliera prima del momento voluto da `offsite-restore`.
+- **La soglia di copertura misura di nuovo.** `scripts/coverage.js` leggeva solo
+  il marcatore TAP `#`, mentre da Node 24 il reporter usa `ℹ`: la soglia non
+  veniva confrontata con niente e la build usciva con «riepilogo non trovato»
+  (F-053). Il marcatore ora è indifferente; la build stampa «Copertura righe
+  85.47% (soglia 30%), prove 846/846».
+- **La suite browser non dipende più dalla porta 3000.** La porta vive in
+  `test/browser/ci/port.js` (`FC_QA_PORT`), `playwright.config.js` la legge da lì
+  e gli scenari dicono se un altro servizio la occupa, invece di cadere in
+  quindici con «Server QA non pronto» (F-054).
+- Registro dell'audit: F-051–F-054 aggiunti e chiusi con la prova davanti.
+
 ## 5.66.0
 
 - Sei interfacce personali che cambiano barre, struttura e priorità nelle

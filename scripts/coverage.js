@@ -27,20 +27,27 @@ function readStep() {
   catch (e) { return ''; }
 }
 
-/* Riga del riepilogo: `# all files | 42.5 | ...`. La forma cambia fra le
-   versioni di Node, quindi la riga si cerca per nome e si legge il campo dopo la
-   prima barra — non una posizione fissa dentro il testo. */
+/* Riga del riepilogo: `# all files | 42.5 | ...` su Node 20/22,
+   `ℹ all files | 42.5 | ...` da Node 24 (il marcatore TAP `#` è diventato
+   `ℹ`, e la suite di riepilogo `# tests`/`# pass`/`# fail` è diventata
+   `ℹ tests`/`ℹ pass`/`ℹ fail`). Con il solo `#` la soglia non misurava più
+   niente sui Node nuovi e la build passava per un errore diverso: ora il
+   marcatore è indifferente e la percentuale si legge sempre dal campo dopo la
+   prima barra, non da una posizione fissa. */
+const SUMMARY_MARK = '(?:#|ℹ)';
+const SUMMARY_LINE = new RegExp('^' + SUMMARY_MARK + '\\s*all files\\s*\\|');
+
 function parse(output) {
   const text = String(output || '');
   const line = text.split('\n').filter(function (row) {
-    return /^#\s*all files\s*\|/.test(row);
+    return SUMMARY_LINE.test(row);
   }).pop();
   if (!line) return null;
   const fields = line.split('|');
   if (fields.length < 2) return null;
   const percent = Number(fields[1].trim());
   if (!Number.isFinite(percent)) return null;
-  const failed = /^#\s*fail\s+(\d+)/m.exec(text);
+  const failed = new RegExp('^' + SUMMARY_MARK + '\\s*fail\\s+(\\d+)', 'm').exec(text);
   return {
     percent: percent,
     failures: failed ? Number(failed[1]) : 0,
@@ -50,8 +57,10 @@ function parse(output) {
   };
 }
 
+/* Stesso marcatore indifferente per i conteggi (`tests`, `pass`, `fail`):
+   su Node 24+ il prefisso è `ℹ`, su Node 20/22 è `#`. */
 function lineCount(output, name) {
-  const found = new RegExp('^#\\s*' + name + '\\s+(\\d+)', 'm').exec(String(output || ''));
+  const found = new RegExp('^' + SUMMARY_MARK + '\\s*' + name + '\\s+(\\d+)', 'm').exec(String(output || ''));
   return found ? Number(found[1]) : 0;
 }
 
