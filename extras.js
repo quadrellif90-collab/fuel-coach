@@ -237,7 +237,7 @@
        resta lì, senza occupare spazio. */
     var nearRace = window.FCProductView && window.FCProductView.racePick
       ? window.FCProductView.racePick(currentAthlete(), X.today()) : null;
-    var raceFirst = window.FCTheme.workspace() === 'race' || !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
+    var raceFirst = FC.workspace() === 'race' || !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
     var primary = ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
     function link(t) {
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
@@ -454,7 +454,7 @@
       athlete: ['nutrition', 'actions', 'monitoring', 'week', 'support'],
       review: ['nutrition', 'actions', 'week', 'monitoring', 'support']
     };
-    var profile = window.FCTheme.workspace();
+    var profile = FC.workspace();
     var order = ordering[profile] || ['actions', 'nutrition', 'monitoring', 'week', 'support'];
     var raceLink = profile === 'race'
       ? '<button class="btn" data-x-tab="gara">Apri il piano gara</button>'

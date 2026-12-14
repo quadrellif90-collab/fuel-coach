@@ -14,9 +14,10 @@ function browser(saved, dark) {
   const document = {
     documentElement: { getAttribute: key => attrs[key], setAttribute: (key, value) => { attrs[key] = value; }, style: { setProperty: (key, value) => { vars[key] = value; } } },
     querySelectorAll: selector => selector.startsWith('meta') ? [meta] : [],
-    addEventListener: (name, fn) => { listeners[name] = fn; }
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    dispatchEvent: event => { if (listeners[event.type]) listeners[event.type](event); }
   };
-  const context = { document, localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) }, window: { matchMedia: () => media, addEventListener: (name, fn) => { listeners[name] = fn; } } };
+  const context = { document, Event, localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) }, window: { matchMedia: () => media, addEventListener: (name, fn) => { listeners[name] = fn; } } };
   context.self = context;
   vm.runInNewContext(fs.readFileSync(require.resolve('../theme.js'), 'utf8'), context);
   context.FCTheme.boot();
@@ -58,6 +59,25 @@ test('le altre schede applicano modalità e tavolozza aggiornate', () => {
   b.storage.set('fc_palette', JSON.stringify({ cream: '#F4ECDD', red: '#305899', charcoal: '#2A2C2E' }));
   b.listeners.storage({ key: 'fc_palette' });
   assert.notEqual(b.vars['--accent'], before);
+});
+
+test('le sei interfacce sono personali e Classico ripristina la palette del sito', () => {
+  const b = browser('dark', false);
+  let changes = 0;
+  b.listeners['fc-workspace-change'] = () => { changes += 1; };
+  const accent = b.vars['--accent'];
+  for (const id of ['desk', 'calendar', 'athlete', 'review', 'race', 'settings']) {
+    assert.equal(b.theme.setWorkspace(id), id);
+    assert.equal(b.attrs['data-workspace'], id);
+    assert.equal(b.attrs['data-theme'], 'dark');
+    assert.equal(b.storage.get('fc_workspace'), id);
+  }
+  assert.notEqual(b.vars['--accent'], accent);
+  assert.equal(changes, 6);
+  b.storage.set('fc_workspace', 'sconosciuto');
+  b.listeners.storage({ key: 'fc_workspace' });
+  assert.equal(b.attrs['data-workspace'], 'classic');
+  assert.equal(b.vars['--accent'], accent);
 });
 
 test('un theme.js precedente non blocca preferenze e cambio tema', () => {

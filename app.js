@@ -632,6 +632,10 @@
     else window.FCTheme.refreshMode();
   };
   /* Compatibilità con schede PWA che hanno ancora il vecchio theme.js. */
+  FC.workspace = function () {
+    return window.FCTheme && typeof window.FCTheme.workspace === 'function' ? window.FCTheme.workspace() : 'classic';
+  };
+
   FC.themePreference = function () {
     if (window.FCTheme && typeof window.FCTheme.preference === 'function') return window.FCTheme.preference();
     try {
@@ -1202,7 +1206,7 @@
       '<div class="workspace-listing"><div class="workspace-roster"><div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
         '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '"></div>' +
       '<div class="ath-grid">' + cards + '</div></div>' +
-      workspaceOverview(window.FCTheme.workspace(), list, todayIdx, awaiting) + '</div>';
+      workspaceOverview(FC.workspace(), list, todayIdx, awaiting) + '</div>';
   }
 
   function workspaceMetric(label, content, numeric) {

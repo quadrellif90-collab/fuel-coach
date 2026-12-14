@@ -64,6 +64,7 @@
   }
 
   function setWorkspace(value, remember) {
+    var previous = selectedWorkspace;
     selectedWorkspace = workspaceId(value);
     if (remember !== false) {
       try { localStorage.setItem(WORKSPACE_KEY, selectedWorkspace); } catch (e) { /* navigazione privata */ }
@@ -73,7 +74,7 @@
       select.value = selectedWorkspace;
     });
     refreshMode();
-    document.dispatchEvent(new Event('fc-workspace-change'));
+    if (previous !== selectedWorkspace) document.dispatchEvent(new Event('fc-workspace-change'));
     return selectedWorkspace;
   }
 
