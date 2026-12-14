@@ -1,8 +1,16 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 12/12/2026 — 5.64.141 committata (`aba0e3a`), pushatа e in produzione (sonda `/healthz` → 5.64.141, `/opsz` ok). A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
+Ultimo aggiornamento: 13/12/2026 — 5.64.148 pronta (interfaccia: ⌘K, login essenziale, striscia «Oggi», Inbox unica, diario rapido, scheda a colonne, «La mia gara»). A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
 
 Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
+
+## Interfaccia — 5.64.142 → 5.64.148
+
+- **5.64.148 · «La mia gara»**: sezione `gara` per l’atleta e per lo staff (scheda atleta), con conto alla rovescia, data/ora/durata, stato dell’approvazione, carboidrati e liquidi per ora ricavati dalle righe del piano (mai stimati), sequenza dei rifornimenti, indicazioni concordate e le azioni esistenti; per lo staff «Approva il piano» finché è bozza. Sulla home dell’atleta una riga annuncia la gara solo se è davanti. Nessuna rotta nuova: si riusano `race-new`/`race-edit`/`race-approve`/`race-download`/`race-print` di `extras-product.js`.
+- 5.64.147 · scheda atleta a colonne da 1000 px in su. 5.64.146 · diario rapido «Ripeti l’ultimo». 5.64.145 · Inbox unica del coach. 5.64.144 · striscia «Oggi» dell’atleta. 5.64.143 · login essenziale (F-044). 5.64.142 · comando rapido ⌘K.
+- Prove: `test/ui.test.js` per ciascuna (statiche). La prova runtime autenticata resta quella di A9.
+- **Non verificato**: nessuna di queste schermate è stata aperta con una sessione vera in preview; le prove sono statiche (presenza, struttura, CSS) e la suite Node non è stata rieseguita da questo device dopo la 5.64.148.
+
 
 ## Audit A10/A12/A13/A14 — 5.64.141
 

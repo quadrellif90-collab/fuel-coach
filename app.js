@@ -1255,7 +1255,7 @@
     /* Gli stessi tab che vede l'atleta (diario, allenamenti, ricette) accanto a
        quelli che solo il coach ha: così vede tutto e può inserire ciò che
        spetta a lui, senza scrivere al posto dell'atleta. */
-    var tabs = [['piano', 'Piano'], ['diario', 'Diario'], ['allenamenti', 'Allenamenti'], ['fisiologia', 'Check-in e test'], ['radar', 'Radar'], ['clinica', 'Salute'], ['ricette', 'Ricette'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
+    var tabs = [['piano', 'Piano'], ['gara', 'Gara'], ['diario', 'Diario'], ['allenamenti', 'Allenamenti'], ['fisiologia', 'Check-in e test'], ['radar', 'Radar'], ['clinica', 'Salute'], ['ricette', 'Ricette'], ['profilo', 'Profilo'], ['note', 'Messaggi'], ['progressi', 'Progressi']];
     var tabHtml = tabs.map(function (t) {
       var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
       var badge = (t[0] === 'note' && noteCount) ? ' <span class="chip" style="padding:0 6px">' + noteCount + '</span>' : '';
@@ -1265,6 +1265,7 @@
 
     var body = '';
     if (UI.tab === 'diario') body = window.FCCoachViews ? window.FCCoachViews.diary(a) : '<div class="empty-box">Diario non disponibile.</div>';
+    else if (UI.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, true) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (UI.tab === 'allenamenti') body = window.FCCoachViews ? window.FCCoachViews.activities(a) : '<div class="empty-box">Allenamenti non disponibili.</div>';
     else if (UI.tab === 'ricette') body = window.FCRecipesView && window.FCRecipesView.staffAthletePane ? window.FCRecipesView.staffAthletePane(a) : '<div class="empty-box">Ricette non disponibili.</div>';
     else if (UI.tab === 'fisiologia' && window.FCPhysiology) body = window.FCPhysiology.coachPane(a);

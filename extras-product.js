@@ -51,5 +51,95 @@
   if(act==='race-download'&&r)download(P.raceText(r),'fuel-coach-gara-'+r.date+'-v'+r.version+'.txt');
   if(act==='race-print'&&r){document.getElementById('printArea').textContent=P.raceText(r);document.getElementById('printArea').style.whiteSpace='pre-wrap';window.print();}
  });
- window.FCProductView={diary:diary,weekly:weekly,races:races,attention:attention,quality:quality,feedback:feedback};
+ /* «La mia gara»: la gara non è un modulo fra gli altri, è il giorno per cui
+    si allena. Una schermata sola con il conto alla rovescia, la strategia
+    oraria e — per il coach — un pulsante per approvare. I numeri si ricavano
+    dalle righe del piano: se una riga manca non si inventa niente. */
+ function raceRows(r){return list(r&&r.rows).filter(function(x){return x&&typeof x==='object';}).sort(function(x,y){return (Number(x.minute)||0)-(Number(y.minute)||0);});}
+ function raceMetrics(r){
+  var rows=raceRows(r);
+  var duration=rows.length?(Number(rows[rows.length-1].minute)||0):0;
+  var carbs=0,fluid=0;
+  rows.forEach(function(x){carbs+=Number(x.carbs)||0;fluid+=Number(x.fluid)||0;});
+  var hours=duration/60;
+  return {rows:rows,duration:duration,carbs:carbs,fluid:fluid,
+   carbPerHour:hours>0?Math.round(carbs/hours):null,
+   fluidPerHour:hours>0?Math.round(fluid/hours):null};
+ }
+ function raceDayDiff(date,today){
+  var a=Date.parse(String(date||'').slice(0,10)+'T00:00:00Z'),b=Date.parse(String(today||'').slice(0,10)+'T00:00:00Z');
+  if(isNaN(a)||isNaN(b))return null;
+  return Math.round((a-b)/86400000);
+ }
+ /* La gara da guardare: la prossima in calendario, altrimenti l'ultima corsa.
+    Senza piani non si mostra una schermata vuota ma come crearne uno. */
+ function racePick(a,today){
+  var all=list(a&&a.raceStrategies).filter(function(r){return r&&r.date;});
+  var next=all.filter(function(r){return String(r.date).slice(0,10)>=today;}).sort(function(x,y){return String(x.date).localeCompare(String(y.date));})[0];
+  if(next)return {race:next,upcoming:true,days:raceDayDiff(next.date,today)};
+  var past=all.slice().sort(function(x,y){return String(y.date).localeCompare(String(x.date));})[0];
+  return past?{race:past,upcoming:false,days:raceDayDiff(past.date,today)}:null;
+ }
+ function raceChip(r){return r.status==='approved'?'<span class="chip ok">Approvato dal coach</span>':'<span class="chip warn">Bozza: in attesa del coach</span>';}
+ function raceCountdown(days){
+  if(days===null)return '<div class="race-count"><b>—</b><span>data da definire</span></div>';
+  if(days>1)return '<div class="race-count"><b>'+days+'</b><span>giorni al via</span></div>';
+  if(days===1)return '<div class="race-count"><b>1</b><span>giorno al via</span></div>';
+  if(days===0)return '<div class="race-count"><b>oggi</b><span>è il giorno della gara</span></div>';
+  return '<div class="race-count"><b>'+Math.abs(days)+'</b><span>'+(Math.abs(days)===1?'giorno fa':'giorni fa')+'</span></div>';
+ }
+ function racePlanList(m){
+  if(!m.rows.length)return '<p class="hint">Il piano non ha ancora righe di rifornimento: aggiungile con «Modifica» e ogni riga diventa un passaggio della giornata.</p>';
+  return '<ol class="race-plan">'+m.rows.map(function(x,i){
+   var prev=i?(Number(m.rows[i-1].minute)||0):0,at=Number(x.minute)||0;
+   return '<li><span class="race-at">'+at+'′</span><div class="grow"><b>'+esc(x.product||'Rifornimento')+'</b>'+
+    '<div class="hint">'+(Number(x.carbs)?Number(x.carbs)+' g carboidrati':'(carboidrati da definire)')+' · '+(Number(x.fluid)?Number(x.fluid)+' ml':'(liquidi da definire)')+(x.place?' · '+esc(x.place):'')+'</div></div>'+
+    (i?'<span class="race-gap">+'+(at-prev)+'′</span>':'')+'</li>';
+  }).join('')+'</ol>';
+ }
+ function raceScreen(a,staff){
+  var pick=racePick(a,X.today());
+  if(!pick){
+   return card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
+    '<div class="row wrap" style="gap:8px">'+button('race-new','Prepara un piano gara',a)+'<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button></div>');
+  }
+  var r=pick.race,m=raceMetrics(r);
+  var hero='<div class="race-hero">'+
+   raceCountdown(pick.days)+
+   '<h2>'+esc(r.title||'Gara')+'</h2>'+
+   '<p class="race-when">'+esc(X.dateLabel(r.date))+(r.start?' · partenza '+esc(r.start):'')+(m.duration?' · '+m.duration+' min':'')+'</p>'+
+   '<div class="race-chips">'+raceChip(r)+'<span class="chip">versione '+esc(String(r.version||1))+'</span></div>'+
+  '</div>';
+  var metrics='<div class="race-metrics">'+
+   '<div><span>Carboidrati</span><b>'+(m.carbPerHour===null?'—':X.r0(m.carbPerHour))+' <small>g/h</small></b></div>'+
+   '<div><span>Liquidi</span><b>'+(m.fluidPerHour===null?'—':X.r0(m.fluidPerHour))+' <small>ml/h</small></b></div>'+
+   '<div><span>Totale</span><b>'+(m.carbs?X.r0(m.carbs)+' <small>g</small>':'—')+'</b></div>'+
+   '<div><span>Da bere</span><b>'+(m.fluid?X.r0(m.fluid)+' <small>ml</small>':'—')+'</b></div>'+
+  '</div>'+
+  '<p class="hint" style="margin:-6px 0 12px">Sono i numeri del piano: carboidrati e liquidi divisi per la durata. Nessuna stima aggiunta da qui.</p>';
+  var actions='<div class="row wrap" style="gap:8px">'+
+   (staff&&r.status!=='approved'?button('race-approve','Approva il piano',a,'data-race="'+esc(r.id)+'"'):'')+
+   button('race-edit','Modifica',a,'data-race="'+esc(r.id)+'"')+
+   button('race-download','Scarica per gara/offline',a,'data-race="'+esc(r.id)+'"')+
+   button('race-print','Stampa',a,'data-race="'+esc(r.id)+'"')+
+   '<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button>'+
+  '</div>';
+  return card('La mia gara',hero+metrics+racePlanList(m)+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
+ }
+ /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un
+    tocco porta alla schermata. Compare solo se la gara è davanti, non dopo. */
+ function raceBanner(a){
+  var pick=racePick(a,X.today());
+  if(!pick||!pick.upcoming)return '';
+  var m=raceMetrics(pick.race);
+  var when=(pick.days===0?'oggi':pick.days===1?'domani':pick.days+' giorni')+' · '+X.dateLabel(pick.race.date);
+  return '<button class="race-banner" data-x-tab="gara" aria-label="Apri la mia gara: '+esc(pick.race.title||'Gara')+', '+esc(when)+'">'+
+   '<span class="race-banner-count">'+(pick.days===0?'oggi':pick.days)+'</span>'+
+   '<span class="grow"><b>'+esc(pick.race.title||'Gara')+'</b>'+
+    '<span class="hint" style="display:block;margin:0">'+esc(X.dateLabel(pick.race.date))+(m.carbPerHour!==null?' · '+X.r0(m.carbPerHour)+' g/h di carboidrati':'')+
+    (pick.race.status==='approved'?' · approvato':' · da approvare')+'</span></span>'+
+   '<span class="race-banner-go" aria-hidden="true">→</span></button>';
+ }
+ window.FCProductView={diary:diary,weekly:weekly,races:races,attention:attention,quality:quality,feedback:feedback,
+  race:raceScreen,raceBanner:raceBanner,racePick:racePick,raceMetrics:raceMetrics};
 })();

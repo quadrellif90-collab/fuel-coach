@@ -176,6 +176,7 @@
   X.athleteTabs = [
     { id: 'oggi', label: 'Oggi', icon: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>' },
     { id: 'piano', label: 'Piano', icon: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>' },
+    { id: 'gara', label: 'Gara', icon: '<path d="M4 22V3h9l-1 4h8v9h-8l1-4H4"/>' },
     { id: 'diario', label: 'Diario', icon: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>' },
     { id: 'allenamenti', label: 'Allenamenti', icon: '<path d="M4 12h4l3-7 4 14 3-7h2"/>' },
     { id: 'salute', label: 'Salute', icon: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>' },
@@ -231,7 +232,13 @@
   }
 
   function tabbar() {
-    var primary = ['oggi', 'piano', 'diario', 'salute'];
+    /* Nel mese della gara «Gara» sale fra le voci principali: è il giorno per
+       cui si allena, non una voce da cercare sotto «Altro». Negli altri giorni
+       resta lì, senza occupare spazio. */
+    var nearRace = window.FCProductView && window.FCProductView.racePick
+      ? window.FCProductView.racePick(currentAthlete(), X.today()) : null;
+    var raceFirst = !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
+    var primary = ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
     function link(t) {
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
         '<svg class="icon" viewBox="0 0 24 24">' + t.icon + '</svg><span>' + t.label + '</span></button>';
@@ -254,6 +261,7 @@
 
     var body = '';
     if (view.tab === 'piano') body = tabPiano(a);
+    else if (view.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, false) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (view.tab === 'diario') body = tabDiario(a);
     else if (view.tab === 'allenamenti') body = tabAllenamenti(a);
     else if (view.tab === 'salute') body = tabSalute(a);
@@ -272,7 +280,7 @@
     if (window.FCProductView) {
       if (view.tab === 'diario') body = FCProductView.diary(a) + body;
       if (view.tab === 'profilo') body += FCProductView.feedback(a);
-      if (view.tab === 'oggi') body += FCProductView.weekly(a, false);
+      if (view.tab === 'oggi') body = FCProductView.raceBanner(a) + body + FCProductView.weekly(a, false);
       if (view.tab === 'allenamenti') body += FCProductView.races(a, false);
     }
 
@@ -283,6 +291,7 @@
 
     var context = {
       piano: ['Il tuo piano', 'Pasti e quantità per accompagnare la tua settimana di allenamento.'],
+      gara: ['La mia gara', 'Il giorno per cui ti alleni: il piano di rifornimento e l’approvazione del coach.'],
       diario: ['Diario alimentare', 'Registra pasti e idratazione e confrontali con il tuo obiettivo.'],
       allenamenti: ['Allenamenti', 'Attività, carico e servizi collegati in un unico posto.'],
       salute: ['La tua salute', 'Misurazioni, esami e controlli: segui i dati nel tempo.'],

@@ -329,3 +329,25 @@ test('Scheda atleta a colonne: su desktop le tab sono una colonna, non una stris
   assert.match(html, /@media \(min-width:1000px\)\{[^}]*\.athlete-cols\{[^}]*grid-template-columns/);
   assert.match(html, /\.athlete-cols-nav button\.on\{[^}]*border-left:3px solid var\(--accent\)/);
 });
+
+
+
+test('La mia gara: una schermata sola, conto alla rovescia e approvazione del coach', function () {
+  const extras = read('extras.js');
+  const product = read('extras-product.js');
+  assert.match(extras, /\{ id: 'gara', label: 'Gara'/);
+  assert.match(extras, /view\.tab === 'gara'[^\n]*race\(a, false\)/);
+  assert.match(app, /\['gara', 'Gara'\]/);
+  assert.match(app, /UI\.tab === 'gara'[^\n]*race\(a, true\)/);
+  /* I numeri vengono dalle righe del piano: nessuna stima inventata. */
+  assert.match(product, /function raceMetrics\(r\)/);
+  assert.match(product, /carbPerHour:hours>0\?Math\.round\(carbs\/hours\):null/);
+  assert.match(product, /giorni al via/);
+  assert.match(product, /Approvato dal coach/);
+  assert.match(product, /race-approve/);
+  /* La home dell'atleta annuncia la gara solo se è davanti. */
+  assert.match(product, /if\(!pick\|\|!pick\.upcoming\)return ''/);
+  assert.match(extras, /FCProductView\.raceBanner\(a\)/);
+  assert.match(html, /\.race-count b\{/);
+  assert.match(html, /\.race-banner\{/);
+});

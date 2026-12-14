@@ -1339,6 +1339,30 @@ body[data-role="none"] .main{padding:24px 16px}
 .quick-repeat-label{font-family:var(--serif);text-transform:uppercase;letter-spacing:.14em;font-size:10.5px;font-weight:600;color:var(--muted)}
 .quick-repeat-name{font-size:14px;margin-top:2px}
 @media (max-width:560px){.quick-repeat .btn{flex:1 1 auto}}
+/* «La mia gara»: conto alla rovescia in mono tabulare, un solo rosso sul
+   numero del giorno; la strategia oraria in cifre, riga per riga. */
+.race-hero{border:1px solid var(--line);border-top:3px solid var(--accent);background:var(--card);padding:var(--s4);display:flex;flex-direction:column;gap:10px}
+.race-hero h2{font-family:var(--serif);margin:0;font-size:22px}
+.race-count{display:flex;align-items:baseline;gap:10px}
+.race-count b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:40px;line-height:1;color:var(--accent);font-weight:700}
+.race-count span{font-size:13px;color:var(--muted)}
+.race-when{margin:0;font-size:14px}
+.race-chips{display:flex;gap:8px;flex-wrap:wrap}
+.race-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-top:0}
+.race-metrics>div{background:var(--card);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.race-metrics span{font-family:var(--serif);text-transform:uppercase;letter-spacing:.12em;font-size:10px;color:var(--muted)}
+.race-metrics b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:19px}
+.race-metrics small{font-size:11px;font-weight:600;color:var(--muted)}
+.race-plan{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
+.race-plan li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.race-at{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;min-width:52px}
+.race-gap{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.race-note{border-left:3px solid var(--line-strong);padding:2px 0 2px 12px;margin:14px 0 0}
+.race-note p{margin:4px 0 0;white-space:pre-wrap}
+.race-banner{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);padding:10px 12px;margin-bottom:var(--s4);color:var(--ink);cursor:pointer;font-size:14px}
+.race-banner-count{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;color:var(--accent);min-width:34px;text-align:center}
+.race-banner-go{font-family:var(--mono);color:var(--muted)}
+.race-banner:hover{background:var(--hover)}
 /* Scheda atleta (staff): su desktop le sezioni sono una colonna a sinistra —
    stessa filettatura rossa della barra principale — invece di una striscia
    orizzontale. Sul telefono resta la striscia scorrevole di oggi. */
@@ -1352,7 +1376,7 @@ body[data-role="none"] .main{padding:24px 16px}
   .athlete-cols-nav button.on{border-left:3px solid var(--accent);border-bottom-color:transparent;background:var(--accent-soft)}
 }
 </style>
-<script src="theme.js?v=5.64.147"></script>
+<script src="theme.js?v=5.64.148"></script>
 </head>
 <body data-role="none">
 
@@ -1478,44 +1502,44 @@ body[data-role="none"] .main{padding:24px 16px}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.147"></script>
-<script src="physio.js?v=5.64.147"></script>
-<script src="radar.js?v=5.64.147"></script>
-<script src="health.js?v=5.64.147"></script>
-<script src="blood.js?v=5.64.147"></script>
-<script src="calendar.js?v=5.64.147"></script>
-<script src="workout.js?v=5.64.147"></script>
-<script src="timeline.js?v=5.64.147"></script>
-<script src="comms.js?v=5.64.147"></script>
-<script src="recipes.js?v=5.64.147"></script>
-<script src="device.js?v=5.64.147"></script>
-<script src="coaching.js?v=5.64.147"></script>
-<script src="product.js?v=5.64.147"></script>
-<script src="install.js?v=5.64.147"></script>
-<script src="portions.js?v=5.64.147"></script>
-<script src="app.js?v=5.64.147"></script>
-<script src="gpx.js?v=5.64.147"></script>
-<script src="expenditure.js?v=5.64.147"></script>
-<script src="extras.js?v=5.64.147"></script>
-<script src="extras-admin.js?v=5.64.147"></script>
-<script src="extras-governance.js?v=5.64.147"></script>
-<script src="extras-health.js?v=5.64.147"></script>
-<script src="extras-channels.js?v=5.64.147"></script>
-<script src="extras-recipes.js?v=5.64.147"></script>
-<script src="offline.js?v=5.64.147"></script>
-<script src="extras-product.js?v=5.64.147"></script>
-<script src="extras-coaching.js?v=5.64.147"></script>
-<script src="extras-nutrition.js?v=5.64.147"></script>
-<script src="extras-ai.js?v=5.64.147"></script>
-<script src="share.js?v=5.64.147"></script>
-<script src="extras-share.js?v=5.64.147"></script>
-<script src="extras-security.js?v=5.64.147"></script>
-<script src="extras-invites.js?v=5.64.147"></script>
-<script src="extras-clinic.js?v=5.64.147"></script>
-<script src="extras-calendar.js?v=5.64.147"></script>
-<script src="extras-comms.js?v=5.64.147"></script>
-<script src="extras-connections.js?v=5.64.147"></script>
-<script src="extras-radar.js?v=5.64.147"></script>
-<script src="extras-timeline.js?v=5.64.147"></script>
+<script src="data.js?v=5.64.148"></script>
+<script src="physio.js?v=5.64.148"></script>
+<script src="radar.js?v=5.64.148"></script>
+<script src="health.js?v=5.64.148"></script>
+<script src="blood.js?v=5.64.148"></script>
+<script src="calendar.js?v=5.64.148"></script>
+<script src="workout.js?v=5.64.148"></script>
+<script src="timeline.js?v=5.64.148"></script>
+<script src="comms.js?v=5.64.148"></script>
+<script src="recipes.js?v=5.64.148"></script>
+<script src="device.js?v=5.64.148"></script>
+<script src="coaching.js?v=5.64.148"></script>
+<script src="product.js?v=5.64.148"></script>
+<script src="install.js?v=5.64.148"></script>
+<script src="portions.js?v=5.64.148"></script>
+<script src="app.js?v=5.64.148"></script>
+<script src="gpx.js?v=5.64.148"></script>
+<script src="expenditure.js?v=5.64.148"></script>
+<script src="extras.js?v=5.64.148"></script>
+<script src="extras-admin.js?v=5.64.148"></script>
+<script src="extras-governance.js?v=5.64.148"></script>
+<script src="extras-health.js?v=5.64.148"></script>
+<script src="extras-channels.js?v=5.64.148"></script>
+<script src="extras-recipes.js?v=5.64.148"></script>
+<script src="offline.js?v=5.64.148"></script>
+<script src="extras-product.js?v=5.64.148"></script>
+<script src="extras-coaching.js?v=5.64.148"></script>
+<script src="extras-nutrition.js?v=5.64.148"></script>
+<script src="extras-ai.js?v=5.64.148"></script>
+<script src="share.js?v=5.64.148"></script>
+<script src="extras-share.js?v=5.64.148"></script>
+<script src="extras-security.js?v=5.64.148"></script>
+<script src="extras-invites.js?v=5.64.148"></script>
+<script src="extras-clinic.js?v=5.64.148"></script>
+<script src="extras-calendar.js?v=5.64.148"></script>
+<script src="extras-comms.js?v=5.64.148"></script>
+<script src="extras-connections.js?v=5.64.148"></script>
+<script src="extras-radar.js?v=5.64.148"></script>
+<script src="extras-timeline.js?v=5.64.148"></script>
 </body>
 </html>

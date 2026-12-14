@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.64.148] — 2026-12-13 · «La mia gara»: una schermata sola
+
+- Nuova sezione **Gara** per l’atleta (e per lo staff nella scheda atleta): conto alla rovescia al via, titolo, data e ora di partenza, durata, stato dell’approvazione e i numeri della strategia — carboidrati e liquidi per ora, totali, quanto bere — ricavati **dalle righe del piano**: se una riga manca il numero resta «—», non si inventa. Sotto, la sequenza dei rifornimenti con il distacco fra un passaggio e l’altro, le indicazioni concordate e le azioni esistenti (Modifica, Scarica per gara/offline, Stampa, Calcolatore carboidrati). Per lo staff compare anche «Approva il piano» finché è bozza.
+- La home dell’atleta annuncia la gara con una riga e il conto alla rovescia, solo quando la gara è davanti; un tocco porta alla schermata. Senza piani la sezione non resta vuota: dice come prepararne uno.
+- Prove: `test/ui.test.js` · «La mia gara» (statico). La prova runtime autenticata resta quella di A9.
+
 ## [5.64.147] — 2026-12-13 · Scheda atleta a colonne (desktop)
 
 - Nella scheda atleta dello staff, da 1000 px in su le dieci sezioni non sono più una striscia orizzontale scorrevole: diventano una colonna fissa a sinistra (sticky, stessa filettatura rossa della voce attiva della barra principale), col contenuto a destra. Sotto i 1000 px resta la striscia di oggi, invariata. Solo markup/CSS: nessun gestore, nessuna rotta nuova.
