@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const access = require('../access');
 const staff = require('../staff');
-const source = fs.readFileSync(require.resolve('../server'), 'utf8');
+const source = fs.readFileSync(require.resolve('../server'), 'utf8').replace(/\r\n/g, '\n');
 
 /* Dal 4.44.32 il coach è un account dello staff: la sua password vive in
    `state.staff`, non più in una credenziale `state.coachPass`. Le funzioni si

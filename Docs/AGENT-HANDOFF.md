@@ -5,6 +5,7 @@
 - Produzione verificata 5.65.0, commit `609bc8a`, [deploy Render](https://dashboard.render.com/web/srv-dc277jmk1f9s73cbot80/deploys/dep-dcg1f37lk1mc73dfrc00). Il ramo `codex/fuel-coach-fresh-audit` prepara una tranche successiva.
 - L’[audit UI](AUDIT-UI-REDESIGN.md) inventaria ridondanze, etichette, navigazione e configurazione. I primi interventi unificano il target d’idratazione in Oggi e Diario, tolgono la ripetizione del riepilogo calorico, etichettano i campi di import e backup, spostano il focus alla destinazione e deduplicano tre variabili nel template.
 - [Prototipi 4–6](prototipi/fuel-coach/index.html) modificabili dal browser e da qualsiasi editor. Aprire il file in locale, cambiare contenuti in HTML e token in CSS, quindi verificare con tastiera e a 320/390/1440 px. La scelta non è ancora registrata; le proposte vivono fuori dall’app.
+- Su Windows il test di bootstrap dei riavvii ora normalizza i terminatori CRLF prima di estrarre le funzioni.
 - Prima della produzione controllare il candidato con test Node e browser. La tranche successiva deve riportare qui la scelta dell’utente, il dettaglio dei menu per ruolo e l’esito verificato del deploy.
 
 ## Ripresa 5.65.0 · redesign e sviluppo offline

@@ -12,6 +12,7 @@ Revisione del 14 dicembre 2026. Baseline pubblicata 5.65.0, commit `609bc8a`. Le
 | 4 | Diario, import file; Backup, staff | I campi dell’origine, del file e del contenuto di backup non avevano etichette associate. | Mostrare etichette visibili e testare i nomi accessibili dell’import. |
 | 5 | Amministrazione, tema scuro a 1366 px | Stato dell’archivio e backup compaiono sia nei riepiloghi sia nell’elenco. Configurazione personale, sito e stato tecnico hanno ingressi concorrenti. | Mantenere i dettagli diagnostici in Sistema. Organizzare la UI per «Il mio account», «Spazio di lavoro» e «Stato servizi», con azioni di manutenzione contestuali e permessi lato server. |
 | 6 | Template ambiente | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` e `FC_AI_ALLOWED_HOSTS` comparivano due volte. Un copia e incolla poteva lasciare vuota la dichiarazione finale. | Un’unica dichiarazione per chiave, con spiegazione nel gruppo pertinente. |
+| 7 | Collaudo offline su Windows | Nove prove di riavvio fallivano con checkout CRLF. L’estrazione delle funzioni di bootstrap cercava solo terminatori LF. | Normalizzare i terminatori nella fixture di test; il server usa lo stesso codice di prima. |
 
 ### Cosa consolidare al prossimo giro
 
