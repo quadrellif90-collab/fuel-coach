@@ -52,7 +52,13 @@ module.exports = async function athleteSmoke(page) {
     await page.locator('#view-mio [data-x-toggle-theme] svg').click();
     check(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), 'Tema: pulsante');
     check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== light, 'Tema: colori applicati');
-    await page.locator('#view-mio [data-x-profile]').click();
+    const profile = page.locator('#view-mio [data-x-profile]');
+    await profile.click();
+    check(await profile.getAttribute('aria-expanded') === 'true', 'Profilo: il pulsante visibile annuncia il menu aperto');
+    await page.keyboard.press('Escape');
+    check(await profile.getAttribute('aria-expanded') === 'false', 'Profilo: Escape chiude il menu');
+    check(await profile.evaluate(button => button === document.activeElement), 'Profilo: il fuoco torna al pulsante');
+    await profile.click();
     await page.locator('#profileMenu [data-x-toggle-theme]').click();
     check(await page.evaluate(() => document.documentElement.dataset.theme === 'light'), 'Tema: menu profilo');
     await page.locator('[data-theme-preference]').selectOption('dark');

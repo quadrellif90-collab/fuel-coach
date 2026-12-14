@@ -224,7 +224,7 @@
         '<button class="iconbtn" data-x-toggle-theme aria-label="Attiva tema ' + (document.documentElement.getAttribute('data-theme') === 'dark' ? 'chiaro' : 'scuro') + '">' +
           '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
         '</button>' +
-        '<button class="iconbtn" data-x-profile="1" aria-haspopup="menu" aria-expanded="false" aria-label="Profilo">' +
+        '<button class="iconbtn" data-x-profile="1" aria-controls="profileMenu" aria-expanded="false" aria-label="Profilo">' +
           '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' +
         '</button>' +
       '</div>' +
@@ -1469,7 +1469,7 @@
     }
 
     var profile = t.closest('[data-x-profile]');
-    if (profile) { openProfileMenu(); return; }
+    if (profile) { openProfileMenu(profile); return; }
 
     if (!t.closest('#profileMenu')) closePopover();
   }
@@ -1509,36 +1509,12 @@
     reader.readAsText(file);
   }
 
-  /* Un solo "Altro" per volta: il clic sintetico non deve rientrare qui e
-     richiamare se stesso (era «Maximum call stack size exceeded»). */
-  var openingMore = false;
-  function profileTrigger() {
-    return document.querySelector('[data-x-profile]');
-  }
-  function openProfileMenu() {
+  var profileOpener = null;
+  function openProfileMenu(trigger) {
     var menu = X.byId('profileMenu');
     if (!menu) return;
-    var trigger = profileTrigger();
-    /* Il coach ha le viste di app.js: il pulsante apre lo stesso menu "Altro"
-       che usa il telefono, invece di un profilo che non esiste. */
-    if (role() !== 'atleta') {
-      menu.innerHTML = '';
-      menu.classList.remove('on');
-      if (trigger) trigger.setAttribute('aria-expanded', 'false');
-      if (openingMore) return;
-      openingMore = true;
-      try {
-        var more = document.createElement('button');
-        /* Senza `data-x-profile`: con quell'attributo il clic tornava qui. */
-        more.setAttribute('data-act', 'moreMenu');
-        document.body.appendChild(more);
-        more.click();
-        more.remove();
-      } finally {
-        openingMore = false;
-      }
-      return;
-    }
+    if (menu.classList.contains('on')) { closePopover(true); return; }
+    profileOpener = trigger;
     var desktopNow = document.documentElement.getAttribute('data-layout') === 'desktop';
     var items = [
       ['x-tab-messaggi', 'Messaggi'],
@@ -1553,16 +1529,18 @@
       return '<button ' + attr + ' class="' + (item[0] === 'x-logout' ? 'danger' : '') + '">' + esc(item[1]) + '</button>';
     }).join('');
     menu.classList.add('on');
-    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-expanded', 'true');
     var first = menu.querySelector('button');
     if (first && first.focus) first.focus();
   }
   function closePopover(restoreFocus) {
     var menu = X.byId('profileMenu');
-    var trigger = profileTrigger();
+    var trigger = profileOpener;
+    var focusWasInside = menu && menu.contains(document.activeElement);
+    profileOpener = null;
     if (menu && menu.classList.contains('on')) menu.classList.remove('on');
     if (trigger) trigger.setAttribute('aria-expanded', 'false');
-    if (restoreFocus && trigger && trigger.focus && menu && document.activeElement && menu.contains(document.activeElement)) trigger.focus();
+    if (restoreFocus && trigger && trigger.isConnected && focusWasInside) trigger.focus();
   }
 
   function onInput(e) {

@@ -5,8 +5,11 @@
 > cosa resta da fare. È l'unica sintesi che serve: ogni affermazione rimanda al
 > file che la prova, così non devi ripercorrere tutto il repository.
 >
-> Ultimo aggiornamento: **14/12/2026** — versione in produzione **5.64.153**
-> (repository, preview privata e produzione allineati; `git status` pulito).
+> Ultimo aggiornamento: **14/12/2026**. Produzione osservata **5.64.153**.
+> Questo handoff include la tranche UX di `codex/fuel-coach-ux`, basata su
+> `76b7602` di `main`. È un candidato, in attesa di merge e rilascio.
+> La preview FreeMilk è privata. Il suo commit e il suo archivio non sono
+> stati verificati dall'app in questa ripresa.
 
 ---
 
@@ -28,10 +31,11 @@ Browser (index.html + app.js + extras*.js) ──HTTP/JSON──> server.js ─�
                                                               └─ lavoro periodico interno (cron "tick")
 ```
 
-**Stato**: tutti i fronti dell'audit a tappeto (A1–A14) sono **verificati con
-prove eseguite**; **nessun difetto è aperto** (F-001–F-047 chiusi, F-008 «senza
-difetto»). L'unica riserva dichiarata è una sola: nessuna prova su un iPhone o
-un iPad fisico (§9).
+**Stato della 5.64.153**. L'audit A1–A14 è stato verificato e le evidenze
+relative a F-001–F-047 restano nel registro storico. La verifica successiva
+ha aggiunto F-048–F-050, corretti e collaudati sul ramo UX. La chiusura nel
+registro è legata al rilascio. Il collaudo su iPhone o iPad fisico e una
+preview autenticata con archivio isolato restano pendenti (§9).
 
 ---
 
@@ -41,7 +45,7 @@ un iPad fisico (§9).
 
 | Pezzo | Dove |
 |---|---|
-| Codice | repository privato `quadrellif90-collab/fuel-coach`, branch `main` |
+| Codice | repository pubblico `quadrellif90-collab/fuel-coach`, branch `main` e ramo di lavoro `codex/fuel-coach-ux` |
 | Produzione | `https://fuel-coach.onrender.com` (mai toccata senza richiesta esplicita) |
 | Preview privata FreeMilk | `https://fuel-coach-cm1j--preview.freemilk.app` (solo per l'utente) |
 | Stato | Supabase, progetto `yfevncleekmwuxxfvjja` (piano Free) |
@@ -254,10 +258,15 @@ Ogni fronte dichiara la sua prova in `audit/STATE.md`; la matrice
    le password di prova si generano al volo negli scenari (`crypto.randomBytes`),
    si usano account e dati di prova, mai credenziali condivise in chat, mai
    servizi esterni reali durante le prove (canali spenti, archivio temporaneo).
-6. **Niente commit/push/deploy senza richiesta esplicita** dell'utente. Il
-   deploy è automatico al push su `main` (autoDeploy attivo): dopo il push si
-   segue la build e si fa la sonda (`/healthz` deve dire la nuova versione,
-   `/opsz` verde).
+6. **Allineamento GitHub e handoff a ogni tranche verificata.** L'utente ha
+   autorizzato la sincronizzazione del lavoro su rami dedicati. Pubblicare
+   codice, prove e aggiornamento di questo file insieme. Prima di pubblicare
+   confrontare il ramo con `main` per preservare il lavoro di FreeMilk.
+   Merge o push su `main` richiedono l'autorizzazione al rilascio, perché su
+   quel ramo Render pubblica automaticamente. Dopo la promozione verificare
+   commit live, build, versione e readiness via `/healthz`. Il controllo
+   orario mantiene il clone Desktop su `main` con solo avanzamento
+   fast-forward e segnala le divergenze osservate.
 
 ---
 
@@ -327,8 +336,51 @@ intestazioni dei file che le possiedono.
 
 ## 9. Cosa resta da fare
 
-**Nessun difetto è aperto e nessun fronte è «da fare».** Restano, fuori
-dall'audit:
+### 9.1 Tranche UX pronta per revisione
+
+- **Navigazione staff.** Priorità per ruolo su desktop e mobile, voci
+  secondarie in Altro e consultazione conservata per le aree staff. Nella
+  ricerca «Invita atleta» apre il modulo. «Crea senza accesso» è visibile
+  con il permesso di scrittura degli atleti.
+- **Scheda atleta e Admin.** Tab staff riordinate per il ruolo. Le undici
+  sezioni Admin sono in Stato e configurazione, Accessi e registro, Archivio.
+  L'esportazione completa si trova in Backup.
+- **F-048–F-050.** Profilo atleta con stato e ritorno del focus, nome
+  accessibile e ritorno del focus nei dialoghi, scala CSS degli spazi
+  ripristinata. I due problemi del focus e del nome erano riproducibili
+  prima della modifica. Gli esiti sono in `audit/FINDINGS.md`.
+- **Prove locali.** Node 22 con 845/845 e copertura delle righe 92,39%;
+  Playwright con 40/40 su Chrome e WebKit Windows, con archivio sintetico.
+  Verificati sintassi, registri, scansione dei segreti, ripristino isolato e
+  pacchetto. Il primo giro Node ha avuto un errore intermittente di avvio in
+  `state-etag`; la ripetizione completa è passata.
+- La verifica CI del ramo va associata al commit candidato su GitHub.
+  Conservare F-048–F-050 nel registro fino al rilascio verificato.
+
+### 9.2 Priorità di sviluppo
+
+1. **Completare il ciclo carico → piano → Oggi.** Nel Calendario il coach
+   cambia il carico di una seduta. Nell'Inbox il nutrizionista vede atleta,
+   giorno e variazione, con collegamento al giorno preciso del Piano. Il
+   piano approvato per quel giorno compare in Oggi; la bozza rimane nel
+   percorso dello staff che la sta lavorando. Usare le regole attuali di
+   proprietà e approvazione, senza aggiungere una seconda Inbox.
+2. **Criteri di accettazione.** Provare coach e nutrizionista distinti,
+   nutricoach sullo stesso percorso e due atleti isolati. Coprire giorno
+   senza piano, cambio ripetuto senza richieste duplicate, approvazione,
+   modifica concorrente e rientro dopo aggiornamento. Collaudare a 320,
+   390, 834 e 1280 px e a zoom 200%, con dati sintetici.
+3. **Proseguire per area.** Dopo il ciclo principale, semplificare Diario,
+   Gara e Messaggi/Inbox. In seguito rivedere Salute e Progressi, Libreria,
+   Integrazioni, Canali, AI, profilo e recupero. Per ogni controllo registrare
+   ruolo, permesso, destinazione e prova prima di spostarlo o ritirarlo.
+4. **QA online e pilota.** Identificare un ambiente raggiungibile con
+   archivio distinto da produzione e account di prova. Verificare Safari
+   fisico, ripristino separato e consegna notifiche a recapiti di test.
+   Misurare il tempo al primo pasto e la percentuale di cambi del carico
+   completati senza avviso manuale fuori app.
+
+### 9.3 Limiti già noti
 
 1. **Prova su iPhone/iPad fisico** — l'unica riserva dichiarata. Il meccanismo
    desktop/mobile è coperto da una funzione pura con quattro user-agent reali

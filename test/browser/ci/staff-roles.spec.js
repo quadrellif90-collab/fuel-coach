@@ -146,3 +146,40 @@ test('F-005: il nuovo atleta compare in Atleti dopo l’invito senza ricaricare'
   await expect(card).toBeVisible();
   expect(navigations).toEqual([]);
 });
+
+test('navigazione staff: priorità per ruolo, schede amministrative e invito dalla ricerca', async ({ page }) => {
+  await login(page, 'admin', password);
+  const nutritionist = await makeStaff(page, 'nutrizionista');
+  const both = await makeStaff(page, 'nutricoach');
+  await expect(page.getByRole('navigation', { name: 'Sezioni di amministrazione' })).toBeVisible();
+  await expect(page.locator('[data-admin-tab]')).toHaveCount(11);
+  await expect(page.getByRole('button', { name: 'Scarica archivio completo' })).toHaveCount(0);
+  await page.locator('[data-admin-tab="backup"]').click();
+  await expect(page.getByRole('button', { name: 'Scarica archivio completo' })).toBeVisible();
+
+  const roles = [
+    {user: 'coach', password, priorities: ['Atleti', 'Calendario', 'Inbox', 'Gruppi']},
+    {...nutritionist, priorities: ['Atleti', 'Schemi', 'Inbox', 'Ricette']},
+    {...both, priorities: ['Atleti', 'Calendario', 'Schemi', 'Inbox']}
+  ];
+  for (const person of roles) {
+    await page.setViewportSize({width:1280,height:900});
+    await logout(page);
+    await login(page, person.user, person.password);
+    const priority = page.locator('#nav').getByRole('group', {name:'Priorità'});
+    await expect(priority.locator('button > span')).toHaveText(person.priorities);
+    await page.setViewportSize({width:390,height:844});
+    await expect(page.locator('#bottomnav [data-nav] > span')).toHaveText(person.priorities);
+    await page.locator('#bottomnav [data-act="moreMenu"]').click();
+    const more = page.getByRole('dialog',{name:'Altro',exact:true});
+    await expect(more.locator('[data-nav="atleti"]')).toHaveCount(0);
+    await expect(more.locator('[data-nav="integrazioni"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    const search = page.getByRole('dialog',{name:'Cerca in Fuel Coach'});
+    await search.getByRole('combobox').fill('Invita atleta');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#modalBox')).toContainText('Genera il link');
+    await page.keyboard.press('Escape');
+  }
+});

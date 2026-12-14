@@ -1,5 +1,10 @@
 # Dove siamo — il registro del controllo a tappeto
 
+**Revisione UI successiva alla 5.64.153.** Sul ramo di lavoro sono registrati
+F-048–F-050 e i relativi scenari Playwright. La correzione è nella copia di
+lavoro, in attesa di un rilascio verificato. L'esito storico A9 della
+5.64.153 qui sotto resta il riferimento per quella versione.
+
 Ultimo aggiornamento: 14/12/2026 — **5.64.153 in produzione**: commit `150fe7f`
 pushato su `main`, build `bld-dcfss78u01pc73brf450` `succeeded`, sonda
 `/healthz` → `5.64.152` e `/opsz` con `cron`, `backup` e `snapshot` verdi.

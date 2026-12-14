@@ -269,9 +269,10 @@ test('il server dichiara la versione dello schema su /api/login-info', function 
 
 test('il menu "Altro" del coach non richiama se stesso', function () {
   const extras = read('extras.js');
+  const html = read('index.html');
   const fn = extras.slice(extras.indexOf('function openProfileMenu'), extras.indexOf('function closePopover'));
-  assert.doesNotMatch(fn, /more\.setAttribute\('data-x-profile'/, 'il pulsante sintetico non deve rientrare nel gestore del profilo');
-  assert.match(fn, /openingMore/, 'serve un guardiano contro il rientro');
+  assert.doesNotMatch(fn, /\.click\(\)|createElement/, 'il menu dello staff non passa più da un clic sintetico');
+  assert.match(html, /data-act="moreMenu" aria-haspopup="dialog">Menu<\/button>/);
 });
 
 test('il pannello delle credenziali non ricarica a ogni disegno', function () {

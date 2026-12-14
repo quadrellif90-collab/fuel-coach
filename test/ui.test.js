@@ -61,8 +61,8 @@ test('toast e finestre sono annunciati e raggiungibili da tastiera', function ()
 test('l’apertura di una finestra sposta il fuoco e la chiusura lo restituisce', function () {
   assert.match(app, /var MODAL_RETURN = null;/);
   assert.match(app, /MODAL_RETURN = document\.activeElement;/);
-  assert.match(app, /querySelector\('button:not\(\[disabled\]\),input:not\(\[type="checkbox"\]\),select,textarea,a\[href\]'\)/);
-  assert.match(app, /if \(MODAL_RETURN && MODAL_RETURN\.focus\) MODAL_RETURN\.focus\(\);/);
+  assert.match(app, /\(first \|\| box\)\.focus\(\)/);
+  assert.match(app, /if \(MODAL_RETURN && MODAL_RETURN\.isConnected\) MODAL_RETURN\.focus\(\);/);
 });
 
 test('il consenso resta non chiudibile', function () {
@@ -225,11 +225,12 @@ test('F-032: le schede admin e le connessioni usano i dispatcher attivi', functi
 
 
 test('F-034: il modale confina Tab e non lascia raggiungere la pagina dietro', function () {
-  const modalStart = app.indexOf('  function openModal(html)');
+  const modalStart = app.indexOf('  function openModal(html, label)');
   const modalEnd = app.indexOf('  function confirmDialog', modalStart);
   const modalCode = app.slice(modalStart, modalEnd);
   const chrome = app.slice(app.indexOf('  function bindChrome()'), app.indexOf('    var form =', app.indexOf('  function bindChrome()')));
   assert.match(modalCode, /MODAL_RETURN = document\.activeElement;/);
+  assert.match(modalCode, /box\.setAttribute\('aria-labelledby', title\.id\)/);
   assert.match(chrome, /e\.key !== 'Tab'/);
   assert.match(chrome, /\[data-close\]/);
   assert.match(chrome, /modalBox\.contains\(document\.activeElement\)/);
@@ -238,8 +239,9 @@ test('F-034: il modale confina Tab e non lascia raggiungere la pagina dietro', f
 
 test('F-035: il menu profilo dichiara lo stato, sposta il fuoco e si chiude con Escape', function () {
   const extras = read('extras.js');
-  const menu = extras.slice(extras.indexOf('  function openProfileMenu()'), extras.indexOf('  function onInput(e)'));
-  assert.match(extras, /data-x-profile="1" aria-haspopup="menu" aria-expanded="false"/);
+  const menu = extras.slice(extras.indexOf('  function openProfileMenu(trigger)'), extras.indexOf('  function onInput(e)'));
+  assert.match(extras, /data-x-profile="1" aria-controls="profileMenu" aria-expanded="false"/);
+  assert.match(menu, /profileOpener = trigger/);
   assert.match(menu, /trigger\.setAttribute\('aria-expanded', 'true'\)/);
   assert.match(menu, /first\.focus\(\)/);
   assert.match(menu, /trigger\.setAttribute\('aria-expanded', 'false'\)/);

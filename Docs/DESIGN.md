@@ -5,6 +5,19 @@ vengono persuasi). Aggiornata con la versione 4.44.53.
 
 ## Sistema visivo
 
+### Navigazione per ruolo
+
+- Staff. Le prime quattro destinazioni riflettono il lavoro del ruolo. Su
+  desktop il menu distingue priorità, libreria e altre sezioni. Su telefono
+  Altro apre le destinazioni secondarie e gli strumenti dell’account.
+- Amministrazione. Tre gruppi raccolgono le undici schede. L’esportazione
+  completa si trova in Backup. Le viste in sola lettura restano accessibili
+  secondo i permessi esistenti.
+- Atleta. La ricerca rapida apre le viste dell’atleta. Il pulsante Profilo
+  annuncia lo stato del menu e riceve di nuovo il fuoco dopo Escape.
+- Dialoghi. Il titolo dà il nome alla finestra. Se un dialogo ne sostituisce un
+  altro, la chiusura torna al pulsante che aveva aperto il primo.
+
 Un solo sistema, **minimal e moderno** (Omarchy) con **iscrizioni romane** nei
 font. La tavolozza nasce da tre colori configurabili dall'amministratore —
 **panna** (`#F2E8D5`), **rosso** (`#A3261E`), **blu notte** (`#1A2331`) — e da

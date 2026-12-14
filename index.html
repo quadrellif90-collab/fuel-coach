@@ -836,7 +836,7 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
 }
 /* ==================== aggiornamento visivo 4.44.51 ====================
    Sostituito dal sistema visivo 4.44.52 in fondo al foglio: quelle regole
-   restano solo per compatibilità con le parti che il sistema non tocca. */
+   restano solo per compatibilità con le parti che il sistema non tocca.
    Sistema sobrio e professionale: superfici piatte separate da una linea, non da
    ombre; gerarchia tipografica netta; spazi su scala 4/8; un solo movimento
    breve; la voce attiva si legge da una barra laterale, non da un blocco rosso
@@ -1417,6 +1417,21 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
   .athlete-cols-nav button{text-align:left;border-bottom:0;border-left:3px solid transparent;padding:9px 12px;font-size:13.5px;min-height:44px;min-width:0;overflow-wrap:anywhere}
   .athlete-cols-nav button.on{border-left:3px solid var(--accent);border-bottom-color:transparent;background:var(--accent-soft)}
 }
+/* Priorità del ruolo, menu secondario e sezioni di amministrazione. */
+.staff-nav-group{display:grid;gap:2px;min-width:0}
+.staff-nav-group + .staff-nav-group{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid var(--panel-line)}
+.staff-nav-caption{font-family:var(--serif);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;line-height:1.35}
+.staff-nav-group .staff-nav-caption{padding:var(--s1) var(--s3);color:var(--panel-muted)}
+.staff-menu-head{border-bottom:1px solid var(--line);padding-bottom:var(--s2)}
+.staff-menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--s2)}
+.staff-menu-grid .btn{min-width:0;justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.staff-menu-grid .icon{flex:none}
+.staff-menu-exit{margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--line)}
+.admin-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--s2);margin:var(--s3) 0}
+.admin-section{min-width:0;padding:var(--s2);border:1px solid var(--line)}
+.admin-section .staff-nav-caption{color:var(--muted);margin:0 0 var(--s1)}
+.admin-section-actions{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.admin-section-actions [aria-current="page"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:700}
 </style>
 <script src="theme.js?v=5.64.153"></script>
 </head>
@@ -1428,7 +1443,7 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
       <span>Fuel <em>Coach</em><small>Nutrizione sportiva</small></span>
     </div>
-    <nav class="nav" id="nav"></nav>
+    <nav class="nav" id="nav" aria-label="Navigazione staff"></nav>
     <div class="side-foot">
       <span class="sync" id="syncDot"></span>
       <div class="side-actions">
@@ -1436,7 +1451,7 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
         <button class="btn ghost sm" data-act="x-channels">Canali</button>
         <button class="btn ghost sm" id="backupBtn">Backup</button>
         <button class="btn ghost sm" data-act="changePass">Password</button>
-        <button class="btn ghost sm" data-x-profile="1">Menu</button>
+        <button class="btn ghost sm" data-act="moreMenu" aria-haspopup="dialog">Menu</button>
         <button class="btn ghost sm" id="logoutBtn">Esci</button>
       </div>
       <p class="copyline">© 2026 Francesco Quadrelli · tutti i diritti riservati</p>
@@ -1541,10 +1556,10 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
   </main>
 </div>
 
-<nav class="bottomnav" id="bottomnav"></nav>
+<nav class="bottomnav" id="bottomnav" aria-label="Navigazione staff"></nav>
 <div class="popover" id="profileMenu"></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
-<div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div id="printArea"></div>
 
 <script src="data.js?v=5.64.153"></script>

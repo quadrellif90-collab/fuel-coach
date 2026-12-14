@@ -17,12 +17,12 @@ test('il pannello Sistema legge stato, quote e riparazioni e sta in Amministrazi
   }
   assert.match(admin, /confirm:\s*true/, 'la riparazione si conferma prima di toccare l’archivio');
   const app = read('app.js');
-  assert.ok(app.includes("{ id: 'sistema', label: 'Sistema' }"), 'tab Sistema assente');
+  assert.ok(app.includes("['sistema', 'Sistema']"), 'tab Sistema assente');
   assert.ok(app.includes('FCAdmin.load()'), 'il pannello non viene caricato');
   assert.ok(app.includes('FCAdmin.pane()'), 'il pannello non viene disegnato');
   assert.ok(app.includes('FCAdmin.reset()'), 'le caselle spuntate resterebbero da una visita all’altra');
   assert.ok(admin.includes('/api/admin/handoff'), 'il passaggio tecnico non usa la rotta riservata');
-  assert.ok(app.includes("{ id: 'passaggio', label: 'Passaggio tecnico' }"), 'tab del passaggio assente');
+  assert.ok(app.includes("['passaggio', 'Passaggio tecnico']"), 'tab del passaggio assente');
   assert.ok(app.includes('FCAdmin.loadHandoff()'), 'il passaggio non viene caricato');
   assert.ok(app.includes('FCAdmin.handoffPane()'), 'il passaggio non viene mostrato');
 });

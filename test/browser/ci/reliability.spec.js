@@ -47,13 +47,31 @@ test('comunicazioni 503: una richiesta, poi retry esplicito riuscito',async({pag
 test('autenticatore: setup, conferma e recupero dalla UI',async({page})=>{
  await login(page,'coach',password);
  await page.setViewportSize({width:390,height:844});
- await page.locator('[data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
+ await page.locator('#bottomnav [data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
  await page.locator('#mfaPassword').fill(password);await page.locator('[data-mfa="setup"]').click();
  const secret=await page.locator('#modal code').innerText();const S=require('../../../security');
  await page.locator('#mfaCode').fill(S.totp(secret,Math.floor(Date.now()/30000)));await page.locator('[data-mfa="enable"]').click();
  await expect(page.locator('#modal')).toContainText('Verifica attiva.');const recovery=(await page.locator('#modal pre').innerText()).split('\n');expect(recovery.length).toBe(8);
- await page.locator('#modal [data-close]').click();await page.locator('[data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
+ await page.locator('#modal [data-close]').click();await page.locator('#bottomnav [data-act="moreMenu"]').click();await page.locator('[data-mfa="open"]').click();
  await page.locator('#mfaPassword').fill(password);await page.locator('#mfaCode').fill(recovery[0]);await page.locator('[data-mfa="disable"]').click();await expect(page.locator('#modal')).toContainText('Verifica disattivata.');
+});
+
+test('F-049: Altro ha un nome e il dialogo successivo restituisce il fuoco', async ({page}) => {
+ await login(page,'coach',password);
+ await page.setViewportSize({width:390,height:844});
+ const more=page.locator('#bottomnav [data-act="moreMenu"]');
+ await more.focus();
+ await page.keyboard.press('Enter');
+ const menu=page.getByRole('dialog',{name:'Altro',exact:true});
+ await expect(menu).toBeVisible();
+ await expect(menu.locator('.staff-menu-grid').first()).toHaveCSS('gap','8px');
+ const security=page.locator('#modal [data-mfa="open"]');
+ await security.focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#mfaPassword')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#modal')).toBeHidden();
+ await expect(more).toBeFocused();
 });
 
 test('percorso prodotto: diario veloce, coda cifrata e piano gara',async({page})=>{
