@@ -243,7 +243,7 @@
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
         '<svg class="icon" viewBox="0 0 24 24">' + t.icon + '</svg><span>' + t.label + '</span></button>';
     }
-    return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + '" aria-label="Navigazione atleta">' +
+    return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + (raceFirst ? ' race-week' : '') + '" aria-label="Navigazione atleta">' +
       '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) >= 0; }).map(link).join('') + '</div>' +
       '<div class="nav-secondary" id="athleteMore">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) < 0; }).map(link).join('') + '</div>' +
       '<button class="nav-more' + (primary.indexOf(view.tab) < 0 ? ' on' : '') + '" data-x-more aria-controls="athleteMore" aria-expanded="' + view.more + '">' +

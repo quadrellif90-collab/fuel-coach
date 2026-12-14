@@ -1363,6 +1363,9 @@ body[data-role="none"] .main{padding:24px 16px}
 .race-banner-count{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;color:var(--accent);min-width:34px;text-align:center}
 .race-banner-go{font-family:var(--mono);color:var(--muted)}
 .race-banner:hover{background:var(--hover)}
+/* Nel mese della gara la barra in basso ha una voce in più: la griglia passa
+   a sei colonne invece di mandare «Altro» a capo su una riga nuova. */
+@media (max-width:760px){.athlete-nav.race-week{grid-template-columns:repeat(6,minmax(0,1fr))}}
 /* Scheda atleta (staff): su desktop le sezioni sono una colonna a sinistra —
    stessa filettatura rossa della barra principale — invece di una striscia
    orizzontale. Sul telefono resta la striscia scorrevole di oggi. */
