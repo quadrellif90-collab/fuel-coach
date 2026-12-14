@@ -266,6 +266,37 @@ html[data-workspace="athlete"] .workspace-overview { padding: clamp(1rem, 3vw, 1
 .fuel-step:has(input:checked) strong { text-decoration: line-through; }
 .race-phase { margin-block: 1rem; padding: .65rem .8rem; border-inline-start: 3px solid var(--accent); }
 .race-phase p { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.race-checklist-layout { display: grid; gap: .8rem 1.15rem; align-items: start; margin-block: 1rem; }
+.race-checklist-layout { grid-template-columns: minmax(0, 1fr); }
+.race-timeline { display: grid; gap: .75rem; border-inline-start: 2px solid var(--accent); padding-inline-start: 1rem; }
+.race-timeline .race-phase { position: relative; margin: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); }
+.race-timeline .race-phase::before { content: ""; position: absolute; inset-inline-start: -1.42rem; top: .85rem; width: .65rem; height: .65rem; border: 2px solid var(--accent); background: var(--card); border-radius: 50%; }
+.race-timeline .race-phase-active::before { background: #ffcf69; }
+.race-timeline .race-phase-active { border-color: var(--accent); }
+.race-timeline .fuel-step.is-next { background: var(--accent-soft); padding-inline: .5rem; border-radius: .45rem; }
+.race-kit { padding: .75rem; border: 1px solid var(--line); border-radius: .7rem; }
+.race-kit .fuel-step:last-child { border-bottom: 0; }
+html[data-workspace="race"] .fuel-checklist header { background: #123d32; color: #fff9ec; }
+html[data-workspace="race"] .fuel-checklist header h3 { color: #ffda84; }
+html[data-workspace="race"] .fuel-checklist header button { background: #ffcf69; border-color: #ffcf69; color: #142a21; }
+html[data-workspace="race"] body[data-role="atleta"] .topbar:has(+ .athlete-workspace .race-hero) {
+  margin-bottom: .85rem;
+  padding: .65rem 1rem;
+  background: #123d32;
+  border: 0;
+  border-radius: .75rem;
+  color: #fff9ec;
+}
+html[data-workspace="race"] .topbar:has(+ .athlete-workspace .race-hero) :is(.brand, .brand em, .iconbtn) { color: #fff9ec; }
+html[data-workspace="race"] .topbar:has(+ .athlete-workspace .race-hero) .iconbtn:hover { background: #235448; }
+html[data-workspace="race"] .athlete-intro:has(+ .card .race-hero) h1 { font-family: Georgia, ui-serif, serif; }
+@media (min-width: 1050px) {
+  .race-checklist-layout:has(.race-checklist-side) { grid-template-columns: minmax(0, 2.15fr) minmax(13rem, 1fr); }
+  html[data-workspace="race"] .athlete-workspace:has(.race-hero) { display: block; }
+  html[data-workspace="race"] .athlete-workspace:has(.race-hero) .athlete-nav { flex-flow: row wrap; position: static; gap: .55rem; margin-bottom: 1.1rem; }
+  html[data-workspace="race"] .athlete-workspace:has(.race-hero) .athlete-nav :is(.nav-primary, .nav-secondary) { flex-flow: row wrap; padding: 0; border-block-start: 0; }
+  html[data-workspace="race"] .athlete-workspace:has(.race-hero) .athlete-nav :is(.nav-caption, .nav-foot) { display: none; }
+}
 .race-copy { padding: .75rem; border: 1px solid var(--line); border-radius: .7rem; }
 .race-copy p { margin: .4rem 0 .75rem; }
 .provider-list details { padding: .7rem 0; border-bottom: 1px solid var(--line); }

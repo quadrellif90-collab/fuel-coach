@@ -141,6 +141,7 @@
    var first=boxes.find(function(box){return !box.checked;});
    next.textContent=first?first.parentElement.querySelector('time').textContent+' · '+first.parentElement.querySelector('[data-fuel-name]').textContent:'Sequenza completata';
    advance.disabled=!first;
+   boxes.forEach(function(box){box.parentElement.classList.toggle('is-next',box===first);});
   }
   function record(){
    try { storage().setItem(key,JSON.stringify(allBoxes.reduce(function(all,box,i){if(box.checked)all.push(i);return all;},[]))); } catch(e) { /* Progresso nella pagina corrente. */ }
@@ -153,16 +154,19 @@
   });
   update();
  }
- function raceChecklist(r){
+ function raceChecklist(r,copy){
   var products=Array.from(new Set(raceRows(r).filter(function(row){return !row.place;}).map(function(row){return row.product;}).filter(Boolean)));
-  var kit=products.length?'<h3>Da preparare</h3>'+products.map(function(product){
+  var kit=products.length?'<section class="race-kit"><h3>Materiale gara</h3>'+products.map(function(product){
    return '<label class="fuel-step"><input type="checkbox"><span>'+esc(product)+'</span></label>';
-  }).join(''):'';
+  }).join('')+'</section>':'';
+  var timeline='<div class="race-timeline">'+racePhase('Prima della partenza',r.before)+
+   '<section class="race-phase race-phase-active"><h3>In gara</h3>'+checklistRows(raceItems(r))+'</section>'+
+   racePhase('Recupero',r.recovery)+'</div>';
   return '<section class="fuel-checklist" aria-label="Sequenza in gara" data-fuel-checklist="'+esc(raceKey(r))+'">'+
    '<header><div><h3>Prossima azione</h3><p data-fuel-next aria-live="polite"></p></div>'+
    '<button class="btn primary" type="button" data-fuel-advance>Segna come fatto</button></header>'+
-   racePhase('Prima della partenza',r.before)+kit+'<h3>In gara</h3>'+checklistRows(raceItems(r))+
-   racePhase('Recupero',r.recovery)+'</section>';
+   '<div class="race-checklist-layout">'+timeline+
+   (kit||copy?'<div class="race-checklist-side">'+kit+(copy||'')+'</div>':'')+'</div></section>';
  }
  function raceOfflinePage(r){
   return '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -217,12 +221,12 @@
    button('race-print','Stampa',a,'data-race="'+esc(r.id)+'"')+
    '<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button>'+
   '</div>';
-  var checklist = !staff && r.status === 'approved' && m.rows.length ? raceChecklist(r) :
-   racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
   var copy = !staff && r.status === 'approved' && m.rows.length
    ? '<section class="race-copy"><h3>Copia offline</h3><p>Apri il file scaricato durante la gara per seguire il piano senza connessione.</p>'+
       button('race-offline-copy','Scarica copia interattiva',a,'data-race="'+esc(r.id)+'"')+'</section>' : '';
-  return card('La mia gara',selection+hero+checklist+copy+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
+  var checklist = copy ? raceChecklist(r,copy) :
+   racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
+  return card('Piano di rifornimento',selection+hero+checklist+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
  }
  /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un
     tocco porta alla schermata. Compare solo se la gara è davanti, non dopo. */
