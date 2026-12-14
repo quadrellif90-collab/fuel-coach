@@ -1,5 +1,21 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 5.66.3 · interfacce da Amministrazione
+
+- La base GitHub è la 5.66.2 pubblicata. Prendere come riferimento il branch
+  corrente e la relativa PR per esito delle prove e stato di rilascio.
+- Il selettore **Interfaccia** è nella testata Amministrazione, accanto ad
+  Aggiorna. Il cambio conserva la scheda corrente e le modifiche locali al
+  modulo aperto. Il pannello indica dove vedere ciascuna variante nel prodotto.
+  Con Giorno gara aprire un atleta porta direttamente alla sua scheda Gara.
+- I mockup illustrano anche iter di approvazione, una sequenza gara offline e
+  un pannello di stato dei provider. Questi elementi richiedono implementazione
+  dedicata. Per modificare i preset partire da `theme.js` e `workspaces.css`;
+  `app.js` rende il selettore Admin e i collegamenti alle viste. La preferenza
+  resta locale al browser e indipendente da Chiaro/Scuro.
+- Collaudo mirato in `test/browser/ci/responsive.spec.js`: accesso admin diretto,
+  tutte le scelte, layout a 320/1440 px, Gara, modulo Impostazioni e persistenza.
+
 ## Ripresa 5.66.2 · la suite torna verde e la barra del telefono entra
 
 - **Versione 5.66.2**, non ancora in produzione: il deploy parte con il push su

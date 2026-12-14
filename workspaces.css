@@ -37,6 +37,48 @@ html[data-workspace]:not([data-workspace="classic"]) .side .nav button.on {
   font-weight: 750;
 }
 
+/* Il comando resta visibile anche quando la barra laterale è nascosta. */
+.admin-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .6rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-header-actions .workspace-choice { margin: 0; min-width: min(100%, 12rem); }
+.admin-header-actions .workspace-choice select { margin: 0; }
+#adminInterfaceGuide:empty { display: none; }
+.admin-interface-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem 1.3rem;
+  padding: clamp(.85rem, 2.5vw, 1.5rem);
+  margin: .8rem 0 1rem;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--studio-control);
+}
+.admin-interface-guide h2 { margin: 0 0 .28rem; font-size: clamp(1.2rem, 3vw, 1.65rem); }
+.admin-interface-guide p { margin: 0; max-width: 47ch; }
+.admin-interface-guide .btn { max-width: 100%; white-space: normal; }
+.admin-interface-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+html[data-workspace="desk"] .admin-interface-guide h2,
+html[data-workspace="settings"] .admin-interface-guide h2 { font-family: Georgia, ui-serif, serif; }
+html[data-workspace="calendar"] .admin-interface-guide { border-inline-start: 0; border-block-start: 4px solid var(--accent); }
+html[data-workspace="athlete"] .admin-interface-guide { background: var(--card); border: 1px solid var(--line); }
+html[data-workspace="race"] .admin-interface-guide .btn { min-height: 52px; }
+html[data-workspace="settings"] .admin-interface-guide { align-items: start; flex-direction: column; }
+html[data-workspace="settings"] .admin-interface-links .btn { background: var(--card); }
+@media (max-width: 560px) {
+  .admin-header-actions { width: 100%; }
+  .admin-header-actions .workspace-choice { flex: 1 1 100%; }
+  .admin-interface-links { display: grid; width: 100%; }
+}
+
 /* Banco di lavoro: comandi sopra, elenco a righe e riepilogo al fianco. */
 html[data-workspace="desk"] { --studio-radius: 6px; --studio-control: 7px; }
 html:is([data-workspace="desk"], [data-workspace="settings"]) :is(h1, .page-head h1, .today-heading h1, .athlete-intro h1, .workspace-overview h2) {
@@ -157,7 +199,7 @@ html[data-workspace="settings"] .athlete-content .kv { padding-block: .5rem; bor
     align-items: start;
     column-gap: 1.4rem;
   }
-  html[data-workspace="settings"] #view-admin .admin-workspace > .card-head { grid-column: 1 / -1; }
+  html[data-workspace="settings"] #view-admin .admin-workspace > :is(.card-head, #adminInterfaceGuide) { grid-column: 1 / -1; }
   html[data-workspace="settings"] #view-admin .admin-section-actions { display: grid; }
 }
 @media print {

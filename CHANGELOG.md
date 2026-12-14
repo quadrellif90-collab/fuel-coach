@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.66.3
+
+- Selettore Interfaccia visibile nella testata Amministrazione e scorciatoie
+  per vedere ogni variante sulla schermata pertinente. Le preferenze si
+  possono cambiare anche con un modulo aperto. Giorno gara apre la scheda
+  Gara dell’atleta selezionato.
+
 ## 5.66.2 — 2026-12-14 · La barra del telefono entra, e i tre difetti dell'interfaccia si chiudono
 
 - **A 320 px «Altro» non è più fuori dalla barra.** Cinque voci da 60 px con

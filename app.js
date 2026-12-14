@@ -1238,6 +1238,8 @@
 
   document.addEventListener('fc-workspace-change', function () {
     if (S && isStaff() && UI.view === 'atleti') renderDashboard();
+    var guide = $('#adminInterfaceGuide');
+    if (isAdmin() && guide) guide.innerHTML = adminInterfaceGuide();
   });
 
   /* ===================== inbox coach ===================== */
@@ -2863,15 +2865,18 @@
     var ath = t.closest('[data-athlete]');
     if (ath) {
       UI.athleteId = ath.getAttribute('data-athlete');
-      UI.tab = 'piano'; UI.day = 0;
+      UI.tab = FC.workspace() === 'race' ? 'gara' : 'piano';
+      UI.day = 0;
       UI.view = 'atleta';
       render();
+      var heading = $('#view-atleta h1');
+      if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
       return;
     }
 
-    var adminTabEl = t.closest('[data-admin-tab]');
+    var adminTabEl = t.closest('[data-admin-tab], [data-admin-shortcut]');
     if (adminTabEl) {
-      adminLoad(adminTabEl.getAttribute('data-admin-tab'));
+      adminLoad(adminTabEl.getAttribute('data-admin-tab') || adminTabEl.getAttribute('data-admin-shortcut'));
       return;
     }
 
@@ -4568,19 +4573,43 @@
     });
   }
 
+  function adminInterfaceGuide() {
+    var guides = {
+      desk: ['Banco di lavoro', 'Elenco a righe con riepilogo delle richieste al fianco.', 'atleti', 'Apri il banco di lavoro'],
+      calendar: ['Calendario integrato', 'Allenamenti, gare e piano dell’atleta organizzati per giorno.', 'calendario', 'Apri il calendario'],
+      athlete: ['Vista atleta', 'Elenco compatto e scheda della persona in evidenza.', 'atleti', 'Apri gli atleti'],
+      review: ['Revisioni', 'Messaggi, richieste e cambi di carico da esaminare.', 'inbox', 'Apri Inbox'],
+      race: ['Giorno gara', 'Per la sequenza di rifornimento passa alla scheda dell’atleta.', 'atleti', 'Scegli un atleta'],
+      settings: ['Impostazioni', 'Le preferenze personali e la configurazione del sito hanno comandi distinti.', '', '']
+    };
+    var guide = guides[FC.workspace()];
+    if (!guide) return '';
+    var actions = guide[2]
+      ? '<button type="button" class="btn primary" data-nav="' + guide[2] + '">' + guide[3] + '</button>'
+      : '<div class="admin-interface-links">' +
+        '<button type="button" class="btn" data-act="myProfile">Il mio account</button>' +
+        '<button type="button" class="btn" data-admin-shortcut="impostazioni">Spazio di lavoro</button>' +
+        '<button type="button" class="btn" data-admin-shortcut="sistema">Stato servizi</button></div>';
+    return '<div class="admin-interface-guide"><div><h2>' + guide[0] + '</h2><p>' + guide[1] + '</p></div>' + actions + '</div>';
+  }
+
   function renderAdmin() {
     var host = $('#view-admin');
     if (!host) return;
-    var restoreTabFocus = document.activeElement && document.activeElement.hasAttribute('data-admin-tab');
+    var focused = document.activeElement;
+    var restoreTabFocus = focused && host.contains(focused) && (focused.hasAttribute('data-admin-tab') || focused.hasAttribute('data-admin-shortcut'));
+    var restorePickerFocus = focused && host.contains(focused) && focused.hasAttribute('data-workspace-preference');
     host.innerHTML =
       '<div class="card admin-workspace">' +
         '<div class="card-head">' +
           '<h1>Amministrazione del sito</h1>' +
-          '<div class="row">' +
+          '<div class="admin-header-actions">' +
+            (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
             '<button class="btn sm" data-act="adminRefresh">Aggiorna</button>' +
             (ADMIN_TAB === 'backup' ? '<button class="btn sm ghost" data-act="adminExport">Scarica archivio completo</button>' : '') +
           '</div>' +
         '</div>' +
+        '<div id="adminInterfaceGuide" aria-live="polite">' + adminInterfaceGuide() + '</div>' +
         '<nav class="admin-sections" aria-label="Sezioni di amministrazione">' + ADMIN_SECTIONS.map(function (section) {
           return '<div class="admin-section" role="group" aria-label="' + section.label + '">' +
             '<div class="staff-nav-caption" aria-hidden="true">' + section.label + '</div><div class="admin-section-actions">' +
@@ -4591,7 +4620,8 @@
         }).join('') + '</nav>' +
         '<div class="card-body" id="adminBody">' + adminBody() + '</div>' +
       '</div>';
-    if (restoreTabFocus) host.querySelector('[data-admin-tab][aria-current="page"]').focus();
+    if (restoreTabFocus) host.querySelector('.admin-sections [aria-current="page"]').focus();
+    if (restorePickerFocus) host.querySelector('[data-workspace-preference]').focus({ preventScroll: true });
   }
 
   function adminBody() {

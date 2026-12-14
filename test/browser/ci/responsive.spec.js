@@ -197,7 +197,9 @@ test('F-055: a 320 px le cinque voci della barra inferiore restano dentro il bor
 test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  await page.locator('#nav [data-nav="atleti"]').click();
+  const picker = page.locator('#view-admin').getByRole('combobox', { name: 'Interfaccia', exact: true });
+  await expect(picker).toBeVisible();
+  await page.locator('#view-admin .kv').first().waitFor();
   const themes = [
     ['desk', 'Da gestire'],
     ['calendar', 'Calendario e piani'],
@@ -207,17 +209,30 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     ['settings', 'Preferenze di lavoro']
   ];
   for (const [id, label] of themes) {
-    await page.locator('.side [data-act="moreMenu"]').click();
-    await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption(id);
+    await picker.selectOption(id);
     await expect(page.locator('html')).toHaveAttribute('data-workspace', id);
-    await page.keyboard.press('Escape');
+    await expect(picker).toHaveValue(id);
+    await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
+    await page.locator('#nav [data-nav="atleti"]').click();
     await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
+    if (id === 'race') {
+      await page.locator('.ath-card[data-athlete]').first().click();
+      await expect(page.locator('#view-atleta [data-tab="gara"]')).toHaveAttribute('aria-current', 'page');
+    }
     await noOverflow(page, id + ' · desktop');
     await page.setViewportSize({ width: 320, height: 720 });
     await noOverflow(page, id + ' · telefono');
+    await page.locator('#bottomnav [data-nav="admin"]').click();
+    await expect(picker).toBeVisible();
+    await noOverflow(page, id + ' · amministrazione a 320 px');
     await page.setViewportSize({ width: 1440, height: 900 });
   }
-  await page.locator('#nav [data-nav="admin"]').click();
+  await page.getByRole('button', { name: 'Spazio di lavoro', exact: true }).click();
+  const field = page.getByLabel('Richieste API al minuto');
+  await field.fill('111');
+  await picker.selectOption('desk');
+  await expect(field).toHaveValue('111');
+  await picker.selectOption('settings');
   await expect(page.getByRole('heading', { name: 'Amministrazione del sito' })).toBeVisible();
   await noOverflow(page, 'Impostazioni · configurazione');
   await page.reload();
