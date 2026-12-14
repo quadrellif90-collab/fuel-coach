@@ -2874,9 +2874,14 @@
       return;
     }
 
-    var adminTabEl = t.closest('[data-admin-tab], [data-admin-shortcut]');
+    var adminTabEl = t.closest('[data-admin-tab]');
     if (adminTabEl) {
-      adminLoad(adminTabEl.getAttribute('data-admin-tab') || adminTabEl.getAttribute('data-admin-shortcut'));
+      adminLoad(adminTabEl.getAttribute('data-admin-tab'));
+      return;
+    }
+    var adminShortcut = t.closest('[data-admin-shortcut]');
+    if (adminShortcut) {
+      adminLoad(adminShortcut.getAttribute('data-admin-shortcut'));
       return;
     }
 

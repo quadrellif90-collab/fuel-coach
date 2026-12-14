@@ -57,22 +57,15 @@ async function login(page) {
   await page.goto(base + '/');
   await page.locator('#loginUser').fill('admin');
   await page.locator('#loginPass').fill(password);
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: 'networkidle' }),
-    page.locator('#loginPass').press('Enter')
-  ]);
-  await page.waitForFunction(() => window.FC && window.FC.getRole());
-  /* La schermata del consenso arriva dopo la sessione: le si dà il tempo di
-     comparire prima di decidere se c'è. */
-  await page.waitForTimeout(400);
-  if (await page.locator('#termsOk').isVisible()) {
-    await page.locator('#termsOk').check();
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: 'networkidle' }),
-      page.locator('#termsGo').click()
-    ]);
-    await page.waitForFunction(() => window.FC && window.FC.getRole());
+  await page.locator('#loginPass').press('Enter');
+  const consent = page.locator('#termsOk');
+  const admin = page.locator('#view-admin.on h1');
+  await page.locator('#termsOk:visible, #view-admin.on h1').first().waitFor();
+  if (await consent.isVisible()) {
+    await consent.check();
+    await page.locator('#termsGo').click();
   }
+  await expect(admin).toBeVisible();
 }
 
 async function noOverflow(page, where) {
