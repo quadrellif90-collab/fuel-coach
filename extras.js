@@ -199,11 +199,18 @@
   }
 
   function schemeById(id) { return FC.model.schemeById(id); }
-  function dayScheme(a, index) {
-    var id = a && a.week ? a.week[index] : null;
+  function approvedNutrition(a, date) {
+    var state = FC.getState();
+    return ((state && state.nutritionReviews) || []).find(function (row) {
+      return row.athleteId === a.id && row.date === date && row.status === 'approved' && schemeById(row.schemeId);
+    });
+  }
+  function dayScheme(a, index, date) {
+    var approved = date && approvedNutrition(a, date);
+    var id = approved ? approved.schemeId : a && a.week ? a.week[index] : null;
     return id ? schemeById(id) : null;
   }
-  function todayIndex() { return (new Date().getDay() + 6) % 7; }
+  function todayIndex() { return weekdayOf(X.today()); }
 
   function unreadFor(a) {
     return (a.notes || []).filter(function (n) { return n && n.author === 'coach' && !n.readAt && !n._deleted; }).length;
@@ -302,6 +309,7 @@
     var intro = context ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' : '';
     host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content">' + intro + body + '</div></div>' +
       '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
+    if (view.tab === 'gara' && window.FCProductView) FCProductView.bindRacePage(host);
   }
 
   document.addEventListener('fc-workspace-change', function () {
@@ -316,7 +324,8 @@
   /* ---- scheda: oggi ---- */
   function tabOggi(a) {
     var index = todayIndex();
-    var sc = dayScheme(a, index);
+    var sc = dayScheme(a, index, X.today());
+    var approved = approvedNutrition(a, X.today());
     var plan = sc ? FC.model.computeDay(a, sc) : null;
     var target = plan ? plan.target : (a.base || 0);
     var eaten = (a.foodLog || []).filter(function (l) { return l.date === X.today(); });
@@ -372,6 +381,7 @@
     '</section>';
     var dayPlan = '<section class="card day-plan"><span class="eyebrow">Il piano di oggi</span><svg class="plan-icon icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>' +
       '<h2>' + (sc ? esc(sc.name) : 'Giornata senza piano') + '</h2><p>' + (sc ? 'Alimentazione calibrata sul carico della giornata.' : 'Chiedi al coach di assegnare un piano per oggi.') + '</p>' +
+      (approved ? '<span class="chip ok">Piano approvato</span>' + (approved.note ? '<p>' + esc(approved.note) + '</p>' : '') : '') +
       (sc ? '<span class="chip">' + esc(FC.LOADS[sc.load].label) + ' · ' + X.r0(target) + ' kcal</span>' : '') +
       '<button class="btn" data-x-tab="piano">' + (sc ? 'Consulta i pasti' : 'Apri la settimana') + ' <span aria-hidden="true">→</span></button></section>';
 
@@ -520,7 +530,7 @@
     for (i = 0; i < pad; i += 1) cells.push('<div class="cal-day off" aria-hidden="true"></div>');
     for (i = 1; i <= total; i += 1) {
       var date = anchor + '-' + (i < 10 ? '0' + i : i);
-      var sc = dayScheme(a, weekdayOf(date));
+      var sc = dayScheme(a, weekdayOf(date), date);
       cells.push('<button type="button" class="cal-day' + (date === today ? ' today' : '') + '"' +
         (date === selected ? ' aria-current="date" style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '') +
         ' data-x-pday="' + date + '"><span class="cal-num">' + i + '</span>' +
@@ -551,7 +561,7 @@
     var index = view.day || 0;
     if (FC.getDay) index = FC.getDay();
     var extra = (window.FCNutrition ? window.FCNutrition.trainingCard(a) + window.FCNutrition.shoppingCard(a) : '');
-    var sc = dayScheme(a, index);
+    var sc = dayScheme(a, index, view.calDate || X.today());
     if (!sc) {
       return planMonth(a) +
         '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
@@ -601,7 +611,7 @@
     var total = logs.reduce(function (s, l) {
       s.kcal += Number(l.kcal) || 0; s.p += Number(l.p) || 0; s.c += Number(l.c) || 0; s.fat += Number(l.fat) || 0; return s;
     }, { kcal: 0, p: 0, c: 0, fat: 0 });
-    var sc = dayScheme(a, todayIndex());
+    var sc = dayScheme(a, todayIndex(), day);
     var target = sc ? FC.model.dayTarget(a, sc) : (a.base || 0);
     var hydrationGoal = hydrationGoalFor(a, target);
     var hydration = (a.hydration || []).filter(function (h) { return h.date === day; })

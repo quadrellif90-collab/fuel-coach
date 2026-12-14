@@ -245,21 +245,30 @@ test('amministrazione ignora un errore in ritardo quando si cambia scheda', asyn
   } finally { release(); }
 });
 
-test('cambio carico: l’Inbox del nutrizionista apre il giorno del piano', async ({ page }) => {
+test('cambio carico: l’Inbox del nutrizionista apre e approva il piano del giorno', async ({ page }) => {
   await login(page, 'admin', password);
   const nutritionist = await makeStaff(page, 'nutrizionista');
   await logout(page);
   await login(page, 'coach', password);
   const archive = await (await page.request.get('/api/state')).json();
   const athlete = archive.athletes[0];
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+  const day = (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const athletePassword = crypto.randomBytes(18).toString('hex');
+  const headers = {'X-Requested-With':'fuel-coach'};
+  expect((await page.request.post('/api/code', {
+    headers, data: { id: athlete.id, code: athletePassword }
+  })).ok()).toBe(true);
   const before = await (await page.request.get('/api/athlete/plan?athleteId=' + athlete.id)).json();
-  const current = before.loads && before.loads[2];
+  const current = before.loads && before.loads[day];
   const response = await page.request.post('/api/athlete/training', {
     headers: {'X-Requested-With':'fuel-coach'},
-    data: {athleteId:athlete.id,index:2,load:current === 'intenso' ? 'gara' : 'intenso'}
+    data: {athleteId:athlete.id,index:day,load:current === 'intenso' ? 'gara' : 'intenso'}
   });
   expect(response.ok()).toBe(true);
   expect((await response.json()).changed).toBe(true);
+  const revision = { athleteId: athlete.id, date, version: 1, action: 'take' };
+  expect((await page.request.post('/api/coaching/nutrition-revision', { headers, data: revision })).status()).toBe(403);
   await page.locator('#nav [data-nav="inbox"]').click();
   await expect(page.getByRole('region',{name:'Cambi di carico recenti'})).toHaveCount(0);
   await logout(page);
@@ -269,6 +278,24 @@ test('cambio carico: l’Inbox del nutrizionista apre il giorno del piano', asyn
   await expect(updates).toContainText(athlete.name);
   await updates.getByRole('button',{name:'Rivedi il piano',exact:true}).click();
   await expect(page.locator('#view-atleta')).toBeVisible();
-  await expect(page.locator('#view-atleta button[data-day="2"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#view-atleta button[data-day="2"]')).toBeFocused();
+  const dayButton = page.locator('#view-atleta button[data-day="' + day + '"]');
+  await expect(dayButton).toHaveClass(/\bon\b/);
+  await expect(dayButton).toBeFocused();
+  await page.locator('#nav [data-nav="inbox"]').click();
+  const board = page.getByRole('region', {name:'Revisioni del piano'});
+  await board.getByRole('button', {name:/Prendi in carico/}).click();
+  await expect(board.getByRole('button', {name:'Approva revisione'})).toBeVisible();
+  expect((await page.request.post('/api/coaching/nutrition-revision', { headers, data: revision })).status()).toBe(409);
+  await board.getByLabel('Schema da approvare').selectOption({index:1});
+  await board.getByLabel('Nota per l’atleta').fill('Piano datato verificato in QA');
+  await board.getByRole('button', {name:'Approva revisione'}).click();
+  await expect(board.locator('[aria-current="step"]')).toHaveText('Approvato');
+  await logout(page);
+  await login(page, archive.auth[athlete.id].user, athletePassword);
+  await expect(page.getByText('Piano datato verificato in QA')).toBeVisible();
+  const visible = await (await page.request.get('/api/state')).json();
+  expect(visible.nutritionReviews).toEqual([
+    expect.objectContaining({ athleteId: athlete.id, date, status: 'approved', note: 'Piano datato verificato in QA' })
+  ]);
+  expect(visible.nutritionReviews[0]).not.toHaveProperty('before');
 });

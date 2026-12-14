@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { pathToFileURL } = require('node:url');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { base, port } = require('./port.js');
@@ -87,11 +88,39 @@ test('percorso prodotto: diario veloce, coda cifrata e piano gara',async({page})
  const flow=require('../product-flow');await flow(page);
 });
 
-test('coach: priorità, decisione e approvazione gara, zoom e tastiera',async({page})=>{
+test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({page,browser})=>{
  await login(page,'coach',password);
  const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
- await page.request.post('/api/product/race',{headers:{'X-Requested-With':'fuel-coach'},data:{athleteId:a.id,title:'Piano gara QA staff',date:new Date().toISOString().slice(0,10),start:'08:00',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250}]}});
- const flow=require('../product-staff-flow');await flow(page);
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
+ const title='Piano gara QA staff';
+ const headers={'X-Requested-With':'fuel-coach'};
+ expect((await page.request.post('/api/product/race',{headers,data:{athleteId:a.id,title,date,start:'08:00',before:'Preparazione QA',recovery:'Recupero QA',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250},{minute:50,product:'Borraccia QA',carbs:5,fluid:300}]}})).ok()).toBe(true);
+ const flow=require('../product-staff-flow');await flow(page,title);
+ expect((await page.request.post('/api/code',{headers,data:{id:a.id,code:athletePassword}})).ok()).toBe(true);
+ await page.request.post('/api/logout',{headers});
+ await login(page,state.auth[a.id].user,athletePassword);
+ await page.locator('.race-banner').click();
+ const select=page.getByLabel('Piano gara',{exact:true});
+ if(await select.isVisible())await select.selectOption({label:await select.locator('option').filter({hasText:title}).textContent()});
+ const checklist=page.getByRole('region',{name:'Sequenza in gara'});
+ await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
+ const downloaded=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Scarica copia interattiva'}).click();
+ const file=path.join(directory,'race-offline-test.html');
+ await (await downloaded).saveAs(file);
+ const offline=await browser.newContext({offline:true});
+ try{
+  const copy=await offline.newPage();
+  await copy.goto(pathToFileURL(file).href);
+  await expect(copy.getByText('Preparazione QA')).toBeVisible();
+  await expect(copy.getByText('Recupero QA')).toBeVisible();
+  await copy.getByRole('checkbox',{name:'Gel QA',exact:true}).check();
+  await expect(copy.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
+  await copy.getByRole('button',{name:'Segna come fatto'}).click();
+  await expect(copy.locator('[data-fuel-next]')).toHaveText('08:50 · Borraccia QA');
+  await copy.getByRole('button',{name:'Segna come fatto'}).click();
+  await expect(copy.locator('[data-fuel-next]')).toHaveText('Sequenza completata');
+ }finally{await offline.close();}
 });
 
 test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async ({ browser }) => {

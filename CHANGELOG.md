@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.67.0
+
+- Banco di lavoro con priorità, filtri per gruppo e anteprima atleta.
+- Calendario integrato con allenamento, piano alimentare e dettaglio del giorno.
+- Revisione nutrizionale datata con presa in carico, confronto tra pasti e
+  pubblicazione della decisione nel piano dell’atleta.
+- Giorno gara con preparazione, recupero, checklist e copia interattiva offline
+  per il piano approvato.
+- Stato dei servizi in Amministrazione e verifica su richiesta delle
+  integrazioni supportate.
+
 ## 5.66.3
 
 - Selettore Interfaccia visibile nella testata Amministrazione e scorciatoie

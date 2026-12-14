@@ -22,6 +22,25 @@ function healthy(extra) {
   }, extra || {});
 }
 
+test('provider su richiesta: allineamento e dominio verificati senza esporre la chiave', async () => {
+  const sha='a'.repeat(40);
+  const pending={env:{RENDER:'true',RENDER_GIT_COMMIT:sha,RENDER_GIT_REPO_SLUG:'quadrellif90-collab/fuel-coach'},
+    version:'5.67.0',storage:{configured:true,ready:true},
+    mail:{name:'resend',key:'fixture-api-key',from:'Fuel Coach <test@example.test>'}};
+  const local=await S.providers(pending, () => assert.fail('Nessuna chiamata implicita'));
+  assert.equal(local.find(r=>r.key==='github').value,'Confronto da eseguire');
+  const fetcher=async url => {
+    if(url.startsWith('https://api.github.com/')) return {ok:true,json:async()=>({object:{sha}})};
+    assert.equal(url,'https://api.resend.com/domains');
+    return {ok:true,json:async()=>({data:[{name:'example.test',status:'verified'}]})};
+  };
+  const result=await S.providers({...pending,verify:true},fetcher);
+  assert.deepEqual(result.map(r=>r.state),['ok','ok','ok','ok','spento']);
+  assert.equal(JSON.stringify(result).includes(pending.mail.key),false);
+  const denied=await S.providers({...pending,verify:true},async()=>({ok:false,status:403}));
+  assert.equal(denied.find(r=>r.key==='resend').value,'Elenco domini non accessibile');
+});
+
 test('tutto a posto: nessuna segnalazione e stato ok', function () {
   const found = S.build(healthy(), { now: NOW });
   assert.equal(found.state, 'ok');

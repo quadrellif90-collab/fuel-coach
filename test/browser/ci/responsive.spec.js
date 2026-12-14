@@ -208,6 +208,15 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
     await page.locator('#nav [data-nav="atleti"]').click();
     await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
+    if (id === 'calendar') {
+      await page.locator('#nav [data-nav="calendario"]').click();
+      await expect(page.getByRole('table')).toContainText('Piano alimentare');
+      await page.getByLabel('Atleta', {exact:true}).selectOption({index:1});
+      const day = page.locator('[data-cal-inspect]').first();
+      await day.click();
+      await expect(day).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('.integrated-day')).toContainText('In programma');
+    }
     if (id === 'race') {
       await page.locator('.ath-card[data-athlete]').first().click();
       await expect(page.locator('#view-atleta [data-tab="gara"]')).toHaveAttribute('aria-current', 'page');

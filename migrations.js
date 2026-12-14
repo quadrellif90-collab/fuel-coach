@@ -257,6 +257,7 @@ function migrateState(input) {
     state.dutiesMigratedAt = Date.now();
   }
   if (!Array.isArray(state.audit)) state.audit = [];
+  if (!Array.isArray(state.nutritionReviews)) state.nutritionReviews = [];
   if (state.adminPass === undefined) state.adminPass = null;
   if (!state.coachProfile || typeof state.coachProfile !== 'object') state.coachProfile = {};
   /* La chiave AI è della persona, sigillata sul suo account: un archivio senza

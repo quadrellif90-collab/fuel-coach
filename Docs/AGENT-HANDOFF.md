@@ -1,5 +1,41 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 5.67.0 · funzioni dei sei mockup
+
+- **Banco di lavoro** ordina per revisioni aperte e messaggi da leggere.
+  Banco e **Vista atleta** hanno ricerca, gruppi e anteprima con piano,
+  macronutrienti e prossimi eventi. La scheda completa resta raggiungibile.
+- **Calendario integrato** affianca allenamenti e piano alimentare nella
+  settimana. Scegli un atleta per vedere anche il suo piano. I giorni sono
+  selezionabili e il dettaglio usa gli stessi eventi e lo stesso schema della
+  settimana.
+- **Revisioni** raccoglie in Inbox i cambi di carico significativi per
+  atleta e data. Il nutrizionista prende in carico, confronta schemi e pasti
+  e approva una versione. L’atleta vede solo le proprie approvazioni datate.
+  Una nuova modifica richiede una nuova approvazione. I dati sono nell’archivio
+  esistente. `nutrition.js`, `routes/coaching.js` ed `extras.js` governano
+  il flusso. La chiave è atleta + data, la versione protegge dalle modifiche
+  concorrenti e lo schema approvato ha effetto solo nella data indicata.
+- **Giorno gara** permette di scegliere un piano, leggere preparazione e
+  recupero, spuntare i materiali da portare e seguire i rifornimenti. Il
+  file HTML interattivo di un piano approvato funziona senza rete. Le spunte
+  del file sono locali al dispositivo e separate da quelle della scheda.
+- **Impostazioni → Sistema** mostra Render, Supabase, GitHub, Resend e
+  FreeMilk. Il pulsante di verifica confronta il commit Render con `main`
+  e legge, ove autorizzato, lo stato del dominio Resend. Il commit della
+  preview FreeMilk richiede un riscontro dal servizio.
+- La migrazione normalizza la nuova lista opzionale. Nessuna modifica
+  allo schema Supabase v18. Lo stato locale entra nel flusso Git a partire
+  da un checkout allineato. Configurazioni e credenziali rimangono nel
+  rispettivo servizio.
+- Controlli mirati in `test/browser/ci/staff-roles.spec.js`,
+  `test/browser/ci/reliability.spec.js` e `test/status.test.js`.
+  Per stato di pubblicazione ed esiti CI consultare la relativa PR e
+  `/healthz` su Render.
+- Riferimento per la comparazione visiva e le superfici ancora da uniformare
+  in [audit UI](AUDIT-UI-REDESIGN.md) e nei
+  [prototipi](prototipi/fuel-coach/index.html).
+
 ## Ripresa 5.66.3 · interfacce da Amministrazione
 
 - La base GitHub è la 5.66.2 pubblicata. Prendere come riferimento il branch
@@ -8,9 +44,7 @@
   Aggiorna. Il cambio conserva la scheda corrente e le modifiche locali al
   modulo aperto. Il pannello indica dove vedere ciascuna variante nel prodotto.
   Con Giorno gara aprire un atleta porta direttamente alla sua scheda Gara.
-- I mockup illustrano anche iter di approvazione, una sequenza gara offline e
-  un pannello di stato dei provider. Questi elementi richiedono implementazione
-  dedicata. Per modificare i preset partire da `theme.js` e `workspaces.css`;
+- Per modificare i preset partire da `theme.js` e `workspaces.css`;
   `app.js` rende il selettore Admin e i collegamenti alle viste. La preferenza
   resta locale al browser e indipendente da Chiaro/Scuro.
 - Collaudo mirato in `test/browser/ci/responsive.spec.js`: accesso admin diretto,

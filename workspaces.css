@@ -206,3 +206,78 @@ html[data-workspace="settings"] .athlete-content .kv { padding-block: .5rem; bor
   .workspace-overview, .workspace-choice { display: none !important; }
   html[data-workspace]:not([data-workspace="classic"]) body .app { display: block; }
 }
+/* Flussi dei mockup, condivisi con i preset esistenti. */
+.roster-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-width: 0; }
+.roster-entry .ath-card { min-width: 0; }
+.roster-preview { white-space: normal; }
+html[data-workspace="desk"] .roster-entry { border-bottom: 1px solid var(--line); }
+html[data-workspace="desk"] .roster-entry .ath-card { border-bottom: 0; }
+html[data-workspace="desk"] .workspace-overview,
+html[data-workspace="athlete"] .workspace-overview { padding: clamp(1rem, 3vw, 1.65rem); }
+
+.review-board { margin: 0 0 1.5rem; }
+.review-board h2 { margin: 0 0 .85rem; }
+.review-board-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.review-queue { display: grid; gap: .35rem; padding: .65rem; }
+.review-queue-item { display: grid; gap: .15rem; text-align: left; min-height: 48px; padding: .75rem; border: 0; border-radius: .6rem; color: var(--ink); background: var(--card); }
+.review-queue-item span, .review-detail > p { color: var(--muted); }
+.review-queue-item[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); }
+.review-steps { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding-inline-start: 1.3rem; margin-block: 1rem; color: var(--muted); }
+.review-steps [aria-current] { color: var(--accent-dark); font-weight: 750; }
+.review-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.review-compare div { padding: .75rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--bg); }
+.review-compare dt { color: var(--muted); font-size: .85rem; }
+.review-compare dd { font-weight: 650; margin: .25rem 0 0; overflow-wrap: anywhere; }
+.review-compare ul { padding-inline-start: 1.15rem; color: var(--muted); font-size: .9rem; }
+.review-approval { display: grid; gap: .65rem; margin-top: 1rem; }
+.review-approval textarea { min-height: 4rem; }
+.review-board :focus-visible, .integrated-week-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.integrated-week-scroll { overflow-x: auto; }
+.integrated-week table { width: 100%; min-width: 43rem; table-layout: fixed; border-collapse: collapse; }
+.integrated-week th, .integrated-week td { padding: .75rem .45rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.integrated-week th:first-child { width: 8rem; }
+.integrated-week th[aria-current] { background: var(--accent-soft); color: var(--accent-dark); }
+.integrated-week td small { display: block; margin-top: .2rem; }
+.integrated-week .cal-chip { width: 100%; white-space: normal; }
+.integrated-layout { display: grid; gap: .85rem; align-items: start; }
+.integrated-layout .card { min-width: 0; }
+.integrated-day .cal-chip { display: block; width: 100%; margin-top: .4rem; }
+.integrated-week button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); }
+@media (min-width: 1280px) {
+  .integrated-layout { grid-template-columns: minmax(0, 3fr) minmax(11rem, 1fr); }
+}
+
+.workspace-athlete-identity { display: flex; align-items: center; gap: .8rem; margin-block: .9rem; }
+.workspace-athlete-identity h3, .workspace-athlete-identity p { margin: 0; }
+.workspace-overview h4 { margin: 1.2rem 0 .25rem; }
+.workspace-macros { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .4rem; }
+.workspace-macros div { padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; }
+.workspace-macros dt { color: var(--muted); font-size: .78rem; }
+.workspace-macros dd { margin: .1rem 0 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.fuel-checklist header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem; background: var(--accent-soft); color: var(--ink); padding: 1rem; border-radius: .8rem; }
+.fuel-checklist header p { margin: .25rem 0; font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 750; }
+.fuel-checklist > h3, .race-copy { margin-top: 1rem; }
+.fuel-step { display: flex; gap: .7rem; align-items: center; min-height: 52px; padding: .55rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.fuel-step input { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); flex: none; }
+.fuel-step time { font-variant-numeric: tabular-nums; color: var(--accent-dark); font-weight: 750; }
+.fuel-step small { display: block; color: var(--muted); }
+.fuel-step:has(input:checked) strong { text-decoration: line-through; }
+.race-phase { margin-block: 1rem; padding: .65rem .8rem; border-inline-start: 3px solid var(--accent); }
+.race-phase p { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.race-copy { padding: .75rem; border: 1px solid var(--line); border-radius: .7rem; }
+.race-copy p { margin: .4rem 0 .75rem; }
+.provider-list details { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.provider-list summary { min-height: 44px; cursor: pointer; }
+.provider-list summary .badge { margin-inline-start: .65rem; }
+.provider-list details p { margin: .3rem 0 .5rem; }
+.provider-list + .btn { margin-top: .75rem; }
+@media (max-width: 760px) {
+  .review-board-grid { grid-template-columns: minmax(0, 1fr); }
+  .roster-entry { grid-template-columns: minmax(0, 1fr); }
+  .roster-preview { justify-self: start; }
+}
+@media (max-width: 365px) {
+  .review-compare { grid-template-columns: minmax(0, 1fr); }
+}

@@ -7,7 +7,11 @@
   async function purge() {
     clearLegacy();
     if (window.FCOffline) window.FCOffline.clear();
-    try { sessionStorage.removeItem(sessionKey); } catch (_) {}
+    try {
+      sessionStorage.removeItem(sessionKey);
+      Object.keys(sessionStorage).filter(function (key) { return key.indexOf('fc-race-') === 0; })
+        .forEach(function (key) { sessionStorage.removeItem(key); });
+    } catch (_) {}
     if (window.caches) {
       var keys = await caches.keys();
       await Promise.all(keys.filter(function (key) { return key.indexOf('fuel-coach-state-') === 0; }).map(function (key) { return caches.delete(key); }));

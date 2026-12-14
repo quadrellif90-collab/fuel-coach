@@ -289,6 +289,36 @@ function equivalents(food, foods, options) {
   };
 }
 
+// Il carico resta settimanale. La revisione vale solo per la prossima data di quel giorno.
+function nextReviewDate(today, index) {
+  const date = new Date(today + 'T12:00:00Z');
+  const current = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() + (index - current + 7) % 7);
+  return date.toISOString().slice(0, 10);
+}
+
+function queueReview(rows, athlete, change, existingPlan, today, index, at) {
+  const date = nextReviewDate(today, index);
+  const old = rows.find(row => row.athleteId === athlete.id && row.date === date);
+  const before = old && old.status !== 'approved' ? old.before : { load: change.before, schemeId: old && old.approvedAt ? old.schemeId : existingPlan };
+  const entry = {
+    athleteId: athlete.id, date, index, status: 'pending', version: (old ? old.version : 0) + 1,
+    before, proposed: { load: change.after, schemeId: change.schemeAfter }, updatedAt: at
+  };
+  if (old && old.approvedAt) Object.assign(entry, { schemeId: old.schemeId, note: old.note, approvedAt: old.approvedAt });
+  return rows.filter(row => row !== old && Date.parse(row.date) >= Date.parse(today) - 90 * 86400000).concat(entry);
+}
+
+function transitionReview(row, body, schemes, by, at) {
+  if (!row || row.version !== body.version || row.status === 'approved') return { error: 'La revisione è cambiata. Ricarica Inbox.' };
+  if (body.action === 'take' && row.status === 'pending') {
+    return { row: { ...row, status: 'reviewing', by, updatedAt: at, version: row.version + 1 } };
+  }
+  if (row.status !== 'reviewing' || row.by !== by) return { error: 'Prendi in carico la revisione prima di approvarla.' };
+  if (body.action !== 'approve' || !schemeOf(schemes, body.schemeId)) return { error: 'Scegli uno schema disponibile.' };
+  return { row: { ...row, status: 'approved', approvedAt: at, schemeId: body.schemeId, note: String(body.note || '').trim().slice(0, 500), updatedAt: at, version: row.version + 1 } };
+}
+
 module.exports = {
   LOADS: LOADS,
   MODES: MODES,
@@ -303,6 +333,8 @@ module.exports = {
   dayLoads: dayLoads,
   effectiveWeek: effectiveWeek,
   changeLoad: changeLoad,
+  queueReview: queueReview,
+  transitionReview: transitionReview,
   applyMenu: applyMenu,
   shoppingList: shoppingList,
   shoppingText: shoppingText

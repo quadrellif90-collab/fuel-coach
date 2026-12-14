@@ -25,11 +25,20 @@
  function races(a,staff){return card('Piano gara condiviso','<p class="hint">Usa prodotti e dosi già provati. Il coach approva il piano; una modifica successiva richiede una nuova approvazione.</p>'+button('race-new','Prepara un piano gara',a)+list(a.raceStrategies).slice().reverse().map(function(r){return '<details style="margin:12px 0"><summary>'+esc(r.date)+' · '+esc(r.title)+' · v'+r.version+' · '+(r.status==='approved'?'Approvato':'Bozza')+'</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(P.raceText(r))+'</pre><div class="row wrap" style="gap:8px">'+button('race-edit','Modifica',a,'data-race="'+r.id+'"')+button('race-download','Scarica per gara/offline',a,'data-race="'+r.id+'"')+button('race-print','Stampa',a,'data-race="'+r.id+'"')+(staff&&r.status!=='approved'?button('race-approve','Approva',a,'data-race="'+r.id+'"'):'')+'</div></details>';}).join(''));}
  function feedback(a){return card('Aiutaci a rendere l’app più semplice','<p>Se partecipi alla prova con il coach, misura una sola attività e condividi volontariamente il risultato. Evita dati sanitari nelle note.</p>'+button('feedback','Registra una prova di utilizzo',a));}
  function attention(state){var metrics=P.pilot(state.athletes,X.today());var report='<p class="hint">Pilota: '+metrics.activeLast7Days+'/'+metrics.athletes+' atleti con registrazioni negli ultimi 7 giorni. '+metrics.participants+' partecipanti con autovalutazioni volontarie; non sono osservazioni di sessioni assistite.</p>';var queue=P.attentionQueue(state.athletes,X.today(),{limit:12});var urgent=queue.rows.length?card('Da dove cominciare','<p class="hint">Una riga per atleta, il motivo più urgente davanti. Sono gli stessi motivi dell’elenco qui sotto, raggruppati: nessuna valutazione dell’atleta.</p>'+queue.rows.map(function(q){return '<div class="list-row"><div class="grow"><b>'+esc(q.name)+'</b><div class="hint">'+esc(q.reasons.join(' · '))+'</div></div><button class="btn sm" data-product-open="'+esc(q.athleteId)+'">Apri scheda</button></div>';}).join('')+(queue.total>queue.rows.length?'<p class="hint">Altri '+esc(queue.total-queue.rows.length)+' atleti con segnalazioni.</p>':'')):'';var rows=P.attention(state.athletes,X.today());return report+urgent+card('Chi richiede attenzione oggi','<div class="row wrap" style="gap:8px;margin:0 0 8px"><button class="btn sm ghost" data-product-digest="1">Riepilogo settimanale</button></div>'+(rows.length?rows.slice(0,60).map(function(r){return '<div class="list-row"><div class="grow"><b>'+esc(r.name)+'</b><div class="hint">'+esc(r.label)+'</div></div><button class="btn sm" data-product-open="'+esc(r.athleteId)+'">Apri scheda</button></div>';}).join(''):'<p>Nessuna segnalazione nelle registrazioni disponibili.</p>'));}
- function raceModal(a,r){r=r||{title:'',date:X.today(),start:'08:00',rows:[]};open('Piano gara',input('Titolo','raceTitle',r.title)+input('Data gara','raceDate',r.date,'date')+input('Ora di partenza','raceStart',r.start,'time')+area('Un rifornimento per riga: minuti dal via | prodotto | g carboidrati | ml liquidi | luogo','raceRows',r.rows.map(function(x){return [x.minute,x.product,x.carbs,x.fluid,x.place].join(' | ');}).join('\n'))+area('Indicazioni concordate','raceNote',r.note)+'<input type="hidden" id="raceId" value="'+esc(r.id||'')+'"><input type="hidden" id="raceVersion" value="'+esc(r.version||0)+'">','race-save',a);}
- function download(text,name){var u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),link=document.createElement('a');link.href=u;link.download=name;link.click();setTimeout(function(){URL.revokeObjectURL(u);},1000);}
+ function raceModal(a,r){r=r||{title:'',date:X.today(),start:'08:00',rows:[]};open('Piano gara',input('Titolo','raceTitle',r.title)+input('Data gara','raceDate',r.date,'date')+input('Ora di partenza','raceStart',r.start,'time')+area('Un rifornimento per riga: minuti dal via | prodotto | g carboidrati | ml liquidi | luogo','raceRows',r.rows.map(function(x){return [x.minute,x.product,x.carbs,x.fluid,x.place].join(' | ');}).join('\n'))+area('Prima della partenza','raceBefore',r.before)+area('Recupero','raceRecovery',r.recovery)+area('Indicazioni concordate','raceNote',r.note)+'<input type="hidden" id="raceId" value="'+esc(r.id||'')+'"><input type="hidden" id="raceVersion" value="'+esc(r.version||0)+'">','race-save',a);}
+ function download(text,name,mime){var u=URL.createObjectURL(new Blob([text],{type:mime||'text/plain;charset=utf-8'})),link=document.createElement('a');link.href=u;link.download=name;link.click();setTimeout(function(){URL.revokeObjectURL(u);},1000);}
  document.addEventListener('input',function(e){if(e.target.id!=='quickQuery')return;var q=e.target.value.toLowerCase(),selected=document.getElementById('quickFood');selected.innerHTML=foods().filter(function(f){return f.name.toLowerCase().includes(q);}).slice(0,50).map(function(f){return '<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>';}).join('');updateQuality();});
  function updateQuality(){var a=FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}),f=foods().find(function(f){return f.id===v('quickFood');});if(document.getElementById('quickQuality'))document.getElementById('quickQuality').innerHTML=quality(f,a);}
- document.addEventListener('change',function(e){if(e.target.id==='quickFood')updateQuality();});
+ var raceSelection=Object.create(null);
+ document.addEventListener('change',function(e){
+  if(e.target.id==='quickFood')updateQuality();
+  if(e.target.id==='raceSelection'){
+   raceSelection[e.target.dataset.athlete]=e.target.value;
+   X.render();
+   var selection=document.getElementById('raceSelection');
+   if(selection)selection.focus();
+  }
+ });
  document.addEventListener('click',function(e){var digest=e.target.closest('[data-product-digest]');if(digest){digest.disabled=true;api('GET','/api/coaching/digest').then(function(data){open('Riepilogo settimanale','<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(data.text||'Nessun dato.')+'</pre><p class="hint">Sono nomi e conteggi degli ultimi sette giorni, non una valutazione dell’atleta.</p>');}).catch(function(err){X.toast(err.message||'Riepilogo non disponibile',true);}).then(function(){digest.disabled=false;});return;}var nav=e.target.closest('[data-product-open]');if(nav){FC.openProductAthlete(nav.getAttribute('data-product-open'));return;}var el=e.target.closest('[data-product]');if(!el)return;var a=list(FC.getState().athletes).find(function(a){return a.id===el.getAttribute('data-product-athlete');});if(!a)return;var act=el.getAttribute('data-product'),r=list(a.raceStrategies).find(function(r){return r.id===el.getAttribute('data-race');});
   if(act==='portion')document.getElementById('quickGrams').value=el.getAttribute('data-grams');
   if(act==='repeat-last'){var last=list(a.foodLog).slice().reverse().find(function(r){return r.foodId&&r.date<X.today();});if(!last){X.toast('Nessuna voce precedente da ripetere',true);return;}var rbody={date:X.today(),kind:'food',amount:250,foodId:last.foodId,grams:Number(last.grams)||100,meal:v('quickMeal')||last.meal||'Pranzo'};el.disabled=true;FCOffline.send(rbody).then(function(result){accept(result);X.render();X.toast(result.queued?'In attesa di sincronizzazione':'Registrato');}).catch(function(err){el.disabled=false;error(err);});return;}
@@ -46,9 +55,13 @@
   if(act==='review'){var rev=P.summary(a,X.today()).review||{};open('Riepilogo settimanale',area('Cosa è successo','reviewNote',rev.note)+area('Decisione del coach','reviewDecision',rev.decision)+area('Prossima azione concordata','reviewNext',rev.next),'review-save',a);}
   if(act==='review-save')save('review',{athleteId:a.id,note:v('reviewNote'),decision:v('reviewDecision'),next:v('reviewNext')},el);
   if(act==='race-new'||act==='race-edit')raceModal(a,r);
-  if(act==='race-save'){var rows=v('raceRows').split('\n').filter(function(s){return s.trim();}).map(function(line){var x=line.split('|').map(function(s){return s.trim();});return {minute:Number(x[0]),product:x[1],carbs:Number(x[2]),fluid:Number(x[3]),place:x[4]||''};});save('race',{athleteId:a.id,id:v('raceId'),version:Number(v('raceVersion')),title:v('raceTitle'),date:v('raceDate'),start:v('raceStart'),rows:rows,note:v('raceNote')},el);}
+  if(act==='race-save'){var rows=v('raceRows').split('\n').filter(function(s){return s.trim();}).map(function(line){var x=line.split('|').map(function(s){return s.trim();});return {minute:Number(x[0]),product:x[1],carbs:Number(x[2]),fluid:Number(x[3]),place:x[4]||''};});save('race',{athleteId:a.id,id:v('raceId'),version:Number(v('raceVersion')),title:v('raceTitle'),date:v('raceDate'),start:v('raceStart'),rows:rows,before:v('raceBefore'),recovery:v('raceRecovery'),note:v('raceNote')},el);}
   if(act==='race-approve'&&r)save('race',Object.assign({},r,{athleteId:a.id,status:'approved'}),el);
   if(act==='race-download'&&r)download(P.raceText(r),'fuel-coach-gara-'+r.date+'-v'+r.version+'.txt');
+  if(act==='race-offline-copy'&&r&&r.status==='approved'){
+   download(raceOfflinePage(r),'fuel-coach-gara-'+r.date+'-v'+r.version+'.html','text/html;charset=utf-8');
+   X.toast('Copia interattiva scaricata. Aprila dal dispositivo.');
+  }
   if(act==='race-print'&&r){document.getElementById('printArea').textContent=P.raceText(r);document.getElementById('printArea').style.whiteSpace='pre-wrap';window.print();}
  });
  /* «La mia gara»: la gara non è un modulo fra gli altri, è il giorno per cui
@@ -88,6 +101,79 @@
   if(days===0)return '<div class="race-count"><b>oggi</b><span>è il giorno della gara</span></div>';
   return '<div class="race-count"><b>'+Math.abs(days)+'</b><span>'+(Math.abs(days)===1?'giorno fa':'giorni fa')+'</span></div>';
  }
+ function raceTime(r, minute) {
+  var start=String(r.start||'').split(':').map(Number);
+  if(start.length!==2||!start.every(Number.isFinite))return '+'+minute+' min';
+  var total=start[0]*60+start[1]+minute;
+  total=Math.floor(total);
+  var days=Math.floor(total/1440);
+  return String(Math.floor(total/60)%24).padStart(2,'0')+':'+String(total%60).padStart(2,'0')+(days?' (+'+days+' g)':'');
+ }
+ function raceItems(r) {
+  return raceRows(r).map(function(row){
+   return {when:raceTime(r,Number(row.minute)||0),label:row.product||'Rifornimento',
+    details:[row.carbs?row.carbs+' g di carboidrati':'',row.fluid?row.fluid+' ml':'',row.place||''].filter(Boolean).join(' · ')};
+  });
+ }
+ function checklistRows(items) {
+  return items.map(function(item,i){
+   return '<label class="fuel-step"><input type="checkbox" data-fuel-step="'+i+'"><span><time>'+esc(item.when)+
+    '</time> <strong data-fuel-name>'+esc(item.label)+'</strong><small>'+esc(item.details)+'</small></span></label>';
+  }).join('');
+ }
+ function raceKey(r) { return 'fc-race-'+r.id+'-'+r.version; }
+ function racePhase(title,note) {
+  return note?'<section class="race-phase"><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p></section>':'';
+ }
+ function bindChecklist(root, storage) {
+  var key=root.getAttribute('data-fuel-checklist');
+  var next=root.querySelector('[data-fuel-next]');
+  var advance=root.querySelector('[data-fuel-advance]');
+  var boxes=Array.from(root.querySelectorAll('input[type="checkbox"][data-fuel-step]'));
+  var allBoxes=Array.from(root.querySelectorAll('input[type="checkbox"]'));
+  var done=[];
+  try { done=JSON.parse(storage().getItem(key)||'[]'); } catch(e) { /* Il file funziona anche senza storage. */ }
+  if(!Array.isArray(done))done=[];
+  allBoxes.forEach(function(box,i){box.checked=done.indexOf(i)>=0;});
+  function update(){
+   var first=boxes.find(function(box){return !box.checked;});
+   next.textContent=first?first.parentElement.querySelector('time').textContent+' · '+first.parentElement.querySelector('[data-fuel-name]').textContent:'Sequenza completata';
+   advance.disabled=!first;
+  }
+  function record(){
+   try { storage().setItem(key,JSON.stringify(allBoxes.reduce(function(all,box,i){if(box.checked)all.push(i);return all;},[]))); } catch(e) { /* Progresso nella pagina corrente. */ }
+   update();
+  }
+  root.addEventListener('change',record);
+  advance.addEventListener('click',function(){
+   var first=boxes.find(function(box){return !box.checked;});
+   if(first){first.checked=true;record();}
+  });
+  update();
+ }
+ function raceChecklist(r){
+  var products=Array.from(new Set(raceRows(r).filter(function(row){return !row.place;}).map(function(row){return row.product;}).filter(Boolean)));
+  var kit=products.length?'<h3>Da preparare</h3>'+products.map(function(product){
+   return '<label class="fuel-step"><input type="checkbox"><span>'+esc(product)+'</span></label>';
+  }).join(''):'';
+  return '<section class="fuel-checklist" aria-label="Sequenza in gara" data-fuel-checklist="'+esc(raceKey(r))+'">'+
+   '<header><div><h3>Prossima azione</h3><p data-fuel-next aria-live="polite"></p></div>'+
+   '<button class="btn primary" type="button" data-fuel-advance>Segna come fatto</button></header>'+
+   racePhase('Prima della partenza',r.before)+kit+'<h3>In gara</h3>'+checklistRows(raceItems(r))+
+   racePhase('Recupero',r.recovery)+'</section>';
+ }
+ function raceOfflinePage(r){
+  return '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+   '<title>Piano gara offline</title><style>body{margin:0 auto;padding:24px;max-width:680px;background:#f7eedb;color:#102f27;font:17px/1.5 system-ui}h1{line-height:1.1}header{background:#102f27;color:white;padding:16px;border-radius:12px}button{background:#ffdf88;color:#102f27;border:0;border-radius:8px;font:inherit;font-weight:700;padding:12px;min-height:48px}button:disabled{opacity:.6}.fuel-step{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #aeaa93}.fuel-step input{width:24px;height:24px;accent-color:#245a46}small{display:block}button:focus-visible,input:focus-visible{outline:3px solid #a85808;outline-offset:3px}</style>'+
+   '<h1>'+esc(r.title)+'</h1><p>'+esc(r.date)+' · Partenza '+esc(r.start)+' · Piano approvato v'+esc(r.version)+'</p>'+
+   '<p>Copia offline salvata sul dispositivo. Verifica la versione prima della partenza.</p>'+raceChecklist(r)+
+   (r.note?'<h2>Indicazioni concordate</h2><p>'+esc(r.note)+'</p>':'')+
+   '<script>('+bindChecklist.toString()+')(document.querySelector("[data-fuel-checklist]"),function(){return localStorage;});</script></html>';
+ }
+ function bindRacePage(host){
+  var checklist=host.querySelector('[data-fuel-checklist]');
+  if(checklist)bindChecklist(checklist,function(){return sessionStorage;});
+ }
  function racePlanList(m){
   if(!m.rows.length)return '<p class="hint">Il piano non ha ancora righe di rifornimento: aggiungile con «Modifica» e ogni riga diventa un passaggio della giornata.</p>';
   return '<ol class="race-plan">'+m.rows.map(function(x,i){
@@ -103,9 +189,14 @@
    return card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
     '<div class="row wrap" style="gap:8px">'+button('race-new','Prepara un piano gara',a)+'<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button></div>');
   }
-  var r=pick.race,m=raceMetrics(r);
+  var races=list(a.raceStrategies).filter(function(r){return r&&r.date;}).sort(function(x,y){return x.date.localeCompare(y.date);});
+  var r=races.find(function(r){return r.id===raceSelection[a.id];})||pick.race,m=raceMetrics(r);
+  var selection=races.length>1?'<label class="field"><span>Piano gara</span><select class="input" id="raceSelection" data-athlete="'+esc(a.id)+'">'+
+   races.map(function(race){
+    return '<option value="'+esc(race.id)+'"'+(race.id===r.id?' selected':'')+'>'+esc(X.dateLabel(race.date)+' · '+race.title)+'</option>';
+   }).join('')+'</select></label>':'';
   var hero='<div class="race-hero">'+
-   raceCountdown(pick.days)+
+   raceCountdown(raceDayDiff(r.date,X.today()))+
    '<h2>'+esc(r.title||'Gara')+'</h2>'+
    '<p class="race-when">'+esc(X.dateLabel(r.date))+(r.start?' · partenza '+esc(r.start):'')+(m.duration?' · '+m.duration+' min':'')+'</p>'+
    '<div class="race-chips">'+raceChip(r)+'<span class="chip">versione '+esc(String(r.version||1))+'</span></div>'+
@@ -124,7 +215,12 @@
    button('race-print','Stampa',a,'data-race="'+esc(r.id)+'"')+
    '<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button>'+
   '</div>';
-  return card('La mia gara',hero+metrics+racePlanList(m)+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
+  var checklist = !staff && r.status === 'approved' && m.rows.length ? raceChecklist(r) :
+   racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
+  var copy = !staff && r.status === 'approved' && m.rows.length
+   ? '<section class="race-copy"><h3>Copia offline</h3><p>Apri il file scaricato durante la gara per seguire il piano senza connessione.</p>'+
+      button('race-offline-copy','Scarica copia interattiva',a,'data-race="'+esc(r.id)+'"')+'</section>' : '';
+  return card('La mia gara',selection+hero+checklist+copy+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
  }
  /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un
     tocco porta alla schermata. Compare solo se la gara è davanti, non dopo. */
@@ -141,5 +237,5 @@
    '<span class="race-banner-go" aria-hidden="true">→</span></button>';
  }
  window.FCProductView={diary:diary,weekly:weekly,races:races,attention:attention,quality:quality,feedback:feedback,
-  race:raceScreen,raceBanner:raceBanner,racePick:racePick,raceMetrics:raceMetrics};
+  race:raceScreen,bindRacePage:bindRacePage,raceBanner:raceBanner,racePick:racePick,raceMetrics:raceMetrics};
 })();

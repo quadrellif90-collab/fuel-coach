@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.66.3';
+let APP_VERSION = '5.67.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1659,6 +1659,8 @@ function athleteState(athleteId) {
     schemes: state.schemes,
     athletes: [a],
     notifications: myNotifs,
+    nutritionReviews: (state.nutritionReviews || []).filter(row => row.athleteId === a.id && row.approvedAt)
+      .map(row => ({ athleteId: row.athleteId, date: row.date, schemeId: row.schemeId, note: row.note, updatedAt: row.approvedAt, status: 'approved' })),
     recipes: shared,
     calendar: { events: myEvents },
     settings: { theme: access.normalizeTheme(settings().theme) },
@@ -3983,11 +3985,19 @@ async function api(req, res, pathname, searchParams) {
     /* In «automatico» la dieta segue il predefinito del nuovo carico: si salva
        la settimana effettiva, così quello che l'atleta legge è quello che mangia. */
     const previousWeek = Array.isArray(athlete.week) ? athlete.week.slice() : [];
+    const previousReviews = state.nutritionReviews;
     athlete.week = result.week;
+    if (result.significant) {
+      const currentReviews = Array.isArray(previousReviews) ? previousReviews : [];
+      const date = today();
+      state.nutritionReviews = nutritionBook.queueReview(currentReviews, athlete, result, result.schemeBefore, date, Number(body.index), Date.now());
+    }
+    const queuedReviews = state.nutritionReviews;
     state.updatedAt = Date.now();
     if (!(await persist())) {
       athlete.dayLoad = before;
       athlete.week = previousWeek;
+      if (state.nutritionReviews === queuedReviews) state.nutritionReviews = previousReviews;
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     const day = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][Number(body.index)] || 'giorno';
@@ -4386,6 +4396,7 @@ async function api(req, res, pathname, searchParams) {
         savedStudies: state.savedStudies || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
+        nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
         /* Il tema serve al pannello e alla barra laterale; il resto delle
            impostazioni si legge solo da /api/admin/settings. */
         settings: { theme: access.normalizeTheme(settings().theme) }
@@ -6878,7 +6889,12 @@ async function api(req, res, pathname, searchParams) {
          invece di lasciar credere che il file di segnalazione sia a posto. */
       securityContact: securityTxt.summarize(env)
     };
-    return sendJson(res, 200, statusBook.build(metrics, { now: Date.now() }));
+    const summary = statusBook.build(metrics, { now: Date.now() });
+    summary.providers = await statusBook.providers({
+      env, mail, storage: metrics.storage, version: APP_VERSION,
+      verify: !(process.env.NODE_ENV === 'test' || process.env.FC_DISABLE_JOBS === '1') && searchParams.get('verifyProviders') === '1'
+    }, fetch);
+    return sendJson(res, 200, summary);
   }
 
   /* Quote: quanto si sta usando di ogni tetto, con «attenzione» all'80% e

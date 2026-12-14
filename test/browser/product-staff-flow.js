@@ -9,7 +9,7 @@
    quel momento e il locator restava in attesa di un nodo mai dipinto. Qui si
    aspetta che la scheda sia davvero l'unica vista visibile prima di toccarla,
    invece di affidarsi alla velocità del motore. */
-module.exports=async function staffFlow(page){
+module.exports=async function staffFlow(page,raceTitle='Piano gara QA'){
  if(!/^https?:\/\/(fuel-coach-qa\.test|localhost|127\.0\.0\.1)([:/]|$)/.test(page.url()))throw Error('Solo QA');
  const checks=[];await page.setViewportSize({width:1280,height:900});
  const id=await page.evaluate(()=>FC.getState().athletes[0].id);
@@ -25,7 +25,13 @@ module.exports=async function staffFlow(page){
  await review.click();
  await page.locator('#reviewNote').waitFor({state:'visible',timeout:20000});
  await page.locator('#reviewNote').fill('Dati incompleti: prova QA');await page.locator('#reviewDecision').fill('Concordare il piano');await page.locator('#reviewNext').fill('Registrare il pranzo');await page.locator('[data-product="review-save"]').click();await page.locator('#modal.on').waitFor({state:'hidden'});checks.push('Decisione settimanale salvata');
- const race=page.locator('#view-atleta details').filter({hasText:'Piano gara QA'}).last();await race.locator('summary').first().click();await race.locator('[data-product="race-approve"]').click();await page.waitForFunction(id=>FC.getState().athletes.find(a=>a.id===id).raceStrategies.some(r=>r.status==='approved'),id);checks.push('Coach approva gara');
+ const race=page.locator('#view-atleta details').filter({hasText:raceTitle}).first();
+ await race.locator('summary').first().click();
+ const approve=race.locator('[data-product="race-approve"]');
+ const raceId=await approve.getAttribute('data-race');
+ await approve.click();
+ await page.waitForFunction(({id,raceId})=>FC.getState().athletes.find(a=>a.id===id).raceStrategies.some(r=>r.id===raceId&&r.status==='approved'),{id,raceId});
+ checks.push('Coach approva gara');
  await page.evaluate(()=>{document.documentElement.style.zoom='2';});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2))throw Error('overflow zoom 200%');checks.push('Zoom 200% senza overflow');await page.evaluate(()=>{document.documentElement.style.zoom='';});
  await page.keyboard.press('Tab');if(!(await page.evaluate(()=>document.activeElement&&document.activeElement!==document.body)))throw Error('tastiera');checks.push('Controlli raggiungibili da tastiera');

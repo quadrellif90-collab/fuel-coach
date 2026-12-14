@@ -11,7 +11,7 @@
 
   var esc = X.esc;
   var api = FC.util.api;
-  var view = { mode: 'mese', anchor: X.today(), athleteId: '', type: '', editing: '' };
+  var view = { mode: 'mese', modeChosen: false, anchor: X.today(), athleteId: '', type: '', editing: '' };
   /* Ultimo blocco letto: resta a schermo finché non si cambiano i parametri.
      È un'anteprima, non un'applicazione: il blocco si guarda prima. */
   var blockRows = null;
@@ -93,8 +93,8 @@
         '</div>' +
       '</div>' +
       '<div class="row wrap" style="gap:8px">' +
-        '<select class="input" style="max-width:220px" data-cal-filter="athlete">' + athleteOptions + '</select>' +
-        '<select class="input" style="max-width:200px" data-cal-filter="type">' + typeOptions + '</select>' +
+        '<select class="input" style="max-width:220px" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select>' +
+        '<select class="input" style="max-width:200px" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select>' +
         '<button class="btn primary" data-cal-new="1" style="margin-left:auto">Nuovo evento</button>' +
       '</div>' +
       '<p class="hint" style="margin:8px 0 0">Periodo in vista: ' + esc(range().from) + ' → ' + esc(range().to) + '</p>' +
@@ -306,14 +306,64 @@
       '</div>';
   }
 
+  function integratedWeek() {
+    var bounds = range();
+    var dates = Array.from({ length: 7 }, function (_, index) { return C.addDays(bounds.from, index); });
+    var calendar = C.occurrencesIn(events(), bounds.from, bounds.to, filters()).filter(visible);
+    var person = athletes().find(function (a) { return a.id === view.athleteId; });
+    var revisions = (X.state().nutritionReviews || []).filter(function (row) { return row.athleteId === view.athleteId; });
+    var selected = dates.includes(view.anchor) ? view.anchor : dates[0];
+    function schemeOn(date) {
+      var revision = revisions.find(function (row) { return row.date === date; });
+      var plan = planOf(date);
+      var schemes = plans();
+      var approved = revision && revision.approvedAt && schemes.find(function (sc) { return sc.id === revision.schemeId; });
+      return approved || (plan && schemes.find(function (sc) { return sc.id === plan.schemeId; }));
+    }
+    var header = dates.map(function (date, index) {
+      return '<th scope="col"' + (date === X.today() ? ' aria-current="date"' : '') + '>' +
+        '<button type="button" class="btn sm" data-cal-inspect="' + esc(date) + '" aria-pressed="' + (date === selected) + '">' +
+        esc(FC.DAYS[index] + ' ' + Number(date.slice(-2))) + '</button></th>';
+    }).join('');
+    var training = dates.map(function (date) {
+      var items = calendar.filter(function (row) { return row.occurrenceDate === date; });
+      var plan = planOf(date);
+      return '<td>' + (items.length ? items.map(chip).join('') :
+        plan && plan.title ? '<b>' + esc(plan.title) + '</b>' : '—') + '</td>';
+    }).join('');
+    var nutrition = dates.map(function (date) {
+      if (!person) return '<td>—</td>';
+      var revision = revisions.find(function (row) { return row.date === date; });
+      var scheme = schemeOn(date);
+      return '<td>' + (scheme ? '<b>' + esc(scheme.name) + '</b><small>' + X.r0(FC.model.dayTarget(person, scheme)) + ' kcal</small>' : '—') +
+        (revision ? '<small class="badge">' + (revision.status === 'approved' ? 'Piano approvato' : 'Carico da rivedere') + '</small>' : '') + '</td>';
+    }).join('');
+    var selectedEvents = calendar.filter(function (row) { return row.occurrenceDate === selected; });
+    var selectedPlan = planOf(selected);
+    var selectedScheme = person && schemeOn(selected);
+    var detail = '<aside class="card integrated-day"><h2>' + esc(X.dateLabel(selected)) + '</h2><h3>In programma</h3>' +
+      (selectedEvents.length ? selectedEvents.map(chip).join('') :
+        '<p>' + (selectedPlan && selectedPlan.title ? esc(selectedPlan.title) : 'Nessun allenamento in calendario') + '</p>') +
+      (selectedScheme ? '<h3>Piano alimentare</h3><p>' + esc(selectedScheme.name) + ' · ' +
+        X.r0(FC.model.dayTarget(person, selectedScheme)) + ' kcal</p>' : '') + '</aside>';
+    return '<div class="integrated-layout"><section class="card integrated-week"><h2>Allenamenti e nutrizione</h2>' +
+      (person ? '' : '<p>Scegli un atleta per affiancare il suo piano alimentare agli eventi.</p>') +
+      '<div class="integrated-week-scroll" tabindex="0" role="region" aria-label="Settimana integrata">' +
+      '<table><thead><tr><th scope="col">Settimana</th>' + header + '</tr></thead><tbody>' +
+      '<tr><th scope="row">Allenamenti</th>' + training + '</tr><tr><th scope="row">Piano alimentare</th>' +
+      nutrition + '</tr></tbody></table></div></section>' + detail + '</div>';
+  }
+
   function render(host) {
     if (!host) return;
+    var integrated = FC.workspace() === 'calendar';
+    if (!view.modeChosen) view.mode = integrated ? 'settimana' : 'mese';
     host.innerHTML =
       '<div class="page-head"><div><h1>Calendario</h1>' +
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
       '</div></div>' +
       toolbar() +
-      (view.mode === 'mese' ? monthView() : listView()) + toolsCard();
+      (view.mode === 'mese' ? monthView() : integrated && view.mode === 'settimana' ? integratedWeek() : listView()) + toolsCard();
   }
 
   /* ---------------- finestra evento ---------------- */
@@ -488,7 +538,15 @@
     if (!t || !t.closest) return;
 
     var mode = t.closest('[data-cal-mode]');
-    if (mode) { view.mode = mode.getAttribute('data-cal-mode'); FC.util.render(); return; }
+    if (mode) { view.modeChosen = true; view.mode = mode.getAttribute('data-cal-mode'); FC.util.render(); return; }
+    var inspect = t.closest('[data-cal-inspect]');
+    if (inspect) {
+      view.anchor = inspect.getAttribute('data-cal-inspect');
+      FC.util.render();
+      var selected = document.querySelector('[data-cal-inspect][aria-pressed="true"]');
+      if (selected) selected.focus();
+      return;
+    }
     var today = t.closest('[data-cal-today]');
     if (today) { view.anchor = X.today(); FC.util.render(); return; }
     var shiftBtn = t.closest('[data-cal-shift]');

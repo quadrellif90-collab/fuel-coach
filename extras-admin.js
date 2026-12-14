@@ -110,7 +110,16 @@
       esc(Number(d.fixable) === 1 ? '1 gruppo' : d.fixable + ' gruppi') + '.');
   }
 
-  function pane() { return statusCard() + quotasCard() + repairsCard(); }
+  function providersCard() {
+    var system = data.system;
+    if (!system || !Array.isArray(system.providers)) return '';
+    return card('Servizi collegati', '<div class="provider-list">' + system.providers.map(function (row) {
+      return '<details><summary><strong>' + esc(row.label) + '</strong><span class="badge ' + (BADGE[row.state] || '') +
+        '">' + esc(row.value) + '</span></summary><p>' + esc(row.hint) + '</p></details>';
+    }).join('') + '</div><button type="button" class="btn" data-admin-system="verify-providers">Verifica GitHub e dominio Resend</button>');
+  }
+
+  function pane() { return providersCard() + statusCard() + quotasCard() + repairsCard(); }
 
   /* Il documento arriva in markdown: si legge come un documento, non con i
      marcatori a vista. Prima si sfugge tutto il testo — il documento non può
@@ -187,6 +196,11 @@
     if (!el || el.disabled) return;
     event.preventDefault();
     var action = el.getAttribute('data-admin-system');
+    if (action === 'verify-providers') {
+      el.disabled = true;
+      read('/api/admin/system?verifyProviders=1', 'system').then(function () { X.render(); });
+      return;
+    }
     if (action === 'reload' || action === 'reset') {
       el.disabled = true;
       load(action === 'reset' ? 0 : data.limit).then(function () { X.render(); });

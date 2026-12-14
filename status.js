@@ -96,4 +96,58 @@ function build(metrics, options) {
   return { rows: rows, issues: issues.length, state: state, checkedAt: now };
 }
 
-module.exports = { build: build, ageHours: ageHours };
+/* Riscontri puntuali e di sola lettura. I valori mostrati non contengono credenziali. */
+async function providers(input, fetcher) {
+  const env = input.env || {};
+  const sha = /^[a-f0-9]{40}$/i.test(env.RENDER_GIT_COMMIT || '') ? env.RENDER_GIT_COMMIT : '';
+  const slug = 'quadrellif90-collab/fuel-coach';
+  const github = row('github', 'GitHub', 'spento', 'Confronto da eseguire', 'Confronta il commit Render con main.');
+  const resend = row('resend', 'Resend', 'spento', 'Non configurato', 'Serve il dominio del mittente e una chiave per leggere i domini.');
+  const mail = input.mail || {};
+  const from = (String(mail.from || '').match(/@([a-z0-9.-]+)(?:>|$)/i) || [])[1];
+  if (mail.name === 'resend' && mail.key && from) {
+    Object.assign(resend, { state: 'attenzione', value: 'Dominio da verificare', hint: from });
+  }
+  async function get(url, headers) {
+    const response = await fetcher(url, { headers, signal: AbortSignal.timeout(4500), redirect: 'error' });
+    if (!response.ok) return null;
+    return response.json();
+  }
+  if (input.verify) await Promise.all([
+    (async function () {
+      if (!sha || env.RENDER_GIT_REPO_SLUG !== slug) {
+        github.value = 'Commit Render assente';
+        return;
+      }
+      try {
+        const ref = await get('https://api.github.com/repos/' + slug + '/git/ref/heads/main',
+          { Accept: 'application/vnd.github+json', 'User-Agent': 'Fuel-Coach' });
+        const head = ref && ref.object && ref.object.sha;
+        if (!/^[a-f0-9]{40}$/i.test(head || '')) throw new Error('Dati GitHub non disponibili');
+        Object.assign(github, { state: head === sha ? 'ok' : 'attenzione', value: head === sha ? 'Allineato a main' : 'Commit diverso da main', hint: 'main ' + head.slice(0, 7) + ' · Render ' + sha.slice(0, 7) });
+      } catch (_) { Object.assign(github, { state: 'attenzione', value: 'Verifica non disponibile' }); }
+    })(),
+    (async function () {
+      if (resend.state !== 'attenzione') return;
+      try {
+        const domains = await get('https://api.resend.com/domains', { Authorization: 'Bearer ' + mail.key });
+        if (!domains || !Array.isArray(domains.data)) throw new Error('Domini non disponibili');
+        const match = domains.data.find(domain => String(domain.name || '').toLowerCase() === from.toLowerCase());
+        if (!match && domains.has_more) { resend.value = 'Dominio non presente nella pagina'; return; }
+        resend.state = match && match.status === 'verified' ? 'ok' : 'attenzione';
+        resend.value = match && match.status === 'verified' ? 'Dominio verificato' : match ? 'Dominio non verificato' : 'Dominio mittente non trovato';
+      } catch (_) { resend.value = 'Elenco domini non accessibile'; }
+    })()
+  ]);
+  const render = row('render', 'Render', env.RENDER === 'true' ? 'ok' : 'spento',
+    env.RENDER === 'true' ? 'Istanza attiva' : 'Ambiente locale',
+    'Versione ' + input.version + (sha ? ' · ' + sha.slice(0, 7) : ''));
+  const storage = input.storage || {};
+  const supabase = row('supabase', 'Supabase', storage.configured ? (storage.ready ? 'ok' : 'guasto') : 'spento',
+    storage.configured ? (storage.ready ? 'Archivio pronto' : 'Archivio non pronto') : 'Archivio locale',
+    'Riscontro del collegamento usato dall’app.');
+  const freeMilk = row('freemilk', 'FreeMilk', 'spento', 'Verifica nell’app', 'La preview privata non espone il commit a Fuel Coach.');
+  return [github, render, supabase, resend, freeMilk];
+}
+
+module.exports = { build: build, ageHours: ageHours, providers: providers };

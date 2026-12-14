@@ -1130,11 +1130,29 @@
     var choice = labels[id];
     if (!choice) return '';
     var body = '';
-    if (id === 'athlete' && list.length) {
-      var person = list.find(function (item) { return item.id === UI.athleteId; }) || list[0];
-      var scheme = schemeById(person.week[day]);
-      body = '<p><b>' + esc(person.name) + '</b><br>' + esc(scheme ? scheme.name : 'Giorno senza piano') + '</p>' +
-        '<button type="button" class="btn" data-athlete="' + esc(person.id) + '">Apri scheda</button>';
+    if ((id === 'athlete' || id === 'desk') && list.length) {
+      var person = list.find(function (item) { return item.id === (UI.rosterPreview || UI.athleteId); }) || list[0];
+      var today = todayStr();
+      var revisions = (S.nutritionReviews || []).filter(function (row) { return row.athleteId === person.id && row.date >= today; });
+      var approved = revisions.find(function (row) { return row.date === today && row.approvedAt; });
+      var scheme = schemeById(approved ? approved.schemeId : person.week[day]);
+      var next = window.FCCalendar && window.FCCalendar.occurrencesIn(
+        S.calendar && S.calendar.events, today, window.FCCalendar.addDays(today, 28), { athleteId: person.id }
+      ).find(function (row) { return row.type === 'allenamento' || row.type === 'gara'; });
+      var pending = (S.nutritionReviews || []).find(function (row) {
+        return row.athleteId === person.id && row.status !== 'approved' && row.date >= today;
+      });
+      var macros = scheme && computeDay(person, scheme).tot;
+      body = '<div class="workspace-athlete-identity"><span class="avatar lg" aria-hidden="true">' + esc(initials(person.name)) +
+        '</span><div><h3>' + esc(person.name) + '</h3><p>' + esc(GOALS[person.goal] ? GOALS[person.goal].label : '') + '</p></div></div>' +
+        '<h4>Piano di oggi</h4><p>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza piano') + '</p>' +
+        (macros ? '<dl class="workspace-macros">' + [[macros.c, 'Carboidrati'], [macros.p, 'Proteine'], [macros.fat, 'Grassi']].map(function (item) {
+          return '<div><dt>' + item[1] + '</dt><dd>' + r0(item[0]) + ' g</dd></div>';
+        }).join('') + '</dl>' : '') +
+        (pending ? '<p>Carico da rivedere · ' + esc(pending.date) + '</p>' : '') +
+        (next ? '<h4>Prossimo impegno</h4><p>' + esc(next.occurrenceDate + ' · ' + next.title) + '</p>' : '') +
+        '<div class="row wrap"><button type="button" class="btn" data-athlete="' + esc(person.id) + '">Apri scheda</button>' +
+        (id === 'desk' ? '<button type="button" class="btn" data-nav="inbox">Apri Inbox</button>' : '') + '</div>';
     } else if (choice[2]) {
       var details = id === 'desk' || id === 'review' ? '<p>' + awaiting + ' messaggi o richieste da gestire</p>' : '';
       var action = id === 'settings' ? ' data-act' : ' data-nav';
@@ -1149,8 +1167,23 @@
   function renderDashboard() {
     var host = $('#view-atleti');
     var q = (UI.search || '').toLowerCase().trim();
-    var list = S.athletes.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
-    var todayIdx = (new Date(todayStr() + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    var compact = FC.workspace() === 'desk' || FC.workspace() === 'athlete';
+    var groups = S.groups || [];
+    var group = compact && groups.find(function (item) { return item.id === UI.rosterGroup; });
+    var list = S.athletes.filter(function (a) {
+      return (!q || a.name.toLowerCase().indexOf(q) >= 0) && (!group || (group.ids || []).indexOf(a.id) >= 0);
+    });
+    var today = todayStr();
+    if (FC.workspace() === 'desk') {
+      var priority = new Map(list.map(function (a) {
+        return [a.id, (a.notes || []).filter(function (note) { return note.author === 'atleta' && !note.readAt && !note._deleted; }).length];
+      }));
+      (S.nutritionReviews || []).forEach(function (row) {
+        if (priority.has(row.athleteId) && row.status !== 'approved' && row.date >= today) priority.set(row.athleteId, priority.get(row.athleteId) + 1);
+      });
+      list.sort(function (a, b) { return priority.get(b.id) - priority.get(a.id); });
+    }
+    var todayIdx = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
 
     var plannedToday = S.athletes.filter(function (a) { return !!schemeById(a.week[todayIdx]); }).length;
     var awaiting = S.athletes.reduce(function (total, a) {
@@ -1167,7 +1200,7 @@
       var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
       var wk = a.week.filter(Boolean).length;
 
-      return '<button class="ath-card" data-athlete="' + esc(a.id) + '">' +
+      return (compact ? '<div class="roster-entry">' : '') + '<button class="ath-card" data-athlete="' + esc(a.id) + '">' +
         '<div class="top">' +
           '<span class="avatar">' + esc(initials(a.name)) + '</span>' +
           '<div class="grow">' +
@@ -1184,8 +1217,9 @@
           (lastMsg ? '<span class="chip warn">msg ' + esc(lastMsg.slice(5)) + '</span>' : '') +
           ((a.planRequests || []).some(function (r) { return r.status === 'open'; }) ? '<span class="chip warn">Richiesta sul piano</span>' : '') +
         '</div>' +
-      '</button>';
-    }).join('') || '<div class="empty-box">' + (q ? 'Nessun atleta corrisponde alla ricerca.' : 'Non ci sono ancora atleti. Inizia con un invito.') + '</div>';
+      '</button>' + (compact ? '<button type="button" class="btn sm roster-preview" data-roster-preview="' + esc(a.id) +
+        '" aria-label="Anteprima di ' + esc(a.name) + '">Anteprima</button></div>' : '');
+    }).join('') || '<div class="empty-box">' + (q || group ? 'Nessun atleta corrisponde alla ricerca.' : 'Non ci sono ancora atleti. Inizia con un invito.') + '</div>';
 
     host.innerHTML =
       '<div class="page-head">' +
@@ -1204,7 +1238,10 @@
         '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>' +
       '</section>' +
       '<div class="workspace-listing"><div class="workspace-roster"><div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
-        '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '"></div>' +
+        '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '">' +
+        (compact && groups.length ? '<select class="input" id="rosterGroup" aria-label="Gruppo"><option value="">Tutti i gruppi</option>' +
+          groups.map(function (item) { return '<option value="' + esc(item.id) + '"' +
+            (group === item ? ' selected' : '') + '>' + esc(item.name) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
       '<div class="ath-grid">' + cards + '</div></div>' +
       workspaceOverview(FC.workspace(), list, todayIdx, awaiting) + '</div>';
   }
@@ -1212,6 +1249,88 @@
   function workspaceMetric(label, content, numeric) {
     return '<div class="workspace-metric"><span>' + esc(label) + '</span><b' +
       (numeric ? ' data-metric-number' : '') + '>' + esc(content) + '</b></div>';
+  }
+
+  function reviewKey(row) { return row.athleteId + '|' + row.date; }
+
+  function nutritionReviewPanel() {
+    var rows = (S.nutritionReviews || []).filter(function (row) {
+      return row.date >= todayStr() && athleteById(row.athleteId);
+    }).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    if (!rows.length && FC.workspace() !== 'review') return '';
+    var selected = rows.find(function (row) { return reviewKey(row) === UI.nutritionReview; }) ||
+      rows.find(function (row) { return row.status !== 'approved'; }) || rows[0];
+    var status = { pending: 'Da rivedere', reviewing: 'In revisione', approved: 'Approvato' };
+    var items = rows.map(function (row) {
+      return '<button type="button" class="review-queue-item" data-nutrition-review="' + esc(reviewKey(row)) +
+        '" aria-pressed="' + (row === selected) + '"><strong>' + esc(athleteById(row.athleteId).name) +
+        '</strong><span>' + esc(row.date) + ' · ' + status[row.status] + '</span></button>';
+    }).join('');
+    var detail = '';
+    if (selected) {
+      var person = athleteById(selected.athleteId);
+      var proposed = selected.status === 'approved' ? { schemeId: selected.schemeId, load: selected.proposed.load } : selected.proposed;
+      var compare = [selected.before, proposed].map(function (item, i) {
+        var scheme = schemeById(item.schemeId);
+        var meals = scheme ? '<dd><ul>' + computeDay(person, scheme).meals.map(function (meal) {
+          return '<li>' + esc(meal.name) + ' · ' + r0(meal.kcal) + ' kcal</li>';
+        }).join('') + '</ul></dd>' : '';
+        return '<div><dt>' + (i ? 'Nuovo piano' : 'Piano precedente') + '</dt><dd>' +
+          esc(LOADS[item.load] ? LOADS[item.load].label : item.load) + '</dd><dd>' +
+          esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + meals + '</dd></div>';
+      }).join('');
+      var editable = can('plans:write') && selected.date >= todayStr();
+      var buttons = '';
+      if (editable && selected.status === 'pending') {
+        buttons = '<button type="button" class="btn primary" data-review-action="take">Prendi in carico</button>';
+      } else if (editable && selected.status === 'reviewing' && selected.by === (ME.staffId || ROLE)) {
+        buttons = '<div class="review-approval"><label class="field"><span>Schema da approvare</span><select id="revisionScheme" class="input">' +
+          '<option value="">Scegli uno schema</option>' + S.schemes.map(function (sc) {
+            return '<option value="' + esc(sc.id) + '"' + (sc.id === proposed.schemeId ? ' selected' : '') + '>' + esc(sc.name) + '</option>';
+          }).join('') + '</select></label>' +
+          '<label class="field"><span>Nota per l’atleta</span><textarea id="revisionNote" class="input" maxlength="500"></textarea></label>' +
+          '<button type="button" class="btn primary" data-review-action="approve">Approva revisione</button></div>';
+      }
+      detail = '<article class="card review-detail"><h3>' + esc(person.name) + '</h3><p>' + esc(selected.date) + '</p>' +
+        '<ol class="review-steps">' + Object.keys(status).map(function (key) {
+          return '<li' + (key === selected.status ? ' aria-current="step"' : '') + '>' + status[key] + '</li>';
+        }).join('') + '</ol><dl class="review-compare">' + compare + '</dl>' +
+        (selected.note ? '<p>' + esc(selected.note) + '</p>' : '') + buttons + '</article>';
+    }
+    return '<section class="review-board" aria-labelledby="review-board-title"><h2 id="review-board-title">Revisioni del piano</h2>' +
+      (items ? '<div class="review-board-grid"><div class="card review-queue" aria-label="Scegli una revisione">' + items + '</div>' + detail + '</div>'
+        : '<p class="empty-box">Nessuna revisione per i prossimi giorni.</p>') + '</section>';
+  }
+
+  function transitionNutritionReview(button) {
+    var rows = S.nutritionReviews || [];
+    var row = rows.find(function (item) { return reviewKey(item) === UI.nutritionReview; }) ||
+      rows.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).find(function (item) {
+        return item.status !== 'approved' && item.date >= todayStr() && athleteById(item.athleteId);
+      });
+    if (!row || button.disabled) return;
+    var action = button.getAttribute('data-review-action');
+    var scheme = $('#revisionScheme');
+    if (action === 'approve' && (!scheme || !scheme.value)) { toast('Scegli lo schema da approvare', true); return; }
+    button.disabled = true;
+    api('POST', '/api/coaching/nutrition-revision', {
+      athleteId: row.athleteId, date: row.date, version: row.version, action: action,
+      schemeId: scheme ? scheme.value : '', note: $('#revisionNote') ? $('#revisionNote').value : ''
+    }).then(function (response) {
+      S.nutritionReviews = (S.nutritionReviews || []).map(function (item) {
+        return reviewKey(item) === reviewKey(response.review) ? response.review : item;
+      });
+      UI.nutritionReview = reviewKey(response.review);
+      if (UI.view === 'inbox') {
+        renderInbox();
+        var title = $('#review-board-title');
+        if (title) { title.tabIndex = -1; title.focus(); }
+      }
+      toast(action === 'approve' ? 'Piano del giorno approvato' : 'Revisione presa in carico');
+    }).catch(function (error) {
+      button.disabled = false;
+      toast(error.message, true);
+    });
   }
 
   function nutritionInboxUpdates() {
@@ -1323,7 +1442,7 @@
         workspaceMetric('Da rispondere', toReply, true) +
         workspaceMetric('Richieste aperte', openRequests, true) +
         workspaceMetric('Check-in oggi', todayCheckins, true) +
-      '</section>' + nutritionInboxUpdates() + (window.FCProductView ? FCProductView.attention(S) : '') +
+      '</section>' + nutritionReviewPanel() + nutritionInboxUpdates() + (window.FCProductView ? FCProductView.attention(S) : '') +
       '<div class="workspace-toolbar"><h2>Attività degli atleti</h2><div class="workspace-filter" role="group" aria-label="Filtra inbox">' +
         '<button type="button" class="btn sm" data-act="inboxAll" aria-pressed="' + !pending + '">Tutte</button>' +
         '<button type="button" class="btn sm" data-act="inboxPending" aria-pressed="' + pending + '">Da gestire</button>' +
@@ -2801,6 +2920,17 @@
       return;
     }
 
+    var reviewChoice = t.closest('[data-nutrition-review]');
+    if (reviewChoice) {
+      UI.nutritionReview = reviewChoice.getAttribute('data-nutrition-review');
+      renderInbox();
+      var selectedReview = $('.review-queue [aria-pressed="true"]');
+      if (selectedReview) selectedReview.focus();
+      return;
+    }
+    var reviewAction = t.closest('[data-review-action]');
+    if (reviewAction) { transitionNutritionReview(reviewAction); return; }
+
     var inboxRead = t.closest('[data-inbox-read]');
     if (inboxRead) {
       var readParts = inboxRead.getAttribute('data-inbox-read').split('|');
@@ -2859,6 +2989,15 @@
       render();
       var heading = $('.main .view.on h1') || $('.main');
       if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
+      return;
+    }
+
+    var rosterPreview = t.closest('[data-roster-preview]');
+    if (rosterPreview) {
+      UI.rosterPreview = rosterPreview.getAttribute('data-roster-preview');
+      renderDashboard();
+      var previewTitle = $('.workspace-overview h2');
+      if (previewTitle) { previewTitle.tabIndex = -1; previewTitle.focus(); }
       return;
     }
 
@@ -4335,6 +4474,12 @@
   function onInput(e) {
     var t = e.target;
     if (!t || !t.id) return;
+    if (t.id === 'rosterGroup') {
+      UI.rosterGroup = t.value;
+      renderDashboard();
+      $('#rosterGroup').focus();
+      return;
+    }
     if (t.id === 'athSearch') {
       UI.search = t.value;
       var pos = t.selectionStart;

@@ -50,6 +50,25 @@ async function handle(ctx) {
   if (!a) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
   if (ctx.pathname === '/api/coaching' && method === 'GET') return ctx.json(ctx.res, 200, publicSummary(ctx, a));
   if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio non pronto: riprova tra poco' });
+  if (ctx.pathname === '/api/coaching/nutrition-revision' && method === 'POST') {
+    if (!ctx.isStaff || !ctx.canWriteNutrition) return ctx.json(ctx.res, 403, { error: 'la revisione nutrizionale spetta al nutrizionista' });
+    const before = list(ctx.state.nutritionReviews);
+    const row = before.find(item => item.athleteId === a.id && item.date === body.date && item.date >= ctx.today);
+    const result = nutritionBook.transitionReview(row, body, ctx.state.schemes, ctx.identity, Date.now());
+    if (result.error) return ctx.json(ctx.res, 409, { error: result.error });
+    const after = before.map(item => item === row ? result.row : item);
+    const previousTime = ctx.state.updatedAt;
+    const at = Date.now();
+    ctx.state.nutritionReviews = after;
+    ctx.state.updatedAt = at;
+    if (!(await ctx.save())) {
+      if (ctx.state.nutritionReviews === after) ctx.state.nutritionReviews = before;
+      if (ctx.state.updatedAt === at) ctx.state.updatedAt = previousTime;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: riprova' });
+    }
+    ctx.audit('coaching.nutrition-revision-' + body.action, a.id, { date: row.date });
+    return ctx.json(ctx.res, 200, { ok: true, review: result.row });
+  }
   let changes, action, message;
   if (ctx.pathname === '/api/coaching/fuel' && method === 'POST') {
     if (ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'la prova viene registrata dall’atleta' });
