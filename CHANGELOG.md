@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.67.1
+
+- Aggiorna il confronto dei pasti quando il nutrizionista cambia schema,
+  prima di pubblicare la revisione per l’atleta.
+
 ## 5.67.0
 
 - Banco di lavoro con priorità, filtri per gruppo e anteprima atleta.

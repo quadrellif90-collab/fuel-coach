@@ -1,6 +1,6 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
-## Ripresa 5.67.0 · funzioni dei sei mockup
+## Ripresa 5.67.1 · funzioni dei sei mockup
 
 - **Banco di lavoro** ordina per revisioni aperte e messaggi da leggere.
   Banco e **Vista atleta** hanno ricerca, gruppi e anteprima con piano,
@@ -11,7 +11,8 @@
   settimana.
 - **Revisioni** raccoglie in Inbox i cambi di carico significativi per
   atleta e data. Il nutrizionista prende in carico, confronta schemi e pasti
-  e approva una versione. L’atleta vede solo le proprie approvazioni datate.
+  e approva una versione. Se cambia lo schema selezionato, il confronto
+  mostra subito i pasti dello schema che verrà approvato. L’atleta vede solo le proprie approvazioni datate.
   Una nuova modifica richiede una nuova approvazione. I dati sono nell’archivio
   esistente. `nutrition.js`, `routes/coaching.js` ed `extras.js` governano
   il flusso. La chiave è atleta + data, la versione protegge dalle modifiche
