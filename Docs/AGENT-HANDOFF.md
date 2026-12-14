@@ -22,7 +22,8 @@
   illustrano il design; i flussi applicativi disponibili sono quelli live.
 - Correzioni incluse: obiettivo d’idratazione coerente, riepilogo kcal unico,
   etichette import e backup, focus dopo la navigazione staff, template ambiente
-  con una sola dichiarazione per chiave, prove di riavvio compatibili con CRLF.
+  con una sola dichiarazione per chiave, indicazione corretta dell’archivio su file
+  e prove di riavvio compatibili con CRLF.
   Copertura: `node scripts/coverage.js`. Ambiti browser: sei interfacce staff a
   320/1440 px, due motori, ingresso atleta Gara e persistenza delle preferenze.
 - Per proseguire: chiudere il ciclo cambio carico → revisione approvata →

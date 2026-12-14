@@ -407,7 +407,7 @@
     var color = '#cfd4cd';
     if (HEALTH) {
       if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; color = '#22a06b'; }
-      else if (HEALTH.storage === 'file') { label = 'archivio temporaneo'; color = '#e0910c'; }
+      else if (HEALTH.storage === 'file') { label = 'archivio su file'; color = '#e0910c'; }
       else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; color = '#e2563f'; }
       else { label = 'archivio non disponibile'; color = '#e2563f'; }
     }
@@ -4008,7 +4008,7 @@
             : (st === 'offline'
               ? 'Supabase è configurato ma non utilizzabile: l’accesso resta sospeso e le modifiche non vengono salvate finché il problema non è risolto.' +
                 (h.schemaMissing ? ' Manca la tabella <b>fuel_state</b>: esegui il codice qui sotto nel SQL Editor di Supabase, poi pubblica di nuovo.' : '')
-              : 'I dati sono in un file temporaneo sul server: un riavvio o una nuova pubblicazione può ripristinare i dati di esempio. Esporta regolarmente un backup o configura Supabase per conservarli.')) + '</p>' +
+              : 'I dati sono in un file sul disco configurato. Sul PC restano dopo il riavvio. Su un servizio con disco effimero possono andare persi quando l’istanza viene sostituita.')) + '</p>' +
           (h.error ? '<p class="hint" style="color:var(--danger)">Ultimo errore Supabase: ' + esc(h.error) + '</p>' : '') +
           /* Le istruzioni di collegamento servono solo finché l'archivio non è
              su Supabase: condividerle quando è già collegato confonde chi
@@ -5209,9 +5209,8 @@
         text += 'Nessun account coach: entra come amministratore e creane uno dal pannello <b>Staff</b>, oppure imposta la variabile <b>COACH_PASSWORD</b>.';
       } else {
         /* Autobuono e pronto: nessuna nota di routine nel modulo. Restano
-           solo gli avvisi veri (archivio temporaneo, errori) e, quando il
+           solo gli avvisi effettivi e, quando il
            primo avvio lo richiede, l’azione per configurare l’amministratore. */
-        if (i.storage === 'file') text += red('Archivio temporaneo: i dati possono andare persi al riavvio.');
         if (i.adminUser && i.adminPasswordGenerated && i.adminClaimAvailable) {
           text += '<br><button class="btn sm" type="button" data-act="adminClaim" style="margin-top:8px">Configura ora l\'amministratore</button>';
         }
@@ -5450,8 +5449,8 @@
             render();
             if (h && h.storage === 'offline') {
               toast('Archivio Supabase non pronto: le modifiche non vengono salvate', true);
-            } else if (h && h.storage !== 'supabase') {
-              toast('Archivio temporaneo: i dati non sopravvivono a un riavvio', true);
+            } else if (h && h.canWrite === false) {
+              toast('Archivio in sola lettura: le modifiche non vengono salvate', true);
             }
           }).catch(function () {});
 
