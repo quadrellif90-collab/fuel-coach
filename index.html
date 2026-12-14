@@ -1395,7 +1395,7 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
   .athlete-cols-nav button.on{border-left:3px solid var(--accent);border-bottom-color:transparent;background:var(--accent-soft)}
 }
 </style>
-<script src="theme.js?v=5.64.150"></script>
+<script src="theme.js?v=5.64.151"></script>
 </head>
 <body data-role="none">
 
@@ -1456,6 +1456,9 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
           <button class="btn ghost block" type="button" id="loginPasskey" aria-describedby="loginPasskeyNote" style="margin-top:8px;display:none">Entra con l’impronta o Face ID</button>
           <p class="hint" id="loginPasskeyNote" style="margin:6px 0 0;display:none"></p>
           <div class="hint" id="loginInfo"></div>
+          <!-- «Sito desktop» su iPhone cambia solo lo user-agent: la scelta si fa
+               qui, prima di entrare, e resta ricordata nel browser. -->
+          <p class="hint" style="margin:10px 0 0"><button class="btn ghost sm" type="button" data-act="toggleLayout" data-layout-label>Passa alla versione desktop</button></p>
         </form>
         <form id="setupForm" style="display:none" aria-labelledby="loginTitle">
           <p class="hint" id="setupHint">Almeno 6 caratteri. Ripeti la password nel secondo campo.</p>
@@ -1521,44 +1524,44 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.150"></script>
-<script src="physio.js?v=5.64.150"></script>
-<script src="radar.js?v=5.64.150"></script>
-<script src="health.js?v=5.64.150"></script>
-<script src="blood.js?v=5.64.150"></script>
-<script src="calendar.js?v=5.64.150"></script>
-<script src="workout.js?v=5.64.150"></script>
-<script src="timeline.js?v=5.64.150"></script>
-<script src="comms.js?v=5.64.150"></script>
-<script src="recipes.js?v=5.64.150"></script>
-<script src="device.js?v=5.64.150"></script>
-<script src="coaching.js?v=5.64.150"></script>
-<script src="product.js?v=5.64.150"></script>
-<script src="install.js?v=5.64.150"></script>
-<script src="portions.js?v=5.64.150"></script>
-<script src="app.js?v=5.64.150"></script>
-<script src="gpx.js?v=5.64.150"></script>
-<script src="expenditure.js?v=5.64.150"></script>
-<script src="extras.js?v=5.64.150"></script>
-<script src="extras-admin.js?v=5.64.150"></script>
-<script src="extras-governance.js?v=5.64.150"></script>
-<script src="extras-health.js?v=5.64.150"></script>
-<script src="extras-channels.js?v=5.64.150"></script>
-<script src="extras-recipes.js?v=5.64.150"></script>
-<script src="offline.js?v=5.64.150"></script>
-<script src="extras-product.js?v=5.64.150"></script>
-<script src="extras-coaching.js?v=5.64.150"></script>
-<script src="extras-nutrition.js?v=5.64.150"></script>
-<script src="extras-ai.js?v=5.64.150"></script>
-<script src="share.js?v=5.64.150"></script>
-<script src="extras-share.js?v=5.64.150"></script>
-<script src="extras-security.js?v=5.64.150"></script>
-<script src="extras-invites.js?v=5.64.150"></script>
-<script src="extras-clinic.js?v=5.64.150"></script>
-<script src="extras-calendar.js?v=5.64.150"></script>
-<script src="extras-comms.js?v=5.64.150"></script>
-<script src="extras-connections.js?v=5.64.150"></script>
-<script src="extras-radar.js?v=5.64.150"></script>
-<script src="extras-timeline.js?v=5.64.150"></script>
+<script src="data.js?v=5.64.151"></script>
+<script src="physio.js?v=5.64.151"></script>
+<script src="radar.js?v=5.64.151"></script>
+<script src="health.js?v=5.64.151"></script>
+<script src="blood.js?v=5.64.151"></script>
+<script src="calendar.js?v=5.64.151"></script>
+<script src="workout.js?v=5.64.151"></script>
+<script src="timeline.js?v=5.64.151"></script>
+<script src="comms.js?v=5.64.151"></script>
+<script src="recipes.js?v=5.64.151"></script>
+<script src="device.js?v=5.64.151"></script>
+<script src="coaching.js?v=5.64.151"></script>
+<script src="product.js?v=5.64.151"></script>
+<script src="install.js?v=5.64.151"></script>
+<script src="portions.js?v=5.64.151"></script>
+<script src="app.js?v=5.64.151"></script>
+<script src="gpx.js?v=5.64.151"></script>
+<script src="expenditure.js?v=5.64.151"></script>
+<script src="extras.js?v=5.64.151"></script>
+<script src="extras-admin.js?v=5.64.151"></script>
+<script src="extras-governance.js?v=5.64.151"></script>
+<script src="extras-health.js?v=5.64.151"></script>
+<script src="extras-channels.js?v=5.64.151"></script>
+<script src="extras-recipes.js?v=5.64.151"></script>
+<script src="offline.js?v=5.64.151"></script>
+<script src="extras-product.js?v=5.64.151"></script>
+<script src="extras-coaching.js?v=5.64.151"></script>
+<script src="extras-nutrition.js?v=5.64.151"></script>
+<script src="extras-ai.js?v=5.64.151"></script>
+<script src="share.js?v=5.64.151"></script>
+<script src="extras-share.js?v=5.64.151"></script>
+<script src="extras-security.js?v=5.64.151"></script>
+<script src="extras-invites.js?v=5.64.151"></script>
+<script src="extras-clinic.js?v=5.64.151"></script>
+<script src="extras-calendar.js?v=5.64.151"></script>
+<script src="extras-comms.js?v=5.64.151"></script>
+<script src="extras-connections.js?v=5.64.151"></script>
+<script src="extras-radar.js?v=5.64.151"></script>
+<script src="extras-timeline.js?v=5.64.151"></script>
 </body>
 </html>

@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.64.151] — 2026-12-14 · La versione desktop si sceglie già dalla schermata di accesso
+
+- Sotto il modulo di accesso c’è il comando **«Passa alla versione desktop»** (e, quando è attiva, «Passa alla versione mobile»): la scelta si fa prima di entrare e resta ricordata nel browser. Prima il comando esisteva solo dentro l’app, quindi chi restava sulla schermata di accesso non aveva modo di attivarlo e doveva aggiungere `?layout=desktop` all’indirizzo.
+- L’etichetta dei comandi si aggiorna da sola dopo il passaggio (`data-layout-label`): non propone più «Passa alla versione desktop» a chi è già in quella versione.
+- Corretto un difetto della 5.64.150: `app.js` cercava le funzioni della versione in `window.FCLayout`, che non esiste (stanno in `window.FCTheme`), quindi dal comando dello staff la scelta non veniva salvata e la pagina si ricaricava senza cambiare nulla.
+- Prove: `test/ui.test.js` · «versione desktop dal telefono» (estesa: comando prima dell’accesso, etichetta aggiornata, modulo giusto).
+
 ## [5.64.150] — 2026-12-14 · «Sito desktop» su iPhone non resta più mobile
 
 - Su iPhone e iPad, «Sito desktop» di Safari cambia **solo lo user-agent**: il viewport resta quello del telefono, quindi i punti di rottura del foglio di stile non scattavano e la pagina restava mobile. Ora `theme.js` riconosce quella richiesta (user-agent `Macintosh` senza `Mobile/` su un dispositivo a tocco), fissa il viewport a 1180 px e marca il documento `data-layout="desktop"`: tornano la barra laterale, la scheda atleta a colonne e sparisce la barra in basso. Su un Mac vero e su un iPad normale non cambia niente.

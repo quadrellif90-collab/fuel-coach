@@ -384,6 +384,10 @@ test('versione desktop dal telefono: «Sito desktop» su iOS non restava mobile'
   assert.match(html, /html\[data-layout="desktop"\] body:not\(\[data-role="none"\]\) \.side\{display:flex\}/);
   assert.match(html, /html\[data-layout="desktop"\] \.bottomnav\{display:none\}/);
   assert.match(app, /data-act="toggleLayout"/);
+  assert.match(app, /earlyName === 'toggleLayout'/, 'la scelta si fa anche prima di entrare');
+  assert.match(app, /window\.FCTheme/);
+  assert.match(html, /id="loginForm"[\s\S]*data-act="toggleLayout" data-layout-label/);
+  assert.match(themeSrc, /data-layout-label/);
   assert.match(extras, /data-x-layout=/);
   assert.match(extras, /data-x-layout\]/);
 });

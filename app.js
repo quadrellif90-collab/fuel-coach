@@ -2632,7 +2632,7 @@
     if (!S) {
       var earlyEl = t.closest('[data-act]');
       var earlyName = earlyEl && earlyEl.getAttribute('data-act');
-      if (earlyName === 'adminClaim' || earlyName === 'adminClaimSave' || earlyName === 'setupPass') {
+      if (earlyName === 'adminClaim' || earlyName === 'adminClaimSave' || earlyName === 'setupPass' || earlyName === 'toggleLayout') {
         act(earlyName, earlyEl);
       }
       return;
@@ -3304,8 +3304,7 @@
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
             /* «Sito desktop» su iPhone cambia solo lo user-agent: qui la scelta è
                esplicita e resta ricordata. */
-            '<button class="btn" data-act="toggleLayout">' +
-              (window.FCLayout && window.FCLayout.isDesktop() ? 'Passa alla versione mobile' : 'Passa alla versione desktop') + '</button>' +
+            '<button class="btn" data-act="toggleLayout" data-layout-label>Passa alla versione desktop</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
         );
@@ -3319,8 +3318,9 @@
          ricalcolato prima che il resto si disegni, altrimenti su iOS la pagina
          resta quella di prima. */
       case 'toggleLayout': {
-        var nextLayout = window.FCLayout && window.FCLayout.isDesktop() ? 'mobile' : 'desktop';
-        if (window.FCLayout) window.FCLayout.setLayout(nextLayout);
+        var themeApi = window.FCTheme;
+        var nextLayout = themeApi && themeApi.isDesktop && themeApi.isDesktop() ? 'mobile' : 'desktop';
+        if (themeApi && themeApi.setLayout) themeApi.setLayout(nextLayout);
         toast(nextLayout === 'desktop' ? 'Versione desktop' : 'Versione mobile');
         setTimeout(function () { location.reload(); }, 300);
         break;

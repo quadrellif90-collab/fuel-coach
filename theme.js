@@ -344,6 +344,19 @@
         ? 'width=' + DESKTOP_WIDTH + 'px'
         : 'width=device-width, initial-scale=1, viewport-fit=cover');
     }
+    /* Le etichette dei comandi che cambiano versione dicono cosa fanno: senza
+       questo, dopo il passaggio alla versione desktop il pulsante continuerebbe
+       a proporre «Passa alla versione desktop». */
+    try {
+      var labels = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-layout-label]') : null;
+      if (labels) {
+        for (var i = 0; i < labels.length; i += 1) {
+          if (labels[i] && typeof labels[i].textContent === 'string') {
+            labels[i].textContent = layout === 'desktop' ? 'Passa alla versione mobile' : 'Passa alla versione desktop';
+          }
+        }
+      }
+    } catch (e) { /* nessuna etichetta da aggiornare */ }
     return layout;
   }
 

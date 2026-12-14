@@ -4,7 +4,9 @@ Ultimo aggiornamento: 13/12/2026 — 5.64.148 pronta (interfaccia: ⌘K, login e
 
 Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
 
-## Interfaccia — 5.64.142 → 5.64.150
+## Interfaccia — 5.64.142 → 5.64.151
+
+- **5.64.151 · scelta della versione dalla schermata di accesso**: comando sotto il modulo («Passa alla versione desktop» / «… mobili»), etichetta aggiornata da `theme.js` dopo il cambio (`data-layout-label`). Corretto il difetto della 5.64.150: `app.js` cercava le funzioni in `window.FCLayout` invece di `window.FCTheme`, quindi dal comando dello staff la scelta non veniva salvata. Provato in browser sulla preview: clic su «Passa alla versione desktop» → `width=1180px`, `innerWidth` 1180, `data-layout="desktop"`, etichetta «Passa alla versione mobile»; e viceversa. Resta non provato su un iPhone fisico in «Sito desktop».
 
 - **5.64.150 · «Sito desktop» su iPhone**: iOS cambia solo lo user-agent e tiene il viewport del telefono, quindi i punti di rottura non scattavano. `theme.js` riconosce la richiesta (Macintosh senza `Mobile/` su dispositivo a tocco), porta il viewport a 1180 px e marca `data-layout="desktop"`; la scelta esplicita sta in Altro (staff) e nel menu profilo dell'atleta, con `?layout=`. Provato in browser sul sito pubblicato: `setLayout('desktop')` → `width=1180px`, `innerWidth 1180`, `data-layout="desktop"`; senza scelta → `mobile` a 430 px.
 
