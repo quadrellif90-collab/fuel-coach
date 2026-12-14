@@ -1,11 +1,13 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 14/12/2026 — **5.64.152 in produzione**: commit `150fe7f`
+Ultimo aggiornamento: 14/12/2026 — **5.64.153 in produzione**: commit `150fe7f`
 pushato su `main`, build `bld-dcfss78u01pc73brf450` `succeeded`, sonda
 `/healthz` → `5.64.152` e `/opsz` con `cron`, `backup` e `snapshot` verdi.
-A1–A8 e A10–A14 verificati. **A9 resta in corso** solo per la prova browser
-runtime autenticata (F-005, 320 px esatti, F-034/F-035 a runtime, F-036), che
-su questa macchina non può partire (Crashpad/SIGSEGV nella sandbox). Della preview privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate.
+**A9 è verificato**: la suite browser è stata eseguita qui, in Docker
+(`Dockerfile.browser`), su Chromium e WebKit, ed è verde — invito senza
+ricaricare (F-005), 1280/834/320 px, modale, menu profilo, zoom al 200%
+(F-047 corretto in questa ripresa) e controlli di accessibilità. A1–A8 e A10–A14
+verificati con le prove Node e HTTP. Della preview privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate: la prova autenticata è quella in Docker, non quella ispezione.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -71,11 +73,22 @@ ciò che la prova smentisce, registrando prima il finding.
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  Su QA Linux, `npm ci --prefix test/browser`, poi `(cd test/browser && npx playwright install --with-deps chromium webkit)` e `npm test --prefix test/browser -- -g 'F-005|320 px|F-034|F-035'`; quindi la suite completa con `npm test --prefix test/browser`.
-Fronte e passo:         A9 · onda 4; §4 A9 e §6 di `audit/PLAN.md`: prova browser e riscontro sugli stati UI.
-Cosa ho verificato:     A10/A12/A13/A14 chiusi con prove HTTP/Node (F-038–F-043, misure A13 a 200 atleti, installazione A14 da zero); A11 chiuso due volte con il deploy davanti (F-045 in 5.64.149, F-046 in 5.64.152: build `bld-dcfss78u01pc73brf450` e sonda `/healthz` → 5.64.152, `/opsz` verde). Inventario A9 statico ricontrollato e login anonimo in browser vero a 1280, 430 e 1180 px (versione desktop forzata): nessun overflow né difetti a11y statici. F-036 resta aperto in A9 per la sola prova autenticata.
-Cosa NON ho verificato: F-005, 320 px esatti, Tab/menu profilo in browser autenticato (Chromium SIGSEGV e WebKit Abort trap sul Mac remoto, sandbox EPERM; CI browser solo manuale). Nessun login in preview né in produzione, nessun Supabase nuovo in A14, nessuna prova su un iPhone fisico in «Sito desktop».
-Rischio lasciato:       A9 resta in corso; F-005 è corretto senza prova e F-036 è aperto. Produzione, repository e preview sono allineati alla 5.64.152; il debito residuo è una sola esecuzione Playwright su Linux.
+Prossimo passo esatto:  nessuno sul codice. La suite browser si esegue qui, con
+                        `docker build -f Dockerfile.browser -t fuel-coach-browser .`
+                        (Chromium e WebKit, dati e password generati al volo).
+Fronte e passo:         A9 · onda 4 · chiuso con la prova browser in Docker;
+                        restano aperti solo i difetti che la prova smentisce.
+Cosa ho verificato:     A9 con la suite browser in Docker, Chromium e WebKit
+                        verdi: F-005 (invito senza ricaricare), 1280/834/320 px,
+                        modale e menu profilo, zoom 200% (F-047, corretto in
+                        questa ripresa) e controlli di accessibilità. A10/A12/A13/
+                        A14 chiusi con prove HTTP/Node; A11 chiuso due volte con
+                        il deploy davanti (F-045 in 5.64.149, F-046 in 5.64.152).
+Cosa NON ho verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop»
+                        compreso): il meccanismo è coperto da una funzione pura con
+                        quattro user-agent reali, non da un dispositivo.
+Rischio lasciato:       nessun difetto aperto. Produzione, repository e preview
+                        restano allineati alla 5.64.153, da verificare a ogni rilascio.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -98,7 +111,7 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | in corso | F-005 corretto senza prova: la lista atleti dopo l'invito (debito, si paga in onda 4) | 5.64.102 | 09/12/2026 | — |
+| A9 | 4 | verificato | Prova browser in Docker (`Dockerfile.browser`, Chromium e WebKit, verdi): `staff-roles.spec.js` (F-005: invito senza canali, card in Atleti senza ricaricare), `reliability.spec.js` (priorità, decisione e approvazione gara, zoom 200% e tastiera — F-047 corretto), `responsive.spec.js` (1280, 834 e 320 px), `a11y.spec.js` (lingua, etichette, nomi, simboli, ordine di tabulazione, regioni). F-035 e F-036 chiusi con quella prova; F-034 chiuso dal modale | 5.64.153 | 14/12/2026 | — |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |

@@ -50,14 +50,25 @@ test('il registro del repository è coerente e dice da dove si riprende', functi
   assert.equal(result.ok, true);
   assert.ok(result.counts.fronts >= 12, 'fronti nel piano: ' + result.counts.fronts);
   /* Il prossimo fronte è il primo che non è «verificato»: si legge dallo stato,
-     non si scrive a mano, così non va aggiornato a ogni fronte chiuso. */
+     non si scrive a mano, così non va aggiornato a ogni fronte chiuso. Quando
+     **tutti** i fronti sono verificati non c'è un prossimo: il registro dice
+     `null`, non inventa un fronte da fare (è successo il 14/12/2026). */
   const stateText = fs.readFileSync(path.join(root, 'audit/STATE.md'), 'utf8');
   const firstOpen = (stateText.match(/^\| (A\d+) \| \d+ \| (?!verificato)/m) || [])[1];
-  assert.ok(firstOpen, 'nessun fronte senza verifica nello stato');
-  assert.equal(String(result.next).split(' ')[0], firstOpen, 'il primo fronte da verificare è ' + firstOpen + ': ' + result.next);
-  assert.ok(result.counts.open >= 1, 'il difetto aperto è registrato');
-  assert.ok(result.counts.unproven >= 1, 'il debito di prova è contato a parte');
-  assert.match(audit.report(result), new RegExp('Prossimo: ' + firstOpen));
+  if (firstOpen) {
+    assert.equal(String(result.next).split(' ')[0], firstOpen, 'il primo fronte da verificare è ' + firstOpen + ': ' + result.next);
+    assert.match(audit.report(result), new RegExp('Prossimo: ' + firstOpen));
+  } else {
+    assert.equal(result.next, null, 'nessun fronte aperto, ma lo stato dice: ' + result.next);
+    assert.equal(result.counts.verified, result.counts.fronts,
+      'fronti verificati ' + result.counts.verified + ' su ' + result.counts.fronts);
+    assert.match(audit.report(result), /Nessun fronte da verificare\./);
+  }
+  /* Ogni difetto del registro sta in uno dei quattro contatori: uno stato
+     dimenticato non deve sparire dal conteggio. */
+  const findings = audit.parseFindings(fs.readFileSync(path.join(root, 'audit/FINDINGS.md'), 'utf8'));
+  assert.equal(result.counts.open + result.counts.closed + result.counts.unproven + result.counts.noDefect, findings.length,
+    'difetti contati ' + (result.counts.open + result.counts.closed + result.counts.unproven + result.counts.noDefect) + ' su ' + findings.length);
 });
 
 test('A9: piano e passaggio indicano prove browser esistenti e tutti i percorsi di dispatch', function () {

@@ -1,0 +1,36 @@
+# Prova browser in Docker — la suite A9 senza CI e senza Render
+#
+# Il Dockerfile di produzione non esegue Playwright: le prove browser girano qui,
+# a richiesta, in un'immagine a parte. Serve una macchina con Docker (Linux,
+# macOS, Windows con WSL); non serve GitHub Actions, e non serve la fatturazione
+# dell'account.
+#
+#   docker build -f Dockerfile.browser -t fuel-coach-browser .
+#
+# Se una prova cade, la build si ferma e il log dice quale: è lo stesso criterio
+# della fase `prova` del Dockerfile di produzione.
+#
+# Un solo browser, per velocità:
+#   docker build -f Dockerfile.browser --build-arg BROWSERS=chromium -t fc-b .
+# Un sottoinsieme di scenari:
+#   docker build -f Dockerfile.browser --build-arg GREP='F-005|320 px' -t fc-b .
+FROM node:22-slim
+
+WORKDIR /app
+ENV TZ=Europe/Rome
+
+# Playwright ha bisogno delle librerie di sistema dei browser: le installa
+# `--with-deps` con apt, quindi qui non si elencano a mano.
+ARG BROWSERS=chromium webkit
+ARG GREP=
+
+COPY . .
+RUN npm ci --prefix test/browser \
+ && cd test/browser && npx playwright install --with-deps ${BROWSERS}
+
+# Gli scenari si creano da soli i dati: server su porta locale, password generate
+# al volo, archivio in una cartella temporanea. Nessuna credenziale, nessun
+# servizio esterno.
+RUN cd test/browser \
+ && if [ -n "$GREP" ]; then npx playwright test --reporter=line --grep "$GREP"; \
+    else npx playwright test --reporter=line; fi

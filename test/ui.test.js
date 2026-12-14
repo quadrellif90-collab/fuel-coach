@@ -326,7 +326,10 @@ test('Scheda atleta a colonne: su desktop le tab sono una colonna, non una stris
   assert.match(app, /athlete-cols/);
   assert.match(app, /athlete-cols-nav/);
   assert.match(html, /\.athlete-cols\{/);
-  assert.match(html, /@media \(min-width:1000px\)\{[^}]*\.athlete-cols\{[^}]*grid-template-columns/);
+  /* La colonna si applica sulla larghezza della vista, non della finestra: con
+     lo zoom al 200% la finestra resta larga e la vista no (F-047). */
+  assert.match(html, /#view-atleta\{container-type:inline-size\}/);
+  assert.match(html, /@container \(min-width:1000px\)\{[^}]*\.athlete-cols\{[^}]*grid-template-columns/);
   assert.match(html, /\.athlete-cols-nav button\.on\{[^}]*border-left:3px solid var\(--accent\)/);
 });
 

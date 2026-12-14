@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.64.153] — 2026-12-14 · A9 chiuso con la prova browser (in Docker), e F-047 corretto
+
+- La suite browser è stata eseguita **qui**, in un'immagine a parte (`Dockerfile.browser`): Playwright su Chromium e WebKit, server e dati creati dagli scenari, nessuna credenziale e nessun servizio esterno. È verde, quindi A9 passa a «verificato» e F-005 (l’atleta nuovo compare in Atleti dopo l’invito, senza ricaricare), F-035 e F-036 si chiudono con quella prova. Il Dockerfile di produzione resta senza Playwright: la prova si chiede con `docker build -f Dockerfile.browser .`.
+- **F-047** (trovato proprio da quella prova): nella scheda atleta dello staff, con lo zoom al 200% la pagina scorreva in orizzontale (1447 su 1280) e la colonna dei contenuti restava larga 78 px. La griglia si attivava con `@media (min-width:1000px)`, ma con lo zoom la finestra resta 1280 mentre la vista è 312; ora si attiva con una **container query** sulla larghezza della vista, la colonna di navigazione può restringersi (`minmax(120px,210px)`) e schede, fila dei giorni, pillola del carico, selettore del giorno e macro hanno `min-width:0` e vanno a capo.
+- Prove: `Dockerfile.browser` · `npx playwright test` verde su Chromium e WebKit; `test/ui.test.js` · «Scheda atleta a colonne» aggiornata alla container query.
+
 ## [5.64.152] — 2026-12-14 · Le prove A10 aspettano il server che ha davvero finito (F-046)
 
 - La build della 5.64.151 è caduta su tre prove A10 insieme («server non pronto»), lasciando il sito sulla 5.64.150. `test/a10-security.test.js` aspettava trenta secondi: bastano da soli, non con la suite intera in parallelo su un builder a una CPU, dove il caricamento dell’archivio arriva dopo. L’attesa è ora di novanta secondi e continua a chiedere `/readyz` con esito 200 — un processo morto si vede subito, uno lento ha il tempo che serve.

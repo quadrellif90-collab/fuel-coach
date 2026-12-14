@@ -1,10 +1,12 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 14/12/2026 — **5.64.152 in produzione** (`/healthz` → 5.64.152, `/opsz` verde). Interfaccia: ⌘K, login essenziale, striscia «Oggi», Inbox unica, diario rapido, scheda a colonne, «La mia gara», versione desktop dal telefono. A1–A8 e A10–A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
+Ultimo aggiornamento: 14/12/2026 — **5.64.153: A9 chiuso con la prova browser in Docker**. La suite Playwright (Chromium e WebKit) è verde; F-005, F-035 e F-036 chiusi con quella prova, F-047 corretto. Tutti i fronti A1–A14 verificati, nessun difetto aperto. Il Dockerfile di produzione resta senza Playwright: la prova si chiede con `docker build -f Dockerfile.browser .`.
 
-Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
+Non verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop» compreso) — il meccanismo è coperto da una funzione pura con quattro user-agent reali, non da un dispositivo. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
 
-## Interfaccia — 5.64.142 → 5.64.151
+## Interfaccia — 5.64.142 → 5.64.153
+
+- **5.64.153 · A9 chiuso, F-047 corretto**: prova browser in Docker (`Dockerfile.browser`), Chromium e WebKit verdi. La prova ha trovato un difetto vero: nella scheda atleta dello staff, con lo zoom al 200% la pagina scorreva in orizzontale (1447 su 1280) e la colonna dei contenuti restava larga 78 px. La griglia a due colonne si attivava con `@media (min-width:1000px)` sulla finestra (1280 anche con lo zoom) invece che sulla vista (312); ora è una **container query** (`#view-atleta{container-type:inline-size}`), la colonna di navigazione può restringersi (`minmax(120px,210px)`) e i contenuti interni hanno `min-width:0`. Verificato: `scrollWidth` 1280 = `clientWidth` 1280, nessun elemento oltre il bordo.
 
 - **5.64.151 · scelta della versione dalla schermata di accesso**: comando sotto il modulo («Passa alla versione desktop» / «… mobili»), etichetta aggiornata da `theme.js` dopo il cambio (`data-layout-label`). Corretto il difetto della 5.64.150: `app.js` cercava le funzioni in `window.FCLayout` invece di `window.FCTheme`, quindi dal comando dello staff la scelta non veniva salvata. Provato in browser sulla preview: clic su «Passa alla versione desktop» → `width=1180px`, `innerWidth` 1180, `data-layout="desktop"`, etichetta «Passa alla versione mobile»; e viceversa. Resta non provato su un iPhone fisico in «Sito desktop».
 
