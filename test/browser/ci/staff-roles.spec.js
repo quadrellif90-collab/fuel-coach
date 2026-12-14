@@ -253,6 +253,7 @@ test('cambio carico: l’Inbox del nutrizionista apre e approva il piano del gio
   const archive = await (await page.request.get('/api/state')).json();
   const athlete = archive.athletes[0];
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+  expect(await page.evaluate(() => FC.util.today())).toBe(date);
   const day = (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7;
   const athletePassword = crypto.randomBytes(18).toString('hex');
   const headers = {'X-Requested-With':'fuel-coach'};

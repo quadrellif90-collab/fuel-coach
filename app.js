@@ -130,17 +130,17 @@
   function r0(n) { return Math.round(n || 0); }
   function num1(n) { return String(Math.round((n || 0) * 10) / 10); }
   function num(v, fb) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : fb; }
-  /* Data locale (non UTC): con toISOString un check-in dopo mezzanotte
-     finirebbe nel giorno precedente. */
-  function dateStr(d) {
+  /* Le date operative seguono il fuso del server. Per una data generica
+     mantiene la data civile del browser. */
+  function dateStr(d, timeZone) {
     var date = d || new Date();
     try {
-      var local = date.toLocaleDateString('sv-SE');
+      var local = date.toLocaleDateString('sv-SE', timeZone ? { timeZone: timeZone } : undefined);
       if (/^\d{4}-\d{2}-\d{2}$/.test(local)) return local;
     } catch (e) { /* browser senza Intl completo */ }
     return date.toISOString().slice(0, 10);
   }
-  function todayStr() { return dateStr(new Date()); }
+  function todayStr() { return dateStr(new Date(), 'Europe/Rome'); }
   /* Usata da diario alimentare, idratazione e invio dei pasti. */
   function today() { return todayStr(); }
   function roundGrams(g) { return g >= 20 ? Math.round(g / 5) * 5 : Math.max(1, Math.round(g)); }
@@ -775,9 +775,10 @@
       add('Schermate', navLabel[id], '', function () { UI.view = id; render(); });
     });
     if (S && isStaff()) {
+      var day = (new Date(todayStr() + 'T12:00:00Z').getUTCDay() + 6) % 7;
       (S.athletes || []).forEach(function (a) {
         if (!a || a._deleted) return;
-        var sc = a.week && a.week[(new Date().getDay() + 6) % 7] ? schemeById(a.week[(new Date().getDay() + 6) % 7]) : null;
+        var sc = a.week && a.week[day] ? schemeById(a.week[day]) : null;
         add('Atleti', a.name || a.id, sc ? (LOADS[sc.load] ? LOADS[sc.load].label : '') + ' · ' + r0(dayTarget(a, sc)) + ' kcal' : 'giorno libero', function () {
           UI.athleteId = a.id; UI.view = 'atleta'; render();
         });
