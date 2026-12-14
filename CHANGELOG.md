@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.64.152] — 2026-12-14 · Le prove A10 aspettano il server che ha davvero finito (F-046)
+
+- La build della 5.64.151 è caduta su tre prove A10 insieme («server non pronto»), lasciando il sito sulla 5.64.150. `test/a10-security.test.js` aspettava trenta secondi: bastano da soli, non con la suite intera in parallelo su un builder a una CPU, dove il caricamento dell’archivio arriva dopo. L’attesa è ora di novanta secondi e continua a chiedere `/readyz` con esito 200 — un processo morto si vede subito, uno lento ha il tempo che serve.
+- La versione desktop scegliibile dalla schermata di accesso (5.64.151) arriva in produzione con questo rilascio.
+
 ## [5.64.151] — 2026-12-14 · La versione desktop si sceglie già dalla schermata di accesso
 
 - Sotto il modulo di accesso c’è il comando **«Passa alla versione desktop»** (e, quando è attiva, «Passa alla versione mobile»): la scelta si fa prima di entrare e resta ricordata nel browser. Prima il comando esisteva solo dentro l’app, quindi chi restava sulla schermata di accesso non aveva modo di attivarlo e doveva aggiungere `?layout=desktop` all’indirizzo.

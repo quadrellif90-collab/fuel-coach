@@ -44,11 +44,21 @@ async function start() {
   let errors = '';
   child.stdout.on('data', (b) => { output += b; });
   child.stderr.on('data', (b) => { errors += b; });
-  for (let i = 0; i < 300; i += 1) {
+  /* L'attesa è sull'**HTTP**: `/readyz` risponde 200 solo quando l'archivio è
+     caricato. Trenta secondi bastavano da soli, non con la suite intera in
+     parallelo su un builder a una CPU: tre prove cadevano insieme con «server
+     non pronto» mentre il processo aveva appena creato l'account del coach, e
+     la riprova isolata passava (F-046). Il margine è ora novanta secondi, come
+     la regola già scritta per le prove HTTP più lente. */
+  for (let i = 0; i < 900; i += 1) {
     const found = output.match(/RESTORE_PORT=(\d+)/);
     if (found) {
       base = 'http://127.0.0.1:' + found[1];
-      try { if ((await fetch(base + '/readyz')).ok) return; } catch (_) { /* attesa */ }
+      try {
+        const probe = await fetch(base + '/readyz');
+        await probe.text();
+        if (probe.status === 200) return;
+      } catch (_) { /* attesa */ }
     }
     if (child.exitCode !== null) throw new Error('server terminato: ' + (errors.trim() || output.trim()));
     await new Promise((r) => setTimeout(r, 100));
