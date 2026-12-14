@@ -1,14 +1,11 @@
 # Dove siamo — il registro del controllo a tappeto
 
-Ultimo aggiornamento: 12/12/2026 — **5.64.141 in produzione**: commit
-`aba0e3a` pushato su `main`, deploy Render seguito da sonda (`/healthz` →
-`5.64.141`, `/opsz` ok con uptime 1 min, header di sicurezza reali presenti).
-**A9 resta in corso** solo per la prova browser runtime autenticata (F-005,
-320 px esatti, F-034/F-035 a runtime, F-036), che su questa macchina non può
-partire (Crashpad/SIGSEGV nella sandbox). A7 verificato in preview a 5.64.138,
-A8 a 5.64.137, A10/A12/A13/A14 verificati in 5.64.141. Della preview privata
-è stata aperta soltanto la schermata di login, senza credenziali, accesso o
-verifiche autenticate.
+Ultimo aggiornamento: 14/12/2026 — **5.64.152 in produzione**: commit `150fe7f`
+pushato su `main`, build `bld-dcfss78u01pc73brf450` `succeeded`, sonda
+`/healthz` → `5.64.152` e `/opsz` con `cron`, `backup` e `snapshot` verdi.
+A1–A8 e A10–A14 verificati. **A9 resta in corso** solo per la prova browser
+runtime autenticata (F-005, 320 px esatti, F-034/F-035 a runtime, F-036), che
+su questa macchina non può partire (Crashpad/SIGSEGV nella sandbox). Della preview privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -76,9 +73,9 @@ ciò che la prova smentisce, registrando prima il finding.
 ```
 Prossimo passo esatto:  Su QA Linux, `npm ci --prefix test/browser`, poi `(cd test/browser && npx playwright install --with-deps chromium webkit)` e `npm test --prefix test/browser -- -g 'F-005|320 px|F-034|F-035'`; quindi la suite completa con `npm test --prefix test/browser`.
 Fronte e passo:         A9 · onda 4; §4 A9 e §6 di `audit/PLAN.md`: prova browser e riscontro sugli stati UI.
-Cosa ho verificato:     A10/A12/A13/A14 chiusi con prove HTTP/Node (F-038–F-043, misure A13 a 200 atleti, installazione A14 da zero); suite Node completa in 5.64.141. Inventario A9 statico ricontrollato (tutti i comandi con gestore, `staff-role` incluso) e login anonimo in browser vero a 1280 e 430 px, anche con caratteri a 20 px: nessun overflow né difetti a11y statici. F-036 resta aperto in A9 per la sola prova autenticata.
-Cosa NON ho verificato: F-005, 320 px esatti, Tab/menu profilo in browser autenticato (Chromium SIGSEGV e WebKit Abort trap sul Mac remoto, sandbox EPERM; CI browser solo manuale). Nessun login in preview, nessun Supabase/Render reale in A14, nessun controllo in produzione.
-Rischio lasciato:       A9 resta in corso; F-005 è corretto senza prova e F-036 è aperto. Nessun commit, push o deploy live; produzione ferma alla 5.64.119 contro la 5.64.141 in preview.
+Cosa ho verificato:     A10/A12/A13/A14 chiusi con prove HTTP/Node (F-038–F-043, misure A13 a 200 atleti, installazione A14 da zero); A11 chiuso due volte con il deploy davanti (F-045 in 5.64.149, F-046 in 5.64.152: build `bld-dcfss78u01pc73brf450` e sonda `/healthz` → 5.64.152, `/opsz` verde). Inventario A9 statico ricontrollato e login anonimo in browser vero a 1280, 430 e 1180 px (versione desktop forzata): nessun overflow né difetti a11y statici. F-036 resta aperto in A9 per la sola prova autenticata.
+Cosa NON ho verificato: F-005, 320 px esatti, Tab/menu profilo in browser autenticato (Chromium SIGSEGV e WebKit Abort trap sul Mac remoto, sandbox EPERM; CI browser solo manuale). Nessun login in preview né in produzione, nessun Supabase nuovo in A14, nessuna prova su un iPhone fisico in «Sito desktop».
+Rischio lasciato:       A9 resta in corso; F-005 è corretto senza prova e F-036 è aperto. Produzione, repository e preview sono allineati alla 5.64.152; il debito residuo è una sola esecuzione Playwright su Linux.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con

@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 13/12/2026 — 5.64.148 pronta (interfaccia: ⌘K, login essenziale, striscia «Oggi», Inbox unica, diario rapido, scheda a colonne, «La mia gara»). A10, A12, A13 e A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
+Ultimo aggiornamento: 14/12/2026 — **5.64.152 in produzione** (`/healthz` → 5.64.152, `/opsz` verde). Interfaccia: ⌘K, login essenziale, striscia «Oggi», Inbox unica, diario rapido, scheda a colonne, «La mia gara», versione desktop dal telefono. A1–A8 e A10–A14 verificati; A9 resta in chiusura per la sola prova browser autenticata.
 
 Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
 
