@@ -118,11 +118,12 @@ di dieci rilasci fa vale meno.
 | A13 | 2 | verificato | test/a13-scale.test.js · 200 atleti: /api/state ~298 kB sotto la soglia 8 MB, 304 senza corpo, soglie 8/20 MB in Panoramica; tetti di diario/acqua/notifiche/audit/coda nel codice | 5.64.141 | 12/12/2026 | — |
 | A14 | 5 | verificato | test/a14-delivery.test.js · installazione da zero su archivio temporaneo (admin, staff dal pannello, invito senza canali, reset demo), pacchetto completo, PROVENANCE rigenerato (F-043 chiuso) | 5.64.141 | 12/12/2026 | — |
 
-Fuori dalla tabella, ma da sapere: fra i difetti resta aperto `F-036` (A9, `S3`).
-F-028–F-035, F-037–F-043 sono corretti con prova in 5.64.139–5.64.141.
-I chiusi con prova sono `F-001`–`F-004`, `F-006`, `F-007`, `F-009`, `F-010`, `F-011`, `F-012`,
-`F-013`, `F-014`, `F-022`–`F-035`, `F-037`–`F-043`; `F-008` è chiuso «senza difetto»;
-`F-005` è debito. `F-036` resta aperto.
+Fuori dalla tabella, ma da sapere: **nessun difetto è aperto**. F-005 e F-036
+si chiudono in 5.64.153 con la prova browser in Docker; F-045, F-046 e F-047 sono
+chiusi con il deploy e la prova davanti.
+I chiusi con prova sono `F-001`–`F-005`, `F-006`, `F-007`, `F-009`–`F-047`
+(47 difetti); `F-008` è chiuso «senza difetto». `F-005`, `F-036` e `F-034`/`F-035`
+sono passati da «corretto senza prova»/statico a «corretto» con la prova browser.
 
 ## Onde
 
@@ -132,8 +133,8 @@ I chiusi con prova sono `F-001`–`F-004`, `F-006`, `F-007`, `F-009`, `F-010`, `
 | 1 | 5.64.105–5.64.116 | 09/12/2026 | chiusa: A2 senza difetti aperti (F-007, F-009 e F-010 chiusi) e A1 verificato con una prova nominata per ogni riga |
 | 2 | 5.64.117–5.64.141 | 12/12/2026 | A3 verificato con quattro prove (F-012 e F-013 chiusi con la prova davanti) e A11 verificato con la produzione davanti; **A13 verificato in 5.64.141** (misure a 200 atleti) |
 | 3 | 5.64.122–5.64.137 | 12/12/2026 | A4 verificato (F-015–F-017), A5 verificato (F-018–F-020), A6 verificato (F-021), A8 verificato in preview (F-022 e F-023 corretti con prova) |
-| 4 | 5.64.138–5.64.141 | 12/12/2026 | A7, A10, A12 e A13 verificati; **resta A9** per la sola prova browser runtime (F-005, F-036) |
-| 5 | 5.64.141 | 12/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; la ripassata finale attende la chiusura A9 in browser |
+| 4 | 5.64.138–5.64.153 | 14/12/2026 | A7, A10, A12 e A13 verificati; **A9 verificato in 5.64.153** con la prova browser in Docker (Chromium e WebKit) e F-047 corretto |
+| 5 | 5.64.141–5.64.153 | 14/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; ripassata finale dentro 5.64.152–5.64.153 |
 
 ## Come si aggiorna questo file
 

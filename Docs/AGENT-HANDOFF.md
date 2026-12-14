@@ -1,0 +1,367 @@
+# Fuel Coach — documento di passaggio per l'agente successivo
+
+> **Leggi questo prima di toccare il codice.** Dice cos'è il progetto, come è
+> fatto, cosa è già stato deciso, provato e pubblicato, dove sono i rischi, e
+> cosa resta da fare. È l'unica sintesi che serve: ogni affermazione rimanda al
+> file che la prova, così non devi ripercorrere tutto il repository.
+>
+> Ultimo aggiornamento: **14/12/2026** — versione in produzione **5.64.153**
+> (repository, preview privata e produzione allineati; `git status` pulito).
+
+---
+
+## 0. In 30 secondi
+
+Fuel Coach è una **PWA vanilla** (nessun framework, nessuna build di frontend)
+per un coach di nutrizione sportiva (ciclismo e corsa): piani settimanali,
+diario alimentare, check-in, allenamenti sincronizzati, valutazioni
+fisiologiche, ricette, messaggistica con canali esterni, salute, calendario,
+comunicazioni, un assistente AI che propone e non applica, e un pannello di
+amministrazione. Un solo processo Node (`server.js`), stato JSON unico su
+Supabase, deploy Docker su Render.
+
+```
+Browser (index.html + app.js + extras*.js) ──HTTP/JSON──> server.js ──> Supabase (REST)
+                                                              │
+                                                              ├─ routes/*.js (moduli)
+                                                              ├─ file statici dalla mappa STATIC
+                                                              └─ lavoro periodico interno (cron "tick")
+```
+
+**Stato**: tutti i fronti dell'audit a tappeto (A1–A14) sono **verificati con
+prove eseguite**; **nessun difetto è aperto** (F-001–F-047 chiusi, F-008 «senza
+difetto»). L'unica riserva dichiarata è una sola: nessuna prova su un iPhone o
+un iPad fisico (§9).
+
+---
+
+## 1. Dove sta cosa
+
+### Repository e produzione
+
+| Pezzo | Dove |
+|---|---|
+| Codice | repository privato `quadrellif90-collab/fuel-coach`, branch `main` |
+| Produzione | `https://fuel-coach.onrender.com` (mai toccata senza richiesta esplicita) |
+| Preview privata FreeMilk | `https://fuel-coach-cm1j--preview.freemilk.app` (solo per l'utente) |
+| Stato | Supabase, progetto `yfevncleekmwuxxfvjja` (piano Free) |
+| Deploy | automatico a ogni push su `main`; il Dockerfile esegue la suite intera prima di costruire l'immagine finale |
+
+### Struttura dei file
+
+| File | Ruolo |
+|---|---|
+| `server.js` | processo unico: API, pagine, sessioni, accessi, lavoro periodico |
+| `index.html` | guscio + tutto il CSS (un solo foglio, ~1500 righe) |
+| `app.js` | applicazione staff (navigazione, schede, piano, alimenti, login, modali, ⌘K) |
+| `extras.js` | interfaccia atleta (schede Oggi/Piano/Diario/…), diario, import CSV |
+| `extras-*.js` | moduli per area: `extras-ai`, `extras-calendar`, `extras-channels`, `extras-clinic`, `extras-coaching`, `extras-comms`, `extras-connections`, `extras-governance`, `extras-health`, `extras-invites`, `extras-nutrition`, `extras-product`, `extras-radar`, `extras-recipes`, `extras-security`, `extras-share`, `extras-timeline`, `extras-admin` |
+| `access.js` | ruoli, permessi effettivi (separazione dei compiti), registro audit |
+| `data.js` | catalogo alimentare dimostrativo e dati di partenza (221 alimenti, 7 schemi, 20 atleti seed) |
+| `migrations.js` | schema archivio **v18** (additive, mai distruttive) |
+| `routes/*.js` | `ai`, `coaching`, `connections`, `health`, `passkeys`, `planning`, `product`, `public` — ognuno esporta `handle(ctx)` (e `publicHandle` dove serve un callback pubblico) |
+| `theme.js` | tavolozza configurabile, tema chiaro/scuro, layout desktop/mobile (`data-layout`) |
+| `sw.js` | service worker: rete prima per navigazioni e asset; i dati privati richiedono la rete e **non** vanno in cache |
+| `Dockerfile` | stage `prova` (sintassi → segreti → registri → ripristino → suite con soglia) poi immagine finale; **niente Playwright** |
+| `Dockerfile.browser` | immagine a parte che esegue la suite browser (vedi §6) |
+| `scripts/` | `coverage.js` (suite + soglia), `audit-plan.js`, `audit-routes.js`, `package.js`, `provenance.js`, `secrets-check.js`, `verify-backup-restore.js`, `roadmap.js` |
+| `audit/` | `PLAN.md` (metodo), `STATE.md` (stato e blocco di passaggio §11.3), `FINDINGS.md` (registro difetti), `MATRIX.md` (chi può fare cosa, per famiglia di rotte) |
+| `WORKLOG.md` | registro di lavoro umano, con riga «Non verificato» in testa |
+
+### Modello dati
+
+Un solo documento JSON in Supabase (`fuel_state`, riga `id=1`, colonna `data`),
+più `fuel_state_history` per le copie orarie (§3). Niente tabelle per entità:
+la migrazione lavora sul documento. Senza Supabase lo stato vive in
+`DATA_DIR/state.json` (temporaneo su un container effimero).
+
+Esempio di atleta (campi che l'agente deve conoscere a memoria):
+
+- `week[7]` → id schema per giorno (carico, `adj`), `overrides`, `base` kcal;
+- `foodLog[]` (tetto 1500 da app, 2000 da ingest), `hydration[]` (600 / 800);
+- `log[]` check-in (peso, sonno, energia, FC riposo, HRV, dolori, aderenza);
+- `notes[]` messaggi (`author`, `readAt`), `planRequests[]` (stato, `takenBy`),
+  `raceStrategies`, `fuelTrials`, `sessionReviews`, `activities`, `wellness`;
+- `integrations{}` segreti **sigillati** (mai in chiaro nel client);
+- `healthConsent` è un **riepilogo** lato client (concesso/data/versione); lo
+  storico con IP resta solo sul server.
+
+---
+
+## 2. Identità di prodotto e decisioni che NON si riaprono
+
+Queste sono state decise, provate e scritte nel codice: non rimodificarle senza
+una ragione nuova e registrata.
+
+| Decisione | Dove vive |
+|---|---|
+| **Cinque ruoli**: `admin`, `coach`, `nutrizionista`, `nutricoach`, `atleta`. Permessi di nutrizione e allenamento separati; con la separazione accesa il coach non scrive dieta/salute, il nutrizionista non scrive allenamento, il nutricoach entrambi | `access.js` (`effectivePermissions`) |
+| Tutti **vedono** tutto (staff), ognuno modifica solo ciò che gli compete; l'atleta vede solo i propri dati | `access.js`, guardie nelle rotte |
+| L'AI **propone**, la persona **approva**: nessun piano si scrive da sé; l'atleta decide solo le proposte create dal proprio assistente (`createdBy.role`+`id`) | `routes/ai.js`, F-023 |
+| Chiavi AI e token OAuth restano **sul server, sigillati** (AES-256-GCM); al browser arriva solo la maschera (`••••abcd`) o `connected` | `secrets.js`, `sanitizeStateForClient` in `server.js` |
+| Dati sanitari (esami, visite, infortuni) **cifrati a riposo** (`sealed_<campo>`); le misure numeriche restano in chiaro per scelta dichiarata | `fieldcrypto.js`, `SECURITY.md` |
+| CSRF: header `X-Requested-With` **oppure** `Sec-Fetch-Site: same-origin` **oppure** Origin/Host coerenti (anche via proxy). GET/HEAD/OPTIONS esenti | `server.js` `checkCsrf` |
+| Rate limit globale 180/min per IP sulle API; blocco login separato (10 min) | `server.js` |
+| Corpo JSON ≤ **4 MB** → `413` con messaggio; upload attività ≤ **10 MB**; GPX ≤ 4 MB | `readBody`, F-038 |
+| Token personali (inviti, ingest, feed `.ics`, sessioni) conservati solo come **impronte SHA-256**; il token in chiaro si mostra una volta sola | `invites.js`, `ingest.js`, `server.js` |
+| Service worker: **mai** API o dati sanitari in cache; la coda offline è opt-in, cifrata, TTL 24 h, svuotata al logout | `sw.js`, `offline.js` |
+| Menu profilo e modali: Tab confinato nel modale, focus restituito, Escape chiude (tranne il consenso obbligatorio) | `app.js`, F-034/F-035 |
+| Layout desktop su iPhone: iOS non cambia il viewport in «Sito desktop», solo lo user-agent; `theme.js` lo rileva (`Macintosh` senza `Mobile/` con tocco) e porta il viewport a 1180 px, con scelta esplicita ricordata (`?layout=`) | `theme.js` (`layoutForRequest`) |
+
+---
+
+## 3. Archivio, migrazioni, backup
+
+- Schema attuale **v18** (`migrations.js`, `CURRENT_SCHEMA_VERSION`). Le
+  migrazioni sono **additive**: un archivio più nuovo del server viene rifiutato
+  con `archive-too-new` (dice le due versioni), mai aperto a metà.
+- Copie: snapshot orari in `fuel_state_history` (max 200 copie, ~24 MB; se
+  Supabase risponde «pieno», il server libera le più vecchie e riprova).
+  `GET /api/ops/backup` con `x-backup-token` produce uno snapshot **senza
+  sessioni**; il ripristino vuole `confirm: "RIPRISTINA"` e, senza credenziali,
+  risponde `409 credentials-missing` (solo con `resetCredentials: true`
+  procede, dicendo quanti accessi ha azzerato).
+- Copia fuori sede (`offsite.js`): nel bucket Supabase, una al giorno, con
+  controllo e ripristino dalla rotta — provati in `test/offsite-restore.test.js`
+  con un finto Supabase (`test/fake-sb.js`): la copia la scrive il servizio e il
+  ripristino riporta la password di prima.
+- Prova di ripristino: `scripts/verify-backup-restore.js` gira a ogni build,
+  isolata dai dati veri.
+- Pietre tombali (`tombstone`): chi chiede la cancellazione non torna indietro
+  con un ripristino.
+- Integrità: `GET /api/admin/integrity` elenca i problemi veri (atleta senza
+  accesso ricreato **senza** password e segnalato, giorno che punta a uno schema
+  assente, personalizzazione su un pasto rimosso).
+
+---
+
+## 4. Servizi collegati e variabili
+
+Variabili in `.env.example` (solo nomi). Le obbligatorie per partire:
+`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `FC_SECRET_KEY` (64 esadecimali —
+senza, i collegamenti vengono **rifiutati** con messaggio esplicito, mai salvati
+in chiaro), `ADMIN_PASSWORD`. `PUBLIC_BASE_URL` per posta e bot.
+`SECURITY_CONTACT` pubblica il recapito in `/.well-known/security.txt`.
+`WHATSAPP_APP_SECRET` è distinto da `WHATSAPP_VERIFY_TOKEN` (serve la firma del
+POST; senza, il webhook risponde 503 per scelta).
+
+| Servizio | Come | Note |
+|---|---|---|
+| Strava | OAuth (`activity:read`) | token sigillati; revoca sul fornitore dove esiste |
+| Intervals.icu | chiave personale dell'atleta | via più semplice: attività + sedute pianificate |
+| Garmin | **chiave personale** (Personal API), sola lettura | nessun connettore diretto: `/api/garmin/*` risponde `501` e dice dove andare (F-018) |
+| Polar, COROS | OAuth con credenziali dell'applicazione | `routes/connections.js` |
+| Wahoo, TrainingPeaks | **nessun connettore** (partnership chiuse) | gli import sono file FIT/TCX/CSV; le rotte rispondono `501` |
+| Open Food Facts / USDA | ricerca alimenti (chiave USDA facoltativa, altrimenti `DEMO_KEY`) | la ricerca locale funziona sempre |
+| Edamam / Nutritionix / FatSecret | chiavi personali per atleta | maschera al browser, mai il valore |
+| PubMed | ricerca bibliografica (solo staff) | nessun dato personale inviato |
+| Resend (e SendGrid/Mailgun/Brevo) | email transazionali | `mailer.js`; piano gratuito = solo indirizzo del titolare finché il dominio non è verificato |
+| Telegram | bot, webhook con segreto; codice monouso 15 min | registrazione webhook solo admin, solo HTTPS |
+| WhatsApp Cloud API | HMAC-SHA256 sui byte grezzi **prima** del parsing | challenge GET con verify token; messaggi liberi solo entro 24 h |
+| OpenRouter (AI) | PKCE: verifier sul server, challenge in URL, `state` monouso 10 min | la chiave si scambia sul server e non torna mai al browser |
+| Supabase | REST PostgREST, chiave `service_role` solo lato server | RLS attiva, nessuna policy pubblica |
+
+Outbound verso l'esterno: solo HTTPS verso **host esatti in allowlist**
+(`outbound.js`: `api.openai.com`, `openrouter.ai`, `api.groq.com`,
+`api.deepseek.com`, `api.together.xyz`, `api.mistral.ai`, `api.fireworks.ai`,
+`api.cerebras.ai`, più `FC_AI_ALLOWED_HOSTS` opt-in; Slack solo
+`hooks.slack.com`). `redirect:'error'`, niente IP, niente credenziali in URL,
+niente porta/hostname con suffisso simile. Le chiamate a PubMed, Open Food
+Facts, Strava e simili usano URL fissi nel codice con timeout (12 s / 25 s per
+l'AI).
+
+---
+
+## 5. Funzionalità, per ruolo
+
+**Staff (coach, nutrizionista, nutricoach, amministratore)**
+- Atleti: scheda completa (Piano, Diario in sola lettura, Allenamenti, Check-in
+  e test, Radar, Clinica, Ricette, Profilo, Messaggi, Progressi), invito con
+  link monouso 72 h (crea atleta + accesso), gruppi, **Inbox unica** (messaggi,
+  check-in e richieste sul piano in una coda, 5.64.145), priorità/coach
+  (`FCProductView.attention`) con motivi raggruppati per atleta.
+- Nutrizione: schemi, alimenti (libreria + ricerca online, import CSV, foto
+  codice a barre), ricette e assegnazioni, modelli di settimana, menù ideale
+  giornaliero/settimanale/mensile, diario del giorno tipo.
+- Allenamento: calendario con eventi, sedute ZWO (copia, GPX→piano),
+  periodizzazione carboidrati, spesa energetica, obiettivo peso, valutazioni
+  fisiologiche e test, attività sincronizzate con decisione sul piano.
+- AI: assistente personale per ambito (coach→allenamento, nutrizionista→dieta,
+  nutricoach→entrambi, atleta→proprio allenamento), proposta→approvazione,
+  chiave personale sigillata, OpenRouter PKCE.
+- Comunicazioni: modelli e voci schedulate, code con retry e deduplica
+  (F-027), gruppi, canali personali, preferenze di notifica per ruolo
+  (F-026: nutrizionista/nutricoach 403 su `/api/notify-prefs`).
+- Amministrazione (solo `admin`): Staff, Utenti, Sessioni, Registro (500 voci,
+  solo azioni — mai contenuti), Backup e ripristino, Integrità, Quote e Stato
+  del sistema, manutenzione.
+
+**Atleta**
+- **«Oggi»** con striscia riassuntiva (kcal, acqua, check-in, messaggi) —
+  5.64.144; Piano (settimana/pasti), Diario (registrazione rapida con
+  «Ripeti l'ultimo», 5.64.146), Allenamenti, Salute (misure, esami, visite,
+  infortuni, allegati — **solo dopo il consenso esplicito**, cifrati a riposo),
+  Ricette assegnate e personali, Messaggi, Profilo (canali, feed `.ics`,
+  token ingest, esportazione/cancellazione account, **«La mia gara»** con
+  countdown, carboidrati/liquidi per ora e approvazione del coach, 5.64.151).
+- Check-in quotidiano (peso, sonno, energia, aderenza), idratazione, coda
+  offline opt-in cifrata, installazione PWA.
+
+**Chiunque** — ⌘K / Ctrl-K (5.64.142): cerca schermate, atleti, alimenti,
+ricette ed eventi nello stato già caricato, senza rete.
+
+---
+
+## 6. Come si prova (e come si sviluppa senza consumare token)
+
+Ogni fronte dichiara la sua prova in `audit/STATE.md`; la matrice
+`audit/MATRIX.md` dice chi deve poter fare cosa, famiglia per famiglia.
+
+| Cosa | Comando | Nota |
+|---|---|---|
+| Sintassi | `npm run check` | elenca i file in `package.json`, non duplicarlo |
+| Segreti | `node scripts/secrets-check.js` | pattern in `scripts/secrets-check.js` |
+| Registro audit | `node scripts/audit-plan.js --check` | **non** chiede che il lavoro sia finito: chiede che il registro non menta |
+| Matrice rotte | `node scripts/audit-routes.js --check` | una famiglia senza riga ferma la build |
+| Ripristino | `node scripts/verify-backup-restore.js` | isolato, non tocca i dati veri |
+| Suite Node + copertura | `node scripts/coverage.js` | soglia in questo script (30%); l'uscita dice il primo test caduto con l'asserzione |
+| Pacchetto | `node scripts/package.js` | scrive `PACCHETTO.txt`; `--check` controlla soltanto |
+| Impronta | `node scripts/provenance.js` | scrive `PROVENANCE.txt`; `--check` confronta |
+| **Suite browser** | `docker build -f Dockerfile.browser -t fuel-coach-browser .` | Chromium e WebKit su Linux; basso sforzo: `--build-arg BROWSERS=chromium`; sottoinsieme: `--build-arg GREP='F-005\|320 px'` |
+| CI GitHub | manuale (`workflow_dispatch`) | **non parte da sola** (fatturazione): le prove vere girano nello stage `prova` del Dockerfile a ogni deploy |
+
+**Regole di lavoro che contano (sono nel codice, non opinioni):**
+
+1. **Prima il difetto, poi la correzione.** Ogni finding entra in
+   `audit/FINDINGS.md` con stato `aperto` *prima* di toccare il codice; si chiude
+   solo con una prova passata (percorso `file · «il caso»` e rilascio). Se la
+   prova non c'è: `corretto senza prova` — debito visibile, conta a parte.
+2. **La prova si scrive prima.** Se passa subito, il difetto era un altro. Deve
+   cadere per il motivo giusto, e la riprova isolata non basta a nascondere un
+   fallimento di suite intera (vale la diagnosi «primo passo caduto» di
+   `scripts/coverage.js`).
+3. **Idioma del repository**: italiano nei testi utente e nei commenti,
+   `esc()` ovunque si interpolano dati in HTML, guardie di ruolo *prima* del tipo
+   di dato (403 prima di 400, così un altro atleta non scopre nemmeno se il dato
+   esiste), nessun colore fuori dai token di `theme.js`, spigoli vivi a 0 px,
+   serif per i titoli, mono tabulare per i numeri.
+4. **Versione in cinque copie che si muovono insieme**: `package.json`,
+   `server.js` (`APP_VERSION`), `sw.js` (`CACHE_NAME`), `index.html` (query
+   `?v=` su ogni script) e `README.md`. `scripts/package.js` lo controlla e
+   ferma il pacchetto se divergono. `PROVENANCE.txt` e `PACCHETTO.txt` sono
+   artefatti rigenerati, non sorgenti.
+5. **Niente segreti nei file, mai**: pattern in `scripts/secrets-check.js`;
+   le password di prova si generano al volo negli scenari (`crypto.randomBytes`),
+   si usano account e dati di prova, mai credenziali condivise in chat, mai
+   servizi esterni reali durante le prove (canali spenti, archivio temporaneo).
+6. **Niente commit/push/deploy senza richiesta esplicita** dell'utente. Il
+   deploy è automatico al push su `main` (autoDeploy attivo): dopo il push si
+   segue la build e si fa la sonda (`/healthz` deve dire la nuova versione,
+   `/opsz` verde).
+
+---
+
+## 7. Trappole già viste (si ripresentano nella stessa forma)
+
+Da `audit/PLAN.md` §7 — ricontrollarle a ogni fronte:
+
+- **Proprietà prima del tipo**: un `403` deve venire prima di un `400` che
+  rivela l'esistenza del dato (era F-002).
+- **La matrice mente per famiglia**: le celle si scrivono guardando le guardie
+  vere (`isStaff`, ruolo atleta, permessi), non per somiglianza di prefisso
+  (F-015, F-019, F-020, F-021, F-024).
+- **Un file dimenticato nel Dockerfile** è un 404 in produzione e un crash
+  all'avvio se è un `require` (successo con `sweat.js` nella 4.44.12): la prova
+  `docker-contract` confronta i `COPY` con `npm run check` e con gli script
+  caricati.
+- **L'attesa del server nelle prove HTTP**: trenta secondi bastano a una prova
+  isolata, non alla suite intera su un builder lento (F-014, F-046: ora novanta
+  secondi in A10, e `/readyz` con esito 200).
+- **Asserzioni sull'orologio** (`workMinutes === 0`, `uptimeMinutes === 0`):
+  misurano il tempo, non il comportamento, e cadono solo sul builder lento
+  (F-045). Confrontare con il periodo del lavoro e con i minuti trascorsi.
+- **Container query, non media query, per i layout dentro una vista**: con lo
+  zoom la finestra resta larga e la vista no (F-047).
+- **Un gestore senza produttore** è codice morto finché non se ne dimostra il
+  chiamante: verificarlo prima di rimuoverlo (`setupPass` è vivo solo nel
+  dispatch pre-login; `adminTab` e i connettori legacy non lo erano).
+- **Due verità nello stesso script esistevano già due volte** (soglia di
+  copertura, elenco segreti): una sola fonte, richiamata ovunque.
+
+---
+
+## 8. Storia essenziale (cosa è stato fatto, in ordine)
+
+- **Fondamenta** (fino a 5.64.103): PWA vanilla, un processo Node, stato JSON su
+  Supabase, cinque ruoli, separazione dei compiti, cifratura a riposo, backup e
+  ripristino, migrazioni.
+- **Impianto dell'audit** (5.64.103–104): metodo, `audit/PLAN.md`/`STATE.md`/
+  `FINDINGS.md`/`MATRIX.md`, controlli automatici `audit-plan` e `audit-routes`
+  in build.
+- **Onda 1 — porta e ruoli** (A1, A2): F-007/F-009/F-010 chiusi, A1 verificato
+  riga per riga.
+- **Onda 2 — dati ed esercizio** (A3, A13, A11): archivi vecchi che si aprono,
+  copia fuori sede che si ripristina, produzione seguita da sonda; A13 chiuso
+  con misure a 200 atleti (5.64.141).
+- **Onda 3 — reparti, salute, AI** (A4, A5, A6, A8): numeri verificati a mano,
+  copia di seduta, cifratura clinica end-to-end, assistente per ruolo con
+  isolamento per autore (F-022/F-023).
+- **Onda 4 — superficie** (A7, A9, A10, A12): comunicazioni con webhook firmati
+  (F-025: WhatsApp HMAC sui byte grezzi; F-026; F-027), interfaccia ripulita
+  dai comandi morti e resa accessibile (F-032–F-037, F-044), sicurezza
+  applicativa (F-038–F-040), documenti veri (F-006/F-041/F-042).
+- **Onda 5 — consegna** (A14): installazione da zero provata seguendo solo
+  `Docs/CONSEGNA.md`, pacchetto e impronta rigenerati (F-043).
+- **Interfaccia nuova** (5.64.142 → 5.64.153): comando rapido ⌘K, login
+  essenziale, striscia «Oggi», Inbox unica del coach, diario rapido
+  («Ripeti l’ultimo»), scheda atleta a colonne su desktop, schermata
+  «La mia gara», versione desktop dal telefono (5.64.150-152).
+- **A9 chiuso** (5.64.153): la suite browser è stata eseguita qui, in Docker,
+  Chromium e WebKit; la prova ha trovato e corretto F-047.
+
+Il dettaglio giorno per giorno è in `WORKLOG.md`; le decisioni strutturali sono
+registrate come difetti chiusi in `audit/FINDINGS.md` e come regole nelle
+intestazioni dei file che le possiedono.
+
+---
+
+## 9. Cosa resta da fare
+
+**Nessun difetto è aperto e nessun fronte è «da fare».** Restano, fuori
+dall'audit:
+
+1. **Prova su iPhone/iPad fisico** — l'unica riserva dichiarata. Il meccanismo
+   desktop/mobile è coperto da una funzione pura con quattro user-agent reali
+   (`test/ui.test.js` · «layout»), non da un dispositivo con Safari vero. Se
+   qualcosa non si attiva, guardare prima `layoutForRequest` in `theme.js`.
+2. **Cose che richiedono l'utente**: `SECURITY_CONTACT` su Render (altrimenti
+   `/.well-known/security.txt` non dichiara un recapito — scelta voluta, non un
+   guasto); `WHATSAPP_APP_SECRET` se si attiva WhatsApp (senza, il webhook
+   risponde 503 per sicurezza, mai in silenzio).
+3. **Pilota commerciale** (`Docs/PILOT.md`): protocollo pronto, reclutamento e
+   sessioni reali non ancora eseguiti — è lavoro umano, non di codice. Prezzi,
+   DPIA, contratti e assistenza sono decisioni del titolare.
+4. **Proposte già disegnate, non ancora costruite** (dal brainstorming): la
+   schermata Gara è arrivata (5.64.148); la ricerca universale è arrivata come
+   ⌘K (5.64.142). Restano eventuali affinamenti, da chiedere all'utente prima
+   di costruirli.
+
+Se riprendi il lavoro: leggi `audit/STATE.md` (stato e blocco di passaggio),
+poi questo documento, poi il fronte che ti viene chiesto in
+`audit/PLAN.md` §4. Se il registro e il codice si contraddicono, **vince il
+codice** — ma segnalalo come difetto prima di correggerlo.
+
+---
+
+## 10. Dove sta la verità, in caso di dubbio
+
+| Domanda | Fonte |
+|---|---|
+| «A che punto siamo?» | `audit/STATE.md` (intestazione + blocco di passaggio) |
+| «Questo comportamento è voluto?» | `audit/FINDINGS.md` (regola scritta nella riga del difetto) |
+| «Chi può chiamare questa rotta?» | `audit/MATRIX.md` + la guardia nel codice |
+| «Come si prova questa cosa?» | la riga del fronte in `STATE.md`, colonna Prova |
+| «Cosa è successo l'ultimo giorno?» | `WORKLOG.md`, prime righe (con la nota «Non verificato») |
+| «Come si consegna a un cliente?» | `Docs/CONSEGNA.md`; il controllo è `scripts/package.js` |
+| «Come si ricostruisce lo stato?» | `Docs/RUNBOOK.md`, `Docs/ADMIN.md` |
+| «Com'è fatto il visuale?» | `Docs/DESIGN.md` + i token in `theme.js` |
