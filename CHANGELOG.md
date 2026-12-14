@@ -4,7 +4,7 @@
 
 - La build di produzione si era fermata **due volte di fila** sulla prova `HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino`, lasciando il sito sulla 5.64.147. Le due asserzioni misuravano l’orologio invece del comportamento: l’età del lavoro periodico doveva essere esattamente zero (ma il periodo è 55 s: a metà intervallo è 1 minuto) e l’uptime doveva essere zero (ma su un builder lento il minuto scade). Ora si confrontano con ciò che misurano — età entro il periodo, uptime con i minuti davvero trascorsi — senza allentare la regola che conta.
 - `scripts/coverage.js` riportava il marcatore YAML `|-` al posto dell’asserzione caduta: ora legge il blocco di `error:` e il riepilogo della build dice quale messaggio è caduto. La prossima caduta non costerà un giro intero.
-- La sezione Gara (5.64.148) arriva finalmente in produzione con questo rilascio.
+- La sezione Gara (5.64.148) arriva finalmente in produzione con questo rilascio: la build `bld-dcfqfcd9el5s73ao9180` è passata e `/healthz` dice 5.64.149 (F-045 chiuso con il deploy davanti).
 
 ## [5.64.148] — 2026-12-13 · «La mia gara»: una schermata sola
 
