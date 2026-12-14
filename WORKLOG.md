@@ -4,7 +4,9 @@ Ultimo aggiornamento: 13/12/2026 — 5.64.148 pronta (interfaccia: ⌘K, login e
 
 Non verificato: F-005, layout a 320 px esatti, Tab/menu profilo a runtime e F-036 — Chromium/WebKit non si avviano sul Mac remoto (Crashpad/SIGSEGV nella sandbox); nessun accesso autenticato alla preview. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
 
-## Interfaccia — 5.64.142 → 5.64.149
+## Interfaccia — 5.64.142 → 5.64.150
+
+- **5.64.150 · «Sito desktop» su iPhone**: iOS cambia solo lo user-agent e tiene il viewport del telefono, quindi i punti di rottura non scattavano. `theme.js` riconosce la richiesta (Macintosh senza `Mobile/` su dispositivo a tocco), porta il viewport a 1180 px e marca `data-layout="desktop"`; la scelta esplicita sta in Altro (staff) e nel menu profilo dell'atleta, con `?layout=`. Provato in browser sul sito pubblicato: `setLayout('desktop')` → `width=1180px`, `innerWidth 1180`, `data-layout="desktop"`; senza scelta → `mobile` a 430 px.
 
 - **5.64.149 · F-045 chiuso con la build davanti**: la build di produzione si era fermata due volte di fila sulla prova delle sonde (`/opsz`), restando sulla 5.64.147. Due asserzioni misuravano l’orologio (`workMinutes === 0`, `uptimeMinutes === 0`); ora si confrontano con il periodo del lavoro e con i minuti trascorsi dall’avvio. `scripts/coverage.js` legge il blocco YAML di `error:` e riporta l’asserzione caduta invece del solo marcatore. Prova: `bld-dcfqfcd9el5s73ao9180` verde, deploy `dep-dcfqfcd9el5s73ao917g` `live`, `/healthz` → 5.64.149 e `/opsz` con `cron`/`backup` verdi.
 
