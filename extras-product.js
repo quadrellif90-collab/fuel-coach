@@ -88,7 +88,9 @@
     Senza piani non si mostra una schermata vuota ma come crearne uno. */
  function racePick(a,today){
   var all=list(a&&a.raceStrategies).filter(function(r){return r&&r.date;});
-  var next=all.filter(function(r){return String(r.date).slice(0,10)>=today;}).sort(function(x,y){return String(x.date).localeCompare(String(y.date));})[0];
+  var next=all.filter(function(r){return String(r.date).slice(0,10)>=today;}).sort(function(x,y){
+   return String(x.date).localeCompare(String(y.date)) || Number(y.status==='approved')-Number(x.status==='approved');
+  })[0];
   if(next)return {race:next,upcoming:true,days:raceDayDiff(next.date,today)};
   var past=all.slice().sort(function(x,y){return String(y.date).localeCompare(String(x.date));})[0];
   return past?{race:past,upcoming:false,days:raceDayDiff(past.date,today)}:null;
@@ -191,10 +193,10 @@
   }
   var races=list(a.raceStrategies).filter(function(r){return r&&r.date;}).sort(function(x,y){return x.date.localeCompare(y.date);});
   var r=races.find(function(r){return r.id===raceSelection[a.id];})||pick.race,m=raceMetrics(r);
-  var selection=races.length>1?'<label class="field"><span>Piano gara</span><select class="input" id="raceSelection" data-athlete="'+esc(a.id)+'">'+
+  var selection=races.length>1?'<div class="field"><label for="raceSelection">Piano gara</label><select class="input" id="raceSelection" data-athlete="'+esc(a.id)+'">'+
    races.map(function(race){
     return '<option value="'+esc(race.id)+'"'+(race.id===r.id?' selected':'')+'>'+esc(X.dateLabel(race.date)+' · '+race.title)+'</option>';
-   }).join('')+'</select></label>':'';
+   }).join('')+'</select></div>':'';
   var hero='<div class="race-hero">'+
    raceCountdown(raceDayDiff(r.date,X.today()))+
    '<h2>'+esc(r.title||'Gara')+'</h2>'+
