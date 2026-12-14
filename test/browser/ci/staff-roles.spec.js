@@ -183,3 +183,73 @@ test('navigazione staff: priorità per ruolo, schede amministrative e invito dal
     await page.keyboard.press('Escape');
   }
 });
+
+test('ridisegno staff: ricerca visibile, riepilogo atleti e filtro Inbox', async ({ page }) => {
+  await login(page, 'coach', password);
+  await expect(page.getByRole('region', {name:'Riepilogo atleti'})).toBeVisible();
+  await expect(page.getByRole('searchbox', {name:'Cerca atleta'})).toBeVisible();
+  await page.locator('.side [data-act="workspaceSearch"]').click();
+  const search = page.getByRole('dialog',{name:'Cerca in Fuel Coach'});
+  await expect(search.getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.locator('#nav [data-nav="inbox"]').click();
+  await expect(page.getByRole('region',{name:'Riepilogo inbox'})).toBeVisible();
+  await page.getByRole('button',{name:'Da gestire',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Da gestire',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Da gestire',exact:true})).toBeFocused();
+});
+
+test('amministrazione ignora un errore in ritardo quando si cambia scheda', async ({ page }) => {
+  await login(page, 'admin', password);
+  const users = page.locator('[data-admin-tab="utenti"]');
+  const sessions = page.locator('[data-admin-tab="sessioni"]');
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  let reached;
+  const requestStarted = new Promise(resolve => { reached = resolve; });
+  await page.route('**/api/admin/users', async route => {
+    reached();
+    await hold;
+    await route.fulfill({ status:503, json:{error:'Risposta Utenti non disponibile'} });
+  });
+  try {
+    await users.click();
+    await requestStarted;
+    await sessions.click();
+    await expect(sessions).toHaveAttribute('aria-current','page');
+    await expect(page.locator('#adminBody')).not.toContainText('Caricamento…');
+    const lateResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/users'));
+    release();
+    await lateResponse;
+    await expect(page.locator('#adminBody')).not.toContainText('Risposta Utenti non disponibile');
+    await expect(sessions).toHaveAttribute('aria-current','page');
+  } finally { release(); }
+});
+
+test('cambio carico: l’Inbox del nutrizionista apre il giorno del piano', async ({ page }) => {
+  await login(page, 'admin', password);
+  const nutritionist = await makeStaff(page, 'nutrizionista');
+  await logout(page);
+  await login(page, 'coach', password);
+  const archive = await (await page.request.get('/api/state')).json();
+  const athlete = archive.athletes[0];
+  const before = await (await page.request.get('/api/athlete/plan?athleteId=' + athlete.id)).json();
+  const current = before.loads && before.loads[2];
+  const response = await page.request.post('/api/athlete/training', {
+    headers: {'X-Requested-With':'fuel-coach'},
+    data: {athleteId:athlete.id,index:2,load:current === 'intenso' ? 'gara' : 'intenso'}
+  });
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).changed).toBe(true);
+  await page.locator('#nav [data-nav="inbox"]').click();
+  await expect(page.getByRole('region',{name:'Cambi di carico recenti'})).toHaveCount(0);
+  await logout(page);
+  await login(page, nutritionist.user, nutritionist.password);
+  await page.locator('#nav [data-nav="inbox"]').click();
+  const updates = page.getByRole('region',{name:'Cambi di carico recenti'});
+  await expect(updates).toContainText(athlete.name);
+  await updates.getByRole('button',{name:'Rivedi il piano',exact:true}).click();
+  await expect(page.locator('#view-atleta')).toBeVisible();
+  await expect(page.locator('#view-atleta button[data-day="2"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#view-atleta button[data-day="2"]')).toBeFocused();
+});

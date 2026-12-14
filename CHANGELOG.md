@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.65.0] — 2026-12-14 · Redesign e sviluppo offline
+
+- Nuova identità visiva responsive e componenti condivisi per le viste staff,
+  atleta e amministrazione.
+- Riepilogo Atleti e Inbox, ricerca visibile, filtro Da gestire, Oggi con
+  un solo comando principale per registrare il pasto e stato operativo in Admin.
+- Le risposte Admin fuori ordine non possono sovrascrivere la scheda appena scelta.
+- Nell’Inbox del nutrizionista e del nutricoach, i cambi di carico recenti aprono
+  il giorno del piano da rivedere.
+- Avvio offline isolato e controllo leggibile degli allineamenti con i provider.
+
 ## [5.64.153] — 2026-12-14 · A9 chiuso con la prova browser (in Docker), e F-047 corretto
 
 - La suite browser è stata eseguita **qui**, in un'immagine a parte (`Dockerfile.browser`): Playwright su Chromium e WebKit, server e dati creati dagli scenari, nessuna credenziale e nessun servizio esterno. È verde, quindi A9 passa a «verificato» e F-005 (l’atleta nuovo compare in Atleti dopo l’invito, senza ricaricare), F-035 e F-036 si chiudono con quella prova. Il Dockerfile di produzione resta senza Playwright: la prova si chiede con `docker build -f Dockerfile.browser .`.

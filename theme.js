@@ -20,7 +20,8 @@
   /* Panna, rosso e blu-notte: la tavolozza di casa (Hermès e Roma antica).
      Il blu sta nel terzo colore, così i tre colori dell'amministratore
      bastano e il pannello laterale resta blu notte. */
-  var DEFAULT_PALETTE = { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
+  var DEFAULT_PALETTE = { cream: '#E8F0F6', red: '#00675F', charcoal: '#13253A' };
+  var PREVIOUS_PALETTE = { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
   var HEX = /^#[0-9a-f]{6}$/i;
   var WHITE = '#FFFFFF';
   var BLACK = '#000000';
@@ -34,7 +35,8 @@
       var value = input && typeof input[key] === 'string' ? input[key].trim() : '';
       out[key] = HEX.test(value) ? value.toUpperCase() : DEFAULT_PALETTE[key];
     });
-    return out;
+    return ['cream', 'red', 'charcoal'].every(function (key) { return out[key] === PREVIOUS_PALETTE[key]; })
+      ? Object.assign({}, DEFAULT_PALETTE) : out;
   }
 
   function rgb(hex) {

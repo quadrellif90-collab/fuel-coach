@@ -1,5 +1,36 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 5.65.0 · redesign e sviluppo offline
+
+- **Versione 5.65.0 su `codex/fuel-coach-redesign`**, basata sul lavoro della PR
+  #11. La numerazione 5.65.0 identifica il candidato e la sua cache PWA.
+  Accertare il commit live di Render tramite la dashboard, e la versione
+  servita su `/healthz`. Le note sulla 5.64.153 più avanti restano storiche.
+- Il nuovo stile vive in `index.html`, con tipografia sans, navigazione
+  scura e accento verde acqua. La palette di fabbrica precedente passa al
+  nuovo default; le altre palette salvate mantengono i propri colori. Il
+  campo storico `red` continua a identificare l'accento nel formato dati.
+  Le superfici condivise applicano il nuovo stile senza cambiare le rotte.
+- Atleti, Inbox, Oggi e Admin hanno una gerarchia di azioni aggiornata.
+  La ricerca è visibile nello staff, Inbox filtra gli elementi da gestire,
+  Oggi presenta un solo ingresso principale al diario e Admin ignora una
+  risposta superata quando la persona cambia scheda. Nell’Inbox del
+  nutrizionista e del nutricoach gli avvisi di cambio carico indirizzati alla
+  persona aprono il giorno della settimana da rivedere.
+- Per lavorare senza Internet: `npm run offline`, archivio temporaneo
+  persistente sul PC in `data/offline-dev`, ascolto solo su loopback, account
+  demo locali e job spenti. Il comando usa un ambiente separato dai token
+  del cloud. `npm run sync:status` legge gli esiti e distingue commit,
+  versioni e disponibilità del provider. Procedura e confini sono in
+  [SVILUPPO-E-ALLINEAMENTO.md](SVILUPPO-E-ALLINEAMENTO.md).
+- Verificare il candidato con test Node, suite browser su entrambi i
+  motori, tema chiaro e scuro, zoom 200% e percorsi per i ruoli. Continuare
+  con il percorso carico → revisione piano → Oggi e con QA online isolata
+  su account di test. Non propagare dati demo, segreti o modifiche manuali
+  dei provider verso altri ambienti.
+- Confronto con The Athlete’s FoodCoach, Fuelin, Hexis, EatMyRide e Saturday,
+  traiettoria di prodotto e prove mancanti in [AUDIT-COMPETITIVO.md](AUDIT-COMPETITIVO.md).
+
 > **Leggi questo prima di toccare il codice.** Dice cos'è il progetto, come è
 > fatto, cosa è già stato deciso, provato e pubblicato, dove sono i rischi, e
 > cosa resta da fare. È l'unica sintesi che serve: ogni affermazione rimanda al

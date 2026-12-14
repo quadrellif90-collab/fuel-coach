@@ -437,12 +437,10 @@
     var tiles = hydro + weightTile + messageTile;
     if (freshness) tiles += freshness;
 
-    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1>' +
-        '<div class="sub">Ciao' + (a.name ? ', ' + esc(String(a.name).split(' ')[0]) : '') + '. Qui trovi il tuo piano e i progressi di oggi.</div></div>' +
-        '<div class="head-tools"><button class="btn primary" data-x-tab="diario"><span aria-hidden="true">＋</span> Registra un pasto</button></div></div>' +
+    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1></div></div>' +
       strip +
       '<div class="daily-layout">' + hero + dayPlan + '</div>' +
-      '<div class="section-heading"><h2>Il tuo equilibrio quotidiano</h2><span>Piccoli gesti, ogni giorno</span></div>' +
+      '<div class="section-heading"><h2>Monitoraggio di oggi</h2></div>' +
       '<div class="tiles today-support">' + tiles + '</div>' +
       '<div class="card"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
         '<div class="week">' + FC.DAYS.map(function (d, i) {

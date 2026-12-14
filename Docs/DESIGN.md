@@ -1,5 +1,17 @@
 # DESIGN.md — Fuel Coach
 
+## Sistema 5.65
+
+La superficie di lavoro privilegia la prossima azione. Sul desktop la
+navigazione scura separa il cambio di area dal contenuto. Su mobile la
+barra conserva le destinazioni principali e Altro raccoglie le restanti.
+Le metriche di Atleti, Inbox e Amministrazione espongono valori effettivi.
+Il tema chiaro e quello scuro usano gli stessi componenti. Tipografia sans,
+accento verde acqua, pannelli neutri e raggi coerenti definiscono il nuovo
+stile; la tavolozza configurata dall’amministratore resta disponibile.
+I token e la scala attività precedenti restano utili per comprendere i
+rilasci storici descritti sotto.
+
 Stato: interfaccia **Operate** (il coach e l'atleta completano un compito, non
 vengono persuasi). Aggiornata con la versione 4.44.53.
 

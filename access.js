@@ -260,7 +260,7 @@ function generatePassword(length) {
 /* ---------------- impostazioni operative ---------------- */
 /* I tre colori di base del sito: panna, rosso e blu notte. Tutte le altre
    tinte del tema si ricavano da questi (vedi theme.js). */
-const DEFAULT_THEME = Object.freeze({ cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' });
+const DEFAULT_THEME = Object.freeze({ cream: '#E8F0F6', red: '#00675F', charcoal: '#13253A' });
 const THEME_KEYS = ['cream', 'red', 'charcoal'];
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -270,6 +270,7 @@ function normalizeTheme(raw) {
     const value = raw && typeof raw[key] === 'string' ? raw[key].trim() : '';
     out[key] = HEX_COLOR.test(value) ? value.toUpperCase() : DEFAULT_THEME[key];
   });
+  if (out.cream === '#F2E8D5' && out.red === '#A3261E' && out.charcoal === '#1A2331') return { ...DEFAULT_THEME };
   return out;
 }
 

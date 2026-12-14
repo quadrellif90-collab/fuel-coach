@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2E8D5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0F16">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E8F0F6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1928">
 <link rel="manifest" href="/manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1432,8 +1432,144 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
 .admin-section .staff-nav-caption{color:var(--muted);margin:0 0 var(--s1)}
 .admin-section-actions{display:flex;flex-wrap:wrap;gap:var(--s1)}
 .admin-section-actions [aria-current="page"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:700}
+
+/* 5.65 — identità visiva e componenti condivisi. Il layout operativo e le
+   regole di larghezza delle singole viste restano nei componenti. */
+:root {
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:var(--sans);
+  --shell:236px;
+  --content:1440px;
+  --studio-radius:20px;
+  --studio-control:11px;
+  --studio-rail:#111F31;
+  --studio-rail-ink:#F2F9FF;
+  --studio-rail-muted:#B3C5D6;
+  --studio-rail-line:#34485C;
+  --studio-rail-hover:#263B51;
+  --studio-rail-active:#143E45;
+  --studio-rail-accent:#7FF0D8;
+}
+html[data-theme="dark"] {
+  --studio-rail:#101A29;
+  --studio-rail-hover:#263448;
+}
+body { background:var(--bg); color:var(--ink); font-family:var(--sans); }
+.app,.main,body[data-role="atleta"] .main { min-width:0; }
+.main { width:100%; }
+h1,h2,h3,h4,.brand,.page-head h1,.athlete-intro h1,.today-heading h1,
+.login-wrap .brand,.day-plan h2,.energy-total>strong { font-family:var(--sans); color:var(--ink); }
+h1,.page-head h1,.today-heading h1,.athlete-intro h1 {
+  font-size:clamp(1.7rem,3.8vw,2.65rem); line-height:1.04; letter-spacing:-.045em; font-weight:760;
+}
+.brand em,.login-wrap .brand em { color:inherit; font-style:normal; }
+.page-head { align-items:flex-end; padding:0 0 16px; border-bottom:0; margin-bottom:18px; }
+.page-head .sub,.athlete-intro p { font-size:.92rem; color:var(--muted); line-height:1.5; }
+.head-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+.eyebrow,.section-title,.staff-nav-caption,.nav-caption {
+  font-family:var(--sans); letter-spacing:.075em; font-size:.69rem; font-weight:750;
+}
+.side {
+  color:var(--studio-rail-ink); background:var(--studio-rail); border-right:0;
+  padding:22px 14px 14px; gap:16px;
+}
+.side .brand { color:var(--studio-rail-ink); font-size:1.02rem; gap:10px; padding:0 4px; }
+.side .brand em { color:var(--studio-rail-accent); }
+.side .brand small,.side .copyline,.side .sync { color:var(--studio-rail-muted); }
+.side .brand .mark,.login-wrap .brand .mark {
+  background:var(--studio-rail-accent); color:var(--studio-rail); border-radius:12px;
+  border:0; box-shadow:none;
+}
+.side .brand .mark svg,.login-wrap .brand .mark svg { fill:currentColor; }
+.side .nav button,.side .side-actions .btn { color:var(--studio-rail-muted); }
+.side .nav button { border:0; border-radius:11px; padding:9px 10px; font-size:.83rem; }
+.side .nav button:hover,.side .side-actions .btn:hover { background:var(--studio-rail-hover); color:var(--studio-rail-ink); }
+.side .nav button.on { border:0; background:var(--studio-rail-active); color:var(--studio-rail-accent); }
+.side .nav button.on em,.side .nav button em { color:currentColor; font-size:.72rem; }
+.side .staff-nav-caption { color:var(--studio-rail-muted); padding:4px 10px; }
+.side .staff-nav-group + .staff-nav-group,.side .side-foot { border-color:var(--studio-rail-line); }
+.side .workspace-search {
+  display:flex; align-items:center; justify-content:space-between; color:var(--studio-rail-ink);
+  background:var(--studio-rail-hover); border:1px solid var(--studio-rail-line); border-radius:11px;
+  min-width:0; width:100%; padding:0 10px;
+}
+.workspace-search kbd { color:var(--studio-rail-muted); font:inherit; font-size:.72rem; white-space:nowrap; }
+.card,.tile,.ath-card,.day-plan,.notice,.empty-box,.modal-box,.table-wrap,.pick-list,.thread .bubble,.login-wrap {
+  border-radius:var(--studio-radius);
+}
+.card,.tile,.ath-card,.day-plan { background:var(--card); border:1px solid var(--line); }
+.btn,.btn.sm,.input,.iconbtn,.chan-pill,.pick-item,.quick-hit { border-radius:var(--studio-control); }
+.chip,.badge,.avatar { border-radius:999px; }
+.btn.primary,.btn.primary:hover { color:var(--accent-ink); background:var(--accent); border-color:var(--accent); }
+.btn.primary:hover { box-shadow:0 0 0 2px var(--accent-soft); }
+.btn.ghost:hover,.tabs button:hover { background:var(--hover); }
+.btn.danger { color:var(--danger); }
+.input { border-color:var(--line-strong); min-width:0; }
+.btn:focus-visible,.input:focus-visible,.tabs button:focus-visible,.nav button:focus-visible {
+  outline:2px solid var(--accent); outline-offset:3px;
+}
+.side button:focus-visible { outline:2px solid var(--studio-rail-accent); outline-offset:-2px; }
+.bottomnav,.athlete-nav { border-color:var(--line); }
+.bottomnav button,.athlete-nav button,.tabs button { border-radius:10px; }
+.bottomnav button.on,.athlete-nav button.on { color:var(--accent-dark); background:var(--accent-soft); }
+.tabs button.on,.admin-section-actions [aria-current="page"] { color:var(--accent-dark); background:var(--accent-soft); }
+.staff-menu-grid .btn { border-radius:10px; }
+.modal-box { box-shadow:var(--shadow-lg); }
+.admin-section { border-radius:14px; background:var(--bg); }
+
+.workspace-metrics {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  gap:12px; margin:0 0 22px;
+}
+.workspace-metric {
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:10px;
+  padding:16px 18px; min-height:104px; background:var(--card); border:1px solid var(--line);
+  border-radius:16px; text-align:left; color:var(--ink); min-width:0;
+}
+.workspace-metric:first-child { background:var(--accent-soft); border-color:transparent; }
+button.workspace-metric { cursor:pointer; font:inherit; }
+button.workspace-metric:hover { border-color:var(--accent); }
+.workspace-metric span { font-size:.79rem; font-weight:650; color:var(--muted); }
+.workspace-metric b { color:var(--ink); font:740 clamp(1.1rem,2.8vw,1.9rem)/1.08 var(--sans); overflow-wrap:anywhere; }
+.workspace-metric b[data-metric-number] { font-variant-numeric:tabular-nums; }
+.workspace-toolbar {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:12px; margin:0 0 13px;
+}
+.workspace-toolbar .input { width:min(100%,340px); min-inline-size:0; }
+.workspace-toolbar h2 { font-size:1.03rem; }
+.workspace-toolbar .hint { margin:0; }
+.workspace-filter { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.workspace-filter [aria-pressed="true"] { color:var(--accent-dark); background:var(--accent-soft); border-color:var(--accent); }
+.ath-card { padding:16px; }
+.ath-card:hover { border-color:var(--accent); }
+.ath-card .foot { border-color:var(--line); }
+.inbox-items { display:grid; gap:12px; }
+.training-updates { margin:0 0 20px; }
+.training-updates>.inbox-items { margin-top:12px; }
+.inbox-item.unread { border-inline-start:4px solid var(--accent); }
+.inbox-item .card-head,.admin-workspace>.card-head { flex-wrap:wrap; gap:12px; }
+.inbox-item .card-head .row { min-width:0; }
+.athlete-topbar { border-radius:16px; }
+.today-strip,.nutrition-summary,.day-plan { border-radius:var(--studio-radius); }
+.today-strip { background:var(--accent-soft); border:1px solid transparent; }
+.day-plan { background:var(--panel); }
+.energy-total>strong { font-variant-numeric:tabular-nums; font-weight:770; line-height:1; }
+.today-heading .eyebrow { color:var(--accent-dark); margin:0 0 7px; }
+.nutrition-summary .macro-stat { border-radius:12px; }
+.login-wrap { box-shadow:var(--shadow); }
+.login-brand-row { margin-bottom:22px; }
+.login-wrap .brand { font-size:1.06rem; }
+.login-wrap .brand .mark { width:40px; height:40px; }
+@media (max-width:760px) {
+  .page-head { align-items:flex-start; }
+  .workspace-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:16px; }
+  .workspace-metric { padding:12px; min-height:84px; border-radius:14px; }
+  .workspace-toolbar .input { width:100%; }
+  .today-heading .sub { margin:6px 0 0; }
+}
 </style>
-<script src="theme.js?v=5.64.153"></script>
+<script src="theme.js?v=5.65.0"></script>
 </head>
 <body data-role="none">
 
@@ -1443,6 +1579,7 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
       <span>Fuel <em>Coach</em><small>Nutrizione sportiva</small></span>
     </div>
+    <button class="btn workspace-search" type="button" data-act="workspaceSearch"><span>Cerca</span><kbd aria-hidden="true">Ctrl / ⌘ K</kbd></button>
     <nav class="nav" id="nav" aria-label="Navigazione staff"></nav>
     <div class="side-foot">
       <span class="sync" id="syncDot"></span>
@@ -1562,44 +1699,44 @@ html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid va
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.64.153"></script>
-<script src="physio.js?v=5.64.153"></script>
-<script src="radar.js?v=5.64.153"></script>
-<script src="health.js?v=5.64.153"></script>
-<script src="blood.js?v=5.64.153"></script>
-<script src="calendar.js?v=5.64.153"></script>
-<script src="workout.js?v=5.64.153"></script>
-<script src="timeline.js?v=5.64.153"></script>
-<script src="comms.js?v=5.64.153"></script>
-<script src="recipes.js?v=5.64.153"></script>
-<script src="device.js?v=5.64.153"></script>
-<script src="coaching.js?v=5.64.153"></script>
-<script src="product.js?v=5.64.153"></script>
-<script src="install.js?v=5.64.153"></script>
-<script src="portions.js?v=5.64.153"></script>
-<script src="app.js?v=5.64.153"></script>
-<script src="gpx.js?v=5.64.153"></script>
-<script src="expenditure.js?v=5.64.153"></script>
-<script src="extras.js?v=5.64.153"></script>
-<script src="extras-admin.js?v=5.64.153"></script>
-<script src="extras-governance.js?v=5.64.153"></script>
-<script src="extras-health.js?v=5.64.153"></script>
-<script src="extras-channels.js?v=5.64.153"></script>
-<script src="extras-recipes.js?v=5.64.153"></script>
-<script src="offline.js?v=5.64.153"></script>
-<script src="extras-product.js?v=5.64.153"></script>
-<script src="extras-coaching.js?v=5.64.153"></script>
-<script src="extras-nutrition.js?v=5.64.153"></script>
-<script src="extras-ai.js?v=5.64.153"></script>
-<script src="share.js?v=5.64.153"></script>
-<script src="extras-share.js?v=5.64.153"></script>
-<script src="extras-security.js?v=5.64.153"></script>
-<script src="extras-invites.js?v=5.64.153"></script>
-<script src="extras-clinic.js?v=5.64.153"></script>
-<script src="extras-calendar.js?v=5.64.153"></script>
-<script src="extras-comms.js?v=5.64.153"></script>
-<script src="extras-connections.js?v=5.64.153"></script>
-<script src="extras-radar.js?v=5.64.153"></script>
-<script src="extras-timeline.js?v=5.64.153"></script>
+<script src="data.js?v=5.65.0"></script>
+<script src="physio.js?v=5.65.0"></script>
+<script src="radar.js?v=5.65.0"></script>
+<script src="health.js?v=5.65.0"></script>
+<script src="blood.js?v=5.65.0"></script>
+<script src="calendar.js?v=5.65.0"></script>
+<script src="workout.js?v=5.65.0"></script>
+<script src="timeline.js?v=5.65.0"></script>
+<script src="comms.js?v=5.65.0"></script>
+<script src="recipes.js?v=5.65.0"></script>
+<script src="device.js?v=5.65.0"></script>
+<script src="coaching.js?v=5.65.0"></script>
+<script src="product.js?v=5.65.0"></script>
+<script src="install.js?v=5.65.0"></script>
+<script src="portions.js?v=5.65.0"></script>
+<script src="app.js?v=5.65.0"></script>
+<script src="gpx.js?v=5.65.0"></script>
+<script src="expenditure.js?v=5.65.0"></script>
+<script src="extras.js?v=5.65.0"></script>
+<script src="extras-admin.js?v=5.65.0"></script>
+<script src="extras-governance.js?v=5.65.0"></script>
+<script src="extras-health.js?v=5.65.0"></script>
+<script src="extras-channels.js?v=5.65.0"></script>
+<script src="extras-recipes.js?v=5.65.0"></script>
+<script src="offline.js?v=5.65.0"></script>
+<script src="extras-product.js?v=5.65.0"></script>
+<script src="extras-coaching.js?v=5.65.0"></script>
+<script src="extras-nutrition.js?v=5.65.0"></script>
+<script src="extras-ai.js?v=5.65.0"></script>
+<script src="share.js?v=5.65.0"></script>
+<script src="extras-share.js?v=5.65.0"></script>
+<script src="extras-security.js?v=5.65.0"></script>
+<script src="extras-invites.js?v=5.65.0"></script>
+<script src="extras-clinic.js?v=5.65.0"></script>
+<script src="extras-calendar.js?v=5.65.0"></script>
+<script src="extras-comms.js?v=5.65.0"></script>
+<script src="extras-connections.js?v=5.65.0"></script>
+<script src="extras-radar.js?v=5.65.0"></script>
+<script src="extras-timeline.js?v=5.65.0"></script>
 </body>
 </html>

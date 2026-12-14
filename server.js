@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.64.153';
+let APP_VERSION = '5.65.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4002,7 +4002,7 @@ async function api(req, res, pathname, searchParams) {
       (Array.isArray(state.staff) ? state.staff : []).forEach(function (row) {
         if (!row || row.disabled) return;
         if (row.role !== 'nutrizionista' && row.role !== 'nutricoach') return;
-        pushNotificationTo('nutrition-load', row.id, text, { athleteId: athlete.id, day: day, load: result.after });
+        pushNotificationTo('nutrition-load', row.id, text, { athleteId: athlete.id, day: day, dayIndex: Number(body.index), load: result.after });
       });
     }
     return sendJson(res, 200, Object.assign(planView(athlete), {
@@ -8012,7 +8012,8 @@ const workTimer = setInterval(function () {
 }, WORK_TICK_MS);
 if (workTimer.unref) workTimer.unref();
 
-server.listen(PORT, '0.0.0.0', function () { serverReadyMsg(); if (JOBS_DISABLED) console.log('RESTORE_PORT=' + server.address().port); });
+const listenHost = JOBS_DISABLED && process.env.FC_LOCAL_ONLY === '1' ? '127.0.0.1' : '0.0.0.0';
+server.listen(PORT, listenHost, function () { serverReadyMsg(); if (JOBS_DISABLED) console.log('RESTORE_PORT=' + server.address().port); });
 if (!JOBS_DISABLED) void autoRegisterTelegramWebhook();
 initStorage()
   .then(function () {

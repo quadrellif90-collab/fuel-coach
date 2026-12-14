@@ -78,6 +78,7 @@
     addItem: null,
     addAlt: null,
     search: '',
+    inboxFilter: 'all',
     recipeIngredients: [],
     activitySync: null
   };
@@ -1118,12 +1119,16 @@
     var host = $('#view-atleti');
     var q = (UI.search || '').toLowerCase().trim();
     var list = S.athletes.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0; });
-    var todayIdx = (new Date().getDay() + 6) % 7;
+    var todayIdx = (new Date(todayStr() + 'T12:00:00Z').getUTCDay() + 6) % 7;
 
-    var plannedToday = S.athletes.filter(function (a) { return !!a.week[todayIdx]; }).length;
-    var avg = S.athletes.length
-      ? Math.round(S.athletes.reduce(function (s, a) { return s + (a.base || 0); }, 0) / S.athletes.length)
-      : 0;
+    var plannedToday = S.athletes.filter(function (a) { return !!schemeById(a.week[todayIdx]); }).length;
+    var awaiting = S.athletes.reduce(function (total, a) {
+      return total + (a.notes || []).filter(function (n) {
+        return n.author === 'atleta' && !n.readAt && !n._deleted;
+      }).length + (a.planRequests || []).filter(function (r) {
+        return r && !r._deleted && r.status !== 'resolved' && r.status !== 'closed';
+      }).length;
+    }, 0);
 
     var cards = list.map(function (a) {
       var sc = a.week[todayIdx] ? schemeById(a.week[todayIdx]) : null;
@@ -1131,7 +1136,7 @@
       var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
       var wk = a.week.filter(Boolean).length;
 
-      return '<button class="ath-card" data-athlete="' + a.id + '">' +
+      return '<button class="ath-card" data-athlete="' + esc(a.id) + '">' +
         '<div class="top">' +
           '<span class="avatar">' + esc(initials(a.name)) + '</span>' +
           '<div class="grow">' +
@@ -1149,21 +1154,54 @@
           ((a.planRequests || []).some(function (r) { return r.status === 'open'; }) ? '<span class="chip warn">Richiesta sul piano</span>' : '') +
         '</div>' +
       '</button>';
-    }).join('') || '<div class="empty-box">Nessun atleta con questo nome.</div>';
+    }).join('') || '<div class="empty-box">' + (q ? 'Nessun atleta corrisponde alla ricerca.' : 'Non ci sono ancora atleti. Inizia con un invito.') + '</div>';
 
     host.innerHTML =
       '<div class="page-head">' +
-        '<div><h1>Atleti</h1><div class="sub">' + S.athletes.length + ' in gestione · ' + plannedToday + ' con piano oggi · media ' + avg + ' kcal</div></div>' +
+        '<div><h1>Atleti</h1></div>' +
         '<div class="head-tools">' +
           storageChip() +
-          '<input class="input" id="athSearch" placeholder="Cerca atleta…" value="' + esc(UI.search) + '">' +
           /* Lo staff invita: il link crea l'atleta e il suo accesso, così
              nessuno consegna una password a voce. */
           '<button class="btn primary" data-act="x-invite-new">Invita atleta</button>' +
           (can('athletes:write') ? '<button class="btn" data-act="newAthlete">Crea senza accesso</button>' : '') +
         '</div>' +
       '</div>' +
+      '<section class="workspace-metrics" aria-label="Riepilogo atleti">' +
+        workspaceMetric('In gestione', S.athletes.length, true) +
+        workspaceMetric('Con piano oggi', plannedToday, true) +
+        '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>' +
+      '</section>' +
+      '<div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
+        '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '"></div>' +
       '<div class="ath-grid">' + cards + '</div>';
+  }
+
+  function workspaceMetric(label, content, numeric) {
+    return '<div class="workspace-metric"><span>' + esc(label) + '</span><b' +
+      (numeric ? ' data-metric-number' : '') + '>' + esc(content) + '</b></div>';
+  }
+
+  function nutritionInboxUpdates() {
+    if (!ME || !ME.staffId || (ROLE !== 'nutrizionista' && ROLE !== 'nutricoach')) return '';
+    var days = DAYS_FULL.map(function (day) { return day.toLocaleLowerCase('it-IT'); });
+    var used = new Set();
+    var cutoff = Date.now() - 7 * 86400000;
+    var items = (S.notifications || []).filter(function (row) {
+      return row && row.kind === 'nutrition-load' && row.to === ME.staffId && row.created >= cutoff;
+    }).sort(function (a, b) { return b.created - a.created; }).map(function (row) {
+      var meta = row.meta || {};
+      var person = athleteById(meta.athleteId);
+      var day = Number.isInteger(meta.dayIndex) ? meta.dayIndex : days.indexOf(meta.day);
+      if (!person || day < 0 || day >= days.length) return '';
+      var key = person.id + '|' + day;
+      if (used.has(key)) return '';
+      used.add(key);
+      return '<article class="card inbox-item"><div class="card-head"><b>' + esc(DAYS_FULL[day]) + '</b>' +
+        '<button type="button" class="btn sm" data-plan-day="' + day + '" data-plan-person="' + esc(person.id) + '">Rivedi il piano</button></div>' +
+        '<p class="inbox-text">' + esc(row.text) + '</p></article>';
+    }).filter(Boolean).join('');
+    return items ? '<section class="training-updates" aria-label="Cambi di carico recenti"><h2>Cambi di carico recenti</h2><div class="inbox-items">' + items + '</div></section>' : '';
   }
 
   /* ===================== inbox coach ===================== */
@@ -1217,7 +1255,9 @@
     var unread = entries.filter(function (entry) { return entry.kind === 'Messaggio' && !entry.item.readAt; }).length;
     var openRequests = entries.filter(function (entry) { return entry.request && !requestDone(entry.item); }).length;
     var todayCheckins = entries.filter(function (entry) { return entry.kind === 'Check-in' && entry.item.date === todayStr(); }).length;
-    var cards = entries.map(function (entry) {
+    var pending = UI.inboxFilter === 'pending';
+    var visibleEntries = pending ? entries.filter(needsReply) : entries;
+    var cards = visibleEntries.map(function (entry) {
       var item = entry.item;
       var isMessage = entry.kind === 'Messaggio';
       var isRequest = !!entry.request;
@@ -1233,19 +1273,23 @@
       return '<article class="card inbox-item' + (reply ? ' unread' : '') + '">' +
         '<div class="card-head"><div class="row"><span class="avatar">' + esc(initials(entry.athlete.name)) + '</span>' +
           '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint" style="margin:0">' + esc(entry.kind) + ' · ' + esc(item.date || '') + (isRequest && item.takenBy ? ' · presa in carico da ' + esc(item.takenBy) : '') + '</div></div></div>' +
-          '<button class="btn sm" data-inbox-open="' + esc(openKey) + '">Apri scheda</button></div>' +
+          '<button class="btn sm" data-inbox-open="' + esc(openKey) + '">' + (isRequest ? 'Apri richiesta' : 'Apri scheda') + '</button></div>' +
         (text ? '<p class="inbox-text">' + esc(isRequest && text.length > 180 ? text.slice(0, 180) + '…' : text) + '</p>' : '') +
         (details ? '<div class="chip">' + esc(details) + '</div>' : '') +
         (isMessage && !item.readAt ? '<button class="btn ghost sm" data-inbox-read="' + esc(openKey) + '">Segna come gestito</button>' : '') +
-        (isRequest && !requestDone(item) ? '<button class="btn ghost sm" data-inbox-open="' + esc(openKey) + '">Vai alla richiesta</button>' : '') +
       '</article>';
-    }).join('') || '<div class="empty-box">Nessun messaggio, check-in o richiesta ricevuto. Le comunicazioni dei tuoi atleti compariranno qui.</div>';
+    }).join('') || '<div class="empty-box">' + (pending ? 'Non ci sono elementi da gestire.' : 'Nessun messaggio, check-in o richiesta ricevuto.') + '</div>';
     var toReply = unread + openRequests;
-    host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1><div class="sub">Messaggi, check-in e richieste degli atleti in un unico posto · ' +
-      (toReply ? '<b>' + toReply + ' da rispondere</b> (' + unread + ' messaggi · ' + openRequests + ' richieste)' : 'niente da rispondere') +
-      (todayCheckins ? ' · ' + todayCheckins + ' check-in di oggi' : '') +
-      '</div></div>' +
-      '<button class="btn" data-nav="atleti">Vai agli atleti</button></div>' + (window.FCProductView ? FCProductView.attention(S) : '') + cards;
+    host.innerHTML = '<div class="page-head"><h1>Inbox</h1><button class="btn" data-nav="atleti">Vai agli atleti</button></div>' +
+      '<section class="workspace-metrics" aria-label="Riepilogo inbox">' +
+        workspaceMetric('Da rispondere', toReply, true) +
+        workspaceMetric('Richieste aperte', openRequests, true) +
+        workspaceMetric('Check-in oggi', todayCheckins, true) +
+      '</section>' + nutritionInboxUpdates() + (window.FCProductView ? FCProductView.attention(S) : '') +
+      '<div class="workspace-toolbar"><h2>Attività degli atleti</h2><div class="workspace-filter" role="group" aria-label="Filtra inbox">' +
+        '<button type="button" class="btn sm" data-act="inboxAll" aria-pressed="' + !pending + '">Tutte</button>' +
+        '<button type="button" class="btn sm" data-act="inboxPending" aria-pressed="' + pending + '">Da gestire</button>' +
+      '</div></div><div class="inbox-items">' + cards + '</div>';
   }
 
   /* ===================== letteratura scientifica ===================== */
@@ -1292,6 +1336,8 @@
     var a = athlete();
     if (!a) { UI.view = 'atleti'; render(); return; }
     var host = $('#view-atleta');
+    var restoreDayFocus = host.contains(document.activeElement) &&
+      document.activeElement.matches('button.day-btn[data-day]');
 
     /* Gli stessi tab che vede l'atleta (diario, allenamenti, ricette) accanto a
        quelli che solo il coach ha: così vede tutto e può inserire ciò che
@@ -1359,6 +1405,10 @@
           body +
         '</div>' +
       '</div>';
+    if (restoreDayFocus) {
+      var selectedDay = host.querySelector('button.day-btn.on[data-day]');
+      if (selectedDay) selectedDay.focus({ preventScroll: true });
+    }
   }
 
   /* ---- scheda: piano ---- */
@@ -2723,6 +2773,24 @@
       return;
     }
 
+    var review = t.closest('[data-plan-day][data-plan-person]');
+    if (review) {
+      var reviewId = review.getAttribute('data-plan-person');
+      var reviewDay = Number(review.getAttribute('data-plan-day'));
+      if (!athleteById(reviewId) || !Number.isInteger(reviewDay) || reviewDay < 0 || reviewDay >= DAYS_FULL.length) return;
+      UI.athleteId = reviewId;
+      UI.day = reviewDay;
+      UI.tab = 'piano';
+      UI.view = 'atleta';
+      render();
+      requestAnimationFrame(function () {
+        if (UI.view !== 'atleta' || UI.athleteId !== reviewId || UI.day !== reviewDay) return;
+        var dayButton = $('#view-atleta button.day-btn.on[data-day]');
+        if (dayButton) dayButton.focus();
+      });
+      return;
+    }
+
     var inboxOpen = t.closest('[data-inbox-open]');
     if (inboxOpen) {
       var openParts = inboxOpen.getAttribute('data-inbox-open').split('|');
@@ -3025,6 +3093,19 @@
     var sc = schemeById(UI.schemeId);
 
     switch (name) {
+      case 'workspaceSearch':
+        openQuickSearch();
+        break;
+
+      case 'inboxAll':
+      case 'inboxPending': {
+        UI.inboxFilter = name === 'inboxPending' ? 'pending' : 'all';
+        renderInbox();
+        var selectedFilter = $('#view-inbox .workspace-filter [aria-pressed="true"]');
+        if (selectedFilter) selectedFilter.focus();
+        break;
+      }
+
       /* ---------- amministrazione ---------- */
       case 'adminRefresh':
         adminLoad(ADMIN_TAB);
@@ -4384,7 +4465,14 @@
     catch (e) { return String(ts); }
   }
 
+  var ADMIN_REQUEST = 0;
   function adminLoad(tab) {
+    var sequence = ++ADMIN_REQUEST;
+    function store(key) {
+      return function (value) {
+        if (sequence === ADMIN_REQUEST) ADMIN_DATA[key] = value;
+      };
+    }
     ADMIN_TAB = tab || ADMIN_TAB;
     ADMIN_DATA.loading = true;
     ADMIN_DATA.error = '';
@@ -4401,43 +4489,44 @@
 
     var request;
     if (ADMIN_TAB === 'panoramica') {
-      request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
+      request = api('GET', '/api/admin/overview').then(store('overview'));
     } else     if (ADMIN_TAB === 'utenti') {
-      request = api('GET', '/api/admin/users').then(function (d) { ADMIN_DATA.users = d; });
+      request = api('GET', '/api/admin/users').then(store('users'));
     } else if (ADMIN_TAB === 'staff') {
       request = window.FCGovernance ? FCGovernance.loadStaff() : Promise.resolve();
     } else if (ADMIN_TAB === 'sessioni') {
-      request = api('GET', '/api/admin/sessions').then(function (d) { ADMIN_DATA.sessions = d; });
+      request = api('GET', '/api/admin/sessions').then(store('sessions'));
     } else if (ADMIN_TAB === 'backup') {
       /* Due letture: le copie dentro l'archivio e l'età del backup cifrato
          fuori sede, che è quella che fa scattare la sonda. */
       request = Promise.all([
-        api('GET', '/api/admin/backups').then(function (d) { ADMIN_DATA.backups = d; }),
-        api('GET', '/api/backup-status').then(function (d) { ADMIN_DATA.backupStatus = d; })
-          .catch(function () { ADMIN_DATA.backupStatus = null; })
+        api('GET', '/api/admin/backups').then(store('backups')),
+        api('GET', '/api/backup-status').then(store('backupStatus')).catch(function () { store('backupStatus')(null); })
       ]);
     } else if (ADMIN_TAB === 'impostazioni') {
-      request = api('GET', '/api/admin/settings').then(function (d) { ADMIN_DATA.settings = d; });
+      request = api('GET', '/api/admin/settings').then(store('settings'));
     } else if (ADMIN_TAB === 'registro') {
-      request = api('GET', '/api/admin/audit?limit=150').then(function (d) { ADMIN_DATA.audit = d; });
+      request = api('GET', '/api/admin/audit?limit=150').then(store('audit'));
     } else if (ADMIN_TAB === 'integrita') {
-      request = api('GET', '/api/admin/integrity').then(function (d) { ADMIN_DATA.integrity = d; });
+      request = api('GET', '/api/admin/integrity').then(store('integrity'));
     } else if (ADMIN_TAB === 'sistema') {
       /* Stato, quote e riparazioni: tre letture che non si bloccano a vicenda. */
       request = window.FCAdmin ? FCAdmin.load() : Promise.resolve();
     } else if (ADMIN_TAB === 'passaggio') {
       request = window.FCAdmin ? FCAdmin.loadHandoff() : Promise.resolve();
     } else if (ADMIN_TAB === 'manutenzione') {
-      request = api('GET', '/api/admin/overview').then(function (d) { ADMIN_DATA.overview = d; });
+      request = api('GET', '/api/admin/overview').then(store('overview'));
     } else {
       request = Promise.resolve();
     }
     return request.then(function () {
+      if (sequence !== ADMIN_REQUEST) return;
       ADMIN_DATA.loading = false;
       renderAdmin();
       /* La prova di ripristino arriva dopo: il riquadro esiste già. */
       if (ADMIN_TAB === 'backup' && window.FCGovernance) FCGovernance.loadDrill();
     }).catch(function (e) {
+      if (sequence !== ADMIN_REQUEST) return;
       ADMIN_DATA.loading = false;
       ADMIN_DATA.error = (e && (e.message || e.error)) || 'caricamento non riuscito';
       renderAdmin();
@@ -4449,7 +4538,7 @@
     if (!host) return;
     var restoreTabFocus = document.activeElement && document.activeElement.hasAttribute('data-admin-tab');
     host.innerHTML =
-      '<div class="card">' +
+      '<div class="card admin-workspace">' +
         '<div class="card-head">' +
           '<h1>Amministrazione del sito</h1>' +
           '<div class="row">' +
@@ -4512,7 +4601,11 @@
       : mb >= size.warnMb ? '<span class="badge warn">in crescita: alleggerire la storia</span>'
       : '<span class="badge ok">nella norma</span>';
     var sizeText = mb.toFixed(2) + ' MB ' + sizeBadge;
-    return kv([
+    return '<section class="workspace-metrics" aria-label="Stato operativo">' +
+      workspaceMetric('Archivio', d.storage === 'supabase' ? 'Supabase' : d.storage === 'offline' ? 'Non raggiungibile' : 'Locale') +
+      workspaceMetric('Scrittura', d.canWrite ? 'Attiva' : 'Bloccata') +
+      workspaceMetric('Copie di sicurezza', d.historyReady ? 'Attive' : 'Non attive') +
+      '</section>' + kv([
       ['Versione', esc(d.version) + ' · schema v' + esc(d.schemaVersion)],
       ['Archivio', storageBadge + ' ' + writeBadge + (d.supabaseHost ? ' <span class="hint">' + esc(d.supabaseHost) + '</span>' : '')],
       ['Copie di sicurezza', d.historyReady ? '<span class="badge ok">attive</span> ultima ' + esc(when(d.lastSnapshotAt)) : '<span class="badge warn">non attive</span>'],
