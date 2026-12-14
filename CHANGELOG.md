@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.66.0
+
+- Sei interfacce personali che cambiano barre, struttura e priorità nelle
+  viste dello staff e dell’atleta. La modalità Chiaro/Scuro/Sistema resta
+  indipendente. Classico conserva la palette configurata dall’amministratore.
+- Riepilogo Oggi senza duplicazione delle calorie, idratazione coerente nel
+  Diario, etichette per import e backup e focus al titolo dopo la navigazione.
+- Template delle variabili ripulito e suite di riavvio compatibile con Windows.
+  Prototipi modificabili, audit e istruzioni nel documento di passaggio.
+
 ## [5.65.0] — 2026-12-14 · Redesign e sviluppo offline
 
 - Nuova identità visiva responsive e componenti condivisi per le viste staff,

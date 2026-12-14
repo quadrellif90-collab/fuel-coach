@@ -237,7 +237,7 @@
        resta lì, senza occupare spazio. */
     var nearRace = window.FCProductView && window.FCProductView.racePick
       ? window.FCProductView.racePick(currentAthlete(), X.today()) : null;
-    var raceFirst = !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
+    var raceFirst = window.FCTheme.workspace() === 'race' || !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
     var primary = ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
     function link(t) {
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
@@ -303,6 +303,15 @@
     host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content">' + intro + body + '</div></div>' +
       '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
   }
+
+  document.addEventListener('fc-workspace-change', function () {
+    if (!FC || FC.getRole() !== 'atleta') return;
+    var active = document.activeElement;
+    var refocus = active && active.matches('[data-workspace-preference]');
+    X.render();
+    var picker = refocus && X.byId('view-mio').querySelector('[data-workspace-preference]');
+    if (picker) picker.focus({ preventScroll: true });
+  });
 
   /* ---- scheda: oggi ---- */
   function tabOggi(a) {
@@ -425,18 +434,33 @@
     var tiles = hydro + weightTile + messageTile;
     if (freshness) tiles += freshness;
 
-    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1></div></div>' +
-      strip +
-      '<div class="daily-layout">' + hero + dayPlan + '</div>' +
-      '<div class="section-heading"><h2>Monitoraggio di oggi</h2></div>' +
-      '<div class="tiles today-support">' + tiles + '</div>' +
-      '<div class="card"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
+    var week = '<section class="card today-week"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
         '<div class="week">' + FC.DAYS.map(function (d, i) {
           var s = dayScheme(a, i);
           return '<button class="day-btn' + (i === index ? ' on' : '') + (s ? '' : ' empty') + '" data-x-day="' + i + '">' +
             '<span class="dow">' + d + '</span><span class="nm">' + (s ? esc(s.name) : '— libero —') + '</span>' +
             '<span class="kc">' + (s ? X.r0(FC.model.dayTarget(a, s)) + ' kcal' : '&nbsp;') + '</span></button>';
-        }).join('') + '</div></div><div class="tiles support-secondary">' + trainingTile + recipesTile + '</div>';
+        }).join('') + '</div></section>';
+
+    var sections = {
+      actions: strip,
+      nutrition: '<div class="daily-layout">' + hero + dayPlan + '</div>',
+      week: week,
+      monitoring: '<div class="section-heading"><h2>Monitoraggio di oggi</h2></div><div class="tiles today-support">' + tiles + '</div>',
+      support: '<div class="tiles support-secondary">' + trainingTile + recipesTile + '</div>'
+    };
+    var ordering = {
+      calendar: ['week', 'actions', 'nutrition', 'monitoring', 'support'],
+      athlete: ['nutrition', 'actions', 'monitoring', 'week', 'support'],
+      review: ['nutrition', 'actions', 'week', 'monitoring', 'support']
+    };
+    var profile = window.FCTheme.workspace();
+    var order = ordering[profile] || ['actions', 'nutrition', 'monitoring', 'week', 'support'];
+    var raceLink = profile === 'race'
+      ? '<button class="btn" data-x-tab="gara">Apri il piano gara</button>'
+      : '';
+    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1></div>' + raceLink + '</div>' +
+      order.map(function (section) { return sections[section]; }).join('');
   }
 
   function litres(ml) { return (ml / 1000).toFixed(1).replace('.', ','); }
@@ -959,6 +983,7 @@
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
         '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
         '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
+        (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
         '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
           ['system', 'light', 'dark'].map(function (mode, i) {
             return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';

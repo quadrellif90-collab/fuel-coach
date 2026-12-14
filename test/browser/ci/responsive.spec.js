@@ -151,3 +151,33 @@ for (const size of [
     }
   });
 }
+
+test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.locator('#nav [data-nav="atleti"]').click();
+  const themes = [
+    ['desk', 'Da gestire'],
+    ['calendar', 'Calendario e piani'],
+    ['athlete', 'Scheda atleta'],
+    ['review', 'Revisioni da gestire'],
+    ['race', 'Pianifica una gara'],
+    ['settings', 'Preferenze di lavoro']
+  ];
+  for (const [id, label] of themes) {
+    await page.locator('.side [data-act="moreMenu"]').click();
+    await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption(id);
+    await expect(page.locator('html')).toHaveAttribute('data-workspace', id);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
+    await noOverflow(page, id + ' · desktop');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await noOverflow(page, id + ' · telefono');
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await page.locator('#nav [data-nav="admin"]').click();
+  await expect(page.getByRole('heading', { name: 'Amministrazione del sito' })).toBeVisible();
+  await noOverflow(page, 'Impostazioni · configurazione');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
+});

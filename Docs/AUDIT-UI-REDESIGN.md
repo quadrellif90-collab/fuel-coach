@@ -1,6 +1,6 @@
 # Fuel Coach · audit UI e direzioni di redesign
 
-Revisione del 14 dicembre 2026. Baseline pubblicata 5.65.0, commit `609bc8a`. Le riproduzioni locali usano account e dati sintetici. Il ramo di lavoro documenta difetti e alternative di design, in attesa della scelta dell’utente.
+Revisione del 14 dicembre 2026. Baseline pubblicata 5.65.0, commit `609bc8a`. Le riproduzioni locali usano account e dati sintetici. Il ramo di lavoro documenta difetti, proposte e implementazione delle sei interfacce approvate.
 
 ## Riscontri dalla baseline
 
@@ -39,9 +39,8 @@ funzionano in pagina e non chiamano API. Per mostrare l’anteprima aprire
 `index.html` da disco. Questo percorso può essere esteso prima di collegare
 il design alle route dell’app.
 
-Per il passaggio all’implementazione annotare numero scelto, varianti
-approvate, proposta di navigazione per ruolo e criteri di prova. Il mockup
-non aggiunge permessi. Verificare anche la coda carico → revisione approvata →
+L’utente ha scelto tutte le direzioni. L’implementazione usa le route e le
+operazioni esistenti; i ruoli conservano i permessi applicativi. Verificare anche la coda carico → revisione approvata →
 Oggi, che richiede sviluppo applicativo. Restano da provare lettori di
 schermo, dispositivi reali, il percorso gare offline completo e i servizi esterni.
 

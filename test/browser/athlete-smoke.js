@@ -89,5 +89,20 @@ module.exports = async function athleteSmoke(page) {
       check(await page.locator('[data-x-more]').getAttribute('aria-expanded') === 'false', 'Altro: chiusura con Escape');
     }
   }
+  await tab('profilo');
+  await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption('calendar');
+  check(await page.locator('html').getAttribute('data-workspace') === 'calendar', 'Interfaccia: calendario');
+  const mode = await page.locator('html').getAttribute('data-theme');
+  await tab('oggi');
+  check(await page.locator('.today-week').evaluate(week =>
+    Boolean(week.compareDocumentPosition(document.querySelector('.nutrition-summary')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    'Calendario: settimana prima del riepilogo');
+  await tab('profilo');
+  await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption('race');
+  check(await page.locator('.athlete-nav .nav-primary [data-x-tab="gara"]').count() === 1, 'Giorno gara: ingresso principale');
+  await page.reload();
+  await page.locator('.athlete-nav').waitFor();
+  check(await page.locator('html').getAttribute('data-workspace') === 'race', 'Interfaccia: persistenza dopo reload');
+  check(await page.locator('html').getAttribute('data-theme') === mode, 'Interfaccia e chiaro/scuro indipendenti');
   return { passed: checks.length, checks };
 };

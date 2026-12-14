@@ -27,6 +27,56 @@
   var BLACK = '#000000';
   var STORAGE_KEY = 'fc_palette';
 
+  var WORKSPACE_KEY = 'fc_workspace';
+  var WORKSPACES = {
+    classic: { label: 'Classico' },
+    desk: { label: 'Banco di lavoro', palette: { cream: '#F6F1E8', red: '#A73D18', charcoal: '#35291F' } },
+    calendar: { label: 'Calendario integrato', palette: { cream: '#F2EBF9', red: '#5533A9', charcoal: '#251841' } },
+    athlete: { label: 'Vista atleta', palette: { cream: '#EEF1E5', red: '#4C6427', charcoal: '#1C251A' } },
+    review: { label: 'Revisioni', palette: { cream: '#EDF2FF', red: '#2247BE', charcoal: '#172550' } },
+    race: { label: 'Giorno gara', palette: { cream: '#F7EEDB', red: '#245A46', charcoal: '#102F27' } },
+    settings: { label: 'Impostazioni', palette: { cream: '#F8EBF0', red: '#82304E', charcoal: '#3A1D2D' } }
+  };
+  var selectedWorkspace = 'classic';
+  var currentSitePalette = null;
+
+  function workspaceId(value) {
+    return Object.prototype.hasOwnProperty.call(WORKSPACES, value) ? value : 'classic';
+  }
+
+  function readWorkspace() {
+    try { return workspaceId(localStorage.getItem(WORKSPACE_KEY)); }
+    catch (e) { return 'classic'; }
+  }
+
+  function workspace() { return selectedWorkspace; }
+
+  function workspacePalette(base) {
+    return WORKSPACES[selectedWorkspace].palette || base;
+  }
+
+  function workspacePicker() {
+    return '<label class="theme-choice workspace-choice"><span>Interfaccia</span>' +
+      '<select class="input" data-workspace-preference>' + Object.keys(WORKSPACES).map(function (id) {
+        return '<option value="' + id + '"' + (id === selectedWorkspace ? ' selected' : '') + '>' +
+          WORKSPACES[id].label + '</option>';
+      }).join('') + '</select></label>';
+  }
+
+  function setWorkspace(value, remember) {
+    selectedWorkspace = workspaceId(value);
+    if (remember !== false) {
+      try { localStorage.setItem(WORKSPACE_KEY, selectedWorkspace); } catch (e) { /* navigazione privata */ }
+    }
+    document.documentElement.setAttribute('data-workspace', selectedWorkspace);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-workspace-preference]'), function (select) {
+      select.value = selectedWorkspace;
+    });
+    refreshMode();
+    document.dispatchEvent(new Event('fc-workspace-change'));
+    return selectedWorkspace;
+  }
+
   function isHex(value) { return typeof value === 'string' && HEX.test(value.trim()); }
 
   function normalizePalette(input) {
@@ -268,7 +318,7 @@
     var mode = pref === 'system' ? (media && media.matches ? 'dark' : 'light') : pref;
     document.documentElement.setAttribute('data-theme', mode);
     document.documentElement.style.colorScheme = mode;
-    apply(stored(), mode);
+    apply(workspacePalette(currentSitePalette || stored()), mode);
     Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (button) {
       button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
       button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
@@ -373,6 +423,7 @@
 
   function boot() {
     try {
+      setWorkspace(readWorkspace(), false);
       setMode(preference(), false);
       /* «Sito desktop» su iPhone e iPad: iOS cambia **solo** lo user-agent e
          tiene il viewport del telefono, quindi i punti di rottura del foglio di
@@ -388,10 +439,13 @@
           if (preference() === 'system') setMode('system', false);
         });
         window.addEventListener('storage', function (event) {
+          if (event.key === STORAGE_KEY || event.key === null) currentSitePalette = null;
+          if (event.key === WORKSPACE_KEY || event.key === null) setWorkspace(readWorkspace(), false);
           if (event.key === 'fc_theme' || event.key === STORAGE_KEY || event.key === null) setMode(preference(), false);
         });
         document.addEventListener('change', function (event) {
           if (event.target.matches('[data-theme-preference]')) setMode(event.target.value);
+          if (event.target.matches('[data-workspace-preference]')) setWorkspace(event.target.value);
         });
       }
     } catch (e) { /* si resta sui valori del foglio di stile */ }
@@ -401,11 +455,12 @@
   function setPalette(base) {
     var p = normalizePalette(base);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e) { /* navigazione privata */ }
-    apply(p, currentMode());
+    currentSitePalette = p;
+    refreshMode();
     return p;
   }
 
-  function refreshMode() { apply(stored(), currentMode()); }
+  function refreshMode() { apply(workspacePalette(currentSitePalette || stored()), currentMode()); }
 
   return {
     DEFAULT_PALETTE: DEFAULT_PALETTE,
@@ -423,6 +478,10 @@
     setPalette: setPalette,
     refreshMode: refreshMode,
     stored: stored,
+    workspace: workspace,
+    workspaceId: workspaceId,
+    setWorkspace: setWorkspace,
+    workspacePicker: workspacePicker,
     DESKTOP_WIDTH: DESKTOP_WIDTH,
     decideLayout: decideLayout,
     layoutChoice: layoutChoice,

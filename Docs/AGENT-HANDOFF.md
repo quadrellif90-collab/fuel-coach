@@ -1,12 +1,36 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
-## Ripresa audit UI · sei proposte in attesa di scelta
+## Ripresa 5.66.0 · sei interfacce operative
 
-- Produzione verificata 5.65.0, commit `609bc8a`, [deploy Render](https://dashboard.render.com/web/srv-dc277jmk1f9s73cbot80/deploys/dep-dcg1f37lk1mc73dfrc00). Il ramo `codex/fuel-coach-fresh-audit` prepara una tranche successiva.
-- L’[audit UI](AUDIT-UI-REDESIGN.md) inventaria ridondanze, etichette, navigazione e configurazione. I primi interventi unificano il target d’idratazione in Oggi e Diario, tolgono la ripetizione del riepilogo calorico, etichettano i campi di import e backup, spostano il focus alla destinazione e deduplicano tre variabili nel template.
-- [Prototipi 4–6](prototipi/fuel-coach/index.html) modificabili dal browser e da qualsiasi editor. Aprire il file in locale, cambiare contenuti in HTML e token in CSS, quindi verificare con tastiera e a 320/390/1440 px. La scelta non è ancora registrata; le proposte vivono fuori dall’app.
-- Su Windows il test di bootstrap dei riavvii ora normalizza i terminatori CRLF prima di estrarre le funzioni.
-- Prima della produzione controllare il candidato con test Node e browser. La tranche successiva deve riportare qui la scelta dell’utente, il dettaglio dei menu per ruolo e l’esito verificato del deploy.
+- L’utente ha approvato tutte le direzioni come interfacce selezionabili. Il
+  candidato 5.66.0 è sviluppato in [PR #14](https://github.com/quadrellif90-collab/fuel-coach/pull/14).
+  Verificare il commit live Render e `/healthz` prima di dichiarare la pubblicazione.
+  La 5.65.0 al commit `609bc8a` è il punto di partenza.
+- Staff: Menu o Altro → Interfaccia. Atleta: Profilo → Interfaccia. Le sei
+  varianti e Classico sono salvate nel browser in `fc_workspace`; chiaro,
+  scuro o sistema restano in `fc_theme`. Classico mostra la palette impostata
+  dall’amministratore. Le varianti scelgono la palette personale.
+- [workspaces.css](../workspaces.css) contiene griglie, densità, barre e
+  configurazione responsive; [theme.js](../theme.js) contiene catalogo e
+  preferenze. [app.js](../app.js) prepara i contenuti per lo staff.
+  [extras.js](../extras.js) ordina il riepilogo Oggi, le tab e il profilo atleta.
+  Al cambio tema si mantiene il percorso operativo e si applicano i permessi
+  esistenti. Per una nuova risorsa aggiorna mappa statica, Docker e cache PWA.
+- [Audit UI](AUDIT-UI-REDESIGN.md) e [prototipi 4–6](prototipi/fuel-coach/index.html)
+  documentano le alternative. I prototipi sono sorgenti HTML/CSS modificabili
+  su disco. Gli esempi di approvazione, copia offline e stato servizi
+  illustrano il design; i flussi applicativi disponibili sono quelli live.
+- Correzioni incluse: obiettivo d’idratazione coerente, riepilogo kcal unico,
+  etichette import e backup, focus dopo la navigazione staff, template ambiente
+  con una sola dichiarazione per chiave, prove di riavvio compatibili con CRLF.
+  Copertura: `node scripts/coverage.js`. Ambiti browser: sei interfacce staff a
+  320/1440 px, due motori, ingresso atleta Gara e persistenza delle preferenze.
+- Per proseguire: chiudere il ciclo cambio carico → revisione approvata →
+  piano visibile in Oggi; poi modalità gara con eventi marcati e copia
+  approvata realmente disponibile durante l’attività. Il pannello servizi
+  amministrativo può evolvere con indicatori verificati, senza riutilizzare
+  gli stati dimostrativi. Configurazioni di provider e procedure offline in
+  [SVILUPPO-E-ALLINEAMENTO.md](SVILUPPO-E-ALLINEAMENTO.md).
 
 ## Ripresa 5.65.0 · redesign e sviluppo offline
 

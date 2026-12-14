@@ -1114,6 +1114,33 @@
   }
 
 
+  function workspaceOverview(id, list, day, awaiting) {
+    var labels = {
+      desk: ['Da gestire', 'Apri Inbox', 'inbox'],
+      calendar: ['Calendario e piani', 'Apri calendario', 'calendario'],
+      athlete: ['Scheda atleta', '', ''],
+      review: ['Revisioni da gestire', 'Apri Inbox', 'inbox'],
+      race: ['Pianifica una gara', 'Apri calendario', 'calendario'],
+      settings: ['Preferenze di lavoro', 'Il mio profilo', 'myProfile']
+    };
+    var choice = labels[id];
+    if (!choice) return '';
+    var body = '';
+    if (id === 'athlete' && list.length) {
+      var person = list.find(function (item) { return item.id === UI.athleteId; }) || list[0];
+      var scheme = schemeById(person.week[day]);
+      body = '<p><b>' + esc(person.name) + '</b><br>' + esc(scheme ? scheme.name : 'Giorno senza piano') + '</p>' +
+        '<button type="button" class="btn" data-athlete="' + esc(person.id) + '">Apri scheda</button>';
+    } else if (choice[2]) {
+      var details = id === 'desk' || id === 'review' ? '<p>' + awaiting + ' messaggi o richieste da gestire</p>' : '';
+      var action = id === 'settings' ? ' data-act' : ' data-nav';
+      body = details + '<button type="button" class="btn"' + action + '="' + choice[2] + '">' + choice[1] + '</button>';
+    } else {
+      body = '<p>Nessun atleta da mostrare.</p>';
+    }
+    return '<aside class="card workspace-overview" aria-label="' + choice[0] + '"><h2>' + choice[0] + '</h2>' + body + '</aside>';
+  }
+
   /* ===================== vista: elenco atleti ===================== */
   function renderDashboard() {
     var host = $('#view-atleti');
@@ -1172,9 +1199,10 @@
         workspaceMetric('Con piano oggi', plannedToday, true) +
         '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>' +
       '</section>' +
-      '<div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
+      '<div class="workspace-listing"><div class="workspace-roster"><div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
         '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '"></div>' +
-      '<div class="ath-grid">' + cards + '</div>';
+      '<div class="ath-grid">' + cards + '</div></div>' +
+      workspaceOverview(window.FCTheme.workspace(), list, todayIdx, awaiting) + '</div>';
   }
 
   function workspaceMetric(label, content, numeric) {
@@ -1203,6 +1231,10 @@
     }).filter(Boolean).join('');
     return items ? '<section class="training-updates" aria-label="Cambi di carico recenti"><h2>Cambi di carico recenti</h2><div class="inbox-items">' + items + '</div></section>' : '';
   }
+
+  document.addEventListener('fc-workspace-change', function () {
+    if (S && isStaff() && UI.view === 'atleti') renderDashboard();
+  });
 
   /* ===================== inbox coach ===================== */
   function checkinDetails(item, includeWeight) {
@@ -3396,6 +3428,7 @@
               '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
               '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '</div>' +
+            (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
             '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
               ['system', 'light', 'dark'].map(function (mode, i) {
                 return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
@@ -3420,6 +3453,7 @@
                 return '<button class="btn" data-nav="' + n.id + '">' + navIcon(n.id) + n.label + '</button>';
               }).join('') + '</div>';
           }).join('') +
+          (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
           '<h3 class="section-title">Account e strumenti</h3>' +
           '<div class="staff-menu-grid">' +
             /* Il proprio profilo: nome, ruolo e il **proprio** assistente. La
