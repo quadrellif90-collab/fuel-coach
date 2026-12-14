@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.64.150] — 2026-12-14 · «Sito desktop» su iPhone non resta più mobile
+
+- Su iPhone e iPad, «Sito desktop» di Safari cambia **solo lo user-agent**: il viewport resta quello del telefono, quindi i punti di rottura del foglio di stile non scattavano e la pagina restava mobile. Ora `theme.js` riconosce quella richiesta (user-agent `Macintosh` senza `Mobile/` su un dispositivo a tocco), fissa il viewport a 1180 px e marca il documento `data-layout="desktop"`: tornano la barra laterale, la scheda atleta a colonne e sparisce la barra in basso. Su un Mac vero e su un iPad normale non cambia niente.
+- La scelta si può anche forzare: **Altro → Passa alla versione desktop** (staff) o il menu profilo dell’atleta, ricordata nel browser, e in alternativa con `?layout=desktop` o `?layout=mobile` nell’indirizzo.
+- Prove: `test/ui.test.js` · «versione desktop dal telefono» (la regola è una funzione pura, provata con i quattro user-agent reali; struttura e comandi verificati sul testo).
+
 ## [5.64.149] — 2026-12-14 · La build non si ferma più sull’orologio (F-045)
 
 - La build di produzione si era fermata **due volte di fila** sulla prova `HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino`, lasciando il sito sulla 5.64.147. Le due asserzioni misuravano l’orologio invece del comportamento: l’età del lavoro periodico doveva essere esattamente zero (ma il periodo è 55 s: a metà intervallo è 1 minuto) e l’uptime doveva essere zero (ma su un builder lento il minuto scade). Ora si confrontano con ciò che misurano — età entro il periodo, uptime con i minuti davvero trascorsi — senza allentare la regola che conta.

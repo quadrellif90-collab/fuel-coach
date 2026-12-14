@@ -354,3 +354,36 @@ test('La mia gara: una schermata sola, conto alla rovescia e approvazione del co
   assert.match(html, /\.race-count b\{/);
   assert.match(html, /\.race-banner\{/);
 });
+
+
+
+test('versione desktop dal telefono: «Sito desktop» su iOS non restava mobile', function () {
+  const theme = require('../theme.js');
+  const extras = read('extras.js');
+  /* Lo user-agent che iOS manda con «Sito desktop»: Macintosh, senza «Mobile/». */
+  const iosDesktop = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const iosMobile = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const ipadNormal = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+
+  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: iosDesktop, touchPoints: 5 }), 'desktop',
+    'lo user-agent desktop su un dispositivo a tocco è la richiesta di versione desktop');
+  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: iosMobile, touchPoints: 5 }), 'mobile');
+  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: ipadNormal, touchPoints: 5 }), 'mobile',
+    'un iPad normale manda «Mobile/»: resta la versione mobile');
+  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: mac, touchPoints: 0 }), 'mobile',
+    'un Mac vero non ha punti di tocco: nulla cambia');
+  assert.equal(theme.decideLayout({ choice: 'mobile', userAgent: iosDesktop, touchPoints: 5 }), 'mobile',
+    'la scelta esplicita vince sullo user-agent');
+  assert.equal(theme.decideLayout({ choice: 'desktop', userAgent: iosMobile, touchPoints: 5 }), 'desktop');
+
+  const themeSrc = read('theme.js');
+  assert.match(themeSrc, /width=' \+ DESKTOP_WIDTH \+ 'px'/);
+  assert.match(themeSrc, /data-layout/);
+  assert.match(themeSrc, /\[\\?\?&\]layout=\(desktop\|mobile\|auto\)/);
+  assert.match(html, /html\[data-layout="desktop"\] body:not\(\[data-role="none"\]\) \.side\{display:flex\}/);
+  assert.match(html, /html\[data-layout="desktop"\] \.bottomnav\{display:none\}/);
+  assert.match(app, /data-act="toggleLayout"/);
+  assert.match(extras, /data-x-layout=/);
+  assert.match(extras, /data-x-layout\]/);
+});

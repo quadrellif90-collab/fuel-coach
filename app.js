@@ -3302,6 +3302,10 @@
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
             '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
+            /* «Sito desktop» su iPhone cambia solo lo user-agent: qui la scelta è
+               esplicita e resta ricordata. */
+            '<button class="btn" data-act="toggleLayout">' +
+              (window.FCLayout && window.FCLayout.isDesktop() ? 'Passa alla versione mobile' : 'Passa alla versione desktop') + '</button>' +
             '<button class="btn danger" data-act="logout">Esci</button>' +
           '</div>'
         );
@@ -3310,6 +3314,17 @@
       case 'openBackup':
         backupModal();
         break;
+
+      /* La scelta della versione si applica ricaricando: il viewport va
+         ricalcolato prima che il resto si disegni, altrimenti su iOS la pagina
+         resta quella di prima. */
+      case 'toggleLayout': {
+        var nextLayout = window.FCLayout && window.FCLayout.isDesktop() ? 'mobile' : 'desktop';
+        if (window.FCLayout) window.FCLayout.setLayout(nextLayout);
+        toast(nextLayout === 'desktop' ? 'Versione desktop' : 'Versione mobile');
+        setTimeout(function () { location.reload(); }, 300);
+        break;
+      }
 
       case 'logout':
         doLogout();
