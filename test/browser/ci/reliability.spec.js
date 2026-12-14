@@ -116,7 +116,12 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
  const offline=await browser.newContext({offline:true});
  try{
   const copy=await offline.newPage();
-  await copy.goto(pathToFileURL(file).href);
+  if(browser.browserType().name()==='webkit'){
+   // Il driver WebKit può rifiutare la navigazione file: in un contesto offline.
+   await copy.setContent(fs.readFileSync(file,'utf8'));
+  }else{
+   await copy.goto(pathToFileURL(file).href);
+  }
   await expect(copy.getByText('Preparazione QA')).toBeVisible();
   await expect(copy.getByText('Recupero QA')).toBeVisible();
   await copy.getByRole('checkbox',{name:'Gel QA',exact:true}).check();
