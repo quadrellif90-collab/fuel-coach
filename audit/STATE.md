@@ -12,17 +12,21 @@ barra inferiore — è F-055; quello trovato eseguendo la suite su WebKit — il
 percorso coach che cadeva fra due ridisegni — è F-056. Entrambi corretti con la
 prova davanti, rossa prima e verde dopo.
 
-Ultimo aggiornamento: 14/12/2026 — **5.66.2 nel repository**, non ancora in
-produzione: il deploy su Render parte con il push su `main` e va verificato con
-`/healthz` prima di dichiararlo pubblicato. Il riferimento storico della 5.64.153
-(commit `150fe7f`, build `bld-dcfss78u01pc73brf450`, sonda `/healthz` →
-`5.64.152`) resta sotto, nelle onde.
+Ultimo aggiornamento: 14/12/2026 — **5.66.2 in produzione**: commit `7f9b036`
+pushato su `main`, sonda `/healthz` → `{"ok":true,"version":"5.66.2","ready":true}`,
+`/opsz` con `cron`, `backup`, `backupRecent` e `snapshot` verdi (`uptimeMinutes` 4,
+`backupHours` 11), e `index.html` servito che contiene la regola
+`@media (max-width:380px)` di F-055 — cioè il deploy è del commit corretto, non di
+uno precedente con lo stesso numero. I rami `codex/fuel-coach-*` sono allineati a
+`main` (stesso `7f9b036`). Il riferimento storico della 5.64.153 (commit
+`150fe7f`, build `bld-dcfss78u01pc73brf450`, sonda `/healthz` → `5.64.152`)
+resta sotto, nelle onde.
 **A9 è verificato** in 5.64.153 (Docker, Chromium e WebKit) e **ri-verificato**
-in 5.66.2 con il Chromium locale: F-047 (zoom 200%), F-048 (menu Profilo),
-F-049 (Altro e secondo dialogo), F-050 (scala degli spazi), F-055 (barra a 320
-px), F-005 (invito senza ricaricare) e le sei interfacce. A1–A8 e A10–A14
-restano verificati dalle prove Node e HTTP elencate nei fronti. Della preview
-privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate.
+in 5.66.2 con Chromium 1234 e WebKit 2215 in locale: F-047 (zoom 200%), F-048
+(menu Profilo), F-049 (Altro e secondo dialogo), F-050 (scala degli spazi),
+F-055 (barra a 320 px), F-056 (percorso coach stabile), F-005 (invito senza
+ricaricare) e le sei interfacce. A1–A8 e A10–A14 restano verificati dalle prove
+Node e HTTP elencate nei fronti. Della preview privata è stata aperta soltanto la schermata di login, senza credenziali, accesso o verifiche autenticate.
 
 Il metodo sta in [`audit/PLAN.md`](PLAN.md); i difetti in
 [`audit/FINDINGS.md`](FINDINGS.md); la superficie in
@@ -31,14 +35,16 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Rilascio della 5.66.2.** Il codice è pronto e verificato in locale; manca la
-pubblicazione: commit su `main`, push, attesa della build Render e controllo di
-`/healthz` → `5.66.2` e della pagina `/opsz` (`cron` e `backup` verdi). Poi
-allineare `Docs/AGENT-HANDOFF.md` al rilascio reale, che oggi parla della
-5.66.0 e della PR #14. Se la build cade, la causa si legge nei suoi passi: in
-questa ripresa le prove Node sono verdi tre giri su tre e la soglia di
-copertura misura 85.47%, quindi un rosso in build è un difetto nuovo, non il
-residuo dei quattro fix.
+**Nessun fronte aperto.** La 5.66.2 è in produzione e verificata (vedi sopra).
+Il lavoro che resta è **prodotto**, non audit, e sta in
+[`Docs/SENZA-EMAIL.md`](../Docs/SENZA-EMAIL.md) §6: (1) collegamento Telegram
+guidato con token monouso sul webhook esistente; (2) Web Push con VAPID e
+handler `push`/`notificationclick` in `sw.js`; (3) dominio e Resend verificato
+solo se l'email serve davvero. L'hosting alternativo a costo zero (Oracle A1 +
+Coolify + Forgejo) è descritto in
+[`Docs/HOSTING-GRATIS.md`](../Docs/HOSTING-GRATIS.md). Se si tocca il prodotto,
+il registo riparte da `audit/PLAN.md`: un difetto nuovo entra in
+`FINDINGS.md` **prima** della correzione.
 
 ## Riscontro statico A9
 
@@ -94,27 +100,19 @@ residuo dei quattro fix.
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  pubblicare la 5.66.2: commit su `main`, push, build
-                        Render, `/healthz` → 5.66.2 e `/opsz` con cron/backup
-                        verdi. Poi allineare `Docs/AGENT-HANDOFF.md`.
-Fronte e passo:         A9 · onda 6 · chiuso in locale con 25 prove browser;
-                        F-048–F-050 e F-055 corretti con la prova davanti.
-Cosa ho verificato:     a11y 6/6, reliability 7/7, responsive 6/6,
-                        staff-roles 6/6 su Chromium 1234 **e** WebKit 2215
-                        (50 prove); «coach» cinque giri di fila su WebKit dopo
-                        F-056; `npm test` 847/847 a concorrenza piena;
-                        copertura 85.47% (soglia 30%) con
-                        `node scripts/coverage.js`; `node scripts/audit-plan.js
-                        --check` e `node scripts/audit-routes.js --check` a
-                        exit 0.
-Cosa NON ho verificato: nessun iPhone o iPad fisico («Sito desktop» compreso);
-                        nessun Docker su questa macchina, quindi `Dockerfile` e
-                        `Dockerfile.browser` non sono stati costruiti qui; la
-                        build Render della 5.66.2 non è ancora partita.
-Rischio lasciato:       nessun difetto aperto. La produzione è ancora alla
-                        versione precedente finché il deploy non parte; il
-                        registro dice 5.66.2 perché è la versione del codice,
-                        non del sito.
+Prossimo passo esatto:  nessuno. La 5.66.2 è in produzione e verificata; il
+                        lavoro che resta è prodotto (Telegram guidato, Web
+                        Push), descritto in Docs/SENZA-EMAIL.md §6.
+Fronte e passo:         A9 · onda 6 · chiuso con prova browser su due motori;
+                        A1–A8, A10–A14 verificati come nei fronti.
+Cosa ho verificato:     vedi «Riscontro statico A9» sopra e la tabella dei
+                        fronti: 50 prove browser, 847 prove Node, copertura
+                        85.48%, registro coerente, roadmap 79/91, produzione
+                        5.66.2 con /opsz verde.
+Cosa NON ho verificato: nessun iPhone o iPad fisico; Docker non disponibile
+                        qui, quindi le due immagini non sono state costruite.
+Rischio lasciato:       nessun difetto aperto. Hosting alternativo ed email-free
+                        sono piani scritti, non lavoro fatto.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -163,7 +161,7 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 | 3 | 5.64.122–5.64.137 | 12/12/2026 | A4 verificato (F-015–F-017), A5 verificato (F-018–F-020), A6 verificato (F-021), A8 verificato in preview (F-022 e F-023 corretti con prova) |
 | 4 | 5.64.138–5.64.153 | 14/12/2026 | A7, A10, A12 e A13 verificati; **A9 verificato in 5.64.153** con la prova browser in Docker (Chromium e WebKit) e F-047 corretto |
 | 5 | 5.64.141–5.64.153 | 14/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; ripassata finale dentro 5.64.152–5.64.153 |
-| 6 | 5.66.1–5.66.2 | 14/12/2026 | F-051–F-054 (suite verde a ogni giro, soglia di copertura, porta della suite browser) e F-055 (barra a 320 px); F-048–F-050 chiusi con la prova browser eseguita in locale |
+| 6 | 5.66.1–5.66.2 | 14/12/2026 | F-051–F-054 (suite verde a ogni giro, soglia di copertura, porta della suite browser), F-055 (barra a 320 px), F-056 (percorso coach stabile su WebKit) e F-057 (roadmap che perdeva passi); F-048–F-050 chiusi con la prova browser su due motori. **In produzione**: `/healthz` 5.66.2, `/opsz` verde |
 
 ## Come si aggiorna questo file
 
