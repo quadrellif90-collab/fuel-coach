@@ -74,7 +74,9 @@ function run(options) {
   /* Il passo della prova precedente non deve restare appiccicato a una caduta
      nuova: si toglie prima di eseguire la suite. */
   try { fs.unlinkSync(STEP_FILE); } catch (e) { /* nessun passo precedente */ }
-  const result = spawnSync(process.execPath, ['--test', '--experimental-test-coverage'].concat(files), {
+  // Ogni file può avviare server di integrazione. Limita la concorrenza per
+  // evitare timeout all'avvio nei builder con CPU condivisa.
+  const result = spawnSync(process.execPath, ['--test', '--test-concurrency=4', '--experimental-test-coverage'].concat(files), {
     cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
   });
   const output = (result.stdout || '') + (result.stderr || '');
