@@ -1254,6 +1254,15 @@
 
   function reviewKey(row) { return row.athleteId + '|' + row.date; }
 
+  function reviewPlan(person, item, label) {
+    var scheme = schemeById(item.schemeId);
+    var meals = scheme ? '<dd><ul>' + computeDay(person, scheme).meals.map(function (meal) {
+      return '<li>' + esc(meal.name) + ' · ' + r0(meal.kcal) + ' kcal</li>';
+    }).join('') + '</ul></dd>' : '';
+    return '<dt>' + label + '</dt><dd>' + esc(LOADS[item.load] ? LOADS[item.load].label : item.load) +
+      '</dd><dd>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + '</dd>' + meals;
+  }
+
   function nutritionReviewPanel() {
     var rows = (S.nutritionReviews || []).filter(function (row) {
       return row.date >= todayStr() && athleteById(row.athleteId);
@@ -1271,21 +1280,15 @@
     if (selected) {
       var person = athleteById(selected.athleteId);
       var proposed = selected.status === 'approved' ? { schemeId: selected.schemeId, load: selected.proposed.load } : selected.proposed;
-      var compare = [selected.before, proposed].map(function (item, i) {
-        var scheme = schemeById(item.schemeId);
-        var meals = scheme ? '<dd><ul>' + computeDay(person, scheme).meals.map(function (meal) {
-          return '<li>' + esc(meal.name) + ' · ' + r0(meal.kcal) + ' kcal</li>';
-        }).join('') + '</ul></dd>' : '';
-        return '<div><dt>' + (i ? 'Nuovo piano' : 'Piano precedente') + '</dt><dd>' +
-          esc(LOADS[item.load] ? LOADS[item.load].label : item.load) + '</dd><dd>' +
-          esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + meals + '</dd></div>';
-      }).join('');
+      var compare = '<div>' + reviewPlan(person, selected.before, 'Piano precedente') +
+        '</div><div data-review-preview aria-live="polite">' + reviewPlan(person, proposed, 'Nuovo piano') + '</div>';
       var editable = can('plans:write') && selected.date >= todayStr();
       var buttons = '';
       if (editable && selected.status === 'pending') {
         buttons = '<button type="button" class="btn primary" data-review-action="take">Prendi in carico</button>';
       } else if (editable && selected.status === 'reviewing' && selected.by === (ME.staffId || ROLE)) {
-        buttons = '<div class="review-approval"><label class="field"><span>Schema da approvare</span><select id="revisionScheme" class="input">' +
+        buttons = '<div class="review-approval"><label class="field"><span>Schema da approvare</span><select id="revisionScheme" class="input" data-review-athlete="' +
+          esc(person.id) + '" data-review-load="' + esc(proposed.load) + '">' +
           '<option value="">Scegli uno schema</option>' + S.schemes.map(function (sc) {
             return '<option value="' + esc(sc.id) + '"' + (sc.id === proposed.schemeId ? ' selected' : '') + '>' + esc(sc.name) + '</option>';
           }).join('') + '</select></label>' +
@@ -4322,6 +4325,14 @@
       return;
     }
     if (!S) return;
+    if (t.id === 'revisionScheme') {
+      var preview = $('#view-inbox [data-review-preview]');
+      var person = athleteById(t.getAttribute('data-review-athlete'));
+      if (preview && person) {
+        preview.innerHTML = reviewPlan(person, { schemeId: t.value, load: t.getAttribute('data-review-load') }, 'Nuovo piano');
+      }
+      return;
+    }
     if (t.getAttribute && String(t.getAttribute('data-act') || '').indexOf('x-') === 0) return;
     if (t.hasAttribute && t.hasAttribute('data-xchange')) return;
     var a = athlete();

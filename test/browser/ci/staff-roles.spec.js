@@ -277,26 +277,28 @@ test('cambio carico: l’Inbox del nutrizionista apre e approva il piano del gio
   await page.locator('#nav [data-nav="inbox"]').click();
   const updates = page.getByRole('region',{name:'Cambi di carico recenti'});
   await expect(updates).toContainText(athlete.name);
-  await updates.getByRole('button',{name:'Rivedi il piano',exact:true}).click();
+  await updates.getByRole('button',{name:'Rivedi il piano',exact:true}).press('Enter');
   await expect(page.locator('#view-atleta')).toBeVisible();
   const dayButton = page.locator('#view-atleta button[data-day="' + day + '"]');
   await expect(dayButton).toHaveClass(/\bon\b/);
   await expect(dayButton).toBeFocused();
   await page.locator('#nav [data-nav="inbox"]').click();
   const board = page.getByRole('region', {name:'Revisioni del piano'});
-  await board.getByRole('button', {name:/Prendi in carico/}).click();
+  await board.getByRole('button', {name:/Prendi in carico/}).press('Enter');
   await expect(board.getByRole('button', {name:'Approva revisione'})).toBeVisible();
   expect((await page.request.post('/api/coaching/nutrition-revision', { headers, data: revision })).status()).toBe(409);
-  await board.getByLabel('Schema da approvare').selectOption({index:1});
+  const scheme = archive.schemes[1];
+  await board.getByLabel('Schema da approvare').selectOption(scheme.id);
+  await expect(board.locator('[data-review-preview]')).toContainText(scheme.name);
   await board.getByLabel('Nota per l’atleta').fill('Piano datato verificato in QA');
-  await board.getByRole('button', {name:'Approva revisione'}).click();
+  await board.getByRole('button', {name:'Approva revisione'}).press('Enter');
   await expect(board.locator('[aria-current="step"]')).toHaveText('Approvato');
   await logout(page);
   await login(page, archive.auth[athlete.id].user, athletePassword);
   await expect(page.getByText('Piano datato verificato in QA')).toBeVisible();
   const visible = await (await page.request.get('/api/state')).json();
   expect(visible.nutritionReviews).toEqual([
-    expect.objectContaining({ athleteId: athlete.id, date, status: 'approved', note: 'Piano datato verificato in QA' })
+    expect.objectContaining({ athleteId: athlete.id, date, schemeId: scheme.id, status: 'approved', note: 'Piano datato verificato in QA' })
   ]);
   expect(visible.nutritionReviews[0]).not.toHaveProperty('before');
 });
