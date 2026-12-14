@@ -317,7 +317,7 @@
     var fat = eaten.reduce(function (s, l) { return s + (Number(l.fat) || 0); }, 0);
     var hydration = (a.hydration || []).filter(function (h) { return h.date === X.today(); })
       .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
-    var hydrationGoal = hydrationGoalFor(a, plan);
+    var hydrationGoal = hydrationGoalFor(a, target);
     var mt = FC.model.macroTargets(a, target);
     var days = FC.DAYS_FULL;
 
@@ -348,22 +348,10 @@
       '<div class="energy-caption"><span>' + (target ? Math.round(kcalEaten / target * 100) + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +
         (target ? (kcalEaten > target ? X.r0(kcalEaten - target) + ' kcal oltre l’obiettivo' : X.r0(target - kcalEaten) + ' kcal rimanenti') : '') + '</b></div>' +
       '<div class="macro-grid">' + macroCards + '</div></section>';
-    /* Striscia «Oggi»: lo stato del giorno in una riga leggibile in un secondo,
-       prima del dettaglio. Stessi dati già calcolati qui sopra; la si legge
-       anche senza piano (allora dice che l’obiettivo manca, non inventa). */
     var checkinDone = (a.log || []).some(function (l) { return l && l.date === X.today() && l.author === 'atleta'; });
-    var stripPct = target ? Math.round(kcalEaten / target * 100) : 0;
-    var stripRest = target
-      ? (kcalEaten > target ? ' · ' + X.r0(kcalEaten - target) + ' oltre' : ' · ' + X.r0(target - kcalEaten) + ' rimanenti')
-      : '';
     var strip = '<section class="today-strip" aria-label="Oggi in breve">' +
-      '<div class="today-strip-kcal">' +
-        '<div class="today-strip-line"><span><b>' + X.r0(kcalEaten) + '</b> / ' + (target ? X.r0(target) : '—') + ' kcal assunte</span>' +
-        '<span class="today-strip-pct">' + (target ? stripPct + '%' + stripRest : 'obiettivo da impostare') + '</span></div>' +
-        (target ? X.progressBar(kcalEaten, target) : '') +
-      '</div>' +
       '<div class="today-strip-meta">' +
-        '<span>Acqua <b>' + (hydration / 1000).toFixed(1).replace('.', ',') + ' / ' + (hydrationGoalFor(a, null) / 1000).toFixed(1).replace('.', ',') + ' L</b></span>' +
+        '<span>Acqua <b>' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</b></span>' +
         '<span class="today-strip-checkin">Check-in ' + (checkinDone ? '<b class="ok">fatto</b>' : '<b>non ancora</b>') + '</span>' +
         '<span>Coach ' + (unreadFor(a) ? '<b class="bad">' + unreadFor(a) + ' nuovi</b>' : 'nessun messaggio') + '</span>' +
       '</div>' +
@@ -381,7 +369,7 @@
     var hydro = X.tile({
       label: 'Idratazione',
       chip: '<span class="chip' + (hydration >= hydrationGoal ? ' ok' : '') + '">' + Math.round(hydration / hydrationGoal * 100) + '%</span>',
-      body: '<div class="big">' + (hydration / 1000).toFixed(1).replace('.', ',') + ' <small>/ ' + (hydrationGoal / 1000).toFixed(1).replace('.', ',') + ' L</small></div>' +
+      body: '<div class="big">' + litres(hydration) + ' <small>/ ' + litres(hydrationGoal) + ' L</small></div>' +
         X.progressBar(hydration, hydrationGoal, true),
       footer: '<div class="row-tight">' +
         '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
@@ -451,9 +439,11 @@
         }).join('') + '</div></div><div class="tiles support-secondary">' + trainingTile + recipesTile + '</div>';
   }
 
-  function hydrationGoalFor(a, plan) {
+  function litres(ml) { return (ml / 1000).toFixed(1).replace('.', ','); }
+
+  function hydrationGoalFor(a, target) {
     var base = Number(a.weight) ? Math.round(Number(a.weight) * 33 / 50) * 50 : 2500;
-    var training = plan && plan.target && a.base ? Math.round((plan.target - a.base) / 100) * 100 : 0;
+    var training = target && a.base ? Math.round((target - a.base) / 100) * 100 : 0;
     return Math.max(2000, Math.min(4500, base + Math.max(0, training)));
   }
 
@@ -589,6 +579,7 @@
     }, { kcal: 0, p: 0, c: 0, fat: 0 });
     var sc = dayScheme(a, todayIndex());
     var target = sc ? FC.model.dayTarget(a, sc) : (a.base || 0);
+    var hydrationGoal = hydrationGoalFor(a, target);
     var hydration = (a.hydration || []).filter(function (h) { return h.date === day; })
       .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
 
@@ -631,8 +622,8 @@
 
       '<div class="card"><div class="card-head"><h2>Pasti di oggi</h2><span class="hint" style="margin:0">' + logs.length + ' voci</span></div>' + mealsHtml + '</div>' +
 
-      '<div class="card"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + hydration + ' ml</span></div>' +
-        X.progressBar(hydration, hydrationGoalFor(a, sc), true) +
+      '<div class="card"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</span></div>' +
+        X.progressBar(hydration, hydrationGoal, true) +
         '<div class="row wrap" style="gap:6px">' +
           '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
           '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
@@ -643,10 +634,10 @@
         '<span class="chip">MyFitnessPal, Cronometer, Yazio</span></div>' +
         '<p class="hint">MyFitnessPal e gli altri diari non offrono un’API pubblica: si importa l’export CSV (MyFitnessPal → Impostazioni → Esporta dati) oppure si collega un’automazione con il token personale.</p>' +
         '<div class="grid" style="gap:8px">' +
-          '<select class="input" id="xImportSource" style="max-width:220px">' +
+          '<label class="field"><span>App di origine</span><select class="input" id="xImportSource" style="max-width:220px">' +
             '<option value="mfp">MyFitnessPal</option><option value="cronometer">Cronometer</option>' +
-            '<option value="yazio">Yazio</option><option value="altro">Altro CSV</option></select>' +
-          '<input type="file" id="xImportFile" accept=".csv,.txt" class="input">' +
+            '<option value="yazio">Yazio</option><option value="altro">Altro CSV</option></select></label>' +
+          '<label class="field"><span>File del diario</span><input type="file" id="xImportFile" accept=".csv,.txt" class="input"></label>' +
           '<button class="btn" data-x-diary-import="1">Importa file</button>' +
           '<button class="btn ghost" data-x-ingest-token="1">Token per automazioni</button>' +
         '</div>' +

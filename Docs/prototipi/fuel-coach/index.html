@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel Coach · Prototipi modificabili</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="chooser">
+    <strong>Fuel Coach</strong>
+    <nav aria-label="Prototipi">
+      <a href="#revisioni">4 · Revisioni</a>
+      <a href="#gara">5 · Giorno gara</a>
+      <a href="#impostazioni">6 · Impostazioni</a>
+    </nav>
+    <span>Dati dimostrativi</span>
+  </header>
+  <main>
+    <section class="prototype revisions" id="revisioni" aria-labelledby="titolo-revisioni">
+      <div class="brand">Fuel Coach <span>Spazio staff</span></div>
+      <div class="split">
+        <aside class="subnav" aria-label="Navigazione proposta">
+          <ul><li>Atleti</li><li class="selected">Revisioni</li><li>Inbox</li><li>Libreria</li><li>Impostazioni</li></ul>
+        </aside>
+        <div class="workspace">
+          <p class="eyebrow">Lunedì 14 dicembre</p>
+          <h1 id="titolo-revisioni">Revisioni del piano</h1>
+          <div class="queue-layout">
+            <section aria-labelledby="coda" class="panel">
+              <h2 id="coda">Da rivedere</h2>
+              <ul class="rows">
+                <li class="selected"><strong>Marta Rossi</strong><small>Carico aggiornato · oggi</small></li>
+                <li><strong>Luca Ferri</strong><small>Richiesta sul piano · oggi</small></li>
+                <li><strong>Giulia Conti</strong><small>Nota sul recupero · ieri</small></li>
+              </ul>
+            </section>
+            <article aria-labelledby="marta" class="panel">
+              <span class="badge">In revisione</span>
+              <h2 id="marta">Marta Rossi</h2>
+              <ol class="steps"><li>Da rivedere</li><li aria-current="step">In revisione</li><li>Approvato</li></ol>
+              <dl class="comparison">
+                <div><dt>Piano precedente</dt><dd>Fondo lungo</dd><dd>2 h 30 min</dd></div>
+                <div><dt>Allenamento aggiornato</dt><dd>Fondo medio</dd><dd>2 h</dd></div>
+              </dl>
+              <details><summary>Anteprima per l’atleta</summary><p>Una volta approvato, il nuovo piano comparirà in Oggi con l’orario di aggiornamento.</p></details>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="prototype race" id="gara" aria-labelledby="titolo-gara">
+      <div class="brand">Fuel Coach <span>Vista atleta</span></div>
+      <div class="workspace">
+        <p class="eyebrow">Esempio di piano approvato</p>
+        <h1 id="titolo-gara">Giorno gara</h1>
+        <p class="lead">Granfondo di primavera</p>
+        <div class="race-layout">
+          <div>
+            <article class="next panel" aria-labelledby="prossima-azione">
+              <p class="eyebrow">Prossima azione · 09:20</p>
+              <h2 id="prossima-azione">Gel e acqua</h2>
+              <p>25 g di carboidrati · 250 ml</p>
+              <label class="check"><input type="checkbox"> Segna come fatto</label>
+            </article>
+            <ol class="timeline">
+              <li><time>08:45</time><div><strong>Prima della partenza</strong><small>Bevi 250 ml</small></div></li>
+              <li><time>09:20</time><div><strong>In gara</strong><small>Gel e acqua</small></div></li>
+              <li><time>11:50</time><div><strong>Recupero</strong><small>Apri il riepilogo della gara</small></div></li>
+            </ol>
+          </div>
+          <aside class="panel">
+            <span class="badge">Copia offline pronta · demo</span>
+            <h2>Da portare</h2>
+            <label class="check"><input type="checkbox"> Due borracce</label>
+            <label class="check"><input type="checkbox"> Tre gel</label>
+            <label class="check"><input type="checkbox"> Piano gara salvato</label>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="prototype settings" id="impostazioni" aria-labelledby="titolo-impostazioni">
+      <div class="brand">Fuel Coach <span>Configurazione</span></div>
+      <div class="workspace">
+        <h1 id="titolo-impostazioni">Impostazioni</h1>
+        <div class="settings-layout">
+          <section aria-labelledby="titolo-account" class="panel">
+            <h2 id="titolo-account">Il mio account</h2>
+            <label class="setting-row">Aspetto
+              <select><option>Sistema</option><option>Chiaro</option><option>Scuro</option></select>
+            </label>
+            <details><summary>Notifiche</summary><p>Preferenze di comunicazione del tuo account.</p></details>
+            <details><summary>Sicurezza accesso</summary><p>Verifica in due passaggi e sessioni attive.</p></details>
+          </section>
+          <section aria-labelledby="titolo-servizi" class="panel">
+            <h2 id="titolo-servizi">Stato servizi</h2>
+            <p class="lead">Vista amministratore</p>
+            <details><summary>GitHub <span class="badge">Allineato</span></summary><p>Mostra il ramo e il commit verificato.</p></details>
+            <details><summary>Render <span class="badge">Live</span></summary><p>Mostra versione e ultimo deploy.</p></details>
+            <details><summary>Supabase <span class="badge">Operativo</span></summary><p>Mostra esito della verifica archivio.</p></details>
+            <details><summary>Resend <span class="badge">Dominio da verificare</span></summary><p>Mostra lo stato del dominio mittente.</p></details>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

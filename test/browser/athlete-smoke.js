@@ -21,6 +21,15 @@ module.exports = async function athleteSmoke(page) {
       await tab(id);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nessun overflow ' + id + ' a ' + width);
     }
+    await tab('oggi');
+    const strip = page.getByRole('region', { name: 'Oggi in breve' });
+    check(await strip.getByText('kcal assunte', { exact: false }).count() === 0, 'Oggi: calorie indicate una volta');
+    const water = await strip.locator('.today-strip-meta span').first().locator('b').innerText();
+    await tab('diario');
+    const diaryWater = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Idratazione', exact: true }) });
+    check((await diaryWater.locator('.chip').innerText()) === water, 'Oggi e Diario: stesso obiettivo idrico');
+    check(await page.getByRole('combobox', { name: 'App di origine', exact: true }).count() === 1, 'Import: origine etichettata');
+    check(await page.getByRole('button', { name: 'File del diario', exact: true }).count() === 1, 'Import: file etichettato');
     await tab('salute');
     for (const id of ['parametri', 'esami', 'visite', 'infortuni']) {
       await page.locator('[data-clinic-tab="' + id + '"]').click();

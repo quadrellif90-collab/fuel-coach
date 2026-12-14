@@ -192,7 +192,10 @@ test('ridisegno staff: ricerca visibile, riepilogo atleti e filtro Inbox', async
   const search = page.getByRole('dialog',{name:'Cerca in Fuel Coach'});
   await expect(search.getByRole('combobox')).toBeFocused();
   await page.keyboard.press('Escape');
-  await page.locator('#nav [data-nav="inbox"]').click();
+  const inboxNav = page.locator('#nav [data-nav="inbox"]');
+  await inboxNav.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeFocused();
   await expect(page.getByRole('region',{name:'Riepilogo inbox'})).toBeVisible();
   await page.getByRole('button',{name:'Da gestire',exact:true}).click();
   await expect(page.getByRole('button',{name:'Da gestire',exact:true})).toHaveAttribute('aria-pressed','true');

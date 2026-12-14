@@ -2815,15 +2815,12 @@
 
     var nav = t.closest('[data-nav]');
     if (nav) {
-      var fromDialog = !!nav.closest('#modalBox');
       closeModal();
       UI.view = nav.getAttribute('data-nav');
       UI.schemeId = null;
       render();
-      if (fromDialog) {
-        var heading = $('.main .view.on h1') || $('.main');
-        if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
-      }
+      var heading = $('.main .view.on h1') || $('.main');
+      if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
       return;
     }
 
@@ -4367,7 +4364,7 @@
       '<h2>Backup dei dati</h2>' +
       '<div class="notice" id="bkOffsite" style="margin-bottom:10px">' + backupAgeHtml(null) + '</div>' +
       '<p class="hint">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
-      '<textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea>' +
+      '<label class="field"><span>Contenuto del backup</span><textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea></label>' +
       '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button class="btn" id="bkCopy">Copia</button>' +
         '<div class="row" style="gap:8px">' +
