@@ -1,5 +1,8 @@
 # DESIGN.md — Fuel Coach
 
+Per il redesign usare i [mockup originali approvati](mockup/README.md) e i
+criteri di collaudo riportati nell’indice.
+
 ## Sistema 5.65
 
 La superficie di lavoro privilegia la prossima azione. Sul desktop la

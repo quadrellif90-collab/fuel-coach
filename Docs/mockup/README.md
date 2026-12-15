@@ -1,0 +1,21 @@
+# Mockup approvati di Fuel Coach
+
+Questi sei PNG originali sono il riferimento visivo del redesign. Ogni immagine
+mostra il desktop a sinistra e il telefono a destra. Aprirla a dimensione intera
+prima di implementare la vista corrispondente.
+
+| Interfaccia | Schermate da confrontare | Elementi da riprodurre |
+| --- | --- | --- |
+| [Banco di lavoro](banco-di-lavoro.png) | Staff → Atleti. Atleta → Oggi | Desktop con navigazione corta in testata, tre contatori orizzontali, tabella e dettaglio persistente affiancati. Telefono con prossima sessione, prossimo pasto, azioni rapide e progresso della giornata. |
+| [Calendario integrato](calendario-integrato.png) | Staff → Calendario. Atleta → Calendario o Oggi | Periodo e azioni sulla stessa riga, sette colonne con due corsie allineate e dettaglio orizzontale sotto la griglia. Su telefono riprendere la cronologia della giornata con orari, pasti e sessione. |
+| [Vista atleta](vista-atleta.png) | Staff → Atleti → dettaglio. Atleta → Piano | Rail di navigazione, elenco compatto persistente e dettaglio centrale in tema scuro. Il cambio di sottoscheda conserva l’elenco, la persona selezionata e il contesto. Su telefono vengono prima il prossimo allenamento e le azioni rapide. |
+| [Revisioni](revisioni.png) | Staff → Inbox / Revisioni. Atleta → Oggi con piano approvato | Sidebar compatta, coda filtrabile con conteggi a sinistra e confronto affiancato a destra. Riprodurre il tracciato degli stati, le colonne per pasto e il totale. Su telefono mettere in evidenza lo stato approvato e la lista dei pasti aggiornati. |
+| [Giorno gara](giorno-gara.png) | Atleta → Gara con un piano approvato | Dopo il riepilogo, dare precedenza alla prossima azione. Timeline di pre-partenza, gara e recupero; materiale e copia offline a destra su desktop. Su telefono ordinare prossima azione, fasi e copia offline come nel riferimento. |
+| [Impostazioni](impostazioni.png) | Amministrazione → Impostazioni. Atleta → Profilo | Tre ingressi evidenti in un’unica testata, aspetto, accesso e servizi con righe compatte. Su telefono raggruppare aspetto, notifiche e sicurezza; ogni controllo mantiene le autorizzazioni del ruolo. |
+
+## Consegna e verifica
+
+1. Rilevare dal PNG gerarchia, griglia, allineamenti, densità, dimensioni dei controlli, tipografia e colori. Riprodurre anche la navigazione e la posizione delle azioni. Usare il tema chiaro dove il riferimento lo mostra e lo scuro per Vista atleta, verificando comunque entrambe le preferenze.
+2. Costruire la schermata nell’app e collegare ogni comando a dati e operazioni reali con i permessi esistenti. Nomi, date, misure e valori disegnati nei PNG sono esempi. Usare fixture sintetiche equivalenti nel collaudo, così il confronto dipende dal layout e dalla funzione.
+3. Aprire ogni vista in un browser reale almeno a larghezze di 1440, 390 e 320 px. Catturare desktop e telefono al medesimo stato del mockup. Confrontare le catture fianco a fianco. Provare anche scorrimento, tastiera, focus, stati vuoti e le azioni principali del ruolo.
+4. Collegare nella PR le catture dell’app, indicare per ciascuna vista le differenze ancora visibili e aggiornare l’[Agent Handoff](../AGENT-HANDOFF.md). La sola presenza del tema nel selettore verifica la selezione, mentre le catture e i percorsi interattivi verificano il risultato visivo e funzionale.

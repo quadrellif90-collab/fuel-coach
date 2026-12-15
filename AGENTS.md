@@ -6,3 +6,4 @@
 4. Conservare permessi e proprietà lato server. Verificare almeno il ruolo interessato, un ruolo che può consultare e un ruolo che deve essere escluso. Per UI, verificare anche 320 px, navigazione da tastiera, focus, stati vuoti ed errori.
 5. Pubblicare sul ramo remoto codice, prove e handoff insieme. Annotare cosa resta da verificare. La CI manuale va eseguita sullo SHA proposto per il merge.
 6. Usare [SVILUPPO-E-ALLINEAMENTO.md](Docs/SVILUPPO-E-ALLINEAMENTO.md) per GitHub, FreeMilk, Render, Supabase e Resend. Riconciliare le modifiche a schema e configurazione nell’ambiente corretto. Le chiavi e i dati privati restano nei sistemi che li custodiscono.
+7. Per il redesign aprire i [sei mockup originali](Docs/mockup/README.md) e seguire il collaudo visivo per ruolo e larghezza. Collegare nella PR le catture dell’app e indicare ogni scostamento visivo residuo.

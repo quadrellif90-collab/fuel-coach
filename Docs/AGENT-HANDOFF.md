@@ -1,5 +1,9 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
+redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
+quali elementi devono corrispondere e descrive la verifica nel browser.
+
 ## Ripresa 5.68.0 · viste operative e riferimenti visivi
 
 - **Banco di lavoro**. La coda usa una tabella con peso, stato, kcal e azione.
