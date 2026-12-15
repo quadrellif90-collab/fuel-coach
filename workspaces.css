@@ -187,7 +187,7 @@ html[data-workspace="settings"] .athlete-content .kv { padding-block: .5rem; bor
   }
   html:is([data-workspace="desk"], [data-workspace="calendar"], [data-workspace="race"]) .side-actions { display: flex; flex-wrap: wrap; }
   html[data-workspace]:not([data-workspace="classic"]) .workspace-listing { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(12rem, 1fr); align-items: start; }
-  html[data-workspace="athlete"] .workspace-listing { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1.7fr); }
+  html[data-workspace="athlete"]:not([data-workspace="classic"]) .workspace-listing { grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.65fr); }
   html[data-workspace="athlete"] .ath-grid { grid-template-columns: minmax(0, 1fr); }
   html[data-workspace="desk"] .ath-card { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
   html[data-workspace="review"] .inbox-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
@@ -324,8 +324,13 @@ html[data-workspace="race"] .athlete-intro:has(+ .card .race-hero) h1 { font-fam
 
 html[data-workspace="athlete"] .roster-entry { grid-template-columns: minmax(0, 1fr); }
 html[data-workspace="athlete"] .ath-card[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+html[data-workspace="athlete"] .workspace-roster-person { display: flex; align-items: center; gap: .55rem; min-height: 48px; text-align: left; }
+.workspace-roster-person small { display: block; color: var(--muted); }
+.workspace-roster-person .dot { background: var(--muted); flex: none; }
+.workspace-roster-person .dot.has-plan { background: var(--accent); }
+html[data-workspace="athlete"] .workspace-toolbar { display: grid; align-items: start; gap: .5rem; }
 html[data-workspace="athlete"] .workspace-athlete-identity { margin-block: 0 1rem; }
-html[data-workspace="athlete"] .workspace-athlete-identity h3 { font: 800 clamp(1.3rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spacing: -.025em; }
+html[data-workspace="athlete"] .workspace-athlete-identity h3 { font: 800 clamp(1.3rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spacing: -.025em; text-transform: none; }
 html[data-workspace="athlete"][data-theme="dark"] #view-atleti {
   --accent: #c9ef5a;
   --accent-ink: #192010;

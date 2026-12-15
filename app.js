@@ -1184,7 +1184,8 @@
     var host = $('#view-atleti');
     var q = (UI.search || '').toLowerCase().trim();
     var desk = FC.workspace() === 'desk';
-    var compact = desk || FC.workspace() === 'athlete';
+    var athleteWorkspace = FC.workspace() === 'athlete';
+    var compact = desk || athleteWorkspace;
     var groups = S.groups || [];
     var group = compact && groups.find(function (item) { return item.id === UI.rosterGroup; });
     var list = S.athletes.filter(function (a) {
@@ -1239,6 +1240,12 @@
           esc(a.name) + '">' + (need || 'Apri il giorno') + '</button></td></tr>';
       }
       var sc = a.week[todayIdx] ? schemeById(a.week[todayIdx]) : null;
+      if (athleteWorkspace) {
+        return '<button class="ath-card workspace-roster-person" type="button" data-roster-preview="' + esc(a.id) +
+          '" aria-pressed="' + (a === selectedPerson) + '"><span class="avatar" aria-hidden="true">' + esc(initials(a.name)) +
+          '</span><span class="grow"><b>' + esc(a.name) + '</b><small>' + (a.weight ? esc(a.weight) + ' kg' : 'Peso non registrato') +
+          '</small></span><i class="dot' + (sc ? ' has-plan' : '') + '" aria-label="' + (sc ? 'Piano assegnato oggi' : 'Senza piano oggi') + '"></i></button>';
+      }
       var msgs = (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n._deleted; });
       var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
       var wk = a.week.filter(Boolean).length;
@@ -1281,13 +1288,13 @@
           (can('athletes:write') ? '<button class="btn" data-act="newAthlete">Crea senza accesso</button>' : '') +
         '</div>' +
       '</div>' +
-      '<section class="workspace-metrics" aria-label="Riepilogo atleti">' + (desk ?
+      (athleteWorkspace ? '' : '<section class="workspace-metrics" aria-label="Riepilogo atleti">' + (desk ?
         workspaceMetric('Prioritari', priority.size, true) + workspaceMetric('In linea', onTrack, true) +
         workspaceMetric('In attesa', S.athletes.length - priority.size - onTrack, true) :
         workspaceMetric('In gestione', S.athletes.length, true) +
         workspaceMetric('Con piano oggi', plannedToday, true) +
         '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>') +
-      '</section>' +
+      '</section>') +
       '<div class="workspace-listing"><div class="workspace-roster"><div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
         '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '">' +
         (compact && groups.length ? '<select class="input" id="rosterGroup" aria-label="Gruppo"><option value="">Tutti i gruppi</option>' +

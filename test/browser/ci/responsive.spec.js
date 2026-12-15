@@ -218,8 +218,17 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     if (id === 'athlete') {
       const profile = page.getByRole('complementary', {name:'Scheda atleta',exact:true});
       await expect(profile.getByRole('navigation', {name:'Scheda atleta'})).toBeVisible();
+      const roster = page.locator('.workspace-roster');
+      expect((await profile.boundingBox()).width).toBeGreaterThan((await roster.boundingBox()).width);
       await profile.getByRole('button', {name:'Allenamenti',exact:true}).press('Enter');
       await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
+    }
+    if (id === 'review') {
+      await page.locator('#nav [data-nav="inbox"]').click();
+      const board = page.getByRole('region', {name:'Revisioni del piano'});
+      const approved = board.getByRole('button', {name:/Approvate/});
+      await approved.press('Enter');
+      await expect(approved).toHaveAttribute('aria-pressed','true');
     }
     if (id === 'calendar') {
       await page.locator('#nav [data-nav="calendario"]').click();
