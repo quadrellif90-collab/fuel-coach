@@ -473,7 +473,7 @@ Aggiornare questa tabella o collegare registro equivalente. Non cancellare righe
 | ID | Stato | Ramo/PR | SHA | Prove | Blocco/prossima azione |
 |---|---|---|---|---|---|
 | GOV-01 | IN CORSO | PR #22 / piano agenti | da aggiornare | Questo documento | Collegare da AGENTS/HANDOFF e verificare su GitHub |
-| SEC-01..12 | IN REVISIONE | agent/sec-01-12 / PR #23 draft stacked | SHA finale in PR #23 | test/sec-01-03, sec-04-07, sec08-12, sec-review-fixes; equivalente CI locale e UI offline riportati in PR | D-01, CI GitHub manuale sullo SHA, staging/provider/restore isolato prima di FATTO/merge |
+| SEC-01..12 | IN REVISIONE | agent/sec-01-12 / PR #23 draft stacked | SHA finale in PR #23 | test/sec-01-03, sec-04-07, sec08-12, sec-review-fixes; equivalente CI locale e UI offline riportati in PR; D-01 confermata dal proprietario il 15/12/2026 | CI GitHub manuale sullo SHA, staging/provider/restore isolato prima di FATTO/merge |
 | OPS-01..05 | TODO | — | — | — | Staging/backup/monitoraggio/CI |
 | DAY-01..06 | TODO | — | — | — | Specifica pasti rimanenti |
 | PIL-01..06 | TODO | — | — | — | Reclutamento dopo sicurezza |

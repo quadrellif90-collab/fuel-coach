@@ -26,7 +26,8 @@ stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
 - Implementati in locale/offline: passkey con ruolo corrente e revoca;
   inviti con proprietà; gate MFA/manutenzione precoci; preset globali non
   scrivibili dall'atleta; salute atleta proprietario con consenso; D-01
-  gara/decisione (vedi `Docs/DECISIONI.md`, default da confermare);
+  gara/decisione (vedi `Docs/DECISIONI.md`, D-01 confermata dal
+  proprietario il 15 dicembre 2026);
   canali personali coerenti e contatto admin separato; connessioni con
   consenso solo atleta e sync/revoca proprietario/admin; email staff solo a
   destinatari noti con limiti/audit; backup/export admin con
@@ -63,7 +64,7 @@ stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
   Escape chiude modale e focus torna a Invito; Tab con outline visibile;
   backup admin a 320/1440 px. Gara verificata in stato vuoto; connessioni
   staff senza Autorizza/Revoca/Sincronizza/export/cancellazione vietati.
-- Residui prima di dichiarare FATTO o mergeare: conferma D-01, CI GitHub
+- Residui prima di dichiarare FATTO o mergeare: CI GitHub
   manuale sullo SHA quando fatturazione/tool lo consentono, staging/backup
   esterno/restore isolato, provider reali (email/Telegram/WhatsApp/Strava/
   Intervals/nutrizione), rotazione di eventuali chiavi già esposte,
