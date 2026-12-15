@@ -669,11 +669,6 @@
     document.documentElement.setAttribute('data-theme', mode);
     document.documentElement.style.colorScheme = mode;
     if (window.FCTheme && window.FCTheme.refreshMode) window.FCTheme.refreshMode();
-    Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide, [data-x-toggle-theme]'), function (button) {
-      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
-      if (!button.hasAttribute('data-x-toggle-theme')) button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (select) { select.value = pref; });
     return mode;
   };
   /* Il giorno scelto vive in app.js (ui del piano): le viste aggiuntive lo
@@ -1150,19 +1145,10 @@
   }
 
 
-  function workspaceOverview(id, list, day, awaiting, inlineDetail) {
-    var labels = {
-      desk: ['Da gestire', 'Apri Inbox', 'inbox'],
-      calendar: ['Calendario e piani', 'Apri calendario', 'calendario'],
-      athlete: ['Scheda atleta', '', ''],
-      review: ['Revisioni da gestire', 'Apri Inbox', 'inbox'],
-      race: ['Pianifica una gara', 'Apri calendario', 'calendario'],
-      settings: ['Preferenze di lavoro', 'Il mio profilo', 'myProfile']
-    };
-    var choice = labels[id];
-    if (!choice) return '';
+  function workspaceOverview(id, list, day, inlineDetail) {
+    var title = id === 'desk' ? 'Riepilogo atleta' : 'Scheda atleta';
     var body = '';
-    if ((id === 'athlete' || id === 'desk') && list.length) {
+    if (list.length) {
       var person = list.find(function (item) { return item.id === (UI.rosterPreview || UI.athleteId); }) || list[0];
       var today = todayStr();
       var revisions = (S.nutritionReviews || []).filter(function (row) { return row.athleteId === person.id && row.date >= today; });
@@ -1212,15 +1198,11 @@
         }).join('') + '</ul>' : '') +
         '<div class="row wrap"><button type="button" class="btn primary"' + athleteLink + '>Apri il giorno</button>' +
         (id === 'desk' && pending ? '<button type="button" class="btn" data-review-jump="' + esc(reviewKey(pending)) + '">Rivedi il piano</button>' : '') + '</div>';
-    } else if (choice[2]) {
-      var details = id === 'desk' || id === 'review' ? '<p>' + awaiting + ' messaggi o richieste da gestire</p>' : '';
-      var action = id === 'settings' ? ' data-act' : ' data-nav';
-      body = details + '<button type="button" class="btn"' + action + '="' + choice[2] + '">' + choice[1] + '</button>';
     } else {
       body = '<p>Nessun atleta da mostrare.</p>';
     }
     return inlineDetail ? '<section class="workspace-athlete-summary">' + body + '</section>' :
-      '<aside class="card workspace-overview" aria-label="' + choice[0] + '"><h2>' + choice[0] + '</h2>' + body + '</aside>';
+      '<aside class="card workspace-overview" aria-label="' + title + '"><h2>' + title + '</h2>' + body + '</aside>';
   }
 
   /* ===================== vista: elenco atleti ===================== */
@@ -1345,7 +1327,7 @@
           groups.map(function (item) { return '<option value="' + esc(item.id) + '"' +
             (group === item ? ' selected' : '') + '>' + esc(item.name) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
       roster + '</div>' +
-      workspaceOverview(FC.workspace(), list, todayIdx, awaiting) + '</div>';
+      (compact ? workspaceOverview(FC.workspace(), list, todayIdx) : '') + '</div>';
   }
 
   function workspaceMetric(label, content, numeric) {
@@ -1667,7 +1649,7 @@
     var body = '';
     if (UI.tab === 'oggi') {
       var index = (new Date(todayStr() + 'T12:00:00Z').getUTCDay() + 6) % 7;
-      body = workspaceOverview('athlete', [a], index, 0, true);
+      body = workspaceOverview('athlete', [a], index, true);
     }
     else if (UI.tab === 'diario') body = window.FCCoachViews ? window.FCCoachViews.diary(a) : '<div class="empty-box">Diario non disponibile.</div>';
     else if (UI.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, true) : '<div class="empty-box">Piano gara non disponibile.</div>';
@@ -2778,7 +2760,7 @@
           '<div><h1>' + esc(a.name) + '</h1>' +
             '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') + ' · base ' + a.base + ' kcal</div></div>' +
         '</div>' +
-        '<div class="head-tools"><button class="btn ghost sm" data-act="toggleTheme" aria-label="Cambia aspetto">Aspetto</button><button class="btn" data-act="printDay">Stampa</button></div>' +
+        '<div class="head-tools"><button class="btn" data-act="printDay">Stampa</button></div>' +
       '</div>' +
       '<div class="card"><div class="card-head"><h2>La tua settimana</h2></div>' + weekStrip(a) + '</div>' +
       (sc ? roDay(a, sc, i)
@@ -3765,16 +3747,12 @@
           '<p class="hint">L’assistente è <b>tuo</b>: la chiave o l’account collegato restano sul tuo profilo e nessuno li vede — l’amministratore vede soltanto se l’hai collegato.</p>' +
           (window.FCAi ? window.FCAi.personalCard() : '') +
           '<div class="card"><div class="card-head"><h2>Le mie impostazioni</h2></div>' +
-            '<p class="hint" style="margin:0 0 10px">La password, la verifica in due passaggi e l’aspetto valgono per <b>te</b>, non per il sito: il sito lo amministra l’amministratore.</p>' +
+            '<p class="hint" style="margin:0 0 10px">Qui gestisci la sicurezza del tuo account e il tema che usi.</p>' +
             '<div class="row wrap" style="gap:8px">' +
               '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
               '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '</div>' +
             (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
-            '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Aspetto dell’interfaccia">' +
-              ['system', 'light', 'dark'].map(function (mode, i) {
-                return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
-              }).join('') + '</select></label>' +
           '</div>'
         );
         break;
@@ -3803,7 +3781,7 @@
             '<button class="btn" data-act="myProfile">Il mio profilo e l’assistente</button>' +
             '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
-            '<button class="btn" data-act="toggleTheme">Cambia aspetto</button>' +
+            '<button class="btn" data-act="chooseTheme">Temi</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
             '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
@@ -4322,16 +4300,13 @@
         passwordModal(false);
         break;
 
-      case 'toggleTheme': {
-       var cur = document.documentElement.getAttribute('data-theme') || 'light';
-       var next = cur === 'dark' ? 'light' : 'dark';
-       FC.setThemeMode(next);
-       try { localStorage.setItem('fc_theme', next); } catch (e) {}
-       if (window.FCTheme) window.FCTheme.refreshMode();
-       toast(next === 'dark' ? 'Aspetto scuro attivo' : 'Aspetto chiaro attivo');
-       render();
-       break;
-     }
+      case 'chooseTheme':
+        if (window.FCTheme && FCTheme.workspaceOptions) chooseTheme();
+        break;
+
+      case 'openThemeScreen':
+        openThemeScreen(FC.workspace());
+        break;
 
      case 'storageInfo': {
         var h = HEALTH || {};
@@ -4505,10 +4480,6 @@
   function onChange(e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    if (t.matches('[data-theme-preference]') && !(window.FCTheme && typeof window.FCTheme.setMode === 'function')) {
-      FC.setThemeMode(t.value);
-      return;
-    }
     if (!S) return;
     if (t.id === 'revisionScheme') {
       var preview = $('#view-inbox [data-review-preview]');
@@ -4935,23 +4906,58 @@
   }
 
   function adminInterfaceGuide() {
-    var guides = {
-      desk: ['Banco di lavoro', 'Elenco a righe con riepilogo delle richieste al fianco.', 'atleti', 'Apri il banco di lavoro'],
-      calendar: ['Calendario integrato', 'Allenamenti, gare e piano dell’atleta organizzati per giorno.', 'calendario', 'Apri il calendario'],
-      athlete: ['Vista atleta', 'Elenco compatto e scheda della persona in evidenza.', 'atleti', 'Apri gli atleti'],
-      review: ['Revisioni', 'Messaggi, richieste e cambi di carico da esaminare.', 'inbox', 'Apri Inbox'],
-      race: ['Giorno gara', 'Per la sequenza di rifornimento passa alla scheda dell’atleta.', 'atleti', 'Scegli un atleta'],
-      settings: ['Impostazioni', 'Le preferenze personali e la configurazione del sito hanno comandi distinti.', '', '']
-    };
-    var guide = guides[FC.workspace()];
-    if (!guide) return '';
-    var actions = guide[2]
-      ? '<button type="button" class="btn primary" data-nav="' + guide[2] + '">' + guide[3] + '</button>'
-      : '<div class="admin-interface-links">' +
+    if (!window.FCTheme || !FCTheme.workspaceInfo) return '';
+    var theme = FC.workspace();
+    var guide = FCTheme.workspaceInfo(theme);
+    if (!guide.description) return '';
+    var actions = theme === 'settings'
+      ? '<div class="admin-interface-links">' +
         '<button type="button" class="btn" data-admin-shortcut="panoramica" aria-pressed="' + (ADMIN_TAB === 'panoramica') + '">Il mio account</button>' +
         '<button type="button" class="btn" data-admin-shortcut="impostazioni" aria-pressed="' + (ADMIN_TAB === 'impostazioni') + '">Spazio di lavoro</button>' +
-        '<button type="button" class="btn" data-admin-shortcut="sistema" aria-pressed="' + (ADMIN_TAB === 'sistema') + '">Stato servizi</button></div>';
-    return '<div class="admin-interface-guide"><div><h2>' + guide[0] + '</h2><p>' + guide[1] + '</p></div>' + actions + '</div>';
+        '<button type="button" class="btn" data-admin-shortcut="sistema" aria-pressed="' + (ADMIN_TAB === 'sistema') + '">Stato servizi</button></div>'
+      : '<button type="button" class="btn primary" data-act="openThemeScreen">Apri la schermata del tema</button>';
+    return '<div class="admin-interface-guide"><div><h2>' + esc(guide.label) + '</h2><p>' + esc(guide.description) + '</p></div>' + actions + '</div>';
+  }
+
+  function chooseTheme() {
+    var selected = FC.workspace() === 'classic' ? 'desk' : FC.workspace();
+    openModal('<h2>Temi</h2><label class="field"><span>Tema</span><select class="input" id="themeChoice">' +
+      FCTheme.workspaceOptions(selected) + '</select></label><p class="hint" id="themeDescription"></p>' +
+      '<div class="row wrap"><button type="button" class="btn primary" id="themeApply">Applica e apri</button>' +
+      '<button type="button" class="btn" data-close>Chiudi</button></div>');
+    var picker = $('#themeChoice');
+    function describe() { $('#themeDescription').textContent = FCTheme.workspaceInfo(picker.value).description; }
+    picker.addEventListener('change', describe);
+    describe();
+    $('#themeApply').addEventListener('click', function () {
+      var selectedTheme = picker.value;
+      closeModal();
+      FCTheme.setWorkspace(selectedTheme);
+      openThemeScreen(selectedTheme);
+    });
+  }
+
+  function openThemeScreen(theme, preview) {
+    if (ROLE === 'atleta') {
+      window.FCAthlete.setThemeTab({ calendar: 'oggi', race: 'gara', athlete: 'piano', settings: 'profilo' }[theme] || 'oggi');
+    } else {
+      var person = athlete() || S.athletes[0];
+      if (theme === 'race') person = S.athletes.find(function (item) { return item.raceStrategies && item.raceStrategies.length; }) || person;
+      UI.view = { calendar: 'calendario', review: 'inbox', athlete: 'atleta', race: 'atleta' }[theme] ||
+        (theme === 'settings' && isAdmin() ? 'admin' : 'atleti');
+      if (UI.view === 'atleta') {
+        UI.athleteId = person ? person.id : null;
+        UI.tab = theme === 'race' ? 'gara' : 'oggi';
+        UI.day = (new Date(todayStr() + 'T12:00Z').getUTCDay() + 6) % 7;
+        if (!person) UI.view = 'atleti';
+      }
+      if (theme === 'settings' && isAdmin()) ADMIN_TAB = 'panoramica';
+    }
+    render();
+    if (preview) return;
+    if (theme === 'settings' && isStaff() && !isAdmin()) { act('myProfile'); return; }
+    var heading = $('.main .view.on h1');
+    if (heading) { heading.tabIndex = -1; heading.focus(); }
   }
 
   function openRolePreview() {
@@ -5037,9 +5043,7 @@
     if (ADMIN_DATA.error) return '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(ADMIN_DATA.error) + '</div>';
     if (ADMIN_TAB === 'panoramica') {
       if (FC.workspace() !== 'settings') return adminOverview();
-      return '<section class="settings-section"><header><h2>Aspetto</h2></header>' +
-        window.FCTheme.modePicker('admin-theme') + '</section>' +
-        '<section class="settings-section"><header><h2>Accesso e sessioni</h2></header><div class="settings-action">' +
+      return '<section class="settings-section"><header><h2>Accesso e sessioni</h2></header><div class="settings-action">' +
         '<span>Verifica in due passaggi</span><button type="button" class="btn" data-mfa="open">Configura</button></div>' +
         '<div class="settings-action"><span>Sessioni attive</span><button type="button" class="btn" data-admin-shortcut="sessioni">Gestisci sessioni</button></div>' +
         '<div class="settings-action"><span>Preferenze e account</span><button type="button" class="btn" data-act="myProfile">Apri profilo</button></div></section>' +
@@ -5543,25 +5547,6 @@
     var setupCancel = $('#setupCancel');
     if (setupCancel) setupCancel.addEventListener('click', hideSetup);
 
-    var themeBtns = document.querySelectorAll('#themeBtn, #themeBtnSide');
-    Array.prototype.forEach.call(themeBtns, function (themeBtn) {
-      themeBtn.addEventListener('click', function () {
-        var cur = document.documentElement.getAttribute('data-theme') || 'light';
-        var next = cur === 'dark' ? 'light' : 'dark';
-        FC.setThemeMode(next);
-        try { localStorage.setItem('fc_theme', next); } catch (e) {}
-        Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
-          b.textContent = next === 'dark' ? 'Chiaro' : 'Scuro';
-        });
-      });
-    });
-    try {
-      var curTheme = document.documentElement.getAttribute('data-theme') || 'light';
-      Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (b) {
-        b.textContent = curTheme === 'dark' ? 'Chiaro' : 'Scuro';
-      });
-    } catch (e) {}
-
     var backup = $('#backupBtn');
     if (backup) backup.addEventListener('click', backupModal);
 
@@ -5903,13 +5888,8 @@
     normalize();
     var theme = ROLE_PREVIEW.theme;
     FCTheme.setWorkspace(theme, false);
-    FC.setThemeMode(theme === 'athlete' ? 'dark' : 'light', false);
     UI.athleteId = personId;
     UI.day = index;
-    UI.view = { calendar: 'calendario', review: 'inbox', athlete: 'atleta', race: 'atleta' }[theme] ||
-      (theme === 'settings' && isAdmin() ? 'admin' : 'atleti');
-    UI.tab = theme === 'race' ? 'gara' : theme === 'athlete' ? 'oggi' : 'piano';
-    if (ROLE === 'atleta') window.FCAthlete.setPreviewTab({ race: 'gara', athlete: 'piano', settings: 'profilo' }[theme] || 'oggi');
     var unsafe = 'a, [data-act="logout"], [data-x-logout], #logoutBtn, #backupBtn, [data-act="rolePreview"]';
     document.addEventListener('click', function (event) {
       if (!event.target.closest(unsafe)) return;
@@ -5918,7 +5898,7 @@
       toast('Comando disattivato in anteprima');
     }, true);
     document.addEventListener('submit', function (event) { event.preventDefault(); event.stopImmediatePropagation(); }, true);
-    render();
+    openThemeScreen(theme, true);
   }
 
   function boot() {

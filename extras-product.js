@@ -195,9 +195,10 @@
  }
  function raceScreen(a,staff){
   var pick=racePick(a,X.today());
-  var dedicated=!staff&&FC.workspace()==='race';
+  var dedicated=FC.workspace()==='race';
+  var title=staff?'<h2 class="race-page-title">Piano gara</h2>':'<h1 class="race-page-title">Piano gara</h1>';
   if(!pick){
-   return (dedicated?'<h1 class="race-page-title">Piano gara</h1>':'')+card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
+   return (dedicated?title:'')+card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
     '<div class="row wrap" style="gap:8px">'+button('race-new','Prepara un piano gara',a)+'<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button></div>');
   }
   var races=list(a.raceStrategies).filter(function(r){return r&&r.date;}).sort(function(x,y){return x.date.localeCompare(y.date);});
@@ -207,7 +208,7 @@
     return '<option value="'+esc(race.id)+'"'+(race.id===r.id?' selected':'')+'>'+esc(X.dateLabel(race.date)+' · '+race.title)+'</option>';
    }).join('')+'</select></div>':'';
   var hero='<div class="race-hero'+(dedicated?' race-hero-compact':'')+'">'+
-   (dedicated?'<h1 class="race-page-title">Piano gara</h1>':raceCountdown(raceDayDiff(r.date,X.today())))+
+   (dedicated?title:raceCountdown(raceDayDiff(r.date,X.today())))+
    '<h2>'+esc(r.title||'Gara')+'</h2>'+
    '<p class="race-when">'+esc(X.dateLabel(r.date))+(r.start?' · partenza '+esc(r.start):'')+(m.duration?' · '+m.duration+' min':'')+'</p>'+
    '<div class="race-chips">'+raceChip(r)+'<span class="chip">versione '+esc(String(r.version||1))+'</span></div>'+
@@ -232,6 +233,14 @@
   var checklist = copy ? raceChecklist(r,copy) :
    racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
   if(dedicated){
+   if(staff && r.status==='approved' && m.rows.length){
+    var first=raceItems(r)[0];
+    checklist='<section class="fuel-checklist" aria-label="Sequenza in gara"><header><div><h3>Primo rifornimento</h3>'+
+     '<p>'+esc(first.when)+' · '+esc(first.label)+'</p><small>'+esc(first.details)+'</small></div></header>'+
+     '<div class="race-checklist-layout"><div class="race-timeline">'+racePhase('Prima della partenza',r.before)+
+     '<section class="race-phase race-phase-active"><h3>In gara</h3>'+racePlanList(m)+'</section>'+
+     racePhase('Recupero',r.recovery)+'</div></div></section>';
+   }
    return '<div class="race-page">'+hero+checklist+
     '<details class="race-options"><summary>Dettagli e altri piani gara</summary>'+
     selection+metrics+(r.note?racePhase('Indicazioni concordate',r.note):'')+actions+'</details></div>';

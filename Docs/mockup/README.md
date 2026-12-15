@@ -15,7 +15,8 @@ prima di implementare la vista corrispondente.
 
 ## Consegna e verifica
 
-[Catture dell’app e scostamenti riscontrati nella versione 5.69.0](verifica-5.69.0.md)
+[Catture dell’app e scostamenti nella 5.69.1](verifica-5.69.1.md) ·
+[Verifica storica 5.69.0](verifica-5.69.0.md)
 
 1. Rilevare dal PNG gerarchia, griglia, allineamenti, densità, dimensioni dei controlli, tipografia e colori. Riprodurre anche la navigazione e la posizione delle azioni. Usare il tema chiaro dove il riferimento lo mostra e lo scuro per Vista atleta, verificando comunque entrambe le preferenze.
 2. Costruire la schermata nell’app e collegare ogni comando a dati e operazioni reali con i permessi esistenti. Nomi, date, misure e valori disegnati nei PNG sono esempi. Usare fixture sintetiche equivalenti nel collaudo, così il confronto dipende dal layout e dalla funzione.

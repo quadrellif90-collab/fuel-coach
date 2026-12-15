@@ -61,7 +61,7 @@ test('le altre schede applicano modalità e tavolozza aggiornate', () => {
   assert.notEqual(b.vars['--accent'], before);
 });
 
-test('le sei interfacce sono personali e Classico ripristina la palette del sito', () => {
+test('ogni tema applica palette e luminosità proprie, anche con una preferenza precedente', () => {
   const b = browser('dark', false);
   let changes = 0;
   b.listeners['fc-workspace-change'] = () => { changes += 1; };
@@ -69,7 +69,7 @@ test('le sei interfacce sono personali e Classico ripristina la palette del sito
   for (const id of ['desk', 'calendar', 'athlete', 'review', 'race', 'settings']) {
     assert.equal(b.theme.setWorkspace(id), id);
     assert.equal(b.attrs['data-workspace'], id);
-    assert.equal(b.attrs['data-theme'], 'dark');
+    assert.equal(b.attrs['data-theme'], id === 'athlete' ? 'dark' : 'light');
     assert.equal(b.storage.get('fc_workspace'), id);
   }
   assert.notEqual(b.vars['--accent'], accent);

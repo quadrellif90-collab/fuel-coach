@@ -244,30 +244,29 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await expect(picker).toBeVisible();
   await page.locator('#view-admin .kv').first().waitFor();
   const themes = [
-    ['desk', 'Da gestire'],
-    ['calendar', 'Calendario e piani'],
-    ['athlete', 'Scheda atleta'],
-    ['review', 'Revisioni da gestire'],
-    ['race', 'Pianifica una gara'],
-    ['settings', 'Preferenze di lavoro']
+    ['desk', 'Scrivania', '#view-atleti', 'Riepilogo atleta'],
+    ['calendar', 'Agenda', '#view-calendario'],
+    ['athlete', 'Performance', '#view-atleta', 'Scheda atleta'],
+    ['review', 'Confronto', '#view-inbox'],
+    ['race', 'Endurance', '#view-atleta'],
+    ['settings', 'Console', '#view-admin']
   ];
-  for (const [id, label] of themes) {
-    await picker.selectOption(id);
+  for (const [id, label, landing, overview] of themes) {
+    await picker.selectOption({label});
     await expect(page.locator('html')).toHaveAttribute('data-workspace', id);
     await expect(picker).toHaveValue(id);
     if (id === 'settings') {
       await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
-      const modes = page.locator('#view-admin').getByRole('group', {name:'Aspetto', exact:true});
-      const dark = modes.getByRole('radio', {name:'Scuro'});
-      await dark.press('Space');
-      await expect(dark).toBeChecked();
-      await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-      await modes.getByRole('radio', {name:'Chiaro'}).press('Space');
-      await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+      await expect(page.locator('#view-admin [data-theme-preference]')).toHaveCount(0);
+    } else {
+      await expect(page.locator('#adminInterfaceGuide h2')).toHaveText(label);
+      await page.getByRole('button', { name:'Apri la schermata del tema' }).press('Enter');
+      await expect(page.locator(landing)).toBeVisible();
     }
-    else await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', id === 'athlete' ? 'dark' : 'light');
     await page.locator('#nav [data-nav="atleti"]').click();
-    await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
+    if (overview) await expect(page.getByRole('complementary', { name: overview, exact: true })).toBeVisible();
+    else await expect(page.locator('#view-atleti .workspace-overview')).toHaveCount(0);
     if (id === 'desk') {
       const roster = page.getByRole('region', {name:'Coda atleti'});
       await expect(roster.getByRole('columnheader', {name:'Piano di oggi'})).toBeVisible();
@@ -343,7 +342,7 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await noOverflow(page, 'Impostazioni · configurazione');
   await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
   await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
-  await expect(page.getByRole('group', {name:'Aspetto', exact:true})).toBeVisible();
+  await expect(page.locator('#view-admin [data-theme-preference]')).toHaveCount(0);
   await expect(page.locator('#settingsProviders').getByRole('heading',{name:'Servizi collegati'})).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');

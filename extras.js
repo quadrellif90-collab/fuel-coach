@@ -228,8 +228,8 @@
           '<svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg>' +
           (unread ? '<span class="count">' + unread + '</span>' : '') +
         '</button>' +
-        '<button class="iconbtn" data-x-toggle-theme aria-label="Attiva aspetto ' + (document.documentElement.getAttribute('data-theme') === 'dark' ? 'chiaro' : 'scuro') + '">' +
-          '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
+        '<button class="iconbtn" data-act="chooseTheme" aria-label="Temi">' +
+          '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M10 9v11"/></svg>' +
         '</button>' +
         '<button class="iconbtn" data-x-profile="1" aria-controls="profileMenu" aria-expanded="false" aria-label="Profilo">' +
           '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' +
@@ -385,12 +385,18 @@
     var date = view.calDate || X.today();
     var sc = dayScheme(a, weekdayOf(date), date);
     var numbers = sc && FC.model.computeDay(a, sc);
-    return '<div class="athlete-intro"><p class="eyebrow">Piano</p><h1>' + esc(X.dateLabel(date)) + '</h1></div>' +
-      mobileSession(scheduledSession(a, date)) +
-      (numbers ? '<div class="mobile-plan-total"><h2>Piano alimentare</h2><strong>' + X.r0(numbers.target) + ' kcal</strong><p>' +
-        X.r0(numbers.tot.c) + ' g carboidrati · ' + X.r0(numbers.tot.p) + ' g proteine · ' + X.r0(numbers.tot.fat) + ' g grassi</p></div>' : '') +
-      '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
-      '<button class="btn" data-x-hydration="250">Acqua +250 ml</button></div>';
+    var session = scheduledSession(a, date);
+    var today = date === X.today();
+    var logged = (a.foodLog || []).filter(function (row) { return row.date === date; })
+      .reduce(function (sum, row) { return sum + (Number(row.kcal) || 0); }, 0);
+    return '<section class="performance-day"><div class="athlete-intro"><p class="eyebrow">Piano</p><h1>' + esc(X.dateLabel(date)) + '</h1></div>' +
+      mobileSession(session) + (today ? '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
+      '<button class="btn" data-x-hydration="250">Acqua +250 ml</button></div>' : '') +
+      (numbers ? '<div class="mobile-plan-total"><h2>Piano alimentare</h2><strong>' + X.r0(logged) + ' / ' + X.r0(numbers.target) +
+        ' kcal</strong>' + X.progressBar(logged, numbers.target || 1) + '<dl class="day-macros">' +
+        [['Carboidrati', numbers.tot.c], ['Proteine', numbers.tot.p], ['Grassi', numbers.tot.fat]].map(function (item) {
+          return '<div><dt>' + item[0] + '</dt><dd>' + X.r0(item[1]) + ' g</dd></div>';
+        }).join('') + '</dl></div>' : '') + '</section>';
   }
 
   function guidedDay(a, preset, plan, target, eaten, approved, sections) {
@@ -401,8 +407,11 @@
     var actions = '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
       (preset === 'desk' ? '<button class="btn" data-x-hydration="250">Acqua +250 ml</button>' : '') + '</div>';
     function mealRow(meal) {
+      var macros = preset === 'review' ? ['c', 'p', 'fat'].map(function (key) {
+        return X.r0(meal.items.reduce(function (sum, item) { return sum + item[key]; }, 0));
+      }).map(function (amount, index) { return amount + ' g ' + ['C', 'P', 'G'][index]; }).join(' · ') : '';
       return '<li><button class="day-event" type="button" data-x-tab="piano"><strong>' + esc(meal.name) +
-        '</strong><small>' + X.r0(meal.kcal) + ' kcal</small></button></li>';
+        '</strong><small>' + X.r0(meal.kcal) + ' kcal' + (macros ? ' · ' + macros : '') + '</small></button></li>';
     }
     var meals = plan ? plan.meals.map(mealRow).join('') : '';
     var nextMeal = plan && plan.meals.find(function (meal) {
@@ -414,7 +423,8 @@
     });
     var session = mobileSession(scheduledSession(a, date));
     var timeline = meals ? '<section><h2>' + (preset === 'review' ? 'Piano alimentare' : 'Pasti di oggi') +
-      '</h2><ol class="day-events">' + meals + '</ol></section>' : '';
+      '</h2><ol class="day-events">' + meals + '</ol>' + (preset === 'review'
+      ? '<p class="review-daily-total"><strong>Totale pianificato</strong><span>' + X.r0(plan.tot.kcal) + ' kcal</span></p>' : '') + '</section>' : '';
     var calendar = '<section><h2>In programma</h2><ol class="day-events">' +
       (plan ? plan.meals.slice(0, 2).map(mealRow).join('') : '') + '<li>' + session + '</li></ol></section>' +
       (plan ? '<section class="mobile-plan-total"><h2>Totale pianificato</h2><strong>' + X.r0(target) + ' kcal</strong></section>' : '');
@@ -1090,14 +1100,9 @@
     if (contact.pref && contact.pref.telegram) channels.push('Telegram');
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
     var settings = FC.workspace() === 'settings';
-    var theme = '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Aspetto dell’interfaccia">' +
-      ['system', 'light', 'dark'].map(function (mode, i) {
-        return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
-      }).join('') + '</select></label>';
     var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
-    var appearance = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
-      (settings && window.FCTheme && window.FCTheme.modePicker ? window.FCTheme.modePicker('athlete-theme') : theme);
-    var cards = settings ? '<section class="settings-section"><header><h2>Aspetto</h2></header><div class="settings-action">' + appearance +
+    var picker = window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '';
+    var cards = settings ? '<section class="settings-section"><header><h2>Interfaccia</h2></header><div class="settings-action">' + picker +
       '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
       '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +
       '<section class="settings-section"><header><h2>Sicurezza accesso</h2></header><div class="settings-action">' +
@@ -1115,7 +1120,7 @@
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
         (settings ? '' : channelsAction) +
         '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
-        (settings ? '' : appearance) +
+        (settings ? '' : picker) +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
@@ -1376,16 +1381,6 @@
       if (window.FCTheme && window.FCTheme.setLayout) window.FCTheme.setLayout(wanted);
       X.toast(wanted === 'desktop' ? 'Versione desktop' : 'Versione mobile');
       setTimeout(function () { location.reload(); }, 250);
-      return;
-    }
-
-    var toggleTheme = t.closest('[data-x-toggle-theme]');
-    if (toggleTheme) {
-      var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      FC.setThemeMode(current);
-      try { localStorage.setItem('fc_theme', current); } catch (err) { /* nulla */ }
-      if (window.FCTheme) window.FCTheme.refreshMode();
-      X.render();
       return;
     }
 
@@ -1663,11 +1658,10 @@
       ['x-tab-profilo', 'Profilo e impostazioni'],
       ['x-channels', 'Canali e notifiche'],
       ['x-layout', desktopNow ? 'Passa alla versione mobile' : 'Passa alla versione desktop'],
-      ['x-toggle', 'Cambia tema'],
       ['x-logout', 'Esci']
     ];
     menu.innerHTML = items.map(function (item) {
-      var attr = item[0] === 'x-channels' ? 'data-x-channels="1"' : (item[0] === 'x-layout' ? 'data-x-layout="' + (desktopNow ? 'mobile' : 'desktop') + '"' : (item[0] === 'x-toggle' ? 'data-x-toggle-theme' : (item[0] === 'x-logout' ? 'data-x-logout="1"' : 'data-x-tab="' + item[0].replace('x-tab-', '') + '"')));
+      var attr = item[0] === 'x-channels' ? 'data-x-channels="1"' : (item[0] === 'x-layout' ? 'data-x-layout="' + (desktopNow ? 'mobile' : 'desktop') + '"' : (item[0] === 'x-logout' ? 'data-x-logout="1"' : 'data-x-tab="' + item[0].replace('x-tab-', '') + '"'));
       return '<button ' + attr + ' class="' + (item[0] === 'x-logout' ? 'danger' : '') + '">' + esc(item[1]) + '</button>';
     }).join('');
     menu.classList.add('on');
@@ -1723,7 +1717,7 @@
   window.FCAthlete = {
     render: render,
     start: start,
-    setPreviewTab: function (tab) { view.tab = tab; },
+    setThemeTab: function (tab) { view.tab = tab; view.more = false; closePopover(); },
     current: currentAthlete,
     resetDay: function (index) { view.day = index; }
   };

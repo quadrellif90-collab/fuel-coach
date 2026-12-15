@@ -4,6 +4,24 @@ I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
+## Ripresa 5.69.1 · temi e schermate iniziali
+
+- Scrivania (`desk`), Agenda (`calendar`), Performance (`athlete`),
+  Confronto (`review`), Endurance (`race`) e Console (`settings`) sono i nomi
+  mostrati nell’app. Gli identificativi conservano le scelte già salvate.
+- Ogni tema ha una palette completa. Performance riprende il fondo scuro del
+  mockup. La vecchia preferenza `fc_theme` viene ignorata nei sei temi.
+- **Temi → Applica e apri** e **Anteprima per ruolo** condividono la scelta
+  della schermata iniziale. I ruoli staff vedono la sequenza Endurance come
+  consultazione sulle gare approvate. L’atleta ha la propria checklist.
+- La pagina Atleti ha il pannello laterale nei soli temi Scrivania e
+  Performance. Il tema Confronto mostra macronutrienti per pasto e totale
+  sul telefono. Performance mostra seduta, azioni rapide e progresso del
+  giorno selezionato.
+- La [verifica visiva 5.69.1](mockup/verifica-5.69.1.md) mappa i nuovi nomi ai
+  mockup originali, include le catture aggiornate e indica le differenze
+  ancora aperte.
+
 ## Ripresa 5.69.0 · strutture desktop e telefono
 
 - Il selettore **Tema** presenta i sei design approvati. **Aspetto** è una

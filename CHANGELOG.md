@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.69.1
+
+- Scrivania, Agenda, Performance, Confronto, Endurance e Console. Ogni tema applica colori e contrasto del proprio layout.
+- Dal comando Temi si può applicare il tema e aprire la relativa schermata per il proprio ruolo.
+- La lista Atleti mostra il riepilogo laterale in Scrivania e Performance. Le altre schermate hanno un ingresso dedicato.
+- Aggiornati il piano mobile Performance, il riepilogo nutrizionale Confronto e il piano gara Endurance per lo staff.
+
 ## 5.69.0
 
 - Sei temi con struttura e navigazione proprie. Aspetto chiaro e scuro resta nelle preferenze di visualizzazione.

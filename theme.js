@@ -30,12 +30,12 @@
   var WORKSPACE_KEY = 'fc_workspace';
   var WORKSPACES = {
     classic: { label: 'Classico' },
-    desk: { label: 'Banco di lavoro', palette: { cream: '#F6F1E8', red: '#A73D18', charcoal: '#35291F' } },
-    calendar: { label: 'Calendario integrato', palette: { cream: '#F2EBF9', red: '#5533A9', charcoal: '#251841' } },
-    athlete: { label: 'Vista atleta', palette: { cream: '#EEF1E5', red: '#4C6427', charcoal: '#1C251A' } },
-    review: { label: 'Revisioni', palette: { cream: '#EDF2FF', red: '#2247BE', charcoal: '#172550' } },
-    race: { label: 'Giorno gara', palette: { cream: '#F7EEDB', red: '#245A46', charcoal: '#102F27' } },
-    settings: { label: 'Impostazioni', palette: { cream: '#F8EBF0', red: '#82304E', charcoal: '#3A1D2D' } }
+    desk: { label: 'Scrivania', description: 'Coda atleti, priorità e riepilogo di oggi.', palette: { cream: '#F6F1E8', red: '#A73D18', charcoal: '#35291F' } },
+    calendar: { label: 'Agenda', description: 'Allenamenti e piani alimentari sulla stessa settimana.', palette: { cream: '#F2EBF9', red: '#5533A9', charcoal: '#251841' } },
+    athlete: { label: 'Performance', description: 'Scheda atleta con energia, pasti e carico di allenamento.', palette: { cream: '#EEF1E5', red: '#4C6427', charcoal: '#1C251A' } },
+    review: { label: 'Confronto', description: 'Coda di revisione e piani affiancati.', palette: { cream: '#EDF2FF', red: '#2247BE', charcoal: '#172550' } },
+    race: { label: 'Endurance', description: 'Piano gara, rifornimenti e copia offline.', palette: { cream: '#F7EEDB', red: '#245A46', charcoal: '#102F27' } },
+    settings: { label: 'Console', description: 'Account, sicurezza e servizi collegati.', palette: { cream: '#F8EBF0', red: '#82304E', charcoal: '#3A1D2D' } }
   };
   var selectedWorkspace = 'classic';
   var currentSitePalette = null;
@@ -50,6 +50,7 @@
   }
 
   function workspace() { return selectedWorkspace; }
+  function workspaceInfo(id) { return WORKSPACES[workspaceId(id)]; }
 
   function workspacePalette(base) {
     return WORKSPACES[selectedWorkspace].palette || base;
@@ -316,41 +317,18 @@
     } catch (e) { return 'system'; }
   }
 
-  function modePicker(group) {
-    var pref = preference();
-    return '<fieldset class="settings-theme"><legend>Aspetto</legend><div>' +
-      [['system', 'Sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(function (item) {
-        return '<label><input type="radio" name="' + group + '" value="' + item[0] + '" data-theme-preference' +
-          (pref === item[0] ? ' checked' : '') + '><span>' + item[1] + '</span></label>';
-      }).join('') + '</div></fieldset>';
-  }
-
   function setMode(value, remember) {
     var pref = value === 'light' || value === 'dark' ? value : 'system';
     if (remember !== false) {
       try { localStorage.setItem('fc_theme', pref); } catch (e) { /* archivio non disponibile */ }
     }
     var media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    var mode = pref;
-    if (pref === 'system') {
-      mode = selectedWorkspace === 'classic' ? (media && media.matches ? 'dark' : 'light') :
-        selectedWorkspace === 'athlete' ? 'dark' : 'light';
-    }
+    var mode = selectedWorkspace === 'classic'
+      ? pref === 'system' ? (media && media.matches ? 'dark' : 'light') : pref
+      : selectedWorkspace === 'athlete' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', mode);
     document.documentElement.style.colorScheme = mode;
     apply(workspacePalette(currentSitePalette || stored()), mode);
-    Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (button) {
-      button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
-      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (control) {
-      if (control.type === 'radio') control.checked = control.value === pref;
-      else control.value = pref;
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-x-toggle-theme]'), function (button) {
-      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
-      button.setAttribute('title', 'Aspetto ' + (mode === 'dark' ? 'scuro' : 'chiaro') + ' attivo');
-    });
     return mode;
   }
 
@@ -467,7 +445,6 @@
           if (event.key === 'fc_theme' || event.key === STORAGE_KEY || event.key === null) setMode(preference(), false);
         });
         document.addEventListener('change', function (event) {
-          if (event.target.matches('[data-theme-preference]')) setMode(event.target.value);
           if (event.target.matches('[data-workspace-preference]')) setWorkspace(event.target.value);
         });
       }
@@ -497,13 +474,13 @@
     apply: apply,
     boot: boot,
     preference: preference,
-    modePicker: modePicker,
     setMode: setMode,
     setPalette: setPalette,
     refreshMode: refreshMode,
     stored: stored,
     workspace: workspace,
     workspaceId: workspaceId,
+    workspaceInfo: workspaceInfo,
     setWorkspace: setWorkspace,
     workspacePicker: workspacePicker,
     workspaceOptions: workspaceOptions,
