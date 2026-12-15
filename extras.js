@@ -228,7 +228,7 @@
           '<svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg>' +
           (unread ? '<span class="count">' + unread + '</span>' : '') +
         '</button>' +
-        '<button class="iconbtn" data-x-toggle-theme aria-label="Attiva tema ' + (document.documentElement.getAttribute('data-theme') === 'dark' ? 'chiaro' : 'scuro') + '">' +
+        '<button class="iconbtn" data-x-toggle-theme aria-label="Attiva aspetto ' + (document.documentElement.getAttribute('data-theme') === 'dark' ? 'chiaro' : 'scuro') + '">' +
           '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
         '</button>' +
         '<button class="iconbtn" data-x-profile="1" aria-controls="profileMenu" aria-expanded="false" aria-label="Profilo">' +
@@ -328,8 +328,32 @@
       (view.tab === 'piano' && FC.workspace() === 'athlete') || (view.tab === 'profilo' && FC.workspace() === 'settings');
     var intro = context && !focused ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' :
       view.tab === 'profilo' && focused ? '<div class="athlete-intro"><h1>Impostazioni</h1></div>' : '';
-    host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content">' + intro + body + '</div></div>' +
-      '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
+    var content = host.querySelector('.athlete-content');
+    if (!content) {
+      host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content"></div></div>' +
+        '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
+      content = host.querySelector('.athlete-content');
+    } else {
+      /* Mantiene i controlli in uso durante l’arrivo di dati asincroni. */
+      var chrome = document.createElement('template');
+      chrome.innerHTML = topbar(a) + tabbar();
+      var nextHeader = chrome.content.firstElementChild;
+      var nextNav = nextHeader.nextElementSibling;
+      var header = host.firstElementChild;
+      var nav = host.querySelector('.athlete-nav');
+      if (!header.isEqualNode(nextHeader)) header.replaceWith(nextHeader);
+      if (!nav.isEqualNode(nextNav)) {
+        var active = nav.contains(document.activeElement) && document.activeElement;
+        var tab = active && active.getAttribute('data-x-tab');
+        nav.replaceWith(nextNav);
+        if (active) {
+          var next = tab && nextNav.querySelector('[data-x-tab="' + tab + '"]');
+          if (!next || !next.getClientRects().length) next = nextNav.querySelector('[data-x-more]');
+          if (next) next.focus({ preventScroll: true });
+        }
+      }
+    }
+    content.innerHTML = intro + body;
     if (view.tab === 'gara' && window.FCProductView) FCProductView.bindRacePage(host);
   }
 
