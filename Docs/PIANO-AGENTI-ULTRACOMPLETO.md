@@ -151,6 +151,52 @@ Registrare ogni decisione in `Docs/DECISIONI.md` o sezione equivalente con data,
 
 Natale/Capodanno: carico ridotto, niente lancio pilota. Ogni venerdì: demo/prova, metriche, blocchi, una priorità settimana successiva.
 
+### 4.1 Esecuzione parallela dentro i 90 giorni
+
+Decisione proprietario del 15/12/2026: mantenere l'orizzonte di 90 giorni, ma parallelizzare le tranche per usare il tempo come margine di qualità, non come attesa sequenziale. Le date finali non cambiano; cambia l'ordine di avvio.
+
+Quattro binari possono lavorare in parallelo, con un coordinatore che integra e protegge `main`:
+
+| Binario | Responsabilità | Attività iniziali | Non deve toccare senza coordinamento |
+|---|---|---|---|
+| A — Sicurezza/Ops | Auth, permessi, backup, staging, monitoraggio, CI | SEC-01..12, OPS-01..05, OPS-08 | Schema dati, deploy produzione, segreti/provider |
+| B — Percorso quotidiano | Pasti rimanenti, diario/barcode, gara mobile, UX atleta/staff | DAY-01..06, FOOD-01..04, RACE-01..03, UX-01..03 | Permessi server, notifiche provider |
+| C — Integrazioni/Notifiche | Servizi collegati, sync, Telegram/email/push, coda | INT-01..04, INT-09..11, NOT-01..03, NOT-05 | Modello dati atleta, consensi, chiavi |
+| D — Pilota/Commerciale | Reclutamento, benchmark, privacy/legale, packaging, vendita | PIL-01..03, BENCH-01, PRIV-01..04, COM-01..03 | Claim pubblici, contratti, dati reali |
+
+Regole di parallelizzazione:
+
+1. **WIP limit:** massimo una tranche attiva per binario e massimo quattro PR aperte di lavoro, oltre PR #22 documentale. Se una PR aspetta revisione da più di due giorni lavorativi, il binario aiuta a chiuderla prima di aprirne un'altra.
+2. **Branch per binario/tranche:** nomi espliciti, per esempio `agent/sec-permessi`, `agent/day-pasti-rimanenti`, `agent/int-strava-intervals`, `agent/pilot-prep`. Nessun binario scrive direttamente su `main`.
+3. **Contratti prima del codice condiviso:** permessi, API proposta pasti, stato sync, eventi notifiche e schema dati vanno concordati in issue/PR documentale prima che due binari li implementino in modi diversi.
+4. **Integrazione frequente:** ogni binario aggiorna il ramo con `main` almeno due volte a settimana; conflitti su `server.js`, `app.js`, `access.js`, `Docs/AGENT-HANDOFF.md` vanno risolti dal coordinatore, non con merge cieco.
+5. **Prove indipendenti:** ogni binario porta test e prove proprie; il coordinatore esegue smoke integrato su staging prima di proporre merge su `main`.
+6. **Decisioni entro 24 ore:** D-01..D-05 sono il percorso critico iniziale. Se manca decisione, applicare default e registrarlo.
+7. **Pilota non aspetta P1:** reclutamento, baseline, benchmark e documenti legali partono mentre A/B/C costruiscono; il pilota con dati reali parte solo dopo gate sicurezza/privacy/backup.
+8. **Vendita non aspetta perfezione:** packaging, prezzo e conversazioni founding partono durante il pilota; claim e contratti usano solo prove disponibili.
+9. **Margine protetto:** il tempo guadagnato dal parallelismo va a prove reali, correzioni pilota, documentazione e supporto, non ad aggiungere P2 non richiesti.
+
+Sequenza parallela consigliata:
+
+| Periodo | Binario A | Binario B | Binario C | Binario D | Integrazione |
+|---|---|---|---|---|---|
+| 16–22/12/2026 | SEC-01..12 | DAY-01 specifica, FOOD-01 disegno | INT-01 matrice, NOT-01 prova Telegram | D-01..05, PIL-01 lista contatti | Gate permessi/decisioni |
+| 23/12/2026–05/01/2027 | OPS-01..05, OPS-08 | DAY-02 motore, FOOD-02 diario | INT-02/03, NOT-03 email | PIL-02 baseline, PRIV-01, BENCH-01 | Staging + restore + smoke |
+| 06–26/01/2027 | SEC-13..21, OPS-06/09/10 | DAY-03..06, RACE-01..03, UX-01..03 | INT-04/09..11, NOT-02/05 | PIL-03, COM-01..03, DOC-03 | Percorso quotidiano end-to-end |
+| 27/01–23/02/2027 | Supporto pilota, incidenti, backup | Correzioni attriti pilota | Sync/notifiche reali | PIL-04..06, COM-08 pipeline | Rapporto pilota settimanale |
+| 24/02–15/03/2027 | Hardening da evidenze | P1 richiesti da clienti | Integrazioni richieste | COM-04..09, BENCH-02 | Decisione scala/architettura |
+
+Gate non parallelizzabili:
+
+- merge su `main` e deploy produzione;
+- migrazioni schema e restore;
+- cambi permessi/auth;
+- attivazione provider con credenziali reali;
+- avvio pilota con dati reali;
+- claim pubblici e contratti.
+
+Questi gate richiedono coordinatore, prove sullo SHA candidato e autorizzazione proprietario quando previsto da `AGENTS.md`.
+
 
 ## 5. Epic 0 — Governance, verità e coordinamento agenti
 
