@@ -310,6 +310,15 @@
     } catch (e) { return 'system'; }
   }
 
+  function modePicker(group) {
+    var pref = preference();
+    return '<fieldset class="settings-theme"><legend>Tema</legend><div>' +
+      [['system', 'Sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(function (item) {
+        return '<label><input type="radio" name="' + group + '" value="' + item[0] + '" data-theme-preference' +
+          (pref === item[0] ? ' checked' : '') + '><span>' + item[1] + '</span></label>';
+      }).join('') + '</div></fieldset>';
+  }
+
   function setMode(value, remember) {
     var pref = value === 'light' || value === 'dark' ? value : 'system';
     if (remember !== false) {
@@ -324,7 +333,10 @@
       button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
       button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
     });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (select) { select.value = pref; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (control) {
+      if (control.type === 'radio') control.checked = control.value === pref;
+      else control.value = pref;
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-x-toggle-theme]'), function (button) {
       button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
       button.setAttribute('title', 'Tema ' + (mode === 'dark' ? 'scuro' : 'chiaro') + ' attivo');
@@ -475,6 +487,7 @@
     apply: apply,
     boot: boot,
     preference: preference,
+    modePicker: modePicker,
     setMode: setMode,
     setPalette: setPalette,
     refreshMode: refreshMode,

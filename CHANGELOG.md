@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.69.0
+
+- Navigazione dedicata ai preset e testate più compatte.
+- Elenco persistente nella scheda staff, anche cambiando sottoscheda o atleta.
+- Testata calendario con comandi e collegamento alla revisione del giorno.
+- Sequenza gara in primo piano e impostazioni con servizi nella vista account.
+- Schermate rapide della giornata per Banco, Calendario e Revisioni.
+
 ## 5.68.0
 
 - Banco di lavoro a tabella con priorità e azioni operative.

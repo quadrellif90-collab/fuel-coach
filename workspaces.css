@@ -331,7 +331,7 @@ html[data-workspace="athlete"] .workspace-roster-person { display: flex; align-i
 html[data-workspace="athlete"] .workspace-toolbar { display: grid; align-items: start; gap: .5rem; }
 html[data-workspace="athlete"] .workspace-athlete-identity { margin-block: 0 1rem; }
 html[data-workspace="athlete"] .workspace-athlete-identity h3 { font: 800 clamp(1.3rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spacing: -.025em; text-transform: none; }
-html[data-workspace="athlete"][data-theme="dark"] #view-atleti {
+html[data-workspace="athlete"][data-theme="dark"] :is(#view-atleti,#view-atleta) {
   --accent: #c9ef5a;
   --accent-ink: #192010;
   --accent-dark: #d7f778;
@@ -393,4 +393,142 @@ html[data-workspace="settings"] .admin-interface-links [aria-pressed="true"] { b
 }
 @media (max-width: 910px) {
   .review-compare { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* La struttura segue il riferimento di ciascuna interfaccia. */
+.workspace-primary-nav { display: grid; gap: .3rem; }
+.workspace-nav-more { position: relative; }
+.workspace-nav-more summary,
+.athlete-extra-tabs summary,
+.athlete-detail-actions summary,
+.settings-tools summary,
+.race-options summary,
+.day-extra summary { cursor: pointer; min-height: 44px; padding: .6rem .75rem; }
+.workspace-nav-more summary { display: flex; align-items: center; gap: .6rem; font-weight: 650; color: var(--studio-rail-ink); }
+.workspace-nav-more summary svg { width: 18px; height: 18px; }
+.workspace-nav-more > div { background: var(--studio-rail); border: 1px solid var(--studio-rail-line); padding: .35rem; border-radius: .65rem; }
+.nav .workspace-nav-more button { width: 100%; }
+.desk-change { border-top: 1px solid var(--line); padding-block-start: .45rem; }
+.desk-change-values { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: .35rem; }
+.desk-change-values div { padding: .5rem; border-radius: .6rem; }
+.desk-change-values div:last-child { background: var(--accent-soft); }
+.desk-change-values strong { display: block; font-size: clamp(.85rem,2vw,1.3rem); color: var(--accent-dark); }
+.desk-change-values small { color: var(--muted); }
+.review-heading-date { margin: .25rem 0 0; color: var(--muted); }
+.review-inbox { margin-block: 1rem; border: 1px solid var(--line); border-radius: .7rem; }
+.review-inbox > summary { cursor: pointer; min-height: 44px; padding: .65rem .85rem; font-weight: 750; }
+.review-inbox[open] { padding-block-end: 1rem; }
+.review-inbox[open] > :not(summary) { margin-inline: .85rem; }
+.review-steps li { position: relative; }
+.review-steps li::before { content: ""; position: absolute; width: .72em; height: .72em; top: -.49em; left: calc(50% - .36em); border-radius: 100%; background: var(--card); border: 2px solid currentColor; }
+.review-steps [aria-current]::before { background: var(--accent); }
+.calendar-heading { display: flex; justify-content: space-between; align-items: end; gap: .85rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.calendar-heading h1 { margin: 0 0 .25rem; font-size: 1rem; text-transform: uppercase; letter-spacing: .075em; color: var(--accent-dark); }
+.calendar-heading .calendar-period { color: var(--ink); font-size: clamp(2rem,4vw,3.55rem); font-weight: 800; letter-spacing: -.05em; line-height: 1.1; }
+.calendar-heading-actions, .calendar-steps, .calendar-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem; }
+.calendar-heading-actions label { margin: 0; }
+.calendar-filters { margin: 0 0 .95rem; }
+.calendar-filters select { width: auto; max-width: 100%; }
+html[data-workspace="calendar"] .integrated-week { box-shadow: none; padding: .7rem; }
+html[data-workspace="calendar"] .integrated-week table { min-width: 42rem; }
+html[data-workspace="calendar"] .integrated-week th[scope="col"]:first-child { color: var(--muted); }
+html[data-workspace="calendar"] .integrated-week td { padding: .75rem .45rem; }
+html[data-workspace="calendar"] .integrated-week [data-cal-inspect][aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
+.athlete-detail-roster { min-width: 0; }
+.athlete-detail-roster h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
+.athlete-detail-roster h2 small { margin-inline-start: .5rem; color: var(--muted); font-size: .72em; }
+.athlete-detail-results { display: grid; gap: .25rem; max-height: 58vh; overflow-y: auto; margin-block: .7rem 0; }
+.athlete-detail-results button { width: 100%; min-width: 0; color: var(--ink); border: 0; border-radius: .55rem; background: transparent; padding: .45rem; }
+.athlete-detail-results button[hidden] { display: none; }
+.athlete-detail-results button[aria-pressed="true"] { color: var(--accent-dark); background: var(--accent-soft); }
+.athlete-detail-main { min-width: 0; }
+.athlete-detail-main .athlete-cols { display: block; }
+.athlete-detail-main .athlete-cols-nav { position: static; display: flex; flex-flow: row wrap; gap: .2rem; }
+.athlete-detail-main .athlete-cols-nav button { flex: 0 0 auto; width: auto; white-space: normal; }
+.athlete-detail-main .athlete-cols-nav .on { background: var(--accent-soft); }
+.athlete-extra-tabs { flex: 1 1 8rem; }
+.athlete-extra-tabs > div, .athlete-detail-actions .head-tools { display: flex; flex-wrap: wrap; gap: .35rem; }
+.athlete-detail-actions { position: relative; }
+.athlete-detail-actions[open] .head-tools { padding: .45rem; background: var(--card); border: 1px solid var(--line); border-radius: .55rem; }
+.workspace-athlete-summary { min-width: 0; }
+.workspace-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.workspace-today-grid > section { padding: .8rem; border: 1px solid var(--line); border-radius: .75rem; }
+.workspace-today-grid .workspace-intake { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; background: transparent; padding: 0; }
+.workspace-energy-ring { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 5.5rem; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--panel) 80%, transparent 82%), conic-gradient(var(--accent) var(--intake), var(--accent-soft) 0); }
+.workspace-energy-ring strong { font-size: 1.25rem; line-height: 1.1; }
+.workspace-quick-load .input { width: 100%; }
+.workspace-quick-load p { margin: .6rem 0 0; }
+.settings-theme { border: 0; padding: 0; margin: .5rem 0; min-width: 0; }
+.settings-theme legend { margin-bottom: .35rem; font-weight: 650; }
+.settings-theme > div { display: inline-flex; flex-wrap: wrap; gap: .15rem; padding: .2rem; background: var(--accent-soft); border-radius: .5rem; }
+.settings-theme label { position: relative; cursor: pointer; }
+.settings-theme input { position: absolute; opacity: 0; }
+.settings-theme span { display: block; padding: .42rem .65rem; border-radius: .35rem; }
+.settings-theme input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.settings-theme input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -2px; }
+.settings-tools { border: 1px solid var(--line); border-radius: .6rem; background: var(--card); }
+.settings-tools .admin-sections { padding: .4rem; }
+.settings-tools summary { font-weight: 700; }
+html[data-workspace="settings"] #view-admin .admin-workspace { display: block; padding: clamp(.85rem,3vw,2rem); }
+html[data-workspace="settings"] #view-admin .admin-interface-guide { display: block; padding: 0; background: transparent; border: 0; }
+html[data-workspace="settings"] #view-admin .admin-interface-guide h2,
+html[data-workspace="settings"] #view-admin .admin-interface-guide p { display: none; }
+html[data-workspace="settings"] #view-admin .admin-interface-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap: .2rem; padding: .3rem; background: var(--accent-soft); border-radius: .7rem; }
+html[data-workspace="settings"] #view-admin .admin-interface-links button { border-color: transparent; }
+html[data-workspace="settings"] #view-admin #adminBody { padding: 1rem 0 0; }
+html[data-workspace="settings"] #settingsProviders .card { padding: 0 0 .75rem; }
+html[data-workspace="settings"] #settingsProviders .card-head { padding: .7rem 1rem; background: var(--accent-soft); }
+html[data-workspace="settings"] #settingsProviders .provider-list { padding-inline: 1rem; }
+html[data-workspace="settings"] #settingsProviders .provider-list + button { margin-inline: 1rem; }
+.race-page-title { font: 800 clamp(2rem,4vw,3.4rem)/1.08 Georgia,serif; margin: 0; letter-spacing: -.04em; }
+.race-page .race-hero-compact { padding: 0; margin-bottom: .95rem; border: 0; background: transparent; display: grid; gap: .25rem; }
+.race-page .race-hero-compact h2 { margin: 0; text-transform: none; letter-spacing: -.02em; font-size: clamp(1.05rem,3vw,1.9rem); }
+.race-page .race-when { margin: 0; }
+.race-page .race-chips { margin: 0; }
+.race-page .race-copy { margin-block: 0 .7rem; background: var(--accent-soft); }
+.race-page .race-copy .btn { max-width: 100%; white-space: normal; }
+.race-options, .day-extra { border: 1px solid var(--line); border-radius: .65rem; margin-block: 1rem; padding: .25rem .55rem; }
+.guided-day { display: grid; gap: .8rem; max-width: 54rem; }
+.guided-day .today-heading { margin: 0; }
+.guided-day h2 { margin: 0 0 .35rem; }
+.day-event { width: 100%; min-width: 0; display: grid; gap: .15rem; text-align: left; min-height: 56px; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--card); color: var(--ink); }
+.day-event :is(span,small) { color: var(--muted); }
+.day-events { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.day-fast-actions { display: grid; gap: .45rem; margin-block: .5rem; }
+.day-fast-actions .btn { min-height: 46px; }
+.mobile-plan-total { margin: .55rem 0; padding: .75rem .9rem; border-radius: .75rem; background: var(--accent-soft); }
+.mobile-plan-total h2 { margin: 0; font-size: 1rem; }
+.mobile-plan-total strong { font-size: 1.5rem; }
+
+@media (min-width: 780px) {
+  .athlete-detail-layout { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+  .athlete-detail-roster { position: sticky; top: .75rem; }
+  .race-page .race-hero-compact { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); column-gap: 1rem; }
+  .race-page .race-hero-compact h2 { grid-column: 1; grid-row: 2; }
+  .race-page .race-hero-compact .race-when { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; }
+  .race-page .race-chips { justify-self: end; }
+}
+@media (min-width: 1050px) {
+  html:is([data-workspace="desk"],[data-workspace="calendar"],[data-workspace="race"]) .side { padding-block: .45rem; }
+  html:is([data-workspace="desk"],[data-workspace="calendar"],[data-workspace="race"]) .side .nav { gap: .45rem; }
+  html:is([data-workspace="desk"],[data-workspace="calendar"],[data-workspace="race"]) .workspace-primary-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; }
+  html:is([data-workspace="desk"],[data-workspace="calendar"],[data-workspace="race"]) .workspace-nav-more > div { position: absolute; z-index: 20; inset-inline-start: 0; min-width: 12rem; }
+  html[data-workspace="athlete"] { --shell: 78px; }
+  html[data-workspace="athlete"] .side .brand > span:not(.mark),
+  html[data-workspace="athlete"] .side .workspace-search :is(span,kbd),
+  html[data-workspace="athlete"] .workspace-primary-nav button :is(span,em),
+  html[data-workspace="athlete"] .workspace-nav-more summary span,
+  html[data-workspace="athlete"] .side .copyline { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-workspace="athlete"] .workspace-primary-nav button,
+  html[data-workspace="athlete"] .workspace-nav-more summary { justify-content: center; padding-inline: .5rem; }
+  html[data-workspace="athlete"] .side .workspace-search::before { content: "⌕"; font-size: 1.5rem; }
+  html[data-workspace="athlete"] .workspace-nav-more > div { position: absolute; z-index: 21; inset-inline-start: 100%; top: 0; min-width: 12rem; }
+  html[data-workspace="athlete"] .side-actions :is(#themeBtnSide,[data-act="x-channels"],#backupBtn,[data-act="changePass"],#logoutBtn) { display:none !important; }
+}
+@media (max-width: 779px) {
+  .athlete-detail-roster { margin-bottom: 1rem; }
+  .athlete-detail-results { max-height: 9.5rem; }
+  .race-page .fuel-checklist header { display: grid; }
+  .race-page .fuel-checklist header button { width: 100%; }
+  body[data-role="atleta"]:has(.guided-day) .athlete-content { padding-bottom: .5rem; }
 }

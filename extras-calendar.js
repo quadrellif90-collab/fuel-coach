@@ -74,7 +74,7 @@
     return !occ.athleteIds.length || occ.athleteIds.indexOf(view.athleteId) >= 0;
   }
 
-  function toolbar() {
+  function toolbar(periodTitle) {
     var modes = [['giorno', 'Giorno'], ['settimana', 'Settimana'], ['mese', 'Mese']];
     var athleteOptions = '<option value="">Tutti gli atleti</option>' + athletes().map(function (a) {
       return '<option value="' + esc(a.id) + '"' + (view.athleteId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>';
@@ -87,6 +87,23 @@
       modes.map(function (mode) {
         return '<option value="' + mode[0] + '"' + (view.mode === mode[0] ? ' selected' : '') + '>' + mode[1] + '</option>';
       }).join('') + '</select></label>';
+    var steps = '<div class="calendar-steps">' +
+      '<button class="btn sm" aria-label="Periodo precedente" data-cal-shift="-1">‹</button>' +
+      '<button class="btn sm" data-cal-today="1">Oggi</button>' +
+      '<button class="btn sm" aria-label="Periodo successivo" data-cal-shift="1">›</button></div>';
+    var filtersHtml = '<select class="input" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select>' +
+      '<select class="input" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select>';
+    var addEvent = '<button class="btn primary" data-cal-new="1">Nuovo evento</button>';
+    if (integrated) {
+      var selected = (X.state().nutritionReviews || []).find(function (entry) {
+        return entry.athleteId === view.athleteId && entry.date === view.anchor && entry.status !== 'approved';
+      });
+      var action = selected ? '<button class="btn primary" data-review-jump="' +
+        esc(selected.athleteId + '|' + selected.date) + '">Rivedi piano</button>' : addEvent;
+      return '<div class="calendar-heading"><div><h1>Calendario</h1><p class="calendar-period">' + esc(periodTitle) +
+        '</p></div><div class="calendar-heading-actions">' + steps + chooseMode + action + '</div></div>' +
+        '<div class="calendar-filters">' + filtersHtml + (selected ? addEvent : '') + '</div>';
+    }
     return '<div class="card calendar-toolbar"><div class="card-head">' +
         (integrated ? chooseMode : '<div class="tabs" style="margin:0">' + modes.map(function (m) {
           return '<button data-cal-mode="' + m[0] + '" class="' + (view.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>';
@@ -373,13 +390,19 @@
     var integrated = FC.workspace() === 'calendar';
     if (!view.modeChosen) view.mode = integrated ? 'settimana' : 'mese';
     var bounds = range();
-    var subtitle = integrated && view.mode === 'settimana' ? '<p class="calendar-period">' +
-      esc(X.dateLabel(bounds.from)) + ' – ' + esc(X.dateLabel(bounds.to)) + '</p>' : '';
+    var month = new Intl.DateTimeFormat('it-IT', {month:'long', timeZone:'UTC'});
+    var date = new Date(view.anchor + 'T12:00:00Z');
+    var first = new Date(bounds.from + 'T12:00:00Z');
+    var last = new Date(bounds.to + 'T12:00:00Z');
+    var periodTitle = view.mode === 'settimana' ?
+      first.getUTCDate() + (first.getUTCMonth() === last.getUTCMonth() ? '' : ' ' + month.format(first)) +
+      '–' + last.getUTCDate() + ' ' + month.format(last) :
+      view.mode === 'giorno' ? X.dateLabel(view.anchor) : month.format(date) + ' ' + date.getUTCFullYear();
     host.innerHTML =
-      '<div class="page-head"><div><h1>Calendario</h1>' + subtitle +
+      (integrated ? '' : '<div class="page-head"><div><h1>Calendario</h1>' +
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
-      '</div></div>' +
-      toolbar() +
+      '</div></div>') +
+      toolbar(periodTitle) +
       (view.mode === 'mese' ? monthView() : integrated && view.mode === 'settimana' ? integratedWeek() : listView()) + toolsCard();
   }
 

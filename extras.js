@@ -245,13 +245,21 @@
     var nearRace = window.FCProductView && window.FCProductView.racePick
       ? window.FCProductView.racePick(currentAthlete(), X.today()) : null;
     var raceFirst = FC.workspace() === 'race' || !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
-    var primary = ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
+    var preset = FC.workspace();
+    var primary = preset === 'desk' || preset === 'calendar' ? ['oggi', 'piano', 'diario', 'salute'] :
+      preset === 'athlete' ? ['oggi', 'piano', 'diario'] :
+      preset === 'review' ? ['oggi', 'piano', 'diario', 'profilo'] :
+      preset === 'race' ? ['oggi', 'piano', 'diario', 'gara'] :
+      ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
+    var labels = preset === 'calendar' ? {piano:'Calendario'} : {};
     function link(t) {
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
-        '<svg class="icon" viewBox="0 0 24 24">' + t.icon + '</svg><span>' + t.label + '</span></button>';
+        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + (labels[t.id] || t.label) + '</span></button>';
     }
-    return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + (raceFirst ? ' race-week' : '') + '" aria-label="Navigazione atleta">' +
-      '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) >= 0; }).map(link).join('') + '</div>' +
+    return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + (primary.indexOf('gara') >= 0 ? ' race-week' : '') + '" aria-label="Navigazione atleta">' +
+      '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + primary.map(function (id) {
+        return X.athleteTabs.find(function (item) { return item.id === id; });
+      }).filter(Boolean).map(link).join('') + '</div>' +
       '<div class="nav-secondary" id="athleteMore">' + X.athleteTabs.filter(function (t) { return primary.indexOf(t.id) < 0; }).map(link).join('') + '</div>' +
       '<button class="nav-more' + (primary.indexOf(view.tab) < 0 ? ' on' : '') + '" data-x-more aria-controls="athleteMore" aria-expanded="' + view.more + '">' +
         '<svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>Altro</span></button>' +
@@ -267,7 +275,10 @@
     if (FC.getDay) view.day = FC.getDay();
 
     var body = '';
-    if (view.tab === 'piano') body = tabPiano(a);
+    if (view.tab === 'piano') {
+      body = tabPiano(a);
+      if (FC.workspace() === 'athlete') body = plannedDaySummary(a) + body;
+    }
     else if (view.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, false) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (view.tab === 'diario') body = tabDiario(a);
     else if (view.tab === 'allenamenti') body = tabAllenamenti(a);
@@ -277,8 +288,12 @@
     else if (view.tab === 'profilo') body = tabProfilo(a);
     else body = tabOggi(a);
 
+    var guidedHome = ['desk', 'calendar', 'review'].indexOf(FC.workspace()) >= 0;
     if (window.FCCoaching) {
-      if (view.tab === 'oggi') body = window.FCCoaching.welcome(a) + window.FCCoaching.onboardingCard(a) + body + window.FCCoaching.requestCard(a, false);
+      if (view.tab === 'oggi') {
+        var onboarding = window.FCCoaching.welcome(a) + window.FCCoaching.onboardingCard(a);
+        body = (guidedHome ? body + onboarding : onboarding + body) + window.FCCoaching.requestCard(a, false);
+      }
       if (view.tab === 'piano') body += window.FCCoaching.requestCard(a, false) + window.FCCoaching.versionsCard(a, false);
       if (view.tab === 'allenamenti') body += window.FCCoaching.fuelCard(a, false) + window.FCCoaching.sweatCard(a) + window.FCCoaching.reviewCard(a, false) + window.FCCoaching.confidenceCard(a);
       if (view.tab === 'salute') body += window.FCCoaching.confidenceCard(a);
@@ -287,7 +302,10 @@
     if (window.FCProductView) {
       if (view.tab === 'diario') body = FCProductView.diary(a) + body;
       if (view.tab === 'profilo') body += FCProductView.feedback(a);
-      if (view.tab === 'oggi') body = FCProductView.raceBanner(a) + body + FCProductView.weekly(a, false);
+      if (view.tab === 'oggi') {
+        var race = FCProductView.raceBanner(a);
+        body = (guidedHome ? body + race : race + body) + FCProductView.weekly(a, false);
+      }
       if (view.tab === 'allenamenti') body += FCProductView.races(a, false);
     }
 
@@ -306,7 +324,10 @@
       messaggi: ['Parla con il coach', 'Aggiornamenti e indicazioni per il tuo percorso.'],
       profilo: ['Profilo e preferenze', 'Personalizza l’esperienza e gestisci i tuoi collegamenti.']
     }[view.tab];
-    var intro = context ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' : '';
+    var focused = (view.tab === 'gara' && FC.workspace() === 'race' && window.FCProductView) ||
+      (view.tab === 'piano' && FC.workspace() === 'athlete') || (view.tab === 'profilo' && FC.workspace() === 'settings');
+    var intro = context && !focused ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' :
+      view.tab === 'profilo' && focused ? '<div class="athlete-intro"><h1>Impostazioni</h1></div>' : '';
     host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content">' + intro + body + '</div></div>' +
       '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
     if (view.tab === 'gara' && window.FCProductView) FCProductView.bindRacePage(host);
@@ -322,6 +343,69 @@
   });
 
   /* ---- scheda: oggi ---- */
+  function scheduledSession(a, date) {
+    var calendar = window.FCCalendar;
+    var archive = state();
+    return calendar && archive && calendar.occurrencesIn(archive.calendar && archive.calendar.events, date, date, { athleteId: a.id })
+      .find(function (event) { return event.type === 'allenamento' || event.type === 'gara'; });
+  }
+
+  function mobileSession(event) {
+    return '<button class="day-event" type="button" data-x-tab="allenamenti"><span>Allenamento' +
+      (event && event.time ? ' · ' + esc(event.time) : '') + '</span><strong>' +
+      esc(event ? event.title : 'Nessuna seduta in calendario') + '</strong>' +
+      (event && event.minutes ? '<small>' + X.r0(event.minutes) + ' min</small>' : '') + '</button>';
+  }
+
+  function plannedDaySummary(a) {
+    var date = view.calDate || X.today();
+    var sc = dayScheme(a, weekdayOf(date), date);
+    var numbers = sc && FC.model.computeDay(a, sc);
+    return '<div class="athlete-intro"><p class="eyebrow">Piano</p><h1>' + esc(X.dateLabel(date)) + '</h1></div>' +
+      mobileSession(scheduledSession(a, date)) +
+      (numbers ? '<div class="mobile-plan-total"><h2>Piano alimentare</h2><strong>' + X.r0(numbers.target) + ' kcal</strong><p>' +
+        X.r0(numbers.tot.c) + ' g carboidrati · ' + X.r0(numbers.tot.p) + ' g proteine · ' + X.r0(numbers.tot.fat) + ' g grassi</p></div>' : '') +
+      '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
+      '<button class="btn" data-x-hydration="250">Acqua +250 ml</button></div>';
+  }
+
+  function guidedDay(a, preset, plan, target, eaten, approved, sections) {
+    var date = X.today();
+    var total = eaten.reduce(function (sum, line) { return sum + (Number(line.kcal) || 0); }, 0);
+    var progress = '<section class="mobile-plan-total"><h2>Progressi di oggi</h2><strong>' + X.r0(total) + ' / ' +
+      X.r0(target) + ' kcal</strong>' + X.progressBar(total, target || 1) + '</section>';
+    var actions = '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
+      (preset === 'desk' ? '<button class="btn" data-x-hydration="250">Acqua +250 ml</button>' : '') + '</div>';
+    function mealRow(meal) {
+      return '<li><button class="day-event" type="button" data-x-tab="piano"><strong>' + esc(meal.name) +
+        '</strong><small>' + X.r0(meal.kcal) + ' kcal</small></button></li>';
+    }
+    var meals = plan ? plan.meals.map(mealRow).join('') : '';
+    var nextMeal = plan && plan.meals.find(function (meal) {
+      var name = mealOf(meal.name);
+      if (!name) return true;
+      return !eaten.some(function (entry) {
+        return mealOf(entry.meal) === name;
+      });
+    });
+    var session = mobileSession(scheduledSession(a, date));
+    var timeline = meals ? '<section><h2>' + (preset === 'review' ? 'Piano alimentare' : 'Pasti di oggi') +
+      '</h2><ol class="day-events">' + meals + '</ol></section>' : '';
+    var calendar = '<section><h2>In programma</h2><ol class="day-events">' +
+      (plan ? plan.meals.slice(0, 2).map(mealRow).join('') : '') + '<li>' + session + '</li></ol></section>' +
+      (plan ? '<section class="mobile-plan-total"><h2>Totale pianificato</h2><strong>' + X.r0(target) + ' kcal</strong></section>' : '');
+    var top = '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(date)) + '</p><h1>' +
+      (preset === 'review' ? 'Piano di oggi' : 'La tua giornata') + '</h1></div>' +
+      (approved ? '<span class="chip ok">Piano approvato</span>' : '') + '</div>';
+    var content = preset === 'calendar' ? progress + actions + calendar +
+      (timeline ? '<details class="day-extra"><summary>Tutti i pasti</summary>' + timeline + '</details>' : '') :
+      preset === 'review' ? session + (approved && approved.note ? '<p class="mobile-plan-total">' + esc(approved.note) + '</p>' : '') + timeline + actions :
+      session + (nextMeal ? '<section><h2>Prossimo pasto</h2><ol class="day-events">' + mealRow(nextMeal) + '</ol></section>' : '') +
+        actions + progress + (timeline ? '<details class="day-extra"><summary>Pasti di oggi</summary>' + timeline + '</details>' : '');
+    return '<div class="guided-day">' + top + content + '<details class="day-extra"><summary>Riepilogo e monitoraggio</summary>' +
+      sections.nutrition + sections.week + sections.monitoring + sections.support + '</details></div>';
+  }
+
   function tabOggi(a) {
     var index = todayIndex();
     var sc = dayScheme(a, index, X.today());
@@ -465,6 +549,7 @@
       review: ['nutrition', 'actions', 'week', 'monitoring', 'support']
     };
     var profile = FC.workspace();
+    if (['desk', 'calendar', 'review'].indexOf(profile) >= 0) return guidedDay(a, profile, plan, target, eaten, approved, sections);
     var order = ordering[profile] || ['actions', 'nutrition', 'monitoring', 'week', 'support'];
     var raceLink = profile === 'race'
       ? '<button class="btn" data-x-tab="gara">Apri il piano gara</button>'
@@ -986,7 +1071,8 @@
         return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
       }).join('') + '</select></label>';
     var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
-    var appearance = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') + theme;
+    var appearance = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
+      (settings && window.FCTheme && window.FCTheme.modePicker ? window.FCTheme.modePicker('athlete-theme') : theme);
     var cards = settings ? '<section class="settings-section"><header><h2>Aspetto</h2></header><div class="settings-action">' + appearance +
       '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
       '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +

@@ -205,7 +205,17 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     await picker.selectOption(id);
     await expect(page.locator('html')).toHaveAttribute('data-workspace', id);
     await expect(picker).toHaveValue(id);
-    await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
+    if (id === 'settings') {
+      await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
+      const modes = page.locator('#view-admin').getByRole('group', {name:'Tema', exact:true});
+      const dark = modes.getByRole('radio', {name:'Scuro'});
+      await dark.press('Space');
+      await expect(dark).toBeChecked();
+      await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+      await modes.getByRole('radio', {name:'Chiaro'}).press('Space');
+      await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+    }
+    else await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
     await page.locator('#nav [data-nav="atleti"]').click();
     await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
     if (id === 'desk') {
@@ -222,6 +232,24 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
       expect((await profile.boundingBox()).width).toBeGreaterThan((await roster.boundingBox()).width);
       await profile.getByRole('button', {name:'Allenamenti',exact:true}).press('Enter');
       await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
+      const persistent = page.locator('.athlete-detail-roster');
+      await expect(persistent).toBeVisible();
+      const second = persistent.locator('[data-detail-athlete]').nth(1);
+      await second.press('Enter');
+      await expect(second).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
+      await persistent.getByRole('searchbox').fill('nessun risultato qa');
+      await expect(persistent.getByText('Nessun atleta corrisponde alla ricerca.')).toBeVisible();
+      await persistent.getByRole('searchbox').fill('');
+      await page.locator('#view-atleta [data-tab="oggi"]').click();
+      const load = page.getByRole('combobox', {name:'Carico di oggi'});
+      const originalLoad = await load.inputValue();
+      const newLoad = originalLoad === 'riposo' ? 'leggero' : 'riposo';
+      const changed = page.waitForResponse((response) =>
+        response.url().endsWith('/api/athlete/training') && response.request().method() === 'POST');
+      await load.selectOption(newLoad);
+      expect(await (await changed).json()).toMatchObject({changed:true});
+      await expect(load).toHaveValue(newLoad);
     }
     if (id === 'review') {
       await page.locator('#nav [data-nav="inbox"]').click();
@@ -260,11 +288,12 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await picker.selectOption('desk');
   await expect(field).toHaveValue('111');
   await picker.selectOption('settings');
-  await expect(page.getByRole('heading', { name: 'Amministrazione del sito' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
   await noOverflow(page, 'Impostazioni · configurazione');
   await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
   await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
   await expect(page.getByLabel('Tema dell’interfaccia')).toBeVisible();
+  await expect(page.locator('#settingsProviders').getByRole('heading',{name:'Servizi collegati'})).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
 });

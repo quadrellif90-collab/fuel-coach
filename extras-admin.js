@@ -236,6 +236,8 @@
 
   window.FCAdmin = {
     pane: pane,
+    providersCard: function () { return providersCard() || card('Servizi collegati', failure('system') || '<p class="hint">Lettura in corso…</p>'); },
+    loadProviders: function () { return read('/api/admin/system', 'system'); },
     load: load,
     handoffPane: handoffPane,
     loadHandoff: loadHandoff,

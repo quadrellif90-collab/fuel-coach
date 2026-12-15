@@ -4,6 +4,27 @@ I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
+## Ripresa 5.69.0 · strutture desktop e telefono
+
+- I preset espongono le destinazioni principali nella navigazione e le altre
+  sotto **Altro**. Il desktop di Banco e Calendario usa una testata orizzontale.
+- Vista atleta mantiene elenco selezionabile e sottoscheda nello stesso
+  spazio di lavoro. La scheda Oggi usa il piano e il diario della persona,
+  con il cambio rapido del carico per i ruoli abilitati.
+- Calendario mette il periodo e le azioni nella testata. Apre la revisione
+  collegata quando il giorno selezionato ha una richiesta aperta.
+- Revisioni apre sulla coda e sul confronto. Messaggi e attività restano
+  raggiungibili nel riquadro Inbox.
+- Giorno gara porta la prossima azione in alto, con la copia interattiva
+  accanto alla sequenza o dopo di essa su telefono.
+- Impostazioni riunisce aspetto, accesso e servizi nella vista account;
+  Strumenti di amministrazione contiene le sezioni operative.
+- Sul telefono i preset Banco, Calendario e Revisioni presentano riepiloghi
+  della giornata diversi. Vista atleta aggiunge la seduta e le azioni rapide
+  in Piano. Controllare i flussi con fixture sintetiche equivalenti ai mockup.
+- Consultare le [catture dell’app e gli scostamenti residui](mockup/verifica-5.69.0.md)
+  prima di dichiarare la corrispondenza visiva.
+
 ## Ripresa 5.68.0 · viste operative e riferimenti visivi
 
 - **Banco di lavoro**. La coda usa una tabella con peso, stato, kcal e azione.

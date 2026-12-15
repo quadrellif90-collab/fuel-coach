@@ -170,7 +170,7 @@
    '<header><div><h3>Prossima azione</h3><p data-fuel-next aria-live="polite"></p><small data-fuel-next-detail></small></div>'+
    '<button class="btn primary" type="button" data-fuel-advance>Segna come fatto</button></header>'+
    '<div class="race-checklist-layout">'+timeline+
-   (kit||copy?'<div class="race-checklist-side">'+kit+(copy||'')+'</div>':'')+'</div></section>';
+   (kit||copy?'<div class="race-checklist-side">'+(copy||'')+kit+'</div>':'')+'</div></section>';
  }
  function raceOfflinePage(r){
   return '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -195,8 +195,9 @@
  }
  function raceScreen(a,staff){
   var pick=racePick(a,X.today());
+  var dedicated=!staff&&FC.workspace()==='race';
   if(!pick){
-   return card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
+   return (dedicated?'<h1 class="race-page-title">Piano gara</h1>':'')+card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
     '<div class="row wrap" style="gap:8px">'+button('race-new','Prepara un piano gara',a)+'<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button></div>');
   }
   var races=list(a.raceStrategies).filter(function(r){return r&&r.date;}).sort(function(x,y){return x.date.localeCompare(y.date);});
@@ -205,8 +206,8 @@
    races.map(function(race){
     return '<option value="'+esc(race.id)+'"'+(race.id===r.id?' selected':'')+'>'+esc(X.dateLabel(race.date)+' · '+race.title)+'</option>';
    }).join('')+'</select></div>':'';
-  var hero='<div class="race-hero">'+
-   raceCountdown(raceDayDiff(r.date,X.today()))+
+  var hero='<div class="race-hero'+(dedicated?' race-hero-compact':'')+'">'+
+   (dedicated?'<h1 class="race-page-title">Piano gara</h1>':raceCountdown(raceDayDiff(r.date,X.today())))+
    '<h2>'+esc(r.title||'Gara')+'</h2>'+
    '<p class="race-when">'+esc(X.dateLabel(r.date))+(r.start?' · partenza '+esc(r.start):'')+(m.duration?' · '+m.duration+' min':'')+'</p>'+
    '<div class="race-chips">'+raceChip(r)+'<span class="chip">versione '+esc(String(r.version||1))+'</span></div>'+
@@ -230,6 +231,11 @@
       button('race-offline-copy','Scarica copia interattiva',a,'data-race="'+esc(r.id)+'"')+'</section>' : '';
   var checklist = copy ? raceChecklist(r,copy) :
    racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
+  if(dedicated){
+   return '<div class="race-page">'+hero+checklist+
+    '<details class="race-options"><summary>Dettagli e altri piani gara</summary>'+
+    selection+metrics+(r.note?racePhase('Indicazioni concordate',r.note):'')+actions+'</details></div>';
+  }
   return card('Piano di rifornimento',selection+hero+checklist+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+actions);
  }
  /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un

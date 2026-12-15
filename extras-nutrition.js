@@ -45,11 +45,21 @@
     var now = Date.now();
     if (!force && cache.key === key && cache.plan) return Promise.resolve(cache.plan);
     if (!force && cache.key === key && cache.planFailedAt && now - cache.planFailedAt < RETRY_MS) return Promise.resolve(null);
+    if (cache.key !== key) {
+      cache.plan = null;
+      cache.planFailedAt = 0;
+    }
     cache.key = key;
     cache.loading = true;
     return api('GET', '/api/athlete/plan' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(key)))
-      .then(function (data) { cache.plan = data; cache.planFailedAt = 0; cache.loading = false; return data; })
-      .catch(function () { cache.loading = false; cache.plan = null; cache.planFailedAt = Date.now(); return null; });
+      .then(function (data) {
+        if (cache.key !== key) return null;
+        cache.plan = data; cache.planFailedAt = 0; cache.loading = false; return data;
+      })
+      .catch(function () {
+        if (cache.key === key) { cache.loading = false; cache.plan = null; cache.planFailedAt = Date.now(); }
+        return null;
+      });
   }
 
   /* ---------------- atleta: come ti alleni ---------------- */
@@ -93,17 +103,33 @@
       rows + '</div>';
   }
 
-  function setLoad(index, load) {
-    var a = state() && state().athletes ? null : null;
-    void a;
-    api('POST', '/api/athlete/training', { index: Number(index), load: load }).then(function (r) {
-      cache.plan = r;
+  function quickLoad(a, index) {
+    var plan = cache.key === a.id ? cache.plan : null;
+    if (!plan && !(cache.key === a.id && cache.loading)) {
+      loadPlan(a.id).then(function (data) { if (data && FC.util.render) FC.util.render(); });
+    }
+    var day = plan && plan.week[index];
+    if (!day) return '';
+    var control = plan.canEditLoads ? '<select class="input" data-x-load="' + index +
+      '" data-load-athlete="' + esc(a.id) + '" aria-label="Carico di oggi">' +
+      LOADS.map(function (item) {
+        return '<option value="' + item[0] + '"' + (item[0] === day.load ? ' selected' : '') + '>' + esc(item[1]) + '</option>';
+      }).join('') + '</select>' : '<strong>' + esc(loadLabel(day.load)) + '</strong>';
+    return '<section class="workspace-quick-load"><h4>Cambio carico</h4>' + control +
+      '<p>' + (plan.mode === 'auto' ? 'Piano collegato al carico di allenamento' : 'Piano fissato dal nutrizionista') + '</p></section>';
+  }
+
+  function setLoad(index, load, athleteId) {
+    api('POST', '/api/athlete/training', { index: Number(index), load: load, athleteId: athleteId }).then(function (r) {
+      if (r.athleteId === cache.key) cache.plan = r;
       if (r && r.significant) {
         toast('Allenamento cambiato: ' + (r.schemeAfter ? 'la dieta passa a ' + r.schemeAfter : 'la dieta non cambia'));
       } else if (r && r.changed) {
         toast('Carico aggiornato');
       }
+      if (r.changed) FC.acceptTraining(r, Number(index));
       if (FC.util.render) FC.util.render();
+      if (athleteId && r.significant) return FC.render.refresh();
     }).catch(function (error) {
       toast((error && error.message) || 'Carico non cambiato', true);
       if (FC.util.render) FC.util.render();
@@ -434,7 +460,7 @@
     var el = event.target;
     if (!el || !el.getAttribute) return;
     if (el.getAttribute('data-x-load') !== null && el.getAttribute('data-x-load') !== undefined) {
-      setLoad(el.getAttribute('data-x-load'), el.value);
+      setLoad(el.getAttribute('data-x-load'), el.value, el.getAttribute('data-load-athlete') || undefined);
       return;
     }
     if (el.getAttribute('data-x-nutrition-mode')) {
@@ -498,6 +524,7 @@
 
   window.FCNutrition = {
     trainingCard: trainingCard,
+    quickLoad: quickLoad,
     shoppingCard: shoppingCard,
     staffCard: staffCard,
     allergensCard: allergensCard,

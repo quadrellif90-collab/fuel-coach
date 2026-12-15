@@ -94,9 +94,10 @@ module.exports = async function athleteSmoke(page) {
   check(await page.locator('html').getAttribute('data-workspace') === 'calendar', 'Interfaccia: calendario');
   const mode = await page.locator('html').getAttribute('data-theme');
   await tab('oggi');
-  check(await page.locator('.today-week').evaluate(week =>
-    Boolean(week.compareDocumentPosition(document.querySelector('.nutrition-summary')) & Node.DOCUMENT_POSITION_FOLLOWING)),
-    'Calendario: settimana prima del riepilogo');
+  check(await page.getByRole('heading', { name: 'Progressi di oggi', exact: true }).isVisible(), 'Calendario: progresso del giorno in primo piano');
+  const extraDay = page.getByText('Riepilogo e monitoraggio', { exact: true });
+  await extraDay.press('Enter');
+  check(await page.locator('.guided-day .today-week').isVisible(), 'Calendario: settimana disponibile nel riepilogo');
   await tab('profilo');
   await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption('race');
   check(await page.locator('.athlete-nav .nav-primary [data-x-tab="gara"]').count() === 1, 'Giorno gara: ingresso principale');
