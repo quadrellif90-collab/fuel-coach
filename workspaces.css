@@ -472,8 +472,9 @@ html[data-workspace="calendar"] .integrated-week [data-cal-inspect][aria-pressed
 .modal-box:has(.role-preview-tool) { max-width: min(96vw, 92rem); padding: clamp(.6rem, 2vw, 1.25rem); }
 .role-preview-tool header { display: flex; align-items: start; justify-content: space-between; gap: .6rem; }
 .role-preview-tool header h2 { margin: 0; min-width: 0; }
-.role-preview-controls { display: flex; flex-wrap: wrap; gap: .55rem; margin-block: .8rem; }
+.role-preview-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-block: .8rem; }
 .role-preview-controls label { display: grid; gap: .25rem; flex: 1 1 11rem; min-width: 0; }
+.role-preview-controls button { white-space: normal; max-width: 100%; }
 .role-preview-controls select { width: 100%; min-width: 0; }
 .role-preview-tool iframe { display: block; width: 100%; height: clamp(24rem, 61vh, 60rem); margin-inline: auto; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); }
 .role-preview-tool iframe.phone { width: min(100%, 390px); }

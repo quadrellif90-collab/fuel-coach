@@ -124,6 +124,7 @@ test('toolbox admin mostra i cinque ruoli con i temi e la larghezza scelta', asy
   for (const [actor, layout, view] of layouts) {
     await role.selectOption(actor);
     await theme.selectOption(layout);
+    await panel.getByRole('button', { name: 'Apri anteprima' }).click();
     await expect(frame.locator('body')).toHaveAttribute('data-role', actor);
     await expect(frame.locator('html')).toHaveAttribute('data-workspace', layout);
     await expect(frame.locator(view)).toBeVisible();

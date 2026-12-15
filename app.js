@@ -4965,8 +4965,8 @@
       '<option value="atleta">Atleta</option><option value="admin">Amministratore</option></select></label>' +
       '<label>Tema dell’anteprima<select class="input" id="previewTheme">' + FCTheme.workspaceOptions(selected) + '</select></label>' +
       '<label>Formato<select class="input" id="previewFormat"><option value="desktop">Desktop</option>' +
-      '<option value="mobile">Telefono</option></select></label></div>' +
-      '<iframe id="previewFrame" title="Anteprima delle schermate" sandbox="allow-scripts"></iframe></section>');
+      '<option value="mobile">Telefono</option></select></label><button class="btn primary" type="button" id="previewApply">Apri anteprima</button></div>' +
+      '<iframe id="previewFrame" title="Anteprima delle schermate" tabindex="0" sandbox="allow-scripts"></iframe></section>');
     var role = $('#previewRole');
     var theme = $('#previewTheme');
     var format = $('#previewFormat');
@@ -4975,8 +4975,7 @@
       frame.title = 'Anteprima ' + role.selectedOptions[0].textContent + ' · ' + theme.selectedOptions[0].textContent;
       frame.src = '/api/admin/role-preview?' + new URLSearchParams({ role: role.value, theme: theme.value }).toString();
     }
-    role.addEventListener('change', updatePreview);
-    theme.addEventListener('change', updatePreview);
+    $('#previewApply').addEventListener('click', updatePreview);
     format.addEventListener('change', function () { frame.classList.toggle('phone', format.value === 'mobile'); });
     updatePreview();
     role.focus();
@@ -5356,7 +5355,7 @@
       if (e.key !== 'Tab' || !modal || !modal.classList.contains('on')) return;
       var modalBox = $('#modalBox');
       if (!modalBox) return;
-      var focusable = Array.prototype.slice.call(modalBox.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select,textarea,iframe,[tabindex]:not([tabindex="-1"])'));
+      var focusable = Array.prototype.slice.call(modalBox.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])'));
       var closeBtn = modalBox.querySelector('[data-close]');
       if (closeBtn && focusable.indexOf(closeBtn) < 0) focusable.push(closeBtn);
       if (!focusable.length) { e.preventDefault(); return; }
@@ -5994,10 +5993,11 @@
     });
   }
 
-  if ('serviceWorker' in navigator && !$('#rolePreviewConfig')) {
-    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  if ($('#rolePreviewConfig')) {
+    window.addEventListener('load', boot, { once: true });
+  } else {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
   }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
 })();

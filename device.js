@@ -1,6 +1,7 @@
 /* Nessun dato sanitario persistente nel browser: offline resta solo l'interfaccia. */
 (function () {
   'use strict';
+  if (document.body.hasAttribute('data-role-preview')) return;
   var legacy = ['fuelcoach.cache.v1', 'fuelcoach.token'];
   var sessionKey = 'fuelcoach.token';
   function clearLegacy() { try { legacy.forEach(function (key) { localStorage.removeItem(key); }); } catch (_) {} }

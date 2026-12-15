@@ -6644,13 +6644,19 @@ async function api(req, res, pathname, searchParams) {
       settings: demoSettings,
       permissions: access.effectivePermissions(role, demoSettings.separationOfDuties)
     }).replace(/</g, '\\u003c');
-    const shell = (await fs.promises.readFile(path.join(__dirname, 'index.html'), 'utf8'))
+    const [index, style] = await Promise.all(['index.html', 'workspaces.css'].map((file) =>
+      fs.promises.readFile(path.join(__dirname, file), 'utf8')
+    ));
+    const nonce = crypto.randomBytes(18).toString('base64');
+    const shell = index
       .replace(/\b(src|href)="([a-z][^":]*)"/gi, '$1="/$2"')
+      .replace(/<link rel="stylesheet" href="\/workspaces\.css[^"]*">/, () => '<style>' + style + '</style>')
+      .replace(/<script src=/g, '<script nonce="' + nonce + '" src=')
       .replace('<body data-role="none">', () => '<body data-role="none" data-role-preview>' +
         '<script id="rolePreviewConfig" type="application/json">' + preview + '</script>');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-      "script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; " +
+      "script-src 'nonce-" + nonce + "'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts");
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(shell);
   }

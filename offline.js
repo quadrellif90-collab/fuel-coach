@@ -1,5 +1,6 @@
 /* Coda facoltativa: cifrata, legata all'account e alla sessione della scheda. */
 (function(){'use strict';
+ if(document.body.hasAttribute('data-role-preview'))return;
  var Q='fuelcoach.pending.v1',K='fuelcoach.pending.key',O='fuelcoach.pending.optin',TTL=24*3600000,busy=false;
  function owner(){var m=window.FC&&FC.getMe();return m&&m.role==='atleta'?m.athleteId:'';}
  function b64(a){return btoa(String.fromCharCode.apply(null,new Uint8Array(a)));}
