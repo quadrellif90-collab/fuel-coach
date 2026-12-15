@@ -354,7 +354,7 @@ test('La mia gara: una schermata sola, conto alla rovescia e approvazione del co
   assert.match(product, /if\(!pick\|\|!pick\.upcoming\)return ''/);
   assert.match(extras, /FCProductView\.raceBanner\(a\)/);
   /* Con la gara davanti la barra in basso ha una voce in più: sei colonne. */
-  assert.match(extras, /raceFirst \? ' race-week'/);
+  assert.match(extras, /primary\.indexOf\('gara'\) >= 0 \? ' race-week'/);
   assert.match(html, /\.athlete-nav\.race-week\{grid-template-columns:repeat\(6/);
   assert.match(html, /\.race-count b\{/);
   assert.match(html, /\.race-banner\{/);
