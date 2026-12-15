@@ -980,7 +980,19 @@
     if (contact.pref && contact.pref.email) channels.push('email ' + (contact.email || ''));
     if (contact.pref && contact.pref.telegram) channels.push('Telegram');
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
-    return '<div class="card"><div class="card-head"><h2>Il tuo profilo</h2>' +
+    var settings = FC.workspace() === 'settings';
+    var theme = '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
+      ['system', 'light', 'dark'].map(function (mode, i) {
+        return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
+      }).join('') + '</select></label>';
+    var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
+    var appearance = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') + theme;
+    var cards = settings ? '<section class="settings-section"><header><h2>Aspetto</h2></header><div class="settings-action">' + appearance +
+      '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
+      '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +
+      '<section class="settings-section"><header><h2>Sicurezza accesso</h2></header><div class="settings-action">' +
+      '<span>Verifica in due passaggi</span><button class="btn" data-mfa="open">Configura</button></div></section>' : '';
+    return cards + '<div class="card"><div class="card-head"><h2>Il tuo profilo</h2>' +
         '<span class="avatar lg">' + esc(FC.util.initials(a.name)) + '</span></div>' +
       '<dl class="kv">' +
         '<dt>Sport</dt><dd>' + esc(a.primarySport === 'corsa' ? 'Corsa' : (a.primarySport === 'ciclismo' ? 'Ciclismo' : 'Ciclismo e corsa')) + '</dd>' +
@@ -991,13 +1003,9 @@
         '<dt>Canali attivi</dt><dd>' + (channels.length ? esc(channels.join(' · ')) : 'solo app') + '</dd>' +
       '</dl>' +
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
-        '<button class="btn" data-x-channels="1">Canali e notifiche</button>' +
+        (settings ? '' : channelsAction) +
         '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
-        (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
-        '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
-          ['system', 'light', 'dark'].map(function (mode, i) {
-            return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
-          }).join('') + '</select></label>' +
+        (settings ? '' : appearance) +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
@@ -1011,9 +1019,9 @@
       /* Il proprio assistente: la connessione e le proposte per sé. Sta nel
          profilo, non in un pannello dello staff. */
       (window.FCAi ? window.FCAi.ownCard(a) : '') +
-      '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
+      (settings ? '' : '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
-        '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>';
+        '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>');
   }
 
   /* Il consenso ai dati sanitari è separato da quello generale: qui si vede cosa

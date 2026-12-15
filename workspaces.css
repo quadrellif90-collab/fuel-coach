@@ -209,7 +209,6 @@ html[data-workspace="settings"] .athlete-content .kv { padding-block: .5rem; bor
 /* Flussi dei mockup, condivisi con i preset esistenti. */
 .roster-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-width: 0; }
 .roster-entry .ath-card { min-width: 0; }
-.roster-preview { white-space: normal; }
 html[data-workspace="desk"] .roster-entry { border-bottom: 1px solid var(--line); }
 html[data-workspace="desk"] .roster-entry .ath-card { border-bottom: 0; }
 html[data-workspace="desk"] .workspace-overview,
@@ -307,8 +306,86 @@ html[data-workspace="race"] .athlete-intro:has(+ .card .race-hero) h1 { font-fam
 @media (max-width: 760px) {
   .review-board-grid { grid-template-columns: minmax(0, 1fr); }
   .roster-entry { grid-template-columns: minmax(0, 1fr); }
-  .roster-preview { justify-self: start; }
 }
 @media (max-width: 365px) {
+  .review-compare { grid-template-columns: minmax(0, 1fr); }
+}
+
+.desk-date { color: var(--accent-dark); font-weight: 700; margin: 0 0 .4rem; }
+.desk-table-scroll { width: 100%; overflow-x: auto; }
+.desk-table { width: 100%; min-width: 35rem; border-collapse: separate; border-spacing: 0; }
+.desk-table :is(th, td) { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+.desk-table thead th { color: var(--muted); font-size: .82rem; padding-block: .9rem; }
+.desk-table tr.selected > * { background: var(--accent-soft); }
+.desk-table td:nth-child(4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-person { display: flex; padding: .25rem; align-items: center; gap: .55rem; background: transparent; border: 0; color: var(--ink); text-align: left; min-height: 44px; font-weight: 750; }
+.desk-person .avatar { flex: none; }
+.desk-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+html[data-workspace="athlete"] .roster-entry { grid-template-columns: minmax(0, 1fr); }
+html[data-workspace="athlete"] .ath-card[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+html[data-workspace="athlete"] .workspace-athlete-identity { margin-block: 0 1rem; }
+html[data-workspace="athlete"] .workspace-athlete-identity h3 { font: 800 clamp(1.3rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spacing: -.025em; }
+html[data-workspace="athlete"][data-theme="dark"] #view-atleti {
+  --accent: #c9ef5a;
+  --accent-ink: #192010;
+  --accent-dark: #d7f778;
+  --accent-soft: #313e23;
+}
+.workspace-athlete-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; border-block-end: 1px solid var(--line); padding-block: .45rem .65rem; }
+.workspace-athlete-tabs [aria-current] { color: var(--accent-dark); background: var(--accent-soft); font-weight: 750; border-radius: .55rem; padding: .6rem 1rem; }
+.workspace-intake { padding: .75rem; border-radius: .6rem; background: var(--accent-soft); }
+.workspace-intake progress { width: 100%; accent-color: var(--accent); }
+.workspace-intake p { margin: .25rem 0 0; }
+.workspace-today-meals { margin: .35rem 0 1rem; padding: 0; list-style: none; }
+.workspace-today-meals li { display: flex; gap: .65rem; justify-content: space-between; padding: .65rem .15rem; border-block-end: 1px solid var(--line); }
+
+.calendar-period { color: var(--accent-dark); font-weight: 750; font-size: clamp(1.2rem, 3.5vw, 2.4rem); margin: 0; }
+html[data-workspace="calendar"] .integrated-layout { grid-template-columns: minmax(0, 1fr); }
+html[data-workspace="calendar"] .integrated-day { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .9rem; align-items: start; background: var(--accent-soft); border-color: transparent; }
+html[data-workspace="calendar"] .integrated-day :is(h2,h3,p) { margin: 0 0 .4rem; }
+.integrated-week th[scope="row"] { vertical-align: middle; font-size: .95rem; }
+.integrated-week td + td { border-inline-start: 1px solid var(--line); }
+.integrated-week td.calendar-day-changed { background: var(--accent-soft); border-inline-start: 3px solid var(--accent); }
+.calendar-energy { font-variant-numeric: tabular-nums; }
+.calendar-delta { color: var(--accent-dark); font-weight: 750; }
+
+.review-filters { display: flex; flex-wrap: wrap; gap: .35rem; padding: .35rem 0; }
+.review-filters [aria-pressed="true"] { color: var(--accent-dark); background: var(--accent-soft); border-color: var(--accent); }
+.review-person { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.review-person h3 { margin: 0; font-size: 1.2rem; }
+.review-person time { margin-inline-start: auto; color: var(--muted); }
+.review-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .15rem; padding: .8rem 0 0; text-align: center; }
+.review-steps li { border-top: 2px solid var(--line); padding-top: .55rem; }
+.review-steps [aria-current] { border-color: var(--accent); }
+.review-compare > div { min-width: 0; }
+.review-meals { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(.72rem, 1.15vw, .89rem); font-variant-numeric: tabular-nums; }
+.review-meals :is(th, td) { padding: .4rem .1rem; text-align: end; border-block-end: 1px solid var(--line); }
+.review-meals th:first-child { width: 34%; text-align: start; }
+.review-meals tfoot { background: var(--accent-soft); }
+.settings-section { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; margin-block-end: 1rem; overflow: hidden; }
+.settings-section header { background: var(--accent-soft); padding: .8rem 1rem; }
+.settings-section h2 { margin: 0; font: 700 1.3rem Georgia, serif; }
+.settings-section :is(.settings-action, .field, summary) { margin: 0; padding: .65rem 1rem; }
+.settings-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; border-top: 1px solid var(--line); }
+.settings-section .field .input { max-width: 20rem; }
+.settings-section summary { cursor: pointer; font-weight: 700; }
+html[data-workspace="settings"] .admin-interface-links [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.race-stage-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; }
+.race-stage-heading span { color: var(--muted); font-size: .85rem; }
+.fuel-checklist header small { display: block; opacity: .9; }
+.inbox-secondary-title { margin: 1.8rem 0 1rem; }
+@media (min-width: 1050px) {
+  html[data-workspace="calendar"][data-theme="light"] .side {
+    background: linear-gradient(to bottom, var(--accent) 0 4.65rem, var(--card) 4.65rem);
+  }
+  html[data-workspace="calendar"][data-theme="light"] .side .brand,
+  html[data-workspace="calendar"][data-theme="light"] .side .brand :is(em, small),
+  html[data-workspace="calendar"][data-theme="light"] .side .side-foot button {
+    color: var(--accent-ink);
+  }
+  html[data-workspace="calendar"][data-theme="light"] .side .brand .mark { color: var(--accent); background: var(--accent-ink); }
+}
+@media (max-width: 910px) {
   .review-compare { grid-template-columns: minmax(0, 1fr); }
 }

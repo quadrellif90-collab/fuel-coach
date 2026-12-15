@@ -208,6 +208,19 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     await expect(page.locator('#adminInterfaceGuide h2')).toBeVisible();
     await page.locator('#nav [data-nav="atleti"]').click();
     await expect(page.getByRole('complementary', { name: label, exact: true })).toBeVisible();
+    if (id === 'desk') {
+      const roster = page.getByRole('region', {name:'Coda atleti'});
+      await expect(roster.getByRole('columnheader', {name:'Piano di oggi'})).toBeVisible();
+      const people = roster.locator('[data-roster-preview]');
+      await people.nth(1).press('Enter');
+      await expect(people.nth(1)).toHaveAttribute('aria-pressed','true');
+    }
+    if (id === 'athlete') {
+      const profile = page.getByRole('complementary', {name:'Scheda atleta',exact:true});
+      await expect(profile.getByRole('navigation', {name:'Scheda atleta'})).toBeVisible();
+      await profile.getByRole('button', {name:'Allenamenti',exact:true}).press('Enter');
+      await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
+    }
     if (id === 'calendar') {
       await page.locator('#nav [data-nav="calendario"]').click();
       await expect(page.getByRole('table')).toContainText('Piano alimentare');
@@ -216,6 +229,9 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
       await day.click();
       await expect(day).toHaveAttribute('aria-pressed','true');
       await expect(page.locator('.integrated-day')).toContainText('In programma');
+      await expect(page.getByLabel('Vista calendario')).toHaveValue('settimana');
+      await page.locator('.integrated-day').getByRole('button', {name:'Apri il giorno'}).press('Enter');
+      await expect(page.locator('#view-atleta button[data-day="0"]')).toHaveClass(/\bon\b/);
     }
     if (id === 'race') {
       await page.locator('.ath-card[data-athlete]').first().click();
@@ -237,6 +253,9 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await picker.selectOption('settings');
   await expect(page.getByRole('heading', { name: 'Amministrazione del sito' })).toBeVisible();
   await noOverflow(page, 'Impostazioni · configurazione');
+  await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
+  await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
+  await expect(page.getByLabel('Tema dell’interfaccia')).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
 });

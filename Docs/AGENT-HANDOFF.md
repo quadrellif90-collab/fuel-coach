@@ -1,5 +1,28 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 5.68.0 · viste operative e riferimenti visivi
+
+- **Banco di lavoro**. La coda usa una tabella con peso, stato, kcal e azione.
+  Priorità e contatori nascono da messaggi, richieste e revisioni esistenti.
+  Selezionare un atleta aggiorna il dettaglio senza lasciare la coda.
+- **Calendario integrato**. Il dettaglio è sotto la settimana e mostra
+  allenamenti, target e macro. Il comando apre il giorno del piano settimanale.
+- **Vista atleta**. L’elenco mantiene la selezione accanto a diario, target,
+  pasti pianificati e scorciatoie operative. I diritti di scrittura restano
+  quelli delle viste già collegate.
+- **Revisioni**. Filtri per stato, storico delle approvazioni e confronto
+  per pasto con grammi di macronutrienti e totale. Il confronto usa gli schemi
+  correnti con le quantità calcolate per l’atleta.
+- **Giorno gara** mostra i dettagli della prossima azione e le spunte
+  completate, anche nella copia HTML scaricata.
+- **Impostazioni** porta in primo piano aspetto, sicurezza, sessioni e
+  notifiche con controlli già funzionanti per il ruolo corrente.
+- Il clone ufficiale sul Desktop è `fuel-coach-pubblicato`. Il precedente
+  checkout, con file locali, è in `Documents/Codex/archivi`.
+- Usare i sei mockup come riferimento per il collaudo visivo. I dati dei
+  mockup sono dimostrativi. Le viste dell’app usano i dati e i permessi reali.
+  Per riscontri di produzione e prove eseguite consultare la PR del rilascio.
+
 ## Ripresa 5.67.1 · funzioni dei sei mockup
 
 - **Banco di lavoro** ordina per revisioni aperte e messaggi da leggere.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.68.0
+
+- Banco di lavoro a tabella con priorità e azioni operative.
+- Vista atleta con riepilogo del giorno, pasti e scorciatoie.
+- Calendario integrato con dettaglio del giorno e macro pianificati.
+- Revisioni con filtri di stato e confronto per pasto e macronutrienti.
+- Giorno gara con dettagli del rifornimento corrente e avanzamento.
+- Impostazioni con accesso diretto ad aspetto, sicurezza e sessioni.
+
 ## 5.67.1
 
 - Aggiorna il confronto dei pasti quando il nutrizionista cambia schema,

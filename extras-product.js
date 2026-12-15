@@ -130,6 +130,8 @@
  function bindChecklist(root, storage) {
   var key=root.getAttribute('data-fuel-checklist');
   var next=root.querySelector('[data-fuel-next]');
+  var detail=root.querySelector('[data-fuel-next-detail]');
+  var progress=root.querySelector('[data-fuel-progress]');
   var advance=root.querySelector('[data-fuel-advance]');
   var boxes=Array.from(root.querySelectorAll('input[type="checkbox"][data-fuel-step]'));
   var allBoxes=Array.from(root.querySelectorAll('input[type="checkbox"]'));
@@ -140,6 +142,8 @@
   function update(){
    var first=boxes.find(function(box){return !box.checked;});
    next.textContent=first?first.parentElement.querySelector('time').textContent+' · '+first.parentElement.querySelector('[data-fuel-name]').textContent:'Sequenza completata';
+   if(detail)detail.textContent=first?first.parentElement.querySelector('small').textContent:'';
+   if(progress)progress.textContent=boxes.filter(function(box){return box.checked;}).length+' di '+boxes.length+' completati';
    advance.disabled=!first;
    boxes.forEach(function(box){box.parentElement.classList.toggle('is-next',box===first);});
   }
@@ -160,10 +164,10 @@
    return '<label class="fuel-step"><input type="checkbox"><span>'+esc(product)+'</span></label>';
   }).join('')+'</section>':'';
   var timeline='<div class="race-timeline">'+racePhase('Prima della partenza',r.before)+
-   '<section class="race-phase race-phase-active"><h3>In gara</h3>'+checklistRows(raceItems(r))+'</section>'+
+   '<section class="race-phase race-phase-active"><div class="race-stage-heading"><h3>In gara</h3><span data-fuel-progress></span></div>'+checklistRows(raceItems(r))+'</section>'+
    racePhase('Recupero',r.recovery)+'</div>';
   return '<section class="fuel-checklist" aria-label="Sequenza in gara" data-fuel-checklist="'+esc(raceKey(r))+'">'+
-   '<header><div><h3>Prossima azione</h3><p data-fuel-next aria-live="polite"></p></div>'+
+   '<header><div><h3>Prossima azione</h3><p data-fuel-next aria-live="polite"></p><small data-fuel-next-detail></small></div>'+
    '<button class="btn primary" type="button" data-fuel-advance>Segna come fatto</button></header>'+
    '<div class="race-checklist-layout">'+timeline+
    (kit||copy?'<div class="race-checklist-side">'+kit+(copy||'')+'</div>':'')+'</div></section>';
