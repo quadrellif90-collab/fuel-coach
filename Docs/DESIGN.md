@@ -1,9 +1,11 @@
 # DESIGN.md — Fuel Coach
 
 Per il redesign usare i [mockup originali approvati](mockup/README.md) e i
-criteri di collaudo riportati nell’indice.
+criteri di collaudo riportati nell’indice. Il
+[contratto dei sei temi](PIANO-COMPLETAMENTO.md#contratto-dei-sei-temi)
+descrive la copertura richiesta per i prossimi rilasci.
 
-## Sistema 5.65
+## Sistema 5.65 · riferimento storico
 
 La superficie di lavoro privilegia la prossima azione. Sul desktop la
 navigazione scura separa il cambio di area dal contenuto. Su mobile la

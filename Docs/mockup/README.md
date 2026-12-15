@@ -16,9 +16,10 @@ prima di implementare la vista corrispondente.
 ## Consegna e verifica
 
 [Catture dell’app e scostamenti nella 5.69.1](verifica-5.69.1.md) ·
-[Verifica storica 5.69.0](verifica-5.69.0.md)
+[Verifica storica 5.69.0](verifica-5.69.0.md) ·
+[Contratto dei sei temi e prova di copertura](../PIANO-COMPLETAMENTO.md#contratto-dei-sei-temi)
 
-1. Rilevare dal PNG gerarchia, griglia, allineamenti, densità, dimensioni dei controlli, tipografia e colori. Riprodurre anche la navigazione e la posizione delle azioni. Usare il tema chiaro dove il riferimento lo mostra e lo scuro per Vista atleta, verificando comunque entrambe le preferenze.
+1. Rilevare dal PNG gerarchia, griglia, allineamenti, densità, dimensioni dei controlli, tipografia e colori. Riprodurre anche la navigazione e la posizione delle azioni. Ogni tema incorpora la luminosità del riferimento, incluso il fondo scuro di Performance. Nel mockup Impostazioni applicare la richiesta successiva di un solo selettore dei temi.
 2. Costruire la schermata nell’app e collegare ogni comando a dati e operazioni reali con i permessi esistenti. Nomi, date, misure e valori disegnati nei PNG sono esempi. Usare fixture sintetiche equivalenti nel collaudo, così il confronto dipende dal layout e dalla funzione.
 3. Aprire ogni vista in un browser reale almeno a larghezze di 1440, 390 e 320 px. Catturare desktop e telefono al medesimo stato del mockup. Confrontare le catture fianco a fianco. Provare anche scorrimento, tastiera, focus, stati vuoti e le azioni principali del ruolo.
 4. Collegare nella PR le catture dell’app, indicare per ciascuna vista le differenze ancora visibili e aggiornare l’[Agent Handoff](../AGENT-HANDOFF.md). La sola presenza del tema nel selettore verifica la selezione, mentre le catture e i percorsi interattivi verificano il risultato visivo e funzionale.

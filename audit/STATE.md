@@ -1,5 +1,10 @@
 # Dove siamo — il registro del controllo a tappeto
 
+Per il lavoro successivo alla base 5.69.1, consultare il
+[piano di completamento](../Docs/PIANO-COMPLETAMENTO.md) e il
+[backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
+riporta le verifiche storiche delle versioni indicate.
+
 **Revisione UI chiusa in 5.66.2.** F-048–F-050 sono corretti e tenuti chiusi da
 prove eseguite, non da correzioni in attesa: la suite browser è stata eseguita
 qui con Chromium 1234 e WebKit 2215, 50 prove verdi (25 per motore) sui quattro

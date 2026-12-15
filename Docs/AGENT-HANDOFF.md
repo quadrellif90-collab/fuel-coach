@@ -4,6 +4,17 @@ I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
+## Ripresa del lavoro verso il completamento
+
+Partire dal [piano di completamento](PIANO-COMPLETAMENTO.md) e dal
+[backlog operativo](BACKLOG-COMPLETAMENTO.md). La base verificata è la
+5.69.1 sul commit `a61efa3`. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
+raccoglie il collaudo e il piano. I primi interventi sono il dialogo
+intermittente in WebKit e la regola di approvazione gara. In parallelo
+si può censire la copertura dei temi e specificare il ricalcolo
+giornaliero. Riprendere dal primo punto con dipendenze chiuse e aggiornare
+stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
+
 ## Ripresa 5.69.1 · temi e schermate iniziali
 
 - Scrivania (`desk`), Agenda (`calendar`), Performance (`athlete`),
