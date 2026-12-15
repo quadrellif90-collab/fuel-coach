@@ -136,12 +136,44 @@ async function handle(ctx) {
       if (ctx.loginGuard && ctx.loginGuard.fail) ctx.loginGuard.fail();
       return ctx.json(ctx.res, 401, { error: verified.error || 'passkey non valida' });
     }
+    pending.delete('login:' + challenge);
+    /* SEC-01: il ruolo della sessione è quello **corrente** dell'account, mai
+       quello salvato nella credenziale alla registrazione: una demozione non
+       deve lasciare in giro una passkey che emette il vecchio ruolo. Una
+       credenziale senza account personale vale solo per gli accessi storici
+       coach/admin, e solo se quell'accesso esiste ancora ed è attivo; una
+       credenziale nutrizionista/nutricoach senza staffId è scollegata da ogni
+       account verificabile e si rifiuta (va registrata di nuovo). */
     const staff = row.staffId && ctx.findStaffById ? ctx.findStaffById(row.staffId) : null;
-    if (row.staffId && (!staff || staff.disabled)) return ctx.json(ctx.res, 403, { error: 'account disattivato' });
-    if (!row.staffId && !['coach', 'admin', 'nutrizionista', 'nutricoach'].includes(row.role)) {
+    let currentRole = '';
+    let currentUser = '';
+    if (row.staffId) {
+      if (!staff || staff.disabled) return ctx.json(ctx.res, 403, { error: 'account disattivato' });
+      if (!['coach', 'admin', 'nutrizionista', 'nutricoach'].includes(staff.role)) {
+        return ctx.json(ctx.res, 403, { error: 'account non valido' });
+      }
+      currentRole = staff.role;
+      currentUser = staff.user || '';
+    } else if (row.role === 'coach') {
+      const coachRow = ctx.coachAccount ? ctx.coachAccount() : null;
+      if (coachRow) {
+        if (coachRow.disabled) return ctx.json(ctx.res, 403, { error: 'account disattivato' });
+        if (!['coach', 'admin', 'nutrizionista', 'nutricoach'].includes(coachRow.role)) {
+          return ctx.json(ctx.res, 403, { error: 'account non valido' });
+        }
+        currentRole = coachRow.role;
+        currentUser = coachRow.user || '';
+      } else {
+        currentRole = 'coach';
+      }
+    } else if (row.role === 'admin') {
+      if (ctx.hasAdminCredential && !ctx.hasAdminCredential()) {
+        return ctx.json(ctx.res, 403, { error: 'account non valido' });
+      }
+      currentRole = 'admin';
+    } else {
       return ctx.json(ctx.res, 403, { error: 'account non valido' });
     }
-    pending.delete('login:' + challenge);
     if (ctx.loginGuard && ctx.loginGuard.clear) ctx.loginGuard.clear();
     row.signCount = Number(verified.signCount) || Number(row.signCount) || 0;
     row.lastUsed = Date.now();
@@ -150,8 +182,8 @@ async function handle(ctx) {
        salvataggio non riesce, la sessione parte lo stesso e il registro lo dice. */
     try { await ctx.save(); } catch (e) { /* niente: il login non si perde per questo */ }
     const found = row.staffId
-      ? { role: row.role, staffId: row.staffId, userName: row.user || (staff ? staff.user : '') }
-      : { role: row.role };
+      ? { role: currentRole, staffId: row.staffId, userName: currentUser }
+      : { role: currentRole };
     ctx.audit('passkey.login', found.staffId || found.role, { credential: row.label || 'Dispositivo' });
     return ctx.startSession(ctx.req, ctx.res, found);
   }

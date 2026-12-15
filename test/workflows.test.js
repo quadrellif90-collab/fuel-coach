@@ -61,13 +61,14 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
     if (attempt === 299) throw new Error('server non pronto');
   }
 
-  async function request(method, url, token, body) {
+  async function request(method, url, token, body, extraHeaders) {
     const response = await fetch(base + url, {
       method,
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'fuel-coach',
-        ...(token ? { Authorization: 'Bearer ' + token } : {})
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(extraHeaders || {})
       },
       body: body == null ? undefined : JSON.stringify(body)
     });
@@ -109,7 +110,8 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
     '/api/admin/audit', '/api/admin/ai-connections', '/api/admin/handoff',
     '/api/channels', '/api/ai/status'
   ]) {
-    is('admin: ' + route, await request('GET', route, admin), 200);
+    is('admin: ' + route, await request('GET', route, admin, null,
+      route === '/api/admin/backup' ? { 'x-reauth-password': adminPass } : null), 200);
   }
   const settings = is('admin: impostazioni', await request('GET', '/api/admin/settings', admin), 200).settings;
   is('admin: salva le stesse impostazioni', await request('POST', '/api/admin/settings', admin, {

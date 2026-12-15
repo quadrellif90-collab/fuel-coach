@@ -19,6 +19,30 @@ si può censire la copertura dei temi e specificare il ricalcolo
 giornaliero. Riprendere dal primo punto con dipendenze chiuse e aggiornare
 stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
 
+## Tranche A — Sicurezza SEC-01..SEC-12 · 15 dicembre 2026
+
+- Ramo: `agent/sec-01-12`, stacked su `codex/fuel-coach-audit-5691` (`f795dea`).
+  PR in bozza verso quel ramo; nessun merge su `main`, nessun deploy.
+- Implementati in locale/offline: passkey con ruolo corrente e revoca;
+  inviti con proprietà; gate MFA/manutenzione precoci; preset globali non
+  scrivibili dall'atleta; salute atleta proprietario con consenso; D-01
+  gara/decisione (vedi `Docs/DECISIONI.md`, default da confermare);
+  canali personali coerenti e contatto admin separato; connessioni con
+  consenso solo atleta e sync/revoca proprietario/admin; email staff solo a
+  destinatari noti con limiti/audit; backup/export admin con
+  riautenticazione, minimizzazione e impronta integrità; chiavi
+  integrazioni sigillate inclusa Intervals.icu; audit con esito corretto,
+  persistenza eventi critici, cap 5000 e retention 365 giorni.
+- Prove locali: nuovi `test/sec-01-03.test.js`, `test/sec-04-07.test.js`,
+  `test/sec08-12.test.js` più aggiornamenti a passkey, ruoli, archivio e
+  workflow. Locale: `npm run check` OK, `npm test` 857/857 (baseline 848/848), scansione segreti pulita. SHA candidato e CI manuale vanno riportati nella PR.
+- Residui prima di dichiarare FATTO o mergeare: revisione proprietario
+  (D-01 e scelte SEC-02/03/07/08), CI manuale sullo SHA, verifica UI
+  320/390/1440 e tastiera (incluso prompt riautenticazione export),
+  staging/backup esterno/restore isolato, provider reali, rotazione di
+  eventuali chiavi già esposte. Audit append-only esterno resta SEC-22;
+  rivalidazione sessione a ogni richiesta resta SEC-13.
+
 ## Ripresa 5.69.1 · temi e schermate iniziali
 
 - Scrivania (`desk`), Agenda (`calendar`), Performance (`athlete`),

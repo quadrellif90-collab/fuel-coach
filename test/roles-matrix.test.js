@@ -66,13 +66,14 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
     throw new Error('server non pronto');
   }
 
-  async function request(method, url, token, body) {
+  async function request(method, url, token, body, extraHeaders) {
     const response = await fetch(base + url, {
       method,
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'fuel-coach',
-        ...(token ? { Authorization: 'Bearer ' + token } : {})
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(extraHeaders || {})
       },
       body: body == null ? undefined : JSON.stringify(body)
     });
@@ -164,7 +165,8 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   is('admin: quote', await request('GET', '/api/admin/quotas', admin), 200);
   is('admin: integrità', await request('GET', '/api/admin/integrity', admin), 200);
   is('admin: sessioni', await request('GET', '/api/admin/sessions', admin), 200);
-  is('admin: backup', await request('GET', '/api/admin/backup', admin), 200);
+  is('admin: backup senza riautenticazione', await request('GET', '/api/admin/backup', admin), 403);
+  is('admin: backup', await request('GET', '/api/admin/backup', admin, null, { 'x-reauth-password': adminPass }), 200);
   /* L'amministratore copre entrambi i ruoli: scrive la nutrizione e la salute. */
   is('admin: scrive la nutrizione', await request('PUT', '/api/state', admin, {
     collections: { schemes: { upsert: [{ item: { id: 's_qa_admin', name: 'Giorno QA admin', load: 'moderato', meals: [] } }], remove: [] } }
@@ -673,9 +675,9 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   is('atleta: collega il proprio servizio nutrizionale', await request('POST', '/api/nutrition/keys', athlete, {
     provider: 'edamam', appId: 'qa-app-id', appKey: crypto.randomBytes(8).toString('hex')
   }), 200);
-  is('nutrizionista: collega il servizio dell’atleta', await request('POST', '/api/nutrition/keys', nutri, {
+  is('SEC-08 nutrizionista: non dichiara consenso/chiavi per l’atleta', await request('POST', '/api/nutrition/keys', nutri, {
     athleteId: athleteId, provider: 'edamam', appId: 'qa-app-id', appKey: crypto.randomBytes(8).toString('hex')
-  }), 200);
+  }), 403);
   is('l’atleta non cerca nella letteratura', await request('GET', '/api/research-search?q=pasta', athlete), 403);
 
   /* ---------------- F-016 · il catalogo delle ricette ----------------

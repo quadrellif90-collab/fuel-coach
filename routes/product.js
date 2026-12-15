@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching');
+const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching'), access=require('../access');
 const list=v=>Array.isArray(v)?v:[];
 function payload(a,today){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),summary:P.summary(a,today)};}
 async function run(ctx){
@@ -13,7 +13,7 @@ async function run(ctx){
  const a=ctx.athlete(ctx.role==='atleta'?ctx.selfId:wanted);if(!a)return ctx.json(ctx.res,404,{error:'atleta non trovato'});
  if(path==='/api/product'&&method==='GET')return ctx.json(ctx.res,200,payload(a,ctx.today));
  if(!ctx.ready)return ctx.json(ctx.res,503,{error:'archivio non pronto'});
- let changes,action;
+ let changes,action,auditMeta={};
  if(path==='/api/product/favorites'&&method==='POST'){
   if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'preferenze personali dell’atleta'});
   if(!ctx.state.foods.some(f=>f.id===body.foodId))return ctx.json(ctx.res,404,{error:'alimento non trovato'});
@@ -62,23 +62,38 @@ async function run(ctx){
   const previous=list(a.raceStrategies).find(r=>r.id===body.id);
   if(body.id&&!previous)return ctx.json(ctx.res,404,{error:'piano non trovato'});
   if(previous&&Number(body.version)!==previous.version)return ctx.json(ctx.res,409,{error:'piano modificato: ricarica prima di salvare'});
-  if(body.status==='approved'&&!ctx.isStaff)return ctx.json(ctx.res,403,{error:'l’approvazione spetta al coach'});
+  /* D-01 / SEC-06: approva solo il coach (nutricoach e amministratore
+     coprono il ruolo). Il nutrizionista propone e commenta in bozza, con la
+     nota nutrizionale; l'atleta prepara la propria bozza. */
+  if(body.status==='approved'&&!access.canApproveRace(ctx.role))return ctx.json(ctx.res,403,{error:'l’approvazione del piano gara spetta al coach: il nutrizionista propone e commenta in bozza',code:'race-approval-coach-required'});
   if(!previous&&list(a.raceStrategies).length>=30)return ctx.json(ctx.res,409,{error:'limite piani gara raggiunto'});
-  const row={...cleaned.value,id:previous?previous.id:'race_'+crypto.randomBytes(8).toString('hex'),version:previous?previous.version+1:1,status:ctx.isStaff&&body.status==='approved'?'approved':'draft',updatedAt:Date.now(),author:ctx.role,history:previous?list(previous.history).concat({...previous,history:undefined}).slice(-10):[]};
-  changes={raceStrategies:list(a.raceStrategies).filter(r=>r.id!==row.id).concat(row)};action='product.race';
+  const row={...cleaned.value,id:previous?previous.id:'race_'+crypto.randomBytes(8).toString('hex'),version:previous?previous.version+1:1,status:body.status==='approved'?'approved':'draft',updatedAt:Date.now(),author:ctx.role,history:previous?list(previous.history).concat({...previous,history:undefined}).slice(-10):[]};
+  if(row.status==='approved'){row.approvedBy=ctx.role;row.approvedAt=Date.now();}
+  changes={raceStrategies:list(a.raceStrategies).filter(r=>r.id!==row.id).concat(row)};action=row.status==='approved'?'product.race.approve':'product.race.draft';auditMeta={status:row.status,version:row.version};
  }else if(path==='/api/product/feedback'&&method==='POST'){
   if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'feedback personale dell’atleta'});
   const seconds=Number(body.seconds),rating=Number(body.rating);
   if(body.consent!==true||!['diary','plan','message','error'].includes(body.task)||!Number.isFinite(seconds)||seconds<1||seconds>3600||!Number.isInteger(rating)||rating<1||rating>5||typeof body.success!=='boolean')return ctx.json(ctx.res,400,{error:'completa prova, tempo, valutazione e consenso'});
   changes={userFeedback:list(a.userFeedback).concat({id:'ux_'+crypto.randomBytes(8).toString('hex'),consentVersion:'ux-1',task:body.task,seconds,rating,success:body.success,note:String(body.note||'').slice(0,1000),createdAt:Date.now()}).slice(-20)};action='product.feedback';
  }else if(path==='/api/product/review'&&method==='POST'){
-  if(!ctx.isStaff)return ctx.json(ctx.res,403,{error:'la decisione settimanale spetta al coach'});
-  const week=P.week(ctx.today),note=String(body.note||'').trim(),decision=String(body.decision||'').trim(),next=String(body.next||'').trim();
-  if(!note||!decision||!next||[note,decision,next].some(s=>s.length>1500))return ctx.json(ctx.res,400,{error:'completa osservazioni, decisione e prossima azione (massimo 1500 caratteri)'});
-  changes={weeklyReviews:list(a.weeklyReviews).filter(r=>r.week!==week).concat({week,note,decision,next,updatedAt:Date.now()}).slice(-52)};action='product.review';
+  /* D-01 / SEC-06: la decisione settimanale è del coach, con la nota
+     nutrizionale del nutrizionista accanto. Il nutrizionista scrive solo
+     quella nota (proposta/commento): decisione, osservazioni e prossima
+     azione non sono sue. */
+  const week=P.week(ctx.today),note=String(body.note||'').trim(),decision=String(body.decision||'').trim(),next=String(body.next||'').trim(),nutritionNote=String(body.nutritionNote||'').trim();
+  const current=list(a.weeklyReviews).find(r=>r.week===week)||{};
+  if(!access.canWeeklyDecision(ctx.role)){
+   if(ctx.role!=='nutrizionista')return ctx.json(ctx.res,403,{error:'la decisione settimanale spetta al coach',code:'weekly-decision-coach-required'});
+   if(note||decision||next)return ctx.json(ctx.res,403,{error:'la decisione settimanale spetta al coach: il nutrizionista scrive la nota nutrizionale',code:'weekly-decision-coach-required'});
+   if(!nutritionNote||nutritionNote.length>1500)return ctx.json(ctx.res,400,{error:'scrivi la nota nutrizionale (massimo 1500 caratteri)'});
+   changes={weeklyReviews:list(a.weeklyReviews).filter(r=>r.week!==week).concat({...current,week,note:current.note||'',decision:current.decision||'',next:current.next||'',nutritionNote,nutritionBy:ctx.role,nutritionAt:Date.now(),updatedAt:Date.now()}).slice(-52)};action='product.review.nutrition-note';auditMeta={week};
+  }else{
+   if(!note||!decision||!next||[note,decision,next,nutritionNote].some(s=>s.length>1500))return ctx.json(ctx.res,400,{error:'completa osservazioni, decisione e prossima azione (massimo 1500 caratteri)'});
+   changes={weeklyReviews:list(a.weeklyReviews).filter(r=>r.week!==week).concat({...current,week,note,decision,next,nutritionNote:nutritionNote||current.nutritionNote||'',decidedBy:ctx.role,updatedAt:Date.now()}).slice(-52)};action='product.review.decision';auditMeta={week};
+  }
  }else return ctx.json(ctx.res,405,{error:'operazione non consentita'});
  if(!(await C.commit(ctx,a,changes)))return ctx.json(ctx.res,503,{error:'salvataggio non riuscito: riprova'});
- ctx.audit(action,a.id,{});return ctx.json(ctx.res,200,{ok:true,...payload(a,ctx.today)});
+ ctx.audit(action,a.id,auditMeta);return ctx.json(ctx.res,200,{ok:true,...payload(a,ctx.today)});
 }
 let queue=Promise.resolve(),pending=0;
 async function handle(ctx){

@@ -4782,7 +4782,9 @@
      link non basterebbe dove i cookie sono bloccati dal browser in-app. */
   function downloadExport() {
     if (!isAdmin()) return;
-    var headers = {};
+    var password = window.prompt('Per scaricare l’archivio inserisci la password attuale dell’amministratore');
+    if (!password) return;
+    var headers = { 'x-reauth-password': password };
     if (token()) headers.Authorization = 'Bearer ' + token();
     fetch('/api/admin/export', { headers: headers })
       .then(function (r) {

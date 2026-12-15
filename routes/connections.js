@@ -35,6 +35,31 @@ function athleteOf(ctx, wanted) {
   return ctx.athlete(String(wanted || '')) || null;
 }
 
+/* SEC-08: il consenso e le chiavi personali li dichiara solo l'atleta.
+   Lo staff può leggere lo stato; sincronizzazione e revoca sono riservate
+   ad admin o coach/nutricoach proprietario (o atleta legacy senza coachId). */
+function canOperateConnection(ctx, athlete) {
+  if (!athlete) return false;
+  if (ctx.role === 'atleta') return athlete.id === ctx.selfId;
+  if (ctx.role === 'admin') return true;
+  if (ctx.role !== 'coach' && ctx.role !== 'nutricoach') return false;
+  const owner = String(athlete.coachId || '');
+  const me = String((ctx.sess && ctx.sess.staffId) || '');
+  return !owner || (!!me && owner === me);
+}
+function consentRow(ctx, athlete, provider, scopes) {
+  const row = {
+    provider: provider,
+    at: Date.now(),
+    version: CONSENT_VERSION,
+    by: 'atleta:' + athlete.id,
+    actorRole: 'atleta',
+    method: 'self-service'
+  };
+  if (scopes) row.scopes = scopes;
+  return row;
+}
+
 function integrationOf(athlete, provider) {
   if (!athlete) return null;
   if (!athlete.integrations || typeof athlete.integrations !== 'object') athlete.integrations = {};
@@ -183,7 +208,7 @@ async function publicHandle(ctx) {
       if (entry.verifier) slot.oauthVerifier = secrets.seal(entry.verifier, process.env);
       const oauth1 = athlete.oauth1 || (athlete.oauth1 = {});
       if (entry.tokenSecret) oauth1[provider] = secrets.seal(entry.tokenSecret, process.env);
-      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION, scopes: slot.scope });
+      (athlete.consents = athlete.consents || []).push(consentRow(ctx, athlete, provider, slot.scope));
       ctx.state.updatedAt = Date.now();
       await ctx.save();
       ctx.audit('connections.connected', athlete.id, { provider: provider });
@@ -214,7 +239,7 @@ async function publicHandle(ctx) {
       slot.sealedSecret = secrets.seal(accessSecret, process.env);
       slot.error = '';
       slot.needsReauth = false;
-      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      (athlete.consents = athlete.consents || []).push(consentRow(ctx, athlete, provider));
       ctx.state.updatedAt = Date.now();
       await ctx.save();
       ctx.audit('connections.connected', athlete.id, { provider: provider });
@@ -442,6 +467,9 @@ async function handle(ctx) {
 
   if (path === '/api/connections/authorize' && ctx.req.method === 'POST') {
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role !== 'atleta' || athlete.id !== ctx.selfId) {
+      return ctx.json(ctx.res, 403, { error: 'il collegamento e il consenso li dichiara solo l’atleta dal proprio profilo', code: 'athlete-consent-required' });
+    }
     if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await ctx.body(ctx.req)) || {};
     const provider = String(body.provider || '');
@@ -504,7 +532,7 @@ async function handle(ctx) {
       slot.tokenExpiresAt = oauthBook.garminTokenExpiry(tokenText);
       slot.error = '';
       slot.needsReauth = false;
-      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      (athlete.consents = athlete.consents || []).push(consentRow(ctx, athlete, provider));
       state.updatedAt = Date.now();
       if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
       ctx.audit('connections.connected', athlete.id, { provider: provider });
@@ -552,7 +580,7 @@ async function handle(ctx) {
       slot.connectedAt = Date.now();
       slot.sealedWebhook = secrets.seal(url, process.env);
       slot.error = '';
-      (athlete.consents = athlete.consents || []).push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      (athlete.consents = athlete.consents || []).push(consentRow(ctx, athlete, provider));
       state.updatedAt = Date.now();
       if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
       ctx.audit('connections.connected', athlete.id, { provider: provider });
@@ -567,6 +595,7 @@ async function handle(ctx) {
     const body = (await ctx.body(ctx.req)) || {};
     const target = athlete || athleteOf(ctx, body.athleteId);
     if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!canOperateConnection(ctx, target)) return ctx.json(ctx.res, 403, { error: 'sincronizzazione non consentita per questo atleta', code: 'connection-owner-required' });
     /* Senza un servizio indicato si sincronizzano tutti quelli collegati: i
        servizi non collegati non sono un errore, si saltano. */
     const wanted = body.provider
@@ -610,6 +639,7 @@ async function handle(ctx) {
        potrebbe revocare il collegamento di un atleta. */
     const target = athlete || athleteOf(ctx, body.athleteId);
     if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!canOperateConnection(ctx, target)) return ctx.json(ctx.res, 403, { error: 'revoca non consentita per questo atleta', code: 'connection-owner-required' });
     const provider = String(body.provider || '');
     const slot = integrationOf(target, provider);
     if (!slot) return ctx.json(ctx.res, 404, { error: 'servizio non collegato' });
@@ -631,7 +661,7 @@ async function handle(ctx) {
     target.consents = (target.consents || []).filter(function (c) { return c.provider !== provider; });
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
-    ctx.audit('connections.revoked', target.id, { provider: provider });
+    ctx.audit('connections.revoked', target.id, { provider: provider, actorRole: ctx.role });
     return ctx.json(ctx.res, 200, { ok: true });
   }
 
@@ -641,6 +671,7 @@ async function handle(ctx) {
     const body = (await ctx.body(ctx.req)) || {};
     const target = athlete || athleteOf(ctx, body.athleteId);
     if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role !== 'atleta' || target.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'le chiavi personali le inserisce solo l’atleta', code: 'athlete-consent-required' });
     const provider = String(body.provider || '');
     const info = oauthBook.PROVIDERS[provider];
     if (!info || info.kind !== 'nutrition') return ctx.json(ctx.res, 404, { error: 'servizio nutrizionale sconosciuto' });
@@ -656,7 +687,7 @@ async function handle(ctx) {
     };
     target.consents = target.consents || [];
     if (!target.consents.some(function (c) { return c.provider === provider; })) {
-      target.consents.push({ provider: provider, at: Date.now(), version: CONSENT_VERSION });
+      target.consents.push(consentRow(ctx, target, provider));
     }
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
@@ -668,6 +699,7 @@ async function handle(ctx) {
     const body = (await ctx.body(ctx.req)) || {};
     const target = athlete || athleteOf(ctx, body.athleteId);
     if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!canOperateConnection(ctx, target)) return ctx.json(ctx.res, 403, { error: 'rimozione chiave non consentita per questo atleta', code: 'connection-owner-required' });
     const provider = String(body.provider || '');
     if (target.nutrition) delete target.nutrition[provider];
     state.updatedAt = Date.now();
@@ -747,7 +779,7 @@ async function handle(ctx) {
   /* ---------------- portabilità e oblio ---------------- */
   if (path === '/api/me/export' && ctx.req.method === 'GET') {
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
-    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi esportare solo i tuoi dati' });
+    if ((ctx.role === 'atleta' && athlete.id !== ctx.selfId) || (ctx.role !== 'atleta' && ctx.role !== 'admin')) return ctx.json(ctx.res, 403, { error: 'puoi esportare solo i tuoi dati' });
     ctx.audit('me.export', athlete.id, {});
     const copy = JSON.parse(JSON.stringify(athlete));
     ['integrations', 'oauth1', 'nutrition'].forEach(function (key) {
@@ -756,7 +788,7 @@ async function handle(ctx) {
           const slot = copy[key][provider];
           if (slot && typeof slot === 'object') {
             Object.keys(slot).forEach(function (field) {
-              if (/sealed|token|secret|hash/i.test(field)) delete slot[field];
+              if (/sealed|token|secret|hash|key|password|linkCode/i.test(field)) delete slot[field];
             });
           }
         });
@@ -833,6 +865,7 @@ module.exports = {
   CONSENT_VERSION,
   appCredentials,
   statusOf,
+  canOperateConnection,
   listFor,
   syncProvider,
   refreshAccessToken

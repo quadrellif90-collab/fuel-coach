@@ -64,13 +64,14 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
     throw new Error('server non pronto');
   }
 
-  async function request(method, url, token, body) {
+  async function request(method, url, token, body, extraHeaders) {
     const response = await fetch(base + url, {
       method,
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'fuel-coach',
-        ...(token ? { Authorization: 'Bearer ' + token } : {})
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(extraHeaders || {})
       },
       body: body == null ? undefined : JSON.stringify(body)
     });
@@ -101,11 +102,14 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
 
   /* ---------------- esportazione con le credenziali ---------------- */
   const full = is('l’amministratore esporta con le credenziali',
-    await request('GET', '/api/admin/export?credentials=1', admin), 200);
+    await request('GET', '/api/admin/export?credentials=1', admin, null, { 'x-reauth-password': adminPass }), 200);
   assert.ok(full.auth && full.auth[athleteId], 'la copia chiesta con le credenziali le porta');
   assert.equal(full.exportedBy, 'admin', 'la copia dice chi l’ha scritta');
   assert.equal(full.sessions, undefined, 'le sessioni non finiscono nella copia');
   assert.equal(full.invites, undefined, 'i link di invito non finiscono nella copia');
+  assert.equal(full.mfa, undefined, 'SEC-10: MFA non finisce nella copia');
+  assert.equal(full.passkeys, undefined, 'SEC-10: passkey non finiscono nella copia');
+  assert.ok(full.exportIntegrity && full.exportIntegrity.digest, 'SEC-10: copia sigillata da impronta');
 
   /* ---------------- il ripristino non cambia le password ---------------- */
   const done = is('l’amministratore ripristina la copia completa',
@@ -123,7 +127,7 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
 
   /* ---------------- la copia senza credenziali ---------------- */
   const plain = is('l’amministratore esporta senza credenziali',
-    await request('GET', '/api/admin/export', admin), 200);
+    await request('GET', '/api/admin/export', admin, null, { 'x-reauth-password': adminPass }), 200);
   assert.equal(plain.auth, undefined, 'senza `?credentials=1` la copia non porta le credenziali');
   assert.equal(plain.adminPass, undefined, 'e nemmeno la password dell’amministratore');
 
