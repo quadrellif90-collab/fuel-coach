@@ -55,12 +55,18 @@
     return WORKSPACES[selectedWorkspace].palette || base;
   }
 
-  function workspacePicker() {
-    return '<label class="theme-choice workspace-choice"><span>Interfaccia</span>' +
-      '<select class="input" data-workspace-preference>' + Object.keys(WORKSPACES).map(function (id) {
-        return '<option value="' + id + '"' + (id === selectedWorkspace ? ' selected' : '') + '>' +
+  function workspaceOptions(selected) {
+    return Object.keys(WORKSPACES).filter(function (id) { return id !== 'classic'; }).map(function (id) {
+        return '<option value="' + id + '"' + (id === selected ? ' selected' : '') + '>' +
           WORKSPACES[id].label + '</option>';
-      }).join('') + '</select></label>';
+    }).join('');
+  }
+
+  function workspacePicker() {
+    return '<label class="theme-choice workspace-choice"><span>Tema</span>' +
+      '<select class="input" data-workspace-preference>' +
+        (selectedWorkspace === 'classic' ? '<option value="classic" disabled selected>Scegli un tema</option>' : '') +
+        workspaceOptions(selectedWorkspace) + '</select></label>';
   }
 
   function setWorkspace(value, remember) {
@@ -73,7 +79,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-workspace-preference]'), function (select) {
       select.value = selectedWorkspace;
     });
-    refreshMode();
+    setMode(preference(), false);
     if (previous !== selectedWorkspace) document.dispatchEvent(new Event('fc-workspace-change'));
     return selectedWorkspace;
   }
@@ -312,7 +318,7 @@
 
   function modePicker(group) {
     var pref = preference();
-    return '<fieldset class="settings-theme"><legend>Tema</legend><div>' +
+    return '<fieldset class="settings-theme"><legend>Aspetto</legend><div>' +
       [['system', 'Sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(function (item) {
         return '<label><input type="radio" name="' + group + '" value="' + item[0] + '" data-theme-preference' +
           (pref === item[0] ? ' checked' : '') + '><span>' + item[1] + '</span></label>';
@@ -325,21 +331,25 @@
       try { localStorage.setItem('fc_theme', pref); } catch (e) { /* archivio non disponibile */ }
     }
     var media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    var mode = pref === 'system' ? (media && media.matches ? 'dark' : 'light') : pref;
+    var mode = pref;
+    if (pref === 'system') {
+      mode = selectedWorkspace === 'classic' ? (media && media.matches ? 'dark' : 'light') :
+        selectedWorkspace === 'athlete' ? 'dark' : 'light';
+    }
     document.documentElement.setAttribute('data-theme', mode);
     document.documentElement.style.colorScheme = mode;
     apply(workspacePalette(currentSitePalette || stored()), mode);
     Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide'), function (button) {
       button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
-      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (control) {
       if (control.type === 'radio') control.checked = control.value === pref;
       else control.value = pref;
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-x-toggle-theme]'), function (button) {
-      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
-      button.setAttribute('title', 'Tema ' + (mode === 'dark' ? 'scuro' : 'chiaro') + ' attivo');
+      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+      button.setAttribute('title', 'Aspetto ' + (mode === 'dark' ? 'scuro' : 'chiaro') + ' attivo');
     });
     return mode;
   }
@@ -496,6 +506,7 @@
     workspaceId: workspaceId,
     setWorkspace: setWorkspace,
     workspacePicker: workspacePicker,
+    workspaceOptions: workspaceOptions,
     DESKTOP_WIDTH: DESKTOP_WIDTH,
     decideLayout: decideLayout,
     layoutChoice: layoutChoice,

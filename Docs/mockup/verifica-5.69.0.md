@@ -12,8 +12,8 @@ controlla che la pagina mobile e la barra inferiore entrino nello schermo.
 | Vista atleta | [Desktop](verifica-5.69.0/athlete-desktop.png) · [Telefono](verifica-5.69.0/athlete-mobile.png) | Anello, cambio del carico e lista persistente sono operativi. I carichi usano le sei categorie dell’app in un selettore. Mancano la registrazione per singolo pasto dalla vista staff e il riquadro di nutrizione durante la seduta nel piano mobile. |
 | Revisioni | [Desktop](verifica-5.69.0/review-desktop.png) · [Telefono](verifica-5.69.0/review-mobile.png) | Il comando segue il passaggio corrente del flusso. Il telefono mostra la nota approvata e i pasti. Restano da riprodurre le icone e l’impaginazione dettagliata delle quantità nella lista mobile. |
 | Giorno gara | [Desktop](verifica-5.69.0/race-desktop.png) · [Telefono](verifica-5.69.0/race-mobile.png) | La prossima azione usa l’orario del piano e consente di segnare l’assunzione. Il conto alla rovescia, gli indicatori di fase e l'interruttore offline del mockup richiedono ancora un lavoro dedicato. |
-| Impostazioni | [Desktop](verifica-5.69.0/settings-desktop.png) · [Telefono](verifica-5.69.0/settings-mobile.png) | I tre temi di aspetto sono pulsanti selezionabili. I servizi mostrano lo stato dell’ambiente di prova e aprono i dettagli per riga. Dimensione testo e interruttori delle notifiche nel primo riquadro mobile restano da riprodurre. |
+| Impostazioni | [Desktop](verifica-5.69.0/settings-desktop.png) · [Telefono](verifica-5.69.0/settings-mobile.png) | Il controllo Aspetto è a pulsanti. Nel candidato più recente il selettore dei sei layout si chiama Tema e la testata amministratore include Anteprima per ruolo. I servizi mostrano lo stato dell’ambiente di prova. Dimensione testo e interruttori delle notifiche nel primo riquadro mobile restano da riprodurre. |
 
-Il tema e l’interfaccia sono preferenze distinte. Per ripetere il confronto
-aprire l’interfaccia indicata e scegliere Chiaro per Banco, Calendario,
-Revisioni, Gara e Impostazioni, oppure Scuro per Vista atleta.
+Per ripetere il confronto, aprire **Amministrazione → Anteprima per ruolo**,
+selezionare il tema e scegliere il ruolo e il formato della schermata. Con
+l’aspetto predefinito, Vista atleta adotta il fondo scuro dei mockup.

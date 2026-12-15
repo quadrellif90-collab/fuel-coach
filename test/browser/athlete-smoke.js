@@ -13,7 +13,7 @@ module.exports = async function athleteSmoke(page) {
     const button = page.locator('.athlete-nav [data-x-tab="' + id + '"]');
     if (!await button.isVisible()) await page.locator('[data-x-more]').click();
     await button.press('Enter');
-    await page.locator('.athlete-nav [data-x-tab="' + id + '"][aria-current="page"]').waitFor();
+    await page.locator('.athlete-nav [data-x-tab="' + id + '"][aria-current="page"]').waitFor({ state: 'attached' });
     checks.push('Scheda ' + id);
   }
   for (const width of [1280, 390]) {
@@ -91,7 +91,7 @@ module.exports = async function athleteSmoke(page) {
     }
   }
   await tab('profilo');
-  await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption('calendar');
+  await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption('calendar');
   check(await page.locator('html').getAttribute('data-workspace') === 'calendar', 'Interfaccia: calendario');
   const mode = await page.locator('html').getAttribute('data-theme');
   await tab('oggi');
@@ -100,7 +100,7 @@ module.exports = async function athleteSmoke(page) {
   await extraDay.press('Enter');
   check(await page.locator('.guided-day .today-week').isVisible(), 'Calendario: settimana disponibile nel riepilogo');
   await tab('profilo');
-  await page.getByRole('combobox', { name: 'Interfaccia', exact: true }).selectOption('race');
+  await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption('race');
   check(await page.locator('.athlete-nav .nav-primary [data-x-tab="gara"]').count() === 1, 'Giorno gara: ingresso principale');
   await page.reload();
   await page.locator('.athlete-nav').waitFor();

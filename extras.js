@@ -1066,7 +1066,7 @@
     if (contact.pref && contact.pref.telegram) channels.push('Telegram');
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
     var settings = FC.workspace() === 'settings';
-    var theme = '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
+    var theme = '<label class="theme-choice">Aspetto <select class="input" data-theme-preference aria-label="Aspetto dell’interfaccia">' +
       ['system', 'light', 'dark'].map(function (mode, i) {
         return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
       }).join('') + '</select></label>';
@@ -1699,6 +1699,7 @@
   window.FCAthlete = {
     render: render,
     start: start,
+    setPreviewTab: function (tab) { view.tab = tab; },
     current: currentAthlete,
     resetDay: function (index) { view.day = index; }
   };

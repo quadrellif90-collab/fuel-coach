@@ -172,6 +172,7 @@
   }
 
   function api(method, url, payload, options) {
+    if (document.body.hasAttribute('data-role-preview')) return rolePreviewData(method, url);
     var headers = {};
     if (payload) headers['Content-Type'] = 'application/json';
     /* Segnala al server che la richiesta arriva dal client dell'app: dietro
@@ -219,6 +220,7 @@
   }
 
   function save() {
+    if (document.body.hasAttribute('data-role-preview')) { toast('Modifica limitata all’anteprima'); return; }
     if (!isStaff() || !S) return;
     if (pushing) { pushAgain = true; return; }
     setSync('busy');
@@ -668,7 +670,7 @@
     document.documentElement.style.colorScheme = mode;
     if (window.FCTheme && window.FCTheme.refreshMode) window.FCTheme.refreshMode();
     Array.prototype.forEach.call(document.querySelectorAll('#themeBtn, #themeBtnSide, [data-x-toggle-theme]'), function (button) {
-      button.setAttribute('aria-label', 'Attiva tema ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
+      button.setAttribute('aria-label', 'Attiva aspetto ' + (mode === 'dark' ? 'chiaro' : 'scuro'));
       if (!button.hasAttribute('data-x-toggle-theme')) button.textContent = mode === 'dark' ? 'Chiaro' : 'Scuro';
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-theme-preference]'), function (select) { select.value = pref; });
@@ -2776,7 +2778,7 @@
           '<div><h1>' + esc(a.name) + '</h1>' +
             '<div class="sub">' + (GOALS[a.goal] ? GOALS[a.goal].label : '') + ' · base ' + a.base + ' kcal</div></div>' +
         '</div>' +
-        '<div class="head-tools"><button class="btn ghost sm" data-act="toggleTheme" aria-label="Cambia tema">Tema</button><button class="btn" data-act="printDay">Stampa</button></div>' +
+        '<div class="head-tools"><button class="btn ghost sm" data-act="toggleTheme" aria-label="Cambia aspetto">Aspetto</button><button class="btn" data-act="printDay">Stampa</button></div>' +
       '</div>' +
       '<div class="card"><div class="card-head"><h2>La tua settimana</h2></div>' + weekStrip(a) + '</div>' +
       (sc ? roDay(a, sc, i)
@@ -3472,6 +3474,10 @@
       }
 
       /* ---------- amministrazione ---------- */
+      case 'rolePreview':
+        if (isAdmin() && !document.body.hasAttribute('data-role-preview')) openRolePreview();
+        break;
+
       case 'adminRefresh':
         adminLoad(ADMIN_TAB);
         break;
@@ -3765,7 +3771,7 @@
               '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '</div>' +
             (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
-            '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Tema dell’interfaccia">' +
+            '<label class="theme-choice" style="margin-top:10px">Aspetto <select class="input" data-theme-preference aria-label="Aspetto dell’interfaccia">' +
               ['system', 'light', 'dark'].map(function (mode, i) {
                 return '<option value="' + mode + '"' + (FC.themePreference() === mode ? ' selected' : '') + '>' + ['Sistema', 'Chiaro', 'Scuro'][i] + '</option>';
               }).join('') + '</select></label>' +
@@ -3797,7 +3803,7 @@
             '<button class="btn" data-act="myProfile">Il mio profilo e l’assistente</button>' +
             '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
-            '<button class="btn" data-act="toggleTheme">Cambia tema</button>' +
+            '<button class="btn" data-act="toggleTheme">Cambia aspetto</button>' +
             '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
             '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
@@ -4322,7 +4328,7 @@
        FC.setThemeMode(next);
        try { localStorage.setItem('fc_theme', next); } catch (e) {}
        if (window.FCTheme) window.FCTheme.refreshMode();
-       toast(next === 'dark' ? 'Tema scuro attivo' : 'Tema chiaro attivo');
+       toast(next === 'dark' ? 'Aspetto scuro attivo' : 'Aspetto chiaro attivo');
        render();
        break;
      }
@@ -4948,6 +4954,34 @@
     return '<div class="admin-interface-guide"><div><h2>' + guide[0] + '</h2><p>' + guide[1] + '</p></div>' + actions + '</div>';
   }
 
+  function openRolePreview() {
+    var selected = FC.workspace() === 'classic' ? 'desk' : FC.workspace();
+    openModal('<section class="role-preview-tool"><header><h2>Anteprima per ruolo</h2>' +
+      '<button class="btn" type="button" data-close>Chiudi</button></header>' +
+      '<p class="hint">Esplora la navigazione e le schermate del ruolo con dati di esempio.</p>' +
+      '<div class="role-preview-controls">' +
+      '<label>Ruolo<select class="input" id="previewRole"><option value="coach">Coach</option>' +
+      '<option value="nutrizionista">Nutrizionista</option><option value="nutricoach">Nutricoach</option>' +
+      '<option value="atleta">Atleta</option><option value="admin">Amministratore</option></select></label>' +
+      '<label>Tema dell’anteprima<select class="input" id="previewTheme">' + FCTheme.workspaceOptions(selected) + '</select></label>' +
+      '<label>Formato<select class="input" id="previewFormat"><option value="desktop">Desktop</option>' +
+      '<option value="mobile">Telefono</option></select></label></div>' +
+      '<iframe id="previewFrame" title="Anteprima delle schermate" sandbox="allow-scripts"></iframe></section>');
+    var role = $('#previewRole');
+    var theme = $('#previewTheme');
+    var format = $('#previewFormat');
+    var frame = $('#previewFrame');
+    function updatePreview() {
+      frame.title = 'Anteprima ' + role.selectedOptions[0].textContent + ' · ' + theme.selectedOptions[0].textContent;
+      frame.src = '/api/admin/role-preview?' + new URLSearchParams({ role: role.value, theme: theme.value }).toString();
+    }
+    role.addEventListener('change', updatePreview);
+    theme.addEventListener('change', updatePreview);
+    format.addEventListener('change', function () { frame.classList.toggle('phone', format.value === 'mobile'); });
+    updatePreview();
+    role.focus();
+  }
+
   function renderAdmin() {
     var host = $('#view-admin');
     if (!host) return;
@@ -4969,6 +5003,7 @@
           '<h1>' + (settings ? 'Impostazioni' : 'Amministrazione del sito') + '</h1>' +
           '<div class="admin-header-actions">' +
             (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
+            '<button class="btn sm" data-act="rolePreview">Anteprima per ruolo</button>' +
             '<button class="btn sm" data-act="adminRefresh">Aggiorna</button>' +
             (ADMIN_TAB === 'backup' ? '<button class="btn sm ghost" data-act="adminExport">Scarica archivio completo</button>' : '') +
           '</div>' +
@@ -5321,7 +5356,7 @@
       if (e.key !== 'Tab' || !modal || !modal.classList.contains('on')) return;
       var modalBox = $('#modalBox');
       if (!modalBox) return;
-      var focusable = Array.prototype.slice.call(modalBox.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])'));
+      var focusable = Array.prototype.slice.call(modalBox.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select,textarea,iframe,[tabindex]:not([tabindex="-1"])'));
       var closeBtn = modalBox.querySelector('[data-close]');
       if (closeBtn && focusable.indexOf(closeBtn) < 0) focusable.push(closeBtn);
       if (!focusable.length) { e.preventDefault(); return; }
@@ -5815,9 +5850,83 @@
     });
   }
 
+  function rolePreviewData(method, url) {
+    if (method === 'GET') {
+      var path = url.split('?')[0];
+      if (path === '/api/state') return Promise.resolve(S);
+      if (path === '/api/session') return Promise.resolve(ME);
+      if (path === '/api/admin/overview') return Promise.resolve({
+        version: ROLE_PREVIEW.version, schemaVersion: SCHEMA_VERSION, canWrite: false,
+        counts: { athletes: S.athletes.length, foods: S.foods.length, schemes: S.schemes.length }
+      });
+      if (path === '/api/admin/settings') return Promise.resolve({ settings: S.settings });
+      if (path === '/api/athlete/plan') {
+        var id = new URL(url, location.href).searchParams.get('athleteId') || ME.athleteId;
+        var person = athleteById(id);
+        if (person) return Promise.resolve({
+          athleteId: id, mode: 'manuale', canEditLoads: can('training:loads'), canEditPresets: can('plans:write'),
+          week: person.week.map(function (schemeId, index) {
+            var scheme = schemeById(schemeId);
+            return { index: index, schemeId: schemeId, load: scheme ? scheme.load : 'riposo', schemeName: scheme ? scheme.name : '' };
+          })
+        });
+      }
+    }
+    return Promise.reject(new Error(method === 'GET' ? 'Nessun dato di esempio per questa sezione.' : 'Le modifiche sono disattivate in anteprima.'));
+  }
+
+  var ROLE_PREVIEW;
+  function startRolePreview(config) {
+    ROLE_PREVIEW = JSON.parse(config.textContent);
+    ROLE = ROLE_PREVIEW.role;
+    var demo = buildDefaultAthletes().slice(0, 3);
+    var person = demo[0];
+    var date = todayStr();
+    var index = (new Date(date + 'T12:00Z').getUTCDay() + 6) % 7;
+    var personId = person.id;
+    ME = { role: ROLE, name: ROLE === 'atleta' ? person.name : 'Utente di esempio',
+      staffId: isStaff() ? 'staff-demo' : null, athleteId: ROLE === 'atleta' ? personId : null,
+      permissions: ROLE_PREVIEW.permissions, termsAccepted: true };
+    person.foodLog = [{ id: 'preview-meal', date: date, meal: 'Colazione', kcal: 480,
+      foodName: 'Colazione di esempio', grams: 250, c: 72, p: 18, fat: 13 }];
+    person.raceStrategies = [{ id: 'preview-race', title: 'Gran Fondo di esempio', date: date, start: '08:00',
+      status: 'approved', version: 1, before: 'Controllo del materiale prima della partenza.',
+      recovery: 'Recupero e rientro.', rows: [{ minute: 25, product: 'Gel', carbs: 25, fluid: 150 },
+        { minute: 55, product: 'Borraccia', carbs: 30, fluid: 350 }] }];
+    var current = { schemeId: person.week[index], load: 'moderato' };
+    S = { schemaVersion: SCHEMA_VERSION, settings: ROLE_PREVIEW.settings, foods: DEFAULT_FOODS.slice(),
+      schemes: buildDefaultSchemes(), athletes: ROLE === 'atleta' ? [person] : demo,
+      calendar: { events: [{ id: 'preview-session', athleteIds: [personId], type: 'allenamento', title: 'Intervalli',
+        startDate: date, time: '16:00', minutes: 75, load: 'intenso' }] },
+      nutritionReviews: [{ athleteId: personId, date: date, before: current, proposed: { schemeId: 's_lavori', load: 'intenso' },
+        schemeId: 's_lavori', status: ROLE === 'atleta' ? 'approved' : 'pending', version: 1,
+        approvedAt: ROLE === 'atleta' ? Date.now() : null, note: 'Piano di esempio per la seduta di oggi.' }] };
+    normalize();
+    var theme = ROLE_PREVIEW.theme;
+    FCTheme.setWorkspace(theme, false);
+    FC.setThemeMode(theme === 'athlete' ? 'dark' : 'light', false);
+    UI.athleteId = personId;
+    UI.day = index;
+    UI.view = { calendar: 'calendario', review: 'inbox', athlete: 'atleta', race: 'atleta' }[theme] ||
+      (theme === 'settings' && isAdmin() ? 'admin' : 'atleti');
+    UI.tab = theme === 'race' ? 'gara' : theme === 'athlete' ? 'oggi' : 'piano';
+    if (ROLE === 'atleta') window.FCAthlete.setPreviewTab({ race: 'gara', athlete: 'piano', settings: 'profilo' }[theme] || 'oggi');
+    var unsafe = 'a, [data-act="logout"], [data-x-logout], #logoutBtn, #backupBtn, [data-act="rolePreview"]';
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest(unsafe)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      toast('Comando disattivato in anteprima');
+    }, true);
+    document.addEventListener('submit', function (event) { event.preventDefault(); event.stopImmediatePropagation(); }, true);
+    render();
+  }
+
   function boot() {
     bindChrome();
     if (window.FCTheme) window.FCTheme.boot();
+    var rolePreview = $('#rolePreviewConfig');
+    if (rolePreview) { startRolePreview(rolePreview); return; }
     FC.setThemeMode(FC.themePreference(), false);
     if (!(window.FCTheme && typeof window.FCTheme.setMode === 'function')) {
       var fallbackMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -5885,7 +5994,7 @@
     });
   }
 
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !$('#rolePreviewConfig')) {
     navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
 

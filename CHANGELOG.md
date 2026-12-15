@@ -2,6 +2,8 @@
 
 ## 5.69.0
 
+- Sei temi con struttura e navigazione proprie. Aspetto chiaro e scuro resta nelle preferenze di visualizzazione.
+- Anteprima amministratore con i cinque ruoli, sei temi e formati desktop e telefono, su dati di esempio.
 - Navigazione dedicata ai preset e testate più compatte.
 - Elenco persistente nella scheda staff, anche cambiando sottoscheda o atleta.
 - Testata calendario con comandi e collegamento alla revisione del giorno.

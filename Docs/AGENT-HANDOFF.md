@@ -6,6 +6,16 @@ quali elementi devono corrispondere e descrive la verifica nel browser.
 
 ## Ripresa 5.69.0 · strutture desktop e telefono
 
+- Il selettore **Tema** presenta i sei design approvati. **Aspetto** è una
+  preferenza di visualizzazione. Con l’aspetto predefinito Vista atleta si
+  apre scura e gli altri cinque temi si aprono chiari.
+- Da **Amministrazione → Anteprima per ruolo** si possono combinare Coach,
+  Nutrizionista, Nutricoach, Atleta e Amministratore con tema e formato
+  Desktop o Telefono. L’iframe usa i componenti dell’app e i permessi effettivi
+  del ruolo selezionato, con dati sintetici. Il server autorizza l’endpoint per
+  il solo amministratore. Il documento è isolato dalla sessione e dalle API
+  operative. Il livello di separazione dei compiti è l’unica impostazione
+  operativa usata per calcolare la visibilità dei comandi.
 - I preset espongono le destinazioni principali nella navigazione e le altre
   sotto **Altro**. Il desktop di Banco e Calendario usa una testata orizzontale.
 - Vista atleta mantiene elenco selezionabile e sottoscheda nello stesso
@@ -24,6 +34,9 @@ quali elementi devono corrispondere e descrive la verifica nel browser.
   in Piano. Controllare i flussi con fixture sintetiche equivalenti ai mockup.
 - Consultare le [catture dell’app e gli scostamenti residui](mockup/verifica-5.69.0.md)
   prima di dichiarare la corrispondenza visiva.
+- La [PR #20](https://github.com/quadrellif90-collab/fuel-coach/pull/20) contiene
+  il candidato. Per ripetere il collaudo mirato usare gli scenari browser
+  «toolbox admin», «sei interfacce staff» e «navigazione atleta, temi».
 
 ## Ripresa 5.68.0 · viste operative e riferimenti visivi
 

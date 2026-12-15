@@ -6630,6 +6630,31 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 403, { error: 'riservato all\'amministratore del sito' });
   }
 
+  if (pathname === '/api/admin/role-preview' && req.method === 'GET') {
+    const role = searchParams.get('role');
+    const theme = require('./theme.js').workspaceId(searchParams.get('theme'));
+    if (!access.ROLES.includes(role) || theme === 'classic') {
+      return sendJson(res, 400, { error: 'scegli un ruolo e un tema validi' });
+    }
+    const demoSettings = access.normalizeSettings({ separationOfDuties: settings().separationOfDuties });
+    const preview = JSON.stringify({
+      role,
+      theme,
+      version: APP_VERSION,
+      settings: demoSettings,
+      permissions: access.effectivePermissions(role, demoSettings.separationOfDuties)
+    }).replace(/</g, '\\u003c');
+    const shell = (await fs.promises.readFile(path.join(__dirname, 'index.html'), 'utf8'))
+      .replace(/\b(src|href)="([a-z][^":]*)"/gi, '$1="/$2"')
+      .replace('<body data-role="none">', () => '<body data-role="none" data-role-preview>' +
+        '<script id="rolePreviewConfig" type="application/json">' + preview + '</script>');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+      "script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts");
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(shell);
+  }
+
   if (pathname === '/api/admin/handoff' && req.method === 'GET') {
     try {
       const markdown = await fs.promises.readFile(path.join(__dirname, 'ops', 'Passaggio-Fuel-Coach.md'), 'utf8');

@@ -53,13 +53,13 @@ test.afterAll(async () => {
 
 /* Accede e, se il consenso non è ancora stato dato, lo accetta: il consenso
    si chiede una volta per account, e il primo scenario lo dà per tutti. */
-async function login(page) {
+async function login(page, user = 'admin') {
   await page.goto(base + '/');
-  await page.locator('#loginUser').fill('admin');
+  await page.locator('#loginUser').fill(user);
   await page.locator('#loginPass').fill(password);
   await page.locator('#loginPass').press('Enter');
   const consent = page.locator('#termsOk');
-  const admin = page.locator('#view-admin.on h1');
+  const admin = page.locator('#view-admin.on h1, #view-atleti.on h1');
   await page.locator('#termsOk:visible, #view-admin.on h1').first().waitFor();
   if (await consent.isVisible()) {
     await consent.check();
@@ -100,6 +100,47 @@ test('dopo l’accesso il modulo sparisce e resta il consenso', async ({ page })
   ]);
   await page.waitForFunction(() => window.FC && window.FC.getRole());
   await expect(page.locator('#view-consenso')).toBeHidden();
+});
+
+test('toolbox admin mostra i cinque ruoli con i temi e la larghezza scelta', async ({ page }) => {
+  const previewUrl = '/api/admin/role-preview?role=coach&theme=desk';
+  expect((await page.request.get(base + previewUrl)).status()).toBe(401);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const launch = page.getByRole('button', { name: 'Anteprima per ruolo', exact: true });
+  await launch.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Anteprima per ruolo', exact: true });
+  const role = panel.getByLabel('Ruolo');
+  const theme = panel.getByLabel('Tema dell’anteprima');
+  const frame = page.frameLocator('#previewFrame');
+  const layouts = [
+    ['coach', 'desk', '#view-atleti'],
+    ['nutrizionista', 'review', '#view-inbox'],
+    ['nutricoach', 'calendar', '#view-calendario'],
+    ['atleta', 'race', '#view-mio'],
+    ['admin', 'settings', '#view-admin']
+  ];
+  await expect(theme.locator('option')).toHaveCount(6);
+  for (const [actor, layout, view] of layouts) {
+    await role.selectOption(actor);
+    await theme.selectOption(layout);
+    await expect(frame.locator('body')).toHaveAttribute('data-role', actor);
+    await expect(frame.locator('html')).toHaveAttribute('data-workspace', layout);
+    await expect(frame.locator(view)).toBeVisible();
+    if (actor !== 'admin') await expect(frame.locator('#nav [data-nav="admin"]')).toHaveCount(0);
+    if (actor === 'atleta') await expect(frame.getByRole('region', {name:'Sequenza in gara'})).toBeVisible();
+  }
+  await panel.getByLabel('Formato').selectOption('mobile');
+  await expect.poll(async () => (await page.locator('#previewFrame').boundingBox()).width).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await noOverflow(page, 'Anteprima per ruolo a 320 px');
+  await panel.getByRole('button', { name:'Chiudi' }).click();
+  await expect(launch).toBeFocused();
+  await expect(page.locator('body')).toHaveAttribute('data-role', 'admin');
+  await page.request.post(base + '/api/logout', { headers: { 'X-Requested-With':'fuel-coach' } });
+  await login(page, 'coach');
+  expect((await page.request.get(base + previewUrl)).status()).toBe(403);
+  await expect(launch).toHaveCount(0);
 });
 
 for (const size of [
@@ -190,7 +231,7 @@ test('F-055: a 320 px le cinque voci della barra inferiore restano dentro il bor
 test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  const picker = page.locator('#view-admin').getByRole('combobox', { name: 'Interfaccia', exact: true });
+  const picker = page.locator('#view-admin').getByRole('combobox', { name: 'Tema', exact: true });
   await expect(picker).toBeVisible();
   await page.locator('#view-admin .kv').first().waitFor();
   const themes = [
@@ -207,7 +248,7 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     await expect(picker).toHaveValue(id);
     if (id === 'settings') {
       await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
-      const modes = page.locator('#view-admin').getByRole('group', {name:'Tema', exact:true});
+      const modes = page.locator('#view-admin').getByRole('group', {name:'Aspetto', exact:true});
       const dark = modes.getByRole('radio', {name:'Scuro'});
       await dark.press('Space');
       await expect(dark).toBeChecked();
@@ -292,7 +333,7 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await noOverflow(page, 'Impostazioni · configurazione');
   await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
   await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
-  await expect(page.getByRole('group', {name:'Tema', exact:true})).toBeVisible();
+  await expect(page.getByRole('group', {name:'Aspetto', exact:true})).toBeVisible();
   await expect(page.locator('#settingsProviders').getByRole('heading',{name:'Servizi collegati'})).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
