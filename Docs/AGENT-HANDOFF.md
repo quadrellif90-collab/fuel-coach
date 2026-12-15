@@ -6,8 +6,12 @@ quali elementi devono corrispondere e descrive la verifica nel browser.
 
 ## Ripresa del lavoro verso il completamento
 
-Partire dal [piano di completamento](PIANO-COMPLETAMENTO.md) e dal
-[backlog operativo](BACKLOG-COMPLETAMENTO.md). La base verificata è la
+Partire dal [piano ultracompleto per agenti](PIANO-AGENTI-ULTRACOMPLETO.md),
+che integra stato, competitor, sicurezza, operatività, percorso quotidiano,
+integrazioni, pilota, commerciale, dipendenze e prove di accettazione. Usare
+poi il [piano di completamento](PIANO-COMPLETAMENTO.md) e il
+[backlog operativo](BACKLOG-COMPLETAMENTO.md) come dettaglio della tranche
+temi/parità già preparata. La base verificata è la
 5.69.1 sul commit `a61efa3`. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
 raccoglie il collaudo e il piano. I primi interventi sono il dialogo
 intermittente in WebKit e la regola di approvazione gara. In parallelo
