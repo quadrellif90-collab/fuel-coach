@@ -12,8 +12,9 @@ module.exports = async function athleteSmoke(page) {
   async function tab(id) {
     const button = page.locator('.athlete-nav [data-x-tab="' + id + '"]');
     if (!await button.isVisible()) await page.locator('[data-x-more]').click();
-    await button.locator('svg').click();
-    check(await page.locator('.athlete-nav [aria-current="page"]').getAttribute('data-x-tab') === id, 'Scheda ' + id);
+    await button.press('Enter');
+    await page.locator('.athlete-nav [data-x-tab="' + id + '"][aria-current="page"]').waitFor();
+    checks.push('Scheda ' + id);
   }
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
