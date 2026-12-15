@@ -292,7 +292,7 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
   await noOverflow(page, 'Impostazioni · configurazione');
   await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
   await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
-  await expect(page.getByLabel('Tema dell’interfaccia')).toBeVisible();
+  await expect(page.getByRole('group', {name:'Tema', exact:true})).toBeVisible();
   await expect(page.locator('#settingsProviders').getByRole('heading',{name:'Servizi collegati'})).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
