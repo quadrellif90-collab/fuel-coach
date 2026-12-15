@@ -14,7 +14,7 @@ function copy(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
-const EXPORT_SECRET_KEY = /^(sealed.*|apiKey|accessToken|refreshToken|token|secret|password|hash|linkCode|linkCodeExpiresAt|oauth1)$/i;
+const EXPORT_SECRET_KEY = /^(sealed.*|.*token.*|.*secret.*|.*password.*|.*hash.*|apiKey|appKey|appId|accessToken|refreshToken|oauthVerifier|oauth1|linkCode|linkCodeExpiresAt|webhookUrl|keySealed|keyHint|hint)$/i;
 function stripExportSecrets(value) {
   if (Array.isArray(value)) return value.map(stripExportSecrets);
   if (!value || typeof value !== 'object') return value;

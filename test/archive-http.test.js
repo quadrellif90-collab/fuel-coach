@@ -113,16 +113,16 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
 
   /* ---------------- il ripristino non cambia le password ---------------- */
   const done = is('l’amministratore ripristina la copia completa',
-    await request('POST', '/api/admin/restore', admin, { snapshot: full, confirm: 'RIPRISTINA' }), 200);
+    await request('POST', '/api/admin/restore', admin, { snapshot: full, confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass }), 200);
   assert.equal(done.schemaVersion, 18, 'l’archivio ripristinato è allo schema corrente');
   assert.equal(done.athletes, state.athletes.length, 'gli atleti tornano tutti');
   assert.equal(done.credentialsReset, 0, 'la copia con le credenziali non azzera nessun accesso');
   is('dopo il ripristino l’atleta entra con la stessa password', await login(athleteUser, athletePass), 200);
 
   /* ---------------- le due guardie del ripristino ---------------- */
-  assert.equal((await request('POST', '/api/admin/restore', admin, { snapshot: full })).status, 400,
+  assert.equal((await request('POST', '/api/admin/restore', admin, { snapshot: full }, { 'x-reauth-password': adminPass })).status, 400,
     'senza `confirm: "RIPRISTINA"` il ripristino non parte');
-  assert.equal((await request('POST', '/api/admin/restore', admin, { snapshot: {}, confirm: 'RIPRISTINA' })).status, 400,
+  assert.equal((await request('POST', '/api/admin/restore', admin, { snapshot: {}, confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass })).status, 400,
     'un archivio senza atleti non si ripristina');
 
   /* ---------------- la copia senza credenziali ---------------- */
@@ -131,7 +131,7 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
   assert.equal(plain.auth, undefined, 'senza `?credentials=1` la copia non porta le credenziali');
   assert.equal(plain.adminPass, undefined, 'e nemmeno la password dell’amministratore');
 
-  const silent = await request('POST', '/api/admin/restore', admin, { snapshot: plain, confirm: 'RIPRISTINA' });
+  const silent = await request('POST', '/api/admin/restore', admin, { snapshot: plain, confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass });
   assert.equal(silent.status, 409,
     'una copia senza credenziali non si ripristina in silenzio: gli atleti resterebbero fuori — ' +
     silent.status + ' ' + JSON.stringify(silent.body).slice(0, 160));
@@ -141,7 +141,7 @@ test('HTTP: l’archivio esportato si ripristina, e senza credenziali lo dice', 
   const onPurpose = is('l’amministratore ripristina lo stesso, sapendolo',
     await request('POST', '/api/admin/restore', admin, {
       snapshot: plain, confirm: 'RIPRISTINA', resetCredentials: true
-    }), 200);
+    }, { 'x-reauth-password': adminPass }), 200);
   assert.ok(onPurpose.credentialsReset >= 1, 'il ripristino dice quanti accessi ha azzerato');
   assert.equal((await login(athleteUser, athletePass)).status, 401,
     'azzerati gli accessi, la vecchia password non vale più');

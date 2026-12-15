@@ -107,6 +107,14 @@ async function handle(ctx) {
       code: 'nutrition-role-required'
     });
   }
+  /* SEC-05: consenso dell'atleta destinatario per nuove registrazioni/modifiche,
+     chiunque scriva. Cancellazioni restano possibili dopo revoca. */
+  if (ctx.req.method === 'POST' && WRITES.indexOf(path) >= 0) {
+    const consentBody = (await ctx.body(ctx.req)) || {};
+    const consentAthleteId = ctx.role === 'atleta' ? ctx.selfId : String(consentBody.athleteId || ctx.params.get('athleteId') || '');
+    const granted = ctx.healthConsentFor ? ctx.healthConsentFor(consentAthleteId) : ctx.healthConsent;
+    if (consentAthleteId && granted === false) return ctx.json(ctx.res, 409, { error: 'serve il consenso ai dati di salute prima di registrarli', code: 'health-consent' });
+  }
   /* Proprietà esplicita: chiedere i dati di un altro atleta è 403, non una
      scrittura silenziosa sui propri. Il corpo si legge una volta sola e il
      server lo conserva sulla richiesta, quindi i rami sotto lo rileggono. */

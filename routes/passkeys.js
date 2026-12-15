@@ -99,7 +99,7 @@ async function handle(ctx) {
       challenge: challenge,
       rpId: rpId,
       timeout: 60000,
-      userVerification: 'preferred',
+      userVerification: 'required',
       allowCredentials: allowed.map(function (row) {
         return { type: 'public-key', id: row.credentialId };
       })
@@ -174,6 +174,15 @@ async function handle(ctx) {
     } else {
       return ctx.json(ctx.res, 403, { error: 'account non valido' });
     }
+    const foundEarly = row.staffId ? { role: currentRole, staffId: row.staffId, userName: currentUser }
+      : (currentRole === 'coach' && ctx.coachAccount && ctx.coachAccount() ? { role: currentRole, staffId: ctx.coachAccount().id, userName: currentUser } : { role: currentRole });
+    if (ctx.mfaLogin) {
+      const mfa = await ctx.mfaLogin(foundEarly, body.otp);
+      if (!mfa.ok) {
+        if (body.otp && ctx.loginGuard && ctx.loginGuard.fail) ctx.loginGuard.fail();
+        return ctx.json(ctx.res, mfa.unavailable ? 503 : 401, { error: mfa.unavailable ? 'verifica non salvata: riprova' : 'Inserisci un codice dell’autenticatore o di recupero valido', mfaRequired: !!mfa.mfaRequired });
+      }
+    }
     if (ctx.loginGuard && ctx.loginGuard.clear) ctx.loginGuard.clear();
     row.signCount = Number(verified.signCount) || Number(row.signCount) || 0;
     row.lastUsed = Date.now();
@@ -181,9 +190,7 @@ async function handle(ctx) {
     /* Il contatore e l'ultimo uso si salvano senza bloccare l'accesso: se il
        salvataggio non riesce, la sessione parte lo stesso e il registro lo dice. */
     try { await ctx.save(); } catch (e) { /* niente: il login non si perde per questo */ }
-    const found = row.staffId
-      ? { role: currentRole, staffId: row.staffId, userName: currentUser }
-      : { role: currentRole };
+    const found = foundEarly;
     ctx.audit('passkey.login', found.staffId || found.role, { credential: row.label || 'Dispositivo' });
     return ctx.startSession(ctx.req, ctx.res, found);
   }
@@ -227,7 +234,7 @@ async function handle(ctx) {
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       timeout: 60000,
       attestation: 'none',
-      authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+      authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
       excludeCredentials: mine.map(function (row) { return { type: 'public-key', id: row.credentialId }; })
     });
   }

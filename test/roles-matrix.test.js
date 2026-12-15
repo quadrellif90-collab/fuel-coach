@@ -171,6 +171,7 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   is('admin: scrive la nutrizione', await request('PUT', '/api/state', admin, {
     collections: { schemes: { upsert: [{ item: { id: 's_qa_admin', name: 'Giorno QA admin', load: 'moderato', meals: [] } }], remove: [] } }
   }), 200);
+  is('atleta: consenso salute', await request('POST', '/api/me/health-consent', athlete, { accept: true }), 200);
   is('admin: scrive i dati di salute', await request('POST', '/api/health/visits', admin, {
     athleteId, date: '2026-11-29', type: 'QA'
   }), 200);
@@ -437,9 +438,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   }), 200);
   /* Il check-in dell'atleta è un dato di salute: senza consenso il server lo
      rifiuta, e lo dice con un codice che il client sa aprire. */
+  is('atleta: revoca consenso salute', await request('POST', '/api/me/health-consent', athlete, { accept: false }), 200);
   const checkin = await request('POST', '/api/checkin', athlete, { weight: 70, energy: 4 });
   assert.equal(checkin.status, 409);
   assert.equal(checkin.body.code, 'health-consent');
+  is('atleta: ripristina consenso salute', await request('POST', '/api/me/health-consent', athlete, { accept: true }), 200);
   /* I divieti dell'atleta. */
   assert.equal((await request('PUT', '/api/state', athlete, { collections: {} })).status, 403, 'l’atleta non riscrive l’archivio');
   assert.equal((await request('POST', '/api/code', athlete, { id: athleteId, regenerate: true })).status, 403, 'l’atleta non genera password ad altri');

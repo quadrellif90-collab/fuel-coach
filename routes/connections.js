@@ -658,7 +658,8 @@ async function handle(ctx) {
     } catch (e) { /* la revoca lato fornitore è un di più: il token si cancella comunque */ }
     delete target.integrations[provider];
     if (target.oauth1) delete target.oauth1[provider];
-    target.consents = (target.consents || []).filter(function (c) { return c.provider !== provider; });
+    target.consents = target.consents || [];
+    target.consents.push({ provider: provider, at: Date.now(), version: CONSENT_VERSION, by: ctx.role === 'atleta' ? 'atleta:' + target.id : ctx.role, actorRole: ctx.role, method: 'revoked', revoked: true });
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
     ctx.audit('connections.revoked', target.id, { provider: provider, actorRole: ctx.role });
@@ -704,12 +705,16 @@ async function handle(ctx) {
     if (target.nutrition) delete target.nutrition[provider];
     state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('nutrition.keys.revoked', target.id, { provider: provider, actorRole: ctx.role });
     return ctx.json(ctx.res, 200, { ok: true });
   }
 
   /* Ricerca online con le chiavi dell'atleta: la chiave non lascia il server. */
   if (path === '/api/nutrition/search' && ctx.req.method === 'GET') {
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!canOperateConnection(ctx, athlete)) {
+      return ctx.json(ctx.res, 403, { error: 'le chiavi personali le usa solo l’atleta, l’amministratore o il coach proprietario', code: 'connection-owner-required' });
+    }
     const provider = String(ctx.params.get('provider') || '');
     const query = String(ctx.params.get('q') || '').trim();
     const stored = athlete.nutrition && athlete.nutrition[provider];
@@ -781,19 +786,18 @@ async function handle(ctx) {
     if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
     if ((ctx.role === 'atleta' && athlete.id !== ctx.selfId) || (ctx.role !== 'atleta' && ctx.role !== 'admin')) return ctx.json(ctx.res, 403, { error: 'puoi esportare solo i tuoi dati' });
     ctx.audit('me.export', athlete.id, {});
-    const copy = JSON.parse(JSON.stringify(athlete));
-    ['integrations', 'oauth1', 'nutrition'].forEach(function (key) {
-      if (copy[key]) {
-        Object.keys(copy[key]).forEach(function (provider) {
-          const slot = copy[key][provider];
-          if (slot && typeof slot === 'object') {
-            Object.keys(slot).forEach(function (field) {
-              if (/sealed|token|secret|hash|key|password|linkCode/i.test(field)) delete slot[field];
-            });
-          }
-        });
-      }
-    });
+    const strip = function (value) {
+      if (Array.isArray(value)) return value.map(strip);
+      if (!value || typeof value !== 'object') return value;
+      const out = {};
+      Object.keys(value).forEach(function (key) {
+        if (/sealed|token|secret|hash|password|linkCode|oauthVerifier|webhookUrl/i.test(key)) return;
+        if (/^(apiKey|appKey|oauth1)$/i.test(key)) return;
+        out[key] = strip(value[key]);
+      });
+      return out;
+    };
+    const copy = strip(JSON.parse(JSON.stringify(athlete)));
     return ctx.json(ctx.res, 200, {
       exportedAt: new Date().toISOString(),
       format: 'fuel-coach-v1',

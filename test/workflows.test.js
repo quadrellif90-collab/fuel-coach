@@ -227,6 +227,8 @@ test('HTTP: il giro di ogni ruolo, dall’accesso alla chiusura', { timeout: 120
   is('coach: cambia il carico di un giorno', await request('POST', '/api/athlete/training', coach, {
     athleteId: athleteId, index: 2, load: 'intenso'
   }), 200);
+  const athleteConsent = await login(athleteUser, given.temporaryPassword);
+  is('atleta: consenso salute', await request('POST', '/api/me/health-consent', athleteConsent, { accept: true }), 200);
   is('coach: registra una valutazione', await request('POST', '/api/athlete-tests', coach, {
     athleteId: athleteId, kind: 'bia', weight: 70, fatPct: 15
   }), 200);

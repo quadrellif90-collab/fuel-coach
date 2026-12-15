@@ -184,6 +184,7 @@
     /* Il polling di /api/state manda l'hash della copia già letta: se non è
        cambiata il server risponde 304 senza rimandare l'archivio intero. */
     if (options && options.etag) headers['If-None-Match'] = options.etag;
+    if (options && options.headers) Object.keys(options.headers).forEach(function (key) { headers[key] = options.headers[key]; });
 
     return fetch(url, {
       method: method,
@@ -3529,9 +3530,11 @@
         confirmDialog(offsiteName ? 'Ripristinare la copia del ' + offsiteDay + '?' : 'Ripristinare questa copia?',
           'Lo stato attuale viene prima copiato, poi sostituito con quello scelto. Piani e messaggi successivi alla copia andranno persi.',
           'Ripristina', function () {
+            var password = window.prompt('Per ripristinare inserisci la password attuale dell’amministratore');
+            if (!password) return;
             api('POST', '/api/admin/restore', offsiteName
               ? { offsite: offsiteName, confirm: 'RIPRISTINA' }
-              : { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
+              : { id: backupId, confirm: 'RIPRISTINA' }, { headers: { 'x-reauth-password': password } }).then(function (r) {
               closeModal();
               /* Il tempo come il server lo misura: millisecondi sotto il
                  secondo, secondi sopra, senza arrotondare via il dato. */
@@ -4245,7 +4248,7 @@
             var ath1 = athlete() || (S.athletes && S.athletes[0]);
             if (ath1) {
               ath1.integrations = ath1.integrations || {};
-              ath1.integrations.intervals = { apiKey: iKey, athleteId: iAth, connected: true, connectedAt: Date.now() };
+              ath1.integrations.intervals = { athleteId: iAth, connected: true, connectedAt: Date.now() };
             }
             closeModal(); save(); render(); toast('Intervals.icu connesso');
           } else { toast(r.error || 'Errore connessione', true); }

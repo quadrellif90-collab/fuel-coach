@@ -443,7 +443,7 @@ function applySettingsPatch(current, patch) {
 const AUDIT_CAP = 5000;
 const AUDIT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 
-const SENSITIVE_KEY = /(pass|secret|token|code|key|cookie|authorization|credential)/i;
+const SENSITIVE_KEY = /(pass|secret|token|code|key|cookie|authorization|credential|url|message|from|email|name|subject|text)/i;
 
 /* Il registro descrive l'azione, non il contenuto: scarta le chiavi che
    potrebbero contenere credenziali o dati personali e non accetta oggetti
@@ -477,18 +477,34 @@ function appendAudit(state, entry) {
   const item = {
     id: crypto.randomBytes(8).toString('hex'),
     at: Date.now(),
-    role: String(source.role || 'sistema'),
-    user: String(source.user || ''),
-    action: String(source.action || 'n/d'),
-    target: String(source.target || ''),
-    ip: String(source.ip || ''),
+    role: String(source.role || 'sistema').slice(0, 40),
+    user: String(source.user || '').slice(0, 120),
+    action: String(source.action || 'n/d').slice(0, 80),
+    target: String(source.target || '').slice(0, 160),
+    ip: String(source.ip || '').slice(0, 80),
     ok: source.ok !== false,
     meta: cleanMeta(source.meta)
   };
   state.audit.push(item);
   const cutoff = item.at - AUDIT_RETENTION_MS;
   state.audit = state.audit.filter(function (row) { return row && Number(row.at || 0) >= cutoff; });
-  if (state.audit.length > AUDIT_CAP) state.audit = state.audit.slice(-AUDIT_CAP);
+  if (state.audit.length > AUDIT_CAP) {
+    /* SEC-12: un flooding di eventi ordinari (es. login falliti) non deve
+       espellere gli eventi critici prima della retention. Si conservano tutti
+       i critici recenti e si riempie il resto con gli ordinari più nuovi. */
+    const critical = /(export|backup|restore|invite|email|connections|staff-|admin\.|passkey|mfa|password|erasure|delete|audit|login)/i;
+    const keep = new Set();
+    state.audit.forEach(function (row) {
+      if (critical.test(String(row.action || '')) && row.ok !== false) keep.add(row);
+    });
+    /* Anche i fallimenti critici restano, ma con un tetto separato per non
+       trasformare il flooding stesso nella retention. */
+    state.audit.filter(function (row) {
+      return critical.test(String(row.action || '')) && row.ok === false;
+    }).slice(-1000).forEach(function (row) { keep.add(row); });
+    for (let i = state.audit.length - 1; i >= 0 && keep.size < AUDIT_CAP; i -= 1) keep.add(state.audit[i]);
+    state.audit = state.audit.filter(function (row) { return keep.has(row); }).slice(-AUDIT_CAP);
+  }
   return item;
 }
 

@@ -33,15 +33,42 @@ stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
   riautenticazione, minimizzazione e impronta integrità; chiavi
   integrazioni sigillate inclusa Intervals.icu; audit con esito corretto,
   persistenza eventi critici, cap 5000 e retention 365 giorni.
-- Prove locali: nuovi `test/sec-01-03.test.js`, `test/sec-04-07.test.js`,
-  `test/sec08-12.test.js` più aggiornamenti a passkey, ruoli, archivio e
-  workflow. Locale: `npm run check` OK, `npm test` 857/857 (baseline 848/848), scansione segreti pulita. SHA candidato e CI manuale vanno riportati nella PR.
-- Residui prima di dichiarare FATTO o mergeare: revisione proprietario
-  (D-01 e scelte SEC-02/03/07/08), CI manuale sullo SHA, verifica UI
-  320/390/1440 e tastiera (incluso prompt riautenticazione export),
-  staging/backup esterno/restore isolato, provider reali, rotazione di
-  eventuali chiavi già esposte. Audit append-only esterno resta SEC-22;
-  rivalidazione sessione a ogni richiesta resta SEC-13.
+- Revisione indipendente PR #23 (15 dicembre 2026): nessun P0 certo;
+  corretti P1 indiretti — campi atleta server-owned in patch/documento
+  intero (`coachId`, contatto, consensi, integrazioni/nutrizione/oauth1),
+  salute/approvazione gara non aggirabili da salvataggio stato, uso chiavi
+  personali solo proprietario/admin/atleta, email con proprietà destinatario
+  e limiti persistenti attore/destinatario/globale, prova email solo contatti
+  noti, restore con riautenticazione e bucket sicurezza correnti preservati,
+  export/backup interni minimizzati ricorsivamente, sweep chiavi legacy,
+  audit protetto da flooding e meta sensibili rimossi, UI inviti/connessioni
+  senza azioni vietate. Nuovo `test/sec-review-fixes.test.js`.
+- Seconda revisione per cluster SEC-01..07: corretti identità storica coach
+  collegata a riga staff/ruolo corrente e sessioni riverificate, letture
+  chiuse da manutenzione/MFA (setup MFA resta raggiungibile), passkey che
+  non salta TOTP attivo e non soddisfa da sola l'obbligo MFA, atleta nuovo
+  via stato sanificato (gara/decisione/salute/test/carico-dieta secondo
+  ruolo), campi dieta/carico classificati con omissione/null non distruttiva,
+  consenso salute dell'atleta destinatario anche per scritture staff/BIA.
+- Prove locali revisione: `npm run check` OK, scansione segreti pulita,
+  roadmap 9/9 e `--check` allineata, copertura pre-correzioni 85,27%
+  (857/857). `npm test` post-correzioni 859/859; SHA finale riportato nella PR.
+  CI GitHub manuale non avviabile dal connettore (nessun tool
+  workflow_dispatch) e Actions documentata bloccata da fatturazione:
+  eseguito equivalente locale dichiarato, non una CI GitHub.
+- Verifica UI offline Chromium/Playwright locale, dati sintetici: ruoli
+  admin/coach proprietario/coach non proprietario/nutrizionista/nutricoach/
+  atleta a 320/390/1440 px senza overflow orizzontale; invito proprietario
+  con Genera link, non proprietario/nutrizionista senza Genera link a 320 px;
+  Escape chiude modale e focus torna a Invito; Tab con outline visibile;
+  backup admin a 320/1440 px. Gara verificata in stato vuoto; connessioni
+  staff senza Autorizza/Revoca/Sincronizza/export/cancellazione vietati.
+- Residui prima di dichiarare FATTO o mergeare: conferma D-01, CI GitHub
+  manuale sullo SHA quando fatturazione/tool lo consentono, staging/backup
+  esterno/restore isolato, provider reali (email/Telegram/WhatsApp/Strava/
+  Intervals/nutrizione), rotazione di eventuali chiavi già esposte,
+  integrità snapshot HMAC/firma e audit append-only esterno (SEC-22),
+  rivalidazione sessione a ogni richiesta (SEC-13).
 
 ## Ripresa 5.69.1 · temi e schermate iniziali
 

@@ -56,7 +56,7 @@ test('HTTP sicurezza: MFA, reset, revoca, riavvio, backup tecnico e sonde', {tim
  assert.equal((await login('coach',pass)).status,401);assert.equal((await login('coach',pass,code)).status,401);
  const recovery=enabled.body.recoveryCodes[0];assert.equal((await login('coach',pass,recovery)).status,200);assert.equal((await login('coach',pass,recovery)).status,401);
  assert.equal((await req('GET','/api/ops/backup')).status,403);
- const backup=await req('GET','/api/ops/backup','',null,{'x-backup-token':token});assert.equal(backup.status,200);assert.deepEqual(backup.body.sessions,[]);
+ const backup=await req('GET','/api/ops/backup','',null,{'x-backup-token':token});assert.equal(backup.status,200);assert.equal(backup.body.sessions,undefined);assert.equal(backup.body.invites,undefined);assert.equal(backup.body.mfa,undefined);assert.equal(backup.body.passkeys,undefined);
  assert.equal((await req('GET','/opsz')).status,503);
  assert.equal((await req('POST','/api/cron/tick','',{}, {'x-cron-secret':token})).status,200);
  assert.equal((await req('POST','/api/ops/backup-receipt','',{}, {'x-backup-token':token})).status,200);
