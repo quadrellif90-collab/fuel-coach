@@ -21,6 +21,9 @@ quali elementi devono corrispondere e descrive la verifica nel browser.
 - La [verifica visiva 5.69.1](mockup/verifica-5.69.1.md) mappa i nuovi nomi ai
   mockup originali, include le catture aggiornate e indica le differenze
   ancora aperte.
+- Il [collaudo temi e ruoli 5.69.1](AUDIT-TEMI-RUOLI-5.69.1.md) registra
+  983 verifiche di navigazione, il percorso intermittente su WebKit e
+  i divari operativi rispetto a The Athlete’s FoodCoach.
 
 ## Ripresa 5.69.0 · strutture desktop e telefono
 
