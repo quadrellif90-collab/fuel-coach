@@ -69,11 +69,19 @@ async function login(page, user = 'admin') {
 }
 
 async function noOverflow(page, where) {
-  const m = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth
-  }));
-  expect(m.scroll, where + ' scorre in orizzontale (' + m.scroll + ' > ' + m.client + ')')
+  const m = await page.evaluate(() => {
+    const { scrollWidth: scroll, clientWidth: client } = document.documentElement;
+    const outside = [];
+    if (scroll > client + 1) {
+      for (const element of document.querySelectorAll('main .view.on *, #modal.on *')) {
+        const right = element.getBoundingClientRect().right;
+        if (right <= client + 1 || element.closest('.table-wrap')) continue;
+        outside.push({ element: element.tagName + (element.id ? '#' + element.id : ''), class: element.getAttribute('class'), right: Math.round(right) });
+      }
+    }
+    return { scroll, client, outside: outside.slice(0, 12) };
+  });
+  expect(m.scroll, where + ' scorre in orizzontale (' + m.scroll + ' > ' + m.client + ') ' + JSON.stringify(m.outside))
     .toBeLessThanOrEqual(m.client + 1);
 }
 
@@ -321,6 +329,7 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
     await noOverflow(page, id + ' · telefono');
     await page.locator('#bottomnav [data-nav="admin"]').click();
     await expect(picker).toBeVisible();
+    if (id === 'settings') await expect(page.locator('#settingsProviders [data-admin-system="verify-providers"]')).toBeVisible();
     await noOverflow(page, id + ' · amministrazione a 320 px');
     await page.setViewportSize({ width: 1440, height: 900 });
   }
