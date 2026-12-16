@@ -1,23 +1,38 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Da qui riparte il prossimo agente
+
+Usare la [guida agli ambienti](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli)
+per scegliere dove lavorare e quali prove servono. La situazione verificata
+il **16 dicembre 2026** è riportata qui sotto. Verificare di nuovo gli SHA
+e le sonde prima di proseguire.
+
+| Dove | Stato verificato |
+| --- | --- |
+| Produzione | `main` e Render al commit `f795dea`, app 5.69.1, archivio Supabase v18. |
+| Sicurezza | [PR #23](https://github.com/quadrellif90-collab/fuel-coach/pull/23), `213b1a3`, app 5.69.2. CI verde e QA online con archivio temporaneo. Riprendere dal collegamento Supabase QA e dalle prove di persistenza, ripristino e servizi interessati. |
+| Diario e UI | [PR #24](https://github.com/quadrellif90-collab/fuel-coach/pull/24), `4ee621e`, app 5.69.3 candidata. Barcode, accesso ai temi in Performance e clic su Decisione settimanale. CI verde. Il motore dei pasti rimanenti e il completamento dei temi sono ancora da sviluppare. |
+| Integrazioni e pilota | [PR #26](https://github.com/quadrellif90-collab/fuel-coach/pull/26) e [PR #27](https://github.com/quadrellif90-collab/fuel-coach/pull/27). CI verde sui candidati. Prove provider e pilota con utenti da eseguire. |
+
+La decisione D-01 è confermata. Il coach approva la gara e scrive la
+decisione settimanale. Il nutrizionista propone e scrive la nota
+nutrizionale. Il registro e le prove sono nella PR #23.
+
 I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
-## Ripresa del lavoro verso il completamento
+## Piano e riferimenti per il lavoro
 
 Partire dal [piano ultracompleto per agenti](PIANO-AGENTI-ULTRACOMPLETO.md),
 che integra stato, competitor, sicurezza, operatività, percorso quotidiano,
 integrazioni, pilota, commerciale, dipendenze e prove di accettazione. Usare
 poi il [piano di completamento](PIANO-COMPLETAMENTO.md) e il
 [backlog operativo](BACKLOG-COMPLETAMENTO.md) come dettaglio della tranche
-temi/parità già preparata. La base verificata è la
-5.69.1 sul commit `a61efa3`. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
-raccoglie il collaudo e il piano. I primi interventi sono il dialogo
-intermittente in WebKit e la regola di approvazione gara. In parallelo
-si può censire la copertura dei temi e specificare il ricalcolo
-giornaliero. Riprendere dal primo punto con dipendenze chiuse e aggiornare
-stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
+temi/parità già preparata. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
+raccoglie il collaudo iniziale e il piano. Riprendere dal primo punto con
+dipendenze chiuse e aggiornare stato, SHA, prova ed eventuale blocco al
+termine di ogni tranche.
 
 ## Ripresa 5.69.1 · temi e schermate iniziali
 

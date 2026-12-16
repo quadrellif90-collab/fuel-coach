@@ -1,5 +1,49 @@
 # Sviluppo offline e allineamento
 
+## Ambienti e quando usarli
+
+Fuel Coach ha un solo repository ufficiale e un solo sito di produzione.
+Il clone ufficiale sul PC è `Desktop/fuel-coach-pubblicato`. I rami Git
+servono per sviluppare e rivedere il codice. Un ramo diventa un ambiente
+online quando un servizio viene configurato per distribuirne il commit.
+
+| Dove | A cosa serve | Archivio |
+| --- | --- | --- |
+| [Produzione](https://fuel-coach.onrender.com) | Sito degli utenti. Render distribuisce i rilasci di `main`. | Supabase di produzione. |
+| [Staging QA](https://fuel-coach-qa.onrender.com) | Collaudo online dei candidati prima del rilascio, con dati sintetici. Il deploy è manuale e il ramo QA identifica il commit in prova. | File temporaneo finché il progetto Supabase QA non è collegato. |
+| Locale | Sviluppo, prove offline, test unitari, browser e fixture per ruolo. | File di prova nella copia di lavoro. |
+| [FreeMilk](https://fuel-coach-cm1j--preview.freemilk.app) | Preview di sviluppo. Verificare il commit ed esportare il diff in una PR quando contiene lavoro da integrare. | Verificare dall'app o dal servizio. |
+
+**Lo staging serve quando la prova dipende dall'ambiente online.** Per
+documentazione, CSS e piccoli cambi UI, verificare il candidato in CI e,
+se il comportamento è visivo, con i ruoli e le larghezze interessati.
+Per autenticazione e permessi, database, migrazioni, backup e ripristino,
+notifiche, OAuth o configurazione hosting, scegliere le prove QA che
+coprono i sistemi toccati. Per una modifica UI che cambia anche permessi
+o salvataggi, applicare le prove dei flussi coinvolti.
+
+Con `storage=file`, QA è utile per avvio del container, navigazione,
+login e smoke test sintetici. Per dichiarare provata la persistenza
+Postgres o lo Storage, verificare `storage=supabase`, l'host del progetto
+QA e la rilettura di un dato sintetico dopo un riavvio. Per i servizi
+esterni usare account di prova e recapiti autorizzati. Registrare nella
+PR il commit, l'ambiente, cosa è stato provato e cosa resta da verificare.
+
+### Riprendere il collegamento QA
+
+1. Nelle [variabili Render QA](https://dashboard.render.com/web/srv-dch4e38u01pc73fvvsg0/env)
+   verificare che `SUPABASE_URL` punti a `https://thsfikimeraojqycvngz.supabase.co`.
+   Usare `SUPABASE_SERVICE_KEY` del [solo progetto QA](https://supabase.com/dashboard/project/thsfikimeraojqycvngz/settings/api-keys).
+   Inserire la chiave nel gestore dei segreti Render. Se l'accesso è negato,
+   registrare il blocco e proseguire con le prove locali o in memoria.
+2. Distribuire il commit candidato in QA. Verificare `/healthz` e
+   `/api/login-info`, quindi provare salvataggio, riavvio, rilettura e
+   ripristino con gli allegati sintetici. Ripetere le verifiche di
+   autorizzazione e dei provider interessati.
+3. Riportare gli esiti nella PR prima di promuovere in produzione.
+   La [prova di ripristino QA su GitHub Actions](https://github.com/quadrellif90-collab/fuel-coach/actions/runs/49753606886)
+   usa il ramo `codex/fuel-coach-qa-backup` e file temporanei.
+
 ## Avvio dal PC con dati di prova
 
 Serve Node.js 20 o superiore, con Node 22 come riferimento del Dockerfile.
