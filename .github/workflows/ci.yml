@@ -1,13 +1,18 @@
 name: CI
 
-# Questo workflow NON parte da solo. GitHub rifiuta i job per un problema di
-# fatturazione dell'account e ogni rifiuto manda un'email: con i trigger
-# automatici erano fino a dodici email a ogni push. Controlli e prove girano nel
-# passaggio `prova` del Dockerfile a ogni deploy su Render. Il file resta qui,
-# pronto per essere riacceso a mano (Actions → CI → Run workflow) quando la
-# fatturazione è sistemata.
+# Dal 16 dicembre 2026 il repository è pubblico e l'account esegue i workflow
+# (run verde su `d50ef1f`, PR #29): i trigger automatici sono tornati per
+# `main` e per i rami `agent/**`, così ogni spinta porta la propria CI senza
+# dipendere da un avvio a mano. Storicamente GitHub rifiutava i job per un
+# problema di fatturazione dell'account e ogni rifiuto mandava un'email: con
+# i trigger automatici erano fino a dodici a ogni push. Controlli e prove
+# girano comunque nel passaggio `prova` del Dockerfile a ogni deploy su Render.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'agent/**'
 
 jobs:
   test:
