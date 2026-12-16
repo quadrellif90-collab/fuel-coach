@@ -29,8 +29,15 @@ repository per non appesantirlo.
   giorno con uno schema compaiono i kcal e **le tre barre dei macronutrienti**
   proporzionate al fabbisogno. Senza atleta scelto la griglia resta con «—»
   (comportamento voluto). Catture: `agenda-…-barre-macr*.jpg` (desktop e telefono).
-- **Residuo:** gli «indicatori di durata confrontata» del mockup restano da
-  riprodurre (non portati in tranche U: la variazione calorica c'era già).
+- **Chiuso dopo il collaudo:** la **durata della seduta** nel chip del
+  calendario e il **carico settimanale** nella riga Allenamenti
+  («Allenamenti · 6 h 30′»), presi dai minuti degli eventi. La correzione è
+  passata anche da un difetto trovato durante il lavoro: le occorrenze di
+  `occurrencesIn` non trasportavano `minutes` né `load`, quindi né la durata
+  né il «Sessione di oggi» di Scrivania potevano mai mostrarli.
+- **Residuo:** il chip «↑ +15′» del mockup (confronto con il piano
+  precedente) non ha una fonte dati — la revisione confronta schemi, non
+  durate delle sedute: finché non c'è, non si inventa.
 
 ### UIX-03 — Performance
 - Desktop e telefono: tema scuro applicato a elenco e scheda atleta, con

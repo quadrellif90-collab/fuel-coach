@@ -214,6 +214,11 @@
           time: event.time,
           endTime: event.endTime,
           allDay: event.allDay,
+          /* Durata e carico dell'evento viaggiano con l'occorrenza: la griglia
+             della settimana e il riepilogo di Scrivania le leggono qui, senza
+             ripescare l'evento d'origine. */
+          minutes: Number(event.minutes) || 0,
+          load: String(event.load || ''),
           athleteIds: event.athleteIds || [],
           place: event.place || '',
           notes: event.notes || '',

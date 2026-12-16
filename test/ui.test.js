@@ -432,6 +432,17 @@ test('UIX-02: Agenda mostra le barre dei macronutrienti nella griglia', function
   assert.match(calendar, /cal-macro cal-macro-/);
   assert.match(calendar, /FC\.model\.macroTargets\(person, day\.target\)/);
   assert.match(calendar, /day\.tot\.c, goals\.c/);
+  /* Durata della seduta nel chip e carico settimanale nella riga
+     Allenamenti (mockup Calendario integrato); senza eventi nessun totale. */
+  assert.match(calendar, /function durText\(m\)/);
+  assert.match(calendar, /cal-dur/);
+  assert.match(calendar, /var trainingMin = calendar\.reduce/);
+  assert.match(calendar, /Allenamenti' \+ \(trainingMin > 0/);
+  /* Le occorrenze portano durata e carico: senza, né la griglia né il
+     «Sessione di oggi» di Scrivania possono mostrarli. */
+  assert.match(read('calendar.js'), /minutes: Number\(event\.minutes\) \|\| 0,\n          load: String\(event\.load \|\| ''\),/);
+  assert.match(css, /\.cal-chip \.cal-dur \{ display: block; color: var\(--muted\); \}/);
+  assert.match(css, /\.integrated-week th \.cal-dur \{ color: var\(--muted\); font-weight: 400; \}/);
   assert.match(css, /\.cal-macros \{ display: grid; gap: 2px; margin: \.2rem 0; \}/);
   assert.match(css, /\.cal-macro::before \{ content: ""; position: absolute; inset: 0 auto 0 0; width: calc\(var\(--pct, 0\) \* 1%\); background: var\(--accent\); \}/);
 });
