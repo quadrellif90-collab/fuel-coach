@@ -17,6 +17,24 @@
   di Oggi, Piano e Diario ai sei mockup con compiti identici per ruolo.
   [Specifiche e stato](binario-b/STATO.md)
 
+## Ripresa 16/12 · porting dei prototipi UIX e del clic WebKit (ramo `agent/uix-port`)
+
+Dopo il merge della PR #29 in `main` (`adb86a2`) e la 5.69.3 in produzione
+(sonda `/healthz` verificata), su `agent/uix-port` — pubblicato fino a
+`fc03870` — sono riportati dai prototipi del ramo `agent/uix-mockup-parity`
+(`cde33ec`): la guardia del clic sotto aggiornamento in secondo piano (F-058,
+con prova browser, asserzione statica e caso HTTP «altro atleta non
+approva»), UIX-06 Console (dimensione del testo in `fc_font`), UIX-02 Agenda
+(barre dei macronutrienti) e UIX-01/03/04/05 (Scrivania, Performance,
+Confronto, Endurance). Le parti già corrette dalla candidata non sono state
+riportate: F-059, F-060 e F-061 restano nell'implementazione di #29 (per
+ruolo, con la nota nutrizionale). Registri aggiornati su questo ramo: F-058
+aperto in `audit/FINDINGS.md`, A9 `difetti aperti` in `audit/STATE.md`. Da
+fare: eseguire a mano da GitHub Actions i workflow CI, Coverage e Browser su
+`agent/uix-port` (non partono da soli), poi la pull request del porting e il
+collaudo visivo a 1440/390/320 con catture collegate e aggiornamento di
+`Docs/mockup/verifica-5.69.1.md`.
+
 I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
