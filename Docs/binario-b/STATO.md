@@ -16,6 +16,11 @@
   in QA e il comando di annullamento immediato. La riga in Diario mantiene
   il comando Elimina. Per DAY-02 serve la validazione dei limiti e dei
   ruoli di approvazione da parte del professionista.
+- Una ricerca dal candidato verso Open Food Facts ha restituito un prodotto
+  con macronutrienti e dichiarazione allergeni. Il browser è stato
+  collaudato con la risposta simulata. Performance mostra di nuovo
+  **Temi** nella barra compatta. La prova desktop apre il dialogo da
+  tastiera, lo chiude con Escape e verifica il ritorno del focus.
 
 Aggiornato: 2026-12-15. Base prevista: `agent/day-pasti-rimanenti` sopra
 `agent/sec-01-12` @ `492f093c0b56ee24471dc950d8b823f8d5418247` (PR #23 draft

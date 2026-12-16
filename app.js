@@ -765,8 +765,11 @@
       return;
     }
     var detector;
-    try { detector = new BarcodeDetector(); }
-    catch (error) { onUnavailable(); return; }
+    try { detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); }
+    catch (error) {
+      try { detector = new BarcodeDetector(); }
+      catch (unsupported) { onUnavailable(); return; }
+    }
     openModal('<h2>Inquadra il codice a barre</h2>' +
       '<p class="hint">Tieni la confezione dentro l’inquadratura.</p>' +
       '<video id="scanVideo" playsinline muted style="width:100%;max-height:280px;background:#000"></video>' +
@@ -795,8 +798,8 @@
       if (stopped) return;
       detector.detect(video).then(function (codes) {
         if (stopped) return;
-        var matches = (codes || []).map(function (item) { return String(item.rawValue || ''); });
-        var code = matches.find(function (value) { return /^\d{3,14}$/.test(value); });
+        var matches = (codes || []).map(function (item) { return String(item.rawValue || '').trim(); });
+        var code = matches.find(Boolean);
         if (code) finish(onRead, code);
         else retry = setTimeout(readFrame, 400);
       }).catch(function () { finish(onUnavailable); });

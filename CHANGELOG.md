@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.69.3
+
+- Il Diario atleta include la ricerca per barcode, con fotocamera quando disponibile e inserimento manuale.
+- Performance mantiene il comando Temi nella barra laterale compatta.
+
 ## 5.69.2
 
 - Aggiornati i controlli di ruolo e proprietà per accessi, inviti, dati salute, connessioni e notifiche.

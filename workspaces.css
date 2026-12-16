@@ -549,7 +549,8 @@ html[data-workspace="settings"] #settingsProviders :is(summary, .badge) {
   html[data-workspace="athlete"] .workspace-nav-more summary { justify-content: center; padding-inline: .5rem; }
   html[data-workspace="athlete"] .side .workspace-search::before { content: "⌕"; font-size: 1.5rem; }
   html[data-workspace="athlete"] .workspace-nav-more > div { position: absolute; z-index: 21; inset-inline-start: 100%; top: 0; min-width: 12rem; }
-  html[data-workspace="athlete"] .side-actions :is(#themeBtnSide,[data-act="x-channels"],#backupBtn,[data-act="changePass"],#logoutBtn) { display:none !important; }
+  html[data-workspace="athlete"] .side-actions { grid-template-columns: minmax(0,1fr); }
+  html[data-workspace="athlete"] .side-actions :is([data-act="x-channels"],#backupBtn,[data-act="changePass"],#logoutBtn) { display:none !important; }
 }
 @media (max-width: 779px) {
   .athlete-detail-roster { margin-bottom: 1rem; }
