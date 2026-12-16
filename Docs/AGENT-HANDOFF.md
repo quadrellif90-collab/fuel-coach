@@ -4,6 +4,10 @@ I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
+La [specifica DAY-01](PASTI-RIMANENTI.md) descrive pasti modificabili,
+ruoli, versioni e collaudo del ricalcolo giornaliero. Verificare i limiti
+con il professionista e avviare DAY-02 e DAY-03 sul ramo prodotto.
+
 ## Ripresa del lavoro verso il completamento
 
 Partire dal [piano ultracompleto per agenti](PIANO-AGENTI-ULTRACOMPLETO.md),
