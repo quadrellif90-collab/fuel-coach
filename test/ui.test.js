@@ -435,3 +435,58 @@ test('UIX-02: Agenda mostra le barre dei macronutrienti nella griglia', function
   assert.match(css, /\.cal-macros \{ display: grid; gap: 2px; margin: \.2rem 0; \}/);
   assert.match(css, /\.cal-macro::before \{ content: ""; position: absolute; inset: 0 auto 0 0; width: calc\(var\(--pct, 0\) \* 1%\); background: var\(--accent\); \}/);
 });
+
+test('UIX-01: Scrivania mostra la sessione di oggi e la motivazione quando sono registrate', function () {
+  const css = read('workspaces.css');
+  const overview = app.slice(app.indexOf('  function workspaceOverview('), app.indexOf('  /* ===================== vista: elenco atleti'));
+  /* Nel riepilogo laterale di Scrivania: la seduta del giorno dal calendario,
+     il prima e dopo della revisione, e il motivo dell’ultima versione del piano
+     (solo quando registrati, mai inventati). */
+  assert.match(overview, /<h4>Sessione di oggi<\/h4>/);
+  assert.match(overview, /desk-session/);
+  assert.match(overview, /window\.FCCalendar\.occurrencesIn\(S\.calendar && S\.calendar\.events, today, today/);
+  assert.match(overview, /<h4>Motivazione<\/h4>/);
+  assert.match(overview, /desk-reason/);
+  assert.match(overview, /var history = person\.planHistory \|\| \[\];/);
+  assert.match(css, /\.desk-session, \.desk-reason \{ border-top: 1px solid var\(--line\); padding-block-start: \.45rem; \}/);
+});
+
+test('UIX-03: Performance mostra la nutrizione in allenamento dalla prova registrata', function () {
+  const extras = read('extras.js');
+  const css = read('workspaces.css');
+  const summary = extras.slice(extras.indexOf('  function plannedDaySummary('), extras.indexOf('  function guidedDay('));
+  /* I carboidrati della seduta vengono dalla prova registrata (g/h × ore):
+     senza prova la sezione non compare. */
+  assert.match(summary, /during-nutrition/);
+  assert.match(summary, /Nutrizione in allenamento/);
+  assert.match(summary, /a\.fuelTrials/);
+  assert.match(summary, /Math\.round\(Number\(fuel\.carbsPerHour\) \* session\.minutes \/ 60\)/);
+  assert.match(summary, /prova registrata/);
+  assert.match(css, /\.during-nutrition \{ display: grid; gap: \.15rem; margin: \.5rem 0; padding: \.7rem \.8rem; border: 1px solid var\(--line\); border-radius: \.65rem; background: var\(--card\); \}/);
+});
+
+test('UIX-04: le revisioni mostrano l’icona del pasto accanto al nome', function () {
+  const css = read('workspaces.css');
+  /* La riga del confronto porta l’icona del pasto davanti al nome; il pasto
+     fuori elenco resta senza icona. */
+  assert.match(app, /function mealKind\(name\)/);
+  assert.match(app, /function mealIcon\(name\)/);
+  assert.match(app, /review-meal-icon/);
+  assert.match(app, /return '<tr><th scope="row">' \+ mealIcon\(meal\.name\) \+ esc\(meal\.name\) \+ '<\/th>' \+ cells\(macros\) \+ '<\/tr>';/);
+  assert.match(css, /\.review-meals \.review-meal-icon \{ width: 16px; height: 16px; margin-inline-end: \.35rem; vertical-align: -3px; \}/);
+});
+
+test('UIX-05: Endurance mostra il conto alla rovescia e le fasi della gara', function () {
+  const product = read('extras-product.js');
+  const css = read('workspaces.css');
+  /* L’ora si legge nel fuso del prodotto, come le date; senza ora di
+     partenza o fuori dal giorno della gara non si inventa il conto alla rovescia. */
+  assert.match(product, /timeZone:'Europe\/Rome'/);
+  assert.match(product, /function refillCountdown\(r\)/);
+  assert.match(product, /function racePhases\(r\)/);
+  assert.match(product, /race-next-timer/);
+  assert.match(product, /race-phases" aria-label="Fasi della gara"/);
+  assert.match(product, /hero\+racePhases\(r\)\+refillCountdown\(r\)\+checklist/);
+  assert.match(css, /\.race-phases \{ display: flex; flex-wrap: wrap; gap: \.4rem 1\.1rem; list-style: none; margin: \.3rem 0 \.6rem; padding: 0; color: var\(--muted\); font-size: \.88rem; \}/);
+  assert.match(css, /\.race-next-timer \{ margin: 0 0 \.6rem; font-size: \.92rem; \}/);
+});

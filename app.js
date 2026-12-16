@@ -1246,6 +1246,26 @@
         '<section class="desk-change"><h4>Carico aggiornato</h4><div class="desk-change-values"><div><strong>' +
           r0(dayTarget(person, before)) + ' kcal</strong><small>Piano precedente</small></div><span aria-hidden="true">→</span>' +
           '<div><strong>' + r0(dayTarget(person, proposed)) + ' kcal</strong><small>Proposta da rivedere</small></div></div></section>' : '';
+      /* «Sessione di oggi» e «Motivazione» (mockup Banco di lavoro, UIX-01):
+         compaiono quando sono registrati — la seduta del calendario, il prima e
+         dopo della revisione, e il motivo dell’ultima versione del piano. */
+      var history = person.planHistory || [];
+      var reason = history.length ? String(history[history.length - 1].reason || '').trim() : '';
+      var session = id === 'desk' && window.FCCalendar && window.FCCalendar.occurrencesIn ?
+        window.FCCalendar.occurrencesIn(S.calendar && S.calendar.events, today, today, { athleteId: person.id })
+          .find(function (row) { return row.type === 'allenamento' || row.type === 'gara'; }) : null;
+      var sessionBox = id === 'desk' && (session || pending) ?
+        '<section class="desk-session"><h4>Sessione di oggi</h4>' +
+          (session ? '<p><b>' + esc(session.title || 'Seduta') + '</b>' +
+            (session.minutes ? ' · ' + r0(session.minutes) + ' min' : '') +
+            (session.load && LOADS[session.load] ? ' · ' + LOADS[session.load].label : '') + '</p>' : '') +
+          (before ? '<div class="desk-change-values"><div><strong>' + esc(before.name) +
+            '</strong><small>Piano precedente' + (before.load && LOADS[before.load] ? ' · ' + LOADS[before.load].label : '') + '</small></div><span aria-hidden="true">→</span>' +
+            '<div><strong>' + esc(proposed ? proposed.name : 'Senza piano') + '</strong><small>Proposta da rivedere' +
+            (pending.proposed && pending.proposed.load && LOADS[pending.proposed.load] ? ' · ' + LOADS[pending.proposed.load].label : '') + '</small></div></div>' : '') +
+        '</section>' : '';
+      var motivation = id === 'desk' && reason ?
+        '<section class="desk-reason"><h4>Motivazione</h4><p>' + esc(reason) + '</p></section>' : '';
       var diary = (person.foodLog || []).filter(function (row) { return row.date === today; });
       var logged = diary.reduce(function (sum, line) { return sum + (Number(line.kcal) || 0); }, 0);
       var ratio = nutrition ? Math.min(1, Math.max(0, logged / Math.max(nutrition.target, 1))) : 0;
@@ -1263,7 +1283,7 @@
       body = (inlineDetail ? '' : '<div class="workspace-athlete-identity"><span class="avatar lg" aria-hidden="true">' + esc(initials(person.name)) +
         '</span><div><h3>' + esc(person.name) + '</h3><p>' +
         (person.weight ? esc(person.weight) + ' kg · ' : '') + esc(GOALS[person.goal] ? GOALS[person.goal].label : '') + '</p></div></div>') +
-        athleteTabs + change + (inlineDetail ? '<div class="workspace-today-grid"><section>' : '') +
+        athleteTabs + change + sessionBox + motivation + (inlineDetail ? '<div class="workspace-today-grid"><section>' : '') +
         '<h4>Piano di oggi</h4><p>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza piano') + '</p>' +
         intake + (inlineDetail ? '</section>' + quickLoad + '</div>' : '') +
         (macros ? '<dl class="workspace-macros">' + [[macros.c, 'Carboidrati'], [macros.p, 'Proteine'], [macros.fat, 'Grassi']].map(function (item) {
@@ -1415,6 +1435,28 @@
 
   function reviewKey(row) { return row.athleteId + '|' + row.date; }
 
+  /* Icona del pasto (mockup Revisioni, UIX-04): la stessa forma per ogni riga
+     del confronto; i pasti fuori elenco restano senza icona. */
+  var MEAL_ICONS = {
+    colazione: '<path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 9h2a2 2 0 0 1 0 4h-2M3 21h16"/>',
+    pranzo: '<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3v18M17 3a3 3 0 0 0-3 3v5h3"/>',
+    cena: '<path d="M12 3a9 9 0 0 1 0 18"/><path d="M12 3v18M9 7h6"/>',
+    spuntino: '<path d="M4 12c0-5 3.5-8 8-8 3 0 5 2 5 5 0 5-4 10-9 10a4 4 0 0 1-4-4z"/><path d="M5 9c2 2 4 3 7 3"/>'
+  };
+  function mealKind(name) {
+    var text = String(name || '').toLowerCase();
+    if (text.indexOf('colazione') >= 0) return 'colazione';
+    if (text.indexOf('pranzo') >= 0) return 'pranzo';
+    if (text.indexOf('cena') >= 0) return 'cena';
+    if (text.indexOf('spuntino') >= 0 || text.indexOf('merenda') >= 0) return 'spuntino';
+    if (text.indexOf('attività') >= 0 || text.indexOf('attivita') >= 0) return 'spuntino';
+    return '';
+  }
+  function mealIcon(name) {
+    var kind = mealKind(name);
+    return kind ? '<svg class="icon review-meal-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + MEAL_ICONS[kind] + '</svg>' : '';
+  }
+
   function reviewPlan(person, item, label) {
     var scheme = schemeById(item.schemeId);
     var day = scheme && computeDay(person, scheme);
@@ -1425,7 +1467,7 @@
       '"><thead><tr><th scope="col">Pasto</th><th scope="col">kcal</th><th scope="col">Carb. (g)</th><th scope="col">Prot. (g)</th><th scope="col">Grassi (g)</th></tr></thead><tbody>' +
       day.meals.map(function (meal) {
         var macros = meal.items.reduce(function (sum, line) { addN(sum, line); return sum; }, zeroN());
-        return '<tr><th scope="row">' + esc(meal.name) + '</th>' + cells(macros) + '</tr>';
+        return '<tr><th scope="row">' + mealIcon(meal.name) + esc(meal.name) + '</th>' + cells(macros) + '</tr>';
       }).join('') + '</tbody><tfoot><tr><th scope="row">Totale</th>' + cells(day.tot) + '</tr></tfoot></table></dd>' : '';
     return '<dt>' + label + '</dt><dd>' + esc(LOADS[item.load] ? LOADS[item.load].label : item.load) +
       '</dd><dd>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + '</dd>' + meals;

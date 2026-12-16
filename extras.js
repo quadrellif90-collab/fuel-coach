@@ -389,8 +389,20 @@
     var today = date === X.today();
     var logged = (a.foodLog || []).filter(function (row) { return row.date === date; })
       .reduce(function (sum, row) { return sum + (Number(row.kcal) || 0); }, 0);
+    /* Nutrizione in allenamento (mockup Vista atleta, UIX-03): i carboidrati
+       della seduta vengono dalla prova registrata (g/h × ore); senza prova la
+       sezione non compare e non si inventa un numero. */
+    var fuel = session ? (a.fuelTrials || []).filter(function (row) {
+      return row && row.carbsPerHour != null && (!session.sport || !row.sport || row.sport === session.sport);
+    }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); })[0] : null;
+    var duringGrams = fuel && session.minutes ? Math.round(Number(fuel.carbsPerHour) * session.minutes / 60) : null;
+    var during = duringGrams != null ?
+      '<section class="during-nutrition"><h2>Nutrizione in allenamento</h2><strong>' + X.r0(duringGrams) +
+      ' g carboidrati</strong> <span>≈ ' + X.r0(duringGrams * 4) + ' kcal</span>' +
+      '<small>Durante l’allenamento · prova registrata' + (fuel.sport ? ' · ' + esc(fuel.sport) : '') + ' · ' +
+      X.r0(fuel.carbsPerHour) + ' g/h</small></section>' : '';
     return '<section class="performance-day"><div class="athlete-intro"><p class="eyebrow">Piano</p><h1>' + esc(X.dateLabel(date)) + '</h1></div>' +
-      mobileSession(session) + (today ? '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
+      mobileSession(session) + during + (today ? '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
       '<button class="btn" data-x-hydration="250">Acqua +250 ml</button></div>' : '') +
       (numbers ? '<div class="mobile-plan-total"><h2>Piano alimentare</h2><strong>' + X.r0(logged) + ' / ' + X.r0(numbers.target) +
         ' kcal</strong>' + X.progressBar(logged, numbers.target || 1) + '<dl class="day-macros">' +
