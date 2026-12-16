@@ -415,21 +415,28 @@ test('la sveglia esterna fa anche il lavoro periodico', function () {
   assert.match(server, /now - lastWorkAt < WAKE_MIN_INTERVAL_MS/, 'la sveglia non deve ripetere il giro a ogni ping');
 });
 
-test('nessun workflow parte da solo: ogni corsa rifiutata mandava un’email', function () {
-  /* Le Actions sono bloccate da un problema di fatturazione: ogni corsa viene
-     rifiutata con un'email. Il keepalive ogni dieci minuti erano ~144 email al
-     giorno, più otto job rifiutati a ogni push. I file restano nel repository
-     come documento, pronti per essere avviati a mano. */
+test('i workflow si accendono solo dove deciso: CI su main e rami agent', function () {
+  /* Il 16 dicembre 2026 il proprietario ha reso pubblico il repository e
+     riacciinto i trigger: la CI gira a ogni push su `main` e sui rami
+     `agent/**`. Prima i rifiuti di fatturazione mandavano un'email a ogni
+     corsa (fino a dodici a push) e i file restavano solo avviabili a mano. */
   const workflowDir = path.join(root, '.github/workflows');
   const workflows = fs.readdirSync(workflowDir).filter(function (name) { return /\.ya?ml$/.test(name); });
-  assert.ok(workflows.length >= 5, 'i workflow restano nel repository come documento');
+  assert.ok(workflows.length >= 5, 'i workflow restano nel repository');
   workflows.forEach(function (name) {
     const text = read('.github/workflows/' + name);
     const triggers = text.slice(0, text.indexOf('\njobs:'));
-    assert.doesNotMatch(triggers, /^\s+push:/m, name + ': parte da solo a ogni push');
-    assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': parte da solo a un orario');
-    assert.doesNotMatch(triggers, /^\s+pull_request:/m, name + ': parte da solo a ogni richiesta');
     assert.match(triggers, /workflow_dispatch:/, name + ': deve restare avviabile a mano');
+    if (name === 'ci.yml') {
+      assert.match(triggers, /^\s+push:/m, 'ci.yml: porta la CI a ogni push');
+      assert.match(triggers, /- main/, 'ci.yml: il push scatta su main');
+      assert.match(triggers, /- 'agent\/\*\*'/, 'ci.yml: il push scatta sui rami agent');
+      assert.doesNotMatch(triggers, /^\s+schedule:/m, 'ci.yml: niente orari programmati');
+    } else {
+      assert.doesNotMatch(triggers, /^\s+push:/m, name + ': fuori dalla CI non parte a ogni push');
+      assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': non parte a un orario');
+      assert.doesNotMatch(triggers, /^\s+pull_request:/m, name + ': non parte a ogni richiesta');
+    }
   });
 });
 
