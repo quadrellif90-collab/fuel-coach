@@ -189,21 +189,29 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
  const flow=require('../product-staff-flow');await flow(page,title);
  expect((await page.request.post('/api/code',{headers,data:{id:a.id,code:athletePassword}})).ok()).toBe(true);
  await page.request.post('/api/logout',{headers});
- await login(page,state.auth[a.id].user,athletePassword);
- await page.locator('.race-banner').click();
- const select=page.getByRole('combobox',{name:'Piano gara',exact:true});
- if(await select.isVisible()){
-  const draft=select.locator('option').filter({hasNotText:title}).first();
-  await select.selectOption(await draft.getAttribute('value'));
-  await expect(page.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
-  await select.selectOption(await select.locator('option').filter({hasText:title}).getAttribute('value'));
- }
- const checklist=page.getByRole('region',{name:'Sequenza in gara'});
- await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
- const downloaded=page.waitForEvent('download');
- await page.getByRole('button',{name:'Scarica copia interattiva'}).click();
- const file=path.join(directory,'race-offline-test.html');
- await (await downloaded).saveAs(file);
+ /* L'atleta è un altro dispositivo: entra in un contesto browser a sé, non
+    nella pagina del coach. F-062: con la pagina condivisa il POST /api/login
+    dell'atleta restava sospeso (il server risponde, lo dice la sonda del
+    preview: 401 in ~1,3 s per lo stesso account). */
+ const aCtx=await browser.newContext();
+ const aPage=await aCtx.newPage();
+ try{
+  await login(aPage,state.auth[a.id].user,athletePassword);
+  await aPage.locator('.race-banner').click();
+  const select=aPage.getByRole('combobox',{name:'Piano gara',exact:true});
+  if(await select.isVisible()){
+   const draft=select.locator('option').filter({hasNotText:title}).first();
+   await select.selectOption(await draft.getAttribute('value'));
+   await expect(aPage.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
+   await select.selectOption(await select.locator('option').filter({hasText:title}).getAttribute('value'));
+  }
+  const checklist=aPage.getByRole('region',{name:'Sequenza in gara'});
+  await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
+  const downloaded=aPage.waitForEvent('download');
+  await aPage.getByRole('button',{name:'Scarica copia interattiva'}).click();
+  const file=path.join(directory,'race-offline-test.html');
+  await (await downloaded).saveAs(file);
+ }finally{await aCtx.close();}
  const offline=await browser.newContext({offline:true});
  try{
   const copy=await offline.newPage();
