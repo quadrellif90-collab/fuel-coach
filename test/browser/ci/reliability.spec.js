@@ -159,7 +159,7 @@ test('F-058: un aggiornamento in secondo piano durante la pressione non perde il
  await page.evaluate(()=>{window.__pressedReview=document.querySelector('#view-atleta [data-product="review"]');});
  await page.mouse.down();
  await page.request.post('/api/product/race',{headers,data:{athleteId:a.id,title:'Aggiornamento QA '+Date.now(),date:'2026-12-20',start:'09:00',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250}]}});
- await page.evaluate(()=>window.FC.refresh());
+ await page.evaluate(()=>window.FC.render.refresh());
  expect(await page.evaluate(()=>document.querySelector('#view-atleta [data-product="review"]')===window.__pressedReview),'il pulsante premuto è stato sostituito durante la pressione').toBe(true);
  await page.mouse.up();
  await expect(page.locator('#reviewNote')).toBeVisible({timeout:20000});
