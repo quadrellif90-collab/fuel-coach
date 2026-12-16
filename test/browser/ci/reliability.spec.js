@@ -22,7 +22,19 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
 async function login(page,user,pass){
- await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#loginPass').press('Enter')]);
+ await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);
+ await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }).catch(async function (e) {
+   /* La navigazione manca perché il POST /api/login è stato rifiutato o non
+      è mai risposto: il messaggio di #loginErr dice quale dei due e perché,
+      così il log della CI porta la causa e non solo il timeout (F-062). */
+   var why = '';
+   try { why = (await page.locator('#loginErr').textContent()).trim(); } catch (_) {}
+   throw new Error('login di "' + user + '": nessuna navigazione dopo il POST /api/login — ' +
+    (why || 'nessun messaggio di errore in pagina (il POST può essere ancora in corso)'));
+  }),
+  page.locator('#loginPass').press('Enter')
+ ]);
  await page.waitForFunction(()=>window.FC?.getRole());
  await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
  if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await Promise.all([page.waitForNavigation({waitUntil:'networkidle'}),page.locator('#termsGo').click()]);await page.waitForFunction(()=>window.FC?.getRole());}
