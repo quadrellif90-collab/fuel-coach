@@ -40,8 +40,11 @@ function mergeActivities(existing, incoming) {
 async function requestJson(url, options) {
   const response = await fetch(url, Object.assign({ signal: AbortSignal.timeout(12000) }, options || {}));
   if (!response.ok) {
-    if (response.status === 429) throw new Error('limite temporaneo della fonte raggiunto, riprova tra poco');
-    throw new Error('la fonte esterna ha risposto HTTP ' + response.status);
+    const error = new Error(response.status === 429
+      ? 'limite temporaneo della fonte raggiunto, riprova tra poco'
+      : 'la fonte esterna ha risposto HTTP ' + response.status);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }
@@ -1053,10 +1056,12 @@ async function searchOpenFoodFactsByBarcode(barcode) {
       fiber: numOrNull(n['fiber_100g']),
       sugar: numOrNull(n['sugars_100g']),
       sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+      allergens: String(p.allergens || '').trim().slice(0, 350),
       sourceUrl: 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code),
       barcode: code
     };
   } catch (e) {
-    return null;
+    if (e.status === 404) return null;
+    throw e;
   }
 }

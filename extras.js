@@ -767,6 +767,11 @@
           '<input class="input num" id="xFoodGrams" type="number" min="1" value="100" style="max-width:90px" aria-label="grammi">' +
           '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
         '</div>' +
+        '<form id="xBarcodeForm" class="row wrap" style="gap:8px;align-items:end;margin-top:12px">' +
+          '<label class="field"><span>Codice a barre</span><input class="input" id="xBarcodeCode" inputmode="numeric" maxlength="14" autocomplete="off" aria-describedby="xBarcodeStatus"></label>' +
+          '<button class="btn" type="submit">Cerca codice</button>' +
+          '<button class="btn ghost" type="button" data-x-barcode-scan>Scansiona barcode</button>' +
+        '</form><div id="xBarcodeStatus" class="hint" role="status"></div><div id="xBarcodeResult"></div>' +
         '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div>' +
         '<div class="hint" style="margin-top:6px">Senza bilancia: nel risultato scegli «grammi» o una porzione a occhio (cucchiaio, tazza, palmo…). La stima è indicativa e la dose resta correggibile nel diario.</div>' +
         '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
@@ -1309,6 +1314,59 @@
     });
   }
 
+  function lookupDiaryBarcode(form) {
+    var codeInput = X.byId('xBarcodeCode');
+    var code = codeInput.value.trim();
+    var status = X.byId('xBarcodeStatus');
+    var result = X.byId('xBarcodeResult');
+    var submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    result.replaceChildren();
+    var local = (state().foods || []).find(function (food) { return food.barcode && String(food.barcode) === code; });
+    if (!local && !/^\d{8,14}$/.test(code)) {
+      status.textContent = 'Inserisci un codice a barre da 8 a 14 cifre.';
+      return;
+    }
+    submit.disabled = true;
+    status.textContent = 'Ricerca del codice in corso…';
+    var lookup = local
+      ? Promise.resolve(Object.assign({}, local, { libraryId: local.id }))
+      : api('GET', '/api/barcode?code=' + encodeURIComponent(code)).then(function (response) {
+        return Object.assign({}, response.product, { source: 'Open Food Facts', verified: false });
+      });
+    lookup.then(function (food) {
+      if (!result.isConnected || codeInput.value.trim() !== code) return;
+      var verified = food.verified === true || (food.source && food.source.verified === true);
+      var complete = ['kcal', 'p', 'c', 'fat'].every(function (key) {
+        return food[key] != null && food[key] !== '' && isFinite(Number(food[key])) && Number(food[key]) >= 0;
+      });
+      status.textContent = 'Prodotto trovato.';
+      result.innerHTML = '<div class="notice"><b>' + esc(food.name) + '</b> · ' +
+        (verified ? 'Verificato' : 'Non verificato') +
+        '<p class="hint">' + (food.allergens ? 'Allergeni dichiarati dalla fonte: ' + esc(food.allergens) :
+          'Allergeni non dichiarati dalla fonte. Controlla l’etichetta.') + '</p>' +
+        (complete ? '<p class="hint">' + esc(food.kcal) + ' kcal per 100 g · P ' + esc(food.p) +
+          ' · C ' + esc(food.c) + ' · G ' + esc(food.fat) + '</p>' +
+          '<button type="button" class="btn primary" data-barcode-add>Aggiungi al diario</button>'
+          : '<p class="hint">Valori nutrizionali incompleti. Cerca per nome o inserisci i valori dell’etichetta a mano.</p>') +
+        '</div>';
+      var add = result.querySelector('[data-barcode-add]');
+      if (!add) return;
+      add.addEventListener('click', function () {
+        var meal = X.byId('xFoodMeal');
+        var grams = X.byId('xFoodGrams');
+        if (!mealOf(meal.value)) { X.toast('Scegli il tipo di pasto', true); meal.focus(); return; }
+        if (!(Number(grams.value) > 0) || !grams.checkValidity()) { X.toast('Grammatura non valida', true); grams.focus(); return; }
+        add.disabled = true;
+        X.addFoodToDiary(food, grams.value, meal.value).finally(function () { add.disabled = false; });
+      });
+    }).catch(function (error) {
+      if (result.isConnected && codeInput.value.trim() === code) status.textContent = error.status === 404
+        ? 'Codice non trovato. Prova a cercare per nome.'
+        : 'Ricerca del codice non disponibile. Riprova o cerca per nome.';
+    }).finally(function () { submit.disabled = false; });
+  }
+
   X.addFoodToDiary = function (food, grams, meal) {
     var chosen = mealOf(meal);
     if (!chosen) { X.toast('Scegli il tipo di pasto', true); return; }
@@ -1333,7 +1391,7 @@
       };
     }
     var request = inLibrary && window.FCOffline ? FCOffline.send(Object.assign({kind:'food'},payload)) : api('POST', '/api/food-log', payload);
-    request.then(function (r) {
+    return request.then(function (r) {
       if(r.queued){X.toast('In attesa di sincronizzazione');X.render();return;}
       if(r.foodLog){FC.acceptProduct(r);X.render();X.toast('Aggiunto al diario');return;}
       if (r.ok) {
@@ -1439,6 +1497,20 @@
 
     var searchBtn = t.closest('[data-x-food-search]');
     if (searchBtn) { searchFoods(); return; }
+
+    if (t.closest('[data-x-barcode-scan]')) {
+      var barcode = X.byId('xBarcodeCode');
+      FC.util.scanBarcode(function (value) {
+        if (!barcode.isConnected) return;
+        barcode.value = value;
+        lookupDiaryBarcode(barcode.form);
+      }, function () {
+        if (!barcode.isConnected) return;
+        X.byId('xBarcodeStatus').textContent = 'Fotocamera non disponibile. Digita il codice a barre.';
+        barcode.focus();
+      });
+      return;
+    }
 
     /* Il piatto del ristorante salvato una volta si riusa dalla ricerca. */
     var dishDel = t.closest('[data-x-dish-del]');
@@ -1683,10 +1755,19 @@
     var t = e.target;
     if (!t || !t.id) return;
     if (t.id === 'xFoodQuery' && t.value.trim().length >= 3) searchFoods();
+    if (t.id === 'xBarcodeCode') {
+      X.byId('xBarcodeResult').replaceChildren();
+      X.byId('xBarcodeStatus').textContent = '';
+    }
   }
 
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
+  document.addEventListener('submit', function (event) {
+    if (event.target.id !== 'xBarcodeForm') return;
+    event.preventDefault();
+    lookupDiaryBarcode(event.target);
+  });
   document.addEventListener('keydown', function (event) {
     var menu = X.byId('profileMenu');
     if (event.key === 'Escape' && menu && menu.classList.contains('on')) { event.preventDefault(); closePopover(true); return; }
