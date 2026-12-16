@@ -22,19 +22,37 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
 async function login(page,user,pass){
+ const visti=[];
+ const onErr=function(m){visti.push('console: '+String(m.text()).slice(0,110));};
+ const onPg=function(e){visti.push('pageerror: '+String(e&&e.message||e).slice(0,140));};
+ page.on('pageerror',onPg);page.on('console',onErr);
+ try{
  await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);
  await Promise.all([
   page.waitForNavigation({ waitUntil: 'networkidle' }).catch(async function (e) {
    /* La navigazione manca perché il POST /api/login è stato rifiutato o non
-      è mai risposto: il messaggio di #loginErr dice quale dei due e perché,
-      così il log della CI porta la causa e non solo il timeout (F-062). */
+      è mai risposto. Il messaggio porta: l'errore in pagina (#loginErr), una
+      sonda parallela a una rotta pubblica (se risponde, l'event loop del
+      server è vivo ed è solo quella richiesta a restare sospesa; se non
+      risponde, il server è bloccato) e gli errori JavaScript visti (F-062). */
    var why = '';
    try { why = (await page.locator('#loginErr').textContent()).trim(); } catch (_) {}
+   var sonda = '';
+   try {
+    const t0=Date.now();
+    const r = await Promise.race([
+     page.request.get(base + '/api/login-info'),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))
+    ]);
+    sonda = 'sonda /api/login-info: HTTP ' + r.status() + ' in ' + (Date.now()-t0) + ' ms';
+   } catch (_) { sonda = 'sonda /api/login-info: nessuna risposta (event loop bloccato?)'; }
    throw new Error('login di "' + user + '": nessuna navigazione dopo il POST /api/login — ' +
-    (why || 'nessun messaggio di errore in pagina (il POST può essere ancora in corso)'));
+    (why || 'nessun messaggio di errore in pagina') + ' · ' + sonda +
+    (visti.length ? ' · ' + visti.slice(0,4).join(' | ') : ''));
   }),
   page.locator('#loginPass').press('Enter')
  ]);
+ }finally{page.off('pageerror',onPg);page.off('console',onErr);}
  await page.waitForFunction(()=>window.FC?.getRole());
  await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
  if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await Promise.all([page.waitForNavigation({waitUntil:'networkidle'}),page.locator('#termsGo').click()]);await page.waitForFunction(()=>window.FC?.getRole());}
@@ -170,7 +188,10 @@ test('F-058: un aggiornamento in secondo piano durante la pressione non perde il
  await review.hover();
  await page.evaluate(()=>{window.__pressedReview=document.querySelector('#view-atleta [data-product="review"]');});
  await page.mouse.down();
- await page.request.post('/api/product/race',{headers,data:{athleteId:a.id,title:'Aggiornamento QA '+Date.now(),date:'2026-12-20',start:'09:00',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250}]}});
+ /* Scrittura leggera per il cambio di stato: i preferiti, non un piano gara
+    (F-062: la prova precedente lasciava una gara sul server e il test
+    successivo restava sospeso sul login dell'atleta). */
+ await page.request.post('/api/product/favorites',{headers,data:{foodId:state.foods[0].id}});
  await page.evaluate(()=>window.FC.render.refresh());
  expect(await page.evaluate(()=>document.querySelector('#view-atleta [data-product="review"]')===window.__pressedReview),'il pulsante premuto è stato sostituito durante la pressione').toBe(true);
  await page.mouse.up();
