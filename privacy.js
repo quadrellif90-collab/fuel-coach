@@ -14,6 +14,18 @@ function copy(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
+const EXPORT_SECRET_KEY = /^(sealed.*|.*token.*|.*secret.*|.*password.*|.*hash.*|apiKey|appKey|appId|accessToken|refreshToken|oauthVerifier|oauth1|linkCode|linkCodeExpiresAt|webhookUrl|keySealed|keyHint|hint)$/i;
+function stripExportSecrets(value) {
+  if (Array.isArray(value)) return value.map(stripExportSecrets);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  Object.keys(value).forEach(function (key) {
+    if (EXPORT_SECRET_KEY.test(key)) return;
+    out[key] = stripExportSecrets(value[key]);
+  });
+  return out;
+}
+
 function count(value) {
   return Array.isArray(value) ? value.length : 0;
 }
@@ -23,7 +35,7 @@ function count(value) {
 function athleteExport(state, athlete, options) {
   const opts = options || {};
   const source = athlete && typeof athlete === 'object' ? athlete : {};
-  const data = copy(source) || {};
+  const data = stripExportSecrets(copy(source) || {});
   delete data.password;
   const messages = (Array.isArray(source.notes) ? source.notes : []).slice();
   const consent = activeConsent(state, source, opts.now || Date.now());
@@ -188,6 +200,7 @@ module.exports = {
   HEALTH_CONSENT: HEALTH_CONSENT,
   HEALTH_CONSENT_VERSION: HEALTH_CONSENT_VERSION,
   athleteExport: athleteExport,
+  stripExportSecrets: stripExportSecrets,
   recordConsent: recordConsent,
   activeConsent: activeConsent,
   recordTombstone: recordTombstone,

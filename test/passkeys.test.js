@@ -312,3 +312,64 @@ test('una rotta che non esiste non viene presa in carico', async function () {
   other.ctx.pathname = '/api/altro';
   assert.equal(await passkeys.handle(other.ctx), false);
 });
+
+test('SEC-01: demozione, disattivazione, rimozione e credenziale scollegata non emettono il vecchio ruolo', async function () {
+  const box = harness();
+  const made = makeCredential();
+  await enrol(box, made);
+  assert.equal(box.state.passkeys[0].role, 'coach', 'alla registrazione era coach');
+
+  async function attemptLogin(signCount) {
+    box.ctx.sess = null;
+    box.ctx.role = '';
+    box.ctx.isStaff = false;
+    box.ctx.pathname = '/api/passkeys/login/options';
+    box.ctx.req.method = 'POST';
+    box.ctx.body = async function () { return { user: 'francesco' }; };
+    await passkeys.handle(box.ctx);
+    const challenge = box.capture.body.challenge;
+    const proof = assertionFor(made, challenge, signCount);
+    box.ctx.pathname = '/api/passkeys/login';
+    box.ctx.body = async function () {
+      return {
+        challenge: challenge,
+        credentialId: W.bufferToB64url(made.credentialId),
+        authenticatorData: proof.authenticatorData,
+        clientDataJSON: proof.clientDataJSON,
+        signature: proof.signature
+      };
+    };
+    await passkeys.handle(box.ctx);
+  }
+
+  /* Demosso a nutrizionista dopo la registrazione: la sessione porta il
+     ruolo corrente, non quello salvato nella credenziale. */
+  box.staff.role = 'nutrizionista';
+  await attemptLogin(1);
+  assert.equal(box.capture.sessions.length, 1);
+  assert.equal(box.capture.sessions[0].role, 'nutrizionista', 'mai il vecchio ruolo coach');
+  assert.equal(box.capture.sessions[0].staffId, 'st_1');
+
+  /* Disattivato: la stessa passkey non apre più. */
+  box.staff.disabled = true;
+  await attemptLogin(2);
+  assert.equal(box.capture.code, 403);
+  assert.equal(box.capture.sessions.length, 1, 'nessuna nuova sessione');
+
+  /* Rimosso dall'elenco staff: idem, anche chiamando il login diretto. */
+  box.staff.disabled = false;
+  box.ctx.findStaffById = function () { return null; };
+  await attemptLogin(3);
+  assert.equal(box.capture.code, 403);
+  assert.equal(box.capture.sessions.length, 1);
+
+  /* Credenziale senza account personale e ruolo non storico: scollegata da
+     ogni account verificabile, si rifiuta. */
+  box.ctx.findStaffById = function (id) { return id === 'st_1' ? box.staff : null; };
+  box.state.passkeys[0].staffId = '';
+  box.state.passkeys[0].target = 'nutrizionista';
+  box.state.passkeys[0].role = 'nutrizionista';
+  await attemptLogin(4);
+  assert.equal(box.capture.code, 403);
+  assert.equal(box.capture.sessions.length, 1);
+});

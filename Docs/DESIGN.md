@@ -5,6 +5,20 @@ criteri di collaudo riportati nell’indice. Il
 [contratto dei sei temi](PIANO-COMPLETAMENTO.md#contratto-dei-sei-temi)
 descrive la copertura richiesta per i prossimi rilasci.
 
+## Prossimo collaudo visivo
+
+Usare [gli scostamenti già rilevati](mockup/verifica-5.69.1.md) per
+scegliere il primo intervento e raccogliere nuove schermate del candidato.
+Per staff, ripetere su tutti i temi il passaggio da elenco atleta a Piano
+e Inbox, con le azioni previste dal ruolo. Per l'atleta, ripetere il
+passaggio da Oggi a Piano e Diario e registrare un alimento sintetico.
+
+Verificare 320, 390 e 1440 px, tastiera e ritorno del focus, stati vuoti
+e di errore. Conservare il contesto dell'atleta e le azioni autorizzate
+quando si cambia tema. Per l'anteprima admin usare gli stessi dati di
+prova e indicare nella PR le differenze ancora visibili rispetto al
+mockup, con una cattura desktop e una mobile per la schermata modificata.
+
 ## Sistema 5.65 · riferimento storico
 
 La superficie di lavoro privilegia la prossima azione. Sul desktop la

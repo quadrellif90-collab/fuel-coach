@@ -105,6 +105,9 @@ test('HTTP: la visita entra in chiaro via API, sta cifrata su disco e riapre al 
   const admin = (await login('admin', adminPass)).token;
   const state = is('l’amministratore legge l’archivio', await request('GET', '/api/state', admin), 200);
   const athleteId = state.athletes[0].id;
+  const given = is('admin: password atleta', await request('POST', '/api/admin/athlete-password', admin, { id: athleteId }), 200);
+  const athleteToken = (await login(state.auth[athleteId].user, given.temporaryPassword)).token;
+  is('atleta: consenso salute', await request('POST', '/api/me/health-consent', athleteToken, { accept: true }), 200);
   const visit = is('l’amministratore registra la visita con i campi sensibili',
     await request('POST', '/api/health/visits', admin, {
       athleteId, date: '2026-12-10', type: 'Visita QA di cifratura',

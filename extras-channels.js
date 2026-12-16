@@ -31,6 +31,17 @@
 
   function state() { return X.state(); }
 
+  /* SEC-07: i canali personali sono di coach, amministratore e atleta.
+     Nutrizionista e nutricoach non vedono il comando: permessi, UI e server
+     dicono la stessa cosa. */
+  function canChannels() {
+    var who = FC.getRole ? FC.getRole() : '';
+    return who === 'coach' || who === 'admin' || who === 'atleta';
+  }
+  function channelsButton(cls) {
+    return canChannels() ? '<button class="' + cls + '" data-act="x-channels">Canali</button>' : '';
+  }
+
   /* ---------------- thread ---------------- */
 
   function threadOf(a) {
@@ -103,7 +114,7 @@
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="email"> Email</label>' +
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="telegram"> Telegram</label>' +
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="whatsapp"> WhatsApp</label>' +
-        '<button class="btn ghost sm" data-act="x-channels">Canali</button>' +
+        channelsButton('btn ghost sm') +
       '</div>' +
       '<p class="hint" style="margin-top:6px">Il messaggio resta qui nell’app; i canali spuntati ricevono una copia, se attivi per il destinatario.</p>';
   }
@@ -111,7 +122,7 @@
   /* ---- lato coach ---- */
   function staffPane(a) {
     if (!a) return '';
-    loadStatus();
+    if (canChannels()) loadStatus();
     var contact = a.contact || {};
     var unread = (a.notes || []).filter(function (n) { return n && n.author === 'atleta' && !n.readAt && !n._deleted; }).length;
     var wa = contact.whatsapp && statusCache ? ('https://wa.me/' + contact.whatsapp) : '';
@@ -119,7 +130,7 @@
         '<div class="hint">' + (unread ? unread + ' messaggi nuovi' : 'tutto letto') + '</div></div>' +
         '<div class="row" style="gap:6px">' +
           (unread ? '<button class="btn sm" data-act="x-mark-read" data-id="' + esc(a.id) + '">Segna letti</button>' : '') +
-          '<button class="btn sm ghost" data-act="x-channels">Canali</button>' +
+          channelsButton('btn sm ghost') +
         '</div></div>' +
       '<div class="thread">' + bubbles(a, 'coach') + '</div>' +
       channelPills(contact) +
@@ -235,7 +246,7 @@
     var who = FC.getRole ? FC.getRole() : '';
     if (who !== 'coach' && who !== 'admin' && who !== 'atleta') {
       FC.util.openModal('<h2>Canali e notifiche</h2>' +
-        '<p class="hint">I canali di notifica sono del coach — che riceve una copia dei messaggi degli atleti — e dell’atleta, per i propri. Il tuo ruolo non ne ha uno, e le impostazioni del coach non si modificano da qui.</p>' +
+        '<p class="hint">I canali personali sono del coach, dell’amministratore e dell’atleta, ciascuno con il proprio contatto. Il tuo ruolo non ne ha uno, e le impostazioni del coach non si modificano da qui.</p>' +
         '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
       return;
     }

@@ -1,5 +1,11 @@
 # Fuel Coach — piano ultracompleto per agenti futuri
 
+Per lo stato corrente e gli ambienti seguire l'[Agent Handoff](AGENT-HANDOFF.md)
+e la [guida operativa](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli).
+Dal 16 dicembre 2026 il flusso ordinario usa locale e CI. Le righe di piano
+che prevedono staging descrivono l'intento della prova. Pianificare e
+registrare l'ambiente adeguato alla modifica in corso.
+
 > **Scopo.** Questo documento è il contratto operativo per completare Fuel Coach e renderlo concorrente diretto di The Athlete's FoodCoach con servizi migliori e più funzioni utili. Non è una lista di idee: ogni attività ha priorità, dipendenze, punti di ingresso probabili, prove di accettazione e condizioni di stop.
 >
 > **Base di partenza verificata:** 15 dicembre 2026, `main` 5.69.1, commit `a61efa3af2f6f78028bd17ea2ec15df25e0156b7`, produzione `https://fuel-coach.onrender.com` pronta, schema archivio v18 su Supabase, Resend configurata secondo `/api/login-info`, repository GitHub pubblico, PR #22 in bozza con piano/backlog/collaudo temi.
@@ -473,7 +479,7 @@ Aggiornare questa tabella o collegare registro equivalente. Non cancellare righe
 | ID | Stato | Ramo/PR | SHA | Prove | Blocco/prossima azione |
 |---|---|---|---|---|---|
 | GOV-01 | IN CORSO | PR #22 / piano agenti | da aggiornare | Questo documento | Collegare da AGENTS/HANDOFF e verificare su GitHub |
-| SEC-01..12 | TODO | — | — | — | Prima tranche sicurezza |
+| SEC-01..12 | IN REVISIONE | agent/sec-01-12 / PR #23 draft stacked | SHA finale in PR #23 | test/sec-01-03, sec-04-07, sec08-12, sec-review-fixes; equivalente CI locale e UI offline riportati in PR; D-01 confermata dal proprietario il 15/12/2026 | CI GitHub manuale sullo SHA, staging/provider/restore isolato prima di FATTO/merge |
 | OPS-01..05 | TODO | — | — | — | Staging/backup/monitoraggio/CI |
 | DAY-01..06 | TODO | — | — | — | Specifica pasti rimanenti |
 | PIL-01..06 | TODO | — | — | — | Reclutamento dopo sicurezza |

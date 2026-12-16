@@ -29,6 +29,9 @@ function boot(state, envPassword, fromEnv) {
     verifyPass: access.verifyPassword,
     revokeAccountSessions: function () { return []; },
     revokeStaffSessions: function () {},
+    revokePasskeysFor: function (targets) {
+      state.passkeys = (state.passkeys || []).filter(function (row) { return targets.indexOf(row.target) < 0; });
+    },
     console: { log: function () {} },
     coachAccount: function () { return staff.find(state, 'coach'); }
   });
@@ -68,7 +71,10 @@ test('un accesso eliminato dal pannello non viene ricreato al riavvio', function
 
 test('l’ambiente ruota la password che gestisce, non quella scelta nell’app', function () {
   const state = boot({}, 'prima-password');
+  state.passkeys = [{ target: 'coach' }, { target: 'staff:' + staff.find(state, 'coach').id }, { target: 'admin' }];
   boot(state, 'password-ruotata');
+  assert.deepEqual(state.passkeys.map(function (row) { return row.target; }), ['admin'],
+    'SEC-01: la rotazione da ambiente revoca le passkey del coach');
   let row = staff.find(state, 'coach');
   assert.ok(access.verifyPassword('password-ruotata', row.password), 'l’ambiente allinea la password che gestisce lui');
   row.password = access.makePassword('scelta-nell-app');
@@ -101,6 +107,9 @@ function bootAdmin(state, envPassword) {
     makePass: access.makePassword,
     verifyPass: access.verifyPassword,
     revokeAccountSessions: function () { return []; },
+    revokePasskeysFor: function (targets) {
+      state.passkeys = (state.passkeys || []).filter(function (row) { return targets.indexOf(row.target) < 0; });
+    },
     console: { log: function () {} }
   });
   extract('ensureAdminPass', context);
@@ -120,7 +129,10 @@ for (const setBy of ['user', 'admin']) {
 
 test('ambiente inizializza archivi nuovi e ruota la password dell’amministratore ancora da ambiente', function () {
   const state = bootAdmin({}, 'prima-password');
+  state.passkeys = [{ target: 'admin' }, { target: 'coach' }];
   bootAdmin(state, 'password-ruotata');
+  assert.deepEqual(state.passkeys.map(function (row) { return row.target; }), ['coach'],
+    'SEC-01: la rotazione da ambiente revoca le passkey admin');
   assert.ok(access.verifyPassword('password-ruotata', state.adminPass));
   assert.equal(state.adminPass.setBy, 'env');
 });

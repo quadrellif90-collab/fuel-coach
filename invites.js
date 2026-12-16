@@ -38,6 +38,9 @@ function createInvite(options) {
     /* Il ruolo vero di chi ha creato il link: un invito del nutrizionista non
        risulta del coach. */
     createdBy: String(opts.createdByRole || opts.createdBy || 'coach'),
+    /* Chi l'ha creato, come persona: serve a far vedere/revocare l'invito a
+       chi l'ha mandato anche quando non è il coach proprietario (SEC-02). */
+    createdByStaffId: String(opts.createdByStaffId || ''),
     /* `create`: la persona non ha ancora una password, il link completa il
        profilo; `password`: l'accesso esiste e il link la fa scegliere. */
     kind: opts.kind === 'create' ? 'create' : 'password',

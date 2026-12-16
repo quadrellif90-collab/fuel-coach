@@ -391,3 +391,39 @@ Conseguenze operative, da non scoprire dopo:
   su un'altra installazione richiede la stessa chiave.
 - Senza chiave il programma funziona lo stesso, ma i campi restano in chiaro:
   la riga «Dati sanitari a riposo» diventa «attenzione», non «ok».
+
+## Tranche SEC-01..SEC-12 (15 dicembre 2026)
+
+- Passkey staff: la sessione usa ruolo e utente correnti; demozione,
+  disattivazione, rimozione e cambio/reset password revocano le passkey.
+- Inviti per atleta esistente: solo amministratore o coach/nutricoach
+  proprietario (o atleta senza proprietario); il link non reimposta la
+  password di un atleta altrui. Token monouso con scadenza.
+- Manutenzione e MFA obbligatoria bloccano le scritture protette prima del
+  dispatcher, con eccezioni documentate per login, termini, setup MFA e
+  rotte tecniche con segreto proprio.
+- Preset e nutrizione globale non sono mai scrivibili dall'atleta, nemmeno
+  con separazione dei compiti spenta. L'atleta proprietario scrive la
+  propria salute con consenso; un altro atleta riceve `403`.
+- D-01 applicato come default da confermare: coach approva gara e decide la
+  settimana; nutrizionista propone/commenta con nota nutrizionale.
+- Canali personali: coach, amministratore e atleta, ciascuno con contatto
+  proprio. Nutrizionista e nutricoach non hanno canale personale.
+- Connessioni: consenso e chiavi personali solo dell'atleta; sincronizzazione
+  e revoca ad amministratore o coach proprietario. Il consenso registra
+  attore, ruolo, metodo, data e versione.
+- Email staff: solo destinatari presenti nei contatti Fuel Coach, un
+  destinatario, limiti di dimensione e frequenza, audit di successi e
+  fallimenti. Niente relay arbitrario.
+- Backup/export admin interattivi: riautenticazione con password attuale,
+  copia minimizzata senza sessioni, inviti, MFA, passkey, provider/AI o
+  segreti integrazioni; credenziali solo nella variante esplicita
+  `?credentials=1`. La copia porta un'impronta SHA-256 verificata al
+  ripristino. Il backup tecnico con `BACKUP_TOKEN` resta cifrato dal
+  workflow e non porta sessioni, inviti, MFA o passkey.
+- Chiavi integrazioni: Intervals.icu e Strava si salvano solo sigillate;
+  valori legacy in chiaro vengono migrati alla sigillatura o rifiutati.
+  Export atleta/admin non contengono chiavi o token integrazioni.
+- Registro: esito successo/fallimento esplicito, attore attribuibile,
+  eventi critici persistiti subito, massimo 5000 righe e retention 365
+  giorni. Non è ancora un registro append-only esterno.

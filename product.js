@@ -131,6 +131,10 @@
   var last=-1,result=[];
   for(var r of rows){var minute=Number(r.minute),carbs=Number(r.carbs),fluid=Number(r.fluid);if(!Number.isFinite(minute)||minute<0||minute>2880||minute<last||!String(r.product||'').trim()||!Number.isFinite(carbs)||carbs<0||carbs>300||!Number.isFinite(fluid)||fluid<0||fluid>3000)return {error:'Rifornimenti non validi: ordina i minuti e verifica prodotto, carboidrati e liquidi'};last=minute;result.push({minute:minute,product:String(r.product).trim().slice(0,120),carbs:carbs,fluid:fluid,place:String(r.place||'').slice(0,120)});}
   var value={title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,rows:result,note:String(body.note||'').slice(0,1000)};
+  /* D-01: la nota nutrizionale è del nutrizionista che propone/commenta;
+     l'approvazione resta del coach e non la cancella. */
+  var nutritionNote=String(body.nutritionNote||'').trim();
+  if(nutritionNote)value.nutritionNote=nutritionNote.slice(0,1000);
   ['before','recovery'].forEach(function(phase){
    var note=String(body[phase]||'').trim();
    if(note)value[phase]=note.slice(0,1000);
@@ -143,6 +147,7 @@
   if(p.before)lines.push('Prima della partenza',p.before);
   list(p.rows).forEach(function(r){lines.push('+'+r.minute+' min · '+r.product+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé'));});
   if(p.recovery)lines.push('Recupero',p.recovery);
+  if(p.nutritionNote)lines.push('Nota nutrizionale',p.nutritionNote);
   lines.push(p.note||'');
   return lines.join('\n');
  }

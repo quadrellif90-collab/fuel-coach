@@ -6,6 +6,27 @@ const test = require('node:test');
 const assert = require('node:assert');
 const integrations = require('../integrations.js');
 
+test('barcode: conserva i valori mancanti e distingue non trovato da fonte indisponibile', async function (t) {
+  const code = '8012345678912';
+  const response = {status:200, body:{
+    status:1, product:{code, product_name_it:'Alimento QA', allergens:'latte', nutriments:{
+      'energy-kcal_100g':230, proteins_100g:0, carbohydrates_100g:12
+    }}
+  }};
+  t.mock.method(globalThis, 'fetch', async function (url) {
+    assert.ok(url.endsWith('/' + code + '.json'));
+    return new Response(JSON.stringify(response.body), {status:response.status});
+  });
+  const product = await integrations.searchOpenFoodFactsByBarcode(code);
+  assert.strictEqual(product.p, 0);
+  assert.strictEqual(product.fat, null);
+  assert.strictEqual(product.allergens, 'latte');
+  response.status = 404;
+  assert.strictEqual(await integrations.searchOpenFoodFactsByBarcode(code), null);
+  response.status = 503;
+  await assert.rejects(integrations.searchOpenFoodFactsByBarcode(code), {status:503});
+});
+
 const SAMPLE_TCX = `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
   <Activities>

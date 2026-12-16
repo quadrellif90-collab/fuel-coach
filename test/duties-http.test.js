@@ -99,6 +99,9 @@ test('HTTP: la separazione dei compiti è accesa di default e comanda il pannell
   const coachVisit = await request('POST', '/api/health/visits', coach, { athleteId: athlete.id, date: '2026-11-29', type: 'QA' });
   assert.equal(coachVisit.status, 403);
   assert.equal(coachVisit.body.code, 'nutrition-role-required');
+  const given = await request('POST', '/api/admin/athlete-password', admin, { id: athlete.id });
+  const athleteToken = await login(state.auth[athlete.id].user, given.body.temporaryPassword);
+  assert.equal((await request('POST', '/api/me/health-consent', athleteToken, { accept: true })).status, 200);
   assert.equal((await request('POST', '/api/health/visits', nutritionist, { athleteId: athlete.id, date: '2026-11-29', type: 'QA' })).status, 200);
 
   /* Il pannello la spegne di proposito: da quel momento il coach scrive anche

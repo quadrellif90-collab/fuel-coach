@@ -162,7 +162,7 @@ test('HTTP: la copia fuori dal database si ripristina dalla rotta', { timeout: 9
 
   /* ---------------- il ripristino dalla copia fuori sede ---------------- */
   const done = is('l’amministratore ripristina la copia del giorno',
-    await request('POST', '/api/admin/restore', admin, { offsite: copyName, confirm: 'RIPRISTINA' }), 200);
+    await request('POST', '/api/admin/restore', admin, { offsite: copyName, confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass }), 200);
   assert.equal(done.schemaVersion, 18, 'l’archivio ripristinato è allo schema corrente');
   assert.equal(done.athletes, state.athletes.length, 'gli atleti tornano dalla copia');
   assert.equal(done.credentialsReset, 0, 'la copia fuori sede porta le credenziali: nessuna azzerata');
@@ -173,12 +173,12 @@ test('HTTP: la copia fuori dal database si ripristina dalla rotta', { timeout: 9
   assert.equal((await login(athleteUser, secondPassword)).status, 401, 'la password del dopo-copia non esiste più');
 
   /* ---------------- le guardie, dalla stessa rotta ---------------- */
-  assert.equal((await request('POST', '/api/admin/restore', admin, { offsite: copyName })).status, 400,
+  assert.equal((await request('POST', '/api/admin/restore', admin, { offsite: copyName }, { 'x-reauth-password': adminPass })).status, 400,
     'senza `confirm: "RIPRISTINA"` il ripristino non parte');
   assert.equal((await request('POST', '/api/admin/restore', admin,
-    { offsite: 'fuel-1999-01-01.json.gz', confirm: 'RIPRISTINA' })).status, 404,
+    { offsite: 'fuel-1999-01-01.json.gz', confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass })).status, 404,
     'una copia che non c’è risponde 404');
   assert.equal((await request('POST', '/api/admin/restore', admin,
-    { offsite: 'cattivo.json.gz', confirm: 'RIPRISTINA' })).status, 404,
+    { offsite: 'cattivo.json.gz', confirm: 'RIPRISTINA' }, { 'x-reauth-password': adminPass })).status, 404,
     'un nome che non è una copia risponde lo stesso 404: non si distingue da uno vuoto');
 });

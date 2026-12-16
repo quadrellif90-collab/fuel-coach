@@ -102,10 +102,21 @@
     });
   }
 
-  function providerRow(provider) {
+  function canOperate(athlete) {
+    var role = FC.getRole ? FC.getRole() : '';
+    if (role === 'atleta' || role === 'admin') return true;
+    if (role !== 'coach' && role !== 'nutricoach') return false;
+    var owner = String((athlete && athlete.coachId) || '');
+    var me = FC.getMe ? FC.getMe() : null;
+    var staffId = String((me && me.staffId) || '');
+    return !owner || (!!staffId && owner === staffId);
+  }
+  function providerRow(provider, athlete) {
     var when = provider.lastSync ? new Date(provider.lastSync).toLocaleString('it-IT') : '';
     var isTraining = provider.kind === 'training';
-    var canSync = isTraining && provider.connected && !provider.needsReauth;
+    var operate = canOperate(athlete);
+    var authorize = !!(FC.getRole && FC.getRole() === 'atleta');
+    var canSync = operate && isTraining && provider.connected && !provider.needsReauth;
     return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
       (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
       '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
@@ -121,11 +132,11 @@
       '</div><div class="row wrap" style="gap:6px">' +
         (canSync ? '<button class="btn sm" data-conn-sync="' + esc(provider.key) + '">Sincronizza ora</button>' : '') +
         (provider.connected
-          ? (provider.needsReauth
+          ? (provider.needsReauth && authorize
             ? '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '">Riautorizza</button>'
             : '') +
-            '<button class="btn sm ghost danger" data-conn-revoke="' + esc(provider.key) + '">Revoca</button>'
-          : '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '"' + (provider.configured ? '' : ' disabled') + '>Autorizza</button>') +
+            (operate ? '<button class="btn sm ghost danger" data-conn-revoke="' + esc(provider.key) + '">Revoca</button>' : '')
+          : (authorize ? '<button class="btn sm" data-conn-authorize="' + esc(provider.key) + '"' + (provider.configured ? '' : ' disabled') + '>Autorizza</button>' : '')) +
         (provider.console ? '<a class="btn sm ghost" href="' + esc(provider.console) + '" target="_blank" rel="noopener noreferrer">Istruzioni</a>' : '') +
       '</div></div>';
   }
@@ -213,7 +224,7 @@
       if (p.key === 'garmin') return false; /* ha il suo riquadro con la chiave */
       return p.key !== 'strava' || p.connected;
     });
-    var canSyncAll = direct.some(function (p) { return p.connected && !p.needsReauth; });
+    var canSyncAll = canOperate(athlete) && direct.some(function (p) { return p.connected && !p.needsReauth; });
     return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="hint" style="margin:0">un solo collegamento, nessuna app da registrare</span></div>' +
       (isAdmin() && !encryption.configured
@@ -228,7 +239,7 @@
         ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
           '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Garmin ha la chiave personale qui sopra; senza credenziali, Intervals.icu basta.</p>' +
           (canSyncAll ? '<div class="row" style="justify-content:flex-end"><button class="btn sm ghost" data-conn-sync="all">Sincronizza tutti</button></div>' : '') +
-          direct.map(providerRow).join('') +
+          direct.map(function (p) { return providerRow(p, athlete); }).join('') +
           '</details>'
         : '') +
     '</div>' +
@@ -242,8 +253,10 @@
     '<div class="card"><div class="card-head"><h2>I tuoi dati</h2></div>' +
       '<p class="hint">Puoi scaricare tutto ciò che riguarda il tuo profilo oppure chiedere la cancellazione: vengono revocati i collegamenti, rimossi gli allegati e chiusa la sessione.</p>' +
       '<div class="row wrap" style="gap:8px">' +
-        '<button class="btn" data-conn-export="1" data-athlete="' + esc(athlete.id) + '">Scarica i miei dati</button>' +
-        '<button class="btn ghost danger" data-conn-erasure="1">Cancella il mio account</button>' +
+        ((FC.getRole && (FC.getRole() === 'atleta' || FC.getRole() === 'admin'))
+          ? '<button class="btn" data-conn-export="1" data-athlete="' + esc(athlete.id) + '">Scarica i miei dati</button>' : '') +
+        ((FC.getRole && FC.getRole() === 'atleta')
+          ? '<button class="btn ghost danger" data-conn-erasure="1">Cancella il mio account</button>' : '') +
       '</div>' +
     '</div>';
   }

@@ -184,6 +184,7 @@
     /* Il polling di /api/state manda l'hash della copia già letta: se non è
        cambiata il server risponde 304 senza rimandare l'archivio intero. */
     if (options && options.etag) headers['If-None-Match'] = options.etag;
+    if (options && options.headers) Object.keys(options.headers).forEach(function (key) { headers[key] = options.headers[key]; });
 
     return fetch(url, {
       method: method,
@@ -586,7 +587,7 @@
   FC.util = {
     esc: esc, num: num, num1: num1, r0: r0, clamp: clamp, today: today, todayStr: todayStr,
     dateStr: dateStr, initials: initials, uid: uid, safeHref: safeHref, api: api, toast: toast,
-    openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog, field: field,
+    openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog, field: field, scanBarcode: scanBarcode,
     macroBox: macroBox, sparkline: sparkline, save: save, render: render, show: show
   };
   FC.model = {
@@ -756,6 +757,64 @@
     $('#modalBox').innerHTML = '';
     if (MODAL_RETURN && MODAL_RETURN.isConnected) MODAL_RETURN.focus();
     MODAL_RETURN = null;
+  }
+
+  function scanBarcode(onRead, onUnavailable) {
+    if (typeof BarcodeDetector === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      onUnavailable();
+      return;
+    }
+    var detector;
+    try { detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); }
+    catch (error) {
+      try { detector = new BarcodeDetector(); }
+      catch (unsupported) { onUnavailable(); return; }
+    }
+    openModal('<h2>Inquadra il codice a barre</h2>' +
+      '<p class="hint">Tieni la confezione dentro l’inquadratura.</p>' +
+      '<video id="scanVideo" playsinline muted style="width:100%;max-height:280px;background:#000"></video>' +
+      '<div class="row"><button class="btn" data-close>Chiudi</button></div>');
+    var video = $('#scanVideo');
+    var stream, retry, timeout;
+    var stopped = false;
+    var observer = new MutationObserver(function () { if (!video.isConnected) stop(); });
+    observer.observe($('#modalBox'), { childList: true });
+
+    function stop() {
+      stopped = true;
+      observer.disconnect();
+      clearTimeout(retry);
+      clearTimeout(timeout);
+      if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
+      video.srcObject = null;
+    }
+    function finish(callback, value) {
+      if (stopped || !video.isConnected) { stop(); return; }
+      stop();
+      closeModal();
+      callback(value);
+    }
+    function readFrame() {
+      if (stopped) return;
+      detector.detect(video).then(function (codes) {
+        if (stopped) return;
+        var matches = (codes || []).map(function (item) { return String(item.rawValue || '').trim(); });
+        var code = matches.find(Boolean);
+        if (code) finish(onRead, code);
+        else retry = setTimeout(readFrame, 400);
+      }).catch(function () { finish(onUnavailable); });
+    }
+    timeout = setTimeout(function () { finish(onUnavailable); }, 20000);
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (input) {
+      if (stopped || !video.isConnected) {
+        input.getTracks().forEach(function (track) { track.stop(); });
+        stop();
+        return;
+      }
+      stream = input;
+      video.srcObject = input;
+      return video.play().then(readFrame);
+    }).catch(function () { finish(onUnavailable); });
   }
   function confirmDialog(title, msg, okLabel, onOk) {
     openModal(
@@ -3529,9 +3588,11 @@
         confirmDialog(offsiteName ? 'Ripristinare la copia del ' + offsiteDay + '?' : 'Ripristinare questa copia?',
           'Lo stato attuale viene prima copiato, poi sostituito con quello scelto. Piani e messaggi successivi alla copia andranno persi.',
           'Ripristina', function () {
+            var password = window.prompt('Per ripristinare inserisci la password attuale dell’amministratore');
+            if (!password) return;
             api('POST', '/api/admin/restore', offsiteName
               ? { offsite: offsiteName, confirm: 'RIPRISTINA' }
-              : { id: backupId, confirm: 'RIPRISTINA' }).then(function (r) {
+              : { id: backupId, confirm: 'RIPRISTINA' }, { headers: { 'x-reauth-password': password } }).then(function (r) {
               closeModal();
               /* Il tempo come il server lo misura: millisecondi sotto il
                  secondo, secondi sopra, senza arrotondare via il dato. */
@@ -3833,56 +3894,13 @@
       case 'scanBarcode': {
         var barcodeInput = $('#barcodeInput');
         var code = barcodeInput ? barcodeInput.value.trim() : '';
-        /* Campo vuoto: si prova a leggere il codice con la fotocamera. */
         if (!code) {
-          if (typeof BarcodeDetector === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            toast('La lettura con la fotocamera non è disponibile: digita il codice', true);
-            return;
-          }
-          var formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
-          var detector;
-          try { detector = new BarcodeDetector({ formats: formats }); } catch (err) { detector = new BarcodeDetector(); }
-          openModal('<h2>Inquadra il codice a barre</h2>' +
-            '<p class=\"hint\">Tieni la confezione dentro l’inquadratura: il codice viene letto da solo.</p>' +
-            '<video id=\"scanVideo\" playsinline muted style=\"width:100%;max-height:280px;border-radius:12px;background:#000\"></video>' +
-            '<div class=\"row\" style=\"justify-content:flex-end;margin-top:10px\"><button class=\"btn\" data-close>Chiudi</button></div>');
-          var scanVideo = document.getElementById('scanVideo');
-          var scanStream = null;
-          var scanStopped = false;
-          var stopScan = function () {
-            scanStopped = true;
-            if (scanStream) scanStream.getTracks().forEach(function (track) { track.stop(); });
-            scanStream = null;
-          };
-          var scanOnce = function () {
-            if (scanStopped) return;
-            detector.detect(scanVideo).then(function (codes) {
-              if (scanStopped) return;
-              if (codes && codes.length) {
-                var found = String(codes[0].rawValue || '');
-                stopScan();
-                closeModal();
-                var target = document.getElementById('barcodeInput');
-                if (target) target.value = found;
-                toast('Codice letto: ' + found);
-                return;
-              }
-              setTimeout(scanOnce, 600);
-            }).catch(function () { if (!scanStopped) setTimeout(scanOnce, 900); });
-          };
-          navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
-            scanStream = stream;
-            scanVideo.srcObject = stream;
-            return scanVideo.play();
-          }).then(function () { scanOnce(); }).catch(function () {
-            stopScan();
+          scanBarcode(function (found) {
+            if (barcodeInput && barcodeInput.isConnected) { barcodeInput.value = found; barcodeInput.focus(); }
+            toast('Codice letto: ' + found);
+          }, function () {
+            if (barcodeInput && barcodeInput.isConnected) barcodeInput.focus();
             toast('Fotocamera non disponibile: digita il codice', true);
-          });
-          document.addEventListener('click', function closeScanner(event) {
-            if (event.target.closest && (event.target.closest('[data-close]') || event.target.closest('.modal-backdrop'))) {
-              stopScan();
-              document.removeEventListener('click', closeScanner);
-            }
           });
           return;
         }
@@ -3901,7 +3919,7 @@
             toast('Prodotto trovato: ' + p.name);
             render();
           } else { toast(r.error || 'Prodotto non trovato', true); }
-        });
+        }).catch(function (error) { toast(error.message || 'Ricerca del codice non disponibile', true); });
         break;
       }
 
@@ -4245,7 +4263,7 @@
             var ath1 = athlete() || (S.athletes && S.athletes[0]);
             if (ath1) {
               ath1.integrations = ath1.integrations || {};
-              ath1.integrations.intervals = { apiKey: iKey, athleteId: iAth, connected: true, connectedAt: Date.now() };
+              ath1.integrations.intervals = { athleteId: iAth, connected: true, connectedAt: Date.now() };
             }
             closeModal(); save(); render(); toast('Intervals.icu connesso');
           } else { toast(r.error || 'Errore connessione', true); }
@@ -4782,7 +4800,9 @@
      link non basterebbe dove i cookie sono bloccati dal browser in-app. */
   function downloadExport() {
     if (!isAdmin()) return;
-    var headers = {};
+    var password = window.prompt('Per scaricare l’archivio inserisci la password attuale dell’amministratore');
+    if (!password) return;
+    var headers = { 'x-reauth-password': password };
     if (token()) headers.Authorization = 'Bearer ' + token();
     fetch('/api/admin/export', { headers: headers })
       .then(function (r) {

@@ -57,7 +57,7 @@ const fieldcrypto = require('./fieldcrypto.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.69.1';
+let APP_VERSION = '5.69.3';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -99,6 +99,7 @@ const SEED_FOODS = seed.DEFAULT_FOODS.map((f) => Object.assign({}, f, {
 const security = require('./security');
 const attachmentDeletes = require('./attachment-deletes');
 const mfaPending = new Map();
+const emailSendLog = new Map();
 const mfaHandler = require('./mfa').handler(mfaPending);
 const sessions = new Map(); /* impronta del token -> { role, athleteId, created, ts, seen, ip, agent } */
 const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
@@ -195,9 +196,23 @@ function dropSession(sid) {
   return had;
 }
 
-/* Registro delle operazioni: solo azioni e bersagli, mai password o contenuti. */
+/* Registro delle operazioni: solo azioni e bersagli, mai password o contenuti.
+   SEC-12: gli eventi critici vengono persistiti subito (coalescing 100 ms),
+   così login falliti/export/inviti non restano solo in memoria. */
+let auditPersistTimer = null;
 function audit(entry) {
-  access.appendAudit(state, entry);
+  const item = access.appendAudit(state, entry);
+  const action = String((entry && entry.action) || '');
+  if (item && typeof storageReady !== 'undefined' && storageReady &&
+      /(login|export|backup|restore|invite|email|connections|staff-|admin\.|passkey|mfa|password|erasure|delete|audit)/i.test(action) &&
+      !auditPersistTimer) {
+    auditPersistTimer = setTimeout(function () {
+      auditPersistTimer = null;
+      if (storageReady) void persist();
+    }, 100);
+    if (auditPersistTimer.unref) auditPersistTimer.unref();
+  }
+  return item;
 }
 function auditFrom(req, sess, action, target, extra) {
   var who = '';
@@ -205,13 +220,20 @@ function auditFrom(req, sess, action, target, extra) {
     if (sess.role === 'atleta') who = String(sess.athleteId || '');
     else who = sess.staffId ? 'staff:' + (sess.userName || sess.staffId) : (sess.role === 'admin' ? 'admin' : 'coach');
   }
+  const details = extra && typeof extra === 'object' ? extra : {};
+  const meta = details.meta && typeof details.meta === 'object'
+    ? Object.assign({}, details, details.meta) : Object.assign({}, details);
+  delete meta.meta;
+  const ok = meta.ok;
+  delete meta.ok;
   return {
-    role: sess && sess.role,
-    user: who,
+    role: sess ? sess.role : 'sistema',
+    user: who || String(meta.user || ''),
     action: action,
     target: target || '',
     ip: req ? clientIp(req) : '',
-    meta: extra || {}
+    ok: ok !== false,
+    meta: meta
   };
 }
 
@@ -380,6 +402,49 @@ function revokeInvitesFor(athleteId, now) {
     }
   });
   return n;
+}
+
+/* SEC-01: revoca delle passkey. Demozione/cambio ruolo, disattivazione,
+   rimozione e cambio password chiudono anche le passkey, non solo le
+   sessioni: altrimenti la credenziale del dispositivo riapre l'accesso con
+   il vecchio ruolo o dopo un reset pensato per escludere qualcuno.
+   Restituisce quante ne ha tolte; chi chiama tiene la lista precedente per
+   ripristinarla se il salvataggio non riesce. */
+function revokePasskeysFor(targets) {
+  if (!state || !Array.isArray(state.passkeys)) return 0;
+  const wanted = new Set([].concat(targets || []));
+  const before = state.passkeys.length;
+  state.passkeys = state.passkeys.filter(function (row) { return row && !wanted.has(row.target); });
+  return before - state.passkeys.length;
+}
+
+/* Le passkey di una persona dello staff: quelle legate al suo account e, se è
+   il coach storico, anche quelle dell'accesso `coach` senza staffId. */
+function passkeyTargetsForStaff(staffId) {
+  const targets = ['staff:' + String(staffId || '')];
+  const row = staffBook.byId(state && state.staff, staffId);
+  const coach = coachAccount();
+  if (row && coach && row.id === coach.id) targets.push('coach');
+  return targets;
+}
+
+/* SEC-02: chi può invitare un atleta **esistente** (il link può anche
+   reimpostargli la password, quindi vale quanto impostarla: stessa regola di
+   /api/code). Amministratore sempre; coach/nutricoach proprietario, oppure
+   atleta senza proprietario; mai un altro coach, mai il nutrizionista.
+   Creare un atleta nuovo con invito resta aperto a tutto lo staff. */
+function canInviteExistingAthlete(sess, athlete) {
+  if (!sess || !athlete) return false;
+  if (sess.role === 'admin') return true;
+  if (!access.can(sess.role, 'athletes:write')) return false;
+  const ownerId = String(athlete.coachId || '');
+  return !ownerId || ownerId === String(sess.staffId || '');
+}
+
+function inviteCreatorIs(sess, invite) {
+  if (!sess || !invite) return false;
+  const creator = String(invite.createdByStaffId || '');
+  return !!creator && creator === String(sess.staffId || sess.role || '');
 }
 
 /* Il nome utente è di una persona sola: gli atleti non prendono quello di un
@@ -700,7 +765,7 @@ async function sbSnapshot() {
     return sbFetch(SB_URL + '/rest/v1/fuel_state_history', {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'return=minimal' }),
-      body: JSON.stringify([{ snapshot: fieldcrypto.sealState(state, process.env).state, schema_version: state.schemaVersion || 1 }])
+      body: JSON.stringify([{ snapshot: internalSnapshotCopy(state), schema_version: state.schemaVersion || 1 }])
     });
   };
   try {
@@ -838,10 +903,7 @@ async function sbOffsiteBackup() {
   if (last && named && Date.now() - last < OFFSITE_MAX_AGE_MS) return { skipped: true };
   const cfg = offsiteBook.config(process.env);
   if (!cfg.useRemote) return { skipped: true };
-  const snapshot = JSON.parse(JSON.stringify(fieldcrypto.sealState(state, process.env).state));
-  /* Le sessioni non escono dal database: la copia serve ai dati, non agli
-     accessi, e ripristinarla non deve riaprire sessioni. */
-  snapshot.sessions = [];
+  const snapshot = internalSnapshotCopy(state);
   const saved = await offsiteBook.put(cfg, fetch, { at: Date.now(), buffer: offsiteBook.pack(snapshot) });
   if (!saved.ok) return { ok: false, error: saved.error };
   await offsiteBook.prune(cfg, fetch, Date.now());
@@ -866,6 +928,7 @@ async function sbOffsiteOpen(name) {
 
 /* Restituisce true se il salvataggio è andato a buon fine. */
 function persist() {
+  if (state) sweepLegacyIntegrationSecrets(state);
   if (USE_SUPABASE) return remoteOffline ? Promise.resolve(false) : sbSave();
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -961,6 +1024,7 @@ function ensureCoachPass() {
   if (['user', 'admin'].includes(row.passwordSetBy)) return false;
   revokeAccountSessions('coach');
   revokeStaffSessions(row.id);
+  revokePasskeysFor(['coach', 'staff:' + row.id]);
   const made = makePass(COACH_PASSWORD);
   row.password = { salt: made.salt, hash: made.hash };
   row.passwordSetBy = 'env';
@@ -1005,6 +1069,7 @@ function resetAllPasswordsOnce() {
 
   sessions.clear();
   if (state) state.sessions = [];
+  if (state) state.passkeys = [];
   state.passwordsReset = PASSWORD_RESET_MARKER;
   return true;
 }
@@ -1020,6 +1085,7 @@ function ensureAdminPass() {
     if (!state.adminPass || !verifyPass(ADMIN_PASSWORD_ENV, state.adminPass)) {
       const made = makePass(ADMIN_PASSWORD_ENV);
       revokeAccountSessions('admin');
+      revokePasskeysFor(['admin']);
       state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'env' };
       return true;
     }
@@ -1329,6 +1395,15 @@ function sessionOf(req) {
     sessions.delete(sessionHash(sid));
     return null;
   }
+  /* SEC-01: la sessione non sopravvive a demozione/disattivazione/rimozione:
+     ruolo e esistenza si riverificano a ogni richiesta. */
+  if (session.staffId) {
+    const row = staffBook.byId(state && state.staff, session.staffId);
+    if (!row || row.disabled || row.role !== session.role) { sessions.delete(sessionHash(sid)); syncSessionsToState(); return null; }
+  } else if (session.role === 'coach') {
+    const row = coachAccount();
+    if (row && (row.disabled || row.role !== 'coach')) { sessions.delete(sessionHash(sid)); syncSessionsToState(); return null; }
+  }
   session.seen = Date.now();
   return session;
 }
@@ -1494,10 +1569,49 @@ function mfaEnforcedBlocked(sess, pathname) {
      condizione che `/api/security/mfa` riporta come `enabled`. */
   const row = state && state.mfa && state.mfa[key];
   if (row) return false;
-  const allowed = ['/api/session', '/api/logout', '/api/login-info', '/api/terms'];
+  const allowed = ['/api/session', '/api/logout', '/api/login-info', '/api/terms', '/api/terms/accept'];
   if (allowed.indexOf(pathname) >= 0) return false;
   if (pathname.indexOf('/api/security/mfa') === 0) return false;
   return true;
+}
+
+/* SEC-03: gate manutenzione/MFA **prima** di ogni scrittura protetta, non a
+   metà dispatcher: prima diverse scritture con sessione (password, passkey,
+   allenamento, nutrizione, consenso, token ICS) stavano sopra il controllo e
+   lo saltavano. Eccezioni documentate, e solo queste:
+   - autenticazione e uscita (login, logout, login passkey), condizioni
+     d'uso e configurazione MFA: sono la via per entrare e mettersi in regola;
+   - webhook/ingest/cron/ops/recuperi con segreto proprio: li autentica il
+     loro segreto, non la sessione, e devono poter lavorare in manutenzione.
+   L'accettazione invito e i callback OAuth non hanno (sempre) una sessione:
+   li controlla esplicitamente chi li gestisce con la stessa funzione. */
+const GATE_EXEMPT_EXACT = [
+  '/api/login', '/api/logout', '/api/terms/accept', '/api/admin-claim',
+  '/api/ingest', '/api/admin-reset', '/api/cron/tick',
+  '/api/strava/webhook', '/api/channels/telegram/webhook',
+  '/api/channels/whatsapp/webhook'
+];
+const GATE_EXEMPT_PREFIXES = [
+  '/api/security/mfa', '/api/passkeys/login', '/api/ops/', '/api/invite/'
+];
+
+function protectedWriteBlock(sess, pathname) {
+  if (settings().maintenance && (!sess || sess.role !== 'admin')) {
+    return { code: 503, error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' };
+  }
+  if (sess && mfaEnforcedBlocked(sess, pathname)) {
+    return {
+      code: 403,
+      error: 'questa installazione richiede la verifica a due fattori: attivala da Sicurezza accesso',
+      codeName: 'mfa-setup-required'
+    };
+  }
+  return null;
+}
+
+function gateExempt(pathname) {
+  if (GATE_EXEMPT_EXACT.indexOf(pathname) >= 0) return true;
+  return GATE_EXEMPT_PREFIXES.some(function (prefix) { return pathname.indexOf(prefix) === 0; });
 }
 
 /* ---------------- sessioni viste dall'amministratore ---------------- */
@@ -1637,7 +1751,112 @@ function sanitizeStateForClient(stateObj) {
     delete out.coachProfile.contact.linkCode;
     delete out.coachProfile.contact.linkCodeExpiresAt;
   }
+  delete out.adminProfile;
   return out;
+}
+/* SEC-10/11: copia admin minimizzata. Sessioni, inviti, MFA, passkey,
+   provider/AI e segreti integrazioni non escono mai; le credenziali di
+   accesso escono solo nella variante esplicita con riautenticazione. */
+function stripExportSecrets(value, includeCredentials) {
+  if (Array.isArray(value)) return value.map(function (row) { return stripExportSecrets(row, includeCredentials); });
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  Object.keys(value).forEach(function (key) {
+    if (/^sealed/i.test(key) || /token|secret|linkCode|oauthVerifier|webhookUrl/i.test(key)) return;
+    if (!includeCredentials && /hash/i.test(key)) return;
+    if (!includeCredentials && /^(password|coachPass|adminPass)$/i.test(key)) return;
+    if (/^(apiKey|appKey|keySealed)$/i.test(key)) return;
+    out[key] = stripExportSecrets(value[key], includeCredentials);
+  });
+  return out;
+}
+function minimizedAdminCopy(includeCredentials, sourceState) {
+  const raw = JSON.parse(JSON.stringify(sourceState || state));
+  ['sessions', 'invites', 'mfa', 'passkeys', 'providers', 'aiProfiles', 'ops', 'attachmentDeletes',
+    'adminProfile', 'emailSettings', 'adminReset', 'emailSendLog'].forEach(function (key) {
+    delete raw[key];
+  });
+  if (!includeCredentials) {
+    delete raw.auth;
+    delete raw.coachPass;
+    delete raw.adminPass;
+    if (Array.isArray(raw.staff)) raw.staff = raw.staff.map(function (row) {
+      const clean = Object.assign({}, row);
+      delete clean.password;
+      return clean;
+    });
+  }
+  if (Array.isArray(raw.athletes)) raw.athletes.forEach(function (athlete) {
+    if (!athlete || typeof athlete !== 'object') return;
+    delete athlete.oauth1;
+  });
+  const copy = stripExportSecrets(raw, includeCredentials);
+  copy.audit = Array.isArray(copy.audit) ? copy.audit.slice(-500) : [];
+  copy.exportedAt = Date.now();
+  copy.exportedBy = 'admin';
+  copy.appVersion = APP_VERSION;
+  copy.credentialsIncluded = !!includeCredentials;
+  delete copy.exportIntegrity;
+  const digest = crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex');
+  copy.exportIntegrity = { algorithm: 'sha256', digest: digest };
+  return copy;
+}
+/* Copia interna per storico/offsite/ops: stessi bucket di sicurezza rimossi
+   dell'export minimizzato, ma credenziali di accesso conservate per il
+   ripristino operativo. Mai sessioni/inviti/MFA/passkey/provider/AI/email. */
+function internalSnapshotCopy(sourceState) {
+  const copy = minimizedAdminCopy(true, sourceState || state);
+  delete copy.exportedAt;
+  delete copy.exportedBy;
+  delete copy.credentialsIncluded;
+  delete copy.exportIntegrity;
+  return fieldcrypto.sealState(copy, process.env).state;
+}
+function canOperateAthleteConnection(sess, athlete) {
+  if (!sess || !athlete) return false;
+  if (sess.role === 'atleta') return athlete.id === sess.athleteId;
+  if (sess.role === 'admin') return true;
+  if (sess.role !== 'coach' && sess.role !== 'nutricoach') return false;
+  const owner = String(athlete.coachId || '');
+  const me = String(sess.staffId || '');
+  return !owner || (!!me && owner === me);
+}
+function sweepLegacyIntegrationSecrets(targetState) {
+  let changed = false;
+  (targetState && targetState.athletes || []).forEach(function (athlete) {
+    const integrations = athlete && athlete.integrations;
+    if (!integrations || typeof integrations !== 'object') return;
+    Object.keys(integrations).forEach(function (provider) {
+      const slot = integrations[provider];
+      if (!slot || typeof slot !== 'object') return;
+      ['apiKey', 'accessToken', 'refreshToken'].forEach(function (field) {
+        const legacy = String(slot[field] || '');
+        if (!legacy) return;
+        const sealedField = field === 'apiKey' ? 'sealedApiKey' : (field === 'accessToken' ? 'sealedAccess' : 'sealedRefresh');
+        if (!slot[sealedField] && secretsBook.available()) {
+          slot[sealedField] = secretsBook.seal(legacy, process.env);
+          if (field === 'apiKey') slot.keyHint = secretsBook.mask(legacy);
+        }
+        delete slot[field];
+        changed = true;
+      });
+    });
+  });
+  return changed;
+}
+function adminReauthenticated(req, sess) {
+  const presented = String(req.headers['x-reauth-password'] || '');
+  if (!presented || !sess || sess.role !== 'admin') return false;
+  if (sess.staffId) {
+    const row = staffBook.byId(state.staff, sess.staffId);
+    return !!row && !row.disabled && row.role === 'admin' && access.verifyPassword(presented, row.password);
+  }
+  return checkAdminPass(presented);
+}
+function intervalsApiKey(slot) {
+  if (!slot || typeof slot !== 'object') return '';
+  if (slot.apiKey) sweepLegacyIntegrationSecrets({ athletes: [{ integrations: { intervals: slot } }] });
+  return secretsBook.open(slot.sealedApiKey || '', process.env) || '';
 }
 function athleteState(athleteId) {
   const a = state.athletes.find((x) => x.id === athleteId);
@@ -1677,6 +1896,14 @@ function coachProfile() {
   return state.coachProfile;
 }
 
+/* SEC-07: l'amministratore ha un contatto suo, separato da quello del coach:
+   configurare i propri canali non deve modificare quelli del coach. */
+function adminProfile() {
+  if (!state.adminProfile || typeof state.adminProfile !== 'object') state.adminProfile = {};
+  if (!state.adminProfile.contact) state.adminProfile.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+  return state.adminProfile;
+}
+
 function contactOwner(role, athleteId) {
   if (role === 'atleta') {
     const athlete = state.athletes.find(function (x) { return x.id === athleteId; });
@@ -1684,8 +1911,15 @@ function contactOwner(role, athleteId) {
     if (!athlete.contact || typeof athlete.contact !== 'object') athlete.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
     return { role: 'atleta', id: athlete.id, contact: athlete.contact, athlete: athlete };
   }
-  const profile = coachProfile();
-  return { role: role || 'coach', id: 'coach', contact: profile.contact };
+  if (role === 'admin') {
+    const profile = adminProfile();
+    return { role: 'admin', id: 'admin', contact: profile.contact };
+  }
+  if (role === 'coach') {
+    const profile = coachProfile();
+    return { role: 'coach', id: 'coach', contact: profile.contact };
+  }
+  return null;
 }
 
 /* Il destinatario dei messaggi scritti dal coach o dagli atleti. */
@@ -1697,7 +1931,8 @@ function findContactByLinkCode(code) {
   const wanted = String(code || '').toUpperCase();
   if (!wanted) return null;
   const now = Date.now();
-  const roster = [{ role: 'coach', id: 'coach', contact: coachProfile().contact, athlete: null }];
+  const roster = [{ role: 'coach', id: 'coach', contact: coachProfile().contact, athlete: null },
+    { role: 'admin', id: 'admin', contact: adminProfile().contact, athlete: null }];
   state.athletes.forEach(function (a) {
     if (a.contact) roster.push({ role: 'atleta', id: a.id, contact: a.contact, athlete: a });
   });
@@ -1900,24 +2135,29 @@ function integrationError(message, status) {
    rinnovano (o finché non si ricollega l'account): appena si riscrivono
    passano anche loro alla cifratura. */
 function storeStravaTokens(integration, accessToken, refreshToken) {
-  if (secretsBook.available()) {
-    integration.sealedAccess = secretsBook.seal(accessToken, process.env);
-    integration.sealedRefresh = refreshToken ? secretsBook.seal(refreshToken, process.env) : '';
-    delete integration.accessToken;
-    delete integration.refreshToken;
-    return;
+  if (!secretsBook.available()) {
+    throw integrationError('FC_SECRET_KEY non impostata: i token non si salvano in chiaro', 503);
   }
-  integration.accessToken = accessToken;
-  integration.refreshToken = refreshToken;
+  integration.sealedAccess = secretsBook.seal(accessToken, process.env);
+  integration.sealedRefresh = refreshToken ? secretsBook.seal(refreshToken, process.env) : '';
+  delete integration.accessToken;
+  delete integration.refreshToken;
 }
 
 async function fetchStravaActivitiesFor(athlete) {
   var integration = athlete && athlete.integrations && athlete.integrations.strava;
   if (!integration || !integration.connected) throw integrationError('Strava non connesso', 400);
-  var accessToken = secretsBook.open(integration.sealedAccess || '', process.env) ||
-    String(integration.accessToken || '');
-  var refreshToken = secretsBook.open(integration.sealedRefresh || '', process.env) ||
-    String(integration.refreshToken || '');
+  var accessToken = secretsBook.open(integration.sealedAccess || '', process.env);
+  var refreshToken = secretsBook.open(integration.sealedRefresh || '', process.env);
+  if ((!accessToken && integration.accessToken) || (!refreshToken && integration.refreshToken)) {
+    /* Migrazione una tantum dei token legacy: se non si possono sigillare,
+       non si usano più in chiaro. */
+    storeStravaTokens(integration, accessToken || integration.accessToken || '',
+      refreshToken || integration.refreshToken || '');
+    accessToken = secretsBook.open(integration.sealedAccess || '', process.env);
+    refreshToken = secretsBook.open(integration.sealedRefresh || '', process.env);
+    if (!(await persist())) throw integrationError('migrazione credenziali Strava non salvata', 503);
+  }
   if (integration.expiresAt && integration.expiresAt < Date.now() / 1000 + 60) {
     if (!refreshToken) throw integrationError('token scaduto, riconnetti Strava', 401);
     var refreshed = await integrations.stravaRefreshToken(refreshToken);
@@ -2721,14 +2961,18 @@ function routeContext(req, res, sess, pathname, searchParams) {
     /* Chi può **scrivere** cosa, con la separazione dei compiti accesa: le
        letture restano a tutti, le modifiche solo a chi compete. Le rotte in
        routes/ leggono questi due valori invece di ripetere la regola. */
-    canWriteTraining: !settings().separationOfDuties || access.isCoachRole(role),
-    canWriteNutrition: !settings().separationOfDuties || access.isNutritionist(role),
+    canWriteTraining: access.canWriteTraining(role, settings().separationOfDuties),
+    canWriteNutrition: access.canWriteNutrition(role, settings().separationOfDuties),
     /* Consenso ai dati sanitari: le rotte della salute lo leggono per rifiutare
        le scritture dell'atleta finché non c'è. Per lo staff non si applica: il
        coach registra per conto dell'atleta e ne risponde lui. */
     healthConsent: !sess || role !== 'atleta'
       ? true
       : healthConsentOf(state.athletes.find(function (x) { return x.id === sess.athleteId; })).granted,
+    /* SEC-05: il consenso è dell'atleta destinatario, anche quando scrive lo staff. */
+    healthConsentFor: function (athleteId) {
+      return healthConsentOf((state.athletes || []).find(function (x) { return x.id === String(athleteId || ''); })).granted;
+    },
     /* Chi ha attivato la verifica a due fattori: una persona per volta. */
     mfaKey: sess ? (sess.staffId ? 'staff:' + sess.staffId : role) : '',
     identity: sess ? (role === 'atleta' ? sess.athleteId : (sess.staffId || role)) : '',
@@ -2758,10 +3002,24 @@ function routeContext(req, res, sess, pathname, searchParams) {
     wakeWork: wakeScheduledWork,
     findStaff: function (user) { return staffBook.find(state.staff, user); },
     findStaffById: function (id) { return staffBook.byId(state.staff, id); },
+    coachAccount: function () { return coachAccount(); },
+    hasAdminCredential: function () { return !!(state && state.adminPass && state.adminPass.salt && state.adminPass.hash); },
     loginGuard: {
       blocked: function () { return loginBlockedFor(req); },
       fail: function () { return noteLoginFailure(req); },
       clear: function () { return clearLoginFailures(req); }
+    },
+    /* SEC-03: passkey non salta TOTP già attivo; da sola non soddisfa obbligo MFA. */
+    mfaLogin: async function (found, otp) {
+      const key = found.staffId ? 'staff:' + found.staffId : found.role;
+      const record = state.mfa && state.mfa[key];
+      if (!record || found.role === 'atleta') return { ok: true };
+      const verified = security.verifyMfa(record, otp, process.env);
+      if (!verified.ok) return { ok: false, mfaRequired: true };
+      if (!storageReady) return { ok: false, unavailable: true };
+      state.mfa[key] = verified.next;
+      if (!(await persist())) { state.mfa[key] = record; return { ok: false, unavailable: true }; }
+      return { ok: true };
     },
     startSession: startSession,
     /* `json` risponde e dice alla rotta che ha finito: così il dispatcher
@@ -2804,7 +3062,7 @@ const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'grou
 
 /* Le stesse regole del salvataggio intero: ciò che nasce dagli endpoint
    dedicati (note, check-in, salute, token) resta quello del server. */
-function preserveAthlete(a, p) {
+function preserveAthlete(a, p, sess) {
   ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'diaryOps', 'fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
   a.coachingIntro = p.coachingIntro || '';
   a.planRevision = Number(p.planRevision) || 0;
@@ -2822,25 +3080,54 @@ function preserveAthlete(a, p) {
   if (Array.isArray(p.wellness)) a.wellness = p.wellness;
   if (Array.isArray(p.assignedRecipes)) a.assignedRecipes = p.assignedRecipes;
   if (Array.isArray(p.recipes)) a.recipes = p.recipes;
-  if (p.contact && typeof p.contact === 'object') a.contact = p.contact;
-  ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'consents'].forEach(function (key) {
-    if (Array.isArray(p[key])) a[key] = p[key];
+  ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments'].forEach(function (key) {
+    a[key] = Array.isArray(p[key]) ? p[key] : [];
   });
-  if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
-  if (p.nutrition && typeof p.nutrition === 'object') a.nutrition = p.nutrition;
-  if (p.oauth1 && typeof p.oauth1 === 'object') a.oauth1 = p.oauth1;
-  /* I token OAuth non viaggiano verso il browser: senza questo il primo
-     salvataggio del coach cancellerebbe i collegamenti ai servizi. */
-  if (p.integrations && a.integrations) {
-    Object.keys(p.integrations).forEach(function (provider) {
-      var prevInt = p.integrations[provider];
-      var nextInt = a.integrations[provider];
-      if (!prevInt || !nextInt) return;
-      Object.keys(prevInt).forEach(function (field) {
-        if (nextInt[field] === undefined) nextInt[field] = prevInt[field];
-      });
-    });
+  /* SEC-04: campi classificati preservati se il ruolo non può scriverli;
+     omissione/null non cancella dieta, carico, macro o salute. */
+  const separation = settings().separationOfDuties;
+  if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
+    ['week','restrictions','supplements','overrides','assignedRecipes','recipes'].forEach(function(k){ a[k]=Array.isArray(p[k])?p[k]:(k==='overrides'?(p[k]||{}):[]); });
+    ['base','nutritionMode','allergens','macroMode','macroP','macroC','macroF'].forEach(function(k){ if(p[k]===undefined) delete a[k]; else a[k]=p[k]; });
   }
+  if (separation && sess && !access.canWriteTraining(sess.role, separation)) {
+    a.dayLoad = Array.isArray(p.dayLoad) ? p.dayLoad : [];
+    ['weightGoal','carbPeriodization'].forEach(function(k){ if(p[k]===undefined) delete a[k]; else a[k]=p[k]; });
+  }
+  if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
+  /* SEC-08/09: proprietà, contatti, consensi e collegamenti nascono solo da
+     endpoint dedicati. Un salvataggio stato (patch o documento intero) non li
+     crea, non li cancella e non li sostituisce. */
+  a.coachId = sess && sess.role === 'admin' && a.coachId !== undefined ? String(a.coachId || '') : String(p.coachId || '');
+  a.contact = p.contact && typeof p.contact === 'object' ? JSON.parse(JSON.stringify(p.contact)) : channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+  a.consents = Array.isArray(p.consents) ? JSON.parse(JSON.stringify(p.consents)) : [];
+  a.integrations = p.integrations && typeof p.integrations === 'object' ? JSON.parse(JSON.stringify(p.integrations)) : {};
+  a.nutrition = p.nutrition && typeof p.nutrition === 'object' ? JSON.parse(JSON.stringify(p.nutrition)) : {};
+  if (p.oauth1 && typeof p.oauth1 === 'object') a.oauth1 = JSON.parse(JSON.stringify(p.oauth1));
+  else delete a.oauth1;
+}
+function sanitizeNewAthlete(a, sess) {
+  if (!a || typeof a !== 'object') return a;
+  const coachRow = sess && sess.role === 'coach' && !sess.staffId ? coachAccount() : null;
+  a.coachId = sess && (sess.role === 'coach' || sess.role === 'nutricoach') ? String(sess.staffId || (coachRow && coachRow.id) || '') : '';
+  a.contact = channels.normalizeContact({}, channels.DEFAULT_CONTACT);
+  a.consents = [];
+  a.integrations = {};
+  a.nutrition = {};
+  delete a.oauth1;
+  /* SEC-04/05/06: un atleta nuovo via stato non nasce con gara approvata,
+     decisione, salute, test o storico server-owned già scritti. */
+  ['raceStrategies','weeklyReviews','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
+  delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify;
+  const separation = settings().separationOfDuties;
+  if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
+    ['week','restrictions','supplements','assignedRecipes','recipes'].forEach(function(k){ a[k]=[]; });
+    a.overrides={}; ['base','nutritionMode','allergens','macroMode','macroP','macroC','macroF'].forEach(function(k){ delete a[k]; });
+  }
+  if (separation && sess && !access.canWriteTraining(sess.role, separation)) {
+    a.dayLoad=[]; delete a.weightGoal; delete a.carbPeriodization;
+  }
+  return a;
 }
 
 function cleanupRemovedAthletes(previous) {
@@ -2860,6 +3147,38 @@ function removesAthletes(body) {
   if (!Array.isArray(body && body.athletes)) return false;
   const incoming = new Set(body.athletes.map(function (a) { return a && a.id; }));
   return (state.athletes || []).some(function (a) { return a && !incoming.has(a.id); });
+}
+
+function stateWriteGuard(sess, athleteItems, racePlans) {
+  const separation = settings().separationOfDuties;
+  if (separation && !access.canWriteNutrition(sess.role, separation)) {
+    const healthFields = ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments'];
+    const changedHealth = (athleteItems || []).some(function (item) {
+      if (!item) return false;
+      const previous = (state.athletes || []).find(function (a) { return a && String(a.id) === String(item.id); });
+      if (!previous) return false;
+      return healthFields.some(function (field) {
+        return Array.isArray(item[field]) &&
+          statePatchBook.canonical(item[field]) !== statePatchBook.canonical(Array.isArray(previous[field]) ? previous[field] : []);
+      });
+    });
+    if (changedHealth) {
+      return { code: 403, error: 'i dati di salute li modifica il nutrizionista', codeName: 'nutrition-role-required' };
+    }
+  }
+  if (!access.canApproveRace(sess.role)) {
+    const approves = (racePlans || []).some(function (plan) {
+      if (!plan || plan.status !== 'approved') return false;
+      const previous = (state.racePlans || []).find(function (row) { return row && String(row.id) === String(plan.id); });
+      return !previous || previous.status !== 'approved' ||
+        String(plan.approvedBy || '') !== String(previous.approvedBy || '') ||
+        Number(plan.approvedAt || 0) !== Number(previous.approvedAt || 0);
+    });
+    if (approves) {
+      return { code: 403, error: 'il piano gara lo approva il coach', codeName: 'race-approval-coach-required' };
+    }
+  }
+  return null;
 }
 
 async function applyStatePatch(res, sess, req, body) {
@@ -2896,7 +3215,7 @@ async function applyStatePatch(res, sess, req, body) {
       return findPrevious(item);
     };
     const changedList = function (item, reference, field) {
-      if (!Array.isArray(item[field])) return false;
+      if (!Array.isArray(item[field])) return Array.isArray(reference[field]) && reference[field].length > 0;
       return statePatchBook.canonical(item[field]) !==
         statePatchBook.canonical(Array.isArray(reference[field]) ? reference[field] : []);
     };
@@ -2912,11 +3231,11 @@ async function applyStatePatch(res, sess, req, body) {
       });
     };
     const changedDiet = touchedBy(function (item, reference) {
-      return changedList(item, reference, 'week') ||
-        ['base', 'nutritionMode', 'allergens'].some(function (field) { return changedScalar(item, reference, field); });
+      return ['week','restrictions','supplements'].some(function(f){ return changedList(item, reference, f); }) ||
+        ['base', 'nutritionMode', 'allergens','macroMode','macroP','macroC','macroF','overrides'].some(function (field) { return changedScalar(item, reference, field); });
     });
     const changedLoad = touchedBy(function (item, reference) {
-      return changedList(item, reference, 'dayLoad');
+      return changedList(item, reference, 'dayLoad') || ['weightGoal','carbPeriodization'].some(function(f){ return changedScalar(item, reference, f); });
     });
     if (changedDiet && !access.isNutritionist(sess.role)) {
       return sendJson(res, 403, {
@@ -2961,6 +3280,14 @@ async function applyStatePatch(res, sess, req, body) {
       code: 'athletes-role-required'
     });
   }
+  const patchAthletes = body && body.collections && body.collections.athletes &&
+    Array.isArray(body.collections.athletes.upsert)
+    ? body.collections.athletes.upsert.map(function (row) { return row && row.item; }).filter(Boolean) : [];
+  const patchRacePlans = body && body.collections && body.collections.racePlans &&
+    Array.isArray(body.collections.racePlans.upsert)
+    ? body.collections.racePlans.upsert.map(function (row) { return row && row.item; }).filter(Boolean) : [];
+  const patchGuard = stateWriteGuard(sess, patchAthletes, patchRacePlans);
+  if (patchGuard) return sendJson(res, patchGuard.code, { error: patchGuard.error, code: patchGuard.codeName });
   /* L'unione è in statepatch.js: logica pura, provata dai test. Qui si
      applicano le regole di conservazione del server e si salva. */
   const beforeWrite = JSON.parse(JSON.stringify(state));
@@ -2968,7 +3295,9 @@ async function applyStatePatch(res, sess, req, body) {
   const merged = statePatchBook.merge(state, body.collections, {
     collections: PATCH_COLLECTIONS,
     prepare: function (item, name, previous) {
-      if (name === 'athletes' && previous) preserveAthlete(item, previous);
+      if (name !== 'athletes') return;
+      if (previous) preserveAthlete(item, previous, sess);
+      else sanitizeNewAthlete(item, sess);
     }
   });
   PATCH_COLLECTIONS.forEach(function (name) {
@@ -3008,6 +3337,20 @@ async function applyStatePatch(res, sess, req, body) {
 /* ---------------- API ---------------- */
 async function api(req, res, pathname, searchParams) {
   const sess = sessionOf(req);
+
+  /* SEC-03: manutenzione e MFA obbligatoria prima di ogni scrittura con
+     sessione, ovunque stia nel dispatcher (eccezioni in GATE_EXEMPT_EXACT/PREFIXES).
+     Le letture restano al controllo più sotto, come prima. */
+  const readGateExempt = ['/api/session','/api/login-info','/api/terms','/api/logout'].indexOf(pathname) >= 0 || pathname.indexOf('/api/security/mfa') === 0;
+  if (sess && pathname.indexOf('/api/') === 0 && !readGateExempt && !gateExempt(pathname)) {
+    const blockedWrite = protectedWriteBlock(sess, pathname);
+    if (blockedWrite) {
+      return sendJson(res, blockedWrite.code, {
+        error: blockedWrite.error,
+        ...(blockedWrite.codeName ? { code: blockedWrite.codeName } : {})
+      });
+    }
+  }
 
   if (pathname === '/api/session' && req.method === 'GET') {
     return sendJson(res, 200, sessionInfo(sess));
@@ -3104,8 +3447,10 @@ async function api(req, res, pathname, searchParams) {
     if (user.toLowerCase() === ADMIN_USER.toLowerCase() && passOk(checkAdminPass)) {
       found = { role: 'admin' };
     } else if (user.toLowerCase() === COACH_USER.toLowerCase() && passOk(checkCoachPass)) {
-      found = { role: 'coach' };
       const coachRow = coachAccount();
+      /* SEC-01: l'accesso storico è la riga staff: ruolo corrente e staffId,
+         come la passkey; demozione/disattivazione valgono anche qui. */
+      found = coachRow ? { role: coachRow.role, staffId: coachRow.id, userName: coachRow.user } : { role: 'coach' };
       if (coachRow) staffBook.markLogin(coachRow, Date.now());
     } else {
       /* Account staff personali: il registro dice chi ha fatto cosa e
@@ -3291,9 +3636,16 @@ async function api(req, res, pathname, searchParams) {
     const fresh = String(body.newPass || '');
     if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
     const made = makePass(fresh);
+    const previousAdminPass = state.adminPass;
+    const previousPasskeys = state.passkeys;
     state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    revokePasskeysFor(['admin']);
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    if (!(await persist())) {
+      state.adminPass = previousAdminPass;
+      state.passkeys = previousPasskeys;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
     audit({ role: 'sistema', user: 'coach', action: 'admin-claim', target: 'admin', ok: true, ip: clientIp(req), meta: {} });
     return sendJson(res, 200, { ok: true });
   }
@@ -3451,11 +3803,14 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 403, { error: 'password attuale non valida' });
     }
     const previousSessions = revokeAccountSessions('coach');
+    const previousPasskeys = state.passkeys;
     const written = setCoachPassword(fresh, 'user');
     revokeStaffSessions(written.row.id);
+    revokePasskeysFor(['coach', 'staff:' + written.row.id]);
     state.updatedAt = Date.now();
     if (!(await persist())) {
       written.undo();
+      state.passkeys = previousPasskeys;
       restoreSessionMap(previousSessions);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
@@ -3480,11 +3835,14 @@ async function api(req, res, pathname, searchParams) {
     const fresh = String((body && body.newPass) || '');
     if (fresh.length < 10) return sendJson(res, 400, { error: 'la nuova password deve avere almeno 10 caratteri' });
     const previous = row.password;
+    const previousPasskeys = state.passkeys;
     row.password = access.makePassword(fresh);
     row.passwordSetBy = 'user';
+    revokePasskeysFor(passkeyTargetsForStaff(row.id));
     state.updatedAt = Date.now();
     if (!(await persist())) {
       row.password = previous;
+      state.passkeys = previousPasskeys;
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     revokeStaffSessions(row.id);
@@ -3525,11 +3883,23 @@ async function api(req, res, pathname, searchParams) {
     }
 
     if (req.method === 'POST') {
+      /* SEC-03: scegliere la password è una scrittura protetta anche senza
+         sessione: in manutenzione la fa solo l'amministratore. */
+      const maintenanceBlock = protectedWriteBlock(sess, pathname);
+      if (maintenanceBlock && maintenanceBlock.code === 503) {
+        return sendJson(res, 503, { error: maintenanceBlock.error });
+      }
       if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
       const blocked = storageBlocker();
       if (blocked) return sendJson(res, 503, { error: blocked });
       const body = (await bodyJson(req)) || {};
       const pass = String(body.password || '');
+      /* SEC-02: il token è monouso anche con due richieste in parallelo: dopo
+         la lettura del corpo si ricontrolla che nessuno lo abbia già usato,
+         revocato o fatto scadere nel frattempo. */
+      if (inviteBook.statusOf(invite) !== 'valid') {
+        return sendJson(res, 404, { error: 'invito non valido, scaduto o già usato' });
+      }
       invite.attempts = (Number(invite.attempts) || 0) + 1;
       if (invite.attempts > inviteBook.MAX_ATTEMPTS) {
         invite.revokedAt = Date.now();
@@ -3585,6 +3955,8 @@ async function api(req, res, pathname, searchParams) {
   /* Ritorno dai servizi esterni: la richiesta arriva dal browser con un
      rimando, quindi è pubblica, ma lo `state` monouso la lega all'atleta. */
   if (pathname === '/api/connections/callback') {
+    const callbackBlock = protectedWriteBlock(sess, pathname);
+    if (callbackBlock) return sendJson(res, callbackBlock.code, { error: callbackBlock.error });
     const handledByConnections = await connectionRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
     if (handledByConnections) return true;
   }
@@ -3592,6 +3964,8 @@ async function api(req, res, pathname, searchParams) {
   /* Ritorno dall'accesso al fornitore AI: arriva dal browser con un rimando,
      quindi è pubblica, ma lo `state` monouso la lega alla persona. */
   if (pathname === '/api/ai/callback') {
+    const callbackBlock = protectedWriteBlock(sess, pathname);
+    if (callbackBlock) return sendJson(res, callbackBlock.code, { error: callbackBlock.error });
     const handledByAi = await aiRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
     if (handledByAi) return true;
   }
@@ -3604,8 +3978,8 @@ async function api(req, res, pathname, searchParams) {
     if (!expected || !security.equal(expected, presented)) return sendJson(res, 403, { error: 'accesso non consentito' });
     if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
     if (pathname.endsWith('/backup') && req.method === 'GET') {
-      const snapshot = JSON.parse(JSON.stringify(fieldcrypto.sealState(state, process.env).state));
-      snapshot.sessions = [];
+      const snapshot = internalSnapshotCopy(state);
+      audit(auditFrom(req, null, 'ops.backup', 'state', { user: 'ops:backup-token' }));
       return sendJson(res, 200, snapshot);
     }
     if (pathname.endsWith('/backup-receipt') && req.method === 'POST') {
@@ -3697,11 +4071,14 @@ async function api(req, res, pathname, searchParams) {
 
     /* `setBy: 'user'` vale come una scelta fatta nell'app: la variabile
        d'ambiente non la sovrascrive al prossimo avvio. */
+    const previousPasskeys = state.passkeys;
     state.adminPass = { salt: madeAdmin.salt, hash: madeAdmin.hash, setBy: 'user', createdAt: Date.now() };
     revokeAccountSessions('admin');
+    revokePasskeysFor(['admin']);
     audit({ role: 'sistema', user: 'ops:backup-token', action: 'ops.password-reset', target: 'admin', ip: clientIp(req), meta: {} });
     if (!(await persist())) {
       state.adminPass = previous.adminPass;
+      state.passkeys = previousPasskeys;
       return sendJson(res, 503, { error: 'nuova password non salvata' });
     }
     return sendJson(res, 200, {
@@ -3736,13 +4113,16 @@ async function api(req, res, pathname, searchParams) {
     }
     const made = makePass(pass);
     const previous = { adminPass: state.adminPass, adminReset: state.adminReset };
+    const previousPasskeys = state.passkeys;
     const previousSessions = revokeAccountSessions('admin');
     state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    revokePasskeysFor(['admin']);
     record.usedAt = Date.now();
     state.updatedAt = Date.now();
     if (!(await persist())) {
       state.adminPass = previous.adminPass;
       state.adminReset = previous.adminReset;
+      state.passkeys = previousPasskeys;
       restoreSessionMap(previousSessions);
       return sendJson(res, 503, { error: 'password non salvata, riprova' });
     }
@@ -3921,8 +4301,8 @@ async function api(req, res, pathname, searchParams) {
          lo legge da qui invece di indovinarlo dai permessi. I predefiniti del
          carico li decide il nutrizionista, il piano di allenamento il coach. */
       role: String(sess.role || ''),
-      canEditPresets: access.isNutritionist(sess.role),
-      canEditLoads: access.isCoachRole(sess.role),
+      canEditPresets: access.canWriteNutrition(sess.role, settings().separationOfDuties),
+      canEditLoads: access.canWriteTraining(sess.role, settings().separationOfDuties),
       loads: loads,
       week: week.map(function (id, index) {
         return { index: index, schemeId: id || '', schemeName: id ? (names[id] || '') : '', load: loads[index] };
@@ -3969,7 +4349,7 @@ async function api(req, res, pathname, searchParams) {
      separazione accesa il nutrizionista non lo cambia, perché è allenamento. */
   if (pathname === '/api/athlete/training' && req.method === 'POST') {
     if (!access.isStaff(sess.role) && sess.role !== 'atleta') return sendJson(res, 403, { error: 'accesso non consentito' });
-    if (settings().separationOfDuties && sess.role !== 'atleta' && !access.isCoachRole(sess.role)) {
+    if (sess.role !== 'atleta' && !access.canWriteTraining(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, { error: 'il piano di allenamento è del coach: il nutrizionista non lo cambia', code: 'training-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -4025,9 +4405,9 @@ async function api(req, res, pathname, searchParams) {
 
   /* Predefiniti del nutrizionista: per ogni carico, lo schema che vale. */
   if (pathname === '/api/nutrition/presets' && req.method === 'POST') {
-    /* Spenta la separazione, una sola persona copre i due ruoli e i predefiniti
-       li scrive anche lei: la guardia guarda la modalità, non solo il ruolo. */
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+    /* Spenta la separazione, una sola persona dello staff copre i due ruoli e
+       i predefiniti li scrive anche lei; l'atleta mai (SEC-04). */
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, { error: 'i predefiniti li decide il nutrizionista', code: 'nutrition-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -4055,7 +4435,7 @@ async function api(req, res, pathname, searchParams) {
   /* Chi decide la dieta: «automatico» segue l'allenamento, «manuale» resta
      quella fissata dal nutrizionista. */
   if (pathname === '/api/athlete/nutrition-mode' && req.method === 'POST') {
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, { error: 'la dieta la decide il nutrizionista', code: 'nutrition-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -4084,7 +4464,7 @@ async function api(req, res, pathname, searchParams) {
      non lo fa il coach: la dieta non è sua. Il mese imposta anche il predefinito
      del carico, così la dieta continua a seguire l'allenamento del coach. */
   if (pathname === '/api/athlete/nutrition-menu' && req.method === 'POST') {
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, { error: 'il menù lo applica il nutrizionista', code: 'nutrition-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -4157,6 +4537,9 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, consent: healthConsentOf(me) });
   }
 
+  const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
+  if (await mfaHandler(moduleCtx)) return true;
+
   /* Manutenzione: solo l'amministratore può lavorare. */
   if (settings().maintenance && sess.role !== 'admin') {
     return sendJson(res, 503, { error: 'manutenzione in corso: il gestionale è temporaneamente chiuso. Riprova più tardi.' });
@@ -4175,8 +4558,6 @@ async function api(req, res, pathname, searchParams) {
 
   /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
      Ogni file risponde `true` se ha gestito la richiesta. */
-  const moduleCtx = routeContext(req, res, sess, pathname, searchParams);
-  if (await mfaHandler(moduleCtx)) return true;
   if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await productRoutes.handle(moduleCtx)) return true;
   if (await aiRoutes.handle(moduleCtx)) return true;
@@ -4202,6 +4583,15 @@ async function api(req, res, pathname, searchParams) {
     if (body.athleteId) {
       athlete = state.athletes.find(function (x) { return x.id === body.athleteId; });
       if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+      /* SEC-02: per un atleta esistente il link può reimpostare la password:
+         lo crea solo il coach proprietario (o l'amministratore), come per
+         /api/code. Un altro staff non riceve un link per entrare come lui. */
+      if (!canInviteExistingAthlete(sess, athlete)) {
+        return sendJson(res, 403, {
+          error: 'questo atleta è di un altro coach: l’invito lo manda lui o l’amministratore',
+          code: 'athletes-own-coach'
+        });
+      }
       /* Un atleta senza accesso lo riceve da qui: il link lo crea, invece di
          rimandare al pannello Utenti. */
       if (!state.auth || !state.auth[athlete.id]) {
@@ -4221,7 +4611,8 @@ async function api(req, res, pathname, searchParams) {
       createdAthlete = true;
       /* L'atleta creato dal coach è suo; quello creato dall'amministratore
          resta senza proprietario e lo prende chi fa il coach. */
-      athlete.coachId = access.isCoachRole(sess.role) ? String(sess.staffId || '') : '';
+      const legacyCoach = sess.role === 'coach' && !sess.staffId ? coachAccount() : null;
+      athlete.coachId = access.isCoachRole(sess.role) ? String(sess.staffId || (legacyCoach && legacyCoach.id) || '') : '';
       state.auth = state.auth || {};
       /* Nessuna password provvisoria: la sceglie chi apre il link, e
          `noPassword` resta scritto finché non la sceglie. */
@@ -4232,6 +4623,7 @@ async function api(req, res, pathname, searchParams) {
       athleteId: athlete.id,
       createdBy: sess.role,
       createdByRole: sess.role,
+      createdByStaffId: sess.staffId || (sess.role === 'coach' && coachAccount() ? coachAccount().id : sess.role),
       hours: body.hours,
       kind: entry.password ? 'password' : 'create',
       user: entry.user
@@ -4294,6 +4686,13 @@ async function api(req, res, pathname, searchParams) {
     const now = Date.now();
     const list = (state.invites || [])
       .filter(function (invite) { return !athleteId || invite.athleteId === athleteId; })
+      /* SEC-02: si vedono gli inviti dei propri atleti (o quelli mandati da
+         sé), non l'elenco di tutto lo staff. */
+      .filter(function (invite) {
+        if (sess.role === 'admin' || inviteCreatorIs(sess, invite)) return true;
+        const athlete = (state.athletes || []).find(function (x) { return x.id === invite.athleteId; });
+        return !!athlete && canInviteExistingAthlete(sess, athlete);
+      })
       .map(function (invite) { return inviteBook.publicView(invite, now); });
     return sendJson(res, 200, { invites: list });
   }
@@ -4303,9 +4702,17 @@ async function api(req, res, pathname, searchParams) {
     const body = (await bodyJson(req)) || {};
     const invite = (state.invites || []).find(function (x) { return x.id === body.id; });
     if (!invite) return sendJson(res, 404, { error: 'invito non trovato' });
+    /* SEC-02: revoca chi poteva crearlo per quell'atleta, chi l'ha mandato o
+       l'amministratore; non un altro staff. */
+    const inviteAthlete = (state.athletes || []).find(function (x) { return x.id === invite.athleteId; });
+    if (sess.role !== 'admin' && !inviteCreatorIs(sess, invite) &&
+        !(inviteAthlete && canInviteExistingAthlete(sess, inviteAthlete))) {
+      return sendJson(res, 403, { error: 'questo invito è di un altro coach', code: 'athletes-own-coach' });
+    }
+    const previousRevokedAt = invite.revokedAt;
     invite.revokedAt = Date.now();
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'non salvato' });
+    if (!(await persist())) { invite.revokedAt = previousRevokedAt; return sendJson(res, 503, { error: 'non salvato' }); }
     audit(auditFrom(req, sess, 'invite-revoke', invite.athleteId, {}));
     return sendJson(res, 200, { ok: true });
   }
@@ -4448,7 +4855,7 @@ async function api(req, res, pathname, searchParams) {
        vecchia manda tutto l'archivio, e il coach non deve cambiare la
        nutrizione passando di lì. Le collezioni identiche passano: quella
        pagina manda il proprio piano di allenamento, non la dieta. */
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) {
       const changedNutrition = ['foods', 'schemes', 'recipes'].filter(function (name) {
         return Array.isArray(incoming[name]) &&
           statePatchBook.canonical(incoming[name]) !== statePatchBook.canonical(state[name]);
@@ -4464,8 +4871,8 @@ async function api(req, res, pathname, searchParams) {
        del coach: chi manda l'archivio intero non cambia l'una o l'altra. */
     if (settings().separationOfDuties) {
       const sameIn = function (field, row, previous) {
-        return Array.isArray(row[field]) &&
-          statePatchBook.canonical(row[field]) !== statePatchBook.canonical(Array.isArray(previous[field]) ? previous[field] : []);
+        if (!Array.isArray(row[field])) return Array.isArray(previous[field]) && previous[field].length > 0;
+        return statePatchBook.canonical(row[field]) !== statePatchBook.canonical(Array.isArray(previous[field]) ? previous[field] : []);
       };
       const scalarIn = function (field, row, previous) {
         return statePatchBook.canonical(row[field] === undefined ? null : row[field]) !==
@@ -4475,8 +4882,8 @@ async function api(req, res, pathname, searchParams) {
       if (!access.isNutritionist(sess.role) && incoming.athletes.some(function (a) {
         const previous = a ? findPrev(a) : null;
         if (!previous) return false;
-        return sameIn('week', a, previous) ||
-          ['base', 'nutritionMode', 'allergens'].some(function (field) { return scalarIn(field, a, previous); });
+        return ['week','restrictions','supplements'].some(function(f){ return sameIn(f,a,previous); }) ||
+          ['base', 'nutritionMode', 'allergens','macroMode','macroP','macroC','macroF','overrides'].some(function (field) { return scalarIn(field, a, previous); });
       })) {
         return sendJson(res, 403, {
           error: 'la dieta la decide il nutrizionista: questa persona non può cambiarla',
@@ -4485,7 +4892,7 @@ async function api(req, res, pathname, searchParams) {
       }
       if (!access.isCoachRole(sess.role) && incoming.athletes.some(function (a) {
         const previous = a ? findPrev(a) : null;
-        return !!previous && sameIn('dayLoad', a, previous);
+        return !!previous && (sameIn('dayLoad', a, previous) || ['weightGoal','carbPeriodization'].some(function(f){ return scalarIn(f,a,previous); }));
       })) {
         return sendJson(res, 403, {
           error: 'il carico di allenamento lo decide il coach: questa persona non può cambiarlo',
@@ -4494,13 +4901,16 @@ async function api(req, res, pathname, searchParams) {
       }
     }
 
+    const fullGuard = stateWriteGuard(sess, incoming.athletes, Array.isArray(incoming.racePlans) ? incoming.racePlans : []);
+    if (fullGuard) return sendJson(res, fullGuard.code, { error: fullGuard.error, code: fullGuard.codeName });
     /* le note e i check-in scritti dagli atleti non devono andare persi
        quando il coach salva la sua copia dello stato */
     const prevById = {};
     state.athletes.forEach((a) => { prevById[a.id] = a; });
     incoming.athletes.forEach((a) => {
       const p = prevById[a.id];
-      if (p) preserveAthlete(a, p);
+      if (p) preserveAthlete(a, p, sess);
+      else sanitizeNewAthlete(a, sess);
     });
 
     state.foods = incoming.foods;
@@ -4676,7 +5086,7 @@ async function api(req, res, pathname, searchParams) {
      spende niente. Ripubblicare la stessa seduta la aggiorna (`uid`). */
   if (pathname === '/api/calendar/intervals' && req.method === 'POST') {
     if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
-    if (sess.role !== 'atleta' && settings().separationOfDuties && !access.isCoachRole(sess.role)) {
+    if (sess.role !== 'atleta' && !access.canWriteTraining(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, { error: 'la seduta è del coach: il nutrizionista non la manda', code: 'training-role-required' });
     }
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -4695,12 +5105,16 @@ async function api(req, res, pathname, searchParams) {
     );
     const target = state.athletes.find(function (a) { return a.id === targetId; }) || null;
     if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (!canOperateAthleteConnection(sess, target)) {
+      return sendJson(res, 403, { error: 'la chiave Intervals.icu la usa solo l’atleta, l’amministratore o il coach proprietario', code: 'connection-owner-required' });
+    }
     /* Prima la seduta: se non è una seduta utilizzabile è quello il motivo da
        dire, non «non c'è la chiave». */
     const plan = workoutBook.intervalsEvent(session_);
     if (plan.error) return sendJson(res, 400, { error: plan.error, code: 'workout-not-usable' });
     const slot = target.integrations && target.integrations.intervals;
-    if (!slot || !slot.apiKey) {
+    const intervalsKey = intervalsApiKey(slot);
+    if (!slot || !intervalsKey) {
       return sendJson(res, 400, {
         error: 'l’atleta non ha collegato Intervals.icu: la chiave personale si mette nel suo Profilo → Connessioni',
         code: 'intervals-not-connected'
@@ -4709,7 +5123,7 @@ async function api(req, res, pathname, searchParams) {
     const previous = session_.intervals ? JSON.parse(JSON.stringify(session_.intervals)) : null;
     let pushed = null;
     try {
-      pushed = await integrations.intervalsPushEvent(slot.apiKey, slot.athleteId, plan);
+      pushed = await integrations.intervalsPushEvent(intervalsKey, slot.athleteId, plan);
     } catch (e) {
       return sendJson(res, 502, { error: 'Intervals.icu: ' + ((e && e.message) || 'non raggiungibile'), code: 'intervals-failed' });
     }
@@ -4724,7 +5138,7 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/athlete/base' && req.method === 'POST') {
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) return sendJson(res, 403, { error: 'il fabbisogno lo decide il nutrizionista', code: 'nutrition-role-required' });
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) return sendJson(res, 403, { error: 'il fabbisogno lo decide il nutrizionista', code: 'nutrition-role-required' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
     const athlete = state.athletes.find(function (a) { return a.id === String(body.athleteId || ''); });
@@ -4785,7 +5199,7 @@ async function api(req, res, pathname, searchParams) {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'riservato a coach e amministratore' });
     /* Applicare un modello assegna la dieta dei sette giorni: è nutrizione, e con
        la separazione accesa la fa chi nutre. */
-    if (settings().separationOfDuties && !access.isNutritionist(sess.role)) {
+    if (!access.canWriteNutrition(sess.role, settings().separationOfDuties)) {
       return sendJson(res, 403, {
         error: 'il modello assegna la dieta: con la separazione lo applica il nutrizionista',
         code: 'nutrition-role-required'
@@ -5113,16 +5527,15 @@ async function api(req, res, pathname, searchParams) {
   }
 
   /* Opzioni e contatti personali: ogni lato configura i propri canali. */
-  /* I canali di notifica sono del coach (la copia dei messaggi degli atleti) e
-     dell'atleta (i propri). Il nutrizionista e il nutricoach non ne hanno uno:
-     prima ogni comando dei canali — codice Telegram, verifica, prova — avrebbe
-     modificato quello del coach. I due webhook restano pubblici per necessità. */
+  /* SEC-07: i canali personali sono di coach, amministratore (contatto
+     separato) e atleta, come dicono i permessi (`channels:self`). Il
+     nutrizionista e il nutricoach non ne hanno uno e non modificano quello
+     del coach. I due webhook restano pubblici per necessità. */
   const channelsPath = pathname === '/api/channels' || pathname.indexOf('/api/channels/') === 0;
   const channelsWebhook = pathname === '/api/channels/telegram/webhook' || pathname === '/api/channels/whatsapp/webhook';
-  if (channelsPath && !channelsWebhook &&
-    (sess.role === 'nutrizionista' || sess.role === 'nutricoach')) {
+  if (channelsPath && !channelsWebhook && !access.canUsePersonalChannels(sess.role)) {
     return sendJson(res, 403, {
-      error: 'i canali di notifica sono del coach e dell’atleta',
+      error: 'i canali di notifica sono del coach, dell’amministratore e dell’atleta',
       code: 'channels-role-required'
     });
   }
@@ -5601,8 +6014,31 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/email-config/test' && req.method === 'POST') {
     if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
     const body = await bodyJson(req);
-    const to = String((body && body.to) || '').trim();
+    const to = String((body && body.to) || '').trim().toLowerCase();
     if (to && !mailer.isEmail(to)) return sendJson(res, 400, { error: 'indirizzo di prova non valido' });
+    if (to) {
+      const known = new Set();
+      (state.athletes || []).forEach(function (athlete) {
+        const email = athlete && athlete.contact && athlete.contact.email;
+        if (email) known.add(String(email).trim().toLowerCase());
+      });
+      [coachProfile().contact, adminProfile().contact].forEach(function (contact) {
+        if (contact && contact.email) known.add(String(contact.email).trim().toLowerCase());
+      });
+      if (!known.has(to)) {
+        audit(auditFrom(req, sess, 'email-config.test', to, { ok: false, reason: 'recipient-not-known' }));
+        return sendJson(res, 403, { error: 'destinatario di prova non presente nei contatti Fuel Coach', code: 'recipient-not-known' });
+      }
+      const nowMs = Date.now();
+      if (!Array.isArray(state.emailSendLog)) state.emailSendLog = [];
+      state.emailSendLog = state.emailSendLog.filter(function (row) { return row && nowMs - Number(row.at || 0) < 60 * 60 * 1000; });
+      if (state.emailSendLog.filter(function (row) { return row.to === to; }).length >= 5 || state.emailSendLog.length >= 100) {
+        audit(auditFrom(req, sess, 'email-config.test', to, { ok: false, reason: 'rate-limit' }));
+        return sendJson(res, 429, { error: 'limite invii email raggiunto, riprova più tardi' });
+      }
+      state.emailSendLog.push({ actor: 'admin', to: to, at: nowMs });
+      if (!(await persist())) { state.emailSendLog.pop(); return sendJson(res, 503, { error: 'invio non registrato: riprova' }); }
+    }
     const cfg = mailer.config(emailEnv());
     const check = await mailer.verify({ config: cfg });
     let proof = null;
@@ -5618,22 +6054,61 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/send-email' && req.method === 'POST') {
-    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!access.can(sess.role, 'email:send')) return sendJson(res, 403, { error: 'invio email non consentito per questo ruolo' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var eBody = await bodyJson(req);
-    var eTo = String((eBody && eBody.to) || '').trim();
-    var eSubject = String((eBody && eBody.subject) || 'Fuel Coach');
+    var eTo = String((eBody && eBody.to) || '').trim().toLowerCase();
+    var eSubject = String((eBody && eBody.subject) || 'Fuel Coach').trim().slice(0, 160);
     var eText = String((eBody && eBody.text) || '').trim();
     if (!eTo || !eText) return sendJson(res, 400, { error: 'destinatario e messaggio obbligatori' });
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(eTo) || eText.length > 10000) {
+      audit(auditFrom(req, sess, 'email', eTo.slice(0, 120), { ok: false, reason: 'invalid-recipient-or-size' }));
+      return sendJson(res, 400, { error: 'destinatario non valido o messaggio troppo lungo' });
+    }
+    const knownRecipients = new Set();
+    (state.athletes || []).forEach(function (athlete) {
+      const email = athlete && athlete.contact && athlete.contact.email;
+      if (!email) return;
+      const owner = String(athlete.coachId || '');
+      const me = String(sess.staffId || '');
+      const allowed = sess.role === 'admin' || sess.role === 'nutrizionista' || !owner || (!!me && owner === me);
+      if (allowed) knownRecipients.add(String(email).trim().toLowerCase());
+    });
+    if (sess.role === 'admin') {
+      const coachEmail = coachProfile().contact && coachProfile().contact.email;
+      if (coachEmail) knownRecipients.add(String(coachEmail).trim().toLowerCase());
+      const adminEmail = adminProfile().contact && adminProfile().contact.email;
+      if (adminEmail) knownRecipients.add(String(adminEmail).trim().toLowerCase());
+    }
+    if (!knownRecipients.has(eTo)) {
+      audit(auditFrom(req, sess, 'email', eTo, { ok: false, reason: 'recipient-not-known' }));
+      return sendJson(res, 403, { error: 'destinatario non presente nei contatti Fuel Coach', code: 'recipient-not-known' });
+    }
+    const actor = sess.staffId ? 'staff:' + sess.staffId : sess.role;
+    const nowMs = Date.now();
+    if (!Array.isArray(state.emailSendLog)) state.emailSendLog = [];
+    state.emailSendLog = state.emailSendLog.filter(function (row) { return row && nowMs - Number(row.at || 0) < 60 * 60 * 1000; });
+    const recent = state.emailSendLog.filter(function (row) { return row.actor === actor; });
+    const toRecent = state.emailSendLog.filter(function (row) { return row.to === eTo; });
+    if (recent.length >= 20 || toRecent.length >= 5 || state.emailSendLog.length >= 100) {
+      audit(auditFrom(req, sess, 'email', eTo, { ok: false, reason: 'rate-limit' }));
+      return sendJson(res, 429, { error: 'limite invii email raggiunto, riprova più tardi' });
+    }
+    state.emailSendLog.push({ actor: actor, to: eTo, at: nowMs });
+    if (!(await persist())) {
+      state.emailSendLog.pop();
+      return sendJson(res, 503, { error: 'invio non registrato: riprova' });
+    }
     const delivered = await channels.deliver({ email: eTo }, eText, { channels: ['email'], subject: eSubject });
     const outcome = delivered.email || { ok: false, error: 'invio non eseguito' };
     if (!outcome.ok) {
+      audit(auditFrom(req, sess, 'email', eTo, { ok: false, provider: outcome.provider || '' }));
       return sendJson(res, 502, { error: 'email non inviata: ' + (outcome.error || 'errore sconosciuto') });
     }
     ensureGroups();
     sendNotification('email', [sess.athleteId || 'coach'], 'Email inviata: ' + eSubject, { to: eTo });
     state.updatedAt = Date.now();
-    audit(auditFrom(req, sess, 'email', eTo, { provider: outcome.provider || '' }));
+    audit(auditFrom(req, sess, 'email', eTo, { ok: true, provider: outcome.provider || '' }));
     if (!(await persist())) return sendJson(res, 503, { error: 'email inviata ma salvataggio stato non riuscito' });
     return sendJson(res, 200, { ok: true, provider: outcome.provider || '' });
   }
@@ -5763,10 +6238,18 @@ async function api(req, res, pathname, searchParams) {
     var apiKey = String((ib && ib.apiKey) || '').trim();
     var iAthleteId = String((ib && ib.athleteId) || '').trim();
     if (!apiKey) return sendJson(res, 400, { error: 'API key obbligatoria' });
+    if (!secretsBook.available()) return sendJson(res, 503, { error: 'FC_SECRET_KEY non impostata: la chiave non si salva in chiaro' });
     var ia = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!ia) return sendJson(res, 404, { error: 'atleta non trovato' });
     ia.integrations = ia.integrations || {};
-    ia.integrations.intervals = { apiKey: apiKey, athleteId: iAthleteId, connected: true, connectedAt: Date.now() };
+    ia.integrations.intervals = {
+      sealedApiKey: secretsBook.seal(apiKey, process.env),
+      keyHint: secretsBook.mask(apiKey),
+      athleteId: iAthleteId,
+      connected: true,
+      connectedAt: Date.now()
+    };
+    audit(auditFrom(req, sess, 'connections.connected', ia.id, { provider: 'intervals', actorRole: 'atleta' }));
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true });
@@ -5778,7 +6261,7 @@ async function api(req, res, pathname, searchParams) {
     var ia2 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!ia2 || !ia2.integrations || !ia2.integrations.intervals) return sendJson(res, 400, { error: 'Intervals.icu non connesso' });
     try {
-      var iacts = await integrations.intervalsFetchActivities(ia2.integrations.intervals.apiKey, ia2.integrations.intervals.athleteId);
+      var iacts = await integrations.intervalsFetchActivities(intervalsApiKey(ia2.integrations.intervals), ia2.integrations.intervals.athleteId);
       return sendJson(res, 200, { activities: iacts });
     } catch (e) {
       return sendJson(res, 502, { error: 'Intervals.icu: ' + e.message });
@@ -5795,7 +6278,7 @@ async function api(req, res, pathname, searchParams) {
     }
     try {
       var intervalsActivities = await integrations.intervalsFetchActivities(
-        syncIntervalsAthlete.integrations.intervals.apiKey, syncIntervalsAthlete.integrations.intervals.athleteId
+        intervalsApiKey(syncIntervalsAthlete.integrations.intervals), syncIntervalsAthlete.integrations.intervals.athleteId
       );
       var intervalsSyncResult = await saveSyncedActivities(syncIntervalsAthlete, 'intervals', intervalsActivities);
       /* Benessere quotidiano (riposo, HRV, sonno, peso, fitness): arricchisce
@@ -5805,7 +6288,7 @@ async function api(req, res, pathname, searchParams) {
       try {
         var since = new Date(Date.now() - 120 * 24 * 3600 * 1000).toISOString().slice(0, 10);
         var wellness = await integrations.fetchIntervalsWellness(
-          syncIntervalsAthlete.integrations.intervals.apiKey,
+          intervalsApiKey(syncIntervalsAthlete.integrations.intervals),
           syncIntervalsAthlete.integrations.intervals.athleteId,
           since, today()
         );
@@ -5830,6 +6313,7 @@ async function api(req, res, pathname, searchParams) {
     var ia3 = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!ia3) return sendJson(res, 404, { error: 'atleta non trovato' });
     if (ia3.integrations) delete ia3.integrations.intervals;
+    audit(auditFrom(req, sess, 'connections.revoked', ia3.id, { provider: 'intervals', actorRole: 'atleta' }));
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true });
@@ -6232,6 +6716,7 @@ async function api(req, res, pathname, searchParams) {
     if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
     const built = buildAssessment(body);
     if (built.error) return sendJson(res, 400, { error: built.error });
+    if (built.test.kind === 'bia' && !healthConsentOf(athlete).granted) return sendJson(res, 409, { error: 'serve il consenso ai dati di salute prima di registrarli', code: 'health-consent' });
     athlete.tests = Array.isArray(athlete.tests) ? athlete.tests : [];
     const entry = Object.assign({ id: 't_' + crypto.randomBytes(4).toString('hex'), createdAt: Date.now(), createdBy: sess.role }, built.test);
     athlete.tests.push(entry);
@@ -6719,8 +7204,12 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/backup' && req.method === 'GET') {
     if (!access.isAdmin(sess.role)) return sendJson(res, 403, { error: 'riservato all’amministratore del sito' });
     if (!state || !storageReady) return sendJson(res, 503, { error: 'archivio in caricamento, riprova tra poco' });
-    audit(auditFrom(req, sess, 'admin.backup', 'state', {}));
-    return sendJson(res, 200, state);
+    if (!adminReauthenticated(req, sess)) {
+      audit(auditFrom(req, sess, 'admin.backup', 'state', { ok: false, reason: 'reauth-required' }));
+      return sendJson(res, 403, { error: 'riauthenticazione richiesta: invia la password attuale in x-reauth-password', code: 'reauth-required' });
+    }
+    audit(auditFrom(req, sess, 'admin.backup', 'state', { ok: true, credentialsIncluded: false }));
+    return sendJson(res, 200, minimizedAdminCopy(false));
   }
 
   if (pathname === '/api/admin/overview' && req.method === 'GET') {
@@ -7043,11 +7532,14 @@ async function api(req, res, pathname, searchParams) {
     /* L'amministratore assegna la password dell'accesso coach: anche qui si
        scrive nella riga dello staff, e le sessioni di quel conto si chiudono. */
     const previousSessions = revokeAccountSessions('coach');
+    const previousPasskeys = state.passkeys;
     const written = setCoachPassword(fresh, 'admin');
     revokeStaffSessions(written.row.id);
+    revokePasskeysFor(['coach', 'staff:' + written.row.id]);
     state.updatedAt = Date.now();
     if (!(await persist())) {
       written.undo();
+      state.passkeys = previousPasskeys;
       restoreSessionMap(previousSessions);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
@@ -7064,10 +7556,12 @@ async function api(req, res, pathname, searchParams) {
     if (fresh.length < 10) return sendJson(res, 400, { error: 'la password dell\'amministratore deve avere almeno 10 caratteri' });
     const made = makePass(fresh);
     const previousCredential = state.adminPass;
+    const previousPasskeys = state.passkeys;
     const previousSessions = revokeAccountSessions('admin');
     state.adminPass = { salt: made.salt, hash: made.hash, setBy: 'user', createdAt: Date.now() };
+    revokePasskeysFor(['admin']);
     state.updatedAt = Date.now();
-    if (!(await persist())) { state.adminPass = previousCredential; restoreSessionMap(previousSessions);
+    if (!(await persist())) { state.adminPass = previousCredential; state.passkeys = previousPasskeys; restoreSessionMap(previousSessions);
       return sendJson(res, 503, { error: 'salvataggio non riuscito' }); }
     audit(auditFrom(req, sess, 'admin-password', 'admin'));
     return sendJson(res, 200, { ok: true });
@@ -7143,7 +7637,7 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/admin/backups/create' && req.method === 'POST') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     try {
-      const snapshot = JSON.parse(JSON.stringify(state));
+      const snapshot = internalSnapshotCopy(state);
       await sbHistoryInsert(snapshot, 'manuale');
       lastSnapshotAt = Date.now();
       audit(auditFrom(req, sess, 'backup-create', 'state'));
@@ -7154,11 +7648,19 @@ async function api(req, res, pathname, searchParams) {
   }
 
   if (pathname === '/api/admin/backups/get' && req.method === 'GET') {
+    if (!adminReauthenticated(req, sess)) {
+      audit(auditFrom(req, sess, 'admin.backup-get', 'state', { ok: false, reason: 'reauth-required' }));
+      return sendJson(res, 403, { error: 'riauthenticazione richiesta', code: 'reauth-required' });
+    }
     const id = searchParams && searchParams.get('id');
     try {
       const row = await sbHistoryGet(id);
-      return sendJson(res, 200, { backup: row });
+      const opened = fieldcrypto.openState(JSON.parse(JSON.stringify(row.snapshot || {})), process.env).state;
+      const backup = Object.assign({}, row, { snapshot: minimizedAdminCopy(false, opened) });
+      audit(auditFrom(req, sess, 'admin.backup-get', String(id || 'state'), { ok: true, credentialsIncluded: false }));
+      return sendJson(res, 200, { backup: backup });
     } catch (e) {
+      audit(auditFrom(req, sess, 'admin.backup-get', String(id || 'state'), { ok: false, reason: 'read-failed' }));
       return sendJson(res, 404, { error: e.message });
     }
   }
@@ -7260,14 +7762,29 @@ async function api(req, res, pathname, searchParams) {
       }
     }
     const previous = JSON.parse(JSON.stringify(state.staff || []));
+    const previousPasskeys = state.passkeys;
+    const roleBefore = target.role;
+    const disabledBefore = !!target.disabled;
     const changed = staffBook.update(state, body, { by: sess.staffId || 'admin' });
     if (changed.error) return sendJson(res, 400, { error: changed.error });
+    /* SEC-01: cambio ruolo (demozione o promozione), disattivazione e reset
+       password revocano le passkey della persona: rientra con la password e
+       le registra di nuovo, con il ruolo corrente. */
+    if (changed.staff.role !== roleBefore || (changed.staff.disabled && !disabledBefore) ||
+        body.resetPassword === true || body.password) {
+      revokePasskeysFor(passkeyTargetsForStaff(changed.staff.id));
+    }
     state.updatedAt = Date.now();
-    if (!(await persist())) { state.staff = previous; return sendJson(res, 503, { error: 'modifica non salvata' }); }
+    if (!(await persist())) {
+      state.staff = previous;
+      state.passkeys = previousPasskeys;
+      return sendJson(res, 503, { error: 'modifica non salvata' });
+    }
     /* Disattivare o cambiare password chiude subito le sessioni di quella
        persona: l'accesso revocato non resta aperto su un telefono. */
     if (body.disabled === true || body.resetPassword === true || body.password || body.role !== undefined) {
       revokeStaffSessions(changed.staff.id);
+      if (String(changed.staff.user || '').toLowerCase() === COACH_USER.toLowerCase()) revokeAccountSessions('coach');
       if (storageReady) void persist();
     }
     audit(auditFrom(req, sess, 'staff-update', changed.staff.id, { disabled: changed.staff.disabled, role: changed.staff.role }));
@@ -7288,6 +7805,9 @@ async function api(req, res, pathname, searchParams) {
     const previous = JSON.parse(JSON.stringify(state.staff || []));
     const previousRemoved = Array.isArray(state.removedStaffUsers) ? state.removedStaffUsers.slice() : [];
     const previousProfiles = state.aiProfiles && typeof state.aiProfiles === 'object' ? JSON.parse(JSON.stringify(state.aiProfiles)) : null;
+    /* SEC-01: i bersagli passkey si calcolano prima di togliere l'account
+       (dopo, la riga del coach storico non si riconoscerebbe più). */
+    const passkeyTargets = passkeyTargetsForStaff(id);
     const removed = staffBook.remove(state, id);
     if (removed.error) return sendJson(res, 400, { error: removed.error });
     /* Il nome resta segnato: l'ambiente non ricrea un accesso che
@@ -7300,12 +7820,16 @@ async function api(req, res, pathname, searchParams) {
     /* La chiave AI di quella persona non ha più un padrone: si toglie con
        l'account, così nell'archivio non resta un segreto senza uso. */
     if (state.aiProfiles && typeof state.aiProfiles === 'object') delete state.aiProfiles[id];
+    const previousPasskeys = state.passkeys;
+    revokePasskeysFor(passkeyTargets);
     revokeStaffSessions(id);
+    if (gone === COACH_USER.toLowerCase()) revokeAccountSessions('coach');
     state.updatedAt = Date.now();
     if (!(await persist())) {
       state.staff = previous;
       state.removedStaffUsers = previousRemoved;
       if (previousProfiles) state.aiProfiles = previousProfiles;
+      state.passkeys = previousPasskeys;
       return sendJson(res, 503, { error: 'eliminazione non salvata' });
     }
     audit(auditFrom(req, sess, 'staff-remove', id, { role: removed.removed.role }));
@@ -7318,6 +7842,10 @@ async function api(req, res, pathname, searchParams) {
     const restoreStartedAt = Date.now();
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = await bodyJson(req);
+    if (!adminReauthenticated(req, sess)) {
+      audit(auditFrom(req, sess, 'restore', 'state', { ok: false, reason: 'reauth-required' }));
+      return sendJson(res, 403, { error: 'riauthenticazione richiesta per ripristinare', code: 'reauth-required' });
+    }
     if (String((body && body.confirm) || '') !== 'RIPRISTINA') {
       return sendJson(res, 400, { error: 'conferma mancante: inviare confirm: "RIPRISTINA"' });
     }
@@ -7342,6 +7870,16 @@ async function api(req, res, pathname, searchParams) {
     if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.athletes)) {
       return sendJson(res, 400, { error: 'copia non valida: manca l\'elenco atleti' });
     }
+    if (snapshot.exportIntegrity && snapshot.exportIntegrity.digest) {
+      const check = JSON.parse(JSON.stringify(snapshot));
+      const digest = String(check.exportIntegrity.digest || '');
+      delete check.exportIntegrity;
+      const actual = crypto.createHash('sha256').update(JSON.stringify(check)).digest('hex');
+      if (!security.equal(digest, actual)) {
+        audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato'), { ok: false, reason: 'integrity-mismatch' }));
+        return sendJson(res, 400, { error: 'copia alterata: impronta di integrità non valida', code: 'integrity-mismatch' });
+      }
+    }
     let restored;
     try {
       restored = migrateState(fieldcrypto.openState(JSON.parse(JSON.stringify(snapshot)), process.env).state);
@@ -7364,11 +7902,26 @@ async function api(req, res, pathname, searchParams) {
         athletes: restored.athletes.length
       });
     }
-    /* Copia di sicurezza dello stato attuale prima di sostituirlo. */
-    try { await sbHistoryInsert(fieldcrypto.sealState(state, process.env).state, 'pre-ripristino'); lastSnapshotAt = Date.now(); } catch (e) { /* non blocca */ }
+    /* Copia di sicurezza dello stato attuale prima di sostituirlo: se lo
+       storico è configurato e la copia fallisce, il ripristino si ferma. */
+    if (USE_SUPABASE) {
+      try { await sbHistoryInsert(internalSnapshotCopy(state), 'pre-ripristino'); lastSnapshotAt = Date.now(); }
+      catch (e) {
+        audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato'), { ok: false, reason: 'pre-restore-snapshot-failed' }));
+        return sendJson(res, 503, { error: 'copia pre-ripristino non riuscita: ripristino fermato' });
+      }
+    }
+    const beforeRestore = state;
+    const beforeRestoreSessions = [...sessions.entries()];
     restored.adminPass = state.adminPass;
     restored.settings = state.settings;
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
+    /* SEC-10: i bucket di sicurezza correnti non vengono né resuscitati da
+       una copia vecchia né azzerati da una copia minimizzata. */
+    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog'].forEach(function (key) {
+      if (state[key] !== undefined) restored[key] = JSON.parse(JSON.stringify(state[key]));
+      else delete restored[key];
+    });
     /* Le pietre tombali dell'archivio in uso valgono anche per la copia: chi ha
        chiesto la cancellazione non torna indietro perché esiste uno snapshot, e
        la riga sparisce di nuovo con la sua ricevuta. */
@@ -7384,8 +7937,13 @@ async function api(req, res, pathname, searchParams) {
        quelle aperte adesso. Lo stesso vale per i link di invito. */
     syncSessionsToState();
     state.invites = [];
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    sweepLegacyIntegrationSecrets(state);
     audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato'), { tombstoned: tombstoned.removed }));
+    if (!(await persist())) {
+      state = beforeRestore;
+      restoreSessionMap(beforeRestoreSessions);
+      return sendJson(res, 503, { error: 'salvataggio non riuscito: ripristino annullato' });
+    }
     return sendJson(res, 200, {
       ok: true,
       athletes: state.athletes.length,
@@ -7403,18 +7961,12 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/admin/export' && req.method === 'GET') {
     const includeCredentials = String(searchParams && searchParams.get('credentials')) === '1';
-    const copy = JSON.parse(JSON.stringify(state));
-    delete copy.sessions;
-    delete copy.invites;
-    if (!includeCredentials) {
-      delete copy.auth;
-      delete copy.coachPass;
-      delete copy.adminPass;
+    if (!adminReauthenticated(req, sess)) {
+      audit(auditFrom(req, sess, 'admin.export', 'state', { ok: false, reason: 'reauth-required', credentialsIncluded: includeCredentials }));
+      return sendJson(res, 403, { error: 'riauthenticazione richiesta per esportare l’archivio', code: 'reauth-required' });
     }
-    copy.audit = Array.isArray(copy.audit) ? copy.audit.slice(-100) : [];
-    copy.exportedAt = Date.now();
-    copy.exportedBy = 'admin';
-    copy.appVersion = APP_VERSION;
+    const copy = minimizedAdminCopy(includeCredentials);
+    audit(auditFrom(req, sess, 'admin.export', 'state', { ok: true, credentialsIncluded: includeCredentials }));
     const body = JSON.stringify(copy, null, 1);
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',

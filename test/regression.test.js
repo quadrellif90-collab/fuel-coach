@@ -39,7 +39,7 @@ test('server.js conserva i token delle integrazioni rimossi dalla risposta', fun
   const server = read('server.js');
   assert.match(server, /\/\^sealed\/i\.test\(field\) \|\| \/token\|secret\|hash\|key\|password\/i\.test\(field\)/,
     'la risposta deve filtrare token, segreti e chiavi');
-  assert.match(server, /Object\.keys\(prevInt\)\.forEach/, 'i campi filtrati devono essere ripristinati al salvataggio');
+  assert.match(server, /a\.integrations = p\.integrations/, 'le integrazioni restano quelle del server al salvataggio');
 });
 
 test('lo stato completo del coach include ricette e piani gara', function () {
@@ -474,7 +474,7 @@ test('il ripristino si misura e rinfresca il differenziale', function () {
   const route = server.slice(server.indexOf("pathname === '/api/admin/restore'"), server.indexOf("pathname === '/api/admin/export'"));
   assert.match(route, /restoreStartedAt/, 'il ripristino deve misurare il tempo');
   assert.match(route, /ms: Date\.now\(\) - restoreStartedAt/, 'il tempo va restituito');
-  assert.match(route, /sbHistoryInsert\(fieldcrypto\.sealState\(state, process\.env\)\.state/, 'prima del ripristino si copia lo stato attuale, con i campi clinici sigillati');
+  assert.match(route, /sbHistoryInsert\(internalSnapshotCopy\(state\), 'pre-ripristino'\)/, 'prima del ripristino si copia lo stato attuale minimizzato e sigillato');
   assert.match(route, /lastSnapshotAt = Date\.now\(\)/, 'la copia pre-ripristino aggiorna l\'ultima copia in Panoramica');
   assert.match(route, /restored\.settings = state\.settings/, 'impostazioni e password non tornano indietro');
   assert.match(route, /syncSessionsToState\(\)/, 'le sessioni aperte restano aperte');

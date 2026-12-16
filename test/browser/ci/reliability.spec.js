@@ -88,6 +88,58 @@ test('percorso prodotto: diario veloce, coda cifrata e piano gara',async({page})
  const flow=require('../product-flow');await flow(page);
 });
 
+test('barcode nel diario: fallback manuale, dati incompleti e registrazione', async ({page}) => {
+ const headers = {'X-Requested-With':'fuel-coach'};
+ await page.addInitScript(() => { window.BarcodeDetector = undefined; });
+ await login(page, 'coach', password);
+ const state = await (await page.request.get('/api/state')).json();
+ const athlete = state.athletes[0];
+ expect((await page.request.post('/api/code', {headers, data:{id:athlete.id, code:athletePassword}})).ok()).toBe(true);
+ await page.request.post('/api/logout', {headers});
+ await login(page, state.auth[athlete.id].user, athletePassword);
+ const routePattern = '**/api/barcode?code=*';
+ let status = 200;
+ let incomplete = true;
+ const product = {name:'Alimento barcode QA', kcal:230, p:12, c:25, fat:9, allergens:''};
+ await page.route(routePattern, route => route.fulfill({
+  status, json: status === 200 ? {product:{...product, p:incomplete ? null : product.p}} : {error:'Fonte QA'}
+ }));
+ const diary = page.locator('.athlete-nav [data-x-tab="diario"]');
+ if (!await diary.isVisible()) await page.locator('[data-x-more]').click();
+ await diary.click();
+ const code = page.getByLabel('Codice a barre', {exact:true});
+ for (const width of [320, 390, 1440]) {
+  await page.setViewportSize({width, height:850});
+  await expect(code).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+ await page.setViewportSize({width:390, height:850});
+ await page.getByRole('button', {name:'Scansiona barcode'}).click();
+ await expect(code).toBeFocused();
+ await expect(page.locator('#xBarcodeStatus')).toContainText('Fotocamera non disponibile');
+ await code.fill('8012345678912');
+ await code.press('Enter');
+ await expect(page.locator('#xBarcodeResult')).toContainText('Valori nutrizionali incompleti');
+ await expect(page.locator('[data-barcode-add]')).toHaveCount(0);
+ status = 404;
+ await code.press('Enter');
+ await expect(page.locator('#xBarcodeStatus')).toContainText('Codice non trovato');
+ status = 502;
+ await code.press('Enter');
+ await expect(page.locator('#xBarcodeStatus')).toContainText('Ricerca del codice non disponibile');
+ status = 200;
+ incomplete = false;
+ await code.press('Enter');
+ await expect(page.locator('#xBarcodeResult')).toContainText('Non verificato');
+ await expect(page.locator('#xBarcodeResult')).toContainText('Controlla l’etichetta');
+ await page.getByLabel('Tipo pasto', {exact:true}).selectOption('Pranzo');
+ await page.locator('#xFoodGrams').fill('75');
+ await page.locator('[data-barcode-add]').click();
+ await expect(page.getByText('Alimento barcode QA', {exact:true})).toBeVisible();
+ const diaryState = await (await page.request.get('/api/food-log')).json();
+ expect(JSON.stringify(diaryState)).toContain('Alimento barcode QA');
+});
+
 test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({page,browser})=>{
  await login(page,'coach',password);
  const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];

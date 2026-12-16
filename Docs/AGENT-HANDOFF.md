@@ -1,23 +1,94 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa corrente · 16 dicembre 2026
+
+- **Produzione** serve la 5.69.1. Verificare `main` e il commit live
+  separatamente prima di decidere un rilascio.
+- **Sviluppo** riparte da `codex/fuel-coach-ripresa`. Recuperati sicurezza,
+  Diario e temi dalle PR #23 e #24, integrazioni dalla #26 e preparazione
+  pilota dalla #27. Le prove sui commit precedenti sono nelle relative PR.
+  Usare la CI del ramo di ripresa per verificare il candidato insieme.
+- **Ambienti**. Su decisione del proprietario, usare locale e CI. Render QA
+  è sospeso e Supabase QA è in pausa. FreeMilk resta una preview di
+  sviluppo con commit da verificare. [Guida agli ambienti](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli)
+- **Prossima tranche prodotto**. Chiudere DAY-01 con la matrice di
+  approvazione e i limiti confermati dal professionista, poi sviluppare
+  la proposta per i pasti rimanenti. In parallelo verificare la fedeltà
+  di Oggi, Piano e Diario ai sei mockup con compiti identici per ruolo.
+  [Specifiche e stato](binario-b/STATO.md)
+
 I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
-## Ripresa del lavoro verso il completamento
+## Piano e riferimenti per il lavoro
 
 Partire dal [piano ultracompleto per agenti](PIANO-AGENTI-ULTRACOMPLETO.md),
 che integra stato, competitor, sicurezza, operatività, percorso quotidiano,
 integrazioni, pilota, commerciale, dipendenze e prove di accettazione. Usare
 poi il [piano di completamento](PIANO-COMPLETAMENTO.md) e il
 [backlog operativo](BACKLOG-COMPLETAMENTO.md) come dettaglio della tranche
-temi/parità già preparata. La base verificata è la
-5.69.1 sul commit `a61efa3`. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
-raccoglie il collaudo e il piano. I primi interventi sono il dialogo
-intermittente in WebKit e la regola di approvazione gara. In parallelo
-si può censire la copertura dei temi e specificare il ricalcolo
-giornaliero. Riprendere dal primo punto con dipendenze chiuse e aggiornare
-stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
+temi/parità già preparata. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
+raccoglie il collaudo iniziale e il piano. Aggiornare stato, SHA, prova
+ed eventuale blocco a ogni tranche.
+
+## Tranche A — Sicurezza SEC-01..SEC-12 · 15 dicembre 2026
+
+- Il candidato per l'uscita è numerato 5.69.2. La versione delle risorse
+  web e la cache della PWA avanzano insieme. Lo schema archivio resta v18.
+- Il 16 dicembre la prova ripetibile `node scripts/verify-backup-restore.js`
+  ha confermato il ripristino sintetico sul commit `492f093` in un checkout
+  isolato. Restano da verificare la copia fuori progetto e i provider in QA.
+
+- Ramo: `agent/sec-01-12`, stacked su `codex/fuel-coach-audit-5691` (`f795dea`).
+  PR in bozza verso quel ramo; nessun merge su `main`, nessun deploy.
+- Implementati in locale/offline: passkey con ruolo corrente e revoca;
+  inviti con proprietà; gate MFA/manutenzione precoci; preset globali non
+  scrivibili dall'atleta; salute atleta proprietario con consenso; D-01
+  gara/decisione (vedi `Docs/DECISIONI.md`, D-01 confermata dal
+  proprietario il 15 dicembre 2026);
+  canali personali coerenti e contatto admin separato; connessioni con
+  consenso solo atleta e sync/revoca proprietario/admin; email staff solo a
+  destinatari noti con limiti/audit; backup/export admin con
+  riautenticazione, minimizzazione e impronta integrità; chiavi
+  integrazioni sigillate inclusa Intervals.icu; audit con esito corretto,
+  persistenza eventi critici, cap 5000 e retention 365 giorni.
+- Revisione indipendente PR #23 (15 dicembre 2026): nessun P0 certo;
+  corretti P1 indiretti — campi atleta server-owned in patch/documento
+  intero (`coachId`, contatto, consensi, integrazioni/nutrizione/oauth1),
+  salute/approvazione gara non aggirabili da salvataggio stato, uso chiavi
+  personali solo proprietario/admin/atleta, email con proprietà destinatario
+  e limiti persistenti attore/destinatario/globale, prova email solo contatti
+  noti, restore con riautenticazione e bucket sicurezza correnti preservati,
+  export/backup interni minimizzati ricorsivamente, sweep chiavi legacy,
+  audit protetto da flooding e meta sensibili rimossi, UI inviti/connessioni
+  senza azioni vietate. Nuovo `test/sec-review-fixes.test.js`.
+- Seconda revisione per cluster SEC-01..07: corretti identità storica coach
+  collegata a riga staff/ruolo corrente e sessioni riverificate, letture
+  chiuse da manutenzione/MFA (setup MFA resta raggiungibile), passkey che
+  non salta TOTP attivo e non soddisfa da sola l'obbligo MFA, atleta nuovo
+  via stato sanificato (gara/decisione/salute/test/carico-dieta secondo
+  ruolo), campi dieta/carico classificati con omissione/null non distruttiva,
+  consenso salute dell'atleta destinatario anche per scritture staff/BIA.
+- Prove locali revisione: `npm run check` OK, scansione segreti pulita,
+  roadmap 9/9 e `--check` allineata, copertura pre-correzioni 85,27%
+  (857/857). `npm test` post-correzioni 859/859; SHA finale riportato nella PR.
+  CI GitHub manuale non avviabile dal connettore (nessun tool
+  workflow_dispatch) e Actions documentata bloccata da fatturazione:
+  eseguito equivalente locale dichiarato, non una CI GitHub.
+- Verifica UI offline Chromium/Playwright locale, dati sintetici: ruoli
+  admin/coach proprietario/coach non proprietario/nutrizionista/nutricoach/
+  atleta a 320/390/1440 px senza overflow orizzontale; invito proprietario
+  con Genera link, non proprietario/nutrizionista senza Genera link a 320 px;
+  Escape chiude modale e focus torna a Invito; Tab con outline visibile;
+  backup admin a 320/1440 px. Gara verificata in stato vuoto; connessioni
+  staff senza Autorizza/Revoca/Sincronizza/export/cancellazione vietati.
+- Residui prima di dichiarare FATTO o mergeare: CI GitHub
+  manuale sullo SHA quando fatturazione/tool lo consentono, staging/backup
+  esterno/restore isolato, provider reali (email/Telegram/WhatsApp/Strava/
+  Intervals/nutrizione), rotazione di eventuali chiavi già esposte,
+  integrità snapshot HMAC/firma e audit append-only esterno (SEC-22),
+  rivalidazione sessione a ogni richiesta (SEC-13).
 
 ## Ripresa 5.69.1 · temi e schermate iniziali
 

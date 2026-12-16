@@ -275,6 +275,11 @@ test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', 
       await expect(people.nth(1)).toHaveAttribute('aria-pressed','true');
     }
     if (id === 'athlete') {
+      const themesButton = page.locator('.side').getByRole('button', {name:'Temi', exact:true});
+      await themesButton.press('Enter');
+      await expect(page.getByRole('dialog', {name:'Temi', exact:true})).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(themesButton).toBeFocused();
       const profile = page.getByRole('complementary', {name:'Scheda atleta',exact:true});
       await expect(profile.getByRole('navigation', {name:'Scheda atleta'})).toBeVisible();
       const roster = page.locator('.workspace-roster');

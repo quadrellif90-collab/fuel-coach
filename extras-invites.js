@@ -21,6 +21,20 @@
   function open(athleteId) {
     var a = athleteOf(athleteId);
     if (!a) return;
+    var role = FC.getRole ? FC.getRole() : '';
+    var me = FC.getMe ? FC.getMe() : null;
+    var staffId = String((me && me.staffId) || '');
+    var owner = String(a.coachId || '');
+    var canInvite = role === 'admin' || !owner || (!!staffId && owner === staffId);
+    if (!canInvite) {
+      FC.util.openModal(
+        '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
+        '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+        '<p class="hint">Questo atleta è seguito da un altro coach: il link di accesso lo genera il coach proprietario o l’amministratore.</p>' +
+        '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>'
+      );
+      return;
+    }
     FC.util.openModal(
       '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
