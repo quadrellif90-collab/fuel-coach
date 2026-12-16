@@ -21,6 +21,12 @@ stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
 
 ## Tranche A — Sicurezza SEC-01..SEC-12 · 15 dicembre 2026
 
+- Il candidato per l'uscita è numerato 5.69.2. La versione delle risorse
+  web e la cache della PWA avanzano insieme. Lo schema archivio resta v18.
+- Il 16 dicembre la prova ripetibile `node scripts/verify-backup-restore.js`
+  ha confermato il ripristino sintetico sul commit `492f093` in un checkout
+  isolato. Restano da verificare la copia fuori progetto e i provider in QA.
+
 - Ramo: `agent/sec-01-12`, stacked su `codex/fuel-coach-audit-5691` (`f795dea`).
   PR in bozza verso quel ramo; nessun merge su `main`, nessun deploy.
 - Implementati in locale/offline: passkey con ruolo corrente e revoca;

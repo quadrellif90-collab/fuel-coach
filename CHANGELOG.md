@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.69.2
+
+- Aggiornati i controlli di ruolo e proprietà per accessi, inviti, dati salute, connessioni e notifiche.
+- Il coach approva il piano gara e pubblica la decisione settimanale. Il nutrizionista contribuisce con proposte e nota nutrizionale.
+- Backup, esportazioni e ripristini amministrativi richiedono una verifica dell'identità. Le esportazioni escludono le credenziali e il registro distingue gli esiti delle operazioni.
+
 ## 5.69.1
 
 - Scrivania, Agenda, Performance, Confronto, Endurance e Console. Ogni tema applica colori e contrasto del proprio layout.
