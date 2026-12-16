@@ -21,6 +21,10 @@
   collaudato con la risposta simulata. Performance mostra di nuovo
   **Temi** nella barra compatta. La prova desktop apre il dialogo da
   tastiera, lo chiude con Escape e verifica il ritorno del focus.
+- Il clic intermittente su **Decisione settimanale** è stato riprodotto
+  su WebKit. Il puntatore iniziava sul pulsante e, durante lo scorrimento,
+  terminava sul paragrafo vicino. Tolto lo scorrimento animato globale,
+  il percorso completo gara/decisione è passato 7 volte su 7 in locale.
 
 Aggiornato: 2026-12-15. Base prevista: `agent/day-pasti-rimanenti` sopra
 `agent/sec-01-12` @ `492f093c0b56ee24471dc950d8b823f8d5418247` (PR #23 draft

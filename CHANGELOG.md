@@ -4,6 +4,7 @@
 
 - Il Diario atleta include la ricerca per barcode, con fotocamera quando disponibile e inserimento manuale.
 - Performance mantiene il comando Temi nella barra laterale compatta.
+- Decisione settimanale apre il dialogo anche quando WebKit deve far scorrere la pagina fino al pulsante.
 
 ## 5.69.2
 
