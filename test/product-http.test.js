@@ -26,6 +26,9 @@ test('HTTP prodotto: idempotenza, isolamento, approvazione gara, decisione e ria
  r=await req('POST','/api/product/race',athlete,plan);assert.equal(r.status,200);let race=r.body.raceStrategies[0];assert.equal(race.status,'draft');
  r=await req('POST','/api/product/race',coach,{...race,athleteId:a.id,status:'approved'});race=r.body.raceStrategies[0];assert.equal(race.status,'approved');assert.equal(race.version,2);
  assert.equal((await req('POST','/api/product/race',athlete,{...race,version:1})).status,409);
+ /* D-01: un altro atleta non approva la gara di un altro. */
+ r=await req('POST','/api/product/race',second,{...race,athleteId:a.id,status:'approved'});
+ assert.equal(r.status,403,'un altro atleta non approva');assert.equal(r.body.code,'race-approval-coach-required');
  r=await req('POST','/api/product/race',athlete,{...race,status:'draft',note:'Modifica da verificare'});race=r.body.raceStrategies[0];assert.equal(race.status,'draft');assert.equal(race.history.length,2);
  assert.equal((await req('POST','/api/product/review',athlete,{note:'forged'})).status,403);
  r=await req('POST','/api/product/review',coach,{athleteId:a.id,note:'Dati limitati',decision:'Concordare il piano',next:'Registrare il pranzo'});assert.equal(r.status,200);

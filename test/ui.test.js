@@ -396,3 +396,15 @@ test('versione desktop dal telefono: «Sito desktop» su iOS non restava mobile'
   assert.match(extras, /data-x-layout=/);
   assert.match(extras, /data-x-layout\]/);
 });
+
+test('F-058: un aggiornamento in secondo piano aspetta la fine della pressione', function () {
+  /* Fra pointerdown e pointerup la vista non si rifà: il pulsante premuto
+     resta al suo posto e il clic arriva. Su WebKit il nodo spariva e il clic
+     finiva su un nodo staccato, che non arrivava a document. */
+  assert.match(app, /var PRESSING = false;\n  var PRESS_TOKEN = 0;\n  var PRESS_DRAW = false;/);
+  assert.match(app, /document\.addEventListener\('pointerdown', function \(\) \{ PRESSING = true; PRESS_TOKEN \+= 1; \}, true\);/);
+  assert.match(app, /document\.addEventListener\('pointerup', releasePress, true\);/);
+  assert.match(app, /document\.addEventListener\('pointercancel', releasePress, true\);/);
+  assert.match(app, /if \(PRESSING\) \{ PRESS_DRAW = true; return; \}/);
+  assert.match(app, /PRESS_DRAW = false;\s*\n\s*render\(\);/);
+});

@@ -816,6 +816,25 @@
       return video.play().then(readFrame);
     }).catch(function () { finish(onUnavailable); });
   }
+  /* Un clic è giù e su sullo stesso pulsante. Se fra i due arriva un
+     aggiornamento in secondo piano, `render()` rifà la vista e il nodo
+     sparisce: WebKit manda allora il clic su un nodo staccato, che non arriva
+     a `document`, e il dialogo non si apre (F-058). Finché c'è una pressione
+     in corso il ridisegno aspetta, e riparte quando il clic è già passato. */
+  var PRESSING = false;
+  var PRESS_TOKEN = 0;
+  var PRESS_DRAW = false;
+  function releasePress() {
+    if (!PRESSING) return;
+    var token = PRESS_TOKEN;
+    setTimeout(function () {
+      if (PRESS_TOKEN !== token) return;
+      PRESSING = false;
+      if (!PRESS_DRAW) return;
+      PRESS_DRAW = false;
+      render();
+    }, 0);
+  }
   function confirmDialog(title, msg, okLabel, onOk) {
     openModal(
       '<h2>' + esc(title) + '</h2>' +
@@ -5354,6 +5373,9 @@
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
     document.addEventListener('submit', onSubmit);
+    document.addEventListener('pointerdown', function () { PRESSING = true; PRESS_TOKEN += 1; }, true);
+    document.addEventListener('pointerup', releasePress, true);
+    document.addEventListener('pointercancel', releasePress, true);
 
     var modal = $('#modal');
     /* La schermata di consenso non si chiude da fuori: è la condizione per
@@ -5616,6 +5638,9 @@
       /* Nel pannello di amministrazione i dati si ricaricano per scheda:
          ridisegnare qui cancellerebbe i campi mentre si scrivono. */
       if (isAdmin() && UI.view === 'admin') return;
+      /* Con un tasto premuto il ridisegno aspetta: il clic deve arrivare al
+         pulsante che si sta premendo (F-058). */
+      if (PRESSING) { PRESS_DRAW = true; return; }
       render();
     }).catch(function () {});
   }

@@ -140,6 +140,33 @@ test('barcode nel diario: fallback manuale, dati incompleti e registrazione', as
  expect(JSON.stringify(diaryState)).toContain('Alimento barcode QA');
 });
 
+test('F-058: un aggiornamento in secondo piano durante la pressione non perde il dialogo', async ({page})=>{
+ await login(page,'coach',password);
+ const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
+ const headers={'X-Requested-With':'fuel-coach'};
+ await page.locator('[data-nav="inbox"]:visible').first().click();
+ await page.getByRole('heading',{name:'Chi richiede attenzione oggi',exact:true}).waitFor();
+ await page.locator('[data-product-open="'+a.id+'"]').first().click();
+ const panel=page.locator('#view-atleta');
+ await panel.waitFor({state:'visible',timeout:20000});
+ await panel.locator('.tabs button').first().waitFor({state:'visible',timeout:20000});
+ const review=panel.locator('[data-product="review"]');
+ await review.waitFor({state:'visible',timeout:20000});
+ /* Il server cambia mentre il tasto è premuto: refresh() chiama render() e la
+    vista verrebbe rifatta fra giù e su. Con la pressione in corso il disegno
+    aspetta, il nodo premuto resta quello e il clic arriva ancora a lui (F-058). */
+ await review.hover();
+ await page.evaluate(()=>{window.__pressedReview=document.querySelector('#view-atleta [data-product="review"]');});
+ await page.mouse.down();
+ await page.request.post('/api/product/race',{headers,data:{athleteId:a.id,title:'Aggiornamento QA '+Date.now(),date:'2026-12-20',start:'09:00',rows:[{minute:20,product:'Gel QA',carbs:25,fluid:250}]}});
+ await page.evaluate(()=>window.FC.refresh());
+ expect(await page.evaluate(()=>document.querySelector('#view-atleta [data-product="review"]')===window.__pressedReview),'il pulsante premuto è stato sostituito durante la pressione').toBe(true);
+ await page.mouse.up();
+ await expect(page.locator('#reviewNote')).toBeVisible({timeout:20000});
+ await page.locator('#modal [data-close]').click();
+ await expect(page.locator('#modal')).toBeHidden();
+});
+
 test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({page,browser})=>{
  await login(page,'coach',password);
  const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
