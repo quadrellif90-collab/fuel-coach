@@ -195,23 +195,23 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
     preview: 401 in ~1,3 s per lo stesso account). */
  const aCtx=await browser.newContext();
  const aPage=await aCtx.newPage();
- try{
-  await login(aPage,state.auth[a.id].user,athletePassword);
-  await aPage.locator('.race-banner').click();
-  const select=aPage.getByRole('combobox',{name:'Piano gara',exact:true});
-  if(await select.isVisible()){
-   const draft=select.locator('option').filter({hasNotText:title}).first();
-   await select.selectOption(await draft.getAttribute('value'));
-   await expect(aPage.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
-   await select.selectOption(await select.locator('option').filter({hasText:title}).getAttribute('value'));
-  }
-  const checklist=aPage.getByRole('region',{name:'Sequenza in gara'});
-  await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
-  const downloaded=aPage.waitForEvent('download');
-  await aPage.getByRole('button',{name:'Scarica copia interattiva'}).click();
-  const file=path.join(directory,'race-offline-test.html');
-  await (await downloaded).saveAs(file);
- }finally{await aCtx.close();}
+ await login(aPage,state.auth[a.id].user,athletePassword);
+ await aPage.locator('.race-banner').click();
+ const select=aPage.getByRole('combobox',{name:'Piano gara',exact:true});
+ if(await select.isVisible()){
+  const draft=select.locator('option').filter({hasNotText:title}).first();
+  await select.selectOption(await draft.getAttribute('value'));
+  await expect(aPage.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
+  await select.selectOption(await select.locator('option').filter({hasText:title}).getAttribute('value'));
+ }
+ const checklist=aPage.getByRole('region',{name:'Sequenza in gara'});
+ await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
+ const downloaded=aPage.waitForEvent('download');
+ await aPage.getByRole('button',{name:'Scarica copia interattiva'}).click();
+ const file=path.join(directory,'race-offline-test.html');
+ await (await downloaded).saveAs(file);
+ /* La chiusura del contesto va dopo il file offline e fuori da un finally:
+    un errore di chiusura non deve mascherare quello della prova (F-062). */
  const offline=await browser.newContext({offline:true});
  try{
   const copy=await offline.newPage();
@@ -230,6 +230,7 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
   await copy.getByRole('button',{name:'Segna come fatto'}).click();
   await expect(copy.locator('[data-fuel-next]')).toHaveText('Sequenza completata');
  }finally{await offline.close();}
+ try{ await aCtx.close(); }catch(_){}
 });
 
 test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async ({ browser }) => {
