@@ -360,8 +360,18 @@
       var before = revision && revision.before && plans().find(function (entry) { return entry.id === revision.before.schemeId; });
       var target = scheme && FC.model.dayTarget(person, scheme);
       var delta = before && scheme ? Math.round(target - FC.model.dayTarget(person, before)) : 0;
+      /* Barre dei macronutrienti nella griglia (UIX-02): ogni barra è il totale
+         del giorno rispetto ai valori del fabbisogno, come nel giorno di Oggi. */
+      var day = scheme ? FC.model.computeDay(person, scheme) : null;
+      var goals = day && FC.model.macroTargets ? FC.model.macroTargets(person, day.target) : null;
+      var bars = day && goals ? '<span class="cal-macros" aria-hidden="true">' +
+        [['c', day.tot.c, goals.c], ['p', day.tot.p, goals.p], ['f', day.tot.fat, goals.f]].map(function (row) {
+          var pct = row[2] > 0 ? Math.max(0, Math.min(100, Math.round(row[1] / row[2] * 100))) : 0;
+          return '<i class="cal-macro cal-macro-' + row[0] + '" style="--pct:' + pct + '"></i>';
+        }).join('') + '</span>' : '';
       return '<td' + (revision ? ' class="calendar-day-changed"' : '') + '>' +
         (scheme ? '<b class="calendar-energy">' + X.r0(target) + ' kcal</b><small>' + esc(scheme.name) + '</small>' : '—') +
+        bars +
         (delta ? '<small class="calendar-delta">' + (delta > 0 ? '+' : '') + X.r0(delta) + ' kcal</small>' : '') +
         (revision ? '<small class="badge">' + (revision.status === 'approved' ? 'Piano approvato' : 'Carico da rivedere') + '</small>' : '') + '</td>';
     }).join('');

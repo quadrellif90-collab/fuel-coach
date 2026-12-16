@@ -422,3 +422,16 @@ test('UIX-06: Console offre la dimensione del testo, ricordata per dispositivo',
   assert.match(theme, /applyFont: applyFont/);
   assert.match(app, /window\.FCTheme\.fontPicker \? window\.FCTheme\.fontPicker\(\)/);
 });
+
+test('UIX-02: Agenda mostra le barre dei macronutrienti nella griglia', function () {
+  const calendar = read('extras-calendar.js');
+  const css = read('workspaces.css');
+  /* Ogni giorno con uno schema porta tre barre (carboidrati, proteine, grassi)
+     rapportate ai valori del fabbisogno: la stessa regola di Oggi. */
+  assert.match(calendar, /class="cal-macros" aria-hidden="true"/);
+  assert.match(calendar, /cal-macro cal-macro-/);
+  assert.match(calendar, /FC\.model\.macroTargets\(person, day\.target\)/);
+  assert.match(calendar, /day\.tot\.c, goals\.c/);
+  assert.match(css, /\.cal-macros \{ display: grid; gap: 2px; margin: \.2rem 0; \}/);
+  assert.match(css, /\.cal-macro::before \{ content: ""; position: absolute; inset: 0 auto 0 0; width: calc\(var\(--pct, 0\) \* 1%\); background: var\(--accent\); \}/);
+});
