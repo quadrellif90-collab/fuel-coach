@@ -5047,6 +5047,7 @@
           '<h1>' + (settings ? 'Impostazioni' : 'Amministrazione del sito') + '</h1>' +
           '<div class="admin-header-actions">' +
             (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
+            (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '') +
             '<button class="btn sm" data-act="rolePreview">Anteprima per ruolo</button>' +
             '<button class="btn sm" data-act="adminRefresh">Aggiorna</button>' +
             (ADMIN_TAB === 'backup' ? '<button class="btn sm ghost" data-act="adminExport">Scarica archivio completo</button>' : '') +

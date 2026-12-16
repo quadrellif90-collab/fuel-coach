@@ -408,3 +408,17 @@ test('F-058: un aggiornamento in secondo piano aspetta la fine della pressione',
   assert.match(app, /if \(PRESSING\) \{ PRESS_DRAW = true; return; \}/);
   assert.match(app, /PRESS_DRAW = false;\s*\n\s*render\(\);/);
 });
+
+test('UIX-06: Console offre la dimensione del testo, ricordata per dispositivo', function () {
+  const theme = read('theme.js');
+  /* Tre misure (normale, grande, molto grande); la scelta vive in `fc_font`,
+     si applica alla radice e «normale» non tocca il foglio. */
+  assert.match(theme, /var FONT_KEY = 'fc_font';/);
+  assert.match(theme, /var FONT_SIZES = \{ normale: '', grande: '112\.5%', molto: '125%' \};/);
+  assert.match(theme, /data-font-preference/);
+  assert.match(theme, /function fontPicker\(\)/);
+  assert.match(theme, /function applyFont\(value, remember\)/);
+  assert.match(theme, /document\.documentElement\.style\.fontSize = FONT_SIZES\[id\];/);
+  assert.match(theme, /applyFont: applyFont/);
+  assert.match(app, /window\.FCTheme\.fontPicker \? window\.FCTheme\.fontPicker\(\)/);
+});

@@ -1106,7 +1106,8 @@
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
     var settings = FC.workspace() === 'settings';
     var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
-    var picker = window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '';
+    var picker = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
+      (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '');
     var cards = settings ? '<section class="settings-section"><header><h2>Interfaccia</h2></header><div class="settings-action">' + picker +
       '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
       '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +
