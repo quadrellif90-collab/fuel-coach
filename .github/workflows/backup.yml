@@ -24,6 +24,14 @@ jobs:
           umask 077
           test -n "$QA_BACKUP_TOKEN"
           test "$SITE_URL" = 'https://fuel-coach-qa.onrender.com'
+          curl -fsS --retry 2 --max-time 100 "$SITE_URL/api/login-info" | node -e '
+            const info = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const isQaStorage = info.storage === "file" ||
+              (info.storage === "supabase" && info.supabaseHost === "thsfikimeraojqycvngz.supabase.co");
+            if (info.ready !== true || !isQaStorage) {
+              console.error("Archivio QA non pronto o progetto diverso da Supabase QA.");
+              process.exit(1);
+            }'
           scratch="$(mktemp -d)"
           trap 'rm -f -- "$scratch/snapshot.json" "$scratch/encrypted.gpg" "$scratch/restored.json"; rmdir -- "$scratch"' EXIT
           curl -fsS --retry 2 --max-time 100 -H "x-backup-token: $QA_BACKUP_TOKEN" "$SITE_URL/api/ops/backup" -o "$scratch/snapshot.json"
