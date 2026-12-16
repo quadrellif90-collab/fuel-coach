@@ -10,9 +10,15 @@ e le sonde prima di proseguire.
 | Dove | Stato verificato |
 | --- | --- |
 | Produzione | `main` e Render al commit `f795dea`, app 5.69.1, archivio Supabase v18. |
-| Sicurezza | [PR #23](https://github.com/quadrellif90-collab/fuel-coach/pull/23), `213b1a3`, app 5.69.2. CI verde e QA online con archivio temporaneo. Riprendere dal collegamento Supabase QA e dalle prove di persistenza, ripristino e servizi interessati. |
-| Diario e UI | [PR #24](https://github.com/quadrellif90-collab/fuel-coach/pull/24), `4ee621e`, app 5.69.3 candidata. Barcode, accesso ai temi in Performance e clic su Decisione settimanale. CI verde. Il motore dei pasti rimanenti e il completamento dei temi sono ancora da sviluppare. |
-| Integrazioni e pilota | [PR #26](https://github.com/quadrellif90-collab/fuel-coach/pull/26) e [PR #27](https://github.com/quadrellif90-collab/fuel-coach/pull/27). CI verde sui candidati. Prove provider e pilota con utenti da eseguire. |
+| Sicurezza | [PR #23](https://github.com/quadrellif90-collab/fuel-coach/pull/23) chiusa senza merge. Il commit `213b1a3` ha CI verde e serve la 5.69.2 in QA con archivio temporaneo. Il ramo di deploy `qa/fuel-coach-5.69.2` punta allo stesso commit. |
+| Diario e UI | [PR #24](https://github.com/quadrellif90-collab/fuel-coach/pull/24) chiusa senza merge. Il commit candidato `4ee621e` ha CI verde e contiene barcode, accesso ai temi in Performance e correzione di Decisione settimanale. Il motore dei pasti rimanenti e il completamento dei temi sono ancora da sviluppare. |
+| Integrazioni e pilota | [PR #26](https://github.com/quadrellif90-collab/fuel-coach/pull/26) e [PR #27](https://github.com/quadrellif90-collab/fuel-coach/pull/27) chiuse senza merge. CI verde sui candidati `a89828c` e `ed59192`. Prove provider e pilota con utenti da eseguire. |
+
+I rami remoti di sviluppo di queste PR sono stati eliminati. I commit
+restano raggiungibili dai riferimenti `refs/pull/<numero>/head`.
+Prima di preparare una nuova PR, chiarire se conservare le chiusure o
+riprendere la tranche. Se si riprende la sicurezza, verificare la
+persistenza su Supabase QA e partire dal candidato già collaudato.
 
 La decisione D-01 è confermata. Il coach approva la gara e scrive la
 decisione settimanale. Il nutrizionista propone e scrive la nota
