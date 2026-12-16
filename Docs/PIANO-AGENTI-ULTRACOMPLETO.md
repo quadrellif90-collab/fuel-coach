@@ -1,5 +1,11 @@
 # Fuel Coach — piano ultracompleto per agenti futuri
 
+Per lo stato corrente e gli ambienti seguire l'[Agent Handoff](AGENT-HANDOFF.md)
+e la [guida operativa](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli).
+Dal 16 dicembre 2026 il flusso ordinario usa locale e CI. Le righe di piano
+che prevedono staging descrivono l'intento della prova. Pianificare e
+registrare l'ambiente adeguato alla modifica in corso.
+
 > **Scopo.** Questo documento è il contratto operativo per completare Fuel Coach e renderlo concorrente diretto di The Athlete's FoodCoach con servizi migliori e più funzioni utili. Non è una lista di idee: ogni attività ha priorità, dipendenze, punti di ingresso probabili, prove di accettazione e condizioni di stop.
 >
 > **Base di partenza verificata:** 15 dicembre 2026, `main` 5.69.1, commit `a61efa3af2f6f78028bd17ea2ec15df25e0156b7`, produzione `https://fuel-coach.onrender.com` pronta, schema archivio v18 su Supabase, Resend configurata secondo `/api/login-info`, repository GitHub pubblico, PR #22 in bozza con piano/backlog/collaudo temi.

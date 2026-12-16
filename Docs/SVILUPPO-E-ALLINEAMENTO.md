@@ -1,5 +1,40 @@
 # Sviluppo offline e allineamento
 
+## Ambienti e quando usarli
+
+Fuel Coach ha un solo repository ufficiale e un solo sito di produzione.
+Il clone ufficiale sul PC è `Desktop/fuel-coach-pubblicato`. I rami Git
+servono per sviluppare e rivedere il codice. Un ramo diventa un ambiente
+online quando un servizio viene configurato per distribuirne il commit.
+
+| Dove | A cosa serve | Archivio |
+| --- | --- | --- |
+| [Produzione](https://fuel-coach.onrender.com) | Sito degli utenti. Render distribuisce i rilasci di `main`. | Supabase di produzione. |
+| QA storico | Render QA sospeso e Supabase QA in pausa su scelta del proprietario. Le prove precedenti restano nella [PR #23](https://github.com/quadrellif90-collab/fuel-coach/pull/23). | L'app usava file temporanei. In Supabase QA erano presenti le tabelle con zero archivi, snapshot e oggetti. |
+| Locale | Sviluppo, prove offline, test unitari, browser e fixture per ruolo. | File di prova nella copia di lavoro. |
+| [FreeMilk](https://fuel-coach-cm1j--preview.freemilk.app) | Preview di sviluppo. Verificare il commit ed esportare il diff in una PR quando contiene lavoro da integrare. | Verificare dall'app o dal servizio. |
+
+**Il flusso ordinario usa il clone, i rami Git e la CI.** Per
+documentazione, CSS e UI verificare il candidato e, quando il comportamento
+è visivo, coprire i ruoli e le larghezze interessati. Per accessi, archivi,
+migrazioni e servizi usare fixture, test di integrazione e ripristino
+isolato in locale o in CI. Se una prova essenziale richiede un provider
+reale, descrivere nella PR il caso e l'accesso ancora necessario.
+
+Per ogni rilascio registrare il commit, l'ambiente, gli esiti e i limiti.
+Dopo il deploy autorizzato, confrontare lo SHA live con `main` e verificare
+salute, versione e flussi già autorizzati. Usare account di prova e recapiti
+autorizzati per i test con fornitori. Le prove distruttive e i ripristini
+usano copie isolate con dati sintetici.
+
+### Riferimenti del collaudo storico
+
+I rami `qa/fuel-coach-5.69.2` e `codex/fuel-coach-qa-backup`
+identificano il deploy già collaudato e la
+[prova di ripristino cifrato](https://github.com/quadrellif90-collab/fuel-coach/actions/runs/49753606886).
+Sono riferimenti storici. Per le prove correnti usare il ramo di ripresa e
+`node scripts/verify-backup-restore.js`.
+
 ## Avvio dal PC con dati di prova
 
 Serve Node.js 20 o superiore, con Node 22 come riferimento del Dockerfile.

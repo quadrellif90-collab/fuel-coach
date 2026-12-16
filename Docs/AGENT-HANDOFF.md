@@ -1,23 +1,36 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa corrente · 16 dicembre 2026
+
+- **Produzione** serve la 5.69.1. Verificare `main` e il commit live
+  separatamente prima di decidere un rilascio.
+- **Sviluppo** riparte da `codex/fuel-coach-ripresa`. Recuperati sicurezza,
+  Diario e temi dalle PR #23 e #24, integrazioni dalla #26 e preparazione
+  pilota dalla #27. Le prove sui commit precedenti sono nelle relative PR.
+  Usare la CI del ramo di ripresa per verificare il candidato insieme.
+- **Ambienti**. Su decisione del proprietario, usare locale e CI. Render QA
+  è sospeso e Supabase QA è in pausa. FreeMilk resta una preview di
+  sviluppo con commit da verificare. [Guida agli ambienti](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli)
+- **Prossima tranche prodotto**. Chiudere DAY-01 con la matrice di
+  approvazione e i limiti confermati dal professionista, poi sviluppare
+  la proposta per i pasti rimanenti. In parallelo verificare la fedeltà
+  di Oggi, Piano e Diario ai sei mockup con compiti identici per ruolo.
+  [Specifiche e stato](binario-b/STATO.md)
+
 I [sei mockup approvati](mockup/README.md) sono il riferimento per riprodurre il
 redesign. L’indice associa ogni PNG alle schermate desktop e telefono, indica
 quali elementi devono corrispondere e descrive la verifica nel browser.
 
-## Ripresa del lavoro verso il completamento
+## Piano e riferimenti per il lavoro
 
 Partire dal [piano ultracompleto per agenti](PIANO-AGENTI-ULTRACOMPLETO.md),
 che integra stato, competitor, sicurezza, operatività, percorso quotidiano,
 integrazioni, pilota, commerciale, dipendenze e prove di accettazione. Usare
 poi il [piano di completamento](PIANO-COMPLETAMENTO.md) e il
 [backlog operativo](BACKLOG-COMPLETAMENTO.md) come dettaglio della tranche
-temi/parità già preparata. La base verificata è la
-5.69.1 sul commit `a61efa3`. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
-raccoglie il collaudo e il piano. I primi interventi sono il dialogo
-intermittente in WebKit e la regola di approvazione gara. In parallelo
-si può censire la copertura dei temi e specificare il ricalcolo
-giornaliero. Riprendere dal primo punto con dipendenze chiuse e aggiornare
-stato, SHA, prova ed eventuale blocco al termine di ogni tranche.
+temi/parità già preparata. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
+raccoglie il collaudo iniziale e il piano. Aggiornare stato, SHA, prova
+ed eventuale blocco a ogni tranche.
 
 ## Tranche A — Sicurezza SEC-01..SEC-12 · 15 dicembre 2026
 
