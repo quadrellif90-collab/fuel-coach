@@ -1,5 +1,12 @@
 # Binario C — Integrazioni/Notifiche: stato
 
+**Stato corrente.** I file e il test Telegram della PR #26 sono recuperati
+nella [PR #29](https://github.com/quadrellif90-collab/fuel-coach/pull/29).
+Per proseguire, usare l'[handoff](../AGENT-HANDOFF.md). Le prove con account
+di servizi reali restano da fare su recapiti o account autorizzati.
+
+## Registro storico · 15 dicembre 2026
+
 Aggiornato: 15/12/2026. Base: PR #23 `agent/sec-01-12` @ `492f093` (SEC in
 revisione, draft, non merged). Copia isolata: `~/workspace/fuel-coach-int/repo`
 (da `~/workspace/fuel-coach-sec-01-12/repo`, contenuto equivalente a `492f093`:

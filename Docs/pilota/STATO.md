@@ -1,5 +1,12 @@
 # Binario D — Stato Pilota/Commerciale
 
+**Stato corrente.** I documenti della PR #27 sono recuperati nella
+[PR #29](https://github.com/quadrellif90-collab/fuel-coach/pull/29).
+Il pilota resta in preparazione. Seguire l'[handoff](../AGENT-HANDOFF.md)
+per la ripresa e registrare privacy, backup e autorizzazioni prima degli inviti.
+
+## Registro storico · 15 dicembre 2026
+
 > Aggiornato: 15/12/2026 · Piano §4.1 binario D, Epic 9–11.
 > Base: `agent/sec-01-12` @ `492f093c0b56ee24471dc950d8b823f8d5418247`
 > (PR #23 draft, SEC-01..12 **in revisione**, D-01 confermata).

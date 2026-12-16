@@ -1,11 +1,11 @@
 # Binario B — Stato (Percorso quotidiano)
 
-## Aggiornamento del 16 dicembre 2026
+## Stato corrente · 16 dicembre 2026
 
-- La PR [#24](https://github.com/quadrellif90-collab/fuel-coach/pull/24)
-  è pubblicata. La [#22](https://github.com/quadrellif90-collab/fuel-coach/pull/22)
-  è su `main` e la [#23](https://github.com/quadrellif90-collab/fuel-coach/pull/23)
-  resta la base prima del rilascio del diario.
+- Il lavoro della [PR #24](https://github.com/quadrellif90-collab/fuel-coach/pull/24)
+  è recuperato in [PR #29](https://github.com/quadrellif90-collab/fuel-coach/pull/29)
+  insieme alla sicurezza. Per commit e flusso di collaudo vedere
+  l'[handoff](../AGENT-HANDOFF.md).
 - FOOD-01 ha una prima implementazione nel Diario atleta. Riusa la
   fotocamera e la registrazione esistenti, distingue codice sconosciuto e
   fonte indisponibile e blocca l'aggiunta se mancano i macronutrienti.
@@ -26,7 +26,9 @@
   terminava sul paragrafo vicino. Tolto lo scorrimento animato globale,
   il percorso completo gara/decisione è passato 7 volte su 7 in locale.
 
-Aggiornato: 2026-12-15. Base prevista: `agent/day-pasti-rimanenti` sopra
+## Registro storico · 15 dicembre 2026
+
+Base prevista: `agent/day-pasti-rimanenti` sopra
 `agent/sec-01-12` @ `492f093c0b56ee24471dc950d8b823f8d5418247` (PR #23 draft
 verso `codex/fuel-coach-audit-5691`, PR #22 draft). SEC in revisione.
 Nessun merge, nessun deploy, nessun provider reale toccato.
