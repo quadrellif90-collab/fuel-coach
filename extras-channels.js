@@ -401,7 +401,8 @@
             (status.whatsapp && status.whatsapp.configured ? '<small class="hint">WhatsApp Cloud API attiva</small>' : '<small class="hint" style="color:var(--gold)">Cloud API non configurata: resta il collegamento diretto wa.me</small>') + '</label>' +
           '<div class="field"><span>Telegram</span>' +
             (contact.telegramChatId
-              ? '<div class="input readonly"><b>Collegato</b>' + (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '</div>'
+              ? '<div class="input readonly"><b>Collegato</b>' + (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '</div>' +
+                '<div class="row wrap" style="gap:8px;margin-top:6px"><button class="btn sm ghost danger" data-act="x-telegram-unlink">Scollega</button></div>'
               : '<div class="row wrap" style="gap:8px"><button class="btn" data-act="x-telegram-link">Genera codice</button>' +
                 (botUsername ? '<a class="btn ghost" href="https://t.me/' + esc(botUsername) + '" target="_blank" rel="noopener noreferrer">Apri il bot</a>' : '') + '</div>') +
             (status.telegram && status.telegram.configured ? '<small class="hint">Bot pronto: nessun costo.</small>' : '<small class="hint" style="color:var(--gold)">Serve TELEGRAM_BOT_TOKEN nelle chiavi del progetto</small>') +
@@ -717,9 +718,10 @@
 
   function telegramLink() {
     api('POST', '/api/channels/telegram-link', {}).then(function (r) {
-      var html = '<div class="notice"><b>Collega Telegram</b><br>1. Apri il bot e premi Start.<br>2. Invia il codice <b>' + esc(r.code) + '</b>.' +
+      var html = '<div class="notice"><b>Collega Telegram</b><br>1. Apri il bot e premi Start, in chat privata.<br>2. Invia il codice <b>' + esc(r.code) + '</b>.' +
         (r.deepLink ? '<br><a href="' + esc(r.deepLink) + '" target="_blank" rel="noopener noreferrer">Apri il bot con il codice già pronto</a>' : '') +
         '<br>Il codice scade fra ' + esc(r.expiresInMinutes || 15) + ' minuti.</div>' +
+        '<p class="hint">Con il webhook del bot attivo il collegamento arriva da solo; senza webhook, dopo aver scritto al bot premi «Ho inviato il codice».</p>' +
         '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="x-telegram-verify">Ho inviato il codice</button></div>';
       FC.util.openModal(html);
     }).catch(function (error) { X.toast((error && error.message) || 'Telegram non disponibile', true); });
@@ -733,6 +735,28 @@
       X.toast('Telegram collegato');
       X.render();
     }).catch(function (error) { X.toast((error && error.message) || 'Codice non ancora ricevuto', true); });
+  }
+
+  /* Scollegare Telegram: si azzera la chat del contatto e la preferenza si
+     spegne, con il resto del contatto com'è. Nessuna rotta nuova: si usa
+     `/api/channels/contact`, la stessa che salva i canali. */
+  function telegramUnlink() {
+    api('GET', '/api/channels').then(function (data) {
+      var contact = (data && data.contact) || {};
+      var pref = Object.assign({}, contact.pref || {}, { telegram: false });
+      return api('POST', '/api/channels/contact', {
+        email: contact.email || '',
+        whatsapp: contact.whatsapp || '',
+        telegramChatId: '',
+        pref: pref
+      });
+    }).then(function (r) {
+      var a = X.athleteById((FC.getMe() || {}).athleteId);
+      if (a && r && r.contact) a.contact = r.contact;
+      statusCache = null;
+      X.toast('Telegram scollegato');
+      modal();
+    }).catch(function (error) { X.toast((error && error.message) || 'Non scollegato', true); });
   }
 
   /* ---------------- token per le automazioni ---------------- */
@@ -833,6 +857,7 @@
     else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }
     else if (name === 'x-telegram-link') telegramLink();
     else if (name === 'x-telegram-verify') telegramVerify();
+    else if (name === 'x-telegram-unlink') telegramUnlink();
     else if (name === 'x-notify-settings') soundModal();
     else if (name === 'x-push-toggle') { if ((pushCache || {}).local) disablePush(); else enablePush(); }
     else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
