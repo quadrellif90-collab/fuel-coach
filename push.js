@@ -283,6 +283,37 @@ async function send(subscription, payload, options) {
   }
 }
 
+/* La sottoscrizione riceve questa notifica? Lo stato dice chi vale ancora:
+   una riga staff disattivata, un atleta eliminato o un coach senza
+   credenziale non ricevono più avvisi, nemmeno quelli diretti al proprio
+   identificativo. Le notifiche del coach (`to: 'coach'`) arrivano anche a
+   chi fa il coach con una riga staff attiva. */
+function canDeliver(state, row, to) {
+  const target = String((row && row.target) || '');
+  const wanted = String(to || '');
+  if (!target || !wanted) return false;
+  const staffRows = Array.isArray(state && state.staff) ? state.staff : [];
+  const athletes = Array.isArray(state && state.athletes) ? state.athletes : [];
+  function staffRowOf(id) {
+    return staffRows.find(function (item) { return item && String(item.id || '') === id; }) || null;
+  }
+  function accountExists(id) {
+    if (id === 'admin') return true;
+    if (athletes.some(function (a) { return a && a.id === id; })) return true;
+    if (id === 'coach') {
+      const legacy = state && state.coachPass;
+      if (legacy && legacy.salt && legacy.hash) return true;
+    }
+    const staff = staffRowOf(id);
+    return !!(staff && staff.disabled !== true);
+  }
+  if (target === wanted) return accountExists(target);
+  if (wanted !== 'coach') return false;
+  const staff = staffRowOf(target);
+  return !!(staff && staff.disabled !== true &&
+    ['coach', 'nutricoach', 'admin'].indexOf(String(staff.role || '')) >= 0);
+}
+
 /* Invia lo stesso messaggio a tutte le sottoscrizioni di una persona: le
    sottoscrizioni che il servizio non conosce più tornano in `gone`. */
 async function sendAll(subscriptions, payload, options) {
@@ -312,6 +343,7 @@ module.exports = {
   vapidJwt: vapidJwt,
   vapidHeader: vapidHeader,
   subjectOf: subjectOf,
+  canDeliver: canDeliver,
   send: send,
   sendAll: sendAll
 };

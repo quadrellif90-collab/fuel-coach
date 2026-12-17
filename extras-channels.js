@@ -259,29 +259,54 @@
     return bytes;
   }
 
-  function loadPush() {
-    return api('GET', '/api/push/key').then(function (data) {
-      pushCache = data && typeof data === 'object' ? data : null;
-      return pushCache;
-    }).catch(function () { pushCache = null; return null; });
+  /* La sottoscrizione di questo browser: è quella che conta per il pulsante
+     (una persona può averla su un altro telefono). `ready` non risolve se il
+     service worker non è registrato: dopo due secondi si dice «no». */
+  function localPush() {
+    if (!pushSupported()) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(value) { if (done) return; done = true; resolve(value || null); }
+      var timer = setTimeout(function () { finish(null); }, 2000);
+      try {
+        navigator.serviceWorker.ready.then(function (registration) {
+          return registration.pushManager.getSubscription();
+        }).then(function (subscription) { clearTimeout(timer); finish(subscription); })
+          .catch(function () { clearTimeout(timer); finish(null); });
+      } catch (e) { clearTimeout(timer); finish(null); }
+    });
   }
 
-  /* Il permesso del browser non si chiede all'ingresso né qui: si chiede solo
-     quando la persona preme «Attiva». La riga dice cosa cambia e il limite
-     di iPhone (servono la schermata Home e iOS 16.4). */
+  function loadPush() {
+    return Promise.all([
+      api('GET', '/api/push/key').catch(function () { return null; }),
+      localPush()
+    ]).then(function (out) {
+      var data = out[0] && typeof out[0] === 'object' ? out[0] : null;
+      pushCache = data ? Object.assign({}, data, { local: !!out[1] }) : null;
+      return pushCache;
+    });
+  }
+
+  /* Il pulsante parla di questo browser, non dell'account: la sottoscrizione
+     si legge da `pushManager.getSubscription`. La riga dice cosa cambia e il
+     limite di iPhone (servono la schermata Home e iOS 16.4). */
   function pushFields() {
     var data = pushCache || {};
     var supported = pushSupported();
-    var subscribed = !!data.subscribed;
-    var mode = subscribed ? 'Attivi su questo browser' : (supported ? 'Non attivi' : 'Non disponibili su questo browser');
+    var local = !!data.local;
+    var other = !local && !!data.subscribed;
+    var mode = !supported ? 'Non disponibili su questo browser'
+      : (local ? 'Attivi su questo browser' : 'Non attivi su questo browser');
     return '<div class="list-row"><div style="flex:1"><b>Avvisi sul telefono</b> <span class="hint" style="margin:0">· ' + esc(mode) + '</span>' +
-      '<div class="hint" style="margin:0">' + (supported
-        ? (subscribed
+      '<div class="hint" style="margin:0">' + (!supported
+        ? 'Questo browser non offre gli avvisi ad app chiusa: gli avvisi restano nell’app.'
+        : (local
           ? 'Ricevi gli avvisi anche con l’app chiusa. Disattivali qui se non li vuoi più su questo browser.'
-          : 'Con l’app aperta gli avvisi restano nell’app. Attivali per riceverli anche ad app chiusa: il browser chiederà il permesso. Su iPhone serve l’app aggiunta alla schermata Home (iOS 16.4).')
-        : 'Questo browser non offre gli avvisi ad app chiusa: gli avvisi restano nell’app.') + '</div></div>' +
+          : 'Con l’app aperta gli avvisi restano nell’app. Attivali qui per riceverli anche ad app chiusa: il browser chiederà il permesso. Su iPhone serve l’app aggiunta alla schermata Home (iOS 16.4).' +
+            (other ? ' Sono già attivi su un altro browser.' : ''))) + '</div></div>' +
       (supported && data.key
-        ? '<button class="btn sm' + (subscribed ? ' ghost' : '') + '" data-act="x-push-toggle">' + (subscribed ? 'Disattiva' : 'Attiva') + '</button>'
+        ? '<button class="btn sm' + (local ? ' ghost' : '') + '" data-act="x-push-toggle">' + (local ? 'Disattiva' : 'Attiva') + '</button>'
         : '') +
       '</div>';
   }
@@ -304,7 +329,7 @@
           }).then(function (subscription) {
             var payload = subscription && subscription.toJSON ? subscription.toJSON() : subscription;
             return api('POST', '/api/push/subscribe', { subscription: payload }).then(function () {
-              pushCache = Object.assign({}, pushCache, { subscribed: true });
+              pushCache = Object.assign({}, pushCache, { subscribed: true, local: true });
               refreshPushBox();
               X.toast('Avvisi ad app chiusa attivi');
             });
@@ -316,16 +341,19 @@
 
   function disablePush() {
     if (!pushSupported()) return Promise.resolve();
-    return navigator.serviceWorker.ready.then(function (registration) {
-      return registration.pushManager.getSubscription().then(function (subscription) {
-        var endpoint = subscription && subscription.endpoint ? subscription.endpoint : '';
-        return (subscription ? subscription.unsubscribe() : Promise.resolve()).then(function () {
-          return api('POST', '/api/push/unsubscribe', endpoint ? { endpoint: endpoint } : {});
-        }).then(function () {
-          pushCache = Object.assign({}, pushCache, { subscribed: false });
-          refreshPushBox();
-          X.toast('Avvisi ad app chiusa disattivati');
-        });
+    return localPush().then(function (subscription) {
+      if (!subscription) {
+        /* Nessuna sottoscrizione in questo browser: non si tocca il server
+           (senza indirizzo si toglierebbero quelle degli altri browser). */
+        return loadPush().then(refreshPushBox);
+      }
+      var endpoint = subscription.endpoint || '';
+      return subscription.unsubscribe().then(function () {
+        return api('POST', '/api/push/unsubscribe', endpoint ? { endpoint: endpoint } : {});
+      }).then(function (r) {
+        pushCache = Object.assign({}, pushCache, { local: false, subscribed: !!(r && r.subscribed) });
+        refreshPushBox();
+        X.toast('Avvisi ad app chiusa disattivati');
       });
     }).catch(function (error) { X.toast((error && error.message) || 'Non disattivati', true); });
   }
@@ -806,7 +834,7 @@
     else if (name === 'x-telegram-link') telegramLink();
     else if (name === 'x-telegram-verify') telegramVerify();
     else if (name === 'x-notify-settings') soundModal();
-    else if (name === 'x-push-toggle') { if ((pushCache || {}).subscribed) disablePush(); else enablePush(); }
+    else if (name === 'x-push-toggle') { if ((pushCache || {}).local) disablePush(); else enablePush(); }
     else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
     else if (name === 'x-sound-test') { X.savePrefs(readSoundPrefs()); X.playSound(); }
     else if (name === 'x-desktop-ask') {

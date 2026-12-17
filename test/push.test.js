@@ -172,6 +172,31 @@ test('sendAll: conta le riuscite e mette da parte le sottoscrizioni da togliere'
 });
 
 
+test('consegna: una riga staff disattivata o un atleta eliminato non ricevono più avvisi', function () {
+  const state = {
+    athletes: [{ id: 'a1', name: 'Giulia' }],
+    staff: [
+      { id: 's1', user: 'coach', role: 'coach', disabled: false },
+      { id: 's2', user: 'nutri', role: 'nutrizionista', disabled: true }
+    ],
+    coachPass: {}
+  };
+  assert.equal(push.canDeliver(state, { target: 'a1' }, 'a1'), true);
+  assert.equal(push.canDeliver(state, { target: 'a1' }, 'a2'), false, 'la sottoscrizione di un atleta non riceve gli avvisi di un altro');
+  assert.equal(push.canDeliver({ athletes: [], staff: state.staff }, { target: 'a1' }, 'a1'), false, 'un atleta eliminato non riceve più avvisi');
+  assert.equal(push.canDeliver(state, { target: 's1' }, 's1'), true);
+  assert.equal(push.canDeliver(state, { target: 's2' }, 's2'), false, 'una riga staff disattivata non riceve più avvisi, nemmeno diretti');
+  assert.equal(push.canDeliver(state, { target: 's2' }, 'coach'), false, 'una riga staff disattivata non riceve le notifiche del coach');
+  assert.equal(push.canDeliver(state, { target: 's1' }, 'coach'), true, 'chi fa il coach con una riga attiva riceve le notifiche del coach');
+  const disabled = { athletes: state.athletes, staff: [{ id: 's1', user: 'coach', role: 'coach', disabled: true }] };
+  assert.equal(push.canDeliver(disabled, { target: 's1' }, 's1'), false);
+  assert.equal(push.canDeliver(disabled, { target: 's1' }, 'coach'), false);
+  assert.equal(push.canDeliver({ athletes: [], staff: [] }, { target: 'coach' }, 'coach'), false, 'senza credenziale coach non riceve');
+  assert.equal(push.canDeliver({ athletes: [], staff: [], coachPass: { salt: 's', hash: 'h' } }, { target: 'coach' }, 'coach'), true, 'l’accesso storico del coach riceve');
+  assert.equal(push.canDeliver(state, { target: 'admin' }, 'admin'), true);
+  assert.equal(push.canDeliver(state, null, 'a1'), false);
+});
+
 test('interfaccia: l’avviso ad app chiusa si attiva dalle impostazioni, con il limite di iPhone', function () {
   const root = path.join(__dirname, '..');
   const channels = fs.readFileSync(path.join(root, 'extras-channels.js'), 'utf8');
@@ -179,6 +204,9 @@ test('interfaccia: l’avviso ad app chiusa si attiva dalle impostazioni, con il
   assert.match(channels, /applicationServerKey: pushKeyBytes/);
   assert.match(channels, /schermata Home \(iOS 16\.4\)/, 'il limite di iPhone è detto dove si attiva');
   assert.match(channels, /Notification\.requestPermission\(\)/, 'il permesso si chiede al clic, non all’avvio');
+  assert.match(channels, /\{ local: !!out\[1\] \}/, 'lo stato del pulsante è quello di questo browser');
+  assert.match(channels, /if \(\(pushCache \|\| \{\}\)\.local\) disablePush\(\); else enablePush\(\)/, 'il pulsante parla del browser, non dell’account');
+  assert.match(channels, /if \(!subscription\) \{/, 'senza sottoscrizione in questo browser non si tocca il server');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /function applyPushTarget\(\)/);
   assert.match(app, /URLSearchParams\(location\.search\)\.get\('push'\)/);

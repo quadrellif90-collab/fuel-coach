@@ -2307,17 +2307,10 @@ function pushTargetOf(sess) {
   return '';
 }
 
-/* La sottoscrizione riceve questa notifica? Per l'atleta e per le righe
-   staff il destinatario è l'identificativo della persona; le notifiche del
-   coach (`to: 'coach'`) arrivano anche a chi fa il coach con una riga staff. */
+/* La sottoscrizione riceve questa notifica? Lo dice `push.canDeliver`: una
+   riga staff disattivata o un atleta eliminato non riceve più avvisi. */
 function pushMatches(row, to) {
-  if (!row || !to) return false;
-  if (row.target === to) return true;
-  if (to !== 'coach') return false;
-  const staffRow = (Array.isArray(state.staff) ? state.staff : []).find(function (item) {
-    return item && String(item.id || '') === String(row.target || '');
-  });
-  return !!(staffRow && ['coach', 'nutricoach', 'admin'].indexOf(String(staffRow.role || '')) >= 0);
+  return pushBook.canDeliver(state, row, to);
 }
 
 /* Contatto per il claim `sub` del JWT: quello dichiarato in VAPID_SUBJECT,
