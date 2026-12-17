@@ -13,11 +13,20 @@ const password = crypto.randomBytes(18).toString('hex');
 const athletePassword = crypto.randomBytes(18).toString('hex');
 let server;
 function portFree(value){return new Promise(resolve=>{const probe=net.createServer();probe.once('error',()=>resolve(false));probe.listen(value,'127.0.0.1',()=>probe.close(()=>resolve(true)));});}
+/* La suite condivide un solo server e l'indirizzo locale: il tetto delle API al
+   minuto è per persona, e le prove lo esauriscono da sole (429 su login-info).
+   Si alza come fa l'amministratore nelle Impostazioni, prima di cominciare. */
+async function raiseApiLimit(){
+ const headers={'Content-Type':'application/json','X-Requested-With':'fuel-coach'};
+ const login=await fetch(base + '/api/login',{method:'POST',headers,body:JSON.stringify({user:'admin',pass:password})});
+ const admin=(await login.json()).token;
+ await fetch(base + '/api/admin/settings',{method:'POST',headers:{...headers,Authorization:'Bearer '+admin},body:JSON.stringify({rateLimitMax:2000})});
+}
 test.beforeAll(async () => {
  fs.mkdirSync(directory, { recursive: true });
  if(!(await portFree(port))) throw new Error('la porta '+port+' è occupata: ferma il servizio o lancia con FC_QA_PORT=<porta libera>');
  server = spawn(process.execPath, ['server.js'], { cwd: root, env: { PATH: process.env.PATH, DATA_DIR: directory, PORT: String(port), NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password, FC_SECRET_KEY: crypto.randomBytes(32).toString('hex') }, stdio: 'ignore' });
- for(let i=0;i<300;i++){if(server.exitCode!==null)throw new Error('Server QA terminato durante l’avvio');try{if((await fetch(base + '/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
+ for(let i=0;i<300;i++){if(server.exitCode!==null)throw new Error('Server QA terminato durante l’avvio');try{if((await fetch(base + '/readyz')).ok){await raiseApiLimit();return;}}catch(_){}await new Promise(r=>setTimeout(r,100));}
  throw new Error('Server QA non pronto');
 });
 test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
