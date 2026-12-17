@@ -22,7 +22,11 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
   const secretKey = crypto.randomBytes(32).toString('hex');
-  const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '', FC_SECRET_KEY: secretKey };
+  /* Il lavoro periodico spento: al riavvio l'integrazione Strava di prova è
+     collegata, e `runScheduledWork({ withSync: true })` all'avvio manderebbe
+     il token finto a Strava e potrebbe salvare risultati di sync mentre
+     girano le prove. Niente rete, niente archivio che dipende da fuori. */
+  const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '', FC_SECRET_KEY: secretKey };
   const base = 'http://127.0.0.1:' + port;
   let child;
   async function stop() { if (child && child.exitCode == null) { const done = once(child, 'exit'); child.kill('SIGTERM'); await done; } }
