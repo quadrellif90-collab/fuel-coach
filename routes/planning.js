@@ -331,6 +331,42 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 200, { ok: true, report: report });
   }
 
+  /* Riprova di un invio fallito: si rimette in coda azzerando i tentativi
+     (al tetto di cinque, senza azzerarli, ogni ripresa cadrebbe al primo
+     tentativo) e si consegna subito. L'esito dice se è partita davvero. */
+  if (path === '/api/comms/queue/retry' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach' });
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const wanted = String(body.id || '');
+    const queue = state.comms && Array.isArray(state.comms.queue) ? state.comms.queue : [];
+    const entry = queue.find(function (row) { return row && row.id === wanted; });
+    if (!entry) return ctx.json(ctx.res, 404, { error: 'invio non trovato' });
+    if (entry.status !== 'failed') {
+      return ctx.json(ctx.res, 409, { error: 'non è un invio fallito: è «' + commsBook.statusLabel(entry.status) + '»' });
+    }
+    const previous = JSON.parse(JSON.stringify(entry));
+    const beforeNotifs = Array.isArray(state.notifications) ? state.notifications.length : 0;
+    entry.status = 'queued';
+    entry.attempts = 0;
+    entry.error = '';
+    entry.nextAttemptAt = Date.now();
+    entry.updatedAt = Date.now();
+    entry.retriedAt = Date.now();
+    state.updatedAt = Date.now();
+    const delivered = await ctx.deliverQueue(entry);
+    if (!(await ctx.save())) {
+      Object.keys(entry).forEach(function (key) { delete entry[key]; });
+      Object.assign(entry, previous);
+      if (Array.isArray(state.notifications) && state.notifications.length > beforeNotifs) {
+        state.notifications = state.notifications.slice(0, beforeNotifs);
+      }
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito, riprova' });
+    }
+    ctx.audit('comms.retry', entry.id, { status: delivered.status });
+    return ctx.json(ctx.res, 200, { ok: true, entry: delivered });
+  }
+
   /* Preferenze di notifica dell'atleta (o del coach): canali per evento e
      fasce di silenzio. */
   if (path === '/api/notify-prefs') {
