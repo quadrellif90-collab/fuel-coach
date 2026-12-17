@@ -33,16 +33,19 @@ L'unica evidenza reale nota da lavori precedenti è la configurazione email
   (`storeStravaTokens`), attività in `integrations.js`
   (`stravaExchangeToken/RefreshToken/FetchActivities`, `normalizeActivity` in
   `oauth.js`), webhook `GET/POST /api/strava/webhook` con verify token
-  (`stravaWebhookVerify`, `stravaEventOf`), sync periodico 30 min
+  (`stravaWebhookVerify`, `stravaEventOf`: `create`/`update` → sync, `delete` →
+  l'attività esce dal diario locale, accesso tolto dall'atleta → integrazione
+  chiusa e token buttati), sync periodico 30 min
   (`ACTIVITY_SYNC_INTERVAL_MS`), UI in `extras-connections.js`.
-- **Prova esistente:** `test/strava-webhook.test.js`, `test/oauth.test.js`,
-  `test/sync.test.js`, `test/integrations.test.js` (mock). Webhook: risposta
-  immediata e sync asincrono; dedup attività per id stabile (`mergeActivities`).
-- **Claim consentito:** «Collegamento Strava predisposto: OAuth, import attività
-  e webhook; in attesa di prova con account reale». **Non consentito:**
-  «sincronizzazione Strava» senza qualifica, cancellazioni/modifiche propagate
-  (l'evento delete non rimuove l'attività locale: da verificare in INT-02),
-  sedute pianificate verso Strava (assenti).
+- **Prova esistente:** `test/strava-webhook.test.js`,
+  `test/strava-events.test.js` (cancellazione, accesso tolto, evento ripetuto),
+  `test/oauth.test.js`, `test/sync.test.js`, `test/integrations.test.js`
+  (mock). Webhook: risposta immediata e lavoro asincrono; dedup attività per id
+  stabile (`mergeActivities`).
+- **Claim consentito:** «Collegamento Strava predisposto: OAuth, import attività,
+  webhook (anche cancellazioni e accesso tolto); in attesa di prova con account
+  reale». **Non consentito:** «sincronizzazione Strava» senza qualifica; sedute
+  pianificate verso Strava (assenti).
 - **Blocchi:** app Strava da registrare (client id/secret), subscription webhook
   da creare lato Strava, limiti API e termini d'uso Strava (display, attribuzione,
   divieto di mostrare dati di un atleta ad altri senza consenso).
@@ -50,7 +53,8 @@ L'unica evidenza reale nota da lavori precedenti è la configurazione email
   attività = dati salute indiretti, consenso per atleta già previsto
   (`/api/connections/consent`).
 - **Prossima prova:** INT-02 — account QA reale: collega, attività nuova entra
-  una volta sola, webhook duplicato ignorato, token scaduto rinnovato, revoca.
+  una volta sola, webhook duplicato ignorato, token scaduto rinnovato, revoca,
+  attività cancellata su Strava tolta dal diario.
 - **Chiusura INT-01 per Strava:** matrice + claim allineati; chiusura piena solo
   con INT-02 (R).
 

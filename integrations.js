@@ -375,11 +375,22 @@ function stravaEventOf(body) {
   const b = body && typeof body === 'object' ? body : {};
   const objectType = String(b.object_type || '');
   const aspect = String(b.aspect_type || '');
-  if (objectType !== 'activity') return { handle: false, reason: 'evento non gestito' };
-  if (['create', 'update'].indexOf(aspect) < 0) return { handle: false, reason: 'evento non gestito' };
   const ownerId = String(b.owner_id || '').trim();
   if (!ownerId) return { handle: false, reason: 'manca il proprietario' };
-  return { handle: true, ownerId: ownerId, objectId: String(b.object_id || '') };
+  const objectId = String(b.object_id || '');
+  if (objectType === 'activity') {
+    if (aspect === 'create' || aspect === 'update') return { handle: true, action: 'sync', ownerId: ownerId, objectId: objectId };
+    /* Attività cancellata su Strava: si toglie anche dal diario locale. */
+    if (aspect === 'delete') return { handle: true, action: 'delete', ownerId: ownerId, objectId: objectId };
+    return { handle: false, reason: 'evento non gestito' };
+  }
+  /* L'atleta toglie l'accesso a Fuel Coach da Strava: l'integrazione si
+     chiude, così il servizio non continua a usare un token revocato. */
+  if (objectType === 'athlete' && aspect === 'update' &&
+      b.updates && String(b.updates.authorized || '') === 'false') {
+    return { handle: true, action: 'disconnect', ownerId: ownerId, objectId: objectId };
+  }
+  return { handle: false, reason: 'evento non gestito' };
 }
 
 module.exports = {
