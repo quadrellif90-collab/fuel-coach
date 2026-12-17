@@ -1955,6 +1955,39 @@ function findAthleteByTelegramChat(chatId) {
   }) || null;
 }
 
+/* Un aggiornamento Telegram si applica una volta sola: il servizio ritenta lo
+   stesso `update_id` se la risposta tarda, e senza memoria il messaggio
+   entrerebbe due volte nel thread. Si tengono gli ultimi 500. */
+function telegramUpdateSeen(updateId) {
+  const id = Number(updateId) || 0;
+  if (!id) return false;
+  return (Array.isArray(state.telegramSeen) ? state.telegramSeen : []).indexOf(id) >= 0;
+}
+
+function rememberTelegramUpdate(updateId) {
+  const id = Number(updateId) || 0;
+  if (!id) return;
+  const seen = Array.isArray(state.telegramSeen) ? state.telegramSeen.slice() : [];
+  if (seen.indexOf(id) < 0) seen.push(id);
+  state.telegramSeen = seen.slice(-500);
+}
+
+function forgetTelegramUpdate(updateId) {
+  const id = Number(updateId) || 0;
+  if (!id) return;
+  state.telegramSeen = (Array.isArray(state.telegramSeen) ? state.telegramSeen : []).filter(function (item) { return item !== id; });
+}
+
+/* In un gruppo il codice lo vedono tutti i membri e la chat non è di una sola
+   persona: il collegamento si fa solo in chat privata. Si risponde dove è
+   arrivato il messaggio, senza collegare niente. */
+async function refuseGroupStart(chatId) {
+  try {
+    await channels.deliver({ telegramChatId: chatId, pref: { telegram: true } },
+      'Per collegare l’account scrivi al bot in chat privata, non in un gruppo.', { channels: ['telegram'] });
+  } catch (e) { /* nulla */ }
+}
+
 /* Testo breve verso il coach quando succede qualcosa che lo riguarda. Proprio
    come per l'atleta, valgono le preferenze: l'app è sempre attiva, i canali
    esterni solo se il coach li ha attivati. */
@@ -3600,29 +3633,62 @@ async function api(req, res, pathname, searchParams) {
     const update = await bodyJson(req);
     const parsed = channels.parseTelegramUpdate(update);
     if (!parsed) return sendJson(res, 200, { ok: true });
+    /* Lo stesso aggiornamento ritentato da Telegram non si applica due volte:
+       un messaggio o un collegamento ripetuto resterebbe nel thread. */
+    if (telegramUpdateSeen(parsed.updateId)) return sendJson(res, 200, { ok: true, duplicate: true });
 
     if (parsed.code) {
+      /* In un gruppo il codice lo vedono tutti i membri: l'account si collega
+         solo da una chat privata. */
+      if (!parsed.isPrivate) {
+        await refuseGroupStart(parsed.chatId);
+        rememberTelegramUpdate(parsed.updateId);
+        return sendJson(res, 200, { ok: true });
+      }
       const owner = findContactByLinkCode(parsed.code);
       if (!owner) {
         try { await channels.deliver({ telegramChatId: parsed.chatId, pref: { telegram: true } }, 'Codice non valido o scaduto: generane uno nuovo dall’app.', { channels: ['telegram'] }); }
         catch (e) { /* nulla */ }
+        rememberTelegramUpdate(parsed.updateId);
         return sendJson(res, 200, { ok: true });
       }
+      /* La conferma arriva solo dopo il salvataggio: se l'archivio non
+         scrive, dire «collegato» sarebbe una promessa vuota. */
+      const previous = {
+        telegramChatId: owner.contact.telegramChatId || '',
+        telegramName: owner.contact.telegramName || '',
+        pref: Object.assign({}, owner.contact.pref),
+        linkCode: owner.contact.linkCode || '',
+        linkCodeExpiresAt: Number(owner.contact.linkCodeExpiresAt) || 0
+      };
       owner.contact.telegramChatId = parsed.chatId;
       owner.contact.pref = Object.assign({}, owner.contact.pref, { telegram: true });
       owner.contact.linkCode = '';
       owner.contact.linkCodeExpiresAt = 0;
       if (!owner.contact.telegramName) owner.contact.telegramName = parsed.name;
+      rememberTelegramUpdate(parsed.updateId);
       state.updatedAt = Date.now();
+      if (!(await persist())) {
+        owner.contact.telegramChatId = previous.telegramChatId;
+        owner.contact.telegramName = previous.telegramName;
+        owner.contact.pref = previous.pref;
+        owner.contact.linkCode = previous.linkCode;
+        owner.contact.linkCodeExpiresAt = previous.linkCodeExpiresAt;
+        forgetTelegramUpdate(parsed.updateId);
+        try { await channels.deliver({ telegramChatId: parsed.chatId, pref: { telegram: true } }, 'Collegamento non salvato: riprova tra poco.', { channels: ['telegram'] }); }
+        catch (e) { /* nulla */ }
+        return sendJson(res, 503, { ok: false, error: 'salvataggio non riuscito' });
+      }
       audit({ role: owner.role, user: owner.id, action: 'channels.telegram-link', target: owner.id, ok: true, ip: clientIp(req), meta: {} });
-      await persist();
       try { await channels.deliver(owner.contact, 'Telegram collegato a Fuel Coach: da ora ricevi qui avvisi e messaggi del tuo coach.', { channels: ['telegram'] }); }
       catch (e) { /* nulla */ }
       return sendJson(res, 200, { ok: true });
     }
 
-    /* Messaggio normale da un atleta collegato: entra nel thread con il coach. */
-    if (parsed.chatId && parsed.text) {
+    /* Messaggio normale da un atleta collegato: entra nel thread con il coach.
+       Solo da chat privata: il testo in un gruppo lo leggerebbero tutti i
+       membri, e il gruppo non è di una sola persona. */
+    if (parsed.chatId && parsed.text && parsed.isPrivate) {
       const sender = findAthleteByTelegramChat(parsed.chatId);
       if (sender) {
         sender.notes = Array.isArray(sender.notes) ? sender.notes : [];
@@ -3635,6 +3701,7 @@ async function api(req, res, pathname, searchParams) {
           via: 'telegram',
           vis: true
         });
+        rememberTelegramUpdate(parsed.updateId);
         state.updatedAt = Date.now();
         await persist();
         void notifyCoachOfAthlete(sender, 'messaggio', parsed.text.slice(0, 200));

@@ -23,6 +23,7 @@ test('parseTelegramUpdate: /start@bot con codice minuscolo viene normalizzato', 
   assert.strictEqual(parsed.chatId, '424242');
   assert.strictEqual(parsed.isPrivate, true);
   assert.strictEqual(parsed.name, 'Atleta QA');
+  assert.strictEqual(parsed.updateId, 9001, 'l’aggiornamento porta il suo id per non ripetersi');
 });
 
 test('parseTelegramUpdate: chat di gruppo marcata non privata (gap NOT-01)', function () {
@@ -82,4 +83,18 @@ test('backoff coda: scala 1/5/15/60/240 e tetto tentativi', function () {
   assert.strictEqual(comms.backoffMinutes(1), 1);
   assert.strictEqual(comms.backoffMinutes(99), 240);
   assert.strictEqual(comms.MAX_ATTEMPTS, 5);
+});
+
+
+test('interfaccia: «Scollega» Telegram e la guida a un solo percorso', function () {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'extras-channels.js'), 'utf8');
+  assert.match(source, /data-act="x-telegram-unlink"/);
+  assert.match(source, /function telegramUnlink\(\)/);
+  assert.match(source, /telegramChatId: ''/, 'lo scollegamento azzera la chat del contatto');
+  assert.match(source, /Con il webhook del bot attivo il collegamento arriva da solo/, 'la guida dice quale percorso usare');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /if \(!parsed\.isPrivate\) \{\n\s+await refuseGroupStart/, 'il collegamento rifiuta le chat di gruppo');
+  assert.match(server, /if \(telegramUpdateSeen\(parsed\.updateId\)\)/, 'lo stesso aggiornamento non si applica due volte');
 });

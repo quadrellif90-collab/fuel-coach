@@ -257,22 +257,27 @@ L'unica evidenza reale nota da lavori precedenti è la configurazione email
 ### Telegram — C+O, non R → dettaglio in `NOT-01-telegram-qa.md`
 - **Codice:** bot via `TELEGRAM_BOT_TOKEN/USERNAME`, collegamento guidato
   coach/admin/atleta con codice monouso 15 min + deep link, webhook con secret
-  token, polling di ripiego (`telegram-verify`), invio `sendMessage`, messaggi
-  atleta in ingresso nel thread coach, preferenze/quiet hours/coda con retry
+  token, dedup per `update_id` (`state.telegramSeen`, ultimi 500), solo chat
+  private per collegamento e messaggi, conferma dopo il salvataggio, polling di
+  ripiego (`telegram-verify`), invio `sendMessage`, messaggi atleta in ingresso
+  nel thread coach, pulsante «Scollega», preferenze/quiet hours/coda con retry
   (`comms.js`, `server.js`). Nutrizionista/nutricoach esclusi dopo SEC-07.
 - **Prova:** `test/channels.test.js`, `test/comms.test.js`,
   `test/a7-comms.test.js` (webhook con secret errato respinto),
-  `test/binario-c-telegram-contract.test.js` (nuovo).
+  `test/binario-c-telegram-contract.test.js`,
+  `test/telegram-webhook.test.js` (dedup, chat di gruppo, conferma dopo il
+  salvataggio).
 - **Claim consentito:** «Notifiche Telegram predisposte con collegamento
-  guidato; prova reale in corso». **Non consentito:** «notifiche a app chiusa
-  garantite» prima di NOT-01 R; dedup update (assente, vedi NOT-01).
+  guidato, dedup degli aggiornamenti e solo chat private; prova reale in
+  corso». **Non consentito:** «notifiche a app chiusa garantite» prima di
+  NOT-01 R.
 - **Blocchi:** bot BotFather + webhook stabile (D-03); segreto webhook da
   fissare in ambiente (se manca, casuale per processo: a ogni riavvio il
   webhook registrato smette di autenticarsi finché non si ri-registra).
 - **Privacy:** chat id e testi passano da Telegram; minimizzare dati salute.
 - **Prossima prova:** NOT-01 checklist QA reale.
 - **Chiusura:** messaggio reale consegnato, `/start CODICE`, scollegamento
-  effettivo, dedup o rischio accettato e documentato.
+  effettivo, dedup e chat privata provati, rischio accettato e documentato.
 
 ### WhatsApp — C+O parziale (testo libero), template assenti, non R
 - **Codice:** Cloud API invio testo (`channels.sendWhatsApp`), webhook ingresso

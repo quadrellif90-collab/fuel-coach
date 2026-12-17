@@ -365,6 +365,7 @@ function parseTelegramUpdate(update) {
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || '';
   const match = text.match(/^\/start(?:@\w+)?\s+([A-Za-z0-9]{4,16})/);
   return {
+    updateId: Math.max(0, Number(update.update_id) || 0),
     chatId: chatId,
     text: text,
     code: match ? match[1].toUpperCase() : '',

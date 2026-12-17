@@ -30,10 +30,15 @@ eseguirla.
 2. L'utente apre il bot (deep link o manuale) e invia `/start CODICE`.
 3. Consegna via **webhook** `POST /api/channels/telegram/webhook`: verifica
    header `X-Telegram-Bot-Api-Secret-Token` (403 se errato), parsing
-   `channels.parseTelegramUpdate`, ricerca codice non scaduto tra coach, admin
-   e atleti (`findContactByLinkCode`), salvataggio `telegramChatId`, preferenza
-   Telegram attivata, codice azzerato (monouso), audit `channels.telegram-link`,
-   messaggio di conferma al bot.
+   `channels.parseTelegramUpdate`, **dedup per `update_id`** (gli ultimi 500 in
+   `state.telegramSeen`: un aggiornamento ritentato si scarta), ricerca codice
+   non scaduto tra coach, admin e atleti (`findContactByLinkCode`), salvataggio
+   `telegramChatId`, preferenza Telegram attivata, codice azzerato (monouso),
+   audit `channels.telegram-link`, messaggio di conferma al bot **dopo** il
+   salvataggio (se `persist()` non riesce: 503, contatto com'era e codice
+   ancora valido). **Solo chat privata**: `/start CODICE` da un gruppo non
+   collega (risposta «scrivi al bot in chat privata», codice non consumato) e
+   un messaggio da un gruppo non entra nel thread.
 4. **Ripiego polling**: «Ho inviato il codice» (`POST /api/channels/telegram-verify`)
    legge `getUpdates` (ultimi 30) e cerca lo stesso codice. Utile senza webhook;
    **con webhook registrato `getUpdates` non riceve gli update** (Telegram li
@@ -69,10 +74,11 @@ eseguirla.
   timeout 12 s; testo troncato a 4000 caratteri.
 
 ### Revoca / scollegamento
-- Non esiste un pulsante «Scollega Telegram» dedicato: lo scollegamento avviene
-  azzerando `telegramChatId`/preferenza dal contatto (`POST /api/channels/contact`)
-  o sostituendo il collegamento con un nuovo codice. Da verificare in QA che
-  l'UI renda l'operazione trovabile; in caso contrario è un gap NOT-01/NOT-06.
+- In Canali e notifiche, accanto a «Collegato», c'è il pulsante **«Scollega»**
+  (`x-telegram-unlink`): legge il contatto, azzera `telegramChatId` e spegne la
+  preferenza Telegram con `POST /api/channels/contact` (il resto del contatto
+  resta com'è). Lo stesso si può fare a mano dal contatto o sostituendo il
+  collegamento con un nuovo codice.
 - Dopo lo scollegamento: nessun invio Telegram (errore «Telegram non
   collegato»), messaggi in ingresso da quella chat ignorati (atleta non
   riconosciuto). Il bot resta avviato lato Telegram: l'utente può anche
@@ -80,25 +86,26 @@ eseguirla.
 
 ## 2. Gap noti prima della prova reale
 
-1. **Dedup update assente**: `update_id` non viene registrato. Un webhook
-   ritentato da Telegram (o replay) con un messaggio normale crea **note
-   duplicate** nel thread e avvisi duplicati al coach. Il `/start CODICE` è
-   protetto dal monouso (secondo invio = codice non valido). SEC-16 prevede
-   dedup/replay per Strava/Telegram/WhatsApp: finché non c'è, la QA deve
-   misurare il duplicato e il rischio va accettato o corretto prima del pilota.
-2. **Chat di gruppo**: `parseTelegramUpdate` segnala `isPrivate`, ma il webhook
-   non lo usa: un `/start CODICE` in un gruppo collegherebbe la chat di gruppo
-   (notifiche visibili a tutti i membri). Da correggere (rifiutare non-private)
-   o da testare e dichiarare. **Raccomandazione binario C: correggere prima
-   del pilota** (privacy).
-3. **Segreto webhook non fissato** = rottura a ogni riavvio (vedi sopra).
-4. **Polling vs webhook**: con webhook attivo il pulsante di verifica manuale
-   non trova il codice; l'UI deve guidare a un solo percorso per volta.
+1. **Dedup update — corretto (17/12/2026)**: `state.telegramSeen` tiene gli
+   ultimi 500 `update_id`: un webhook ritentato da Telegram (o un replay) si
+   scarta (`duplicate: true`) e non crea note né avvisi doppi; anche il
+   collegamento ritentato non si rifà. Prova: `test/telegram-webhook.test.js`.
+2. **Chat di gruppo — corretto (17/12/2026)**: `/start CODICE` da un gruppo non
+   collega (risposta «scrivi al bot in chat privata», codice non consumato) e un
+   messaggio da un gruppo non entra nel thread. Prova:
+   `test/telegram-webhook.test.js`.
+3. **Segreto webhook non fissato** = rottura a ogni riavvio (vedi sopra):
+   resta operativo — impostare `TELEGRAM_WEBHOOK_SECRET` in ambiente prima di
+   registrare il webhook.
+4. **Polling vs webhook — guida aggiunta**: la finestra del codice dice «Con il
+   webhook del bot attivo il collegamento arriva da solo; senza webhook, dopo
+   aver scritto al bot premi «Ho inviato il codice»». Resta da provare in QA.
 5. **Codice in deep link**: chiunque abbia il link entro 15 minuti può collegare
    la propria chat all'account: trattarlo come segreto breve, non condividerlo.
-6. **Conferma persistenza**: nel webhook, se `persist()` fallisce dopo il
-   collegamento, l'utente riceve comunque conferma Telegram ma il collegamento
-   potrebbe non essere salvato: la QA deve includere riavvio e riverifica.
+6. **Conferma persistenza — corretto (17/12/2026)**: il webhook salva prima di
+   confermare; se `persist()` fallisce risponde 503, rimette il contatto com'era
+   (codice ancora valido) e avvisa la chat «Collegamento non salvato». La QA
+   include comunque riavvio e riverifica.
 7. Contenuti: i testi possono contenere dati salute (check-in, messaggi).
    Minimizzare e dichiarare in informativa (PRIV-04) che passano da Telegram.
 
@@ -111,6 +118,10 @@ eseguirla.
   con codice minuscolo normalizzato, chat di gruppo marcata non privata,
   messaggio senza codice, quiet hours/after, preferenza spenta esclusa,
   consegna Telegram non configurato senza rete.
+- `test/telegram-webhook.test.js` (17/12/2026): dedup `update_id` (replay
+  scartato, nota una volta), `/start CODICE` da un gruppo rifiutato (codice non
+  consumato), messaggi da gruppi ignorati, collegamento da chat privata,
+  conferma dopo il salvataggio (segreto di prova, nessun bot vero).
 - Esito mirato binario C: vedi `STATO.md` (comandi e conteggi).
 
 ## 4. Checklist prova reale bot QA (da eseguire con autorizzazione proprietario)
@@ -134,8 +145,8 @@ o documenti**. Registrare data, SHA candidato, esiti pass/fail per passo.
 | 9 | Admin collega il proprio contatto | Separato dal coach: avvisi admin ≠ avvisi coach |
 | 10 | Prova consegna coach e atleta (`/api/channels/test`) | Messaggio ricevuto su entrambi; esito ok per canale |
 | 11 | Atleta scrive al bot un messaggio normale | Nota nel thread coach una sola volta; coach avvisato secondo preferenze |
-| 12 | Reinviare lo stesso update al webhook (replay controllato) | **Misurare**: se nota duplicata → fail dedup, aprire correzione SEC-16 prima del pilota |
-| 13 | `/start CODICE` in chat di gruppo QA | **Atteso desiderato**: rifiuto. Se collega il gruppo → fail privacy, correggere |
+| 12 | Reinviare lo stesso update al webhook (replay controllato) | `duplicate: true`; nessuna nota in più nel thread né avviso doppio (dedup `state.telegramSeen`) |
+| 13 | `/start CODICE` in chat di gruppo QA | Rifiuto: risposta «scrivi al bot in chat privata», nessun collegamento, codice non consumato |
 | 14 | Comunicazione pianificata con quiet hours attive | Invio spostato a fine fascia; app riceve comunque |
 | 15 | Preferenza Telegram spenta, comunicazione pianificata | Nessun messaggio Telegram; app/email secondo preferenze |
 | 16 | Bot bloccato dall'atleta, poi invio | Errore registrato in coda/esito, retry secondo backoff, nessun crash |

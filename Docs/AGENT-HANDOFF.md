@@ -1,5 +1,11 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 17/12 · Webhook Telegram: dedup, chat privata, conferma (NOT-01 · ramo `agent/not-01-telegram-gaps`)
+
+- **Cosa c'è**: `channels.parseTelegramUpdate` porta `updateId`; il webhook `POST /api/channels/telegram/webhook` scarta un `update_id` già visto (`state.telegramSeen`, ultimi 500), collega solo da chat privata (`/start CODICE` in un gruppo → risposta «scrivi al bot in chat privata», codice non consumato; messaggi da gruppi ignorati), salva prima di confermare (se `persist()` fallisce: 503, contatto com'era, codice ancora valido); pulsante «Scollega» in Canali e notifiche (`x-telegram-unlink` → `POST /api/channels/contact` con `telegramChatId: ''` e preferenza spenta); la finestra del codice dice quale percorso usare (webhook o «Ho inviato il codice»).
+- **Prove**: `test/telegram-webhook.test.js` (dedup, gruppo, collegamento privato, persistenza), `test/binario-c-telegram-contract.test.js` (`updateId`, controlli statici di «Scollega» e guida). CI sul ramo da eseguire sullo SHA candidato.
+- **Resta**: segreto webhook da fissare in ambiente (`TELEGRAM_WEBHOOK_SECRET`) prima di registrare il webhook; QA reale con bot vero; `Docs/binario-c/NOT-01-telegram-qa.md` aggiornato.
+
 ## Ripresa 17/12 · Web Push ad app chiusa (NOT-02 · ramo `agent/not-02-web-push`)
 
 - **Cosa c'è**: `push.js` (chiavi VAPID una volta per installazione, salvate in `state.pushKeys`; cifratura aes128gcm RFC 8291 e firma ES256 RFC 8292; invio verso i soli servizi push noti; `404`/`410` tolgono la sottoscrizione), rotte `GET /api/push/key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe` in `server.js` (sottoscrizione legata alla persona della sessione; chiave privata e sottoscrizioni non escono in `/api/state`), invio su ogni notifica in-app (`sendPushForNotification`), `sw.js` con `push` e `notificationclick` (`?push=…` apre la schermata dell'ambito via `applyPushTarget` in `app.js`), pulsante «Avvisi sul telefono» in Canali e notifiche (`extras-channels.js`: il permesso si chiede al clic; su iPhone serve la schermata Home, iOS 16.4+).
