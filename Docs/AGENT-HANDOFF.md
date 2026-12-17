@@ -1,5 +1,11 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 17/12 · Centro comunicazioni: errori di canale e ripresa (NOT-06 · ramo `agent/not-06-comms-center`)
+
+- **Cosa c'è**: `extras-comms.js` aggiunge la scheda «Errori di invio» (canale, atleta, errore, quando, da `state.comms.log`) e il pulsante «Riprova» sulle consegne fallite; rotta `POST /api/comms/queue/retry` (`routes/planning.js`): solo staff, voce `failed` → tentativi azzerati, consegna subito con `ctx.deliverQueue` (`deliverQueueEntry`), salvataggio prima dell'esito (se fallisce rimette la voce com'era e toglie l'avviso in-app), audit `comms.retry` con esito; una voce non fallita risponde 409, una che non c'è 404, senza sessione 401, l'atleta 403.
+- **Prove**: `test/comms-retry.test.js` (errori in `/api/comms`, ripresa di una fallita, avviso in-app una volta, 401/403/404/409, audit). CI sul ramo da eseguire sullo SHA candidato.
+- **Resta**: browser/QA reale; NOT-06 per Slack/NOT-07 e team.
+
 ## Ripresa 17/12 · Webhook Strava: cancellazioni e accesso tolto (INT-02 · ramo `agent/int-02-strava-events`)
 
 - **Cosa c'è**: `integrations.stravaEventOf` distingue `sync` (create/update), `delete` (attività cancellata su Strava) e `disconnect` (`athlete` update con `authorized: 'false'`). Il webhook `POST /api/strava/webhook`: `delete` toglie l'attività dal diario locale (`removeStravaActivity`, solo `source: 'strava'`, con prefisso `strava_` o id nudo); `disconnect` chiude l'integrazione (`connected: false`, `revokedAt`, token buttati) anche se risulta già chiusa (`removeStravaAccess`); ogni azione salva prima di confermare (persist fallito → archivio com'era). Lo stesso evento ripetuto non cambia niente (idempotente: merge per id, filtro per id, accesso già chiuso).

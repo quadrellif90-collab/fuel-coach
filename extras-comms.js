@@ -127,22 +127,42 @@
     '</div>';
   }
 
+  function athleteName(id) {
+    var s = X.state();
+    var found = s && (s.athletes || []).find(function (a) { return a.id === id; });
+    return found ? String(found.name || id).split(' ')[0] : String(id || '');
+  }
+
   function queueTable(data) {
     var rows = (data.queue || []).slice(0, 40);
     if (!rows.length) return '';
-    var nameOf = function (id) {
-      var s = X.state();
-      var found = s && (s.athletes || []).find(function (a) { return a.id === id; });
-      return found ? found.name.split(' ')[0] : id;
-    };
     return '<div class="card"><div class="card-head"><h2>Consegne</h2>' +
         '<span class="hint" style="margin:0">ultime ' + rows.length + '</span></div>' +
       '<div class="table-wrap"><table class="table"><thead><tr><th>Atleta</th><th>Stato</th><th>Canali</th><th>Dettaglio</th></tr></thead><tbody>' +
       rows.map(function (row) {
-        return '<tr><td>' + esc(nameOf(row.athleteId)) + '</td>' +
+        var retry = row.status === 'failed'
+          ? '<button class="btn sm ghost" data-cm-retry-queue="' + esc(row.id) + '">Riprova</button>'
+          : '';
+        return '<tr><td>' + esc(athleteName(row.athleteId)) + '</td>' +
           '<td><span class="chan-pill ' + (row.status === 'sent' ? 'on' : (row.status === 'failed' ? 'flag-high' : '')) + '">' + esc(M.statusLabel(row.status)) + '</span></td>' +
           '<td>' + esc((row.channels || []).map(M.channelLabel).join(', ')) + '</td>' +
-          '<td>' + esc(row.error ? row.error.slice(0, 90) : (row.sentAt ? new Date(row.sentAt).toLocaleString('it-IT') : '—')) + '</td></tr>';
+          '<td>' + esc(row.error ? row.error.slice(0, 90) : (row.sentAt ? new Date(row.sentAt).toLocaleString('it-IT') : '—')) + ' ' + retry + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+
+  /* Gli errori di invio per canale, con il quando e l'atleta: lo staff trova
+     in un luogo chi non ha ricevuto, su quale canale e perché. */
+  function errorsCard(data) {
+    var rows = (data.log || []).slice(0, 40);
+    if (!rows.length) return '';
+    return '<div class="card"><div class="card-head"><h2>Errori di invio</h2>' +
+        '<span class="chip flag-high">' + rows.length + '</span></div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Quando</th><th>Atleta</th><th>Canale</th><th>Errore</th></tr></thead><tbody>' +
+      rows.map(function (row) {
+        return '<tr><td>' + esc(row.at ? new Date(row.at).toLocaleString('it-IT') : '—') + '</td>' +
+          '<td>' + esc(athleteName(row.athleteId)) + '</td>' +
+          '<td>' + esc(M.channelLabel(row.channel)) + '</td>' +
+          '<td>' + esc(String(row.error || '').slice(0, 120)) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
 
@@ -175,6 +195,7 @@
       composer(cache.data) +
       itemsTable(cache.data) +
       queueTable(cache.data) +
+      errorsCard(cache.data) +
       templatesCard(cache.data);
   }
 
@@ -332,6 +353,15 @@
         cache.at = 0;
         load(function () { FC.util.render(); });
       }).catch(function (error) { X.toast((error && error.message) || 'Esecuzione non riuscita', true); });
+      return;
+    }
+    var retryQueue = t.closest('[data-cm-retry-queue]');
+    if (retryQueue) {
+      api('POST', '/api/comms/queue/retry', { id: retryQueue.getAttribute('data-cm-retry-queue') }).then(function (r) {
+        X.toast(r && r.entry && r.entry.status === 'sent' ? 'Inviata' : 'Rimessa in coda: si riprova tra poco');
+        cache.at = 0;
+        load(function () { FC.util.render(); });
+      }).catch(function (error) { X.toast((error && error.message) || 'Riprova non riuscita', true); });
       return;
     }
     var pause = t.closest('[data-cm-pause]');

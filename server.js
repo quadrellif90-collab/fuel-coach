@@ -3209,6 +3209,9 @@ function routeContext(req, res, sess, pathname, searchParams) {
     },
     fire: function (trigger, athlete) { return fireTrigger(trigger, athlete); },
     runComms: function (options) { return runComms(options); },
+    /* Una voce della coda si consegna adesso: la usa la ripresa manuale di un
+       invio fallito, senza aspettare il giro del lavoro periodico. */
+    deliverQueue: function (entry) { return deliverQueueEntry(entry); },
     saveActivities: function (athlete, provider, activities) {
       return saveSyncedActivities(athlete, provider, activities);
     },

@@ -551,6 +551,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/calendar/intervals` | la seduta sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarla la aggiorna), e da lì all'orologio quando l'atleta collega il Garmin |
 | `GET /api/coach/news` | novità degli atleti per il coach |
 | `GET/POST /api/comms`, `/comms/templates`, `/comms/items`, `/comms/run` | comunicazioni e coda |
+| `POST /api/comms/queue/retry` | rimette in coda un invio fallito (tentativi azzerati) e lo consegna subito |
 | `GET/POST /api/notify-prefs` | canali per evento e fasce di silenzio |
 | `GET /api/connections`, `POST /api/connections/authorize` | stato e avvio dei collegamenti |
 | `POST /api/nutrition/keys`, `GET /api/nutrition/search` | chiavi personali e ricerca online |
