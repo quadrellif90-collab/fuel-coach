@@ -5989,6 +5989,24 @@
     openThemeScreen(theme, true);
   }
 
+  /* Un clic su un avviso Web Push apre l'app sulla schermata giusta: la
+     notifica porta il tipo (`?push=…`) e qui si sceglie dove portare la
+     persona. Per l'atleta è la scheda del suo spazio; per lo staff è la vista
+     dello stesso ambito (Inbox per i messaggi, Calendario per gli eventi). */
+  function applyPushTarget() {
+    var kind = '';
+    try { kind = new URLSearchParams(location.search).get('push') || ''; } catch (e) { kind = ''; }
+    if (!kind) return;
+    if (ROLE === 'atleta') {
+      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario' }[kind] || 'oggi';
+      if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(tab);
+      return;
+    }
+    if (kind === 'message' || kind === 'coaching') UI.view = 'inbox';
+    else if (kind === 'calendar') UI.view = 'calendario';
+    else if (kind === 'plan') UI.view = 'atleti';
+  }
+
   function boot() {
     bindChrome();
     if (window.FCTheme) window.FCTheme.boot();
@@ -6023,6 +6041,7 @@
         UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
         UI.day = 0;
         UI.view = isAdmin() ? 'admin' : 'atleti';
+        applyPushTarget();
         render();
         if (window.FCAthlete && window.FCAthlete.start) window.FCAthlete.start();
         window.addEventListener('focus', autoRefresh);

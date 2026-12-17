@@ -13,6 +13,9 @@
   var api = FC.util.api;
   var statusCache = null;
   var statusLoading = false;
+  /* Lo stato del Web Push di questa persona su questo browser (chiave e
+     sottoscrizione): si legge quando servono le impostazioni, non all'avvio. */
+  var pushCache = null;
   /* Il thread viene marcato letto una volta per atleta: senza questo, ogni
      ridisegno della scheda invierebbe una nuova richiesta. */
   var readSent = {};
@@ -238,6 +241,95 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Invio non riuscito', true); });
   }
 
+  /* ---------------- Web Push: avvisi ad app chiusa ---------------- */
+
+  function pushSupported() {
+    return typeof navigator !== 'undefined' && !!navigator.serviceWorker &&
+      typeof window !== 'undefined' && 'PushManager' in window &&
+      typeof Notification !== 'undefined';
+  }
+
+  /* La chiave pubblica arriva in base64url: il browser la vuole in byte. */
+  function pushKeyBytes(value) {
+    var text = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (text.length % 4) text += '=';
+    var raw = atob(text);
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+
+  function loadPush() {
+    return api('GET', '/api/push/key').then(function (data) {
+      pushCache = data && typeof data === 'object' ? data : null;
+      return pushCache;
+    }).catch(function () { pushCache = null; return null; });
+  }
+
+  /* Il permesso del browser non si chiede all'ingresso né qui: si chiede solo
+     quando la persona preme «Attiva». La riga dice cosa cambia e il limite
+     di iPhone (servono la schermata Home e iOS 16.4). */
+  function pushFields() {
+    var data = pushCache || {};
+    var supported = pushSupported();
+    var subscribed = !!data.subscribed;
+    var mode = subscribed ? 'Attivi su questo browser' : (supported ? 'Non attivi' : 'Non disponibili su questo browser');
+    return '<div class="list-row"><div style="flex:1"><b>Avvisi sul telefono</b> <span class="hint" style="margin:0">· ' + esc(mode) + '</span>' +
+      '<div class="hint" style="margin:0">' + (supported
+        ? (subscribed
+          ? 'Ricevi gli avvisi anche con l’app chiusa. Disattivali qui se non li vuoi più su questo browser.'
+          : 'Con l’app aperta gli avvisi restano nell’app. Attivali per riceverli anche ad app chiusa: il browser chiederà il permesso. Su iPhone serve l’app aggiunta alla schermata Home (iOS 16.4).')
+        : 'Questo browser non offre gli avvisi ad app chiusa: gli avvisi restano nell’app.') + '</div></div>' +
+      (supported && data.key
+        ? '<button class="btn sm' + (subscribed ? ' ghost' : '') + '" data-act="x-push-toggle">' + (subscribed ? 'Disattiva' : 'Attiva') + '</button>'
+        : '') +
+      '</div>';
+  }
+
+  function refreshPushBox() {
+    var host = X.byId('chanPush');
+    if (host) host.innerHTML = pushFields();
+  }
+
+  function enablePush() {
+    if (!pushSupported()) { X.toast('Avvisi ad app chiusa non disponibili su questo browser', true); return; }
+    loadPush().then(function (data) {
+      if (!data || !data.key) { X.toast('Chiave degli avvisi non disponibile: riprova più tardi', true); return; }
+      return Notification.requestPermission().then(function (permission) {
+        if (permission !== 'granted') { X.toast('Avvisi non consentiti dal browser', true); return; }
+        return navigator.serviceWorker.ready.then(function (registration) {
+          return registration.pushManager.getSubscription().then(function (current) {
+            if (current) return current;
+            return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(data.key) });
+          }).then(function (subscription) {
+            var payload = subscription && subscription.toJSON ? subscription.toJSON() : subscription;
+            return api('POST', '/api/push/subscribe', { subscription: payload }).then(function () {
+              pushCache = Object.assign({}, pushCache, { subscribed: true });
+              refreshPushBox();
+              X.toast('Avvisi ad app chiusa attivi');
+            });
+          });
+        });
+      });
+    }).catch(function (error) { X.toast((error && error.message) || 'Avvisi non attivati', true); });
+  }
+
+  function disablePush() {
+    if (!pushSupported()) return Promise.resolve();
+    return navigator.serviceWorker.ready.then(function (registration) {
+      return registration.pushManager.getSubscription().then(function (subscription) {
+        var endpoint = subscription && subscription.endpoint ? subscription.endpoint : '';
+        return (subscription ? subscription.unsubscribe() : Promise.resolve()).then(function () {
+          return api('POST', '/api/push/unsubscribe', endpoint ? { endpoint: endpoint } : {});
+        }).then(function () {
+          pushCache = Object.assign({}, pushCache, { subscribed: false });
+          refreshPushBox();
+          X.toast('Avvisi ad app chiusa disattivati');
+        });
+      });
+    }).catch(function (error) { X.toast((error && error.message) || 'Non disattivati', true); });
+  }
+
   /* ---------------- riquadro canali ---------------- */
 
   function modal() {
@@ -260,7 +352,7 @@
     var mailData = isAdmin
       ? api('GET', '/api/email-config').catch(function () { return null; })
       : Promise.resolve(null);
-    Promise.all([api('GET', '/api/channels'), webhookData, mailData]).then(function (out) {
+    Promise.all([api('GET', '/api/channels'), webhookData, mailData, loadPush()]).then(function (out) {
       var data = out[0] || {};
       var adminData = out[1];
       var mailCfg = out[2];
@@ -311,6 +403,9 @@
 
         '<div class="section-title">Suono e avvisi</div>' +
         soundFields() +
+
+        '<div class="section-title">Avvisi ad app chiusa</div>' +
+        '<div id="chanPush">' + pushFields() + '</div>' +
 
         (isAdmin ? webhookBox(adminData) : '') +
 
@@ -711,6 +806,7 @@
     else if (name === 'x-telegram-link') telegramLink();
     else if (name === 'x-telegram-verify') telegramVerify();
     else if (name === 'x-notify-settings') soundModal();
+    else if (name === 'x-push-toggle') { if ((pushCache || {}).subscribed) disablePush(); else enablePush(); }
     else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
     else if (name === 'x-sound-test') { X.savePrefs(readSoundPrefs()); X.playSound(); }
     else if (name === 'x-desktop-ask') {

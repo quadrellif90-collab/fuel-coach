@@ -40,9 +40,12 @@ coprono.
 | **Recupero amministratore senza email** | `server.js` · `POST /api/ops/reset-passwords` con `x-backup-token` e `{"confirm":"RESET"}` | c'è: non serve né email né link |
 | **Preferenze per canale** | `channels.js` · `pref: {email, telegram, whatsapp, app}` | c'è, con `app` acceso di default |
 
-Manca **una cosa sola** perché le notifiche arrivino anche ad app chiusa:
-il **Web Push**. Oggi `sw.js` ha `install`, `activate`, `fetch` e `message`, ma
-**non** un handler `push` e non c'è nessuna sottoscrizione VAPID.
+Il **Web Push** c'è dal 17/12/2026 (NOT-02): `push.js` con le chiavi VAPID
+salvate nell'archivio, le rotte `/api/push/*`, `sw.js` con `push` e
+`notificationclick`, l'invio per ogni notifica in-app e il pulsante «Avvisi sul
+telefono» in Canali e notifiche (il permesso si chiede al clic). Resta la prova
+reale con app chiusa su un browser supportato; su iPhone serve l'app nella
+schermata Home (iOS 16.4+).
 
 ---
 

@@ -1,5 +1,11 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 17/12 · Web Push ad app chiusa (NOT-02 · ramo `agent/not-02-web-push`)
+
+- **Cosa c'è**: `push.js` (chiavi VAPID una volta per installazione, salvate in `state.pushKeys`; cifratura aes128gcm RFC 8291 e firma ES256 RFC 8292; invio verso i soli servizi push noti; `404`/`410` tolgono la sottoscrizione), rotte `GET /api/push/key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe` in `server.js` (sottoscrizione legata alla persona della sessione; chiave privata e sottoscrizioni non escono in `/api/state`), invio su ogni notifica in-app (`sendPushForNotification`), `sw.js` con `push` e `notificationclick` (`?push=…` apre la schermata dell'ambito via `applyPushTarget` in `app.js`), pulsante «Avvisi sul telefono» in Canali e notifiche (`extras-channels.js`: il permesso si chiede al clic; su iPhone serve la schermata Home, iOS 16.4+).
+- **Prove**: `test/push.test.js` (esempio RFC 8291 identico, VAPID, sottoscrizione, 404/410, sendAll), `test/push-http.test.js` (chiave, sottoscrizione, revoca che non tocca gli altri, sopravvivenza al riavvio, chiave privata mai in `/api/state`), `test/service-worker.test.js` (push e clic). CI sul ramo da eseguire sullo SHA candidato prima del merge.
+- **Da verificare in QA reale** (non automatizzabile qui): notifica ad app chiusa su Chromium/Firefox e iPhone con PWA installata; `404`/`410` reale che toglie la sottoscrizione; clic che apre `?push=…` sull'ambito giusto. D-03 resta del titolare; aggiornare `Docs/binario-c/INT-01-matrice-servizi.md` quando la prova reale è fatta.
+
 ## Chiusura Tranche U · 17 dicembre 2026 (su `main`)
 
 - **Produzione**: 5.69.3 (merge PR #30, `0880727`, deploy `dep-dchptpqvcj2c738ma61g` `live`); `/healthz` → `{"ok":true,"version":"5.69.3","ready":true}`.

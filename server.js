@@ -54,6 +54,7 @@ const nutritionBook = require('./nutrition.js');
 const passkeyRoutes = require('./routes/passkeys.js');
 const publicRoutes = require('./routes/public.js');
 const fieldcrypto = require('./fieldcrypto.js');
+const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
@@ -1751,6 +1752,10 @@ function sanitizeStateForClient(stateObj) {
     delete out.coachProfile.contact.linkCode;
     delete out.coachProfile.contact.linkCodeExpiresAt;
   }
+  /* Le chiavi VAPID (privata compresa) e le sottoscrizioni dei browser
+     restano sul server: al browser non servono, e la privata non deve uscire. */
+  delete out.pushKeys;
+  delete out.pushSubscriptions;
   delete out.adminProfile;
   return out;
 }
@@ -2211,6 +2216,9 @@ function pushNotificationTo(kind, targetId, text, meta) {
   };
   state.notifications.push(item);
   if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
+  /* La stessa notizia va anche sul telefono, se quella persona ha una
+     sottoscrizione Web Push: non si aspetta l'invio per rispondere. */
+  void sendPushForNotification(item);
   return item;
 }
 
@@ -2262,6 +2270,88 @@ function channelsAvailable() {
     whatsapp: !!status.whatsapp.configured,
     slack: true
   };
+}
+
+/* ---------------- Web Push: chiavi, sottoscrizioni, invio ---------------- */
+/* Le chiavi VAPID sono una per installazione e stanno nell'archivio: una
+   reinstallazione non invalida le sottoscrizioni già prese dai browser. */
+function ensurePushKeys() {
+  if (!state) return false;
+  if (pushBook.validVapid(state.pushKeys)) return false;
+  state.pushKeys = pushBook.generateVapid();
+  return true;
+}
+
+function pushVapid() {
+  if (!state) return null;
+  if (!pushBook.validVapid(state.pushKeys)) state.pushKeys = pushBook.generateVapid();
+  return state.pushKeys;
+}
+
+function pushSubscriptions() {
+  if (!state) return [];
+  if (!Array.isArray(state.pushSubscriptions)) state.pushSubscriptions = [];
+  return state.pushSubscriptions;
+}
+
+/* Chi riceve gli avvisi con questa sessione: la riga dello staff (coach,
+   nutrizionista, nutricoach, amministratore dello staff), l'atleta, oppure
+   l'account storico coach/amministratore senza riga staff. È lo stesso
+   identificativo che usano le notifiche in-app (`pushNotificationTo`). */
+function pushTargetOf(sess) {
+  if (!sess) return '';
+  if (sess.staffId) return String(sess.staffId);
+  if (sess.role === 'atleta') return String(sess.athleteId || '');
+  if (sess.role === 'coach') return 'coach';
+  if (sess.role === 'admin') return 'admin';
+  return '';
+}
+
+/* La sottoscrizione riceve questa notifica? Per l'atleta e per le righe
+   staff il destinatario è l'identificativo della persona; le notifiche del
+   coach (`to: 'coach'`) arrivano anche a chi fa il coach con una riga staff. */
+function pushMatches(row, to) {
+  if (!row || !to) return false;
+  if (row.target === to) return true;
+  if (to !== 'coach') return false;
+  const staffRow = (Array.isArray(state.staff) ? state.staff : []).find(function (item) {
+    return item && String(item.id || '') === String(row.target || '');
+  });
+  return !!(staffRow && ['coach', 'nutricoach', 'admin'].indexOf(String(staffRow.role || '')) >= 0);
+}
+
+/* Contatto per il claim `sub` del JWT: quello dichiarato in VAPID_SUBJECT,
+   altrimenti l'indirizzo pubblico del sito se noto. */
+function pushSubject() {
+  return String(process.env.VAPID_SUBJECT || '').trim() || publicBaseUrl() || '';
+}
+
+/* La notifica in-app è entrata: chi ha una sottoscrizione del browser la
+   riceve anche ad app chiusa. Non blocca il chiamante; le sottoscrizioni che
+   il servizio push non conosce più (404/410) si tolgono e si salva. */
+async function sendPushForNotification(item) {
+  if (!state || !item || !item.to) return;
+  const target = String(item.to);
+  const rows = pushSubscriptions().filter(function (row) { return row && pushMatches(row, target); });
+  if (!rows.length) return;
+  const vapid = pushVapid();
+  if (!vapid) return;
+  const kind = String(item.kind || 'message');
+  const payload = JSON.stringify({
+    title: 'Fuel Coach',
+    body: String(item.text || '').slice(0, 400),
+    kind: kind,
+    tag: String(item.id || 'fuel-coach'),
+    url: '/?push=' + encodeURIComponent(kind)
+  });
+  const outcome = await pushBook.sendAll(rows, payload, { vapid: vapid, subject: pushSubject() });
+  if (outcome.gone.length) {
+    state.pushSubscriptions = (state.pushSubscriptions || []).filter(function (row) {
+      return row && outcome.gone.indexOf(String(row.id || '')) < 0;
+    });
+    state.updatedAt = Date.now();
+    await persist();
+  }
 }
 
 function todayVariables(athlete, extra) {
@@ -5526,6 +5616,81 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
+  /* ==================== Web Push (avvisi ad app chiusa) ==================== */
+  /* La chiave pubblica VAPID serve al browser per sottoscriversi; la
+     sottoscrizione resta legata alla persona della sessione. Il permesso del
+     browser non si chiede qui: lo chiede l'app quando l'utente lo decide. */
+  if (pathname === '/api/push/key' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    const vapid = pushVapid();
+    const target = pushTargetOf(sess);
+    return sendJson(res, 200, {
+      key: vapid ? vapid.publicKey : '',
+      subscribed: pushSubscriptions().some(function (row) { return row && pushMatches(row, target); })
+    });
+  }
+
+  if (pathname === '/api/push/subscribe' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const clean = pushBook.normalizeSubscription(body.subscription || body);
+    if (clean.error) return sendJson(res, 400, { error: clean.error });
+    const target = pushTargetOf(sess);
+    if (!target) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const vapid = pushVapid();
+    if (!vapid) return sendJson(res, 503, { error: 'chiave push non disponibile: riprova tra poco' });
+    const rows = pushSubscriptions();
+    const before = rows.map(function (row) { return Object.assign({}, row); });
+    const now = Date.now();
+    const existing = rows.find(function (row) { return row && row.endpoint === clean.subscription.endpoint; });
+    const row = existing || { id: 'pw_' + crypto.randomBytes(5).toString('hex'), created: now };
+    row.target = target;
+    row.endpoint = clean.subscription.endpoint;
+    row.p256dh = clean.subscription.p256dh;
+    row.auth = clean.subscription.auth;
+    row.updatedAt = now;
+    if (!existing) {
+      rows.push(row);
+      if (rows.length > 500) state.pushSubscriptions = rows.slice(-500);
+    }
+    state.updatedAt = now;
+    if (!(await persist())) {
+      state.pushSubscriptions = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    }
+    audit(auditFrom(req, sess, 'push.subscribe', target, { ok: true, created: !existing }));
+    return sendJson(res, 200, { ok: true, subscribed: true });
+  }
+
+  if (pathname === '/api/push/unsubscribe' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    /* Con l'indirizzo si toglie quella sottoscrizione; senza, tutte quelle
+       della persona. Le sottoscrizioni di un altro non si toccano. */
+    const endpoint = pushBook.allowedEndpoint(body.endpoint || '');
+    const target = pushTargetOf(sess);
+    const rows = pushSubscriptions();
+    const before = rows.map(function (row) { return Object.assign({}, row); });
+    let removed = 0;
+    state.pushSubscriptions = rows.filter(function (row) {
+      if (!row || row.target !== target) return true;
+      if (endpoint && row.endpoint !== endpoint) return true;
+      removed += 1;
+      return false;
+    });
+    const still = pushSubscriptions().some(function (row) { return row && row.target === target; });
+    if (!removed) return sendJson(res, 200, { ok: true, removed: 0, subscribed: still });
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.pushSubscriptions = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
+    }
+    audit(auditFrom(req, sess, 'push.unsubscribe', target, { ok: true, removed: removed }));
+    return sendJson(res, 200, { ok: true, removed: removed, subscribed: still });
+  }
+
   /* Opzioni e contatti personali: ogni lato configura i propri canali. */
   /* SEC-07: i canali personali sono di coach, amministratore (contatto
      separato) e atleta, come dicono i permessi (`channels:self`). Il
@@ -8547,7 +8712,9 @@ function ensureDefaults() {
   const adminSeeded = ensureAdminPass();
   const recipes = ensureRecipeCatalog();
   const foods = ensureFoodCatalog();
-  return reset || seeded || adminSeeded || recipes || foods;
+  /* Le chiavi VAPID nascono al primo avvio e restano nell'archivio. */
+  const push = ensurePushKeys();
+  return reset || seeded || adminSeeded || recipes || foods || push;
 }
 
 function scheduleRemoteRecovery() {
