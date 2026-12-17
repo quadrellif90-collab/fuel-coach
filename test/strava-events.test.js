@@ -22,7 +22,11 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
   const coachPass = crypto.randomBytes(18).toString('hex');
   const adminPass = crypto.randomBytes(18).toString('hex');
   const secretKey = crypto.randomBytes(32).toString('hex');
-  const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '', FC_SECRET_KEY: secretKey };
+  /* Il lavoro periodico spento: al riavvio l'integrazione Strava di prova è
+     collegata, e `runScheduledWork({ withSync: true })` all'avvio manderebbe
+     il token finto a Strava e potrebbe salvare risultati di sync mentre
+     girano le prove. Niente rete, niente archivio che dipende da fuori. */
+  const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '', FC_SECRET_KEY: secretKey };
   const base = 'http://127.0.0.1:' + port;
   let child;
   async function stop() { if (child && child.exitCode == null) { const done = once(child, 'exit'); child.kill('SIGTERM'); await done; } }
@@ -51,6 +55,10 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
   }
 
   await start();
+  /* Si spegne prima di toccare l'archivio: il lavoro periodico o un timer
+     dell'audit del server acceso riscriverebbero lo stato in memoria sopra
+     le modifiche, e la prova diventerebbe incerta. */
+  await stop();
   const stateFile = path.join(directory, 'state.json');
   const local = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const athleteId = local.athletes[0].id;
@@ -69,7 +77,6 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
     { id: 'intervals_101', source: 'intervals', date: '2026-12-14', name: 'Seduta Intervals', sport: 'ciclismo' }
   ];
   fs.writeFileSync(stateFile, JSON.stringify(local));
-  await stop();
   await start();
   const coach = await login('coach', coachPass);
 

@@ -137,16 +137,18 @@ test('F-008: la finestra dell’amministratore si apre una volta, solo nelle con
   const info = await expired.request('GET', '/api/login-info');
   assert.equal(info.body.adminPasswordGenerated, true, 'all’avvio la password è generata');
   /* Il primo avvio tiene lo stato in memoria: una scrittura vera lo mette
-     nell'archivio, e solo allora se ne legge la data. */
+     nell'archivio, e solo allora se ne legge la data. Si spegne prima di
+     toccare l'archivio: un timer dell'audit (100 ms) o una scrittura del
+     server riscriverebbe la data recente sopra quella spostata. */
   const coach = (await expired.request('POST', '/api/login', { user: 'coach', pass: coachPass })).body.token;
   assert.ok(coach, 'il coach entra');
   assert.equal((await expired.request('POST', '/api/groups', { name: 'QA finestra' }, coach)).status, 200,
     'una scrittura crea l’archivio');
+  await expired.stop();
   const stored = JSON.parse(fs.readFileSync(expired.file(), 'utf8'));
   assert.ok(stored && stored.adminPass && stored.adminPass.createdAt, 'l’archivio dice quando è stata generata');
   stored.adminPass.createdAt = Date.now() - 73 * 3600 * 1000;
   fs.writeFileSync(expired.file(), JSON.stringify(stored));
-  await expired.stop();
   await expired.start({ COACH_PASSWORD: coachPass });
   const tooLate = await expired.request('POST', '/api/admin-claim', { coachPass, newPass });
   assert.equal(tooLate.status, 409, 'dopo 72 ore la finestra è chiusa');
