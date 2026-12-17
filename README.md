@@ -206,6 +206,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | bot Telegram per notifiche e messaggi in ingresso | vuoto |
 | `TELEGRAM_WEBHOOK_SECRET` | segreto condiviso con Telegram per il webhook | derivato dal server |
 | `PUBLIC_BASE_URL` | indirizzo pubblico per registrare da solo il webhook del bot; su Render vale `RENDER_EXTERNAL_URL` | vuoto |
+| `VAPID_SUBJECT` | contatto (`mailto:` o `https://`) nel JWT degli avvisi Web Push; le chiavi VAPID si generano da sole e stanno nell'archivio | indirizzo pubblico del sito |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | invio WhatsApp Cloud API facoltativo | vuoto |
 | `WHATSAPP_VERIFY_TOKEN` | verifica della challenge GET Meta | vuoto |
 | `WHATSAPP_APP_SECRET` | firma HMAC-SHA256 dei POST del webhook WhatsApp | vuoto; senza, il webhook risponde 503 |
@@ -541,6 +542,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `GET /api/athlete/week` | foglio stampabile della settimana dell'atleta, senza dati di salute |
 | `GET /api/calendar/<token>.ics` | feed iCalendar del calendario di un atleta (pubblico, protetto dal token) |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
+| `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | avvisi ad app chiusa (Web Push): chiave pubblica VAPID, sottoscrizione del browser e revoca, legate alla persona della sessione |
 | `GET /api/health/summary` | misure, esami, visite, infortuni dell'atleta |
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |

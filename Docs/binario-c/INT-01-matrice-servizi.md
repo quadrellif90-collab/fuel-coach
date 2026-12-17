@@ -301,12 +301,33 @@ L'unica evidenza reale nota da lavori precedenti è la configurazione email
 - **Prossima prova:** NOT-07 — test collegamento UI, timeout, stato coerente.
 - **Chiusura:** UI e comportamento coincidono.
 
-### Web Push — A
-- **Codice:** nessun VAPID, subscription o handler push/click in `sw.js`
-  (grep vuoto). PWA installabile e share target presenti, push no.
-- **Claim consentito:** nessuno. **Non consentito:** «notifiche push».
-- **Blocchi:** D-03 (canale principale), supporto browser/iOS PWA.
-- **Prossima prova:** NOT-02 — VAPID, subscription, opt-in, revoca, QA app chiusa.
+### Web Push — C+O, prova reale ad app chiusa non fatta (NOT-02)
+- **Codice:** `push.js` (chiavi VAPID generate una volta e salvate
+  nell'archivio; cifratura aes128gcm RFC 8291 provata con l'esempio del
+  RFC; firma ES256 RFC 8292; invio solo verso i servizi push noti; `404` e
+  `410` tolgono la sottoscrizione), rotte `GET /api/push/key`,
+  `POST /api/push/subscribe`, `POST /api/push/unsubscribe` (legate alla
+  persona della sessione), `sw.js` con `push` e `notificationclick`
+  (`?push=…` apre la schermata dell'ambito), invio per ogni notifica in-app,
+  pulsante «Avvisi sul telefono» in Canali e notifiche (il permesso si chiede
+  al clic, con il limite di iPhone scritto lì).
+- **Prova:** `test/push.test.js` (RFC 8291, VAPID, sottoscrizione, 410),
+  `test/push-http.test.js` (chiave, sottoscrizione, revoca, sopravvivenza al
+  riavvio, chiave privata mai in `/api/state`), `test/service-worker.test.js`
+  (push e clic).
+- **Claim consentito:** «Avvisi ad app chiusa predisposti (Web Push), con
+  attivazione dalle impostazioni; prova reale in corso». **Non consentito:**
+  «notifiche push garantite su iPhone senza installare l’app» (su iOS serve
+  l’app nella schermata Home, iOS 16.4+).
+- **Blocchi:** prova reale con un browser supportato e un servizio push
+  raggiungibile (QA ad app chiusa, computer e telefono); su iOS serve la PWA
+  installata.
+- **Privacy:** l’indirizzo push e le chiavi del browser restano sul server;
+  il testo della notifica passa dal servizio push del browser (minimizzare i
+  dati sanitari).
+- **Prossima prova:** QA reale ad app chiusa (Chromium e Firefox; iPhone con
+  PWA installata), `404`/`410` che toglie la sottoscrizione, clic che apre
+  `?push=…`.
 - **Chiusura:** notifica reale app chiusa su browser supportato.
 
 ---

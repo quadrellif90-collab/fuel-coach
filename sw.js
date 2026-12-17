@@ -129,3 +129,45 @@ self.addEventListener('message', function (event) {
   if (event.data === 'skip-waiting') self.skipWaiting();
   if (event.data === 'purge-private-data') event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.indexOf('fuel-coach-state-') === 0).map(k => caches.delete(k)))));
 });
+
+/* Web Push: il messaggio arriva cifrato al service worker e la notifica si
+   vede anche ad app chiusa. Il testo e la destinazione vengono dal server;
+   senza dati si mostra comunque «Fuel Coach». */
+self.addEventListener('push', function (event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; }
+  catch (e) { data = { body: event.data ? String(event.data.text() || '') : '' }; }
+  if (!data || typeof data !== 'object') data = {};
+  event.waitUntil(self.registration.showNotification(String(data.title || 'Fuel Coach'), {
+    body: String(data.body || ''),
+    tag: String(data.tag || 'fuel-coach'),
+    data: { url: String(data.url || '/') }
+  }));
+});
+
+/* Il clic apre l'app sull'indirizzo che il server ha indicato (?push=…):
+   se una finestra di Fuel Coach è già aperta la riporta davanti e la porta
+   lì, altrimenti ne apre una nuova. */
+self.addEventListener('notificationclick', function (event) {
+  var notification = event.notification || {};
+  var data = notification.data && typeof notification.data === 'object' ? notification.data : {};
+  var target = self.location.origin + '/';
+  try { target = new URL(String(data.url || '/'), self.location.origin).href; } catch (e) { target = self.location.origin + '/'; }
+  if (notification.close) notification.close();
+  event.waitUntil((async function () {
+    var all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (var i = 0; i < all.length; i += 1) {
+      var client = all[i];
+      if (!client || !client.url) continue;
+      var origin = '';
+      try { origin = new URL(client.url).origin; } catch (e) { origin = ''; }
+      if (origin !== self.location.origin) continue;
+      if (client.focus) await client.focus();
+      if (client.url !== target && client.navigate) {
+        try { await client.navigate(target); } catch (e) { /* resta dov'è */ }
+      }
+      return;
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
