@@ -116,7 +116,7 @@ consenso, altrimenti il check-in non passa.
 - **Schemi** — piani alimentari con correzione calorie e alternative.
 - **Alimenti** — libreria con fonti e verifica.
 - **Ricette** — ricette condivise con gli atleti.
-- **Evidenze** — articoli scientifici salvati.
+- **Evidenze** — articoli scientifici salvati, da collegare a schemi, alimenti, ricette, protocolli gara e note sull'andamento; dal contesto si ritrovano le «Evidenze collegate».
 - **Analytics** — numeri di utilizzo.
 - **Integrazioni** — servizi di allenamento e nutrizionali, con stato e costo.
 - **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica.

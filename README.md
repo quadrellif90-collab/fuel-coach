@@ -111,6 +111,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
 - **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
+- **Evidenze**: ricerca PubMed/NCBI e libreria salvata; ogni citazione si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota sull'andamento e dal contesto decisionale si ritrova («Evidenze collegate»); il salvataggio per differenza la riconosce dal PMID (F-064)
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
 - **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
@@ -515,6 +516,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | File | Ruolo |
 |---|---|
 | `health.js` | parametri, infortuni, visite, import |
+| `evidence.js` | evidenze PubMed legate a schemi, alimenti, ricette, protocolli gara e note |
 | `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
 | `attachments.js` | allegati su Supabase Storage o su disco |
 | `calendar.js` | eventi, ricorrenze, conflitti, promemoria |

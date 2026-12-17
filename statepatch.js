@@ -21,7 +21,13 @@ function canonical(value) {
 }
 
 function keyOf(item) {
-  return item && item.id != null ? String(item.id) : '';
+  if (!item || typeof item !== 'object') return '';
+  if (item.id != null) return String(item.id);
+  /* Un'evidenza PubMed non ha `id` ma il PMID: la chiave è la stessa che
+     calcola `evidence.js` (`studyId`), così anche le voci salvate prima
+     entrano nel salvataggio per differenza e si legano ai contesti. */
+  if (item.pmid != null) return 'pmid_' + String(item.pmid);
+  return '';
 }
 
 /* Due voci sono diverse solo se una chiave che hanno **in comune** è cambiata.
@@ -101,7 +107,7 @@ function merge(current, patch, options) {
       /* La voce esiste già: se un campo che il client conosce è cambiato anche
          sul server, qualcun altro l'ha modificato nel frattempo. */
       if (raw.base !== undefined && differs(raw.base, list[at])) {
-        conflicts.push({ collection: name, id: item.id, name: String(item.name || '') });
+        conflicts.push({ collection: name, id: item.id != null ? item.id : (item.pmid || ''), name: String(item.name || item.title || '') });
         return;
       }
       list[at] = item;

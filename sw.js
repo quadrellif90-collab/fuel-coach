@@ -33,6 +33,7 @@ const STATIC_ASSETS = [
   '/comms.js',
   '/recipes.js',
   '/portions.js',
+  '/evidence.js',
   '/install.js',
   '/extras.js',
   '/extras-governance.js',

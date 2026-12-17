@@ -212,11 +212,23 @@
     return '/api/athlete/report?athleteId=' + encodeURIComponent(athleteId) + '&month=' + month;
   }
 
-  function annotationRows(list) {
+  /* Le note sull'andamento: ognuna porta le evidenze PubMed collegate
+     (HEALTH-04), così la decisione si ritrova accanto al motivo che l'ha
+     mossa. L'atleta vede le note ma non la libreria delle evidenze. */
+  function annotationRows(list, athleteId) {
     var rows = Array.isArray(list) ? list.slice(-8).reverse() : [];
     if (!rows.length) return '<p class="hint" style="margin:6px 0 0">Nessuna nota: il coach può spiegare qui cosa ha mosso la linea (taglio, gara, influenza).</p>';
     return '<ul style="margin:6px 0 0;padding-left:16px">' + rows.map(function (row) {
-      return '<li style="margin:4px 0"><b>' + esc(row.date) + '</b> — ' + esc(row.text) + '</li>';
+      var linked = '';
+      if (athleteId && FC.evidence && FC.evidence.block && window.FCEvidence) {
+        linked = FC.evidence.block(
+          'notes',
+          window.FCEvidence.targetKey('notes', athleteId, row.id),
+          'Evidenze collegate a questa nota sull’andamento.',
+          { details: true }
+        );
+      }
+      return '<li style="margin:4px 0"><b>' + esc(row.date) + '</b> — ' + esc(row.text) + linked + '</li>';
     }).join('') + '</ul>';
   }
 
@@ -249,7 +261,7 @@
   function annotationsCard(a) {
     if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
     return '<div class="card"><div class="card-head"><h2>Note sull’andamento</h2></div>' +
-        annotationRows(a.annotations) +
+        annotationRows(a.annotations, a.id) +
         '<div class="grid g2" style="margin-top:8px">' +
           '<label class="field"><span>Data</span><input class="input" id="govAnnDate" type="date" value="' + esc(FC.util.today() || '') + '"></label>' +
           '<label class="field"><span>Nota visibile all’atleta</span><input class="input" id="govAnnText" maxlength="300" placeholder="es. inizio taglio, settimana di gara…"></label>' +

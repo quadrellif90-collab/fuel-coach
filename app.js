@@ -248,13 +248,24 @@
     }).join(',') + '}';
   }
 
+  /* La chiave di una voce nel salvataggio per differenza: `id` quando c'è
+     (atleti, schemi, alimenti…), altrimenti il PMID di un'evidenza PubMed,
+     che di `id` è priva. Lo stesso calcolo sta in `statepatch.js` (`keyOf`). */
+  function diffKey(item) {
+    if (!item || typeof item !== 'object') return '';
+    if (item.id != null) return String(item.id);
+    if (item.pmid != null) return 'pmid_' + String(item.pmid);
+    return '';
+  }
+
   /* Fotografia delle voci appena lette dal server: è il termine di paragone. */
   function snapshotLoaded() {
     LOADED = {};
     DIFF_COLLECTIONS.forEach(function (name) {
       var map = {};
       (Array.isArray(S[name]) ? S[name] : []).forEach(function (item) {
-        if (item && item.id != null) map[String(item.id)] = canonical(item);
+        var key = diffKey(item);
+        if (key) map[key] = canonical(item);
       });
       LOADED[name] = map;
     });
@@ -270,15 +281,16 @@
       var seen = {};
       var upsert = [];
       now.forEach(function (item) {
-        if (!item || item.id == null) return;
-        var key = String(item.id);
+        var key = diffKey(item);
+        if (!key) return;
         seen[key] = true;
         var json = canonical(item);
         if (base[key] === json) return;
         /* Con `base` il server riconosce una voce che qualcun altro ha già
            cambiato; senza (voce nuova) la aggiunge. */
-        if (base[key] !== undefined) upsert.push({ id: item.id, base: JSON.parse(base[key]), item: item });
-        else upsert.push({ id: item.id, item: item });
+        var label = item.id != null ? item.id : (item.pmid || '');
+        if (base[key] !== undefined) upsert.push({ id: label, base: JSON.parse(base[key]), item: item });
+        else upsert.push({ id: label, item: item });
       });
       var remove = Object.keys(base).filter(function (key) { return !seen[key]; });
       if (upsert.length || remove.length) {
@@ -423,6 +435,15 @@
     if (!Array.isArray(S.schemes)) S.schemes = [];
     if (!Array.isArray(S.athletes)) S.athletes = [];
     if (!Array.isArray(S.savedStudies)) S.savedStudies = [];
+    /* Un'evidenza PubMed prende l'identificativo stabile dal PMID e i
+       collegamenti noti: senza `id` il salvataggio per differenza non la
+       mandava al server (F-064), e il collegamento a uno schema, un alimento,
+       una ricetta, un protocollo gara o una nota si perdeva. */
+    if (window.FCEvidence) {
+      S.savedStudies = S.savedStudies.map(function (study) {
+        return window.FCEvidence.cleanStudy(study);
+      }).filter(Boolean);
+    }
     if (!Array.isArray(S.groups)) S.groups = [];
     if (!Array.isArray(S.notifications)) S.notifications = [];
     if (!Array.isArray(S.recipes)) S.recipes = [];
@@ -594,6 +615,13 @@
     athlete: athlete, athleteById: athleteById, schemeById: schemeById, foodById: foodById,
     computeDay: computeDay, dayTarget: dayTarget, macroTargets: macroTargets, nutr: nutr,
     zeroN: zeroN, schemeMacros: schemeMacros
+  };
+  /* Le evidenze collegate ai contesti decisionali: le viste aggiuntive
+     (ricette, protocolli gara, note sull'andamento) disegnano lo stesso
+     riquadro dell'app, con la stessa logica di evidence.js. */
+  FC.evidence = {
+    block: function (kind, targetId, note, options) { return evidenceBlock(kind, targetId, note, options); },
+    body: function (kind, targetId) { return evidenceBody(kind, targetId); }
   };
   FC.render = {
     integrations: function (a) { return integrationsCard(a); },
@@ -1686,6 +1714,107 @@
   }
 
   /* ===================== letteratura scientifica ===================== */
+  /* Un'evidenza salvata si lega a uno schema, un alimento, una ricetta, un
+     protocollo gara o una nota sull'andamento: dal contesto decisionale la si
+     ritrova, e qui si vede a cosa è legata. La logica pura sta in evidence.js
+     (`FCEvidence`). */
+  function evidenceItemHtml(study, kind, targetId) {
+    var book = window.FCEvidence;
+    if (!book || !study) return '';
+    var key = book.studyId(study);
+    var meta = [study.year, study.journal].filter(Boolean).map(esc).join(' · ');
+    var href = safeHref(book.pubmedUrl(study) || study.url);
+    return '<div class="saved-study"><div class="grow"><b style="overflow-wrap:anywhere">' +
+        esc(study.title || 'Titolo non disponibile') + '</b>' +
+        '<div class="hint" style="margin:0">' + (meta ? meta + ' · ' : '') + 'PMID ' + esc(study.pmid || '—') + '</div></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        (href !== '#' ? '<a class="btn ghost sm" href="' + href + '" target="_blank" rel="noopener noreferrer">Apri</a>' : '') +
+        (kind ? '<button class="btn ghost danger sm" data-evidence-unlink="' + esc(kind + '|' + targetId + '|' + key) + '" aria-label="Togli evidenza dal contesto">Togli</button>' : '') +
+      '</div></div>';
+  }
+
+  function evidenceBody(kind, targetId) {
+    var book = window.FCEvidence;
+    if (!book || !S) return '';
+    var linked = book.linkedStudies(S, kind, targetId);
+    var saved = S.savedStudies || [];
+    var linkedKeys = {};
+    linked.studies.forEach(function (study) { linkedKeys[book.studyId(study)] = true; });
+    var rows = linked.studies.map(function (study) {
+      return evidenceItemHtml(study, kind, targetId);
+    }).join('');
+    var choices = saved.filter(function (study) { return !linkedKeys[book.studyId(study)]; });
+    var pick = '';
+    if (choices.length) {
+      pick = '<label class="field" style="margin:8px 0 0"><span>Collega un’evidenza salvata</span>' +
+        '<select class="input" data-evidence-pick="' + esc(kind + '|' + targetId) + '">' +
+          '<option value="">— scegli un articolo dalla libreria Evidenze —</option>' +
+          choices.map(function (study) {
+            return '<option value="' + esc(book.studyId(study)) + '">' +
+              esc(String(study.title || 'Titolo non disponibile').slice(0, 90)) +
+              (study.year ? ' · ' + esc(study.year) : '') + ' · PMID ' + esc(study.pmid || '') + '</option>';
+          }).join('') +
+        '</select></label>';
+    } else if (!saved.length) {
+      pick = '<p class="hint" style="margin:6px 0 0">Nessuna evidenza salvata: cerca un articolo qui in Evidenze e salvalo in libreria.</p>';
+    } else if (linked.total > linked.studies.length) {
+      pick = '<p class="hint" style="margin:6px 0 0">Altre ' + (linked.total - linked.studies.length) + ' evidenze collegate non sono mostrate qui.</p>';
+    }
+    return (rows || '<p class="hint" style="margin:4px 0 0">Nessuna evidenza collegata a questo contesto.</p>') + pick;
+  }
+
+  function evidenceBlock(kind, targetId, note, options) {
+    if (!window.FCEvidence || !S || !isStaff()) return '';
+    var o = options || {};
+    var key = kind + '|' + targetId;
+    var body = '<div data-evidence-body="' + esc(key) + '">' + evidenceBody(kind, targetId) + '</div>';
+    if (o.details) {
+      var total = window.FCEvidence.linkedStudies(S, kind, targetId).total;
+      return '<details class="evidence-card" data-evidence-box="' + esc(key) + '" style="margin-top:6px">' +
+        '<summary class="hint" style="cursor:pointer">Evidenze collegate (<span data-evidence-count="' + esc(key) + '">' + total + '</span>)</summary>' +
+        (note ? '<p class="hint" style="margin:4px 0 0">' + esc(note) + '</p>' : '') + body + '</details>';
+    }
+    if (o.flat) {
+      return '<div class="evidence-card" data-evidence-box="' + esc(key) + '" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">' +
+        '<div class="row between wrap" style="gap:8px"><b>Evidenze collegate</b><span class="hint" style="margin:0">PubMed</span></div>' +
+        (note ? '<p class="hint" style="margin:4px 0 0">' + esc(note) + '</p>' : '') + body + '</div>';
+    }
+    return '<div class="card evidence-card" data-evidence-box="' + esc(key) + '">' +
+      '<div class="card-head"><h2>Evidenze collegate</h2><span class="chip">PubMed</span></div>' +
+      (note ? '<p class="hint" style="margin:0 0 4px">' + esc(note) + '</p>' : '') + body + '</div>';
+  }
+
+  function refreshEvidenceBox(kind, targetId) {
+    var book = window.FCEvidence;
+    if (!book) return;
+    var key = kind + '|' + targetId;
+    $$('[data-evidence-body]').forEach(function (node) {
+      if (node.getAttribute('data-evidence-body') === key) node.innerHTML = evidenceBody(kind, targetId);
+    });
+    $$('[data-evidence-count]').forEach(function (node) {
+      if (node.getAttribute('data-evidence-count') === key) node.textContent = String(book.linkedStudies(S, kind, targetId).total);
+    });
+  }
+
+  /* Collega o toglie un'evidenza al contesto: lo stato cambia subito e il
+     riquadro aperto si ridisegna (anche nel dialogo dell'alimento) senza
+     rifare la pagina; dalla libreria Evidenze si rifà l'elenco. */
+  function saveEvidenceLink(kind, targetId, studyKey, linked) {
+    var book = window.FCEvidence;
+    if (!book || !S || !isStaff()) return;
+    var study = (S.savedStudies || []).find(function (row) { return book.studyId(row) === studyKey; });
+    if (!study) { toast('Evidenza non trovata', true); return; }
+    var next = linked ? book.link(study, kind, targetId) : book.unlink(study, kind, targetId);
+    if (!next) { toast('Collegamento non valido', true); return; }
+    var at = S.savedStudies.indexOf(study);
+    if (at < 0) return;
+    S.savedStudies[at] = next;
+    save();
+    if (UI.view === 'evidenze') render();
+    refreshEvidenceBox(kind, targetId);
+    toast(linked ? 'Evidenza collegata' : 'Evidenza tolta dal contesto');
+  }
+
   function renderEvidence() {
     var host = $('#view-evidenze');
     var saved = S.savedStudies || [];
@@ -1704,8 +1833,19 @@
         '</div></article>';
     }).join('');
     var savedHtml = saved.map(function (study, index) {
-      return '<div class="saved-study"><div><b>' + esc(study.title) + '</b><div class="hint">' + esc(study.year || '') + (study.journal ? ' · ' + esc(study.journal) : '') + ' · PMID ' + esc(study.pmid) + '</div></div>' +
-        '<div class="row"><a class="btn ghost sm" href="' + safeHref(study.url) + '" target="_blank" rel="noopener noreferrer">Apri</a><button class="btn ghost danger sm" data-study-remove="' + index + '" aria-label="Rimuovi studio salvato">Rimuovi</button></div></div>';
+      var book = window.FCEvidence;
+      var targets = book ? book.studyTargets(S, study) : [];
+      var links = targets.length
+        ? '<div class="row wrap" style="gap:6px;margin-top:6px">' + targets.map(function (target) {
+            return '<span class="chip" style="gap:6px;max-width:100%;white-space:normal">' +
+              esc(target.label) + (target.name ? ' · ' + esc(target.name) : ' · non trovato') +
+              '<button class="btn ghost sm" data-evidence-unlink="' + esc(target.kind + '|' + target.targetId + '|' + (book ? book.studyId(study) : '')) + '" style="padding:0 4px;font-size:12px" aria-label="Togli il collegamento">×</button></span>';
+          }).join('') + '</div>'
+        : '<div class="hint" style="margin:4px 0 0">Nessun collegamento: si lega da uno schema, un alimento, una ricetta, un protocollo gara o una nota.</div>';
+      return '<div class="saved-study"><div class="grow"><b style="overflow-wrap:anywhere">' + esc(study.title) + '</b>' +
+        '<div class="hint">' + esc(study.year || '') + (study.journal ? ' · ' + esc(study.journal) : '') + ' · PMID ' + esc(study.pmid) + '</div>' + links + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn ghost sm" href="' + safeHref(study.url) + '" target="_blank" rel="noopener noreferrer">Apri</a>' +
+        '<button class="btn ghost danger sm" data-study-remove="' + index + '" aria-label="Rimuovi studio salvato">Rimuovi</button></div></div>';
     }).join('') || '<p class="hint">Salva qui i riferimenti utili per ritrovarli nella tua libreria.</p>';
     var resultBlock = UI.researchLoading ? '<div class="empty-box">Ricerca PubMed in corso…</div>' :
       (UI.researchError ? '<div class="empty-box" style="color:var(--danger)">' + esc(UI.researchError) + '</div>' :
@@ -1720,7 +1860,9 @@
       '<button class="btn sm" type="button" data-study-query="REDs athletes consensus sport nutrition">REDs / salute atleta</button>' +
       '<button class="btn sm" type="button" data-study-query="endurance exercise hydration sodium">Idratazione e sodio</button></div></form></div>' +
       '<div class="row between" style="margin:20px 0 10px"><h2>Risultati</h2><span class="hint">' + UI.researchResults.length + ' riferimenti</span></div>' + resultBlock +
-      '<div class="card"><div class="card-head"><h2>Libreria salvata</h2><span class="chip">' + saved.length + '</span></div>' + savedHtml + '</div>' +
+      '<div class="card"><div class="card-head"><h2>Libreria salvata</h2><span class="chip">' + saved.length + '</span></div>' +
+      '<p class="hint" style="margin:0 0 8px">Ogni evidenza si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota: dal contesto decisionale la ritrovi. Qui togli il collegamento quando non serve più.</p>' +
+      savedHtml + '</div>' +
       '<div class="notice"><b>Uso responsabile</b><br>Gli articoli sono pubblicati da terzi. Verifica metodi, popolazione e data; la ricerca non costituisce una raccomandazione clinica. <a href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">PubMed</a> · <a href="https://www.alimentinutrizione.it/" target="_blank" rel="noopener noreferrer">CREA AlimentiNUTrizione</a>.</div>';
   }
 
@@ -1893,6 +2035,7 @@
 
         (sc.rule ? '<p class="hint" style="margin-bottom:12px">Regola del giorno: ' + esc(sc.rule) + '</p>' : '') +
         meals +
+        evidenceBlock('schemes', sc.id, 'Le evidenze collegate allo schema si ritrovano qui, accanto alla decisione.', { flat: true }) +
         '<div class="row wrap no-print" style="margin-top:14px;gap:8px">' +
           '<button class="btn sm" data-open-scheme="' + sc.id + '">Modifica schema</button>' +
           '<button class="btn sm" data-act="printDay">Stampa il giorno</button>' +
@@ -2276,6 +2419,8 @@
         field('Regola del giorno', '<textarea class="input" data-scheme-rule rows="2">' + esc(sc.rule || '') + '</textarea>') +
       '</div>' +
 
+      evidenceBlock('schemes', sc.id, 'Le evidenze collegate allo schema si ritrovano qui, accanto alla decisione.') +
+
       '<div class="card">' +
         '<div class="card-head"><h2>Pasti</h2><button class="btn sm" data-act="newMeal">+ pasto</button></div>' +
         meals +
@@ -2384,6 +2529,7 @@
       field('Zuccheri (g)', '<input class="input num" id="foodSugar" type="number" min="0" step="0.1" value="' + (food.sugar == null ? '' : esc(food.sugar)) + '" placeholder="n/d">') +
       field('Sodio (mg)', '<input class="input num" id="foodSodium" type="number" min="0" step="1" value="' + (food.sodium == null ? '' : esc(food.sodium)) + '" placeholder="n/d">') +
       '</div><label class="row" style="font-size:13px;margin:8px 0 14px"><input type="checkbox" id="foodVerified"' + (src.verified ? ' checked' : '') + '> Ho verificato i dati sulla fonte originale</label>' +
+      evidenceBlock('foods', food.id, 'Le evidenze collegate all’alimento restano nella sua scheda.', { flat: true }) +
       '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="saveFoodDetails" data-id="' + esc(food.id) + '">Salva profilo</button></div>');
   }
 
@@ -3163,9 +3309,10 @@
     var studySave = t.closest('[data-study-save]');
     if (studySave) {
       var foundStudy = UI.researchResults[+studySave.getAttribute('data-study-save')];
-      if (foundStudy && !(S.savedStudies || []).some(function (item) { return item.pmid === foundStudy.pmid; })) {
+      var cleanStudyRow = foundStudy && window.FCEvidence ? window.FCEvidence.cleanStudy(foundStudy) : foundStudy;
+      if (cleanStudyRow && !(S.savedStudies || []).some(function (item) { return item.pmid === cleanStudyRow.pmid; })) {
         S.savedStudies = S.savedStudies || [];
-        S.savedStudies.unshift(foundStudy);
+        S.savedStudies.unshift(cleanStudyRow);
         save(); render(); toast('Riferimento salvato');
       }
       return;
@@ -3175,6 +3322,13 @@
     if (studyRemove) {
       S.savedStudies.splice(+studyRemove.getAttribute('data-study-remove'), 1);
       save(); render();
+      return;
+    }
+
+    var evidenceUnlink = t.closest('[data-evidence-unlink]');
+    if (evidenceUnlink) {
+      var evidenceParts = String(evidenceUnlink.getAttribute('data-evidence-unlink') || '').split('|');
+      if (evidenceParts.length === 3) saveEvidenceLink(evidenceParts[0], evidenceParts[1], evidenceParts[2], false);
       return;
     }
 
@@ -4560,6 +4714,16 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (!S) return;
+    /* Il menù di un contesto (schema, alimento, ricetta, protocollo gara,
+       nota) collega l'evidenza scelta e ridisegna il riquadro. */
+    if (t.hasAttribute && t.hasAttribute('data-evidence-pick')) {
+      var evidencePick = String(t.getAttribute('data-evidence-pick') || '');
+      var evidenceCut = evidencePick.indexOf('|');
+      if (t.value && evidenceCut > 0) {
+        saveEvidenceLink(evidencePick.slice(0, evidenceCut), evidencePick.slice(evidenceCut + 1), t.value, true);
+      }
+      return;
+    }
     if (t.id === 'revisionScheme') {
       var preview = $('#view-inbox [data-review-preview]');
       var person = athleteById(t.getAttribute('data-review-athlete'));
