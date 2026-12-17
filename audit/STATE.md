@@ -22,13 +22,14 @@ pushato su `main`, sonda `/healthz` → `{"ok":true,"version":"5.66.2","ready":t
 `/opsz` con `cron`, `backup`, `backupRecent` e `snapshot` verdi (`uptimeMinutes` 4,
 `backupHours` 11), e `index.html` servito che contiene la regola
 
-**Aggiornamento 16/12/2026 — 5.69.3 in produzione** (merge PR #29, `adb86a2`):
-sonda `/healthz` → `{"ok":true,"version":"5.69.3","ready":true}`. La 5.69.3
-porta la tranche di sicurezza SEC-01..12 e D-01 (approvazione gara e decisione
-settimanale al coach, con nota nutrizionale). Sul ramo `agent/uix-port` è
-portata anche la parità mockup UIX-01..06 e la guardia del clic sotto
-aggiornamento: **F-058 resta aperto** finché la suite browser non gira verde
-su quell'SHA.
+**Aggiornamento 17/12/2026 — 5.69.3 in produzione, Tranche U chiusa** (merge
+PR #30, `0880727`): deploy `dep-dchptpqvcj2c738ma61g` `live`, sonda `/healthz` →
+`{"ok":true,"version":"5.69.3","ready":true}`, e CI verde sul merge (8 controlli:
+test 20, 22 e 24, coverage, browser su Chromium e WebKit in 3m 28s, secrets,
+roadmap, Supabase Preview). La 5.69.3 porta la tranche di sicurezza SEC-01..12
+e D-01, la parità mockup UIX-01..06 e F-059/F-060/F-061 con la PR #29, e
+F-058 (guardia del clic sotto aggiornamento) e F-062 (tetto API della prova
+browser) con la PR #30: **nessun difetto aperto**.
 `@media (max-width:380px)` di F-055 — cioè il deploy è del commit corretto, non di
 uno precedente con lo stesso numero. I rami `codex/fuel-coach-*` sono allineati a
 `main` (stesso `7f9b036`). Il riferimento storico della 5.64.153 (commit
@@ -48,12 +49,11 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**F-058 aperto** (fronte A9): la correzione del clic sotto aggiornamento in
-secondo piano è sul ramo `agent/uix-port` e in attesa di prova browser. La
-5.69.3 è in produzione (merge PR #29, `adb86a2`) e verificata per il resto
-(vedi sopra). I workflow di questo repository partono solo a mano: eseguire
-da GitHub Actions CI, Coverage e Browser su `agent/uix-port`, poi la pull
-request del porting con la Tranche U dei sei temi.
+**Nessun fronte da verificare e nessun difetto aperto** (fronte A9 compreso):
+la Tranche U è su `main` (PR #30, `0880727`) e in produzione (5.69.3, deploy
+`dep-dchptpqvcj2c738ma61g` `live`); la CI parte da sola su push a `main` e
+`agent/**` ed è verde sul merge. F-058 e F-062 sono chiusi con la prova davanti
+in `audit/FINDINGS.md`.
 Il lavoro che resta è **prodotto**, non audit, e sta in
 [`Docs/SENZA-EMAIL.md`](../Docs/SENZA-EMAIL.md) §6: (1) collegamento Telegram
 guidato con token monouso sul webhook esistente; (2) Web Push con VAPID e
@@ -153,7 +153,7 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | difetti aperti | F-058 · clic perso su WebKit sotto aggiornamento in secondo piano; la correzione è su `agent/uix-port` e in attesa di prova. La prova browser del 5.66.2 resta per il resto del fronte (test/browser/ci/a11y.spec.js, reliability.spec.js, responsive.spec.js, staff-roles.spec.js) | 5.66.2 | 14/12/2026 | — |
+| A9 | 4 | verificato | F-058 e F-062 chiusi con la prova davanti: la suite browser del merge `0880727` (ramo `8f684f9`) è verde su Chromium e WebKit in 3m 30s e 3m 28s — test/browser/ci/reliability.spec.js («F-058: un aggiornamento in secondo piano durante la pressione non perde il dialogo», «coach e atleta: gara approvata, zoom e checklist nel file offline»), test/browser/ci/a11y.spec.js, test/browser/ci/responsive.spec.js e test/browser/ci/staff-roles.spec.js; test/ui.test.js · «F-058: un aggiornamento in secondo piano aspetta la fine della pressione»; le prove del 5.66.2 restano per il resto del fronte | 5.69.3 | 17/12/2026 | — |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |
@@ -164,8 +164,10 @@ Fuori dalla tabella, ma da sapere: **nessun difetto è aperto**. In 5.66.2 sono
 chiusi con la prova davanti F-048, F-049, F-050 (difetti dell'interfaccia
 rimasti `aperto` solo perché la prova non era mai stata eseguita qui) e F-055
 (barra inferiore a 320 px, trovato durante questa verifica). F-045, F-046 e
-F-047 restano chiusi con il deploy e la prova davanti.
-I chiusi con prova sono `F-001`–`F-055`; `F-008` è chiuso «senza difetto» perché
+F-047 restano chiusi con il deploy e la prova davanti. Il 17/12/2026, con la CI
+verde del merge `0880727`, sono chiusi con la prova davanti F-058 (guardia del
+clic sotto aggiornamento) e F-062 (tetto API della suite browser).
+I chiusi con prova arrivano a `F-062`; `F-008` è chiuso «senza difetto» perché
 il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 `node scripts/audit-plan.js` («chiusi con prova», «chiusi senza prova»).
 

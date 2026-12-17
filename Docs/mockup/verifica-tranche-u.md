@@ -84,9 +84,10 @@ repository per non appesantirlo.
   in futuro (durante il collaudo ha fatto credere a un difetto: non lo è).
 
 ## Prossimi passi del collaudo
-1. F-062: la parte atleta del test gara ora gira in un contesto browser a sé
-   (il server risponde al login dell'atleta in ~1,3 s, provato dal preview);
-   la CI del commit `2e3832f` dice se il ramo torna verde.
+1. F-062 chiuso il 17/12/2026 con la CI verde del merge `0880727`: la suite
+   browser condivideva un solo server e il tetto API (180 richieste al minuto)
+   si esauriva; ora `raiseApiLimit()` lo alza a 2000 con l'accesso admin prima
+   di cominciare. La parte atleta del test gara resta in un contesto browser a sé.
 2. Catture a 320 px e 1440 px esatti in un browser che le offre.
 3. Catture con dati reali per Scrivania (revisione in sospeso), Performance
    (prova di tolleranza) e Confronto (tabella per pasto con icone).

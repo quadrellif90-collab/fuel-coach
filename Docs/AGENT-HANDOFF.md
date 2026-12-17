@@ -1,5 +1,12 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Chiusura Tranche U · 17 dicembre 2026 (su `main`)
+
+- **Produzione**: 5.69.3 (merge PR #30, `0880727`, deploy `dep-dchptpqvcj2c738ma61g` `live`); `/healthz` → `{"ok":true,"version":"5.69.3","ready":true}`.
+- **CI**: verde sul merge (`0880727`): 8 controlli (test 20, 22 e 24, coverage, browser Chromium e WebKit in 3m 28s, secrets, roadmap, Supabase Preview). La suite browser alza il tetto delle API a 2000 con `raiseApiLimit()` (accesso admin in `beforeAll`), così la suite non prende più `429` (F-062).
+- **Registri**: F-058 e F-062 chiusi con la prova davanti in `audit/FINDINGS.md`; A9 `verificato` in `audit/STATE.md`: nessun fronte aperto. F-059, F-060 e F-061 sono nell'implementazione di #29 (per ruolo, con la nota nutrizionale) e nel collaudo `Docs/mockup/verifica-tranche-u.md`; il registro dei difetti non ha righe per loro.
+- **Da fare adesso**: il lavoro che resta è **prodotto**, non audit: `Docs/SENZA-EMAIL.md` §6 (collegamento Telegram guidato con token monouso, Web Push con VAPID, dominio e Resend solo se serve), poi DAY-01…06 con la validazione del professionista e il pilota. Restano le catture a 320 px e 1440 px esatti in un browser che li offra.
+
 ## Ripresa corrente · 16 dicembre 2026
 
 - **Produzione** serve la 5.69.1. Verificare `main` e il commit live
