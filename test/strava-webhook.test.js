@@ -19,10 +19,16 @@ test('la verifica risponde con la sfida solo con il token giusto', function () {
   assert.ok(!integrations.stravaWebhookVerify('hub.mode=unsubscribe&hub.verify_token=segreto-di-prova&hub.challenge=1', 'segreto-di-prova').ok);
 });
 
-test('solo le attività create o aggiornate toccano il diario, e serve il proprietario', function () {
+test('attività create o aggiornate si sincronizzano; cancellate e accesso tolto hanno la loro azione', function () {
   assert.deepEqual(integrations.stravaEventOf({ object_type: 'activity', aspect_type: 'create', owner_id: '42', object_id: '9' }),
-    { handle: true, ownerId: '42', objectId: '9' });
-  assert.equal(integrations.stravaEventOf({ object_type: 'activity', aspect_type: 'delete', owner_id: '42' }).handle, false);
+    { handle: true, action: 'sync', ownerId: '42', objectId: '9' });
+  assert.deepEqual(integrations.stravaEventOf({ object_type: 'activity', aspect_type: 'update', owner_id: '42', object_id: '9' }),
+    { handle: true, action: 'sync', ownerId: '42', objectId: '9' });
+  assert.deepEqual(integrations.stravaEventOf({ object_type: 'activity', aspect_type: 'delete', owner_id: '42', object_id: '9' }),
+    { handle: true, action: 'delete', ownerId: '42', objectId: '9' }, 'attività cancellata su Strava: si toglie anche dal diario locale');
+  assert.deepEqual(integrations.stravaEventOf({ object_type: 'athlete', aspect_type: 'update', owner_id: '42', object_id: '42', updates: { authorized: 'false' } }),
+    { handle: true, action: 'disconnect', ownerId: '42', objectId: '42' }, 'accesso tolto dall’atleta: l’integrazione si chiude');
+  assert.equal(integrations.stravaEventOf({ object_type: 'athlete', aspect_type: 'update', owner_id: '42', updates: { authorized: 'true' } }).handle, false);
   assert.equal(integrations.stravaEventOf({ object_type: 'athlete', aspect_type: 'update', owner_id: '42' }).handle, false);
   assert.equal(integrations.stravaEventOf({ object_type: 'activity', aspect_type: 'create' }).handle, false, 'senza proprietario');
   assert.equal(integrations.stravaEventOf(null).handle, false);

@@ -2230,6 +2230,65 @@ async function saveSyncedActivities(athlete, provider, incoming) {
   return { activities: athlete.activities, added: added, total: athlete.activities.length };
 }
 
+/* Attività cancellata su Strava: si toglie dal diario locale con la sua
+   revisione. Se non c'è (già cancellata o mai arrivata) non si tocca niente:
+   lo stesso evento ripetuto da Strava non aggiunge né toglie altro. */
+async function removeStravaActivity(athlete, objectId) {
+  const id = String(objectId || '');
+  if (!athlete || !id) return false;
+  const before = Array.isArray(athlete.activities) ? athlete.activities : [];
+  const rows = before.filter(function (item) {
+    if (!item || item.source !== 'strava') return true;
+    const value = String(item.id || '');
+    return value !== 'strava_' + id && value !== id;
+  });
+  if (rows.length === before.length) return false;
+  athlete.activities = rows;
+  state.updatedAt = Date.now();
+  if (!(await persist())) {
+    athlete.activities = before;
+    throw integrationError('attività cancellata ma salvataggio non riuscito', 503);
+  }
+  audit({ role: 'sistema', user: 'strava-webhook', action: 'strava.webhook.delete', target: athlete.id, ok: true, meta: { activityId: id } });
+  return true;
+}
+
+/* L'atleta ha tolto l'accesso a Fuel Coach da Strava: l'integrazione si
+   chiude e i token si buttano (un token revocato non serve più). Il
+   collegamento nuovo lo rifà l'atleta con OAuth. */
+async function removeStravaAccess(ownerId, objectId) {
+  const wanted = [String(ownerId || ''), String(objectId || '')].filter(Boolean);
+  if (!wanted.length) return 0;
+  const changed = [];
+  state.athletes.forEach(function (athlete) {
+    const strava = athlete && athlete.integrations && athlete.integrations.strava;
+    if (!strava || wanted.indexOf(String(strava.athleteId || '')) < 0) return;
+    if (!strava.connected && !strava.sealedAccess && !strava.sealedRefresh) return;
+    changed.push({ athlete: athlete, previous: Object.assign({}, strava) });
+    strava.connected = false;
+    strava.revokedAt = Date.now();
+    delete strava.sealedAccess;
+    delete strava.sealedRefresh;
+    delete strava.expiresAt;
+    delete strava.accessToken;
+    delete strava.refreshToken;
+  });
+  if (!changed.length) return 0;
+  state.updatedAt = Date.now();
+  if (!(await persist())) {
+    changed.forEach(function (row) {
+      const slot = row.athlete.integrations.strava;
+      Object.keys(slot).forEach(function (key) { delete slot[key]; });
+      Object.assign(slot, row.previous);
+    });
+    throw integrationError('accesso tolto ma salvataggio non riuscito', 503);
+  }
+  changed.forEach(function (row) {
+    audit({ role: 'sistema', user: 'strava-webhook', action: 'strava.webhook.disconnect', target: row.athlete.id, ok: true, meta: {} });
+  });
+  return changed.length;
+}
+
 /* ---------------- notifiche, comunicazioni e calendario ---------------- */
 /* Le rotte nuove vivono in routes/: qui si costruisce il contesto che serve
    loro e si tengono le due cose che devono restare nel processo principale:
@@ -3489,17 +3548,28 @@ async function api(req, res, pathname, searchParams) {
     const body = (await bodyJson(req)) || {};
     const event = integrations.stravaEventOf(body);
     if (!event.handle) return sendJson(res, 200, { ok: true, ignored: event.reason });
+    /* Archivio non pronto: meglio dirlo a Strava (che riproverà) che fingere di
+       aver messo in coda un evento che nessuno leggerà. */
+    if (!storageReady) return sendJson(res, 503, { error: 'archivio in caricamento, riprova tra poco' });
+    /* La risposta parte adesso e il lavoro avviene dopo: Strava non aspetta il
+       fornitore, e un errore si scrive solo nel registro. L'accesso tolto
+       dall'atleta si guarda anche se l'integrazione risulta già chiusa. */
+    if (event.action === 'disconnect') {
+      setImmediate(function () {
+        removeStravaAccess(event.ownerId, event.objectId).catch(function () { /* la sincronizzazione periodica riproverà il 401 */ });
+      });
+      return sendJson(res, 202, { ok: true, queued: true });
+    }
     const target = state.athletes.find(function (a) {
       const strava = a && a.integrations && a.integrations.strava;
       return strava && strava.connected && String(strava.athleteId || '') === event.ownerId;
     }) || null;
     if (!target) return sendJson(res, 200, { ok: true, ignored: 'nessun atleta collegato' });
-    /* Archivio non pronto: meglio dirlo a Strava (che riproverà) che fingere di
-       aver messo in coda un evento che nessuno leggerà. */
-    if (!storageReady) return sendJson(res, 503, { error: 'archivio in caricamento, riprova tra poco' });
-    /* La risposta parte adesso e la sincronizzazione avviene dopo: Strava non
-       aspetta il fornitore, e un errore si scrive solo nel registro. */
     setImmediate(function () {
+      if (event.action === 'delete') {
+        removeStravaActivity(target, event.objectId).catch(function () { /* già tolta o da ritentare */ });
+        return;
+      }
       fetchStravaActivitiesFor(target)
         .then(function (activities) { return saveSyncedActivities(target, 'strava', activities); })
         .then(function (result) {

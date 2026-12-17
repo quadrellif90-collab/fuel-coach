@@ -1,5 +1,11 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+## Ripresa 17/12 · Webhook Strava: cancellazioni e accesso tolto (INT-02 · ramo `agent/int-02-strava-events`)
+
+- **Cosa c'è**: `integrations.stravaEventOf` distingue `sync` (create/update), `delete` (attività cancellata su Strava) e `disconnect` (`athlete` update con `authorized: 'false'`). Il webhook `POST /api/strava/webhook`: `delete` toglie l'attività dal diario locale (`removeStravaActivity`, solo `source: 'strava'`, con prefisso `strava_` o id nudo); `disconnect` chiude l'integrazione (`connected: false`, `revokedAt`, token buttati) anche se risulta già chiusa (`removeStravaAccess`); ogni azione salva prima di confermare (persist fallito → archivio com'era). Lo stesso evento ripetuto non cambia niente (idempotente: merge per id, filtro per id, accesso già chiuso).
+- **Prove**: `test/strava-events.test.js` (cancellazione, Intervals con lo stesso numero resta, evento ripetuto, atleta non collegato, accesso tolto e token buttati), `test/strava-webhook.test.js` aggiornato (azioni di `stravaEventOf`). CI sul ramo da eseguire sullo SHA candidato.
+- **Resta**: prova reale con account Strava QA (INT-02 R), token scaduto/rinnovato e revoca dal pannello; `Docs/binario-c/INT-01-matrice-servizi.md` aggiornato.
+
 ## Ripresa 17/12 · Webhook Telegram: dedup, chat privata, conferma (NOT-01 · ramo `agent/not-01-telegram-gaps`)
 
 - **Cosa c'è**: `channels.parseTelegramUpdate` porta `updateId`; il webhook `POST /api/channels/telegram/webhook` scarta un `update_id` già visto (`state.telegramSeen`, ultimi 500), collega solo da chat privata (`/start CODICE` in un gruppo → risposta «scrivi al bot in chat privata», codice non consumato; messaggi da gruppi ignorati), salva prima di confermare (se `persist()` fallisce: 503, contatto com'era, codice ancora valido); pulsante «Scollega» in Canali e notifiche (`x-telegram-unlink` → `POST /api/channels/contact` con `telegramChatId: ''` e preferenza spenta); la finestra del codice dice quale percorso usare (webhook o «Ho inviato il codice»).
