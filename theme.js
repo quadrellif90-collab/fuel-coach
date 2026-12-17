@@ -70,6 +70,38 @@
         workspaceOptions(selectedWorkspace) + '</select></label>';
   }
 
+  /* Dimensione del testo (mockup Impostazioni, UIX-06): la scelta si ricorda
+     per dispositivo e vale su tutta l’app; «normale» non tocca il foglio. */
+  var FONT_KEY = 'fc_font';
+  var FONT_SIZES = { normale: '', grande: '112.5%', molto: '125%' };
+  function fontId(value) {
+    return Object.prototype.hasOwnProperty.call(FONT_SIZES, value) ? value : 'normale';
+  }
+  function readFont() {
+    try { return fontId(localStorage.getItem(FONT_KEY)); }
+    catch (e) { return 'normale'; }
+  }
+  function applyFont(value, remember) {
+    var id = fontId(value);
+    if (remember !== false) {
+      try { localStorage.setItem(FONT_KEY, id); } catch (e) { /* navigazione privata */ }
+    }
+    if (document.documentElement) document.documentElement.style.fontSize = FONT_SIZES[id];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-font-preference]'), function (select) {
+      select.value = id;
+    });
+    return id;
+  }
+  function fontPicker() {
+    var current = readFont();
+    return '<label class="theme-choice workspace-choice"><span>Dimensione testo</span>' +
+      '<select class="input" data-font-preference>' +
+        Object.keys(FONT_SIZES).map(function (id) {
+          return '<option value="' + id + '"' + (id === current ? ' selected' : '') + '>' +
+            (id === 'normale' ? 'Normale' : id === 'grande' ? 'Grande' : 'Molto grande') + '</option>';
+        }).join('') + '</select></label>';
+  }
+
   function setWorkspace(value, remember) {
     var previous = selectedWorkspace;
     selectedWorkspace = workspaceId(value);
@@ -426,6 +458,7 @@
     try {
       setWorkspace(readWorkspace(), false);
       setMode(preference(), false);
+      applyFont(readFont(), false);
       /* «Sito desktop» su iPhone e iPad: iOS cambia **solo** lo user-agent e
          tiene il viewport del telefono, quindi i punti di rottura del foglio di
          stile non scattavano e la pagina restava mobile. Qui la scelta si legge
@@ -442,10 +475,12 @@
         window.addEventListener('storage', function (event) {
           if (event.key === STORAGE_KEY || event.key === null) currentSitePalette = null;
           if (event.key === WORKSPACE_KEY || event.key === null) setWorkspace(readWorkspace(), false);
+          if (event.key === FONT_KEY || event.key === null) applyFont(readFont(), false);
           if (event.key === 'fc_theme' || event.key === STORAGE_KEY || event.key === null) setMode(preference(), false);
         });
         document.addEventListener('change', function (event) {
           if (event.target.matches('[data-workspace-preference]')) setWorkspace(event.target.value);
+          if (event.target.matches('[data-font-preference]')) applyFont(event.target.value);
         });
       }
     } catch (e) { /* si resta sui valori del foglio di stile */ }
@@ -484,6 +519,9 @@
     setWorkspace: setWorkspace,
     workspacePicker: workspacePicker,
     workspaceOptions: workspaceOptions,
+    fontPicker: fontPicker,
+    applyFont: applyFont,
+    readFont: readFont,
     DESKTOP_WIDTH: DESKTOP_WIDTH,
     decideLayout: decideLayout,
     layoutChoice: layoutChoice,

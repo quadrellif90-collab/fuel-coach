@@ -103,3 +103,16 @@ test('un theme.js precedente non blocca preferenze e cambio tema', () => {
   context.FC.setThemeMode('system');
   assert.equal(b.attrs['data-theme'], 'dark');
 });
+
+test('dimensione del testo: tre misure, ricordata per dispositivo e applicata alla radice', function () {
+  const b = browser('light', false);
+  assert.equal(b.theme.readFont(), 'normale');
+  assert.match(b.theme.fontPicker(), /data-font-preference/);
+  assert.equal(b.theme.applyFont('grande'), 'grande');
+  assert.equal(b.storage.get('fc_font'), 'grande');
+  assert.equal(b.theme.readFont(), 'grande');
+  /* Un valore sconosciuto non lascia il foglio ingrandito: torna «normale». */
+  assert.equal(b.theme.applyFont('enorme'), 'normale');
+  assert.equal(b.storage.get('fc_font'), 'normale');
+  assert.equal(b.theme.readFont(), 'normale');
+});

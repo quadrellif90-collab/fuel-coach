@@ -130,6 +130,17 @@
     return window.FCWorkout.flagsText(window.FCWorkout.sessionFlags(occ, X.today()));
   }
 
+  /* Durata della seduta in formato umano: 75 → «1 h 15′», 45 → «45′».
+     Serve alla griglia della settimana (UIX-02: durata confrontata). */
+  function durText(m) {
+    var v = Math.round(Number(m) || 0);
+    if (!(v > 0)) return '';
+    var h = Math.floor(v / 60), r = v % 60;
+    if (h && r) return h + ' h ' + r + '′';
+    if (h) return h + ' h';
+    return r + '′';
+  }
+
   function chip(occ) {
     var color = C.typeColor(occ.type);
     var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
@@ -137,6 +148,7 @@
     return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true" ' +
       'style="border-left-color:' + color + '">' +
       '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
+      (occ.minutes > 0 ? '<small class="cal-dur">' + esc(durText(occ.minutes)) + '</small>' : '') +
       (names ? '<small>' + esc(names) + (occ.athleteIds.length > 2 ? ' +' + (occ.athleteIds.length - 2) : '') + '</small>' : '') +
       (flags ? '<small>' + esc(flags) + '</small>' : '') +
     '</button>';
@@ -353,6 +365,11 @@
       return '<td>' + (items.length ? items.map(chip).join('') :
         plan && plan.title ? '<b>' + esc(plan.title) + '</b>' : '—') + '</td>';
     }).join('');
+    /* Carico settimanale della riga Allenamenti: la somma delle durate delle
+       sedute in calendario; senza eventi non si inventa un totale. */
+    var trainingMin = calendar.reduce(function (sum, row) {
+      return sum + (row.occurrenceDate && dates.indexOf(row.occurrenceDate) >= 0 ? (Number(row.minutes) || 0) : 0);
+    }, 0);
     var nutrition = dates.map(function (date) {
       if (!person) return '<td>—</td>';
       var revision = revisions.find(function (row) { return row.date === date; });
@@ -360,8 +377,18 @@
       var before = revision && revision.before && plans().find(function (entry) { return entry.id === revision.before.schemeId; });
       var target = scheme && FC.model.dayTarget(person, scheme);
       var delta = before && scheme ? Math.round(target - FC.model.dayTarget(person, before)) : 0;
+      /* Barre dei macronutrienti nella griglia (UIX-02): ogni barra è il totale
+         del giorno rispetto ai valori del fabbisogno, come nel giorno di Oggi. */
+      var day = scheme ? FC.model.computeDay(person, scheme) : null;
+      var goals = day && FC.model.macroTargets ? FC.model.macroTargets(person, day.target) : null;
+      var bars = day && goals ? '<span class="cal-macros" aria-hidden="true">' +
+        [['c', day.tot.c, goals.c], ['p', day.tot.p, goals.p], ['f', day.tot.fat, goals.f]].map(function (row) {
+          var pct = row[2] > 0 ? Math.max(0, Math.min(100, Math.round(row[1] / row[2] * 100))) : 0;
+          return '<i class="cal-macro cal-macro-' + row[0] + '" style="--pct:' + pct + '"></i>';
+        }).join('') + '</span>' : '';
       return '<td' + (revision ? ' class="calendar-day-changed"' : '') + '>' +
         (scheme ? '<b class="calendar-energy">' + X.r0(target) + ' kcal</b><small>' + esc(scheme.name) + '</small>' : '—') +
+        bars +
         (delta ? '<small class="calendar-delta">' + (delta > 0 ? '+' : '') + X.r0(delta) + ' kcal</small>' : '') +
         (revision ? '<small class="badge">' + (revision.status === 'approved' ? 'Piano approvato' : 'Carico da rivedere') + '</small>' : '') + '</td>';
     }).join('');
@@ -381,7 +408,7 @@
       (person ? '' : '<p>Scegli un atleta per affiancare il suo piano alimentare agli eventi.</p>') +
       '<div class="integrated-week-scroll" tabindex="0" role="region" aria-label="Settimana integrata">' +
       '<table><thead><tr><th scope="col">Settimana</th>' + header + '</tr></thead><tbody>' +
-      '<tr><th scope="row">Allenamenti</th>' + training + '</tr><tr><th scope="row">Piano alimentare</th>' +
+      '<tr><th scope="row">Allenamenti' + (trainingMin > 0 ? ' <span class="cal-dur">' + esc(durText(trainingMin)) + '</span>' : '') + '</th>' + training + '</tr><tr><th scope="row">Piano alimentare</th>' +
       nutrition + '</tr></tbody></table></div></section>' + detail + '</div>';
   }
 

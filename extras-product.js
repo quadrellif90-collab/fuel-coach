@@ -90,6 +90,34 @@
   if(isNaN(a)||isNaN(b))return null;
   return Math.round((a-b)/86400000);
  }
+ /* Conto alla rovescia al prossimo rifornimento e fase della gara (UIX-05):
+    l’ora si legge nel fuso del prodotto, come le date; senza ora di partenza o
+    fuori dal giorno della gara non si inventa un conto alla rovescia. */
+ function nowMinutes(){
+  var parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':').map(Number);
+  return parts.length===2&&parts.every(Number.isFinite)?parts[0]*60+parts[1]:null;
+ }
+ function raceStartMinutes(r){
+  var start=String(r&&r.start||'').split(':').map(Number);
+  return start.length===2&&start.every(Number.isFinite)?start[0]*60+start[1]:null;
+ }
+ function refillCountdown(r){
+  var now=nowMinutes(),begin=raceStartMinutes(r);
+  if(now===null||begin===null||r.date!==X.today())return '';
+  var nextItem=raceRows(r).find(function(row){return begin+(Number(row.minute)||0)>=now;});
+  if(!nextItem)return '<p class="race-next-timer">Nessun altro rifornimento in programma.</p>';
+  var left=begin+(Number(nextItem.minute)||0)-now;
+  var label=left<=0?'adesso':left<60?'tra '+left+' min':'tra '+Math.floor(left/60)+' h '+left%60+' min';
+  return '<p class="race-next-timer"><b>'+esc(label)+'</b> · '+esc(nextItem.product||'Rifornimento')+' alle '+esc(raceTime(r,Number(nextItem.minute)||0))+'</p>';
+ }
+ function racePhases(r){
+  var now=nowMinutes(),begin=raceStartMinutes(r),duration=raceMetrics(r).duration;
+  var known=now!==null&&begin!==null&&r.date===X.today();
+  var phase=!known?'':now<begin?'prima':duration&&now>begin+duration?'dopo':'gara';
+  return '<ol class="race-phases" aria-label="Fasi della gara">'+[['prima','Pre-partenza'],['gara','In gara'],['dopo','Recupero']].map(function(row){
+   return '<li'+(phase===row[0]?' aria-current="step"':'')+'>'+row[1]+'</li>';
+  }).join('')+'</ol>';
+ }
  /* La gara da guardare: la prossima in calendario, altrimenti l'ultima corsa.
     Senza piani non si mostra una schermata vuota ma come crearne uno. */
  function racePick(a,today){
@@ -247,7 +275,7 @@
      '<section class="race-phase race-phase-active"><h3>In gara</h3>'+racePlanList(m)+'</section>'+
      racePhase('Recupero',r.recovery)+'</div></div></section>';
    }
-   return '<div class="race-page">'+hero+checklist+
+   return '<div class="race-page">'+hero+racePhases(r)+refillCountdown(r)+checklist+
     '<details class="race-options"><summary>Dettagli e altri piani gara</summary>'+
     selection+metrics+(r.note?racePhase('Indicazioni concordate',r.note):'')+actions+'</details></div>';
   }

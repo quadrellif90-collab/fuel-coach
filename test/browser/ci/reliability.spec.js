@@ -13,16 +13,55 @@ const password = crypto.randomBytes(18).toString('hex');
 const athletePassword = crypto.randomBytes(18).toString('hex');
 let server;
 function portFree(value){return new Promise(resolve=>{const probe=net.createServer();probe.once('error',()=>resolve(false));probe.listen(value,'127.0.0.1',()=>probe.close(()=>resolve(true)));});}
+/* La suite condivide un solo server e l'indirizzo locale: il tetto delle API al
+   minuto è per persona, e le prove lo esauriscono da sole (429 su login-info).
+   Si alza come fa l'amministratore nelle Impostazioni, prima di cominciare. */
+async function raiseApiLimit(){
+ const headers={'Content-Type':'application/json','X-Requested-With':'fuel-coach'};
+ const login=await fetch(base + '/api/login',{method:'POST',headers,body:JSON.stringify({user:'admin',pass:password})});
+ const admin=(await login.json()).token;
+ await fetch(base + '/api/admin/settings',{method:'POST',headers:{...headers,Authorization:'Bearer '+admin},body:JSON.stringify({rateLimitMax:2000})});
+}
 test.beforeAll(async () => {
  fs.mkdirSync(directory, { recursive: true });
  if(!(await portFree(port))) throw new Error('la porta '+port+' è occupata: ferma il servizio o lancia con FC_QA_PORT=<porta libera>');
  server = spawn(process.execPath, ['server.js'], { cwd: root, env: { PATH: process.env.PATH, DATA_DIR: directory, PORT: String(port), NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: password, ADMIN_PASSWORD: password, FC_SECRET_KEY: crypto.randomBytes(32).toString('hex') }, stdio: 'ignore' });
- for(let i=0;i<300;i++){if(server.exitCode!==null)throw new Error('Server QA terminato durante l’avvio');try{if((await fetch(base + '/readyz')).ok)return;}catch(_){}await new Promise(r=>setTimeout(r,100));}
+ for(let i=0;i<300;i++){if(server.exitCode!==null)throw new Error('Server QA terminato durante l’avvio');try{if((await fetch(base + '/readyz')).ok){await raiseApiLimit();return;}}catch(_){}await new Promise(r=>setTimeout(r,100));}
  throw new Error('Server QA non pronto');
 });
 test.afterAll(async () => { if(server && server.exitCode === null && server.signalCode === null){server.kill();await once(server,'exit');} fs.rmSync(directory,{recursive:true,force:true}); });
 async function login(page,user,pass){
- await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#loginPass').press('Enter')]);
+ const visti=[];
+ const onErr=function(m){visti.push('console: '+String(m.text()).slice(0,110));};
+ const onPg=function(e){visti.push('pageerror: '+String(e&&e.message||e).slice(0,140));};
+ page.on('pageerror',onPg);page.on('console',onErr);
+ try{
+ await page.goto('/'); await page.locator('#loginUser').fill(user);await page.locator('#loginPass').fill(pass);
+ await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }).catch(async function (e) {
+   /* La navigazione manca perché il POST /api/login è stato rifiutato o non
+      è mai risposto. Il messaggio porta: l'errore in pagina (#loginErr), una
+      sonda parallela a una rotta pubblica (se risponde, l'event loop del
+      server è vivo ed è solo quella richiesta a restare sospesa; se non
+      risponde, il server è bloccato) e gli errori JavaScript visti (F-062). */
+   var why = '';
+   try { why = (await page.locator('#loginErr').textContent()).trim(); } catch (_) {}
+   var sonda = '';
+   try {
+    const t0=Date.now();
+    const r = await Promise.race([
+     page.request.get(base + '/api/login-info'),
+     new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))
+    ]);
+    sonda = 'sonda /api/login-info: HTTP ' + r.status() + ' in ' + (Date.now()-t0) + ' ms';
+   } catch (_) { sonda = 'sonda /api/login-info: nessuna risposta (event loop bloccato?)'; }
+   throw new Error('login di "' + user + '": nessuna navigazione dopo il POST /api/login — ' +
+    (why || 'nessun messaggio di errore in pagina') + ' · ' + sonda +
+    (visti.length ? ' · ' + visti.slice(0,4).join(' | ') : ''));
+  }),
+  page.locator('#loginPass').press('Enter')
+ ]);
+ }finally{page.off('pageerror',onPg);page.off('console',onErr);}
  await page.waitForFunction(()=>window.FC?.getRole());
  await page.locator('#termsOk:visible, .ath-card:visible, .athlete-nav:visible').first().waitFor();
  if(await page.locator('#termsOk').isVisible()){await page.locator('#termsOk').check();await Promise.all([page.waitForNavigation({waitUntil:'networkidle'}),page.locator('#termsGo').click()]);await page.waitForFunction(()=>window.FC?.getRole());}
@@ -140,6 +179,36 @@ test('barcode nel diario: fallback manuale, dati incompleti e registrazione', as
  expect(JSON.stringify(diaryState)).toContain('Alimento barcode QA');
 });
 
+test('F-058: un aggiornamento in secondo piano durante la pressione non perde il dialogo', async ({page})=>{
+ await login(page,'coach',password);
+ const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
+ const headers={'X-Requested-With':'fuel-coach'};
+ await page.locator('[data-nav="inbox"]:visible').first().click();
+ await page.getByRole('heading',{name:'Chi richiede attenzione oggi',exact:true}).waitFor();
+ await page.locator('[data-product-open="'+a.id+'"]').first().click();
+ const panel=page.locator('#view-atleta');
+ await panel.waitFor({state:'visible',timeout:20000});
+ await panel.locator('.tabs button').first().waitFor({state:'visible',timeout:20000});
+ const review=panel.locator('[data-product="review"]');
+ await review.waitFor({state:'visible',timeout:20000});
+ /* Il server cambia mentre il tasto è premuto: refresh() chiama render() e la
+    vista verrebbe rifatta fra giù e su. Con la pressione in corso il disegno
+    aspetta, il nodo premuto resta quello e il clic arriva ancora a lui (F-058). */
+ await review.hover();
+ await page.evaluate(()=>{window.__pressedReview=document.querySelector('#view-atleta [data-product="review"]');});
+ await page.mouse.down();
+ /* Scrittura leggera per il cambio di stato: i preferiti, non un piano gara
+    (F-062: la prova precedente lasciava una gara sul server e il test
+    successivo restava sospeso sul login dell'atleta). */
+ await page.request.post('/api/product/favorites',{headers,data:{foodId:state.foods[0].id}});
+ await page.evaluate(()=>window.FC.render.refresh());
+ expect(await page.evaluate(()=>document.querySelector('#view-atleta [data-product="review"]')===window.__pressedReview),'il pulsante premuto è stato sostituito durante la pressione').toBe(true);
+ await page.mouse.up();
+ await expect(page.locator('#reviewNote')).toBeVisible({timeout:20000});
+ await page.locator('#modal [data-close]').click();
+ await expect(page.locator('#modal')).toBeHidden();
+});
+
 test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({page,browser})=>{
  await login(page,'coach',password);
  const state=await(await page.request.get('/api/state')).json(),a=state.athletes[0];
@@ -150,21 +219,29 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
  const flow=require('../product-staff-flow');await flow(page,title);
  expect((await page.request.post('/api/code',{headers,data:{id:a.id,code:athletePassword}})).ok()).toBe(true);
  await page.request.post('/api/logout',{headers});
- await login(page,state.auth[a.id].user,athletePassword);
- await page.locator('.race-banner').click();
- const select=page.getByRole('combobox',{name:'Piano gara',exact:true});
+ /* L'atleta è un altro dispositivo: entra in un contesto browser a sé, non
+    nella pagina del coach. F-062: con la pagina condivisa il POST /api/login
+    dell'atleta restava sospeso (il server risponde, lo dice la sonda del
+    preview: 401 in ~1,3 s per lo stesso account). */
+ const aCtx=await browser.newContext();
+ const aPage=await aCtx.newPage();
+ await login(aPage,state.auth[a.id].user,athletePassword);
+ await aPage.locator('.race-banner').click();
+ const select=aPage.getByRole('combobox',{name:'Piano gara',exact:true});
  if(await select.isVisible()){
   const draft=select.locator('option').filter({hasNotText:title}).first();
   await select.selectOption(await draft.getAttribute('value'));
-  await expect(page.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
+  await expect(aPage.getByText('Bozza: in attesa del coach',{exact:true})).toBeVisible();
   await select.selectOption(await select.locator('option').filter({hasText:title}).getAttribute('value'));
  }
- const checklist=page.getByRole('region',{name:'Sequenza in gara'});
+ const checklist=aPage.getByRole('region',{name:'Sequenza in gara'});
  await expect(checklist.locator('[data-fuel-next]')).toHaveText('08:20 · Gel QA');
- const downloaded=page.waitForEvent('download');
- await page.getByRole('button',{name:'Scarica copia interattiva'}).click();
+ const downloaded=aPage.waitForEvent('download');
+ await aPage.getByRole('button',{name:'Scarica copia interattiva'}).click();
  const file=path.join(directory,'race-offline-test.html');
  await (await downloaded).saveAs(file);
+ /* La chiusura del contesto va dopo il file offline e fuori da un finally:
+    un errore di chiusura non deve mascherare quello della prova (F-062). */
  const offline=await browser.newContext({offline:true});
  try{
   const copy=await offline.newPage();
@@ -183,6 +260,7 @@ test('coach e atleta: gara approvata, zoom e checklist nel file offline',async({
   await copy.getByRole('button',{name:'Segna come fatto'}).click();
   await expect(copy.locator('[data-fuel-next]')).toHaveText('Sequenza completata');
  }finally{await offline.close();}
+ try{ await aCtx.close(); }catch(_){}
 });
 
 test('PWA: nuova attivazione rimuove cache private e offline rifiuta API', async ({ browser }) => {

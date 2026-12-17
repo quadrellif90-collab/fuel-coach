@@ -21,6 +21,14 @@ Ultimo aggiornamento: 14/12/2026 — **5.66.2 in produzione**: commit `7f9b036`
 pushato su `main`, sonda `/healthz` → `{"ok":true,"version":"5.66.2","ready":true}`,
 `/opsz` con `cron`, `backup`, `backupRecent` e `snapshot` verdi (`uptimeMinutes` 4,
 `backupHours` 11), e `index.html` servito che contiene la regola
+
+**Aggiornamento 16/12/2026 — 5.69.3 in produzione** (merge PR #29, `adb86a2`):
+sonda `/healthz` → `{"ok":true,"version":"5.69.3","ready":true}`. La 5.69.3
+porta la tranche di sicurezza SEC-01..12 e D-01 (approvazione gara e decisione
+settimanale al coach, con nota nutrizionale). Sul ramo `agent/uix-port` è
+portata anche la parità mockup UIX-01..06 e la guardia del clic sotto
+aggiornamento: **F-058 resta aperto** finché la suite browser non gira verde
+su quell'SHA.
 `@media (max-width:380px)` di F-055 — cioè il deploy è del commit corretto, non di
 uno precedente con lo stesso numero. I rami `codex/fuel-coach-*` sono allineati a
 `main` (stesso `7f9b036`). Il riferimento storico della 5.64.153 (commit
@@ -40,7 +48,12 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Nessun fronte aperto.** La 5.66.2 è in produzione e verificata (vedi sopra).
+**F-058 aperto** (fronte A9): la correzione del clic sotto aggiornamento in
+secondo piano è sul ramo `agent/uix-port` e in attesa di prova browser. La
+5.69.3 è in produzione (merge PR #29, `adb86a2`) e verificata per il resto
+(vedi sopra). I workflow di questo repository partono solo a mano: eseguire
+da GitHub Actions CI, Coverage e Browser su `agent/uix-port`, poi la pull
+request del porting con la Tranche U dei sei temi.
 Il lavoro che resta è **prodotto**, non audit, e sta in
 [`Docs/SENZA-EMAIL.md`](../Docs/SENZA-EMAIL.md) §6: (1) collegamento Telegram
 guidato con token monouso sul webhook esistente; (2) Web Push con VAPID e
@@ -140,7 +153,7 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | verificato | **5.66.2, prova browser locale su Chromium 1234 e WebKit 2215**: `a11y.spec.js` 6/6, `reliability.spec.js` 7/7 (compresi F-047 zoom 200%, F-048 menu Profilo, F-049 Altro e secondo dialogo, F-050 scala degli spazi, F-056 percorso coach stabile), `responsive.spec.js` 6/6 (1280/834/320 px, sei interfacce, F-055 barra inferiore), `staff-roles.spec.js` 6/6 (F-005). 50 prove, 25 per motore | 5.66.2 | 14/12/2026 | — |
+| A9 | 4 | difetti aperti | F-058 · clic perso su WebKit sotto aggiornamento in secondo piano; la correzione è su `agent/uix-port` e in attesa di prova. La prova browser del 5.66.2 resta per il resto del fronte (test/browser/ci/a11y.spec.js, reliability.spec.js, responsive.spec.js, staff-roles.spec.js) | 5.66.2 | 14/12/2026 | — |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |
