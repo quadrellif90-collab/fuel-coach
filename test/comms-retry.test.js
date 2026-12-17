@@ -40,6 +40,10 @@ test('HTTP Comunicazioni: invio fallito rimesso in coda e consegnato, errori di 
   async function login(user, pass) { const r = await request('POST', '/api/login', '', { user, pass }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token; }
 
   await start();
+  /* Si spegne prima di toccare l'archivio: il lavoro periodico o un timer
+     dell'audit del server acceso riscriverebbero lo stato in memoria sopra
+     le modifiche, e la prova diventerebbe incerta. */
+  await stop();
   const stateFile = path.join(directory, 'state.json');
   const local = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const athlete = local.athletes[0];
@@ -58,7 +62,6 @@ test('HTTP Comunicazioni: invio fallito rimesso in coda e consegnato, errori di 
     error: 'canale non configurato sul server', at: failedAt
   });
   fs.writeFileSync(stateFile, JSON.stringify(local));
-  await stop();
   await start();
   const coach = await login('coach', coachPass);
 

@@ -51,6 +51,10 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
   }
 
   await start();
+  /* Si spegne prima di toccare l'archivio: il lavoro periodico o un timer
+     dell'audit del server acceso riscriverebbero lo stato in memoria sopra
+     le modifiche, e la prova diventerebbe incerta. */
+  await stop();
   const stateFile = path.join(directory, 'state.json');
   const local = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const athleteId = local.athletes[0].id;
@@ -69,7 +73,6 @@ test('HTTP webhook Strava: attività cancellata tolta, accesso tolto chiude, eve
     { id: 'intervals_101', source: 'intervals', date: '2026-12-14', name: 'Seduta Intervals', sport: 'ciclismo' }
   ];
   fs.writeFileSync(stateFile, JSON.stringify(local));
-  await stop();
   await start();
   const coach = await login('coach', coachPass);
 
