@@ -20,7 +20,7 @@ test('bozza: dalla condivisione nasce una bozza da verificare, non una registraz
   assert.equal(payload.note, 'Pasta del sabato\nGuarda qui\nhttps://esempio.test/a');
 
   const draft = share.draftOf(payload, {
-    id: 'sd_1', kind: 'recipe', role: 'atleta', athleteId: 'a1', staffId: '', date: '2026-12-18', now: 5
+    id: 'sd_1', kind: 'recipe', role: 'atleta', author: 'atleta', athleteId: 'a1', staffId: '', date: '2026-12-18', now: 5
   });
   assert.ok(draft);
   assert.equal(draft.id, 'sd_1');
