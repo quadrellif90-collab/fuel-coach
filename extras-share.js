@@ -18,6 +18,7 @@
   var kind = 'note';
   var created = false;
   var busy = false;
+  var closed = false;
   var box = null;
 
   function session() { return !!(FC.getRole && FC.getRole()); }
@@ -28,6 +29,17 @@
       drafts = data && Array.isArray(data.drafts) ? data.drafts : [];
       render();
     }).catch(function () { /* senza archivio restano le voci già lette */ });
+  }
+
+  /* L'accesso arriva dopo il caricamento della pagina (boot chiede la
+     sessione al server): si aspetta che il ruolo ci sia, poi si leggono le
+     bozze e si disegna il riquadro con la scelta del tipo. */
+  var waits = 0;
+  function waitSession() {
+    if (session()) { render(); loadDrafts(); return; }
+    if (waits >= 20) return;
+    waits += 1;
+    setTimeout(waitSession, 300);
   }
 
   function draftHtml(draft, index) {
@@ -53,6 +65,7 @@
   }
 
   function render() {
+    if (closed) return;
     var showPayload = payload && !created;
     if (!showPayload && !drafts.length) {
       if (box) { box.remove(); box = null; }
@@ -109,7 +122,7 @@
   }
 
   function act(action, el) {
-    if (action === 'close') { if (box) { box.remove(); box = null; } return; }
+    if (action === 'close') { closed = true; if (box) { box.remove(); box = null; } return; }
     if (action === 'copy') { copyText(payload ? payload.note : ''); return; }
     if (action === 'copy-draft') {
       var picked = drafts[+el.getAttribute('data-share-index')];
@@ -171,5 +184,5 @@
   });
 
   render();
-  loadDrafts();
+  waitSession();
 })();
