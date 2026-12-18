@@ -74,7 +74,10 @@
     if (!box) {
       box = document.createElement('div');
       box.setAttribute('data-share-box', '1');
-      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:9999;max-width:520px;margin:0 auto';
+      /* Sotto la finestra dei modali (80), i popover (70) e gli avvisi (90),
+         sopra le barre fisse (40–45): il consenso ai termini resta davanti e
+         cliccabile anche col riquadro acceso. */
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:60;max-width:520px;margin:0 auto';
       if (document.body) document.body.appendChild(box);
       else document.addEventListener('DOMContentLoaded', function () { if (document.body) document.body.appendChild(box); });
     }
