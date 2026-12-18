@@ -3518,7 +3518,10 @@ async function applyStatePatch(res, sess, req, body) {
     conflicts: merged.conflicts,
     auth: security.publicAuth(state.auth),
     foods: state.foods,
-    athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
+    athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes,
+    /* Le citazioni come sono rimaste sul server: dopo un conflitto il client
+       adotta queste, invece di tenere un collegamento che non è stato salvato. */
+    savedStudies: state.savedStudies || []
   });
   return true;
 }

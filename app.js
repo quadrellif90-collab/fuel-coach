@@ -336,6 +336,10 @@
         /* Una voce cambiata da un'altra persona non viene sovrascritta: la
            versione del server è quella che resta e l'utente lo viene a sapere. */
         if (d && Array.isArray(d.conflicts) && d.conflicts.length) {
+          /* Dopo un conflitto si adotta la versione del server anche delle
+             citazioni: senza, la fotografia locale resterebbe quella di prima
+             e il collegamento perso sembrerebbe ancora salvato. */
+          if (Array.isArray(d.savedStudies)) S.savedStudies = d.savedStudies;
           var labels = d.conflicts.map(function (row) {
             return (row.name || row.id) + (row.collection === 'athletes' ? '' : ' (' + row.collection + ')');
           }).slice(0, 3);

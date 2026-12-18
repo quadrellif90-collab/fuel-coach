@@ -154,6 +154,7 @@ test('interfaccia: il contesto mostra e collega le evidenze, la libreria dice do
   assert.match(app, /function diffKey\(item\)/, 'la chiave del salvataggio per differenza con il PMID');
   assert.match(app, /window\.FCEvidence\.cleanStudy\(foundStudy\)/, 'la citazione salvata prende l’id dal PMID');
   assert.match(app, /book\.studyTargets\(S, study\)/, 'la libreria dice a quali contesti è legata');
+  assert.match(app, /Array\.isArray\(d\.savedStudies\)/, 'in conflitto si adotta la versione del server della citazione');
   const recipes = read('extras-recipes.js');
   assert.match(recipes, /FC\.evidence\.block\('recipes', recipe\.id/, 'la ricetta ritrova le sue evidenze');
   const product = read('extras-product.js');
@@ -285,6 +286,29 @@ test('HTTP: l’evidenza legata a schema, alimento, ricetta, protocollo e nota s
   assert.deepEqual(changed.links.schemes, [], 'il collegamento tolto non c’è più');
   assert.deepEqual(changed.links.protocols, [protocolKey], 'gli altri collegamenti restano');
   assert.equal(evidence.linkedStudies(later, 'protocols', protocolKey).total, 1);
+
+  /* Due persone cambiano la stessa citazione: chi arriva secondo riceve il
+     conflitto e la versione del server nella risposta (`savedStudies`), così
+     l'interfaccia adotta quella e non tiene un collegamento che non c'è più. */
+  const secondCoach = await login('coach', coachPass);
+  const firstEdit = evidence.unlink(changed, 'notes', noteKey);
+  const firstSave = await request('PUT', '/api/state', coach, {
+    collections: { savedStudies: { upsert: [{ item: firstEdit, base: changed }], remove: [] } }
+  });
+  assert.equal(firstSave.status, 200, JSON.stringify(firstSave.body));
+  assert.equal(firstSave.body.applied, 1);
+  const secondEdit = evidence.unlink(changed, 'foods', foodId);
+  const secondSave = await request('PUT', '/api/state', secondCoach, {
+    collections: { savedStudies: { upsert: [{ item: secondEdit, base: changed }], remove: [] } }
+  });
+  assert.equal(secondSave.status, 200, JSON.stringify(secondSave.body));
+  assert.equal(secondSave.body.applied, 0, 'la voce cambiata da un altro non si sovrascrive');
+  assert.equal(secondSave.body.conflicts.length, 1);
+  assert.equal(secondSave.body.conflicts[0].collection, 'savedStudies');
+  assert.ok(Array.isArray(secondSave.body.savedStudies), 'la risposta porta le citazioni del server');
+  const winner = secondSave.body.savedStudies.find(function (row) { return row.pmid === '39012345'; });
+  assert.deepEqual(winner.links.notes, [], 'vince la versione del server');
+  assert.deepEqual(winner.links.foods, [foodId], 'la modifica perdente non resta salvata');
 
   /* Rimuovere l'evidenza la toglie anche dal contesto. */
   const removed = await request('PUT', '/api/state', coach, {
