@@ -19,6 +19,16 @@ const directory = path.join(root, 'artifacts', 'browser-roles-' + process.pid);
 const password = crypto.randomBytes(18).toString('hex');
 let server;
 
+/* La suite condivide un solo server e l'indirizzo locale: il tetto delle API al
+   minuto è per persona, e le prove lo esauriscono da sole (429 sul login).
+   Si alza come fa l'amministratore nelle Impostazioni, prima di cominciare. */
+async function raiseApiLimit() {
+  const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach' };
+  const login = await fetch(base + '/api/login', { method: 'POST', headers, body: JSON.stringify({ user: 'admin', pass: password }) });
+  const admin = (await login.json()).token;
+  await fetch(base + '/api/admin/settings', { method: 'POST', headers: { ...headers, Authorization: 'Bearer ' + admin }, body: JSON.stringify({ rateLimitMax: 2000 }) });
+}
+
 /* La porta è quella di `playwright.config.js` (`FC_QA_PORT`, 3000 di norma):
    se un altro servizio la occupa la suite non parte a metà. */
 function portFree(value) {
@@ -45,7 +55,7 @@ test.beforeAll(async () => {
   });
   for (let i = 0; i < 300; i++) {
     if (server.exitCode !== null) throw new Error('Server QA terminato durante l’avvio');
-    try { if ((await fetch(base + '/readyz')).ok) return; } catch (_) { /* attesa */ }
+    try { if ((await fetch(base + '/readyz')).ok) { await raiseApiLimit(); return; } } catch (_) { /* attesa */ }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error('Server QA non pronto');

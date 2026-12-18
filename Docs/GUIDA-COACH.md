@@ -384,7 +384,10 @@ promesso.
 - **Registro esportabile**: Amministrazione → registro, con `?format=csv`,
   filtrabile per persona e periodo. Non contiene password.
 - **Condivisione dal browser**: una pagina condivisa verso l'app si apre in un
-  riquadro con «Copia il testo». L'app **non registra niente da sola**.
+  riquadro: si può copiare il testo, o salvarla come **bozza da verificare**
+  (nota, ricetta o alimento). La condivisione **non registra niente da sola**:
+  niente pasto, ricetta o alimento nuovi; la bozza si conferma o si scarta, e il
+  testo verificato si copia dove serve.
 
 ### Cosa continua a non essere promesso
 - Nessuna notifica quando l'app è chiusa, se non per email, Telegram o WhatsApp

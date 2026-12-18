@@ -20,6 +20,16 @@ const port = sibling(1);
 const base = 'http://127.0.0.1:' + port;
 let server;
 
+/* La suite condivide un solo server e l'indirizzo locale: il tetto delle API al
+   minuto è per persona, e le prove lo esauriscono da sole (429 sul pannello).
+   Si alza come fa l'amministratore nelle Impostazioni, prima di cominciare. */
+async function raiseApiLimit() {
+  const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach' };
+  const login = await fetch(base + '/api/login', { method: 'POST', headers, body: JSON.stringify({ user: 'admin', pass: password }) });
+  const admin = (await login.json()).token;
+  await fetch(base + '/api/admin/settings', { method: 'POST', headers: { ...headers, Authorization: 'Bearer ' + admin }, body: JSON.stringify({ rateLimitMax: 2000 }) });
+}
+
 test.beforeAll(async () => {
   fs.mkdirSync(directory, { recursive: true });
   server = spawn(process.execPath, ['server.js'], {
@@ -37,7 +47,7 @@ test.beforeAll(async () => {
     stdio: 'ignore'
   });
   for (let i = 0; i < 300; i++) {
-    try { if ((await fetch(base + '/readyz')).ok) return; } catch (_) { /* riprova */ }
+    try { if ((await fetch(base + '/readyz')).ok) { await raiseApiLimit(); return; } } catch (_) { /* riprova */ }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error('server non pronto');
