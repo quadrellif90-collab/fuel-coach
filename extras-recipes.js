@@ -98,6 +98,9 @@
         (factor !== 1 ? ' · grammature ×' + String(Math.round(factor * 100) / 100).replace('.', ',') : '') + '</div>' +
       '<div class="ing-list">' + ingredients + '</div>' +
       (recipe.instructions ? '<details><summary class="hint" style="cursor:pointer">Procedimento</summary><p class="steps">' + esc(recipe.instructions) + '</p></details>' : '') +
+      (!o.athlete && FC.evidence && FC.evidence.block
+        ? FC.evidence.block('recipes', recipe.id, 'Le evidenze collegate si ritrovano qui, accanto alla ricetta.', { flat: true })
+        : '') +
       '<div style="margin-top:10px">' + actions + '</div>' +
     '</article>';
   }

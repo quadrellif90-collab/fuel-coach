@@ -22,6 +22,7 @@ const restoreCheckBook = require('./restore-check.js');
 const diary = require('./diary.js');
 const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
+const evidenceBook = require('./evidence.js');
 const bloodBook = require('./blood.js');
 const attachmentsBook = require('./attachments.js');
 const offsiteBook = require('./offsite.js');
@@ -3473,6 +3474,16 @@ async function applyStatePatch(res, sess, req, body) {
   const merged = statePatchBook.merge(state, body.collections, {
     collections: PATCH_COLLECTIONS,
     prepare: function (item, name, previous) {
+      /* Un'evidenza PubMed si ripulisce prima di entrare nell'archivio: PMID,
+         testi limitati e collegamenti ai soli contesti noti. */
+      if (name === 'savedStudies') {
+        const clean = evidenceBook.cleanStudy(item);
+        if (clean) {
+          Object.keys(item).forEach(function (key) { delete item[key]; });
+          Object.assign(item, clean);
+        }
+        return;
+      }
       if (name !== 'athletes') return;
       if (previous) preserveAthlete(item, previous, sess);
       else sanitizeNewAthlete(item, sess);
@@ -3507,7 +3518,10 @@ async function applyStatePatch(res, sess, req, body) {
     conflicts: merged.conflicts,
     auth: security.publicAuth(state.auth),
     foods: state.foods,
-    athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes
+    athletes: sanitizeStateForClient({ athletes: state.athletes }).athletes,
+    /* Le citazioni come sono rimaste sul server: dopo un conflitto il client
+       adotta queste, invece di tenere un collegamento che non è stato salvato. */
+    savedStudies: state.savedStudies || []
   });
   return true;
 }
@@ -5153,7 +5167,9 @@ async function api(req, res, pathname, searchParams) {
     state.invites = (state.invites || []).filter(function (invite) {
       return invite && state.athletes.some(function (a) { return a.id === invite.athleteId; });
     });
-    if (Array.isArray(incoming.savedStudies)) state.savedStudies = incoming.savedStudies;
+    if (Array.isArray(incoming.savedStudies)) {
+      state.savedStudies = incoming.savedStudies.map(evidenceBook.cleanStudy).filter(Boolean);
+    }
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
     if (Array.isArray(incoming.racePlans)) state.racePlans = incoming.racePlans;
@@ -8480,6 +8496,9 @@ const STATIC = {
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
+  /* Evidenze PubMed legate a schemi, alimenti, ricette, protocolli e note:
+     la logica pura condivisa con il server. */
+  '/evidence.js': ['evidence.js', 'application/javascript; charset=utf-8'],
   '/radar.js': ['radar.js', 'application/javascript; charset=utf-8'],
   '/blood.js': ['blood.js', 'application/javascript; charset=utf-8'],
   '/calendar.js': ['calendar.js', 'application/javascript; charset=utf-8'],
