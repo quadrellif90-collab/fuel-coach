@@ -318,7 +318,7 @@
     var body = patch || {
       v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION,
       foods: S.foods, schemes: S.schemes, athletes: S.athletes,
-      savedStudies: S.savedStudies || [], groups: S.groups || [],
+      savedStudies: S.savedStudies || [], shareDrafts: S.shareDrafts || [], groups: S.groups || [],
       notifications: S.notifications || [], recipes: S.recipes || [],
       racePlans: S.racePlans || [], removedFoodIds: S.removedFoodIds || []
     };
@@ -439,6 +439,9 @@
     if (!Array.isArray(S.schemes)) S.schemes = [];
     if (!Array.isArray(S.athletes)) S.athletes = [];
     if (!Array.isArray(S.savedStudies)) S.savedStudies = [];
+    /* Le bozze da condivisione restano sul server come le citazioni: la pagina
+       le legge all'avvio e non le registra da sola (UX-10). */
+    if (!Array.isArray(S.shareDrafts)) S.shareDrafts = [];
     /* Un'evidenza PubMed prende l'identificativo stabile dal PMID e i
        collegamenti noti: senza `id` il salvataggio per differenza non la
        mandava al server (F-064), e il collegamento a uno schema, un alimento,
@@ -531,6 +534,7 @@
       schemes: JSON.parse(JSON.stringify(data.schemes)),
       athletes: JSON.parse(JSON.stringify(data.athletes)),
       savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : [],
+      shareDrafts: Array.isArray(data.shareDrafts) ? JSON.parse(JSON.stringify(data.shareDrafts)) : [],
       groups: Array.isArray(data.groups) ? JSON.parse(JSON.stringify(data.groups)) : [],
       notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : [],
       recipes: Array.isArray(data.recipes) ? JSON.parse(JSON.stringify(data.recipes)) : [],
@@ -4994,7 +4998,7 @@
         '</div>' +
       '</div>'
     );
-    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
+    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], shareDrafts: S.shareDrafts || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
     api('GET', '/api/backup-status').then(function (st) {
       var box = $('#bkOffsite');
       if (box) box.innerHTML = backupAgeHtml(st);

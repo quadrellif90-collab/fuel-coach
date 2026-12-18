@@ -23,6 +23,7 @@ const diary = require('./diary.js');
 const mailer = require('./mailer.js');
 const healthBook = require('./health.js');
 const evidenceBook = require('./evidence.js');
+const shareBook = require('./share.js');
 const bloodBook = require('./blood.js');
 const attachmentsBook = require('./attachments.js');
 const offsiteBook = require('./offsite.js');
@@ -1888,6 +1889,8 @@ function athleteState(athleteId) {
       .map(row => ({ athleteId: row.athleteId, date: row.date, schemeId: row.schemeId, note: row.note, updatedAt: row.approvedAt, status: 'approved' })),
     recipes: shared,
     calendar: { events: myEvents },
+    /* Le bozze da condivisione dell'atleta: le sue, da verificare o confermate. */
+    shareDrafts: shareBook.visibleDrafts(state.shareDrafts || [], { role: 'atleta', athleteId: a.id, staffId: '' }),
     settings: { theme: access.normalizeTheme(settings().theme) },
     coachName: 'Coach'
   };
@@ -3313,6 +3316,9 @@ function cleanupRemovedAthletes(previous) {
   for (const athlete of previous || []) if (!state.athletes.some(a => a.id === athlete.id)) {
     attachmentDeletes.enqueue(state, athlete.attachments || []);
     revokeAccountSessions('atleta', athlete.id);
+    /* Le bozze da condivisione di un atleta eliminato non hanno più padrone. */
+    state.shareDrafts = (Array.isArray(state.shareDrafts) ? state.shareDrafts : [])
+      .filter(function (row) { return !row || row.athleteId !== athlete.id; });
   }
 }
 
@@ -5037,7 +5043,7 @@ async function api(req, res, pathname, searchParams) {
       const sanitized = sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
-        savedStudies: state.savedStudies || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
+        savedStudies: state.savedStudies || [], shareDrafts: state.shareDrafts || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
         nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
@@ -5169,6 +5175,11 @@ async function api(req, res, pathname, searchParams) {
     });
     if (Array.isArray(incoming.savedStudies)) {
       state.savedStudies = incoming.savedStudies.map(evidenceBook.cleanStudy).filter(Boolean);
+    }
+    /* Un ripristino da copia riporta anche le bozze da condivisione: restano
+       voci della persona, non un salvataggio del coach. */
+    if (Array.isArray(incoming.shareDrafts)) {
+      state.shareDrafts = incoming.shareDrafts.map(shareBook.cleanDraft).filter(Boolean);
     }
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
@@ -6816,6 +6827,105 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true });
   }
 
+  /* ==================== Condivisioni da verificare (UX-10) ==================== */
+  /* Una pagina condivisa verso l'app diventa una bozza da verificare: non è una
+     registrazione automatica (niente nota, ricetta o alimento nel diario). La
+     conferma o lo scarto li fa la persona che l'ha condivisa; l'amministratore
+     può tutte. */
+  function shareOwnerOf(sess) {
+    if (sess.role === 'atleta') return { role: 'atleta', athleteId: sess.athleteId, staffId: '' };
+    return { role: sess.role, athleteId: '', staffId: sess.staffId || (sess.role === 'coach' ? 'coach' : '') };
+  }
+  function draftsVisibleTo(sess) {
+    const owner = shareOwnerOf(sess);
+    return shareBook.visibleDrafts(state.shareDrafts || [], {
+      role: sess.role, athleteId: owner.athleteId, staffId: owner.staffId
+    });
+  }
+  function canTouchDraft(sess, draft) {
+    if (!draft) return false;
+    if (sess.role === 'admin') return true;
+    return draft.ownerKey === shareBook.ownerKeyOf(shareOwnerOf(sess));
+  }
+
+  if (pathname === '/api/share-drafts' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    return sendJson(res, 200, { drafts: draftsVisibleTo(sess) });
+  }
+
+  if (pathname === '/api/share-drafts' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const owner = shareOwnerOf(sess);
+    const draft = shareBook.draftOf(body, {
+      id: 'sd_' + crypto.randomBytes(6).toString('hex'),
+      kind: body.kind,
+      author: sess.role,
+      athleteId: owner.athleteId,
+      staffId: owner.staffId,
+      role: sess.role,
+      date: today(),
+      now: Date.now()
+    });
+    if (!draft) return sendJson(res, 400, { error: 'niente di condiviso da salvare' });
+    state.shareDrafts = Array.isArray(state.shareDrafts) ? state.shareDrafts : [];
+    const mine = state.shareDrafts.filter(function (row) { return row && row.ownerKey === draft.ownerKey; });
+    if (mine.length >= shareBook.MAX_DRAFTS) {
+      return sendJson(res, 409, { error: 'limite di bozze condivise raggiunto: confermane o scartane una' });
+    }
+    state.shareDrafts.push(draft);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.shareDrafts = state.shareDrafts.filter(function (row) { return row !== draft; });
+      return sendJson(res, 503, { error: 'bozza non salvata, riprova' });
+    }
+    audit(auditFrom(req, sess, 'share-draft.create', draft.id, { kind: draft.kind }));
+    return sendJson(res, 200, { ok: true, draft: draft, drafts: draftsVisibleTo(sess) });
+  }
+
+  if (pathname === '/api/share-drafts/confirm' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const draft = (state.shareDrafts || []).find(function (row) { return row && row.id === String(body.id || ''); });
+    if (!draft) return sendJson(res, 404, { error: 'bozza non trovata' });
+    if (!canTouchDraft(sess, draft)) return sendJson(res, 403, { error: 'la bozza è di un’altra persona' });
+    if (draft.status !== 'draft') return sendJson(res, 409, { error: 'bozza già confermata' });
+    const before = JSON.parse(JSON.stringify(draft));
+    const confirmed = shareBook.confirmDraft(draft, { now: Date.now(), by: sess.role });
+    if (!confirmed) return sendJson(res, 409, { error: 'bozza già confermata' });
+    Object.keys(draft).forEach(function (key) { delete draft[key]; });
+    Object.assign(draft, confirmed);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      Object.keys(draft).forEach(function (key) { delete draft[key]; });
+      Object.assign(draft, before);
+      return sendJson(res, 503, { error: 'conferma non salvata, riprova' });
+    }
+    audit(auditFrom(req, sess, 'share-draft.confirm', draft.id, { kind: draft.kind }));
+    return sendJson(res, 200, { ok: true, draft: draft, drafts: draftsVisibleTo(sess) });
+  }
+
+  if (pathname === '/api/share-drafts/discard' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const drafts = Array.isArray(state.shareDrafts) ? state.shareDrafts : [];
+    const draft = drafts.find(function (row) { return row && row.id === String(body.id || ''); });
+    if (!draft) return sendJson(res, 404, { error: 'bozza non trovata' });
+    if (!canTouchDraft(sess, draft)) return sendJson(res, 403, { error: 'la bozza è di un’altra persona' });
+    const before = drafts.slice();
+    state.shareDrafts = drafts.filter(function (row) { return row !== draft; });
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.shareDrafts = before;
+      return sendJson(res, 503, { error: 'scarto non salvato, riprova' });
+    }
+    audit(auditFrom(req, sess, 'share-draft.discard', draft.id, { kind: draft.kind }));
+    return sendJson(res, 200, { ok: true, drafts: draftsVisibleTo(sess) });
+  }
+
   /* ==================== Ricette (catalogo, coach e atleta) ==================== */
   /* `visibility: 'shared'` è il catalogo visibile a tutti gli atleti;
      `'private'` è una ricetta del singolo atleta, visibile solo a lui e al coach. */
@@ -7538,7 +7648,7 @@ async function api(req, res, pathname, searchParams) {
       const body = JSON.stringify(sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
-        savedStudies: state.savedStudies || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
+        savedStudies: state.savedStudies || [], shareDrafts: state.shareDrafts || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
         settings: { theme: access.normalizeTheme(settings().theme) }

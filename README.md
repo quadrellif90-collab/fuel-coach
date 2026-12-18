@@ -86,8 +86,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
 - `extras-ai.js` — l'assistente nel proprio profilo (collega l'account o la chiave personale) e nella scheda atleta (proponi, approva o rifiuta, oggi calcolato)
 - `extras-governance.js` — governo dell'app: account staff e, per l'amministratore, **se** ognuno ha collegato il proprio assistente (senza chiavi né modelli)
-- `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https
-- `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser, con «Copia il testo»; l'app non registra niente da sola
+- `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https; bozze da verificare (nota, ricetta, alimento) con la chiave della persona (`ownerKeyOf`), `draftOf`, `visibleDrafts` e `confirmDraft`
+- `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser: «Copia il testo», tipo di bozza e «Crea bozza da verificare»; l'elenco «Bozze da verificare» con «Conferma» e «Scarta»; la condivisione non registra niente da sola (UX-10)
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v18)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
@@ -152,7 +152,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - Manifest con icone e metadata per installazione su dispositivo
 - Service worker: rete prima per pagina e file dell'app, cache usata solo come ripiego fuori linea; le API non vengono mai servite dalla cache
 - Installabile su dispositivo mobile e desktop: in **Profilo** il riquadro «Installa l'app» mostra il pulsante quando il browser lo offre e i passi di Safari su iPhone e iPad; già installata non chiede più niente
-- Riceve ciò che si condivide dal browser: `share_target` nel manifest, `share.js` legge titolo, testo e link (scartando un link «javascript:»), `extras-share.js` li mostra con «Copia il testo» e non registra niente da solo
+- Riceve ciò che si condivide dal browser: `share_target` nel manifest, `share.js` legge titolo, testo e link (scartando un link «javascript:»), `extras-share.js` li mostra con «Copia il testo» e la condivisione **non registra niente da sola**: può crearne una bozza da verificare (nota, ricetta o alimento) che la persona conferma o scarta, e le bozze restano sul server (`GET/POST /api/share-drafts`, `POST /api/share-drafts/confirm` e `/discard`; solo le proprie, l'amministratore tutte)
 
 ### Backup e persistenza
 - Supabase (piano Free) per stato condiviso persistente
@@ -400,6 +400,12 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/food-log` — registra pasto
 - `GET /api/food-log` — diario alimentare
 - `POST /api/hydration` — registra idratazione
+
+### Condivisione (bozze da verificare)
+- `GET /api/share-drafts` — le proprie bozze da verificare (l'amministratore tutte)
+- `POST /api/share-drafts` — crea una bozza da verificare (nota, ricetta o alimento) dal testo condiviso
+- `POST /api/share-drafts/confirm` — conferma la propria bozza (già confermata: `409`)
+- `POST /api/share-drafts/discard` — scarta la propria bozza
 
 ### Ricette
 - `GET /api/recipes` — lista ricette
