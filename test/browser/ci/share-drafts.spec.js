@@ -84,9 +84,10 @@ test('condivisione: la pagina diventa una bozza da verificare, che si conferma o
     '&share_text=' + encodeURIComponent('Guarda questa ricetta') +
     '&share_url=' + encodeURIComponent('https://esempio.test/ricetta');
 
-  /* Come sul telefono, dove il consenso si apre sopra il riquadro. */
+  /* Come sul telefono, dove il consenso si apre sopra il riquadro. La porta è
+     quella del nostro server (`base`), non quella comune di `baseURL`. */
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(shared);
+  await page.goto(base + shared);
 
   /* Senza accesso il riquadro mostra la condivisione e permette solo la copia. */
   const first = page.locator('[data-share-box]');
@@ -111,12 +112,12 @@ test('condivisione: la pagina diventa una bozza da verificare, che si conferma o
   await expect(box).toContainText('Ricetta');
   await expect(box).toContainText('Da verificare');
   await expect(page.locator('[data-share-payload]')).toHaveCount(0);
-  const saved = await (await page.request.get('/api/share-drafts')).json();
+  const saved = await (await page.request.get(base + '/api/share-drafts')).json();
   expect(saved.drafts).toHaveLength(1);
   expect(saved.drafts[0]).toMatchObject({ kind: 'recipe', title: 'Pasta del sabato', status: 'draft' });
 
   /* Dopo il ricaricamento la bozza si ritrova dal server e si conferma. */
-  await page.goto('/');
+  await page.goto(base + '/');
   const again = page.locator('[data-share-box]');
   await expect(again).toContainText('Bozze da verificare', { timeout: 15000 });
   await expect(again).toContainText('Pasta del sabato');
@@ -124,12 +125,12 @@ test('condivisione: la pagina diventa una bozza da verificare, che si conferma o
   await again.locator('[data-share="confirm"]').click();
   await expect(again).toContainText('Confermata', { timeout: 15000 });
   await expect(again.locator('[data-share="confirm"]')).toHaveCount(0);
-  expect((await (await page.request.get('/api/share-drafts')).json()).drafts[0].status).toBe('confirmed');
+  expect((await (await page.request.get(base + '/api/share-drafts')).json()).drafts[0].status).toBe('confirmed');
 
   /* Una ricarica in più: la conferma è rimasta; lo scarto toglie la bozza. */
-  await page.goto('/');
+  await page.goto(base + '/');
   await expect(page.locator('[data-share-box]')).toContainText('Confermata', { timeout: 15000 });
   await page.locator('[data-share-box] [data-share="discard"]').click();
   await expect(page.locator('[data-share-box]')).toHaveCount(0, { timeout: 15000 });
-  expect((await (await page.request.get('/api/share-drafts')).json()).drafts).toEqual([]);
+  expect((await (await page.request.get(base + '/api/share-drafts')).json()).drafts).toEqual([]);
 });
