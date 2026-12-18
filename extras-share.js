@@ -97,7 +97,7 @@
           : '<div class="row wrap" style="gap:6px"><button class="btn sm" data-share="copy">Copia il testo</button></div>' +
             '<p class="hint" style="margin:8px 0 0">Accedi per salvarla come bozza da verificare.</p>') +
         (session()
-          ? '<p class="hint" style="margin:8px 0 0">La condivisione crea una bozza da verificare: non registra niente nel diario, nelle ricette o negli alimenti finché non la confermi.</p>'
+          ? '<p class="hint" style="margin:8px 0 0">La condivisione crea una bozza da verificare: non registra niente da sola. Controlla il testo, poi confermala e copialo dove ti serve.</p>'
           : '') +
       '</div>';
     }

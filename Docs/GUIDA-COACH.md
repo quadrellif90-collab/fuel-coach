@@ -386,8 +386,8 @@ promesso.
 - **Condivisione dal browser**: una pagina condivisa verso l'app si apre in un
   riquadro: si può copiare il testo, o salvarla come **bozza da verificare**
   (nota, ricetta o alimento). La condivisione **non registra niente da sola**:
-  niente pasto, ricetta o alimento nuovi finché la persona non conferma la
-  bozza (o la scarta).
+  niente pasto, ricetta o alimento nuovi; la bozza si conferma o si scarta, e il
+  testo verificato si copia dove serve.
 
 ### Cosa continua a non essere promesso
 - Nessuna notifica quando l'app è chiusa, se non per email, Telegram o WhatsApp

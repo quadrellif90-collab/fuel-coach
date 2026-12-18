@@ -66,6 +66,8 @@ test('conferma, scarto e visibilità: ognuno vede le proprie bozze, l’amminist
     many.push(share.cleanDraft({ id: 'sd_' + i, ownerKey: 'a:a1', title: 'Bozza ' + i }));
   }
   assert.equal(share.visibleDrafts(many, { role: 'atleta', athleteId: 'a1' }).length, share.MAX_DRAFTS);
+  assert.equal(share.visibleDrafts(many.concat([b]), { role: 'admin', athleteId: '', staffId: '' }).length, many.length + 1,
+    'l’amministratore le vede tutte, oltre il limite per persona');
 });
 
 test('interfaccia: il riquadro crea la bozza, mostra Conferma, Scarta e Copia', function () {
@@ -79,7 +81,7 @@ test('interfaccia: il riquadro crea la bozza, mostra Conferma, Scarta e Copia', 
   assert.match(ui, /Crea bozza da verificare/);
   assert.match(ui, /'\/api\/share-drafts'/, 'il comando crea la bozza sul server');
   assert.match(ui, /'\/api\/share-drafts\/' \+ action/, 'conferma e scarto vanno alle loro rotte');
-  assert.match(ui, /La condivisione crea una bozza da verificare: non registra niente nel diario, nelle ricette o negli alimenti finché non la confermi/);
+  assert.match(ui, /La condivisione crea una bozza da verificare: non registra niente da sola\. Controlla il testo, poi confermala e copialo dove ti serve/);
   assert.match(ui, /Bozze da verificare/);
 
   const app = read('app.js');
@@ -171,6 +173,8 @@ test('HTTP: la bozza condivisa resta dell’atleta, non registra niente e si con
   assert.deepEqual((await request('GET', '/api/state', tokenB)).body.shareDrafts, [], 'l’altro atleta non vede la bozza');
   assert.deepEqual((await request('GET', '/api/share-drafts', coach)).body.drafts, [], 'il coach non vede le bozze degli atleti');
   assert.equal((await request('GET', '/api/share-drafts', admin)).body.drafts.length, 1, 'l’amministratore le vede tutte');
+  assert.deepEqual((await request('GET', '/api/state', coach)).body.shareDrafts, [], 'la lettura intera del coach non porta le bozze degli atleti');
+  assert.deepEqual((await request('GET', '/api/state', admin)).body.shareDrafts.map(d => d.id), [draft.id], 'l’amministratore le riceve tutte');
 
   /* Conferma: la bozza diventa confermata; una seconda volta è 409. */
   const confirmed = await request('POST', '/api/share-drafts/confirm', tokenA, { id: draft.id });
@@ -208,4 +212,20 @@ test('HTTP: la bozza condivisa resta dell’atleta, non registra niente e si con
   assert.equal((await request('POST', '/api/share-drafts/confirm', tokenA, { id: staffDraft.body.draft.id })).status, 403, 'la bozza dello staff non è dell’atleta');
   assert.equal((await request('POST', '/api/share-drafts/confirm', admin, { id: staffDraft.body.draft.id })).status, 200, 'l’amministratore può confermarla');
   assert.equal((await request('GET', '/api/share-drafts', coach)).body.drafts[0].status, 'confirmed');
+
+  /* Un archivio intero mandato dallo staff non tocca le bozze altrui: le sue
+     si riportano, quelle degli altri restano come sono, anche se il corpo ne
+     porta una contraffatta con la chiave di un altro. */
+  const coachState = (await request('GET', '/api/state', coach)).body;
+  const forged = Object.assign({}, staffDraft.body.draft, {
+    id: 'sd_forgiata', title: 'Titolo manomesso', ownerKey: 'a:' + athleteA.id
+  });
+  const restored = await request('PUT', '/api/state', coach, Object.assign({}, coachState, { shareDrafts: [forged] }));
+  assert.equal(restored.status, 200, JSON.stringify(restored.body));
+  const athleteDrafts = (await request('GET', '/api/share-drafts', tokenA)).body.drafts;
+  assert.deepEqual(athleteDrafts.map(d => d.id), [draft.id], 'la bozza dell’atleta resta sua');
+  assert.equal(athleteDrafts[0].status, 'confirmed', 'lo stato confermato non si perde');
+  assert.equal(athleteDrafts[0].title, draft.title, 'il titolo non è stato manomesso');
+  assert.deepEqual((await request('GET', '/api/share-drafts', coach)).body.drafts, [], 'l’archivio intero toglie solo le bozze di chi lo manda');
+  assert.equal((await request('GET', '/api/share-drafts', admin)).body.drafts.length, 1, 'resta solo la bozza dell’atleta');
 });

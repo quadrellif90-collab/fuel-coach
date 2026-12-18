@@ -5043,7 +5043,7 @@ async function api(req, res, pathname, searchParams) {
       const sanitized = sanitizeStateForClient({
         v: state.v, schemaVersion: state.schemaVersion || 1,
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
-        savedStudies: state.savedStudies || [], shareDrafts: state.shareDrafts || [], auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
+        savedStudies: state.savedStudies || [], shareDrafts: draftsVisibleTo(sess), auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
         nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
@@ -5177,9 +5177,19 @@ async function api(req, res, pathname, searchParams) {
       state.savedStudies = incoming.savedStudies.map(evidenceBook.cleanStudy).filter(Boolean);
     }
     /* Un ripristino da copia riporta anche le bozze da condivisione: restano
-       voci della persona, non un salvataggio del coach. */
+       voci della persona, non un salvataggio del coach. Lo staff che non è
+       amministratore riporta solo le proprie: quelle degli altri restano come
+       sono, così un archivio intero non le sostituisce né le cancella. */
     if (Array.isArray(incoming.shareDrafts)) {
-      state.shareDrafts = incoming.shareDrafts.map(shareBook.cleanDraft).filter(Boolean);
+      const cleanedDrafts = incoming.shareDrafts.map(shareBook.cleanDraft).filter(Boolean);
+      if (sess.role === 'admin') {
+        state.shareDrafts = cleanedDrafts;
+      } else {
+        const mineKey = shareBook.ownerKeyOf(shareOwnerOf(sess));
+        const others = (state.shareDrafts || []).filter(function (row) { return row && row.ownerKey !== mineKey; });
+        const mine = cleanedDrafts.filter(function (row) { return row.ownerKey === mineKey; }).slice(-shareBook.MAX_DRAFTS);
+        state.shareDrafts = others.concat(mine);
+      }
     }
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;

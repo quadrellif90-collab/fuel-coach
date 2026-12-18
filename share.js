@@ -131,11 +131,14 @@
     };
   }
 
-  /* Le bozze che una persona vede: le proprie; l'amministratore le vede tutte. */
+  /* Le bozze che una persona vede: le proprie; l'amministratore le vede tutte.
+     Il limite di MAX_DRAFTS vale per persona: l'amministratore non si taglia
+     alle ultime 40 in tutto, altrimenti le più vecchie sparirebbero dalla sua
+     lista. */
   function visibleDrafts(list, session) {
     var who = session && typeof session === 'object' ? session : {};
     var rows = (Array.isArray(list) ? list : []).map(cleanDraft).filter(Boolean);
-    if (who.role === 'admin') return rows.slice(-MAX_DRAFTS);
+    if (who.role === 'admin') return rows;
     var key = ownerKeyOf(who);
     if (!key) return [];
     return rows.filter(function (row) { return row.ownerKey === key; }).slice(-MAX_DRAFTS);
