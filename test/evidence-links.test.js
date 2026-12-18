@@ -176,19 +176,27 @@ test('HTTP: l’evidenza legata a schema, alimento, ricetta, protocollo e nota s
   const env = { ...process.env, PORT: String(port), TZ: 'Europe/Rome', DATA_DIR: directory, NODE_ENV: 'test', FC_DISABLE_JOBS: '1', COACH_PASSWORD: coachPass, ADMIN_PASSWORD: adminPass, SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '' };
   const base = 'http://127.0.0.1:' + port;
   let child;
-  async function stop() { if (child && child.exitCode == null) { const done = once(child, 'exit'); child.kill('SIGTERM'); await done; } }
+  /* Il server si spegne senza lasciare la prova appesa: se è già uscito (anche
+     per un segnale) non si aspetta un evento che non arriva più, e tre secondi
+     sono il tetto all'attesa. */
+  async function stop() {
+    if (!child || child.exitCode != null || child.signalCode != null) return;
+    const done = once(child, 'exit');
+    child.kill('SIGTERM');
+    await Promise.race([done, new Promise(resolve => setTimeout(resolve, 3000))]);
+  }
   t.after(async () => { await stop(); fs.rmSync(directory, { recursive: true, force: true }); });
   async function start() {
     child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
     for (let attempt = 0; attempt < 300; attempt++) {
       try { if (await waitReady(base)) return; } catch (_) { /* avvio */ }
-      if (child.exitCode != null) throw new Error('server terminato durante l’avvio');
+      if (child.exitCode != null || child.signalCode != null) throw new Error('server terminato durante l’avvio');
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     throw new Error('server non pronto');
   }
   async function request(method, url, token, body) {
-    const response = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body == null ? undefined : JSON.stringify(body) });
+    const response = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fuel-coach', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body == null ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) });
     return { status: response.status, body: await response.json() };
   }
   async function login(user, pass) { const r = await request('POST', '/api/login', '', { user, pass }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token; }
