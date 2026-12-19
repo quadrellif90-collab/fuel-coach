@@ -271,6 +271,15 @@ ricevere una copia dei messaggi.
    **Verifica e invia la prova**: il server interroga il fornitore e manda
    l'email, così la configurazione si vede funzionare davvero.
 
+L'email è **facoltativa**: si può spegnere per atleta e per staff senza
+toccare App e Telegram. Senza dominio verificato non compare come canale pronto
+e non promette consegna — `channels.deliver` non tenta l'invio, e la scheda
+Sistema la dice «da verificare» senza colorare di rosso. La verifica si fa dal
+riquadro stesso o da «Controlla i canali», resta nell'archivio e si azzera se
+fornitore, mittente o chiave cambiano. I riepiloghi e gli avvisi del coach
+usano i canali accesi nel suo contatto (Canali e notifiche, che per lo staff
+aggiorna anche le preferenze di notifica) o nelle preferenze di notifica.
+
 Le variabili `RESEND_API_KEY` e `EMAIL_FROM` su Render restano un'alternativa:
 servono quando l'archivio non è ancora accessibile (primo avvio). La chiave
 salvata nel pannello ha la precedenza su quella dell'ambiente.
@@ -284,7 +293,24 @@ salvata nel pannello ha la precedenza su quella dell'ambiente.
    `PUBLIC_BASE_URL=https://tuo-dominio`.
 4. In **Canali** compare lo stato del webhook. Se dice "non registrato", premi
    *Registra il webhook* (rotta `POST /api/admin/channels/telegram-webhook`).
-5. Ogni utente collega il proprio Telegram con **Genera codice** e `/start CODICE`.
+5. Ogni utente collega il proprio Telegram da **Profilo → Avvisi su Telegram →
+   Apri Telegram**: l'app genera un codice monouso di 15 minuti e apre il bot, dove
+   si preme Start. In **Canali** restano *Genera codice* e il campo a mano del
+   chat id come ripiego.
+
+### Web Push (avvisi ad app chiusa)
+
+Le chiavi VAPID nascono al primo avvio e restano nell'archivio
+(`state.pushKeys`), non in una variabile d'ambiente; la chiave privata non esce
+verso il browser. In **Canali e notifiche** ogni persona attiva «Avvisi sul
+telefono» su quel browser: la sottoscrizione si lega alla persona della
+sessione (`GET /api/push/key`, `POST /api/push/subscribe`,
+`POST /api/push/unsubscribe`) e il contenuto cifrato arriva al service worker
+(`sw.js`, `push` e `notificationclick`). Il permesso del browser si chiede solo
+dopo un avviso perso con l'app chiusa, con la riga che spiega perché; su iPhone
+il push arriva solo con l'app aggiunta alla schermata Home (iOS 16.4+). Se il
+servizio push risponde `410 Gone` (o `404`), la sottoscrizione si cancella da
+sola. La prova reale ad app chiusa su un browser supportato resta da fare.
 
 ### WhatsApp
 
@@ -301,7 +327,9 @@ collegamento diretto `wa.me`.
 
 Per utente: suono sintetizzato (nessun file da scaricare), vibrazione e avviso
 di sistema del browser. L'avviso di sistema funziona **solo con l'app aperta**:
-a app chiusa le notifiche arrivano per email, Telegram o WhatsApp.
+a app chiusa le notifiche arrivano per email, Telegram, WhatsApp o Web Push,
+se il destinatario li ha attivati. Su iPhone il Web Push arriva solo con l'app
+nella schermata Home (iOS 16.4+).
 
 ---
 
@@ -545,8 +573,10 @@ a ogni riavvio si torna ai dati dimostrativi.
    soltanto l'impronta SHA-256 del token, quindi un deploy o il risveglio di
    Render non chiudono più gli accessi e chi legge l'archivio non può usarle per
    entrare. Un ripristino di una copia di sicurezza non riattiva sessioni vecchie.
-2. **Notifiche a app chiusa**: non c'è un server push; arrivano per email,
-   Telegram o WhatsApp, se il destinatario li ha attivati.
+2. **Notifiche a app chiusa**: Web Push è pronto (VAPID nell'archivio, rotte
+   `/api/push/*`, `sw.js`), insieme a email, Telegram e WhatsApp se attivati.
+   La prova reale ad app chiusa su un browser supportato resta da fare; su
+   iPhone il push arriva solo con l'app nella schermata Home (iOS 16.4+).
 3. **Render Free**: 15 minuti di inattività → sospensione; primo accesso lento.
 4. **Piano Supabase Free**: nessun backup automatico e progetto sospeso dopo
    lunghi periodi di inattività; i dati però sono anche nei backup dell'app.
@@ -602,8 +632,16 @@ dei giorni e mensile con giorno del mese. Gli eventi compaiono all'atleta in
 | Promemoria | Quando parte | A chi |
 |---|---|---|
 | Allenamento o gara | un'ora prima | atleti dell'evento |
+| Seduta lunga o gara | un avviso all'avvio; un sollecito dopo la fine solo se la seduta non è ancora segnata come fatta | atleti dell'evento |
 | Scadenza visita o certificato | 30 giorni prima, poi ogni giorno fino alla data | coach |
 | Riepilogo giornaliero | all'ora impostata (predefinito 07:30) | canali del coach |
+
+Le fasi di seduta lunga e gara valgono nella loro finestra e non si ripetono per
+la stessa persona e occorrenza. L'atleta segna come fatta una seduta da **Oggi** o
+**Piano** (`POST /api/calendar/events/done`): la data chiusa è solo quella
+dell'occorrenza, non tutta la ricorrenza. L'avviso in app nasce sempre prima dei
+canali esterni: se uno di quelli non riesce, la copia resta. Per una gara l'avviso
+cita il piano gara approvato della stessa data (titolo e versione), mai una bozza.
 
 ### 14.3 Comunicazioni
 
@@ -831,10 +869,10 @@ Actions → Run workflow. Per una sveglia garantita serve uno scheduler esterno
 gratuito (cron-job.org, UptimeRobot) su `/api/ping` ogni cinque minuti.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
 
-Nel browser persistono solo interfaccia e preferenze. I dati privati richiedono
-la rete: le vecchie copie locali sono eliminate all'avvio, il logout pulisce
-le cache private e avvisa le altre schede. Il bearer di ripiego dura nella
-sessione della scheda; il cookie rimane HttpOnly.
+Nel browser persistono interfaccia, preferenze e, per l'atleta, l'ultima copia
+cifrata dello stato con la coda offline cifrata. Le API non vanno in Cache
+Storage; il logout pulisce copia, coda e chiave e avvisa le altre schede. Il
+bearer di ripiego dura nella sessione della scheda; il cookie rimane HttpOnly.
 
 Eliminazioni e sostituzioni di allegati registrano prima una coda persistente,
 poi cancellano i byte. Un fallimento dello storage rimane in coda e viene
@@ -863,12 +901,17 @@ Preferiti, piani gara, revisioni e feedback volontari sono campi del server:
 un vecchio client non li cancella salvando la sua copia. I nuovi invii del
 diario usano una chiave di operazione per evitare duplicati dopo errori di rete.
 
-La coda offline richiede scelta esplicita nella scheda Diario. Ha limite 100
-invii e 24 ore, cifratura AES-GCM, chiave in sessionStorage e vincolo all'account.
-Non protegge da un dispositivo o browser già compromesso. Perdere la sessione della scheda perde la chiave; il successivo avvio elimina il residuo cifrato. Solo i dati
-in attesa sono persistiti, non il profilo completo. Ricette e alimenti esterni
-continuano a richiedere la rete. Se un invio è rifiutato, resta visibile come
-in attesa: correggere il problema oppure eliminare consapevolmente la coda.
+La copia e la coda offline sono attive di serie per l'atleta e si possono
+disattivare dal Diario. Senza rete, piano di oggi, diario, check-in e gara si
+aprono dall'ultima copia cifrata e si compilano; al ritorno della rete le voci
+partono una volta sola. Limite 100 invii e 30 giorni, cifratura AES-GCM, chiave
+in IndexedDB come `CryptoKey` non estraibile (ripiego locale se IndexedDB non è
+disponibile) e vincolo all'account. Il lock fra schede e il `clientId` per
+operazione evitano doppioni; il server riconosce anche check-in, diario esterno
+e gara già registrati. Una sessione scaduta non perde copia o coda. Non protegge
+da un dispositivo o browser già compromesso. Se un invio è rifiutato, resta
+visibile come in attesa: correggere il problema oppure eliminare
+consapevolmente la coda. Il logout elimina copia, coda e chiave.
 
 Il piano scaricato per gara è un file in chiaro richiesto dall'utente: va
 conservato e cancellato da lui. Per il pilota vedere `PILOT.md`; non ci sono

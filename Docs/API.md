@@ -87,6 +87,107 @@ da `integrations.ingest.lastUsedAt`.
   possiede il token.
 - **Non accetta** un token di un altro atleta: ogni token è legato a un atleta.
 
+## Assistente esterno — MCP (`POST /api/mcp`)
+
+Un assistente o un partner esterno si collega con un **accesso** creato
+dall'atleta in **Diario → Assistenti esterni → Accessi per assistenti**. Ogni
+accesso ha un nome (per esempio «Claude» o «Partner X»), riceve **solo gli scope
+scelti** e si può revocare quando vuoi. Ogni accesso sceglie anche una scadenza
+(30, 90 o 365 giorni): scaduto, il token risponde `401` e le richieste in attesa
+si chiudono come alla revoca. L’atleta può anche ruotarlo: nasce un token nuovo
+con gli stessi scope e quello vecchio si revoca. Il token completo si vede **una
+sola volta**; nell'archivio resta la sua impronta SHA-256.
+
+| Scope | Cosa permette |
+|---|---|
+| `plan:read` | leggere il piano di oggi e della settimana |
+| `diary:read` | leggere diario e idratazione |
+| `calendar:read` | leggere gli eventi del calendario degli allenamenti dell'atleta |
+| `recipes:read` | leggere il catalogo condiviso e le proprie ricette |
+| `race:read` | leggere il piano gara approvato dell'atleta |
+| `plan:write` | chiedere un cambio di carico |
+| `diary:write` | chiedere una voce nel diario |
+| `recipes:write` | chiedere una ricetta personale |
+| `race:write` | chiedere un cambio al piano gara approvato |
+
+Il server MCP risponde a `POST /api/mcp` in JSON-RPC 2.0 (metodi `initialize`,
+`tools/list`, `tools/call`) con l'header `Authorization: Bearer <token>`. Non usa
+il cookie di sessione; un token sbagliato o revocato risponde `401`. Ogni
+strumento legge o chiede solo dentro lo scope e solo per l'atleta dell'accesso:
+non vede altri atleti né le ricette private di altri.
+
+Con `initialize` il client MCP può dichiarare nome e versione (`clientInfo`): il
+server li salva accorciati sull'accesso (nome fino a 60 caratteri, versione fino
+a 40, senza contenuti delle chiamate). Il riquadro «Accessi per assistenti»
+mostra «Client: nome versione», oppure «Client: non dichiarato» se il client non
+si è ancora presentato; ruotando l'accesso, quello nuovo nasce senza client
+dichiarato.
+
+Nel riquadro «Accessi per assistenti», accanto a Ruota e Revoca, c'è «Sospendi»
+(rotta `/api/assistant/access/pause`): il token sospeso risponde `401` dicendo
+che l'accesso è sospeso, le richieste già in attesa restano da confermare e
+scope, scadenza, tetto e client restano quelli. «Riattiva»
+(rotta `/api/assistant/access/resume`) lo fa tornare valido; Revoca e Ruota
+funzionano anche su un accesso sospeso, e il nuovo accesso nato dalla rotazione
+non è sospeso.
+
+Gli strumenti sono `get_plan`, `get_diary`, `get_calendar` (legge gli eventi del
+calendario dell'atleta in un intervallo di date), `list_recipes`,
+`get_race_plan` (legge il piano gara approvato, senza bozze né piani di altri
+atleti), e le richieste `request_diary_entry`, `request_recipe`,
+`request_plan_change`, `request_race_change`; `list_requests` dice l'esito delle
+richieste fatte con quell'accesso.
+
+Con `get_calendar` l'assistente legge gli eventi del calendario dell'atleta in un
+intervallo (`from` e `to`, AAAA-MM-GG): senza intervallo legge oggi e i prossimi
+sette giorni; con la sola data iniziale o finale completa sette giorni
+dall'altra parte. Restituisce titolo, tipo, data, ora, durata in minuti e se la
+seduta è segnata come fatta; restano fuori le note, il luogo, il carico, gli
+eventi di altri atleti e gli allenamenti sincronizzati di altre persone, e non
+scrive niente.
+
+Le scritture non entrano subito: `request_diary_entry`, `request_recipe`,
+`request_plan_change` e `request_race_change` creano una **richiesta in
+attesa**. L'atleta la conferma o la rifiuta dall'app; solo la conferma scrive
+nel diario, nelle ricette, nel piano o nel piano gara. Senza conferma non
+cambia niente. Per il piano gara la richiesta porta l'identificativo, la
+versione e i valori proposti: se nel frattempo il piano è cambiato o non è più
+approvato, la conferma risponde `409` e non applica niente; alla conferma la
+versione sale di uno e l'approvazione del coach resta.
+
+Ogni richiesta in attesa scade dopo sette giorni: passa a «ritirata» come alla
+revoca, sparisce dall'elenco del riquadro «Assistenti esterni» e la conferma
+risponde `409`; le richieste già confermate o rifiutate restano e una richiesta
+scaduta non consuma più il tetto.
+
+Ogni richiesta e ogni scrittura confermata finisce nel registro con il nome
+dell'accesso che l'ha chiesta (`role: assistente`, `user: <nome>`). Revocare
+l'accesso chiude anche le richieste ancora in attesa. Creare un accesso vuole il
+consenso esplicito dell'atleta (`consent: true`).
+
+Ogni accesso ha un tetto di chiamate MCP al minuto (30) e al giorno (100, 500 o
+2000, scelto creando l'accesso con `dailyLimit`; predefinito 500, e un accesso
+creato prima mantiene 500) e di richieste di scrittura in attesa: oltre il
+tetto il server risponde `429` con `Retry-After`, senza toccare l'archivio; una
+chiamata o una richiesta respinta non consuma il tetto. Il tetto giornaliero si
+rinnova alla mezzanotte italiana e oltre il tetto il `Retry-After` dice quanto
+manca alla mezzanotte. Il riquadro «Accessi per assistenti» mostra per ogni
+accesso il tetto al minuto, quello giornaliero scelto e quanto resta.
+
+Quando le chiamate del giorno arrivano al 90% del tetto (90 su 100, 450 su 500,
+1800 su 2000), l'atleta riceve un avviso in app (e Web Push se lo ha attivato)
+con il nome dell'accesso e quante chiamate restano; lo stesso accesso non lo
+ripete nello stesso giorno e oltre il tetto non nasce un altro avviso. Il tocco
+apre il riquadro «Accessi per assistenti».
+
+| Stato | Significato |
+|---|---|
+| `401` | manca il token, non è valido, è stato revocato oppure è sospeso |
+| `400` | richiesta MCP o consenso non valido |
+| `405` | metodo diverso da POST |
+| `409` | archivio in caricamento, oppure richiesta già decisa o scaduta, o accesso revocato |
+| `503` | dati ricevuti ma salvataggio non riuscito: rimanda la richiesta |
+
 ## Traccia GPX — `POST /api/race-fuel/gpx`
 
 Serve una sessione (coach o atleta). Il corpo è `{ "gpx": "<contenuto del file>" }`,

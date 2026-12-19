@@ -15,7 +15,7 @@ function healthy(extra) {
     lastWorkAt: NOW - 30 * 60000,
     lastBackupAt: NOW - 6 * 3600000,
     storage: { ready: true, configured: true, label: 'Supabase' },
-    email: { configured: true, provider: 'resend' },
+    email: { configured: true, provider: 'resend', verified: true },
     quotas: { alarmed: 0, full: 0 },
     crypto: { configured: true, sealed: 12 },
     clientErrors: 0
@@ -105,6 +105,16 @@ test('email spenta e archivio mai usato non colorano di rosso, ma si leggono', f
   assert.equal(found.rows.filter(function (r) { return r.key === 'lavoro'; })[0].value, 'mai eseguito');
   assert.equal(found.state, 'attenzione', 'il lavoro mai eseguito resta da guardare');
   assert.equal(S.build(null, { now: NOW }).rows.length, 10);
+});
+
+test('un’email configurata ma non verificata resta facoltativa e non promette consegna', function () {
+  const found = S.build(healthy({ email: { configured: true, provider: 'resend', verified: false } }), { now: NOW });
+  const email = found.rows.filter(function (r) { return r.key === 'email'; })[0];
+  assert.equal(email.state, 'spento', 'non è un canale pronto, ma non colora di rosso');
+  assert.equal(email.value, 'da verificare');
+  assert.match(email.hint, /dominio non è verificato/);
+  assert.match(email.hint, /app/);
+  assert.equal(found.state, 'ok', 'l’email facoltativa non è un guasto');
 });
 
 test('l’età in ore arrotonda e non inventa date', function () {

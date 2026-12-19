@@ -38,7 +38,7 @@
     FC.util.openModal(
       '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-      '<p class="hint">Crea un link monouso, valido 72 ore: chi lo apre sceglie la propria password. Se l’atleta non ha ancora un accesso, il link lo crea. La password è personale e non sarà leggibile: in <b>Utenti</b> puoi soltanto reimpostarla.</p>' +
+      '<p class="hint">Crea un link monouso, valido 72 ore: chi lo apre sceglie la propria password. Se l’atleta non ha ancora un accesso, il link lo crea. La password è personale e non sarà leggibile: in <b>Utenti</b> puoi soltanto reimpostarla. Gli avvisi arrivano nell’app (su Telegram se collegato): l’email resta facoltativa.</p>' +
       (window.FCCoaching ? window.FCCoaching.inviteCheck(a) : '') +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
@@ -59,7 +59,7 @@
     FC.util.openModal(
       '<div class="row between"><div><span class="chip">Nuovo atleta</span><h2 style="margin-top:8px">Invita atleta</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-      '<p class="hint">Il link crea l’atleta <b>e</b> il suo accesso: chi lo riceve scrive il proprio nome e sceglie la password. Lo può mandare chiunque faccia parte dello staff.</p>' +
+      '<p class="hint">Il link crea l’atleta <b>e</b> il suo accesso: chi lo riceve scrive il proprio nome e sceglie la password. Lo può mandare chiunque faccia parte dello staff. Gli avvisi arrivano nell’app (su Telegram se collegato): l’email resta facoltativa.</p>' +
       '<label class="field"><span>Nome dell’atleta</span><input class="input" id="xInviteName" placeholder="es. Giulia Rossi"></label>' +
       '<label class="field"><span>Nome utente (facoltativo)</span><input class="input" id="xInviteUser" placeholder="lo ricava il server dal nome"></label>' +
       '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
@@ -133,7 +133,7 @@
         '<a class="btn ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Aprilo</a>' +
       '</div>' +
       (sent.length ? '<p class="hint">Inviato su ' + esc(sent.join(', ')) + '.</p>' : '') +
-      (failed.length ? '<p class="hint" style="color:var(--gold)">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito o canale non configurato.</p>' : '');
+      (failed.length ? '<p class="hint" style="color:var(--gold)">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito, canale non configurato o email non verificata.</p>' : '');
   }
 
   function loadList(athleteId) {
@@ -292,6 +292,7 @@
         '<div class="card"><h2>Fatto</h2>' +
         '<p class="hint">Entra con il nome utente <b>' + esc((r && r.user) || '') + '</b> e la password che hai scelto.</p>' +
         (r && r.athleteName ? '<p class="hint">Il tuo profilo è <b>' + esc(r.athleteName) + '</b>.</p>' : '') +
+        '<p class="hint">Gli avvisi arrivano nell’app; se vuoi anche su Telegram, apri il collegamento che trovi in Profilo.</p>' +
         '<a class="btn primary block" href="/">Vai al login</a></div>';
     }).catch(function (error) {
       if (btn) { btn.disabled = false; btn.textContent = 'Salva e sono pronto'; }

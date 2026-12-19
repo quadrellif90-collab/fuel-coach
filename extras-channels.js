@@ -22,6 +22,19 @@
   /* Chi c'è nel thread (coach e nutrizionisti): serve all'atleta per scegliere
      a chi scrivere, e si chiede al server una volta per atleta. */
   var counterpartCache = { athleteId: '', rows: [] };
+  /* Quando la scheda dell'atleta è stata aperta e le fasce in cui non era in
+     primo piano: un avviso non letto creato lì è un avviso perso. */
+  var PUSH_OPENED_AT = 0;
+  var pushAway = [];
+  var pushHiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { pushHiddenAt = Date.now(); return; }
+    if (document.visibilityState === 'visible' && pushHiddenAt) {
+      pushAway.push({ from: pushHiddenAt, to: Date.now() });
+      if (pushAway.length > 20) pushAway.shift();
+      pushHiddenAt = 0;
+    }
+  });
 
   function loadCounterparts(athleteId) {
     if (!athleteId || counterpartCache.athleteId === athleteId) return;
@@ -85,15 +98,19 @@
   function channelPills(contact) {
     if (!statusCache) return '';
     var pref = (contact && contact.pref) || {};
+    var email = statusCache.email || {};
     var rows = [
-      ['email', 'Email', statusCache.email.configured, contact && contact.email],
-      ['telegram', 'Telegram', statusCache.telegram.configured, contact && contact.telegramChatId],
-      ['whatsapp', 'WhatsApp', statusCache.whatsapp.configured, contact && contact.whatsapp]
+      /* L'email è facoltativa e pronta solo se verificata: senza verifica si
+         legge «da verificare», mai come canale pronto. */
+      ['email', 'Email', !!email.ready, contact && contact.email,
+        email.configured ? 'da verificare' : 'facoltativa', 'Email facoltativa: si attiva dal pannello Canali'],
+      ['telegram', 'Telegram', statusCache.telegram.configured, contact && contact.telegramChatId, 'da configurare', 'Chiave non impostata sul server'],
+      ['whatsapp', 'WhatsApp', statusCache.whatsapp.configured, contact && contact.whatsapp, 'da configurare', 'Chiave non impostata sul server']
     ];
     return '<div class="chan-pills">' + rows.map(function (row) {
       var active = !!pref[row[0]] && row[3];
-      var label = row[1] + (row[2] ? '' : ' (da configurare)') + (row[3] ? '' : ' (senza recapito)');
-      return '<span class="chan-pill' + (active ? ' on' : '') + '"' + (row[2] ? '' : ' title="Chiave non impostata sul server"') + '>' +
+      var label = row[1] + (row[2] ? '' : ' (' + row[4] + ')') + (row[3] ? '' : ' (senza recapito)');
+      return '<span class="chan-pill' + (active ? ' on' : '') + '"' + (row[2] ? '' : ' title="' + esc(row[5]) + '"') + '>' +
         esc(label) + '</span>';
     }).join('') + '</div>';
   }
@@ -171,8 +188,17 @@
   function notesAboutNotifications(list) {
     if (!list.length) return '';
     return '<div style="margin-top:14px"><h3>Avvisi</h3>' + list.map(function (n) {
-      return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 120)) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(X.when(n.created)) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
+      var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily';
+      var text = openable
+        ? String(n.text || '')
+        : String(n.text || '').slice(0, 120) + (String(n.text || '').length > 120 ? '…' : '');
+      var body = '<b>' + esc(text) + '</b>' +
+        '<div class="hint" style="margin:0">' + esc(X.when(n.created)) + (n.read ? ' · letto' : ' · nuovo') + '</div>';
+      return '<div class="list-row"><div class="grow">' +
+        (openable
+          ? '<button type="button" data-notif-open="' + esc(n.id) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + body + '</button>'
+          : body) +
+        '</div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Letto</button>' : '') + '</div>';
     }).join('') + '</div>';
   }
@@ -189,7 +215,7 @@
         '<span class="chan-pill' + (pref.telegram && contact.telegramChatId ? ' on' : '') + '">Telegram</span>' +
         '<span class="chan-pill' + (pref.whatsapp && contact.whatsapp ? ' on' : '') + '">WhatsApp</span>' +
       '</div>' +
-      '<p class="hint" style="margin-top:8px">L’app è sempre attiva. Gli altri canali ricevono una copia quando li attivi.</p></div>';
+      '<p class="hint" style="margin-top:8px">Gli avvisi arrivano nell’app (su Telegram se collegato). Gli altri canali ricevono una copia quando li attivi: l’email è facoltativa.</p></div>';
   }
 
   function loadStatus() {
@@ -291,6 +317,39 @@
   /* Il pulsante parla di questo browser, non dell'account: la sottoscrizione
      si legge da `pushManager.getSubscription`. La riga dice cosa cambia e il
      limite di iPhone (servono la schermata Home e iOS 16.4). */
+  /* Dopo un avviso perso con l'app chiusa, una riga spiega perché si chiede
+     il permesso e offre di attivarlo. Il permesso del browser non si chiede
+     all'ingresso: lo si chiede solo quando la persona preme «Attiva avvisi». */
+  function pushLostCard(a) {
+    if (!a || !window.FCPushPrompt) return '';
+    if (!PUSH_OPENED_AT) PUSH_OPENED_AT = Date.now();
+    var notifications = (state() && Array.isArray(state().notifications) ? state().notifications : [])
+      .filter(function (n) { return n && n.to === a.id; });
+    var missed = window.FCPushPrompt.hasMissed(notifications, { openedAt: PUSH_OPENED_AT, away: pushAway });
+    if (!missed) return '';
+    var supported = pushSupported();
+    var permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+    var standalone = false;
+    try {
+      standalone = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (navigator && navigator.standalone === true);
+    } catch (e) { standalone = false; }
+    var plan = window.FCPushPrompt.plan({
+      missed: true,
+      supported: supported,
+      permission: permission,
+      subscribed: pushCache ? !!pushCache.local : undefined,
+      platform: String((navigator && navigator.userAgent) || '') + ' ' + String((navigator && navigator.platform) || ''),
+      touch: Number((navigator && navigator.maxTouchPoints) || 0),
+      standalone: standalone
+    });
+    if (!plan || !plan.show) return '';
+    return '<div class="notice" data-push-lost="1" style="margin:0 0 12px"><b>Avviso perso</b><br>' + esc(plan.text) +
+      (plan.action === 'ask' ? ' <button class="btn sm" data-act="x-push-lost-enable">' + esc(plan.label) + '</button>' : '') +
+      (plan.action === 'profile' ? ' <button class="btn sm ghost" data-x-tab="profilo">' + esc(plan.label) + '</button>' : '') +
+      '</div>';
+  }
+
   function pushFields() {
     var data = pushCache || {};
     var supported = pushSupported();
@@ -321,7 +380,7 @@
     loadPush().then(function (data) {
       if (!data || !data.key) { X.toast('Chiave degli avvisi non disponibile: riprova più tardi', true); return; }
       return Notification.requestPermission().then(function (permission) {
-        if (permission !== 'granted') { X.toast('Avvisi non consentiti dal browser', true); return; }
+        if (permission !== 'granted') { X.toast('Avvisi non consentiti dal browser', true); X.render(); return; }
         return navigator.serviceWorker.ready.then(function (registration) {
           return registration.pushManager.getSubscription().then(function (current) {
             if (current) return current;
@@ -331,6 +390,7 @@
             return api('POST', '/api/push/subscribe', { subscription: payload }).then(function () {
               pushCache = Object.assign({}, pushCache, { subscribed: true, local: true });
               refreshPushBox();
+              X.render();
               X.toast('Avvisi ad app chiusa attivi');
             });
           });
@@ -395,8 +455,12 @@
         '<p class="hint">L’app è sempre attiva. Aggiungi i canali su cui ricevere una copia dei messaggi del coach (o, se sei il coach, di ciò che riguarda gli atleti).</p>' +
 
         '<div class="grid" style="gap:10px">' +
-          '<label class="field"><span>Email</span><input class="input" id="chanEmail" type="email" value="' + esc(contact.email || '') + '" placeholder="nome@dominio.it" autocomplete="email">' +
-            (status.email && status.email.configured ? '<small class="hint">Invio da ' + esc(status.email.from || '') + '</small>' : '<small class="hint" style="color:var(--gold)">Invio non configurato: l’amministratore lo attiva dal pannello Canali</small>') + '</label>' +
+          '<label class="field"><span>Email (facoltativa)</span><input class="input" id="chanEmail" type="email" value="' + esc(contact.email || '') + '" placeholder="nome@dominio.it" autocomplete="email">' +
+            (status.email && status.email.ready
+              ? '<small class="hint">Invio da ' + esc(status.email.from || '') + ' · verificata</small>'
+              : (status.email && status.email.configured
+                ? '<small class="hint" style="color:var(--gold)">Da verificare: il dominio non è verificato (facoltativa)</small>'
+                : '<small class="hint" style="color:var(--gold)">Facoltativa: invio non configurato (l’amministratore può attivarlo dal pannello Canali)</small>')) + '</label>' +
           '<label class="field"><span>WhatsApp</span><input class="input" id="chanWhatsapp" value="' + esc(contact.whatsapp || '') + '" placeholder="+39 333 1234567" inputmode="tel">' +
             (status.whatsapp && status.whatsapp.configured ? '<small class="hint">WhatsApp Cloud API attiva</small>' : '<small class="hint" style="color:var(--gold)">Cloud API non configurata: resta il collegamento diretto wa.me</small>') + '</label>' +
           '<div class="field"><span>Telegram</span>' +
@@ -404,7 +468,8 @@
               ? '<div class="input readonly"><b>Collegato</b>' + (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '</div>' +
                 '<div class="row wrap" style="gap:8px;margin-top:6px"><button class="btn sm ghost danger" data-act="x-telegram-unlink">Scollega</button></div>'
               : '<div class="row wrap" style="gap:8px"><button class="btn" data-act="x-telegram-link">Genera codice</button>' +
-                (botUsername ? '<a class="btn ghost" href="https://t.me/' + esc(botUsername) + '" target="_blank" rel="noopener noreferrer">Apri il bot</a>' : '') + '</div>') +
+                (botUsername ? '<a class="btn ghost" href="https://t.me/' + esc(botUsername) + '" target="_blank" rel="noopener noreferrer">Apri il bot</a>' : '') + '</div>' +
+                '<input class="input" id="chanTelegramId" placeholder="Chat id a mano (ripiego)" inputmode="numeric" aria-label="Chat id Telegram a mano" style="margin-top:8px">') +
             (status.telegram && status.telegram.configured ? '<small class="hint">Bot pronto: nessun costo.</small>' : '<small class="hint" style="color:var(--gold)">Serve TELEGRAM_BOT_TOKEN nelle chiavi del progetto</small>') +
           '</div>' +
         '</div>' +
@@ -425,10 +490,11 @@
         '<div class="section-title">Attiva i canali</div>' +
         '<div class="chan-pills">' +
           '<label class="chan-pill on"><input type="checkbox" checked disabled> App</label>' +
-          '<label class="chan-pill"><input type="checkbox" id="prefEmail"' + (pref.email ? ' checked' : '') + '> Email</label>' +
+          '<label class="chan-pill"><input type="checkbox" id="prefEmail"' + (pref.email ? ' checked' : '') + '> Email (facoltativa)</label>' +
           '<label class="chan-pill"><input type="checkbox" id="prefTelegram"' + (pref.telegram ? ' checked' : '') + '> Telegram</label>' +
           '<label class="chan-pill"><input type="checkbox" id="prefWhatsapp"' + (pref.whatsapp ? ' checked' : '') + '> WhatsApp</label>' +
         '</div>' +
+        '<p class="hint" style="margin-top:6px">L’app c’è sempre. Si può spegnere l’email senza spegnere App e Telegram: ogni canale si accende da sé.</p>' +
 
         '<div class="section-title">Suono e avvisi</div>' +
         soundFields() +
@@ -456,13 +522,14 @@
     if (!cfg) return '';
     var saved = cfg.saved || {};
     var providers = cfg.providers || [];
-    var badge = cfg.configured
-      ? '<span class="chan-pill on">attiva</span>'
-      : '<span class="chan-pill flag-high">da completare</span>';
-    return '<div class="section-title">Email del sito</div>' +
+    var badge = cfg.configured && cfg.verified
+      ? '<span class="chan-pill on">attiva e verificata</span>'
+      : (cfg.configured ? '<span class="chan-pill flag-high">da verificare</span>' : '<span class="chan-pill">facoltativa</span>');
+    return '<div class="section-title">Email del sito · facoltativa</div>' +
       '<div class="list-row"><div style="flex:1"><b>Invio delle email</b> ' + badge +
         '<div class="hint" style="margin:0">' + (cfg.configured
-          ? 'Invio da ' + esc(cfg.emailFrom || '') + ' con ' + esc(cfg.providerLabel || cfg.provider || '')
+          ? (cfg.verified ? 'Invio da ' + esc(cfg.emailFrom || '') + ' con ' + esc(cfg.providerLabel || cfg.provider || '')
+            : 'Da verificare: la chiave c’è, ma il dominio non è verificato. Con Resend il piano gratuito consegna solo all’indirizzo del titolare.')
           : 'Mancano: ' + esc((cfg.missing || []).join(', '))) + '</div>' +
         (saved.keySet ? '<div class="hint" style="margin:0">Chiave ' + esc(saved.keyMasked) +
           (saved.keySource === 'pannello' ? ' salvata nel pannello' : ' presa dall’ambiente del servizio') + '</div>' : '') +
@@ -610,14 +677,19 @@
         '<div class="hint" style="margin:0">4. Torna qui e premi “Genera codice”: al riavvio il webhook si registra da solo.</div></div>' +
         '<a class="btn sm ghost" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Apri BotFather</a></div>');
     }
-    if (!email.configured) {
-      steps.push('<div class="list-row"><div><b>Email · 15 minuti</b>' +
-        '<div class="hint" style="margin:0">Crea una API key su <code>resend.com</code> (o SendGrid, Mailgun, Brevo), poi imposta su Render <code>' +
-        esc(email.provider === 'sendgrid' ? 'SENDGRID_API_KEY' : (email.provider === 'mailgun' ? 'MAILGUN_API_KEY' : (email.provider === 'brevo' ? 'BREVO_API_KEY' : 'RESEND_API_KEY'))) +
-        '</code> e <code>EMAIL_FROM</code>.</div>' +
-        '<div class="hint" style="margin:0">Finché il dominio non è verificato il piano gratuito consegna solo al tuo indirizzo.</div>' +
-        (email.missing && email.missing.length ? '<div class="hint" style="margin:0">Mancano: ' + esc(email.missing.join(', ')) + '</div>' : '') +
-        '</div><a class="btn sm ghost" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">Crea la chiave</a></div>');
+    if (!email.configured || !email.verified) {
+      steps.push(email.configured
+        ? '<div class="list-row"><div><b>Email · facoltativa</b>' +
+          '<div class="hint" style="margin:0">La chiave c’è, ma il dominio non è verificato: Resend consegna solo all’indirizzo del titolare. Per gli atleti restano l’app e Telegram.</div>' +
+          '<div class="hint" style="margin:0">Verifica il dominio su <code>resend.com/domains</code>, poi premi «Controlla i canali».</div>' +
+          '</div><a class="btn sm ghost" href="https://resend.com/domains" target="_blank" rel="noopener noreferrer">Verifica il dominio</a></div>'
+        : '<div class="list-row"><div><b>Email · facoltativa</b>' +
+          '<div class="hint" style="margin:0">Solo se vuoi ricevere email: crea una API key su <code>resend.com</code> (o SendGrid, Mailgun, Brevo), poi impostala dal pannello Canali (o su Render con <code>' +
+          esc(email.provider === 'sendgrid' ? 'SENDGRID_API_KEY' : (email.provider === 'mailgun' ? 'MAILGUN_API_KEY' : (email.provider === 'brevo' ? 'BREVO_API_KEY' : 'RESEND_API_KEY'))) +
+          '</code> e <code>EMAIL_FROM</code>).</div>' +
+          '<div class="hint" style="margin:0">Senza email gli avvisi arrivano nell’app (su Telegram se collegato). Finché il dominio non è verificato il piano gratuito consegna solo al tuo indirizzo.</div>' +
+          (email.missing && email.missing.length ? '<div class="hint" style="margin:0">Mancano: ' + esc(email.missing.join(', ')) + '</div>' : '') +
+          '</div><a class="btn sm ghost" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">Crea la chiave</a></div>');
     }
     if (!whatsapp.configured) {
       steps.push('<div class="list-row"><div><b>WhatsApp · facoltativo</b>' +
@@ -625,8 +697,8 @@
         '<a class="btn sm ghost" href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer">Guida</a></div>');
     }
     if (!steps.length) return '';
-    return '<div class="section-title">Da configurare</div>' +
-      '<p class="hint" style="margin:0 0 6px">In ordine di difficoltà: Telegram è il più rapido e non ha costi.</p>' +
+    return '<div class="section-title">Canali facoltativi da attivare</div>' +
+      '<p class="hint" style="margin:0 0 6px">L’app c’è sempre e gli avvisi arrivano lì. In ordine di difficoltà: Telegram è il più rapido e non ha costi; l’email è un passo a parte, solo se la vuoi.</p>' +
       steps.join('');
   }
 
@@ -682,6 +754,14 @@
         app: true
       }
     };
+    /* Il chat id a mano resta come ripiego: se il campo c'è e ha un valore si
+       salva con il resto del contatto; se manca, la chat collegata non cambia. */
+    var manualChat = X.byId('chanTelegramId');
+    var manualChatId = manualChat ? String(manualChat.value || '').replace(/[^0-9-]/g, '').slice(0, 24) : '';
+    if (manualChatId) {
+      payload.telegramChatId = manualChatId;
+      payload.telegramName = '';
+    }
     X.savePrefs(readSoundPrefs());
     var host = X.byId('chanResult');
     api('POST', '/api/channels/contact', payload).then(function (r) {
@@ -716,21 +796,54 @@
     });
   }
 
+  function telegramCodeModal(r) {
+    var html = '<div class="notice"><b>Collega Telegram</b><br>1. Apri il bot e premi Start, in chat privata.<br>2. Invia il codice <b>' + esc(r.code) + '</b>.' +
+      (r.deepLink ? '<br><a href="' + esc(r.deepLink) + '" target="_blank" rel="noopener noreferrer">Apri il bot con il codice già pronto</a>' : '') +
+      '<br>Il codice scade fra ' + esc(r.expiresInMinutes || 15) + ' minuti.</div>' +
+      '<p class="hint">Con il webhook del bot attivo il collegamento arriva da solo; senza webhook, dopo aver scritto al bot premi «Ho inviato il codice».</p>' +
+      '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="x-telegram-verify">Ho inviato il codice</button></div>';
+    FC.util.openModal(html);
+  }
+
   function telegramLink() {
+    api('POST', '/api/channels/telegram-link', {}).then(telegramCodeModal)
+      .catch(function (error) { X.toast((error && error.message) || 'Telegram non disponibile', true); });
+  }
+
+  /* «Apri Telegram» dal profilo: genera il codice monouso e apre il bot con il
+     collegamento pronto. La scheda si apre subito, prima della risposta, così
+     il browser non la blocca; se non si apre, resta la finestra con il codice. */
+  function telegramOpen() {
+    var win = null;
+    try { win = window.open('', '_blank'); } catch (e) { win = null; }
     api('POST', '/api/channels/telegram-link', {}).then(function (r) {
-      var html = '<div class="notice"><b>Collega Telegram</b><br>1. Apri il bot e premi Start, in chat privata.<br>2. Invia il codice <b>' + esc(r.code) + '</b>.' +
-        (r.deepLink ? '<br><a href="' + esc(r.deepLink) + '" target="_blank" rel="noopener noreferrer">Apri il bot con il codice già pronto</a>' : '') +
-        '<br>Il codice scade fra ' + esc(r.expiresInMinutes || 15) + ' minuti.</div>' +
-        '<p class="hint">Con il webhook del bot attivo il collegamento arriva da solo; senza webhook, dopo aver scritto al bot premi «Ho inviato il codice».</p>' +
-        '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-act="x-telegram-verify">Ho inviato il codice</button></div>';
-      FC.util.openModal(html);
-    }).catch(function (error) { X.toast((error && error.message) || 'Telegram non disponibile', true); });
+      if (!r || !r.deepLink) {
+        if (win) { try { win.close(); } catch (e) { /* nulla */ } }
+        telegramCodeModal(r || {});
+        return;
+      }
+      if (win) {
+        win.opener = null;
+        win.location.href = r.deepLink;
+      } else {
+        var opened = window.open(r.deepLink, '_blank', 'noopener');
+        if (!opened) { telegramCodeModal(r); return; }
+      }
+      X.toast('Premi Start nel bot: appena torni il profilo si aggiorna');
+    }).catch(function (error) {
+      if (win) { try { win.close(); } catch (e) { /* nulla */ } }
+      X.toast((error && error.message) || 'Telegram non disponibile', true);
+    });
   }
 
   function telegramVerify() {
     api('POST', '/api/channels/telegram-verify', {}).then(function (r) {
       var a = X.athleteById((FC.getMe() || {}).athleteId);
-      if (a && a.contact) { a.contact.telegramChatId = r.telegramChatId; a.contact.pref = Object.assign({}, a.contact.pref, { telegram: true }); }
+      if (a && a.contact) {
+        a.contact.telegramChatId = r.telegramChatId;
+        if (r.telegramName) a.contact.telegramName = r.telegramName;
+        a.contact.pref = Object.assign({}, a.contact.pref, { telegram: true });
+      }
       FC.util.closeModal();
       X.toast('Telegram collegato');
       X.render();
@@ -748,6 +861,7 @@
         email: contact.email || '',
         whatsapp: contact.whatsapp || '',
         telegramChatId: '',
+        telegramName: '',
         pref: pref
       });
     }).then(function (r) {
@@ -755,7 +869,9 @@
       if (a && r && r.contact) a.contact = r.contact;
       statusCache = null;
       X.toast('Telegram scollegato');
-      modal();
+      /* Dalla finestra Canali si riapre la finestra; dal profilo basta il
+         ridisegno, che mostra di nuovo «Apri Telegram». */
+      if (X.byId('chanResult')) modal(); else X.render();
     }).catch(function (error) { X.toast((error && error.message) || 'Non scollegato', true); });
   }
 
@@ -856,10 +972,12 @@
     else if (name === 'x-send-message') sendMessage(el.getAttribute('data-id'));
     else if (name === 'x-mark-read') { readSent[el.getAttribute('data-id')] = false; markRead(el.getAttribute('data-id')); X.render(); }
     else if (name === 'x-telegram-link') telegramLink();
+    else if (name === 'x-telegram-open') telegramOpen();
     else if (name === 'x-telegram-verify') telegramVerify();
     else if (name === 'x-telegram-unlink') telegramUnlink();
     else if (name === 'x-notify-settings') soundModal();
     else if (name === 'x-push-toggle') { if ((pushCache || {}).local) disablePush(); else enablePush(); }
+    else if (name === 'x-push-lost-enable') enablePush();
     else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
     else if (name === 'x-sound-test') { X.savePrefs(readSoundPrefs()); X.playSound(); }
     else if (name === 'x-desktop-ask') {
@@ -893,6 +1011,7 @@
     soundModal: soundModal,
     ingestModal: ingestModal,
     icsModal: icsModal,
+    pushLostCard: pushLostCard,
     refreshStatus: function () { statusCache = null; loadStatus(); }
   };
 })();

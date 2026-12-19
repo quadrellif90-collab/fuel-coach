@@ -215,6 +215,10 @@ function migrateState(input) {
   /* Schema senza salto: le bozze da condivisione (UX-10) stanno accanto alle
      citazioni, e un archivio che non le ha le riceve vuote. */
   if (!Array.isArray(state.shareDrafts)) state.shareDrafts = [];
+  /* Accessi per assistenti e richieste di scrittura da confermare: un archivio
+     che non li ha li riceve vuoti, senza toccare i dati esistenti. */
+  if (!Array.isArray(state.assistantAccesses)) state.assistantAccesses = [];
+  if (!Array.isArray(state.assistantRequests)) state.assistantRequests = [];
   if (!Array.isArray(state.groups)) state.groups = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
   if (!Array.isArray(state.recipes)) state.recipes = [];

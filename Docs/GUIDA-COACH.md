@@ -72,7 +72,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
 | Ricette | ricette con ingredienti e macro | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
-| Profilo | dati, canali, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
+| Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
 indirizzo privato (`/api/calendar/ics_….ics`) e lo si incolla in Calendario →
@@ -84,6 +84,11 @@ si revoca dallo stesso riquadro.
 **Stampa la settimana**: Profilo → *Stampa la settimana* → si apre un foglio con
 i sette giorni, schema, carico, calorie e impegni. È pensato per la borsa o il
 frigorifero, non contiene dati di salute.
+
+**Avvisi su Telegram**: Profilo → *Avvisi su Telegram* → *Apri Telegram* → nel
+bot si preme Start. Il codice è monouso, scade dopo 15 minuti e il profilo
+mostra «Telegram collegato» con il nome; *Scollega* toglie la chat dall'atleta.
+Il campo a mano del chat id resta in Canali e notifiche come ripiego.
 
 ---
 
@@ -109,7 +114,7 @@ consenso, altrimenti il check-in non passa.
 ## 5. Cosa vede il coach
 
 - **Atleti** — elenco, scheda atleta, piano della settimana, invio e stampa.
-- **Calendario** — eventi, ricorrenze, conflitti, promemoria (un'ora prima).
+- **Calendario** — eventi, ricorrenze, conflitti, promemoria un'ora prima; per sedute lunghe e gare anche avvio e sollecito dopo la fine, solo se la seduta non è segnata come fatta. Per la gara l'avviso cita il piano approvato.
 - **Comunicazioni** — modelli, programmazione, coda, esito per destinatario.
 - **Gruppi** — messaggi a più atleti insieme.
 - **Inbox** — messaggi e check-in degli atleti in un unico posto.
@@ -390,8 +395,10 @@ promesso.
   testo verificato si copia dove serve.
 
 ### Cosa continua a non essere promesso
-- Nessuna notifica quando l'app è chiusa, se non per email, Telegram o WhatsApp
-  configurati; nessun push del telefono.
+- Nessuna notifica quando l'app è chiusa, se non per email, Telegram, WhatsApp
+  o Web Push configurati; su iPhone il Web Push arriva solo con l'app nella
+  schermata Home (iOS 16.4+). Il permesso del browser si chiede solo dopo un
+  avviso perso, con la riga che spiega perché.
 - Nessuna diagnosi, nessuna prescrizione, nessuna stima al posto di un dato che
   manca.
 - I passi che dipendono da te restano aperti: accesso all'assistente (account

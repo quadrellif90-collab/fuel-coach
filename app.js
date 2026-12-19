@@ -195,7 +195,13 @@
       if (r.status === 304) return null;
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (!r.ok) {
-          if (r.status === 401 && url !== '/api/login') { setToken(''); if (window.FCDevice) void window.FCDevice.purge(); }
+          if (r.status === 401 && url !== '/api/login') {
+            setToken('');
+            if (window.FCDevice) {
+              if (window.FCDevice.expire) window.FCDevice.expire();
+              else void window.FCDevice.purge();
+            }
+          }
           var e = new Error((d && d.error) ? d.error : 'errore di rete');
           e.status = r.status;
           /* Il codice permette al client di reagire a un caso preciso (per
@@ -484,7 +490,7 @@
       if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
       if (!Array.isArray(a.recipes)) a.recipes = [];
       if (!a.contact || typeof a.contact !== 'object') {
-        a.contact = { email: '', whatsapp: '', telegramChatId: '', pref: { email: false, telegram: false, whatsapp: false, app: true } };
+        a.contact = { email: '', whatsapp: '', telegramChatId: '', telegramName: '', pref: { email: false, telegram: false, whatsapp: false, app: true } };
       }
       if (!a.integrations) a.integrations = {};
       if (!a.streak) a.streak = { current: 0, best: 0, lastDate: null };
@@ -649,8 +655,10 @@
   FC.acceptProduct = function(result) {
     var a=athleteById(result.athleteId); if(!a)return;
     var baseline=LOADED && LOADED.athletes && LOADED.athletes[a.id]?JSON.parse(LOADED.athletes[a.id]):null;
-    ['userFeedback','foodLog','hydration','foodFavorites','raceStrategies','weeklyReviews'].forEach(function(k){if(result[k]!==undefined){a[k]=result[k];if(baseline)baseline[k]=JSON.parse(JSON.stringify(result[k]));}});
+    ['userFeedback','foodLog','hydration','foodFavorites','raceStrategies','weeklyReviews','log'].forEach(function(k){if(result[k]!==undefined){a[k]=result[k];if(baseline)baseline[k]=JSON.parse(JSON.stringify(result[k]));}});
+    if(result.weight!==undefined){a.weight=result.weight;if(baseline)baseline.weight=result.weight;}
     if(baseline)LOADED.athletes[a.id]=canonical(baseline);
+    if(window.FCOffline&&window.FCOffline.cache)window.FCOffline.cache(ME,S);
   };
   FC.acceptCoaching = function (result) {
     var a = athleteById(result.athleteId);
@@ -663,6 +671,7 @@
       if (baseline) baseline[key] = JSON.parse(JSON.stringify(result[key]));
     });
     if (baseline) LOADED.athletes[a.id] = canonical(baseline);
+    if (window.FCOffline && window.FCOffline.cache) window.FCOffline.cache(ME, S);
   };
   FC.acceptTraining = function (result, index) {
     var a = athleteById(result.athleteId);
@@ -676,6 +685,7 @@
       baseline.dayLoad = result.loads;
       LOADED.athletes[a.id] = canonical(baseline);
     }
+    if (window.FCOffline && window.FCOffline.cache) window.FCOffline.cache(ME, S);
   };
   FC.applyTheme = function () {
     if (!window.FCTheme) return;
@@ -4662,7 +4672,7 @@
       case 'sendCheckin': {
         var w = num(($('#mioWeight') || {}).value, 0);
         var note = ($('#mioNote') || {}).value || '';
-        api('POST', '/api/checkin', {
+        var checkinBody = {
           weight: w || null,
           energy: ($('#mioEnergy') || {}).value || null,
           sleepHours: ($('#mioSleep') || {}).value || null,
@@ -4671,11 +4681,14 @@
           hrv: ($('#mioHrv') || {}).value || null,
           soreness: ($('#mioSoreness') || {}).value || null,
           note: note.trim()
-        }).then(function (d) {
+        };
+        var finishCheckin = function (d, queued) {
           var ath = (S.athletes || [])[0];
           if (ath) {
-            if (Array.isArray(d.log)) ath.log = d.log;
-            if (d.weight) ath.weight = d.weight;
+            if (!queued) {
+              if (Array.isArray(d.log)) ath.log = d.log;
+              if (d.weight) ath.weight = d.weight;
+            }
             // Update streak
             var todayKey = today();
             ath.streak = ath.streak || { current: 0, best: 0, lastDate: null };
@@ -4693,7 +4706,15 @@
             }
             checkAchievements(ath);
           }
-          render(); toast('Check-in inviato');
+          if (window.FCOffline && window.FCOffline.cache) window.FCOffline.cache(ME, S, true);
+          render();
+          toast(queued ? 'Check-in in attesa di sincronizzazione' : 'Check-in inviato');
+        };
+        var checkinRequest = window.FCOffline && window.FCOffline.sendCheckin
+          ? window.FCOffline.sendCheckin(checkinBody)
+          : api('POST', '/api/checkin', checkinBody);
+        checkinRequest.then(function (d) {
+          finishCheckin(d || {}, !!(d && d.queued));
         }).catch(function (error) {
           /* Senza consenso ai dati di salute il server rifiuta il check-in: il
              messaggio dice dove accettarlo, invece di un errore generico. */
@@ -5847,8 +5868,12 @@
             cur.base = mine.base;
             if (Array.isArray(mine.activities)) cur.activities = mine.activities;
             if (mine.weight) cur.weight = mine.weight;
+            /* Il collegamento Telegram arriva dal webhook: al ritorno nell'app
+               la scheda Profilo mostra la chat collegata senza ricaricare. */
+            if (mine.contact) cur.contact = mine.contact;
           }
         }
+        if (ROLE === 'atleta' && window.FCOffline && window.FCOffline.cache) window.FCOffline.cache(ME, S);
       }
       /* Nel pannello di amministrazione i dati si ricaricano per scheda:
          ridisegnare qui cancellerebbe i campi mentre si scrivono. */
@@ -5864,6 +5889,10 @@
     if (!ROLE || document.visibilityState !== 'visible') return;
     var el = document.activeElement;
     if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')) return;
+    if (ROLE === 'atleta' && window.FCOffline && window.FCOffline.count && window.FCOffline.count() > 0) {
+      window.FCOffline.sync().catch(function () {});
+      return;
+    }
     refresh();
   }
 
@@ -6170,13 +6199,65 @@
     try { kind = new URLSearchParams(location.search).get('push') || ''; } catch (e) { kind = ''; }
     if (!kind) return;
     if (ROLE === 'atleta') {
-      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario' }[kind] || 'oggi';
+      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario', assistant: 'diario', 'assistant-expiry': 'diario', 'assistant-daily': 'diario' }[kind] || 'oggi';
       if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(tab);
+      if (kind === 'assistant') {
+        setTimeout(function () {
+          if (window.FCAssistants && window.FCAssistants.focusCard) window.FCAssistants.focusCard();
+        }, 0);
+      } else if (kind === 'assistant-expiry' || kind === 'assistant-daily') {
+        setTimeout(function () {
+          if (window.FCAssistants && window.FCAssistants.openPanel) window.FCAssistants.openPanel();
+        }, 0);
+      }
       return;
     }
     if (kind === 'message' || kind === 'coaching') UI.view = 'inbox';
     else if (kind === 'calendar') UI.view = 'calendario';
     else if (kind === 'plan') UI.view = 'atleti';
+  }
+
+  /* La rete manca o il servizio non risponde: l'ultima copia cifrata del
+     proprio stato permette di aprire piano, diario, check-in e gara. Una
+     sessione scaduta (401) resta invece il login normale, con la coda intatta. */
+  var LIVE_BOUND = false;
+  function offlineFailure(error) {
+    if (!error) return true;
+    if (!error.status) return true;
+    return [502, 503, 504].indexOf(Number(error.status)) >= 0;
+  }
+  function bindLiveRefresh() {
+    if (LIVE_BOUND) return;
+    LIVE_BOUND = true;
+    window.addEventListener('focus', autoRefresh);
+    document.addEventListener('visibilitychange', autoRefresh);
+    setInterval(autoRefresh, 120000);
+  }
+  function applyOfflineState(snap, fallbackMe) {
+    if (!snap || !snap.me || !snap.state) return false;
+    var me = snap.me;
+    if (fallbackMe && fallbackMe.athleteId && me.athleteId && String(fallbackMe.athleteId) !== String(me.athleteId)) return false;
+    ROLE = me.role;
+    ME = me;
+    S = snap.state;
+    normalize();
+    snapshotLoaded();
+    FC.applyTheme();
+    UI.athleteId = (ROLE === 'atleta') ? ME.athleteId : (S.athletes[0] ? S.athletes[0].id : null);
+    UI.day = 0;
+    UI.view = isAdmin() ? 'admin' : 'atleti';
+    applyPushTarget();
+    render();
+    if (window.FCAthlete && window.FCAthlete.start) window.FCAthlete.start();
+    bindLiveRefresh();
+    toast('Offline: ultima copia salvata');
+    return true;
+  }
+  function restoreOffline(fallbackMe) {
+    if (!window.FCOffline || !window.FCOffline.restore) return Promise.resolve(false);
+    return window.FCOffline.restore().then(function (snap) {
+      return applyOfflineState(snap, fallbackMe);
+    }).catch(function () { return false; });
   }
 
   function boot() {
@@ -6216,9 +6297,13 @@
         applyPushTarget();
         render();
         if (window.FCAthlete && window.FCAthlete.start) window.FCAthlete.start();
-        window.addEventListener('focus', autoRefresh);
-        document.addEventListener('visibilitychange', autoRefresh);
-        setInterval(autoRefresh, 120000);
+        bindLiveRefresh();
+        if (ROLE === 'atleta' && window.FCOffline) {
+          if (window.FCOffline.cache) window.FCOffline.cache(ME, S);
+          if (window.FCOffline.count && window.FCOffline.count() > 0) {
+            window.FCOffline.sync().catch(function () {});
+          }
+        }
 
         if (isStaff()) {
           /* leggo la copia locale PRIMA di sovrascriverla con lo stato del server */
@@ -6239,12 +6324,32 @@
           if (needsRestore) offerRestore(cached);
         }
       }).catch(function (e) {
+        if (offlineFailure(e) && ROLE === 'atleta') {
+          restoreOffline(ME).then(function (restored) {
+            if (restored) return;
+            ROLE = null;
+            render();
+            var err = $('#loginErr');
+            if (err) err.textContent = archiveErrorText(e && (e.message || e.status));
+          });
+          return;
+        }
         ROLE = null;
         render();
         var err = $('#loginErr');
         if (err) err.textContent = archiveErrorText(e && (e.message || e.status));
       });
-    }).catch(function () {
+    }).catch(function (e) {
+      if (offlineFailure(e)) {
+        restoreOffline(null).then(function (restored) {
+          if (restored) return;
+          ROLE = null;
+          render();
+          var err = $('#loginErr');
+          if (err) err.textContent = 'Server non raggiungibile.';
+        });
+        return;
+      }
       ROLE = null;
       render();
       var err = $('#loginErr');

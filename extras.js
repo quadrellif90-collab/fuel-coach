@@ -353,8 +353,15 @@
         }
       }
     }
-    content.innerHTML = intro + body;
+    content.innerHTML = intro + pushLostNotice(a) + body;
     if (view.tab === 'gara' && window.FCProductView) FCProductView.bindRacePage(host);
+  }
+
+  /* Dopo un avviso perso mentre l'app era chiusa, la riga del permesso push
+     sta in cima alla scheda: spiega perché e chiede il permesso solo al clic. */
+  function pushLostNotice(a) {
+    if (!window.FCChannels || !window.FCChannels.pushLostCard) return '';
+    return window.FCChannels.pushLostCard(a);
   }
 
   document.addEventListener('fc-workspace-change', function () {
@@ -819,7 +826,8 @@
       '<div class="card"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
         '<span class="chip">si aggiorna da sé</span></div>' +
         '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
-        '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></div>';
+        '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></div>' +
+      (window.FCAssistants ? window.FCAssistants.card(a) : '');
   }
 
   /* ---- scheda: allenamenti ---- */
@@ -1133,7 +1141,7 @@
         '<dt>Fabbisogno base</dt><dd>' + X.r0(a.base) + ' kcal</dd>' +
         '<dt>Peso</dt><dd>' + (a.weight ? a.weight + ' kg' : '—') + (wg ? ' · obiettivo ' + wg.target + ' kg fissato dal coach' : '') + '</dd>' +
         '<dt>Periodizzazione carboidrati</dt><dd>' + (cp.enabled ? 'attiva (' + cp.method + '), impostata dal coach' : 'non attiva') + '</dd>' +
-        '<dt>Canali attivi</dt><dd>' + (channels.length ? esc(channels.join(' · ')) : 'solo app') + '</dd>' +
+        '<dt>Canali attivi</dt><dd>' + (channels.length ? esc(channels.join(' · ')) + ' · app sempre' : 'solo app (gli avvisi arrivano nell’app)') + '</dd>' +
       '</dl>' +
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
         (settings ? '' : channelsAction) +
@@ -1141,6 +1149,7 @@
         (settings ? '' : picker) +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></div>' +
+      telegramCard(a) +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       healthConsentCard(a) +
       installCard() +
@@ -1155,6 +1164,24 @@
       (settings ? '' : '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
         '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
         '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>');
+  }
+
+  /* Avvisi su Telegram: il collegamento guidato sta nel profilo. Il codice
+     monouso lo genera il server per questa persona, il bot lo consuma al primo
+     Start e il webhook associa la chat; il campo a mano del chat id resta in
+     Canali come ripiego. */
+  function telegramCard(a) {
+    var contact = (a && a.contact) || {};
+    if (contact.telegramChatId) {
+      return '<div class="card" data-telegram-card="linked"><div class="card-head"><h2>Avvisi su Telegram</h2>' +
+          '<span class="badge ok">collegato</span></div>' +
+        '<p class="hint" style="margin:0 0 8px"><b>Telegram collegato</b>' +
+          (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '.</p>' +
+        '<button class="btn ghost danger" data-act="x-telegram-unlink">Scollega</button></div>';
+    }
+    return '<div class="card" data-telegram-card="unlinked"><div class="card-head"><h2>Avvisi su Telegram</h2></div>' +
+      '<p class="hint" style="margin:0 0 8px">Apri il bot e premi Start: il collegamento arriva da solo. Il codice monouso scade dopo 15 minuti e si usa una volta sola.</p>' +
+      '<button class="btn primary" data-act="x-telegram-open">Apri Telegram</button></div>';
   }
 
   /* Il consenso ai dati sanitari è separato da quello generale: qui si vede cosa
@@ -1403,7 +1430,9 @@
         source: food.source || 'esterno'
       };
     }
-    var request = inLibrary && window.FCOffline ? FCOffline.send(Object.assign({kind:'food'},payload)) : api('POST', '/api/food-log', payload);
+    var request = window.FCOffline
+      ? (inLibrary ? FCOffline.send(Object.assign({kind:'food'},payload)) : FCOffline.sendFoodLog(Object.assign({kind:'food'},payload)))
+      : api('POST', inLibrary ? '/api/product/diary' : '/api/food-log', payload);
     return request.then(function (r) {
       if(r.queued){X.toast('In attesa di sincronizzazione');X.render();return;}
       if(r.foodLog){FC.acceptProduct(r);X.render();X.toast('Aggiunto al diario');return;}

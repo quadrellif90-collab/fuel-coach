@@ -38,4 +38,17 @@ test('HTTP prodotto: idempotenza, isolamento, approvazione gara, decisione e ria
  assert.equal((await req('POST','/api/product/feedback',athlete,{task:'diary',seconds:20,rating:4,success:true,consent:true})).status,200);
  assert.equal((await req('GET','/api/product/pilot',coach)).body.participants,1);
  await stop();await start();athlete=await login(state.auth[a.id].user);r=await req('POST','/api/product/diary',athlete,entry);assert.equal(r.body.duplicate,true);assert.equal(r.body.weeklyReviews[0].decision,'Concordare il piano');
+ /* La coda offline ritenta check-in, diario esterno e gara con lo stesso
+    identificativo: dopo il riavvio la voce resta una sola. */
+ assert.equal((await req('POST','/api/me/health-consent',athlete,{accept:true})).status,200);
+ const checkin={clientId:'qa_checkin_restart_01',weight:70,energy:4};
+ r=await req('POST','/api/checkin',athlete,checkin);assert.equal(r.status,200);const checkinCount=r.body.log.length;
+ r=await req('POST','/api/checkin',athlete,checkin);assert.equal(r.body.duplicate,true);assert.equal(r.body.log.length,checkinCount);
+ const foodLog={clientId:'qa_foodlog_restart_01',date:day,foodId:food.id,grams:100,meal:'Pranzo'};
+ r=await req('POST','/api/food-log',athlete,foodLog);assert.equal(r.status,200);const foodLogCount=r.body.foodLog.length;
+ r=await req('POST','/api/food-log',athlete,foodLog);assert.equal(r.body.duplicate,true);assert.equal(r.body.foodLog.length,foodLogCount);
+ const raceId='race_qa_race_offline_01';
+ const offlineRace={clientId:'qa_race_offline_01',id:raceId,title:'Gara offline',date:day,start:'08:00',rows:[{minute:20,product:'Gel provato',carbs:25,fluid:250}]};
+ r=await req('POST','/api/product/race',athlete,offlineRace);assert.equal(r.status,200);let offlinePlan=r.body.raceStrategies.find(x=>x.id===raceId);assert.ok(offlinePlan);assert.equal(offlinePlan.version,1);
+ r=await req('POST','/api/product/race',athlete,offlineRace);assert.equal(r.body.duplicate,true);offlinePlan=r.body.raceStrategies.find(x=>x.id===raceId);assert.equal(offlinePlan.version,1);
 });

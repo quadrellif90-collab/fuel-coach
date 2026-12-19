@@ -27,6 +27,13 @@
     { key: 'checkin', label: 'Check-in compilato' }
   ];
 
+  /* Preferenze per evento: oltre ai trigger delle comunicazioni c'è «Allenamenti
+     e gare», che riguarda i promemoria del calendario. */
+  var NOTIFY_EVENTS = [
+    { key: 'calendar', label: 'Avvisi di allenamenti e gare' },
+    { key: 'recap', label: 'Recap periodico' }
+  ].concat(TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }));
+
   var STATUS = {
     queued: 'in coda',
     sent: 'inviata',
@@ -350,6 +357,7 @@
     KINDS: KINDS,
     SCHEDULES: SCHEDULES,
     TRIGGERS: TRIGGERS,
+    NOTIFY_EVENTS: NOTIFY_EVENTS,
     STATUS: STATUS,
     CHANNELS: CHANNELS,
     CHANNEL_LABELS: CHANNEL_LABELS,

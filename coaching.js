@@ -112,17 +112,19 @@
 
   /* Primo accesso dell'atleta: tre passi, ognuno con la sua prova nei dati.
      Non blocca nessuno: dice cosa manca perché l'atleta capisca il suo piano,
-     e chi vuole proseguire lo stesso può farlo. */
+     e chi vuole proseguire lo stesso può farlo. Gli avvisi arrivano nell'app
+     (su Telegram se collegato): un'email non verificata non è un canale pronto. */
   function onboardingSteps(athlete) {
     var a = athlete && typeof athlete === 'object' ? athlete : {};
     var channels = a.contact && typeof a.contact === 'object' ? a.contact : {};
-    var hasChannel = ['email', 'telegram', 'whatsapp', 'phone'].some(function (key) {
+    var hasChannel = ['telegram', 'whatsapp', 'phone'].some(function (key) {
       return String(channels[key] || '').trim().length > 0;
-    }) || !!(a.notify && Array.isArray(a.notify.channels) && a.notify.channels.length);
+    }) || String(channels.telegramChatId || '').trim().length > 0
+      || !!(a.notify && Array.isArray(a.notify.channels) && a.notify.channels.length);
     var steps = [
       { key: 'dati', label: 'Peso e fabbisogno impostati', done: Number(a.weight) > 0 && Number(a.base) > 0 },
       { key: 'obiettivo', label: 'Obiettivo dichiarato', done: String(a.goal || '').trim().length > 0 },
-      { key: 'canali', label: 'Un canale per ricevere i messaggi', done: hasChannel }
+      { key: 'canali', label: 'Avvisi nell’app (su Telegram se collegato)', done: hasChannel }
     ];
     var done = steps.filter(function (step) { return step.done; }).length;
     return { steps: steps, done: done, total: steps.length, ready: done === steps.length };

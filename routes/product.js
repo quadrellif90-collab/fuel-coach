@@ -58,18 +58,28 @@ async function run(ctx){
   if(!list(a.myDishes).some(d=>d.id===dishId))return ctx.json(ctx.res,404,{error:'piatto non trovato'});
   changes={myDishes:list(a.myDishes).filter(d=>d.id!==dishId)};action='product.dish.delete';
  }else if(path==='/api/product/race'&&method==='POST'){
+  /* La coda offline ritenta la stessa gara con lo stesso identificativo di
+     operazione: la prima risposta resta quella valida e non nasce un doppione. */
+  const clientId=String(body.clientId||'').trim();
+  const opKey=/^[a-zA-Z0-9_-]{12,80}$/.test(clientId)?'race:'+clientId:'';
+  if(opKey&&list(a.diaryOps).some(r=>r&&r.id===opKey))return ctx.json(ctx.res,200,{...payload(a,ctx.today),duplicate:true});
   const cleaned=P.cleanRace(body,ctx.today);if(cleaned.error)return ctx.json(ctx.res,400,cleaned);
   const previous=list(a.raceStrategies).find(r=>r.id===body.id);
-  if(body.id&&!previous)return ctx.json(ctx.res,404,{error:'piano non trovato'});
+  /* Una gara creata senza rete porta il proprio identificativo (collegato
+     all'operazione): il server lo accetta solo con l'identificativo di
+     operazione, così un id sconosciuto resta un 404. */
+  const clientNew=!!opKey&&/^race_[a-zA-Z0-9_-]{12,80}$/.test(String(body.id||''));
+  if(body.id&&!previous&&!clientNew)return ctx.json(ctx.res,404,{error:'piano non trovato'});
   if(previous&&Number(body.version)!==previous.version)return ctx.json(ctx.res,409,{error:'piano modificato: ricarica prima di salvare'});
   /* D-01 / SEC-06: approva solo il coach (nutricoach e amministratore
      coprono il ruolo). Il nutrizionista propone e commenta in bozza, con la
      nota nutrizionale; l'atleta prepara la propria bozza. */
   if(body.status==='approved'&&!access.canApproveRace(ctx.role))return ctx.json(ctx.res,403,{error:'l’approvazione del piano gara spetta al coach: il nutrizionista propone e commenta in bozza',code:'race-approval-coach-required'});
   if(!previous&&list(a.raceStrategies).length>=30)return ctx.json(ctx.res,409,{error:'limite piani gara raggiunto'});
-  const row={...cleaned.value,id:previous?previous.id:'race_'+crypto.randomBytes(8).toString('hex'),version:previous?previous.version+1:1,status:body.status==='approved'?'approved':'draft',updatedAt:Date.now(),author:ctx.role,history:previous?list(previous.history).concat({...previous,history:undefined}).slice(-10):[]};
+  const row={...cleaned.value,id:previous?previous.id:(clientNew?String(body.id):'race_'+crypto.randomBytes(8).toString('hex')),version:previous?previous.version+1:1,status:body.status==='approved'?'approved':'draft',updatedAt:Date.now(),author:ctx.role,history:previous?list(previous.history).concat({...previous,history:undefined}).slice(-10):[]};
   if(row.status==='approved'){row.approvedBy=ctx.role;row.approvedAt=Date.now();}
-  changes={raceStrategies:list(a.raceStrategies).filter(r=>r.id!==row.id).concat(row)};action=row.status==='approved'?'product.race.approve':'product.race.draft';auditMeta={status:row.status,version:row.version};
+  const retained=list(a.diaryOps).filter(r=>r&&r.at>Date.now()-7*86400000);
+  changes={raceStrategies:list(a.raceStrategies).filter(r=>r.id!==row.id).concat(row),diaryOps:opKey?retained.concat({id:opKey,at:Date.now()}).slice(-1000):list(a.diaryOps)};action=row.status==='approved'?'product.race.approve':'product.race.draft';auditMeta={status:row.status,version:row.version};
  }else if(path==='/api/product/feedback'&&method==='POST'){
   if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'feedback personale dell’atleta'});
   const seconds=Number(body.seconds),rating=Number(body.rating);

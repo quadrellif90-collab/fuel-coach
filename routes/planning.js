@@ -157,6 +157,43 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 200, { ok: true, event: event });
   }
 
+  /* L'atleta segna come fatta la propria seduta: il sollecito dopo la fine non
+     parte più. La data è quella dell'occorrenza, così una ricorrenza resta
+     aperta sulle altre date. Lo staff può segnarla per conto dell'atleta. */
+  if (path === '/api/calendar/events/done' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    if (!ctx.role) return ctx.json(ctx.res, 403, { error: 'serve una sessione' });
+    if (!ctx.isStaff && ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'solo atleta e staff' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const event = state.calendar.events.find(function (e) { return e && e.id === String(body.id || ''); });
+    if (!event) return ctx.json(ctx.res, 404, { error: 'evento non trovato' });
+    if (ctx.role === 'atleta' && !visibleTo(state, event, ctx.selfId)) {
+      return ctx.json(ctx.res, 403, { error: 'evento di un altro atleta' });
+    }
+    const date = calendarBook.isDate(body.date) ? String(body.date) : event.startDate;
+    if (!calendarBook.occursOn(event, date)) {
+      return ctx.json(ctx.res, 400, { error: 'data non in calendario per questo evento' });
+    }
+    const done = body.done !== false;
+    const beforeDates = Array.isArray(event.doneDates) ? event.doneDates.slice() : null;
+    const beforeUpdatedAt = event.updatedAt;
+    const dates = beforeDates ? beforeDates.slice() : [];
+    const index = dates.indexOf(date);
+    if (done && index < 0) dates.push(date);
+    if (!done && index >= 0) dates.splice(index, 1);
+    dates.sort();
+    event.doneDates = dates.slice(-400);
+    event.updatedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      if (beforeDates) event.doneDates = beforeDates; else delete event.doneDates;
+      event.updatedAt = beforeUpdatedAt;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    }
+    ctx.audit('calendar.done', event.id, { date: date, done: done });
+    return ctx.json(ctx.res, 200, { ok: true, event: event, date: date, done: done });
+  }
+
   if (path === '/api/calendar/events/move' && ctx.req.method === 'POST') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach sposta gli eventi' });
     if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -380,7 +417,7 @@ async function handle(ctx) {
         : ((ctx.state.coachProfile && ctx.state.coachProfile.notify) || {});
       return ctx.json(ctx.res, 200, {
         notify: current,
-        events: commsBook.TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }).concat([{ key: 'recap', label: 'Recap periodico' }]),
+        events: commsBook.NOTIFY_EVENTS,
         channels: commsBook.CHANNELS
       });
     }

@@ -52,9 +52,18 @@ function build(metrics, options) {
     backupAge === null || backupAge > backupStale ? 'Una copia vecchia è meglio di nessuna, ma non è una copia di oggi.' : 'Copia recente registrata.'));
 
   const email = m.email && typeof m.email === 'object' ? m.email : {};
-  rows.push(row('email', 'Email', email.configured ? 'ok' : 'spento',
-    email.configured ? (email.provider || 'configurata') : 'non configurata',
-    email.configured ? 'Gli atleti possono ricevere i messaggi anche fuori dall’app.' : 'Senza email le notifiche restano dentro l’app (e su Telegram o WhatsApp se collegati).'));
+  /* «ok» solo se configurata **e** verificata: un'email non verificata non è
+     un canale pronto, non promette consegna e non colora di rosso — resta
+     facoltativa. */
+  const emailReady = email.configured === true && email.verified === true;
+  rows.push(row('email', 'Email', emailReady ? 'ok' : 'spento',
+    emailReady ? (email.provider || 'configurata') + ' · verificata'
+      : (email.configured === true ? 'da verificare' : 'non configurata'),
+    emailReady
+      ? 'Gli atleti possono ricevere i messaggi anche fuori dall’app. L’email resta facoltativa.'
+      : (email.configured === true
+        ? 'La chiave c’è, ma il dominio non è verificato: la consegna è limitata all’indirizzo del titolare. Gli avvisi arrivano nell’app (su Telegram se collegato).'
+        : 'Senza email le notifiche restano dentro l’app (e su Telegram o WhatsApp se collegati).')));
 
   /* Cifratura dei dati sanitari a riposo: una riga che dice la verità, cioè se
      la chiave c'è e quanti campi sono sigillati. Se il server non passa il dato

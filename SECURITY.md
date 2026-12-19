@@ -119,6 +119,13 @@ gli host confrontati, senza dati personali.
 - **Token per automazioni**: `/api/ingest` autentica con un Bearer personale,
   salvato come impronta SHA-256. Il token in chiaro non è recuperabile
   dall'archivio; revocarlo è immediato dalla schermata dedicata.
+- **Accessi per assistenti (MCP)**: `/api/mcp` autentica con un Bearer
+  dell'accesso, salvato come impronta SHA-256; ogni accesso ha solo gli scope
+  scelti, sceglie una scadenza (30, 90 o 365 giorni), si revoca o si ruota
+  subito (`401`) e vede solo i dati dell'atleta a cui appartiene. Le scritture
+  sono richieste e si applicano solo dopo la conferma dell'atleta; ogni richiesta
+  e ogni scrittura confermata porta nel registro il nome dell'accesso che l'ha
+  chiesta. Il token in chiaro si vede una sola volta e non esce con `/api/state`.
 - **Inviti agli atleti**: il link contiene un token casuale di 32 byte; nello
   stato è conservata solo l'impronta SHA-256, quindi un archivio o un backup
   rubato non permette di risalire al link. Il token scade dopo 72 ore, si usa
@@ -226,6 +233,7 @@ leggibili durante una rotazione.
 | chiavi Edamam, Nutritionix, FatSecret | solo maschera (`••••abcd`) |
 | credenziali delle applicazioni | assenti (`providers` rimosso dallo stato) |
 | imprinting dei token personali (`ingest`) | assenti |
+| imprinting degli accessi per assistenti (`assistantAccesses`) | assenti |
 | byte degli allegati | solo link firmati a 60 secondi |
 
 `sanitizeStateForClient()` rimuove ogni campo che comincia per `sealed` o che
@@ -286,8 +294,10 @@ otto codici di recupero conservati solo come hash. Setup e disattivazione
 richiedono la password attuale; l'attivazione revoca le altre sessioni.
 La cifratura deve restare disponibile anche durante un ripristino.
 
-Lo stato clinico non viene salvato in localStorage o Cache Storage. Il logout
-rimuove i residui privati e notifica le altre schede. Solo i file statici sono
+Lo stato clinico non viene salvato in chiaro in localStorage o Cache Storage. Il
+logout rimuove i residui privati e notifica le altre schede. Il service worker
+non mette in cache le API; l'atleta può però avere in locale l'ultima copia
+cifrata dello stato e la coda cifrata descritte sotto. Solo i file statici sono
 consultabili offline. Un dispositivo già compromesso resta fuori da questa garanzia.
 
 Il backup usa `BACKUP_TOKEN`, separato dall'accesso admin e limitato alle due
@@ -301,15 +311,21 @@ admin possono soltanto impostare una nuova password o vedere una sola volta
 quella appena generata; nessuna API pubblica espone hash o vecchie password.
 
 
-## Coda facoltativa (4.12.0)
+## Copia e coda offline durevoli
 
-Unica eccezione alla politica predefinita senza persistenza privata: una coda
-scelta esplicitamente dall'atleta, AES-GCM con IV casuale e account come dati
-autenticati. La chiave casuale dura nella sessione della scheda, separata dal
-payload cifrato in localStorage. Massimo 100 invii, TTL 24 ore, eliminazione al
-logout. Non protegge da XSS o dispositivo compromesso. Il server verifica
-sempre account, dati e chiave idempotente (fino a 1000 operazioni/7 giorni).
-Le modifiche al piano gara azzerano l'approvazione e verificano la versione.
+Unica eccezione alla politica predefinita senza persistenza privata: per
+l'atleta l'app conserva in localStorage l'ultima copia dello stato (piano di
+oggi, diario, check-in, gara) e la coda delle voci non inviate, entrambe cifrate
+con AES-GCM, IV casuale e account come dati autenticati. La chiave casuale sta in
+IndexedDB come `CryptoKey` non estraibile; dove IndexedDB non è disponibile
+resta un ripiego locale. Massimo 100 invii e 30 giorni, eliminazione al logout.
+Una sessione scaduta non cancella copia, coda o chiave; il successivo ingresso le
+ritrova. La coda è attiva di serie per l'atleta e si può disattivare dal Diario.
+Un lock fra schede e il `clientId` per operazione evitano duplicati; il server
+verifica sempre account, dati e chiave idempotente (fino a 1000 operazioni/7
+giorni) per diario, diario esterno, check-in e gara. Non protegge da XSS o
+dispositivo compromesso. Le modifiche al piano gara azzerano l'approvazione e
+verificano la versione.
 
 Il cambio password coach richiede sempre una sessione staff autenticata: la
 sola password non consente un reset da una sessione atleta o senza sessione.

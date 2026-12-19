@@ -40,34 +40,37 @@ coprono.
 | **Recupero amministratore senza email** | `server.js` · `POST /api/ops/reset-passwords` con `x-backup-token` e `{"confirm":"RESET"}` | c'è: non serve né email né link |
 | **Preferenze per canale** | `channels.js` · `pref: {email, telegram, whatsapp, app}` | c'è, con `app` acceso di default |
 
-Il **Web Push** c'è dal 17/12/2026 (NOT-02): `push.js` con le chiavi VAPID
-salvate nell'archivio, le rotte `/api/push/*`, `sw.js` con `push` e
-`notificationclick`, l'invio per ogni notifica in-app e il pulsante «Avvisi sul
-telefono» in Canali e notifiche (il permesso si chiede al clic). Resta la prova
-reale con app chiusa su un browser supportato; su iPhone serve l'app nella
-schermata Home (iOS 16.4+).
+Il **Web Push** c'è dal 17/12/2026 (NOT-02) ed è completo dalla 5.72.0: `push.js` con le chiavi VAPID salvate nell'archivio, le rotte `/api/push/*`, `sw.js` con `push` e `notificationclick`, l'invio per ogni notifica in-app, il pulsante «Avvisi sul telefono» in Canali e notifiche e la riga che chiede il permesso dopo un avviso perso (solo al clic). Resta la prova reale con app chiusa su un browser supportato; su iPhone serve l'app nella schermata Home (iOS 16.4+).
 
 ---
 
 ## 3. Il piano, in tre passi
 
-### Passo 1 — L'email diventa facoltativa (nessun codice)
+### Passo 1 — L'email diventa facoltativa (fatto, 5.70.0)
 
-Cosa si fa, senza toccare il programma:
+Cosa c'è nel programma:
 
-1. In **Comunicazioni → Canali**, per ogni atleta si tiene `app: true` e
-   `telegram: true`, `email: false` finché il dominio non è verificato.
-2. Nel testo di benvenuto dell'invito si dice la verità: «gli avvisi arrivano
-   nell'app; se vuoi anche su Telegram, apri il collegamento che trovi in
-   Profilo».
+1. In **Comunicazioni → Canali**, il canale email si spegne per atleta e per
+   staff senza spegnere App e Telegram: ogni canale si accende da sé.
+2. I testi di benvenuto dell'invito e del profilo dicono la verità: «gli avvisi
+   arrivano nell'app; se vuoi anche su Telegram, apri il collegamento che trovi
+   in Profilo».
 3. Il recupero dell'amministratore si fa **solo** con `BACKUP_TOKEN` (§2), non
    con il link email.
 
-Effetto: il prodotto funziona per intero senza un solo messaggio email.
+Un'email non verificata non compare come canale pronto: `/api/channels` la dice
+configurata ma non pronta (`ready: false`), `channels.deliver` non tenta
+l'invio e non promette consegna. La verifica del dominio si fa dal pannello
+(«Verifica e invia la prova» o «Controlla i canali»), si conserva nell'archivio
+e si azzera se fornitore, mittente o chiave cambiano. Il recupero
+dell'amministratore resta su `BACKUP_TOKEN`.
 
-**Costo: zero.** È configurazione, non sviluppo.
+Effetto: il prodotto funziona per intero senza un solo messaggio email; dominio
+e Resend restano un passo facoltativo a parte.
 
-### Passo 2 — Telegram come canale principale esterno (mezza giornata)
+**Costo: zero.**
+
+### Passo 2 — Telegram come canale principale esterno (fatto, 5.71.0)
 
 Telegram è l'unico canale **gratuito e bidirezionale** davvero utilizzabile:
 
@@ -77,50 +80,49 @@ Telegram è l'unico canale **gratuito e bidirezionale** davvero utilizzabile:
 - **nessun dominio, nessuna verifica, nessun costo per messaggio**;
 - **funziona ad app chiusa**, che è più di quanto faccia il Web Push su iOS.
 
-Cosa manca oggi e va aggiunto:
+Cosa c'è nel programma:
 
-1. **Il collegamento guidato.** Oggi si incolla a mano un `telegramChatId` in
-   Comunicazioni. Deve diventare: *Profilo → Avvisi su Telegram → «Apri
-   Telegram»* → l'atleta preme **Start** → il webhook riceve l'`update` con il
-   suo `chat.id` e l'app lo salva da sola. Il webhook c'è già
-   (`/api/channels/telegram/webhook`, con il segreto casuale di F-040 e la
-   registrazione automatica già presente); manca il ramo che, per un `update` di
-   tipo `message` con `/start <token>`, associa la chat all'atleta invece di
-   trattarlo solo come messaggio.
-2. **Il token monouso** nel link `https://t.me/<bot>?start=<token>`, generato
-   dall'app per quell'atleta e valido una volta. Serve a non far finire la chat
-   di un atleta sull'account di un altro: senza token, chiunque conosca il bot
-   potrebbe associarsi a un profilo.
-3. **La conferma nell'app**: «Telegram collegato», con il nome utente e un
-   pulsante per scollegare.
+1. **Il collegamento guidato.** In *Profilo → Avvisi su Telegram → «Apri
+   Telegram»* l'app genera per l'atleta un codice monouso, apre il bot con
+   `https://t.me/<bot>?start=<codice>` e, quando l'atleta preme **Start**, il
+   webhook riceve l'`update` con il suo `chat.id`, associa la chat all'atleta e
+   consuma il codice. Il campo a mano del chat id resta in Canali come ripiego.
+2. **Il codice monouso** vale una volta e scade dopo 15 minuti; un codice
+   sbagliato, scaduto o già usato non collega niente e non tocca il
+   collegamento di un altro atleta.
+3. **La conferma nell'app**: il profilo mostra «Telegram collegato» con il nome
+   e «Scollega», che toglie la chat dall'atleta; lo stesso comando resta in
+   Canali e notifiche.
 
-**Costo: zero** in denaro; mezza giornata di lavoro, due test HTTP (uno per
-l'associazione, uno per il rifiuto di un token già usato).
+**Costo: zero** in denaro; il lavoro è nella 5.71.0, con le prove HTTP in
+`test/telegram-link.test.js` e `test/telegram-webhook.test.js`.
 
-### Passo 3 — Web Push per gli avvisi ad app chiusa (un giorno)
+### Passo 3 — Web Push per gli avvisi ad app chiusa (fatto, 5.72.0)
 
 Serve dove Telegram non arriva: chi non vuole installare un'altra app. È
 gratuito e non ha quota.
 
-Cosa va scritto:
+Cosa c'è nel programma:
 
 1. **Chiavi VAPID** una volta per installazione, generate dal server al primo
-   avvio (`web-push` o `crypto` a mano) e salvate nell'archivio — non in una
-   variabile, così una reinstallazione non invalida le sottoscrizioni.
-2. **Rotte**: `GET /api/push/key` (chiave pubblica) e
-   `POST /api/push/subscribe` (la sottoscrizione del browser, legata
-   all'atleta della sessione).
-3. **`sw.js`**: un handler `push` che mostra la notifica e un
-   `notificationclick` che apre l'app sulla schermata giusta. Oggi mancano
-   entrambi.
+   avvio con `crypto` e salvate nell'archivio (`state.pushKeys`) — non in una
+   variabile d'ambiente, così una reinstallazione non invalida le
+   sottoscrizioni. La chiave privata non esce verso il browser.
+2. **Rotte**: `GET /api/push/key` (chiave pubblica), `POST /api/push/subscribe`
+   (la sottoscrizione del browser, legata alla persona della sessione) e
+   `POST /api/push/unsubscribe` (toglie solo le proprie).
+3. **`sw.js`**: l'handler `push` mostra la notifica e `notificationclick` apre
+   l'app sulla schermata giusta (`?push=…`).
 4. **Invio**: quando una notifica entra in coda per un atleta con una
-   sottoscrizione, si manda anche il push. Se il servizio risponde `410 Gone`,
-   la sottoscrizione si cancella da sola.
-5. **Il permesso si chiede quando serve**, non all'ingresso: dopo il primo
-   avviso perso, con una riga che spiega perché.
+   sottoscrizione, si manda anche il push. Se il servizio risponde `410 Gone`
+   (o `404`), la sottoscrizione si cancella da sola e si salva.
+5. **Il permesso si chiede quando serve**, non all'ingresso: dopo un avviso
+   perso con l'app chiusa, una riga in cima alla scheda spiega perché e chiede
+   il permesso solo al clic. Su iPhone dice che serve l'app nella schermata di
+   avvio (iOS 16.4+).
 
-**Costo: zero** in denaro; un giorno di lavoro e quattro prove (sottoscrizione,
-invio, `410` che pulisce, notifica che apre la schermata giusta).
+**Costo: zero** in denaro; il lavoro è nella 5.72.0, con le prove
+`test/push.test.js`, `test/push-http.test.js` e `test/service-worker.test.js`.
 
 **Il limite da dire subito:** su **iOS** il Web Push funziona solo se l'app è
 stata aggiunta alla schermata Home (iOS 16.4+). Fuori da quel caso, su iPhone

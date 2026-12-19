@@ -119,7 +119,7 @@
     if (!a) return '';
     var state = C.onboardingSteps(a);
     if (state.ready) return '';
-    return card('Primo accesso', '<p class="hint">Tre cose perché il piano sia comprensibile. Non bloccano niente: puoi proseguire lo stesso, e la scheda sparisce quando sono complete.</p>' +
+    return card('Primo accesso', '<p class="hint">Tre cose perché il piano sia comprensibile. Gli avvisi arrivano nell’app (su Telegram se collegato); l’email è facoltativa. Non bloccano niente: puoi proseguire lo stesso, e la scheda sparisce quando sono complete.</p>' +
       state.steps.map(function (step) {
         return '<div class="list-row"><div class="grow"><b>' + esc(step.label) + '</b></div>' +
           '<span class="chip">' + (step.done ? 'fatto' : 'da fare') + '</span></div>';

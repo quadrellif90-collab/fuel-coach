@@ -24,6 +24,7 @@ const DEFAULT_CONTACT = Object.freeze({
   email: '',
   whatsapp: '',
   telegramChatId: '',
+  telegramName: '',
   pref: { email: false, telegram: false, whatsapp: false, app: true },
   linkCode: '',
   linkCodeExpiresAt: 0
@@ -68,10 +69,14 @@ function normalizeContact(raw, prev) {
   const telegramChatId = incoming.telegramChatId !== undefined
     ? String(incoming.telegramChatId || '').replace(/[^0-9-]/g, '').slice(0, 24)
     : String(previous.telegramChatId || '');
+  const telegramName = incoming.telegramName !== undefined
+    ? String(incoming.telegramName || '').trim().slice(0, 80)
+    : String(previous.telegramName || '').slice(0, 80);
   return {
     email: email,
     whatsapp: whatsapp,
     telegramChatId: telegramChatId,
+    telegramName: telegramName,
     pref: normalizePref(incoming.pref, previous.pref),
     linkCode: String(previous.linkCode || ''),
     linkCodeExpiresAt: Number(previous.linkCodeExpiresAt) || 0
@@ -83,7 +88,18 @@ function normalizeContact(raw, prev) {
 function config() {
   const email = mailer.config(source());
   return {
-    email: { key: email.ready ? email.key : '', from: email.from, provider: email.name, label: email.label, ready: email.ready, missing: email.missing },
+    /* La verifica del dominio si fa dal pannello (`/api/email-config/test` o
+       «Controlla i canali»): un'email non verificata non è un canale pronto,
+       e resta facoltativa. */
+    email: {
+      key: email.ready ? email.key : '',
+      from: email.from,
+      provider: email.name,
+      label: email.label,
+      ready: email.ready,
+      missing: email.missing,
+      verified: String(source().EMAIL_VERIFIED || '') === '1'
+    },
     telegram: { token: env('TELEGRAM_BOT_TOKEN'), username: env('TELEGRAM_BOT_USERNAME').replace(/^@/, '') },
     whatsapp: { token: env('WHATSAPP_TOKEN'), phoneId: env('WHATSAPP_PHONE_NUMBER_ID'), verify: env('WHATSAPP_VERIFY_TOKEN') }
   };
@@ -94,6 +110,10 @@ function status() {
   return {
     email: {
       configured: c.email.ready,
+      /* «pronto» vuol dire configurata **e** verificata: un'email non
+         verificata si legge come facoltativa, non promette consegna. */
+      verified: c.email.ready && c.email.verified,
+      ready: c.email.ready && c.email.verified,
       from: c.email.from,
       provider: c.email.provider,
       providerLabel: c.email.label,
@@ -252,6 +272,9 @@ async function deliver(contact, text, options) {
 
   if (wantedChannel('email')) {
     if (!conf.email.key) results.email = { ok: false, error: 'canale non configurato sul server' };
+    /* Un'email non verificata non promette consegna: non si tenta l'invio, e
+       l'app resta la via che arriva sempre. */
+    else if (!conf.email.verified) results.email = { ok: false, error: 'email non verificata: il dominio non è verificato' };
     else if (!target.email) results.email = { ok: false, error: 'indirizzo email assente' };
     else {
       try { results.email = await sendEmail(target.email, body, opts.subject); }

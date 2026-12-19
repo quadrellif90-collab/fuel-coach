@@ -319,11 +319,13 @@ L'unica evidenza reale nota da lavori precedenti è la configurazione email
   persona della sessione), `sw.js` con `push` e `notificationclick`
   (`?push=…` apre la schermata dell'ambito), invio per ogni notifica in-app,
   pulsante «Avvisi sul telefono» in Canali e notifiche (il permesso si chiede
-  al clic, con il limite di iPhone scritto lì).
-- **Prova:** `test/push.test.js` (RFC 8291, VAPID, sottoscrizione, 410),
-  `test/push-http.test.js` (chiave, sottoscrizione, revoca, sopravvivenza al
-  riavvio, chiave privata mai in `/api/state`), `test/service-worker.test.js`
-  (push e clic).
+  al clic, con il limite di iPhone scritto lì) e riga «Avviso perso» in cima
+  alla scheda atleta dopo un avviso non letto con l'app chiusa (il permesso si
+  chiede solo al clic, con il limite di iPhone lì).
+- **Prova:** `test/push.test.js` (RFC 8291, VAPID, sottoscrizione, 410, riga
+  dopo avviso perso), `test/push-http.test.js` (chiave, sottoscrizione, revoca,
+  sopravvivenza al riavvio, chiave privata mai in `/api/state`),
+  `test/service-worker.test.js` (push e clic).
 - **Claim consentito:** «Avvisi ad app chiusa predisposti (Web Push), con
   attivazione dalle impostazioni; prova reale in corso». **Non consentito:**
   «notifiche push garantite su iPhone senza installare l’app» (su iOS serve

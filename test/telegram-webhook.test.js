@@ -75,6 +75,24 @@ test('HTTP webhook Telegram: dedup, chat privata e conferma dopo il salvataggio'
     linkCode: 'ABCD1234',
     linkCodeExpiresAt: Date.now() + 10 * 60 * 1000
   };
+  /* Un altro atleta già collegato alla chat 111 e uno con un codice scaduto:
+     servono a provare che un codice sbagliato, scaduto o già usato non tocca
+     il collegamento di qualcun altro. */
+  local.athletes[1].contact = {
+    email: 'altro.webhook@example.test',
+    whatsapp: '',
+    telegramChatId: '111',
+    telegramName: 'Altro atleta',
+    pref: { email: false, telegram: true, whatsapp: false, app: true }
+  };
+  local.athletes[2].contact = {
+    email: '',
+    whatsapp: '',
+    telegramChatId: '',
+    pref: { email: false, telegram: false, whatsapp: false, app: true },
+    linkCode: 'SCADUTO1',
+    linkCodeExpiresAt: Date.now() - 1000
+  };
   fs.writeFileSync(stateFile, JSON.stringify(local));
   await start();
 
@@ -94,11 +112,22 @@ test('HTTP webhook Telegram: dedup, chat privata e conferma dopo il salvataggio'
   assert.equal(afterGroup.athletes[0].contact.telegramChatId, '', 'il gruppo non collega l’atleta');
   assert.equal(afterGroup.athletes[0].contact.linkCode, 'ABCD1234', 'il codice non si consuma da un gruppo');
 
+  /* Un codice scaduto e uno sbagliato non collegano niente e non toccano il
+     collegamento di un altro atleta: la chat 111 resta dell’atleta 1. */
+  assert.equal((await telegram(messageFrom(3005, 111, 'private', '/start SCADUTO1'))).status, 200);
+  assert.equal((await telegram(messageFrom(3006, 111, 'private', '/start ZZZZ9999'))).status, 200);
+  const afterBad = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.equal(afterBad.athletes[0].contact.telegramChatId, '', 'codice scaduto o sbagliato non collega');
+  assert.equal(afterBad.athletes[2].contact.telegramChatId, '', 'il codice scaduto non collega il suo atleta');
+  assert.equal(afterBad.athletes[1].contact.telegramChatId, '111', 'il collegamento di un altro atleta resta');
+  assert.equal(afterBad.athletes[1].contact.pref.telegram, true, 'la preferenza dell’altro atleta resta');
+
   /* In chat privata il collegamento si fa, e il codice si consuma una volta. */
   const linked = await telegram(messageFrom(3002, 777, 'private', '/start ABCD1234'));
   assert.equal(linked.status, 200, JSON.stringify(linked.body));
   const contact = (await request('GET', '/api/channels', athleteToken)).body.contact;
   assert.equal(contact.telegramChatId, '777');
+  assert.equal(contact.telegramName, 'Giulia', 'il nome della chat collegata si conserva');
   assert.equal(contact.pref.telegram, true);
   assert.equal(contact.linkCode, undefined, 'il codice monouso non si rilegge');
 
@@ -115,6 +144,13 @@ test('HTTP webhook Telegram: dedup, chat privata e conferma dopo il salvataggio'
   assert.equal(afterReplay.filter(m => m.text === 'Ciao coach').length, 1, 'ritentato: non entra due volte');
   /* Anche il collegamento ritentato non si rifà. */
   assert.equal((await telegram(messageFrom(3002, 777, 'private', '/start ABCD1234'))).status, 200);
+
+  /* Un codice già usato non collega un’altra chat e non tocca il
+     collegamento di un altro atleta. */
+  assert.equal((await telegram(messageFrom(3007, 111, 'private', '/start ABCD1234'))).status, 200);
+  const afterUsed = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.equal(afterUsed.athletes[0].contact.telegramChatId, '777', 'il token usato non sposta la chat');
+  assert.equal(afterUsed.athletes[1].contact.telegramChatId, '111', 'il collegamento dell’altro atleta resta');
 
   /* Un messaggio da un gruppo non entra nel thread di nessuno. */
   assert.equal((await telegram(messageFrom(3004, -100555, 'group', 'Ciao a tutti'))).status, 200);

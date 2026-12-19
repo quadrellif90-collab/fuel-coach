@@ -1,5 +1,102 @@
 # Changelog
 
+## 5.88.0
+
+- Gli accessi per assistenti possono avere lo scope `calendar:read` e lo strumento `get_calendar`: legge gli eventi del calendario dell’atleta in un intervallo di date (oggi e i prossimi sette giorni se manca), con titolo, tipo, data, ora, durata e se la seduta è segnata come fatta. Restano fuori gli eventi di altri atleti, gli allenamenti sincronizzati di altre persone, note, luogo, carico e dati di salute; non scrive niente.
+
+## 5.87.0
+
+- Quando un accesso arriva al 90% del suo tetto giornaliero di chiamate MCP, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e quante chiamate restano; lo stesso accesso non lo ripete nello stesso giorno e oltre il tetto non nasce un altro avviso. Il tocco apre il riquadro «Accessi per assistenti».
+
+## 5.86.0
+
+- Nel riquadro «Accessi per assistenti» accanto a Ruota e Revoca c’è «Sospendi»: il token sospeso risponde `401` dicendo che l’accesso è sospeso, le richieste già in attesa restano da confermare e il token non si perde. «Riattiva» lo fa tornare valido con gli stessi scope e la stessa scadenza; Revoca e Ruota funzionano anche su un accesso sospeso.
+
+## 5.85.0
+
+- Quando un client MCP si presenta con `initialize` e dichiara nome e versione, il server li salva sull’accesso (nome fino a 60 caratteri, versione fino a 40, senza contenuti delle chiamate). Nel riquadro «Accessi per assistenti» ogni accesso mostra «Client: nome versione», oppure «Client: non dichiarato» se non si è ancora presentato; ruotando l’accesso, il nuovo nasce senza client dichiarato.
+
+## 5.84.0
+
+- Creando un accesso per assistenti si sceglie anche il tetto giornaliero delle chiamate MCP fra 100, 500 e 2000 (predefinito 500). Il server conta le chiamate del giorno su quel tetto, risponde `429` con `Retry-After` fino alla mezzanotte quando finisce e il riquadro «Accessi per assistenti» mostra il tetto scelto e quanto resta. Un accesso creato prima mantiene 500.
+
+## 5.83.0
+
+- Ogni accesso per assistenti ha anche un tetto giornaliero di 500 chiamate MCP, oltre a quello di 30 al minuto: oltre il tetto il server risponde `429` con `Retry-After` fino alla mezzanotte italiana, senza toccare l’archivio e senza consumare il tetto; alla mezzanotte il tetto si rinnova.
+- Il riquadro «Accessi per assistenti» mostra per ogni accesso il tetto giornaliero e quanto resta.
+
+## 5.82.0
+
+- Una richiesta di scrittura in attesa scade dopo sette giorni: passa a «ritirata» come alla revoca, sparisce dall’elenco del riquadro «Assistenti esterni» e la conferma risponde `409`. Le richieste già confermate o rifiutate restano; una richiesta scaduta non consuma più il tetto delle richieste in attesa.
+
+## 5.81.0
+
+- Gli accessi per assistenti hanno anche gli scope `race:read` e `race:write`: `get_race_plan` legge il piano gara approvato dell’atleta (titolo, data, partenza, rifornimenti e indicazioni), senza vedere le bozze né i piani di altri atleti.
+- `request_race_change` chiede un cambio al piano gara approvato: nel riquadro «Assistenti esterni» l’anteprima mostra i campi cambiati prima → dopo e i nuovi rifornimenti; senza scope o senza la conferma dell’atleta il piano gara non cambia. La conferma crea una versione nuova del piano, conserva l’approvazione del coach e scrive nel registro chi l’ha chiesta.
+
+## 5.80.0
+
+- Sette giorni prima della scadenza di un accesso per assistenti, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e la data di scadenza.
+- Il tocco sull’avviso apre il riquadro «Accessi per assistenti». Lo stesso avviso non si ripete per lo stesso accesso; un accesso revocato o ruotato non ne manda.
+
+## 5.79.0
+
+- Ogni accesso per assistenti ha un tetto di chiamate MCP al minuto e di richieste di scrittura in attesa. Oltre il tetto il server risponde `429` con `Retry-After`, senza toccare l’archivio; una richiesta respinta non consuma il tetto.
+- Il riquadro «Accessi per assistenti» mostra per ogni accesso il tetto e quanto resta delle chiamate al minuto e delle richieste in attesa.
+
+## 5.78.0
+
+- Quando un accesso per assistenti crea una richiesta di scrittura, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e il riepilogo della modifica: voce con data, pasto, alimento e calorie; ricetta con nome e ingredienti; piano con giorno e carico prima → dopo.
+- Il tocco sull’avviso apre il Diario sul riquadro «Assistenti esterni». Lo stesso avviso non si ripete per la stessa richiesta; un accesso revocato non manda nuovi avvisi.
+
+## 5.77.0
+
+- Creando un accesso per un assistente si sceglie anche la scadenza: 30, 90 o 365 giorni. Scaduto, il token risponde `401` e le richieste ancora in attesa si chiudono come alla revoca.
+- Nel pannello «Accessi per assistenti» il pulsante «Ruota» crea un token nuovo con gli stessi scope e la stessa durata, revoca quello vecchio e mostra il nuovo token una sola volta; le richieste del vecchio accesso si chiudono.
+
+## 5.76.0
+
+- Nel riquadro «Assistenti esterni» del Diario ogni richiesta in attesa mostra l’anteprima di quello che cambierà: la voce con data, pasto, alimento, grammi e macro; la ricetta con nome e ingredienti; il piano con giorno e carico prima → dopo.
+- La conferma applica esattamente l’anteprima e il rifiuto non tocca niente; una richiesta già decisa sparisce subito dall’elenco.
+
+## 5.75.0
+
+- Aggiunge l'API/MCP per assistenti e partner (`POST /api/mcp`, JSON-RPC 2.0): l'atleta crea dal Diario un accesso con un nome e **solo gli scope scelti** (leggere piano, diario o ricette; chiedere modifiche a piano, diario o ricette), lo revoca quando vuole e vede il token una sola volta.
+- Un assistente esterno legge solo i dati dell'atleta dell'accesso e dentro i suoi scope: non vede altri atleti né le ricette private altrui.
+- Le scritture esterne sono **richieste** in attesa: entrano nel diario, nelle ricette o nel piano solo dopo la conferma dell'atleta nell'app; senza conferma non cambia niente. Revocare l'accesso chiude anche le richieste in attesa.
+- Ogni richiesta e ogni scrittura confermata compare nel registro con il nome dell'accesso che l'ha chiesta (`role: assistente`); creare un accesso richiede il consenso esplicito dell'atleta. Il token si conserva come impronta SHA-256 e non esce con `/api/state`.
+
+## 5.74.0
+
+- La PWA è durevole offline: senza rete, **piano di oggi, diario, check-in e gara** si aprono dall'ultima copia cifrata dello stato dell'atleta e si possono compilare. La coda offline è attiva di serie per l'atleta (si può disattivare dal Diario), conserva fino a 100 voci per 30 giorni e si svuota al logout.
+- La chiave AES-GCM resta in IndexedDB come `CryptoKey` non estraibile (con ripiego locale dove IndexedDB non è disponibile), separata dalla copia e dalla coda cifrate in localStorage. Riaprendo l'app con la sessione della scheda persa, la copia e la coda restano; una sessione scaduta non le cancella.
+- Al ritorno della rete le voci partono una volta sola: il client usa un lock fra schede e un `clientId` per operazione; il server riconosce come duplicati check-in, diario esterno e gara già registrati, e accetta l'identificativo di una gara creata offline solo insieme al proprio `clientId`.
+- Se una voce non riesce a partire, resta in coda e il messaggio d'errore lo dice; le voci già inviate si tolgono dalla coda solo dopo la risposta del server. Il service worker continua a non mettere in cache le API.
+
+## 5.73.0
+
+- Le sedute lunghe (almeno 2 ore) e le gare hanno tre avvisi nel calendario: uno un'ora prima, uno all'avvio e un sollecito dopo la fine, solo se la seduta non è ancora segnata come fatta. Ogni fase vale nella sua finestra e lo stesso avviso non si ripete per la stessa persona e occorrenza.
+- L'atleta segna la propria seduta come fatta da **Oggi** e **Piano**; la data segnata chiude solo quell'occorrenza, non tutte quelle della ricorrenza. L'avviso in app nasce sempre prima dei canali esterni: se uno di quelli non riesce, la copia resta.
+- Per le gare l'avviso cita il piano gara approvato (titolo e versione) della stessa data; una bozza non viene chiamata approvata. Le preferenze per evento includono **Avvisi di allenamenti e gare**.
+
+## 5.72.0
+
+- Gli avvisi ad app chiusa sono completi: Web Push con chiavi VAPID generate al primo avvio e salvate nell'archivio, chiave pubblica, sottoscrizione del browser legata alla persona, `push` e `notificationclick` nel service worker, invio per ogni notifica in-app e cancellazione della sottoscrizione se il servizio risponde `410 Gone`.
+- Dopo un avviso perso con l'app chiusa, la scheda atleta mostra una riga che spiega perché si chiede il permesso e lo chiede solo al clic; su iPhone dice che il push arriva solo con l'app aggiunta alla schermata di avvio (iOS 16.4+).
+
+## 5.71.0
+
+- In **Profilo → Avvisi su Telegram** compare «Apri Telegram»: l'app genera per l'atleta un codice monouso di 15 minuti e apre il bot con `https://t.me/<bot>?start=<codice>`. Quando l'atleta preme Start, il webhook collega la chat e il profilo mostra «Telegram collegato» con il nome e «Scollega».
+- Un codice sbagliato, scaduto o già usato non collega niente e non tocca il collegamento di un altro atleta; in **Canali** il campo a mano del chat id resta come ripiego.
+
+## 5.70.0
+
+- L'email è facoltativa nella configurazione delle comunicazioni: si spegne per atleta e per staff senza spegnere App e Telegram, e ogni canale si accende da sé.
+- Un'email non verificata non compare come canale pronto: `/api/channels` la dice configurata ma non pronta, `channels.deliver` non tenta l'invio e non promette consegna; la scheda Sistema la dice «da verificare» senza allarme.
+- La verifica del dominio (da «Verifica e invia la prova» o «Controlla i canali») si conserva nell'archivio e si azzera se fornitore, mittente o chiave cambiano.
+- I riepiloghi e gli avvisi del coach usano i canali accesi nel suo contatto (Canali e notifiche, che per lo staff aggiorna anche le preferenze di notifica) o nelle preferenze di notifica; senza scelta restano nell'app.
+- I testi di benvenuto dell'invito e del profilo dicono che gli avvisi arrivano nell'app (su Telegram se collegato).
+
 ## 5.69.3
 
 - Il Diario atleta include la ricerca per barcode, con fotocamera quando disponibile e inserimento manuale.

@@ -94,6 +94,14 @@ test('interfaccia: «Scollega» Telegram e la guida a un solo percorso', functio
   assert.match(source, /function telegramUnlink\(\)/);
   assert.match(source, /telegramChatId: ''/, 'lo scollegamento azzera la chat del contatto');
   assert.match(source, /Con il webhook del bot attivo il collegamento arriva da solo/, 'la guida dice quale percorso usare');
+  assert.match(source, /function telegramOpen\(\)/, 'il pulsante del profilo apre il bot con il codice');
+  assert.match(source, /id="chanTelegramId"/, 'il campo a mano del chat id resta come ripiego');
+  const profile = fs.readFileSync(path.join(__dirname, '..', 'extras.js'), 'utf8');
+  assert.match(profile, /function telegramCard\(a\)/);
+  assert.match(profile, /<h2>Avvisi su Telegram<\/h2>/, 'il profilo ha la sezione Avvisi su Telegram');
+  assert.match(profile, /data-act="x-telegram-open">Apri Telegram</, 'dal profilo si apre il bot');
+  assert.match(profile, /Telegram collegato/, 'dopo il collegamento il profilo lo dice');
+  assert.match(profile, /data-act="x-telegram-unlink">Scollega</);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /if \(!parsed\.isPrivate\) \{\n\s+await refuseGroupStart/, 'il collegamento rifiuta le chat di gruppo');
   assert.match(server, /if \(telegramUpdateSeen\(parsed\.updateId\)\)/, 'lo stesso aggiornamento non si applica due volte');

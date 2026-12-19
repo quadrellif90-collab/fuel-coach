@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const push = require('../push.js');
+const prompt = require('../push-prompt.js');
 
 function receiver() {
   const ecdh = crypto.createECDH('prime256v1');
@@ -197,6 +198,39 @@ test('consegna: una riga staff disattivata o un atleta eliminato non ricevono pi
   assert.equal(push.canDeliver(state, null, 'a1'), false);
 });
 
+test('permesso push: si chiede dopo un avviso perso, non all’ingresso', function () {
+  const openedAt = 1000;
+  assert.equal(prompt.hasMissed([{ created: 900, read: false }], { openedAt: openedAt, away: [] }), true,
+    'un avviso creato prima dell’apertura è perso');
+  assert.equal(prompt.hasMissed([{ created: 900, read: true }], { openedAt: openedAt, away: [] }), false,
+    'un avviso già letto non è perso');
+  assert.equal(prompt.hasMissed([{ created: 1100, read: false }], { openedAt: openedAt, away: [] }), false,
+    'un avviso arrivato con l’app aperta non si chiede');
+  assert.equal(prompt.hasMissed([{ created: 1200, read: false }], { openedAt: openedAt, away: [{ from: 1150, to: 1300 }] }), true,
+    'un avviso arrivato mentre l’app era in secondo piano è perso');
+
+  const ask = prompt.plan({ missed: true, supported: true, permission: 'default', platform: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  assert.equal(ask.show, true);
+  assert.equal(ask.action, 'ask');
+  assert.match(ask.text, /browser chiederà il permesso/);
+  assert.match(ask.text, /iOS 16\.4/, 'il limite di iPhone è detto');
+  assert.equal(prompt.plan({ missed: false, supported: true, permission: 'default' }).show, false,
+    'senza avviso perso non si mostra niente');
+  assert.equal(prompt.plan({ missed: true, supported: true, permission: 'granted', subscribed: true }).show, false,
+    'già attivo');
+  assert.equal(prompt.plan({ missed: true, supported: true, permission: 'granted' }).show, false,
+    'permesso già concesso');
+  const denied = prompt.plan({ missed: true, supported: true, permission: 'denied' });
+  assert.equal(denied.show, true);
+  assert.equal(denied.action, '');
+  assert.match(denied.text, /bloccato/);
+  const iphone = prompt.plan({ missed: true, supported: false, permission: 'default', platform: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' });
+  assert.equal(iphone.show, true);
+  assert.equal(iphone.action, 'profile');
+  assert.match(iphone.text, /schermata di avvio/);
+  assert.match(iphone.text, /iOS 16\.4/);
+});
+
 test('interfaccia: l’avviso ad app chiusa si attiva dalle impostazioni, con il limite di iPhone', function () {
   const root = path.join(__dirname, '..');
   const channels = fs.readFileSync(path.join(root, 'extras-channels.js'), 'utf8');
@@ -207,10 +241,22 @@ test('interfaccia: l’avviso ad app chiusa si attiva dalle impostazioni, con il
   assert.match(channels, /\{ local: !!out\[1\] \}/, 'lo stato del pulsante è quello di questo browser');
   assert.match(channels, /if \(\(pushCache \|\| \{\}\)\.local\) disablePush\(\); else enablePush\(\)/, 'il pulsante parla del browser, non dell’account');
   assert.match(channels, /if \(!subscription\) \{/, 'senza sottoscrizione in questo browser non si tocca il server');
+  assert.match(channels, /function pushLostCard\(a\)/, 'dopo un avviso perso c’è la riga del permesso');
+  assert.match(channels, /hasMissed\(notifications/, 'la riga guarda gli avvisi persi');
+  assert.match(channels, /data-act="x-push-lost-enable"/, 'il permesso si chiede al clic della riga');
+  assert.match(channels, /else if \(name === 'x-push-lost-enable'\) enablePush\(\)/, 'la riga attiva lo stesso pulsante del browser');
+  assert.match(channels, /pushLostCard: pushLostCard/, 'la riga è esposta alla scheda atleta');
+  const extras = fs.readFileSync(path.join(root, 'extras.js'), 'utf8');
+  assert.match(extras, /pushLostNotice\(a\)/, 'la scheda atleta mostra la riga dopo un avviso perso');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /function applyPushTarget\(\)/);
   assert.match(app, /URLSearchParams\(location\.search\)\.get\('push'\)/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /addEventListener\('push'/);
   assert.match(sw, /addEventListener\('notificationclick'/);
+  assert.match(sw, /'\/push-prompt\.js'/);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /push-prompt\.js\?v=/);
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /'\/push-prompt\.js':/);
 });

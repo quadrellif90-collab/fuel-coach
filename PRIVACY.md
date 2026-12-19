@@ -51,6 +51,11 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Il **token personale per le automazioni** viene mostrato una sola volta e
   conservato solo come impronta SHA-256: chi legge l'archivio non può ricavarne
   il valore.
+- Il **token dell'accesso per assistenti esterni** (MCP) segue la stessa regola:
+  si mostra una sola volta, in archivio resta l'impronta SHA-256, e ogni accesso
+  porta solo gli scope scelti. Le richieste di scrittura in attesa non leggono né
+  modificano altri atleti; la cancellazione dell'account toglie accessi e
+  richieste, e la revoca dell'accesso chiude quelle ancora in attesa.
 - Il codice monouso per collegare Telegram scade dopo 15 minuti e viene
   cancellato appena usato.
 - Il **link di invito** per scegliere la password vale 72 ore, si usa una sola
@@ -59,8 +64,12 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Il dataset dimostrativo in `data.js` è fittizio e non contiene persone reali.
 - Le copie di sicurezza esportate dal pulsante Backup **non** contengono credenziali.
 - Il service worker PWA non cache dati sensibili: le richieste API passano sempre
-  per la rete, senza copia offline. Le copie private delle versioni precedenti
-  vengono eliminate all’avvio e al logout; le preferenze del tema restano.
+  per la rete. Per l'atleta l'app conserva però in locale un'ultima copia cifrata
+  dello stato (piano, diario, check-in e gara) e una coda cifrata delle voci non
+  ancora inviate; la chiave AES-GCM sta in IndexedDB come chiave non estraibile,
+  con ripiego locale dove IndexedDB non è disponibile. Le copie private delle
+  versioni precedenti vengono eliminate all’avvio e al logout; le preferenze del
+  tema restano.
 
 ## Conservazione e cancellazione
 
@@ -189,15 +198,19 @@ Il feedback di utilizzo è volontario e visibile al proprio coach: attività,
 tempo dichiarato, facilità, esito e nota. Non inserire dati sanitari nella
 nota. Sono conservate le ultime 20 prove per atleta, cancellate con il profilo.
 
-Di default i dati privati richiedono la rete. Attivando la coda offline nel
-Diario, le sole registrazioni di pasti della libreria e acqua non ancora
-inviate restano cifrate sul dispositivo per massimo 24 ore e 100 invii, legate
-all'account e alla sessione della scheda. Il logout le elimina; perdere la sessione della
-scheda perde la chiave. La coda può essere eliminata esplicitamente. I file
-per la gara scaricati volontariamente restano sotto il controllo dell'utente.
+Di default i dati privati richiedono la rete. Per l'atleta l'app conserva in
+locale, cifrata con AES-GCM, l'ultima copia dello stato (piano di oggi, diario,
+check-in e gara) e le voci non ancora inviate (pasti, acqua, check-in e gare):
+massimo 100 voci e 30 giorni, legate all'account. La chiave casuale sta in
+IndexedDB come chiave non estraibile (con ripiego locale se IndexedDB non è
+disponibile), mentre copia e coda cifrate stanno in localStorage. Il logout le
+elimina; una sessione scaduta non le perde. La coda può essere disattivata
+esplicitamente dal Diario. I file per la gara scaricati volontariamente restano
+sotto il controllo dell'utente.
 
 Le voci scadute non vengono inviate; il residuo cifrato viene eliminato al
-successivo accesso alla coda o avvio dell’app.
+successivo accesso alla coda o avvio dell’app. Chi cancella i dati del sito
+perde copia e coda; un dispositivo già compromesso resta fuori dalla garanzia.
 
 
 

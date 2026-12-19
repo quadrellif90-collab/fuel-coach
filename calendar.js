@@ -24,6 +24,13 @@
 
   var OCCURRENCE_CAP = 1200;
   var REMINDER_BEFORE_MIN = 60;
+  /* Le fasi di una seduta lunga o di una gara: un promemoria un'ora prima,
+     l'avvio all'ora prevista e un sollecito dopo la fine, solo se la seduta
+     non è ancora segnata come fatta. Ogni fase vale nella sua finestra. */
+  var REMINDER_WINDOW_MIN = 45;
+  var LONG_SESSION_MIN = 120;
+  var ESCALATION_AFTER_MIN = 30;
+  var RACE_DEFAULT_MIN = 180;
 
   function isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); }
   function isTime(value) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
@@ -133,6 +140,15 @@
       : [];
     if (freq === 'settimanale' && !days.length) days = [weekday(startDate)];
     var dayOfMonth = Math.max(1, Math.min(31, Number(recurrence.dayOfMonth) || Number(startDate.slice(8, 10)) || 1));
+    /* Le date delle occorrenze già segnate come fatte: una ricorrenza resta
+       aperta sulle altre date. Si conservano solo date vere, senza doppioni. */
+    var doneDates = [];
+    if (Array.isArray(raw.doneDates)) {
+      raw.doneDates.forEach(function (value) {
+        var day = String(value || '');
+        if (isDate(day) && doneDates.indexOf(day) < 0) doneDates.push(day);
+      });
+    }
     return {
       event: {
         title: String(raw.title || 'Evento').slice(0, 120),
@@ -153,6 +169,7 @@
            «da rivedere» si spegne e non torna. */
         reviewedAt: Number(raw.reviewedAt) > 0 ? Number(raw.reviewedAt) : 0,
         reminder: raw.reminder === false ? false : true,
+        doneDates: doneDates.slice(-400),
         recurrence: {
           freq: freq,
           days: days,
@@ -222,6 +239,8 @@
           athleteIds: event.athleteIds || [],
           place: event.place || '',
           notes: event.notes || '',
+          reminder: event.reminder !== false,
+          done: Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0,
           recurrence: event.recurrence || { freq: 'nessuna' },
           startDate: event.startDate,
           endDate: event.endDate
@@ -233,6 +252,96 @@
       return String(a.time || '').localeCompare(String(b.time || ''));
     });
     return out;
+  }
+
+  /* Durata in minuti: prima il dato dichiarato, poi l'orario di fine. */
+  function durationOf(event) {
+    if (!event) return 0;
+    var minutes = Number(event.minutes) || 0;
+    if (minutes > 0) return Math.min(1440, minutes);
+    if (isTime(event.time) && isTime(event.endTime)) {
+      var start = minutesOf(event.time);
+      var end = minutesOf(event.endTime);
+      if (start !== null && end !== null && end > start) return end - start;
+    }
+    return 0;
+  }
+
+  function isLongSession(event) {
+    return !!event && event.type === 'allenamento' && durationOf(event) >= LONG_SESSION_MIN;
+  }
+
+  function needsFollowUp(event) {
+    return !!event && (event.type === 'gara' || isLongSession(event));
+  }
+
+  /* Piano gara approvato per l'occorrenza: stessa data, e a pari data si
+     preferisce lo stesso titolo e la stessa ora. Senza un piano approvato non
+     si inventa niente. */
+  function approvedRacePlan(racePlans, occ) {
+    var list = Array.isArray(racePlans) ? racePlans : [];
+    var date = String(occ && (occ.occurrenceDate || occ.startDate) || '').slice(0, 10);
+    if (!isDate(date)) return null;
+    var candidates = list.filter(function (plan) {
+      return plan && plan.status === 'approved' && String(plan.date || '').slice(0, 10) === date;
+    });
+    if (!candidates.length) return null;
+    var title = String(occ && occ.title || '').trim().toLowerCase();
+    var sameTitle = candidates.filter(function (plan) {
+      return String(plan.title || '').trim().toLowerCase() === title;
+    });
+    var pool = sameTitle.length ? sameTitle : candidates;
+    if (pool.length === 1) return pool[0];
+    var start = String(occ && occ.time || '');
+    var sameStart = pool.filter(function (plan) { return String(plan.start || '') === start; });
+    if (sameStart.length === 1) return sameStart[0];
+    if (!sameTitle.length) return null;
+    return pool.slice().sort(function (a, b) {
+      return (Number(b.approvedAt) || 0) - (Number(a.approvedAt) || 0) ||
+        (Number(b.version) || 0) - (Number(a.version) || 0);
+    })[0];
+  }
+
+  function racePlanReference(plan) {
+    if (!plan || plan.status !== 'approved') return '';
+    var title = String(plan.title || '').trim().slice(0, 120);
+    if (!title) return '';
+    var version = Math.round(Number(plan.version) || 0);
+    return 'Piano gara approvato: «' + title + '»' + (version > 0 ? ' v' + version : '');
+  }
+
+  /* Fasi dovute di un'occorrenza. Senza `now` restituisce tutte le fasi
+     previste; con `now` solo quelle dentro la loro finestra. Il sollecito
+     dopo la fine non esiste se la seduta è già segnata come fatta. */
+  function reminderStages(occ, now) {
+    if (!occ || occ.reminder === false || occ.allDay) return [];
+    var start = stamp(occ.occurrenceDate, occ.time);
+    if (!start) return [];
+    var stages = [{ stage: 'before', at: start - REMINDER_BEFORE_MIN * 60000 }];
+    if (needsFollowUp(occ)) {
+      stages.push({ stage: 'start', at: start });
+      if (!occ.done) {
+        var duration = durationOf(occ);
+        if (!(duration > 0) && occ.type === 'gara') duration = RACE_DEFAULT_MIN;
+        if (!(duration > 0)) duration = LONG_SESSION_MIN;
+        stages.push({ stage: 'escalation', at: start + duration * 60000 + ESCALATION_AFTER_MIN * 60000 });
+      }
+    }
+    var explicit = typeof now === 'number' && isFinite(now);
+    return stages.filter(function (stage) {
+      if (!explicit) return true;
+      return now >= stage.at && now <= stage.at + REMINDER_WINDOW_MIN * 60000;
+    });
+  }
+
+  function reminderKey(occ, stage, athleteId) {
+    var key = String(occ && occ.id || '') + '@' + String(occ && occ.occurrenceDate || '') +
+      '@' + String(stage || 'before');
+    return athleteId ? key + '@' + String(athleteId) : key;
+  }
+
+  function legacyReminderKey(occ) {
+    return String(occ && occ.id || '') + '@' + String(occ && occ.occurrenceDate || '');
   }
 
   /* Sovrapposizioni per lo stesso atleta nello stesso giorno e fascia. */
@@ -284,10 +393,23 @@
     return out.sort(function (a, b) { return a.at - b.at; });
   }
 
-  function reminderText(occ) {
+  function reminderText(occ, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var stage = String(opts.stage || 'before');
     var label = BY_TYPE[occ.type] ? BY_TYPE[occ.type].label.toLowerCase() : 'evento';
+    var title = occ.title || label;
     var when = occ.time ? ' alle ' + occ.time : '';
-    return 'Promemoria: ' + (occ.title || label) + ' oggi' + when + '.';
+    var planRef = racePlanReference(opts.racePlan);
+    var tail = planRef ? ' ' + planRef + '.' : '';
+    if (stage === 'start') {
+      if (occ.type === 'gara') return 'Gara in partenza: ' + title + when + '.' + tail;
+      return 'Seduta in partenza: ' + title + when + '.' + tail;
+    }
+    if (stage === 'escalation') {
+      if (occ.type === 'gara') return 'La gara non è ancora segnata come fatta: ' + title + '. Segnala «Fatta» nell’app.' + tail;
+      return 'La seduta non è ancora segnata come fatta: ' + title + '. Segnala «Fatta» nell’app.' + tail;
+    }
+    return 'Promemoria: ' + title + ' oggi' + when + '.' + tail;
   }
 
   function coachDigest(events, date, updates) {
@@ -407,6 +529,10 @@
     WEEKDAYS: WEEKDAYS,
     OCCURRENCE_CAP: OCCURRENCE_CAP,
     REMINDER_BEFORE_MIN: REMINDER_BEFORE_MIN,
+    REMINDER_WINDOW_MIN: REMINDER_WINDOW_MIN,
+    LONG_SESSION_MIN: LONG_SESSION_MIN,
+    ESCALATION_AFTER_MIN: ESCALATION_AFTER_MIN,
+    RACE_DEFAULT_MIN: RACE_DEFAULT_MIN,
     isDate: isDate,
     isTime: isTime,
     dayNumber: dayNumber,
@@ -423,6 +549,14 @@
     cleanEvent: cleanEvent,
     occursOn: occursOn,
     occurrencesIn: occurrencesIn,
+    durationOf: durationOf,
+    isLongSession: isLongSession,
+    needsFollowUp: needsFollowUp,
+    approvedRacePlan: approvedRacePlan,
+    racePlanReference: racePlanReference,
+    reminderStages: reminderStages,
+    reminderKey: reminderKey,
+    legacyReminderKey: legacyReminderKey,
     conflicts: conflicts,
     remindersBetween: remindersBetween,
     reminderText: reminderText,

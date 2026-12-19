@@ -49,6 +49,7 @@ const outbound = require('./outbound.js');
 const securityTxt = require('./securitytxt.js');
 const planningRoutes = require('./routes/planning.js');
 const connectionRoutes = require('./routes/connections.js');
+const assistantRoutes = require('./routes/assistant.js');
 const icsBook = require('./ics.js');
 const clientErrorsBook = require('./client-errors.js');
 const nutritionBook = require('./nutrition.js');
@@ -60,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.69.3';
+let APP_VERSION = '5.88.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1591,6 +1592,7 @@ function mfaEnforcedBlocked(sess, pathname) {
 const GATE_EXEMPT_EXACT = [
   '/api/login', '/api/logout', '/api/terms/accept', '/api/admin-claim',
   '/api/ingest', '/api/admin-reset', '/api/cron/tick',
+  '/api/mcp',
   '/api/strava/webhook', '/api/channels/telegram/webhook',
   '/api/channels/whatsapp/webhook'
 ];
@@ -1710,6 +1712,10 @@ function sanitizeStateForClient(stateObj) {
   delete out.passkeys;
   delete out.ops;
   delete out.attachmentDeletes;
+  /* Gli accessi per assistenti contengono l'impronta del token e le richieste
+     in attesa: si leggono dalla rotta dell'atleta, non escono con lo stato. */
+  delete out.assistantAccesses;
+  delete out.assistantRequests;
   /* Le chiavi AI delle persone restano sul server, sigillate: al browser arriva
      solo la maschera, dalla rotta dello stato dell'assistente. */
   delete out.aiProfiles;
@@ -2353,15 +2359,58 @@ function emailEnv() {
     const provider = mailer.providers().find(function (p) { return p.name === mailer.providerName(saved.provider); });
     if (key && provider) env[provider.keyEnv] = key;
   }
+  /* La verifica del dominio vale finché le chiavi non cambiano: un'email non
+     verificata non è un canale pronto e non promette consegna. */
+  env.EMAIL_VERIFIED = saved.verified === true ? '1' : '';
   return env;
 }
 channels.useEnvSource(emailEnv);
+
+/* La verifica fatta dal pannello resta nell'archivio: il canale email è pronto
+   solo se il dominio è verificato. Cambiando fornitore, mittente o chiave quella
+   di prima non vale più. */
+function emailVerification(check) {
+  const ok = !!(check && check.ok);
+  return {
+    verified: ok && check.domainVerified !== false,
+    verifiedAt: Date.now(),
+    domainVerified: check && check.domainVerified === true ? true : (check && check.domainVerified === false ? false : null),
+    verifyDetail: String((check && (check.detail || check.error)) || '').slice(0, 300)
+  };
+}
+
+function storeEmailVerification(check, cfg) {
+  const stamp = emailVerification(check);
+  state.emailSettings = Object.assign({}, state.emailSettings || {
+    provider: cfg && cfg.name ? cfg.name : 'resend',
+    from: cfg && cfg.from ? cfg.from : '',
+    keySealed: '',
+    updatedAt: 0,
+    updatedBy: ''
+  }, stamp);
+  return stamp;
+}
+
+/* I canali esterni di una persona dello staff (coach, amministratore): si
+   accendono dal proprio contatto (`Canali e notifiche`) o dalle preferenze di
+   notifica; senza, restano spenti. L'app c'è sempre, e l'email non verificata
+   non è un canale pronto. */
+function staffExternalReach(profile) {
+  const contact = profile && profile.contact && typeof profile.contact === 'object' ? profile.contact : {};
+  const pref = contact.pref && typeof contact.pref === 'object' ? contact.pref : {};
+  const notify = profile && profile.notify && Array.isArray(profile.notify.channels) ? profile.notify.channels : [];
+  const chosen = ['email', 'telegram', 'whatsapp'].filter(function (channel) {
+    return pref[channel] === true || notify.indexOf(channel) >= 0;
+  });
+  return ['app'].concat(chosen);
+}
 
 function channelsAvailable() {
   const status = channels.status();
   return {
     app: true,
-    email: !!status.email.configured,
+    /* Un'email non verificata non compare come canale pronto. */
+    email: !!status.email.ready,
     telegram: !!status.telegram.configured,
     whatsapp: !!status.whatsapp.configured,
     slack: true
@@ -2687,36 +2736,65 @@ function fireTrigger(trigger, athlete) {
   return fired;
 }
 
-/* Promemoria del calendario: un'ora prima di allenamenti e gare. */
+/* Promemoria del calendario: uno prima, uno all'avvio per sedute lunghe e
+   gare, e un sollecito dopo la fine solo se la seduta non è segnata come
+   fatta. Lo stesso avviso non parte due volte per la stessa persona, fase e
+   occorrenza; se un canale esterno non riesce, l'avviso in app resta. */
 function runCalendarReminders(now) {
   if (!state || !state.calendar || !Array.isArray(state.calendar.events)) return 0;
   const at = Number(now) || Date.now();
   const date = today();
+  const from = calendarBook.addDays(date, -1);
   const tomorrow = calendarBook.addDays(date, 1);
   if (!Array.isArray(state.calendar.sent)) state.calendar.sent = [];
   const sent = state.calendar.sent;
+  const athletes = Array.isArray(state.athletes) ? state.athletes : [];
   let count = 0;
-  const occurrences = calendarBook.occurrencesIn(state.calendar.events, date, tomorrow);
+  const occurrences = calendarBook.occurrencesIn(state.calendar.events, from, tomorrow);
   occurrences.forEach(function (occ) {
-    if (!occ.time) return;
-    const reminderAt = calendarBook.stamp(occ.occurrenceDate, occ.time) - calendarBook.REMINDER_BEFORE_MIN * 60000;
-    if (at < reminderAt || at > reminderAt + 45 * 60000) return;
-    const key = occ.id + '@' + occ.occurrenceDate;
-    if (sent.indexOf(key) >= 0) return;
-    sent.push(key);
-    (occ.athleteIds || []).forEach(function (athleteId) {
-      const athlete = state.athletes.find(function (a) { return a.id === athleteId; });
-      if (!athlete) return;
-      const text = calendarBook.reminderText(occ);
-      pushNotificationTo('calendar', athlete.id, text, { eventId: occ.id });
-      const prefs = athleteNotifyPrefs(athlete);
-      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true, slack: true }, prefs.channels, channelsAvailable());
-      const external = resolved.filter(function (c) { return c !== 'app' && c !== 'slack'; });
-      if (external.length && !commsBook.inQuietHours(prefs.quiet, at)) {
-        void channels.deliver(contactOfAthlete(athlete), text, { channels: external, subject: 'Fuel Coach · promemoria' }).catch(function () {});
-      }
+    if (!occ.time || occ.reminder === false) return;
+    const stages = calendarBook.reminderStages(occ, at);
+    if (!stages.length) return;
+    const athleteIds = Array.isArray(occ.athleteIds) ? occ.athleteIds : [];
+    if (!athleteIds.length) return;
+    const legacyKey = calendarBook.legacyReminderKey(occ);
+    stages.forEach(function (stage) {
+      athleteIds.forEach(function (athleteId) {
+        const athlete = athletes.find(function (a) { return a.id === athleteId; });
+        if (!athlete) return;
+        const key = calendarBook.reminderKey(occ, stage.stage, athlete.id);
+        if (sent.indexOf(key) >= 0) return;
+        if (stage.stage === 'before' && sent.indexOf(legacyKey) >= 0) return;
+        const prefs = athleteNotifyPrefs(athlete);
+        const wanted = Array.isArray(prefs.events.calendar) && prefs.events.calendar.length
+          ? prefs.events.calendar : prefs.channels;
+        const resolved = commsBook.resolveChannels(
+          { email: !(athlete.contact && athlete.contact.pref && athlete.contact.pref.email === false), telegram: true, whatsapp: true, slack: true },
+          wanted,
+          channelsAvailable()
+        );
+        const external = resolved.filter(function (c) { return c !== 'app' && c !== 'slack'; });
+        const racePlan = occ.type === 'gara'
+          ? calendarBook.approvedRacePlan(athlete.raceStrategies, occ) : null;
+        const text = calendarBook.reminderText(occ, { stage: stage.stage, racePlan: racePlan });
+        const meta = { eventId: occ.id, occurrenceDate: occ.occurrenceDate, stage: stage.stage };
+        if (racePlan) {
+          meta.racePlanId = String(racePlan.id || '');
+          meta.racePlanVersion = Number(racePlan.version) || 0;
+        }
+        /* L'avviso in app nasce sempre, prima dei canali esterni: se uno di
+           quelli fallisce, la copia resta come piano B. */
+        pushNotificationTo('calendar', athlete.id, text, meta);
+        if (external.length && !commsBook.inQuietHours(prefs.quiet, at)) {
+          const subject = stage.stage === 'start' ? 'Fuel Coach · inizio seduta'
+            : stage.stage === 'escalation' ? 'Fuel Coach · seduta da segnare'
+            : 'Fuel Coach · promemoria';
+          void channels.deliver(contactOfAthlete(athlete), text, { channels: external, subject: subject }).catch(function () {});
+        }
+        sent.push(key);
+        count += 1;
+      });
     });
-    count += 1;
   });
   if (sent.length > 3000) state.calendar.sent = sent.slice(-3000);
   return count;
@@ -2798,8 +2876,7 @@ function runExpiryReminders(now) {
       /* Le scadenze riguardano il coach: si usano i suoi canali, non quelli
          dell'atleta. */
       const coach = contactOwner('coach');
-      const coachPrefs = profile.notify && Array.isArray(profile.notify.channels) ? profile.notify.channels : ['app'];
-      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, coachPrefs, channelsAvailable());
+      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
       const external = resolved.filter(function (c) { return c !== 'app'; });
       if (external.length && coach) {
         void channels.deliver(coach.contact, text, { channels: external, subject: 'Fuel Coach · scadenze' }).catch(function () {});
@@ -2834,7 +2911,7 @@ function runCoachDigest(now) {
   }).slice(0, 8).map(function (n) { return n.text; });
   const text = calendarBook.coachDigest(state.calendar ? state.calendar.events : [], date, news);
   pushNotificationTo('digest', 'coach', text, { date: date });
-  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
   const external = resolved.filter(function (c) { return c !== 'app'; });
   if (external.length) {
     void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · impegni di oggi' }).catch(function () {});
@@ -2868,7 +2945,7 @@ function runCoachWeekly(now) {
   profile.weeklyDigest.lastDate = date;
   const text = commsBook.weeklyDigest(state, { today: date }).text;
   pushNotificationTo('digest-weekly', 'coach', text, { date: date });
-  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
   const external = resolved.filter(function (c) { return c !== 'app'; });
   if (external.length) {
     void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · riepilogo settimanale' }).catch(function () {});
@@ -2905,8 +2982,7 @@ function runClientErrorAlert(now) {
   const text = 'Errori JavaScript degli utenti: ' + (summary.total - lastTotal) + ' nuovi in sei ore' +
     (top ? ' · più frequente: ' + top.signature + ' (' + top.count + ')' : '');
   pushNotificationTo('client-errors', 'coach', text, { total: summary.total });
-  const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
-  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+  const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
   const external = resolved.filter(function (c) { return c !== 'app'; });
   if (external.length) {
     void channels.deliver(coachContact(), text, { channels: external, subject: 'Fuel Coach · errori degli utenti' }).catch(function () {});
@@ -3042,6 +3118,12 @@ async function runScheduledWork(options) {
   const comms = await runComms({});
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
+  const assistantExpiry = assistantRoutes.runExpiryReminders({
+    state: state,
+    notify: function (to, text, meta) {
+      return pushNotificationTo((meta && meta.kind) || 'message', to, text, meta);
+    }
+  }, now);
   const digest = runCoachDigest(now);
   const weekly = runCoachWeekly(now);
   const clientAlert = runClientErrorAlert(now);
@@ -3075,17 +3157,16 @@ async function runScheduledWork(options) {
       const message = 'La copia di sicurezza fuori sede ha ' + Math.round(age / 3600000) + ' ore: controlla il pannello Backup.';
       pushNotificationTo('backup', 'coach', message, { ageHours: Math.round(age / 3600000) });
       const profile = coachProfile();
-      const notify = profile.notify && typeof profile.notify === 'object' ? profile.notify : {};
-      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, notify.channels || ['app'], channelsAvailable());
+      const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
       const external = resolved.filter(function (c) { return c !== 'app'; });
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || drill || backupAlert) {
+  if (reminders || expiries || digest || nudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
@@ -3203,10 +3284,16 @@ function routeContext(req, res, sess, pathname, searchParams) {
     startSession: startSession,
     /* `json` risponde e dice alla rotta che ha finito: così il dispatcher
        riconosce la richiesta gestita senza controllare di nuovo il percorso. */
+    ip: clientIp(req),
     json: function (target, code, payload) { sendJson(target, code, payload); return true; },
     body: bodyJson,
     save: persist,
     audit: function (action, target, extra) { audit(auditFrom(req, sess, action, target, extra)); },
+    /* Una riga di registro con ruolo e persona scelti da chi la scrive: la usa
+       la scrittura di un assistente esterno, dove chi l'ha chiesta è il nome
+       dell'accesso e non l'atleta che ha confermato. */
+    auditEntry: function (entry) { return audit(entry); },
+    cleanRecipeInput: cleanRecipeInput,
     notify: function (to, text, meta) { return pushNotificationTo((meta && meta.kind) || 'message', to, text, meta); },
     athlete: function (id) {
       return (state.athletes || []).find(function (a) { return a.id === String(id || ''); }) || null;
@@ -3318,6 +3405,11 @@ function cleanupRemovedAthletes(previous) {
     revokeAccountSessions('atleta', athlete.id);
     /* Le bozze da condivisione di un atleta eliminato non hanno più padrone. */
     state.shareDrafts = (Array.isArray(state.shareDrafts) ? state.shareDrafts : [])
+      .filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    /* Gli accessi per assistenti e le loro richieste seguono l'atleta. */
+    state.assistantAccesses = (Array.isArray(state.assistantAccesses) ? state.assistantAccesses : [])
+      .filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    state.assistantRequests = (Array.isArray(state.assistantRequests) ? state.assistantRequests : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
   }
 }
@@ -3715,6 +3807,12 @@ async function api(req, res, pathname, searchParams) {
      Nessuna di queste tocca l'archivio: il contesto qui non ha sessione. */
   if (await publicRoutes.handle(routeContext(req, res, null, pathname, searchParams))) return true;
 
+  /* Server MCP per assistenti e partner: si autentica con il token
+     dell'accesso (`Authorization: Bearer`), non con la sessione, come
+     `/api/ingest`. Resta fuori dalla manutenzione e dal controllo CSRF:
+     l'autorizzazione la porta l'header, non il cookie. */
+  if (await assistantRoutes.publicHandle(routeContext(req, res, null, pathname, searchParams))) return true;
+
   /* ==================== webhook di ingresso ==================== */
   /* Telegram: collega un account con /start CODICE e accetta i messaggi degli
      atleti già collegati. Con un servizio che dorme quando è inattivo il
@@ -3758,7 +3856,9 @@ async function api(req, res, pathname, searchParams) {
       owner.contact.pref = Object.assign({}, owner.contact.pref, { telegram: true });
       owner.contact.linkCode = '';
       owner.contact.linkCodeExpiresAt = 0;
-      if (!owner.contact.telegramName) owner.contact.telegramName = parsed.name;
+      /* Il nome segue la chat appena collegata: un collegamento rifatto con un
+         altro account non deve mostrare il nome di quello di prima. */
+      owner.contact.telegramName = parsed.name || '';
       rememberTelegramUpdate(parsed.updateId);
       state.updatedAt = Date.now();
       if (!(await persist())) {
@@ -4803,6 +4903,7 @@ async function api(req, res, pathname, searchParams) {
      Ogni file risponde `true` se ha gestito la richiesta. */
   if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await productRoutes.handle(moduleCtx)) return true;
+  if (await assistantRoutes.handle(moduleCtx)) return true;
   if (await aiRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
@@ -5221,6 +5322,15 @@ async function api(req, res, pathname, searchParams) {
     const a = state.athletes.find((x) => x.id === sess.athleteId);
     if (!a) return sendJson(res, 404, { error: 'atleta non trovato' });
 
+    /* La coda offline può ritentare lo stesso check-in dopo un'assenza di rete:
+       l'identificativo dell'operazione lo registra una volta sola. */
+    const clientId = String((body && body.clientId) || '').trim();
+    const opKey = /^[a-zA-Z0-9_-]{12,80}$/.test(clientId) ? 'checkin:' + clientId : '';
+    if (!Array.isArray(a.diaryOps)) a.diaryOps = [];
+    if (opKey && a.diaryOps.some(function (op) { return op && op.id === opKey; })) {
+      return sendJson(res, 200, { ok: true, duplicate: true, log: a.log || [], weight: a.weight });
+    }
+
     /* Il check-in porta peso, sonno ed energia: sono dati di salute, quindi
        senza il consenso esplicito non si registra nulla. Il client mostra il
        riquadro del consenso e riprova dopo l'accettazione. */
@@ -5270,6 +5380,10 @@ async function api(req, res, pathname, searchParams) {
       author: 'atleta'
     });
     if (hasWeight) a.weight = Math.round(weight * 10) / 10;
+    if (opKey) {
+      const retained = a.diaryOps.filter(function (op) { return op && Number(op.at) > Date.now() - 7 * 86400000; });
+      a.diaryOps = retained.concat({ id: opKey, at: Date.now() }).slice(-1000);
+    }
 
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito, riprova' });
     const summary = [
@@ -5911,9 +6025,23 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 400, { error: 'inserisci un numero WhatsApp valido (con prefisso internazionale)' });
     }
     Object.assign(owner.contact, next);
+    /* Per lo staff le preferenze di notifica seguono il contatto: spegnere qui
+       un canale lo spegne anche là, senza che resti acceso di nascosto. */
+    const staffProfile = sess.role === 'admin' ? adminProfile() : (sess.role === 'coach' ? coachProfile() : null);
+    const beforeNotify = staffProfile && staffProfile.notify ? JSON.parse(JSON.stringify(staffProfile.notify)) : null;
+    if (staffProfile) {
+      staffProfile.notify = staffProfile.notify && typeof staffProfile.notify === 'object' ? staffProfile.notify : {};
+      staffProfile.notify.channels = ['app'].concat(['email', 'telegram', 'whatsapp'].filter(function (channel) {
+        return next.pref[channel] === true;
+      }));
+    }
     state.updatedAt = Date.now();
     if (!(await persist())) {
       Object.assign(owner.contact, previous);
+      if (staffProfile) {
+        if (beforeNotify) staffProfile.notify = beforeNotify;
+        else delete staffProfile.notify;
+      }
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     audit(auditFrom(req, sess, 'channels.contact', owner.id, { channels: Object.keys(next.pref).filter(function (k) { return next.pref[k]; }) }));
@@ -6284,6 +6412,12 @@ async function api(req, res, pathname, searchParams) {
     const savedKey = saved.keySealed ? secretsBook.open(saved.keySealed) : '';
     return sendJson(res, 200, {
       configured: mail.ready,
+      /* Il canale email è pronto solo se configurato e verificato: un'email
+         non verificata resta facoltativa. */
+      verified: !!(mail.ready && saved.verified === true),
+      verifiedAt: Number(saved.verifiedAt) || 0,
+      domainVerified: saved.domainVerified === true ? true : (saved.domainVerified === false ? false : null),
+      verifyDetail: saved.verifyDetail || '',
       provider: mail.name,
       providerLabel: mail.label,
       emailFrom: mail.from,
@@ -6325,10 +6459,19 @@ async function api(req, res, pathname, searchParams) {
       }
     }
     if (body && body.clearKey) keySealed = '';
+    /* La verifica di prima vale solo se fornitore, mittente e chiave restano
+       gli stessi: cambiando uno dei tre il dominio va verificato di nuovo. */
+    const same = (current.provider || 'resend') === wanted && (current.from || '') === from &&
+      (current.keySealed || '') === keySealed;
+    const keep = same && current.verified === true;
     state.emailSettings = {
       provider: wanted,
       from: from,
       keySealed: keySealed,
+      verified: keep,
+      verifiedAt: keep ? Number(current.verifiedAt) || 0 : 0,
+      domainVerified: keep ? (current.domainVerified === true ? true : (current.domainVerified === false ? false : null)) : null,
+      verifyDetail: keep ? String(current.verifyDetail || '') : '',
       updatedAt: Date.now(),
       updatedBy: sess.user || sess.role
     };
@@ -6339,6 +6482,7 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, {
       ok: true,
       configured: mail.ready,
+      verified: !!(mail.ready && state.emailSettings.verified === true),
       missing: mail.missing,
       provider: mail.name,
       emailFrom: mail.from
@@ -6376,6 +6520,16 @@ async function api(req, res, pathname, searchParams) {
     }
     const cfg = mailer.config(emailEnv());
     const check = await mailer.verify({ config: cfg });
+    /* La verifica appena fatta resta nell'archivio: il canale email è pronto
+       solo se il dominio è verificato, e chi amministra non deve rifarla. */
+    if (storageReady) {
+      const beforeSettings = state.emailSettings ? JSON.parse(JSON.stringify(state.emailSettings)) : null;
+      storeEmailVerification(check, cfg);
+      if (!(await persist())) {
+        if (beforeSettings) state.emailSettings = beforeSettings;
+        else delete state.emailSettings;
+      }
+    }
     let proof = null;
     if (to && cfg.ready) {
       proof = await mailer.send({
@@ -6453,6 +6607,20 @@ async function api(req, res, pathname, searchParams) {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     const result = await channels.diagnose();
     audit(auditFrom(req, sess, 'channels.diagnostics', 'state', {}));
+    /* La verifica appena fatta si conserva: un'email non verificata non
+       compare come canale pronto. Se l'archivio non si salva, resta com'era. */
+    if (storageReady && result && result.email) {
+      const beforeSettings = state.emailSettings ? JSON.parse(JSON.stringify(state.emailSettings)) : null;
+      if (result.email.configured) {
+        storeEmailVerification(result.email, mailer.config(emailEnv()));
+      } else if (state.emailSettings) {
+        state.emailSettings = Object.assign({}, state.emailSettings, { verified: false, verifiedAt: 0, domainVerified: null, verifyDetail: '' });
+      }
+      if (!(await persist())) {
+        if (beforeSettings) state.emailSettings = beforeSettings;
+        else delete state.emailSettings;
+      }
+    }
     return sendJson(res, 200, { diagnostics: result, status: channels.status() });
   }
 
@@ -6751,6 +6919,15 @@ async function api(req, res, pathname, searchParams) {
     var fla = state.athletes.find(function (x) { return x.id === sess.athleteId; });
     if (!fla) return sendJson(res, 404, { error: 'atleta non trovato' });
     var flBody = await bodyJson(req);
+    var flClientId = String((flBody && flBody.clientId) || '').trim();
+    var flOpKey = /^[a-zA-Z0-9_-]{12,80}$/.test(flClientId) ? 'foodlog:' + flClientId : '';
+    if (!Array.isArray(fla.diaryOps)) fla.diaryOps = [];
+    if (flOpKey && fla.diaryOps.some(function (op) { return op && op.id === flOpKey; })) {
+      return sendJson(res, 200, {
+        ok: true, duplicate: true, athleteId: fla.id,
+        foodLog: fla.foodLog || [], hydration: fla.hydration || []
+      });
+    }
     var foodId = String((flBody && flBody.foodId) || '').trim();
     var grams = Number(flBody && flBody.grams);
     var meal = diary.normalizeMeal(flBody && flBody.meal, '');
@@ -6788,9 +6965,16 @@ async function api(req, res, pathname, searchParams) {
     fla.foodLog = fla.foodLog || [];
     fla.foodLog.push(entry);
     if (fla.foodLog.length > 1500) fla.foodLog = fla.foodLog.slice(-1500);
+    if (flOpKey) {
+      const retained = fla.diaryOps.filter(function (op) { return op && Number(op.at) > Date.now() - 7 * 86400000; });
+      fla.diaryOps = retained.concat({ id: flOpKey, at: Date.now() }).slice(-1000);
+    }
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, entry: entry });
+    return sendJson(res, 200, {
+      ok: true, entry: entry, athleteId: fla.id,
+      foodLog: fla.foodLog || [], hydration: fla.hydration || []
+    });
   }
 
   /* Modifica della dose di una voce del diario: ricalcola i valori e conserva
@@ -7829,7 +8013,7 @@ async function api(req, res, pathname, searchParams) {
       lastWorkAt: typeof lastWorkOkAt === 'number' ? lastWorkOkAt : 0,
       lastBackupAt: state.ops && state.ops.lastBackupAt ? state.ops.lastBackupAt : 0,
       storage: { ready: storageReady, configured: !!(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) },
-      email: { configured: !!mail.ready, provider: String(mail.name || 'resend'), missing: mail.missing || [] },
+      email: { configured: !!mail.ready, verified: !!(mail.ready && state.emailSettings && state.emailSettings.verified === true), provider: String(mail.name || 'resend'), missing: mail.missing || [] },
       quotas: access.quotas(state),
       clientErrors: errorCount,
       /* Cifratura dei dati sanitari: se la chiave c'è e quanti campi sono
@@ -8352,7 +8536,7 @@ async function api(req, res, pathname, searchParams) {
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
     /* SEC-10: i bucket di sicurezza correnti non vengono né resuscitati da
        una copia vecchia né azzerati da una copia minimizzata. */
-    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog'].forEach(function (key) {
+    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog', 'assistantAccesses', 'assistantRequests'].forEach(function (key) {
       if (state[key] !== undefined) restored[key] = JSON.parse(JSON.stringify(state[key]));
       else delete restored[key];
     });
@@ -8604,6 +8788,8 @@ const STATIC = {
   '/portions.js': ['portions.js', 'application/javascript; charset=utf-8'],
   /* Installazione sul telefono: la schermata del Profilo che dice come si fa. */
   '/install.js': ['install.js', 'application/javascript; charset=utf-8'],
+  /* Dopo un avviso perso: quando mostrare la riga del permesso Web Push. */
+  '/push-prompt.js': ['push-prompt.js', 'application/javascript; charset=utf-8'],
   '/extras.js': ['extras.js', 'application/javascript; charset=utf-8'],
   /* Le schermate di governo (staff, prova di ripristino, dati dell'atleta):
      senza questa voce il server risponde con index.html e il browser rifiuta
@@ -8613,6 +8799,8 @@ const STATIC = {
   '/extras-admin.js': ['extras-admin.js', 'application/javascript; charset=utf-8'],
   '/extras-health.js': ['extras-health.js', 'application/javascript; charset=utf-8'],
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
+  /* Accessi per assistenti: token con scope, richieste da confermare e revoca. */
+  '/extras-assistants.js': ['extras-assistants.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
@@ -8794,8 +8982,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ error: 'troppe richieste: riprova tra poco' }));
   }
-  /* CSRF protection */
-  if (isApi && !checkCsrf(req)) {
+  /* CSRF protection: il server MCP si autentica con l'header Authorization,
+     non con il cookie, quindi un altro sito non può usarlo per conto della
+     persona. */
+  if (isApi && pathname !== '/api/mcp' && !checkCsrf(req)) {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ error: 'richiesta non autorizzata (CSRF)' }));
   }

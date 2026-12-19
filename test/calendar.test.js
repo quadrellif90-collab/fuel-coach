@@ -143,3 +143,77 @@ test('una seduta rivista conserva quando è stata guardata', function () {
   const fresh = calendar.cleanEvent({ title: 'x', startDate: '2026-05-10' });
   assert.strictEqual(fresh.event.reviewedAt, 0, 'una seduta nuova non è ancora stata rivista');
 });
+
+test('le date fatte restano sull’occorrenza, non su tutta la ricorrenza', function () {
+  const cleaned = calendar.cleanEvent({
+    title: 'Lungo settimanale', startDate: '2026-05-10', type: 'allenamento', minutes: 150,
+    recurrence: { freq: 'settimanale', days: [calendar.weekday('2026-05-10')] },
+    doneDates: ['2026-05-10', 'ieri', '2026-05-10', '2026-05-24']
+  });
+  assert.deepEqual(cleaned.event.doneDates, ['2026-05-10', '2026-05-24']);
+  const occurrences = calendar.occurrencesIn([cleaned.event], '2026-05-10', '2026-05-24');
+  assert.equal(occurrences.length, 3);
+  assert.equal(occurrences[0].done, true, 'la prima settimana è fatta');
+  assert.equal(occurrences[1].done, false, 'la settimana dopo resta aperta');
+  assert.equal(occurrences[2].done, true, 'la data segnata resta fatta');
+});
+
+test('una seduta lunga ha promemoria prima, avvio e sollecito solo se non è fatta', function () {
+  const long = {
+    id: 'e1', title: 'Lungo', type: 'allenamento', startDate: '2026-05-10', occurrenceDate: '2026-05-10',
+    time: '08:00', minutes: 120, athleteIds: ['a1'], recurrence: { freq: 'nessuna' }
+  };
+  const start = calendar.stamp('2026-05-10', '08:00');
+  const stages = calendar.reminderStages(long);
+  assert.deepEqual(stages.map(function (s) { return s.stage; }), ['before', 'start', 'escalation']);
+  assert.equal(stages[0].at, start - calendar.REMINDER_BEFORE_MIN * 60000);
+  assert.equal(stages[1].at, start);
+  assert.equal(stages[2].at, start + (120 + calendar.ESCALATION_AFTER_MIN) * 60000);
+
+  const done = Object.assign({}, long, { done: true });
+  assert.deepEqual(calendar.reminderStages(done).map(function (s) { return s.stage; }), ['before', 'start'],
+    'la seduta già fatta non riceve il sollecito');
+
+  const short = Object.assign({}, long, { minutes: 60 });
+  assert.deepEqual(calendar.reminderStages(short).map(function (s) { return s.stage; }), ['before'],
+    'una seduta corta resta al solo promemoria');
+
+  const race = Object.assign({}, long, { type: 'gara', minutes: 90 });
+  assert.deepEqual(calendar.reminderStages(race).map(function (s) { return s.stage; }), ['before', 'start', 'escalation']);
+
+  const off = Object.assign({}, long, { reminder: false });
+  assert.deepEqual(calendar.reminderStages(off), [], 'senza promemoria non parte nessuna fase');
+});
+
+test('ogni fase vale nella sua finestra e non si ripete', function () {
+  const long = {
+    id: 'e1', title: 'Lungo', type: 'allenamento', startDate: '2026-05-10', occurrenceDate: '2026-05-10',
+    time: '08:00', minutes: 120, athleteIds: ['a1'], recurrence: { freq: 'nessuna' }
+  };
+  const start = calendar.stamp('2026-05-10', '08:00');
+  const beforeAt = start - calendar.REMINDER_BEFORE_MIN * 60000;
+  assert.deepEqual(calendar.reminderStages(long, beforeAt + 1000).map(function (s) { return s.stage; }), ['before']);
+  assert.deepEqual(calendar.reminderStages(long, beforeAt + calendar.REMINDER_WINDOW_MIN * 60000 + 1000), [],
+    'fuori dalla finestra non recupera un avviso vecchio');
+  assert.deepEqual(calendar.reminderStages(long, start + 1000).map(function (s) { return s.stage; }), ['start']);
+  assert.notEqual(calendar.reminderKey(long, 'before', 'a1'), calendar.reminderKey(long, 'start', 'a1'));
+  assert.equal(calendar.reminderKey(long, 'before', 'a1'), 'e1@2026-05-10@before@a1');
+  assert.equal(calendar.legacyReminderKey(long), 'e1@2026-05-10');
+});
+
+test('il piano gara approvato si cita solo quando è approvato e della stessa data', function () {
+  const occ = {
+    id: 'r1', title: 'Gara', type: 'gara', startDate: '2026-05-10', occurrenceDate: '2026-05-10',
+    time: '08:00', athleteIds: ['a1']
+  };
+  const draft = { id: 'p1', title: 'Gara', date: '2026-05-10', start: '08:00', status: 'draft', version: 2 };
+  const approved = { id: 'p2', title: 'Gara', date: '2026-05-10', start: '09:00', status: 'approved', version: 3, approvedAt: 10 };
+  const otherDay = { id: 'p3', title: 'Gara', date: '2026-05-11', start: '08:00', status: 'approved', version: 4 };
+  assert.equal(calendar.approvedRacePlan([draft, otherDay], occ), null, 'una bozza o un altro giorno non vale');
+  assert.strictEqual(calendar.approvedRacePlan([draft, otherDay, approved], occ), approved, 'un solo piano approvato si sceglie');
+  const text = calendar.reminderText(occ, { stage: 'start', racePlan: approved });
+  assert.match(text, /Gara in partenza/);
+  assert.match(text, /Piano gara approvato: «Gara» v3/);
+  assert.doesNotMatch(calendar.reminderText(occ, { stage: 'before', racePlan: draft }), /Piano gara approvato/);
+  assert.match(calendar.reminderText(occ, { stage: 'escalation' }), /Segnala «Fatta» nell’app/);
+});

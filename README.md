@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.69.3** (vedi `CHANGELOG.md`).
+Versione corrente: **5.88.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -77,6 +77,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
 - `portions.js` — porzioni a occhio (cucchiaio, tazza, palmo, manciata): grammi e macro stimati senza bilancia, con la dose correggibile
 - `install.js` — installazione sul telefono: pulsante quando il browser lo offre, passi di Safari su iPhone e iPad, «Non ora» per trenta giorni
+- `push-prompt.js` — dopo un avviso perso, quando mostrare la riga del permesso Web Push e il limite di iPhone
 - `channels.js` — invio su email, Telegram e WhatsApp, contatti e preferenze
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
@@ -125,8 +126,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
-- **Profilo**: dati, canali, password, uscita
-- **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, un canale per i messaggi) senza bloccare nessuno
+- **Profilo**: dati, canali, **Avvisi su Telegram**, password, uscita
+- **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, avvisi nell’app con Telegram se collegato) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
 - **Ognuno ha il proprio**: lo staff (coach, nutrizionista, nutricoach, amministratore) e l'**atleta** hanno la propria chiave o il proprio account collegato, impostati nel **proprio profilo** (staff: menu Altro → «Il mio profilo»; atleta: scheda Profilo). Nessuno vede quello di un altro; l'amministratore vede solo **se** una persona l'ha collegato (`GET /api/admin/ai-connections`: nessuna chiave, nemmeno mascherata, e nessun modello).
@@ -153,6 +154,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - Service worker: rete prima per pagina e file dell'app, cache usata solo come ripiego fuori linea; le API non vengono mai servite dalla cache
 - Installabile su dispositivo mobile e desktop: in **Profilo** il riquadro «Installa l'app» mostra il pulsante quando il browser lo offre e i passi di Safari su iPhone e iPad; già installata non chiede più niente
 - Riceve ciò che si condivide dal browser: `share_target` nel manifest, `share.js` legge titolo, testo e link (scartando un link «javascript:»), `extras-share.js` li mostra con «Copia il testo» e la condivisione **non registra niente da sola**: può crearne una bozza da verificare (nota, ricetta o alimento) che la persona conferma o scarta, e le bozze restano sul server (`GET/POST /api/share-drafts`, `POST /api/share-drafts/confirm` e `/discard`; solo le proprie, l'amministratore tutte)
+- Avvisi ad app chiusa con **Web Push**: chiavi VAPID generate al primo avvio e salvate nell'archivio, sottoscrizione del browser legata alla persona, service worker con `push` e `notificationclick`, invio per ogni notifica in-app e cancellazione automatica su `410 Gone`; il permesso si chiede solo dopo un avviso perso, con una riga che spiega perché (su iPhone serve l'app nella schermata di avvio, iOS 16.4+)
 
 ### Backup e persistenza
 - Supabase (piano Free) per stato condiviso persistente
@@ -240,8 +242,8 @@ Il catalogo contiene 26 ricette pronte con porzioni, grammature e procedimento. 
 
 Il thread di un atleta è **uno solo** e ci stanno il coach, i nutrizionisti e l'atleta: ogni messaggio dice chi lo ha scritto (nome e ruolo), l'atleta sceglie a chi rispondere fra le persone che seguono il suo piano, e chi legge lo trova letto per tutti (la conversazione è condivisa). L'amministratore **legge** la conversazione dalla scheda e dal registro e **non vi scrive**: i messaggi non sono per lui. I canali esterni sono facoltativi e si configurano **da entrambi i lati**:
 
-- **Email** con Resend (piano gratuito: consegna solo all'indirizzo del titolare finché il dominio non è verificato);
-- **Telegram** con un bot creato su BotFather: l'app genera un codice monouso, l'utente apre il bot e preme Start. Funziona sia con webhook sia con verifica manuale; all'avvio il server registra da solo il webhook usando `RENDER_EXTERNAL_URL` (o `PUBLIC_BASE_URL`) e lo stato si vede in **Canali**, dove l'amministratore può registrarlo di nuovo;
+- **Email**, facoltativa, con Resend (piano gratuito: consegna solo all'indirizzo del titolare finché il dominio non è verificato): si spegne per atleta e per staff senza toccare App e Telegram, e senza verifica del dominio non compare come canale pronto né promette consegna;
+- **Telegram** con un bot creato su BotFather: da **Profilo → Avvisi su Telegram → Apri Telegram** l'app genera un codice monouso e apre il bot, dove l'utente preme Start; il profilo mostra «Telegram collegato» con il nome e «Scollega», e il campo a mano del chat id resta in **Canali** come ripiego. Funziona sia con webhook sia con verifica manuale; all'avvio il server registra da solo il webhook usando `RENDER_EXTERNAL_URL` (o `PUBLIC_BASE_URL`) e lo stato si vede in **Canali**, dove l'amministratore può registrarlo di nuovo;
 - **WhatsApp**: Cloud API con template approvato per i messaggi oltre le 24 ore; senza Cloud API resta il collegamento diretto `wa.me`.
 
 Suono e avvisi di sistema si scelgono per utente. Il suono è sintetizzato nel browser, quindi funziona anche offline e non richiede file da scaricare; su iOS parte solo dopo un gesto dell'utente, come imposto dal browser.
@@ -446,6 +448,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
 - `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS)
+- `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
 ### Accessi e inviti
@@ -513,7 +516,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | Area | Cosa c'è |
 |---|---|
 | **Salute** | parametri biometrici con grafici e intervalli, esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
-| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
+| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
 | **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, FatSecret; chiavi per Edamam e Nutritionix; Slack; segreti cifrati AES-256-GCM |
 
@@ -525,7 +528,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `evidence.js` | evidenze PubMed legate a schemi, alimenti, ricette, protocolli gara e note |
 | `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
 | `attachments.js` | allegati su Supabase Storage o su disco |
-| `calendar.js` | eventi, ricorrenze, conflitti, promemoria |
+| `calendar.js` | eventi, ricorrenze, conflitti, promemoria e fasi di sedute lunghe/gare |
 | `workout.js` | file ZWO di una seduta e segnalazioni della seduta |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
 | `client-errors.js` | errori JavaScript degli utenti, contati per firma |
@@ -555,6 +558,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
+| `POST /api/calendar/events/done` | segna come fatta una occorrenza della seduta (l'atleta per le proprie, lo staff per conto dell'atleta) |
 | `GET /api/calendar/workout.zwo?id=` | file ZWO della seduta, per Zwift e il rullo |
 | `POST /api/calendar/intervals` | la seduta sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarla la aggiorna), e da lì all'orologio quando l'atleta collega il Garmin |
 | `GET /api/coach/news` | novità degli atleti per il coach |
@@ -680,10 +684,11 @@ coach con priorità motivate, riepilogo settimanale con decisione e prossima
 azione. Piano gara condiviso con bozza/approvazione, protezione dai conflitti,
 versioni e file stampabile/scaricabile. Fonti, unità e allergeni più visibili.
 
-La coda di scrittura offline è facoltativa: solo le nuove registrazioni di
-alimenti della libreria e acqua, cifrate per la scheda e l'account, fino a 24 ore.
-Serve tenere aperta la sessione; il logout la elimina; perdere la sessione della scheda rende la coda
-non recuperabile. Non scarica l'intero archivio per uso offline.
+La copia offline è attiva da sola (si disattiva dal Diario, per account): cifrata,
+tiene piano, diario, check-in, gara e profilo limitato, e sopravvive a riapertura
+e sessione scaduta. La coda di scrittura tiene al massimo 100 righe per 30 giorni,
+le invia una volta sola con la chiave del dispositivo e si svuota al logout. Le API
+non vanno in cache del service worker.
 
 Protocollo con cinque utenti, metriche volontarie e pilota in `Docs/PILOT.md`.
 I risultati di persone reali e le consegne email non vengono simulati come successi.

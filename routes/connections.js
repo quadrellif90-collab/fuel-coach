@@ -834,6 +834,10 @@ async function handle(ctx) {
     state.athletes = state.athletes.filter(function (a) { return a.id !== target.id; });
     if (state.auth) delete state.auth[target.id];
     state.invites = (state.invites || []).filter(function (inv) { return inv.athleteId !== target.id; });
+    /* Gli accessi per assistenti e le richieste in attesa seguono l'atleta:
+       senza, un token cancellato potrebbe ancora leggere dopo la cancellazione. */
+    state.assistantAccesses = (state.assistantAccesses || []).filter(function (row) { return !row || row.athleteId !== target.id; });
+    state.assistantRequests = (state.assistantRequests || []).filter(function (row) { return !row || row.athleteId !== target.id; });
     if (state.calendar && Array.isArray(state.calendar.events)) {
       state.calendar.events = state.calendar.events.filter(function (event) {
         if (!Array.isArray(event.athleteIds) || !event.athleteIds.length) return true;

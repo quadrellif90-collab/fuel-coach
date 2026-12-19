@@ -670,6 +670,23 @@
       }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
       return;
     }
+    /* L'atleta segna la propria seduta come fatta: il sollecito dopo la fine
+       non parte più. La data individua l'occorrenza, non tutta la ricorrenza. */
+    var doneBtn = t.closest('[data-cal-done]');
+    if (doneBtn) {
+      var doneId = doneBtn.getAttribute('data-cal-done');
+      var doneDate = doneBtn.getAttribute('data-cal-date');
+      api('POST', '/api/calendar/events/done', { id: doneId, date: doneDate, done: true }).then(function (result) {
+        var s = X.state();
+        var found = s && s.calendar
+          ? (s.calendar.events || []).find(function (e) { return e.id === doneId; })
+          : null;
+        if (found && result && result.event) Object.assign(found, result.event);
+        X.toast('Seduta segnata come fatta');
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non segnata', true); });
+      return;
+    }
     /* La seduta passata è stata guardata: si segna, e la segnalazione si spegne. */
     var reviewed = t.closest('[data-cal-reviewed]');    if (reviewed) {
       var reviewedId = reviewed.getAttribute('data-cal-reviewed');
@@ -770,6 +787,7 @@
         '<span class="hint" style="margin:0">prossimi 14 giorni</span></div>' +
       occurrences.map(function (occ) {
         var flags = flagsOf(occ);
+        var followUp = C.needsFollowUp && C.needsFollowUp(occ);
         return '<div class="list-row"><div><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
           (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
           '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
@@ -779,6 +797,9 @@
               ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
               : '') +
             (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
+            (followUp && occ.done
+              ? '<span class="chip ok">Fatta</span>'
+              : (followUp ? '<button class="btn sm ghost" data-cal-done="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Segna come fatta</button>' : '')) +
           '</div>' +
         '</div>';
       }).join('') +

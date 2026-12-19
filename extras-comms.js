@@ -203,7 +203,10 @@
   function prefsCard(athlete) {
     if (!athlete) return '';
     var notify = athlete.notify || { channels: ['app'], events: {}, quiet: { from: '', to: '' } };
-    var events = [{ key: 'recap', label: 'Recap periodico' }].concat(M.TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }));
+    var events = Array.isArray(M.NOTIFY_EVENTS)
+      ? M.NOTIFY_EVENTS
+      : [{ key: 'calendar', label: 'Avvisi di allenamenti e gare' }, { key: 'recap', label: 'Recap periodico' }]
+        .concat(M.TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }));
     return '<div class="card"><div class="card-head"><h2>Preferenze di contatto</h2>' +
         '<span class="hint" style="margin:0">canali e fasce di silenzio</span></div>' +
       '<div class="chan-pills">' + M.CHANNELS.filter(function (c) { return c !== 'slack'; }).map(function (c) {

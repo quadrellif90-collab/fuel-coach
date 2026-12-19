@@ -1,0 +1,1641 @@
+'use strict';
+
+/* API/MCP per assistenti e partner e gestione degli accessi.
+   - `/api/mcp` è il server MCP (JSON-RPC 2.0 su HTTP POST): si autentica con
+     `Authorization: Bearer <token>` e vede solo i dati dell'atleta a cui
+     l'accesso appartiene, dentro gli scope concessi.
+   - Le letture rispondono subito; le scritture sono **richieste** che entrano
+     nel diario, nelle ricette, nel piano o nel piano gara solo dopo la conferma
+     dell'atleta nell'app. Ogni richiesta e ogni scrittura applicata porta nel registro il
+     nome dell'accesso che l'ha chiesta.
+   - L'atleta crea e revoca gli accessi da `/api/assistant/...`; il token
+     completo si vede una sola volta, in archivio resta la sua impronta. */
+
+const crypto = require('node:crypto');
+const assistant = require('../assistant.js');
+const calendarBook = require('../calendar.js');
+const ingestBook = require('../ingest.js');
+const nutritionBook = require('../nutrition.js');
+const productBook = require('../product.js');
+const recipeBook = require('../recipes.js');
+
+const PROTOCOL_VERSION = '2025-06-18';
+const DAYS_FULL = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+const LOAD_LABELS = { riposo: 'Riposo', leggero: 'Leggero', moderato: 'Moderato', intenso: 'Intenso', molto: 'Molto', gara: 'Gara' };
+
+function list(value) { return Array.isArray(value) ? value : []; }
+
+function athleteOf(ctx, id) {
+  const wanted = String(id || '');
+  return list(ctx.state && ctx.state.athletes).find(function (a) {
+    return a && String(a.id || '') === wanted;
+  }) || null;
+}
+
+function visibleRecipesFor(athlete, state) {
+  return list(state && state.recipes).filter(function (r) {
+    if (!r) return false;
+    if (r.visibility === 'private') return r.ownerId === athlete.id;
+    return true;
+  });
+}
+
+function dayIndexFor(date) {
+  const parsed = new Date(String(date || '') + 'T12:00:00Z');
+  if (isNaN(parsed.getTime())) return 0;
+  return (parsed.getUTCDay() + 6) % 7;
+}
+
+function diaryEntryView(entry) {
+  return {
+    id: String(entry.id || ''),
+    date: String(entry.date || ''),
+    meal: String(entry.meal || ''),
+    foodName: String(entry.foodName || ''),
+    grams: entry.grams == null ? null : Number(entry.grams),
+    kcal: Number(entry.kcal) || 0,
+    p: Number(entry.p) || 0,
+    c: Number(entry.c) || 0,
+    fat: Number(entry.fat) || 0,
+    source: String(entry.source || ''),
+    loggedAt: Number(entry.loggedAt) || 0
+  };
+}
+
+function recipeView(recipe) {
+  return {
+    id: String(recipe.id || ''),
+    name: String(recipe.name || ''),
+    meal: String(recipe.meal || ''),
+    description: String(recipe.description || ''),
+    ingredients: list(recipe.ingredients),
+    instructions: String(recipe.instructions || ''),
+    servings: Number(recipe.servings) || 1,
+    macros: recipe.macros && typeof recipe.macros === 'object' ? recipe.macros : {},
+    visibility: String(recipe.visibility || 'shared'),
+    tags: list(recipe.tags)
+  };
+}
+
+const RACE_FIELD_LABELS = {
+  title: 'Titolo',
+  date: 'Data',
+  start: 'Partenza',
+  before: 'Prima della partenza',
+  recovery: 'Recupero',
+  note: 'Indicazioni',
+  nutritionNote: 'Nota nutrizionale',
+  rows: 'Rifornimenti'
+};
+
+function raceRowsView(rows) {
+  return list(rows).map(function (row) {
+    return {
+      minute: Number(row && row.minute) || 0,
+      product: String(row && row.product || ''),
+      carbs: Number(row && row.carbs) || 0,
+      fluid: Number(row && row.fluid) || 0,
+      place: String(row && row.place || '')
+    };
+  });
+}
+
+/* I valori del piano gara nella stessa forma del salvataggio pulito: due piani
+   sono uguali se hanno gli stessi valori, non se hanno la stessa data di update. */
+function raceValuesOf(plan) {
+  const source = plan && typeof plan === 'object' ? plan : {};
+  return {
+    title: String(source.title || ''),
+    date: String(source.date || ''),
+    start: String(source.start || ''),
+    rows: raceRowsView(source.rows),
+    before: String(source.before || ''),
+    recovery: String(source.recovery || ''),
+    note: String(source.note || ''),
+    nutritionNote: String(source.nutritionNote || '')
+  };
+}
+
+function racePlanView(plan) {
+  const source = plan && typeof plan === 'object' ? plan : {};
+  const values = raceValuesOf(source);
+  return {
+    id: String(source.id || ''),
+    title: values.title,
+    date: values.date,
+    start: values.start,
+    rows: values.rows,
+    before: values.before,
+    recovery: values.recovery,
+    note: values.note,
+    nutritionNote: values.nutritionNote,
+    version: Number(source.version) || 0,
+    status: 'approved',
+    approvedBy: String(source.approvedBy || ''),
+    approvedAt: Number(source.approvedAt) || 0,
+    updatedAt: Number(source.updatedAt) || 0
+  };
+}
+
+/* Solo i piani approvati dell'atleta dell'accesso: le bozze e i piani di altri
+   atleti restano fuori. Senza id né data si sceglie il prossimo in calendario
+   (da oggi in avanti), altrimenti l'ultimo per data. */
+function approvedRacePlansFor(athlete) {
+  return list(athlete && athlete.raceStrategies).filter(function (row) {
+    return row && row.id && row.status === 'approved';
+  });
+}
+
+function pickApprovedRacePlan(athlete, input, today) {
+  const source = input && typeof input === 'object' ? input : {};
+  const rows = approvedRacePlansFor(athlete);
+  const wantedId = String(source.id || '');
+  if (wantedId) {
+    return rows.find(function (row) { return String(row.id) === wantedId; }) || null;
+  }
+  const wantedDate = String(source.date || '');
+  if (wantedDate) {
+    return rows.filter(function (row) { return String(row.date || '') === wantedDate; })
+      .sort(function (a, b) {
+        return (Number(b.version) || 0) - (Number(a.version) || 0) ||
+          (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+      })[0] || null;
+  }
+  const day = productBook.isDate(String(today || '')) ? String(today) : '';
+  const upcoming = rows.filter(function (row) {
+    return day && String(row.date || '') >= day;
+  }).sort(function (a, b) {
+    return String(a.date || '').localeCompare(String(b.date || '')) ||
+      (Number(b.version) || 0) - (Number(a.version) || 0);
+  });
+  if (upcoming.length) return upcoming[0];
+  return rows.slice().sort(function (a, b) {
+    return String(b.date || '').localeCompare(String(a.date || '')) ||
+      (Number(b.version) || 0) - (Number(a.version) || 0);
+  })[0] || null;
+}
+
+function clipText(value, max) {
+  const text = String(value == null ? '' : value);
+  const limit = Number(max) > 0 ? Number(max) : 300;
+  return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+}
+
+function raceRowsSummary(rows) {
+  const items = raceRowsView(rows);
+  if (!items.length) return 'nessun rifornimento';
+  return items.map(function (row) {
+    return '+' + row.minute + '′ ' + (row.product || 'Rifornimento');
+  }).join(' · ');
+}
+
+/* Cosa cambia rispetto al piano approvato: solo i campi diversi, con il valore
+   di prima e quello che la conferma applicherà. */
+function racePlanChanges(previous, next) {
+  const before = raceValuesOf(previous);
+  const after = raceValuesOf(next);
+  const changes = [];
+  ['title', 'date', 'start', 'before', 'recovery', 'note', 'nutritionNote'].forEach(function (field) {
+    if (before[field] === after[field]) return;
+    changes.push({
+      field: field,
+      label: RACE_FIELD_LABELS[field],
+      from: before[field] ? clipText(before[field], 300) : '—',
+      to: after[field] ? clipText(after[field], 300) : '—'
+    });
+  });
+  if (JSON.stringify(before.rows) !== JSON.stringify(after.rows)) {
+    changes.push({
+      field: 'rows',
+      label: RACE_FIELD_LABELS.rows,
+      from: clipText(raceRowsSummary(before.rows), 300),
+      to: clipText(raceRowsSummary(after.rows), 300)
+    });
+  }
+  return changes;
+}
+
+const TOOLS = [
+  {
+    name: 'get_plan',
+    scope: 'plan:read',
+    description: 'Legge il piano di allenamento e nutrizionale di oggi e della settimana dell’atleta: carico, schema e modalità. Non vede altri atleti.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        day: { type: 'integer', minimum: 0, maximum: 6, description: 'Giorno da leggere, 0 = lunedì (facoltativo; senza, oggi)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_diary',
+    scope: 'diary:read',
+    description: 'Legge il diario alimentare e l’idratazione dell’atleta per una data (AAAA-MM-GG, oggi se manca). Non vede altri atleti.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Data AAAA-MM-GG (facoltativa)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_calendar',
+    scope: 'calendar:read',
+    description: 'Legge gli eventi del calendario dell’atleta in un intervallo di date (oggi e i prossimi sette giorni se manca): titolo, tipo, data, ora, durata e se la seduta è segnata come fatta. Non vede gli eventi di altri atleti, gli allenamenti sincronizzati di altre persone né dati di salute.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Data iniziale AAAA-MM-GG (facoltativa; senza, oggi)' },
+        to: { type: 'string', description: 'Data finale AAAA-MM-GG (facoltativa; senza, sette giorni dopo l’inizio)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'list_recipes',
+    scope: 'recipes:read',
+    description: 'Elenca le ricette visibili all’atleta: il catalogo condiviso e le sue ricette personali. Non vede le ricette private di altri atleti.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Testo da cercare nel nome (facoltativo)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_race_plan',
+    scope: 'race:read',
+    description: 'Legge il piano gara approvato dell’atleta: titolo, data, partenza, rifornimenti e indicazioni. Non vede i piani in bozza né quelli di altri atleti.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Identificativo del piano gara (facoltativo)' },
+        date: { type: 'string', description: 'Data del piano gara AAAA-MM-GG (facoltativa)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'request_diary_entry',
+    scope: 'diary:write',
+    description: 'Chiede di aggiungere una voce al diario dell’atleta. La voce entra solo dopo la conferma nell’app: senza conferma non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Data AAAA-MM-GG (oggi se manca)' },
+        meal: { type: 'string', description: 'Colazione, Pranzo, Cena, Spuntino o Merenda' },
+        foodName: { type: 'string', description: 'Nome dell’alimento' },
+        grams: { type: 'number', description: 'Grammi (facoltativo)' },
+        kcal: { type: 'number', description: 'Calorie della porzione' },
+        p: { type: 'number', description: 'Proteine in grammi (facoltativo)' },
+        c: { type: 'number', description: 'Carboidrati in grammi (facoltativo)' },
+        fat: { type: 'number', description: 'Grassi in grammi (facoltativo)' }
+      },
+      required: ['foodName', 'kcal'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'request_recipe',
+    scope: 'recipes:write',
+    description: 'Chiede di creare una ricetta personale dell’atleta. La ricetta entra solo dopo la conferma nell’app: senza conferma non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        meal: { type: 'string' },
+        description: { type: 'string' },
+        ingredients: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              foodId: { type: 'string' },
+              name: { type: 'string' },
+              grams: { type: 'number' },
+              kcal: { type: 'number' },
+              p: { type: 'number' },
+              c: { type: 'number' },
+              fat: { type: 'number' }
+            }
+          }
+        },
+        instructions: { type: 'string' },
+        servings: { type: 'number' },
+        prepMinutes: { type: 'number' },
+        tags: { type: 'array', items: { type: 'string' } }
+      },
+      required: ['name', 'ingredients'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'request_plan_change',
+    scope: 'plan:write',
+    description: 'Chiede di cambiare il carico di un giorno del piano dell’atleta. Il cambio entra solo dopo la conferma nell’app: senza conferma non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        day: { type: 'integer', minimum: 0, maximum: 6, description: 'Giorno della settimana, 0 = lunedì' },
+        load: { type: 'string', enum: nutritionBook.LOADS, description: 'Carico del giorno' }
+      },
+      required: ['day', 'load'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'request_race_change',
+    scope: 'race:write',
+    description: 'Chiede di modificare il piano gara approvato dell’atleta: titolo, data, partenza, rifornimenti o note. Il cambio entra solo dopo la conferma nell’app: senza conferma non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Identificativo del piano gara approvato da cambiare (facoltativo; senza, il prossimo approvato)' },
+        title: { type: 'string', description: 'Nuovo titolo' },
+        date: { type: 'string', description: 'Nuova data AAAA-MM-GG' },
+        start: { type: 'string', description: 'Nuova ora di partenza HH:MM' },
+        rows: {
+          type: 'array',
+          description: 'Nuovi rifornimenti in ordine di minuto',
+          items: {
+            type: 'object',
+            properties: {
+              minute: { type: 'number', description: 'Minuti dalla partenza' },
+              product: { type: 'string', description: 'Prodotto' },
+              carbs: { type: 'number', description: 'Carboidrati in grammi' },
+              fluid: { type: 'number', description: 'Liquidi in ml' },
+              place: { type: 'string', description: 'Dove si porta (facoltativo)' }
+            },
+            required: ['minute', 'product', 'carbs', 'fluid']
+          }
+        },
+        before: { type: 'string', description: 'Prima della partenza' },
+        recovery: { type: 'string', description: 'Recupero' },
+        note: { type: 'string', description: 'Indicazioni concordate' },
+        nutritionNote: { type: 'string', description: 'Nota nutrizionale' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'list_requests',
+    scope: '',
+    description: 'Elenca le richieste di scrittura inviate con questo accesso e il loro esito (in attesa, confermata, rifiutata, ritirata).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+  }
+];
+
+function toolsFor(access) {
+  return TOOLS.filter(function (tool) {
+    return !tool.scope || assistant.scopeAllows(access, tool.scope);
+  }).map(function (tool) {
+    return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
+  });
+}
+
+function toolByName(name) {
+  return TOOLS.find(function (tool) { return tool.name === name; }) || null;
+}
+
+/* L'anteprima di una richiesta in attesa: sono esattamente i valori che la
+   conferma applicherà. Per il piano il carico «prima» si legge dallo stato
+   attuale dell'atleta, come fa la conferma. */
+function previewOf(ctx, athlete, request) {
+  if (!request) return null;
+  const payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
+  if (request.kind === 'diary') {
+    return {
+      kind: 'diary',
+      date: String(payload.date || ''),
+      meal: String(payload.meal || ''),
+      foodName: String(payload.foodName || ''),
+      grams: payload.grams == null ? null : Number(payload.grams),
+      kcal: Number(payload.kcal) || 0,
+      p: Number(payload.p) || 0,
+      c: Number(payload.c) || 0,
+      fat: Number(payload.fat) || 0
+    };
+  }
+  if (request.kind === 'recipe') {
+    return {
+      kind: 'recipe',
+      name: String(payload.name || ''),
+      meal: String(payload.meal || ''),
+      servings: Number(payload.servings) || 1,
+      ingredients: list(payload.ingredients).map(function (ing) {
+        return {
+          foodId: String(ing && ing.foodId || ''),
+          name: String(ing && ing.name || ''),
+          grams: Number(ing && ing.grams) || 0,
+          kcal: Number(ing && ing.kcal) || 0,
+          p: Number(ing && ing.p) || 0,
+          c: Number(ing && ing.c) || 0,
+          fat: Number(ing && ing.fat) || 0
+        };
+      })
+    };
+  }
+  if (request.kind === 'plan') {
+    const index = Number(payload.index);
+    const loads = nutritionBook.dayLoads(athlete, ctx.state.schemes);
+    return {
+      kind: 'plan',
+      index: index,
+      day: DAYS_FULL[index] || '',
+      from: loads[index] || 'riposo',
+      to: String(payload.load || '')
+    };
+  }
+  if (request.kind === 'race') {
+    const before = raceValuesOf(payload.previous);
+    const after = raceValuesOf(payload.plan);
+    return {
+      kind: 'race',
+      raceId: String(payload.raceId || ''),
+      title: after.title,
+      date: after.date,
+      start: after.start,
+      rows: after.rows,
+      version: Number(payload.version) || 0,
+      changes: racePlanChanges(before, after)
+    };
+  }
+  return null;
+}
+
+function withPreview(ctx, athlete, request) {
+  return Object.assign({}, request, { preview: previewOf(ctx, athlete, request) });
+}
+
+/* Tetti per accesso: chiamate MCP al minuto e al giorno (in memoria, senza
+   toccare l'archivio) e richieste di scrittura in attesa (contate
+   nell'archivio). Oltre un tetto la chiamata respinta non consuma niente e
+   non tocca l'archivio; il tetto giornaliero si rinnova alla mezzanotte
+   italiana. */
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_MAX = assistant.MCP_PER_MINUTE;
+const PRODUCT_TIMEZONE = 'Europe/Rome';
+const mcpHits = new Map();
+let romeClockFormat = null;
+let romeOffsetFormat = null;
+
+function romeClock(at) {
+  try {
+    if (!romeClockFormat) {
+      romeClockFormat = new Intl.DateTimeFormat('en-US', {
+        timeZone: PRODUCT_TIMEZONE, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+    const out = {};
+    romeClockFormat.formatToParts(new Date(at)).forEach(function (part) {
+      if (part && part.type !== 'literal') out[part.type] = part.value;
+    });
+    const clock = {
+      year: Number(out.year), month: Number(out.month), day: Number(out.day),
+      hour: Number(out.hour), minute: Number(out.minute), second: Number(out.second)
+    };
+    return Object.keys(clock).every(function (key) { return Number.isFinite(clock[key]); }) ? clock : null;
+  } catch (e) { return null; }
+}
+
+function romeOffset(at) {
+  try {
+    if (!romeOffsetFormat) {
+      romeOffsetFormat = new Intl.DateTimeFormat('en-US', {
+        timeZone: PRODUCT_TIMEZONE, timeZoneName: 'shortOffset', hour: '2-digit'
+      });
+    }
+    const parts = romeOffsetFormat.formatToParts(new Date(at));
+    const zone = parts.find(function (part) { return part && part.type === 'timeZoneName'; });
+    const match = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(String(zone && zone.value || ''));
+    if (match) {
+      const sign = match[1] === '-' ? -1 : 1;
+      return sign * ((Number(match[2]) || 0) * 60 + (Number(match[3]) || 0)) * 60000;
+    }
+  } catch (e) { /* ripiego sotto */ }
+  const clock = romeClock(at);
+  if (!clock) return 0;
+  const asUtc = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
+  const diff = asUtc - Math.floor(Number(at) / 1000) * 1000;
+  return Number.isFinite(diff) ? diff : 0;
+}
+
+/* Mezzanotte italiana: inizio del giorno per il tetto giornaliero e prossima
+   mezzanotte per il Retry-After. */
+function romeMidnight(at, days) {
+  const clock = romeClock(at);
+  if (!clock) return at + (Number(days) || 0) * 24 * 60 * 60 * 1000;
+  const wall = Date.UTC(clock.year, clock.month - 1, clock.day + (Number(days) || 0), 0, 0, 0);
+  const guess = wall - romeOffset(at);
+  const adjusted = wall - romeOffset(guess);
+  if (adjusted === guess) return guess;
+  return wall - romeOffset(adjusted);
+}
+
+function romeDate(at) {
+  const clock = romeClock(at);
+  if (!clock) return new Date(at).toISOString().slice(0, 10);
+  return clock.year + '-' + String(clock.month).padStart(2, '0') + '-' + String(clock.day).padStart(2, '0');
+}
+
+function minuteRows(rows, at) {
+  return rows.filter(function (row) {
+    return row && at - Number(row.at || 0) < RATE_WINDOW_MS;
+  });
+}
+
+function rateRows(accessId, now) {
+  const key = String(accessId || '');
+  const dayStart = romeMidnight(now, 0);
+  const rows = (mcpHits.get(key) || []).filter(function (row) {
+    return row && Number(row.at || 0) >= dayStart;
+  });
+  if (rows.length) mcpHits.set(key, rows);
+  else mcpHits.delete(key);
+  return rows;
+}
+
+function dailyLimitFor(access) {
+  const limit = assistant.cleanDailyLimit(access && typeof access === 'object' ? access.dailyLimit : undefined);
+  return limit || assistant.DEFAULT_DAILY_LIMIT;
+}
+
+function rateStatus(access, now) {
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const key = String(access && access.id || '');
+  const dailyLimit = dailyLimitFor(access);
+  const rows = rateRows(key, at);
+  const minute = minuteRows(rows, at);
+  const used = minute.length;
+  const remaining = Math.max(0, RATE_MAX - used);
+  const retryAfter = remaining > 0 ? 0 : Math.max(1, Math.ceil((Number(minute[0] && minute[0].at || at) + RATE_WINDOW_MS - at) / 1000));
+  const dailyUsed = rows.length;
+  const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
+  const dailyRetryAfter = dailyRemaining > 0 ? 0 : Math.max(1, Math.ceil((romeMidnight(at, 1) - at) / 1000));
+  return {
+    limit: RATE_MAX, used: used, remaining: remaining, retryAfter: retryAfter,
+    dailyLimit: dailyLimit, dailyUsed: dailyUsed, dailyRemaining: dailyRemaining, dailyRetryAfter: dailyRetryAfter
+  };
+}
+
+function rateTake(access, now) {
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const key = String(access && access.id || '');
+  const dailyLimit = dailyLimitFor(access);
+  const rows = rateRows(key, at);
+  const minute = minuteRows(rows, at);
+  if (minute.length >= RATE_MAX) {
+    const retryAfter = Math.max(1, Math.ceil((Number(minute[0] && minute[0].at || at) + RATE_WINDOW_MS - at) / 1000));
+    return { ok: false, cap: 'minute', limit: RATE_MAX, used: minute.length, remaining: 0, retryAfter: retryAfter };
+  }
+  if (rows.length >= dailyLimit) {
+    const retryAfter = Math.max(1, Math.ceil((romeMidnight(at, 1) - at) / 1000));
+    return { ok: false, cap: 'day', limit: dailyLimit, used: rows.length, remaining: 0, retryAfter: retryAfter };
+  }
+  const hit = { at: at, id: 'mh_' + crypto.randomBytes(4).toString('hex') };
+  rows.push(hit);
+  mcpHits.set(key, rows);
+  if (mcpHits.size > 500) {
+    const dayStart = romeMidnight(at, 0);
+    mcpHits.forEach(function (list, key) {
+      const fresh = list.filter(function (row) { return row && Number(row.at || 0) >= dayStart; });
+      if (fresh.length) mcpHits.set(key, fresh);
+      else mcpHits.delete(key);
+    });
+  }
+  const used = minute.length + 1;
+  return {
+    ok: true, limit: RATE_MAX, used: used,
+    remaining: Math.max(0, RATE_MAX - used), retryAfter: 0,
+    dailyLimit: dailyLimit, dailyUsed: rows.length,
+    dailyRemaining: Math.max(0, dailyLimit - rows.length), dailyRetryAfter: 0,
+    hitId: hit.id, at: at
+  };
+}
+
+function rateRollback(accessId, hitId) {
+  if (!hitId) return;
+  const key = String(accessId || '');
+  const rows = (mcpHits.get(key) || []).filter(function (row) { return row && row.id !== hitId; });
+  if (rows.length) mcpHits.set(key, rows);
+  else mcpHits.delete(key);
+}
+
+function accessWithLimits(ctx, athlete, access) {
+  const rate = rateStatus(access, Date.now());
+  const pending = assistant.pendingCountForAccess(ctx.state, access.id);
+  const pendingLimit = assistant.PENDING_PER_ACCESS;
+  return Object.assign({}, access, {
+    rateLimit: rate.limit,
+    rateUsed: rate.used,
+    rateRemaining: rate.remaining,
+    rateRetryAfter: rate.retryAfter,
+    dailyLimit: rate.dailyLimit,
+    dailyUsed: rate.dailyUsed,
+    dailyRemaining: rate.dailyRemaining,
+    dailyRetryAfter: rate.dailyRetryAfter,
+    pendingLimit: pendingLimit,
+    pendingCount: pending,
+    pendingRemaining: Math.max(0, pendingLimit - pending)
+  });
+}
+
+function accessesWithLimits(ctx, athlete) {
+  return assistant.activeAccessesFor(ctx.state, athlete.id).map(function (row) {
+    return accessWithLimits(ctx, athlete, row);
+  });
+}
+
+async function commit(ctx, undo, entry) {
+  const previousTime = ctx.state.updatedAt;
+  const previousAudit = Array.isArray(ctx.state.audit) ? ctx.state.audit.slice() : null;
+  const item = entry && typeof ctx.auditEntry === 'function' ? ctx.auditEntry(entry) : null;
+  if (entry) ctx.state.updatedAt = Date.now();
+  if (await ctx.save()) return true;
+  if (undo) undo();
+  if (previousAudit) ctx.state.audit = previousAudit;
+  else delete ctx.state.audit;
+  ctx.state.updatedAt = previousTime;
+  return false;
+}
+
+/* Le scadenze si chiudono prima di leggere o decidere: un accesso scaduto
+   non vale più e le sue richieste in attesa si chiudono come alla revoca;
+   una richiesta in attesa scade dopo sette giorni. */
+async function sweepExpired(ctx) {
+  const now = Date.now();
+  const swept = assistant.expireAccesses(ctx.state, now);
+  if (!swept.changed) return true;
+  ctx.state.updatedAt = now;
+  return await ctx.save();
+}
+
+function noticeRequestText(access, preview) {
+  const label = String(access && access.label || 'Assistente');
+  let what = 'una modifica';
+  if (preview && preview.kind === 'diary') {
+    what = 'una voce nel diario: ' + [
+      String(preview.foodName || 'Voce'),
+      Math.round(Number(preview.kcal) || 0) + ' kcal',
+      String(preview.meal || ''),
+      String(preview.date || '')
+    ].filter(Boolean).join(' · ');
+  } else if (preview && preview.kind === 'recipe') {
+    const ingredients = list(preview.ingredients).map(function (ing) {
+      return String(ing && ing.name || '') + (Number(ing && ing.grams) ? ' ' + Number(ing.grams) + ' g' : '');
+    }).filter(Boolean).join(', ').slice(0, 120);
+    what = 'una ricetta: «' + String(preview.name || '') + '»' + (ingredients ? ' · ' + ingredients : '');
+  } else if (preview && preview.kind === 'plan') {
+    what = 'un cambio al piano: ' + String(preview.day || 'giorno') + ' · carico ' +
+      (LOAD_LABELS[preview.from] || String(preview.from || 'riposo')) + ' → ' +
+      (LOAD_LABELS[preview.to] || String(preview.to || ''));
+  } else if (preview && preview.kind === 'race') {
+    const changes = list(preview.changes).map(function (row) {
+      return String(row.label || row.field || '') + ': ' + String(row.from || '—') + ' → ' + String(row.to || '—');
+    }).join('; ').slice(0, 180);
+    what = 'un cambio al piano gara: «' + String(preview.title || '') + '» · ' +
+      String(preview.date || '') + (preview.start ? ' · ' + String(preview.start) : '') +
+      (changes ? ' · ' + changes : '');
+  }
+  return ('Accesso «' + label + '» chiede ' + what +
+    '. Apri Diario → Assistenti esterni per confermare o rifiutare.').slice(0, 400);
+}
+
+/* Un avviso per richiesta: si crea una volta sola, con il nome dell'accesso e
+   il riepilogo della modifica; un accesso revocato non ne manda di nuovi. */
+function notifyAssistantRequest(ctx, athlete, access, request) {
+  if (!athlete || !access || !request) return null;
+  if (!assistant.isActive(access, Date.now())) return null;
+  if (!Array.isArray(ctx.state.notifications)) ctx.state.notifications = [];
+  const existing = ctx.state.notifications.find(function (row) {
+    return row && row.to === athlete.id && row.kind === 'assistant' && row.meta &&
+      String(row.meta.requestId || '') === String(request.id);
+  });
+  if (existing) return existing;
+  const preview = previewOf(ctx, athlete, request);
+  const text = noticeRequestText(access, preview);
+  return ctx.notify(athlete.id, text, {
+    kind: 'assistant',
+    requestId: request.id,
+    accessId: access.id,
+    requester: String(access.label || ''),
+    requestKind: request.kind
+  });
+}
+
+function expiryNoticeText(access, expiresAt, now) {
+  const label = String(access && access.label || 'Assistente');
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const days = Math.max(1, Math.ceil((Number(expiresAt) - at) / (24 * 60 * 60 * 1000)));
+  const date = new Date(Number(expiresAt)).toLocaleDateString('it-IT');
+  const iso = new Date(Number(expiresAt)).toISOString().slice(0, 10);
+  return ('L’accesso «' + label + '» scade tra ' + days + ' giorni, il ' + date +
+    ' (' + iso + '). Apri Diario → Accessi per assistenti per ruotarlo o crearne uno nuovo.').slice(0, 400);
+}
+
+/* Sette giorni prima della scadenza di un accesso nasce un avviso per l'atleta;
+   lo stesso accesso non lo ripete e un accesso revocato o ruotato non lo manda. */
+function runExpiryReminders(ctx, now) {
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  if (!ctx || !ctx.state) return { sent: 0, swept: false };
+  if (!Array.isArray(ctx.state.notifications)) ctx.state.notifications = [];
+  const swept = assistant.expireAccesses(ctx.state, at);
+  const due = assistant.expiringAccesses(ctx.state, at);
+  let sent = 0;
+  due.forEach(function (row) {
+    const existing = ctx.state.notifications.find(function (item) {
+      return item && item.kind === 'assistant-expiry' && item.meta &&
+        String(item.meta.accessId || '') === String(row.id);
+    });
+    if (existing) return;
+    const athlete = athleteOf(ctx, row.athleteId);
+    if (!athlete) return;
+    const expiresAt = Number(row.expiresAt) || 0;
+    const date = new Date(expiresAt).toISOString().slice(0, 10);
+    const days = Math.max(1, Math.ceil((expiresAt - at) / (24 * 60 * 60 * 1000)));
+    ctx.notify(athlete.id, expiryNoticeText(row, expiresAt, at), {
+      kind: 'assistant-expiry',
+      accessId: row.id,
+      requester: String(row.label || ''),
+      expiresAt: expiresAt,
+      date: date,
+      days: days
+    });
+    sent += 1;
+  });
+  return { sent: sent, swept: !!swept.changed };
+}
+
+function dailyNoticeText(access, dailyUsed, dailyLimit, remaining) {
+  const label = String(access && access.label || 'Assistente');
+  return ('L’accesso «' + label + '» ha quasi finito il tetto giornaliero di chiamate MCP: ' +
+    dailyUsed + ' su ' + dailyLimit + ' usate, ne restano ' + remaining +
+    '. Apri Diario → Accessi per assistenti per vedere il tetto.').slice(0, 400);
+}
+
+/* Quando un accesso arriva al 90% del tetto giornaliero nasce un avviso per
+   l'atleta (in app e Web Push se attivo): lo stesso accesso non lo ripete nello
+   stesso giorno. Oltre il tetto non nasce un altro avviso. */
+function notifyDailyThreshold(ctx, athlete, access, rate, now) {
+  if (!ctx || !athlete || !access || !rate || !rate.ok) return null;
+  const dailyLimit = Number(rate.dailyLimit) || assistant.DEFAULT_DAILY_LIMIT;
+  const dailyUsed = Number(rate.dailyUsed) || 0;
+  if (dailyUsed < assistant.dailyNoticeAt(dailyLimit)) return null;
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const date = romeDate(at);
+  if (!Array.isArray(ctx.state.notifications)) ctx.state.notifications = [];
+  const existing = ctx.state.notifications.find(function (row) {
+    return row && row.kind === 'assistant-daily' && row.to === athlete.id && row.meta &&
+      String(row.meta.accessId || '') === String(access.id || '') &&
+      String(row.meta.date || '') === date;
+  });
+  if (existing) return null;
+  const remaining = Math.max(0, dailyLimit - dailyUsed);
+  return ctx.notify(athlete.id, dailyNoticeText(access, dailyUsed, dailyLimit, remaining), {
+    kind: 'assistant-daily',
+    accessId: String(access.id || ''),
+    requester: String(access.label || ''),
+    date: date,
+    dailyLimit: dailyLimit,
+    dailyUsed: dailyUsed,
+    dailyRemaining: remaining
+  });
+}
+
+async function requestWrite(ctx, athlete, access, kind, payload) {
+  const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
+  const beforeNotifications = Array.isArray(ctx.state.notifications) ? ctx.state.notifications.slice() : null;
+  const made = assistant.createRequest(ctx.state, access, kind, payload, Date.now());
+  if (made.error) {
+    return { error: made.error, status: made.status, retryAfter: made.retryAfter, code: made.code };
+  }
+  const requester = String(access.label || '');
+  const notice = notifyAssistantRequest(ctx, athlete, access, made.request);
+  const saved = await commit(ctx, function () {
+    ctx.state.assistantRequests = beforeRequests;
+    if (beforeNotifications) ctx.state.notifications = beforeNotifications;
+    else delete ctx.state.notifications;
+  }, {
+    role: 'assistente',
+    user: requester,
+    action: 'assistant.request',
+    target: athlete.id,
+    ip: ctx.ip || '',
+    ok: true,
+    meta: { kind: kind, requester: requester, access: access.id, request: made.request.id }
+  });
+  if (!saved) return { error: 'salvataggio non riuscito: richiesta non registrata, riprova' };
+  return {
+    payload: {
+      ok: true,
+      request: made.request,
+      notified: !!notice,
+      message: 'Richiesta registrata: la modifica entra solo dopo la conferma dell’atleta nell’app.'
+    }
+  };
+}
+
+async function callTool(ctx, athlete, access, name, args) {
+  const input = args && typeof args === 'object' ? args : {};
+
+  if (name === 'get_plan') {
+    const presets = nutritionBook.normalizePresets(ctx.state.nutritionPresets, ctx.state.schemes);
+    const loads = nutritionBook.dayLoads(athlete, ctx.state.schemes);
+    const week = nutritionBook.effectiveWeek(athlete, ctx.state.schemes, presets);
+    const names = {};
+    list(ctx.state.schemes).forEach(function (scheme) {
+      if (scheme && scheme.id) names[scheme.id] = String(scheme.name || '');
+    });
+    const todayIndex = dayIndexFor(ctx.today);
+    const wanted = Number.isInteger(input.day) && input.day >= 0 && input.day <= 6 ? input.day : todayIndex;
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        dayIndex: wanted,
+        mode: nutritionBook.isMode(athlete.nutritionMode) ? String(athlete.nutritionMode) : 'manuale',
+        day: {
+          index: wanted,
+          dayName: DAYS_FULL[wanted],
+          schemeId: week[wanted] || '',
+          schemeName: names[week[wanted]] || '',
+          load: loads[wanted]
+        },
+        week: week.map(function (schemeId, index) {
+          return { index: index, schemeId: schemeId || '', schemeName: schemeId ? (names[schemeId] || '') : '', load: loads[index] };
+        })
+      }
+    };
+  }
+
+  if (name === 'get_diary') {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date || '')) ? String(input.date) : ctx.today;
+    const entries = list(athlete.foodLog)
+      .filter(function (entry) { return entry && entry.date === date; })
+      .slice(-500)
+      .map(diaryEntryView);
+    const hydration = list(athlete.hydration).filter(function (row) { return row && row.date === date; });
+    const total = hydration.reduce(function (sum, row) { return sum + (Number(row.amount) || 0); }, 0);
+    return {
+      payload: {
+        athleteId: athlete.id,
+        date: date,
+        entries: entries,
+        hydration: { total: Math.round(total), rows: hydration.slice(-100) }
+      }
+    };
+  }
+
+  if (name === 'get_calendar') {
+    const wantedFrom = input.from == null ? '' : String(input.from);
+    const wantedTo = input.to == null ? '' : String(input.to);
+    if (wantedFrom && !productBook.isDate(wantedFrom)) return { error: 'data iniziale non valida: usa AAAA-MM-GG' };
+    if (wantedTo && !productBook.isDate(wantedTo)) return { error: 'data finale non valida: usa AAAA-MM-GG' };
+    let from = wantedFrom;
+    if (!from) from = wantedTo ? calendarBook.addDays(wantedTo, -7) : ctx.today;
+    const to = wantedTo || calendarBook.addDays(from, 7);
+    if (to < from) return { error: 'intervallo non valido: la data finale viene prima di quella iniziale' };
+    const events = list(ctx.state.calendar && ctx.state.calendar.events);
+    const occurrences = calendarBook.occurrencesIn(events, from, to, { athleteId: athlete.id });
+    const rows = occurrences.map(function (occ) {
+      return {
+        id: String(occ.id || ''),
+        title: String(occ.title || ''),
+        type: String(occ.type || ''),
+        date: String(occ.occurrenceDate || ''),
+        time: String(occ.time || ''),
+        minutes: calendarBook.durationOf(occ),
+        done: !!occ.done
+      };
+    });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        from: from,
+        to: to,
+        count: rows.length,
+        events: rows
+      }
+    };
+  }
+
+  if (name === 'list_recipes') {
+    const query = String(input.query || '').trim().toLowerCase();
+    const rows = visibleRecipesFor(athlete, ctx.state)
+      .filter(function (recipe) { return !query || String(recipe.name || '').toLowerCase().indexOf(query) >= 0; })
+      .slice(-100)
+      .map(recipeView);
+    return { payload: { recipes: rows, count: rows.length } };
+  }
+
+  if (name === 'get_race_plan') {
+    const wantedDate = input.date == null ? '' : String(input.date);
+    if (wantedDate && !productBook.isDate(wantedDate)) return { error: 'data non valida: usa AAAA-MM-GG' };
+    const target = pickApprovedRacePlan(athlete, { id: input.id, date: wantedDate }, ctx.today);
+    if (!target) return { error: 'nessun piano gara approvato trovato per questo atleta' };
+    return { payload: { athleteId: athlete.id, today: ctx.today, plan: racePlanView(target) } };
+  }
+
+  if (name === 'list_requests') {
+    return { payload: { requests: assistant.requestsForAccess(ctx.state, access.id) } };
+  }
+
+  if (name === 'request_diary_entry') {
+    if (!String(input.foodName || '').trim()) return { error: 'foodName obbligatorio' };
+    if (input.kcal === undefined || input.kcal === null || input.kcal === '') return { error: 'kcal obbligatorio' };
+    const cleaned = ingestBook.clean({ entries: [input] }, { today: ctx.today });
+    if (!cleaned.entries.length) return { error: 'voce del diario non valida: kcal deve essere un numero maggiore o uguale a zero' };
+    const entry = Object.assign({}, cleaned.entries[0], { source: 'assistente' });
+    return await requestWrite(ctx, athlete, access, 'diary', entry);
+  }
+
+  if (name === 'request_recipe') {
+    const cleaned = ctx.cleanRecipeInput(input, ctx.state.foods);
+    if (cleaned.error) return { error: cleaned.error };
+    return await requestWrite(ctx, athlete, access, 'recipe', cleaned.recipe);
+  }
+
+  if (name === 'request_plan_change') {
+    const presets = nutritionBook.normalizePresets(ctx.state.nutritionPresets, ctx.state.schemes);
+    const dry = nutritionBook.changeLoad(athlete, ctx.state.schemes, presets, {
+      index: Number(input.day),
+      load: String(input.load || '')
+    });
+    if (dry.error) return { error: dry.error };
+    return await requestWrite(ctx, athlete, access, 'plan', {
+      index: Number(input.day),
+      load: String(input.load)
+    });
+  }
+
+  if (name === 'request_race_change') {
+    if (input.date !== undefined && input.date !== null && input.date !== '' && !productBook.isDate(String(input.date))) {
+      return { error: 'data non valida: usa AAAA-MM-GG' };
+    }
+    const target = pickApprovedRacePlan(athlete, { id: input.id }, ctx.today);
+    if (!target) return { error: 'nessun piano gara approvato trovato per questo atleta' };
+    const fields = ['title', 'date', 'start', 'rows', 'before', 'recovery', 'note', 'nutritionNote'];
+    const given = fields.filter(function (field) {
+      return Object.prototype.hasOwnProperty.call(input, field);
+    });
+    if (!given.length) return { error: 'indica almeno una modifica al piano gara (titolo, data, partenza, rifornimenti o note)' };
+    const previous = raceValuesOf(target);
+    const merged = Object.assign({}, previous);
+    given.forEach(function (field) { merged[field] = input[field]; });
+    const cleaned = productBook.cleanRace(merged, ctx.today);
+    if (cleaned.error) return { error: cleaned.error };
+    if (JSON.stringify(raceValuesOf(cleaned.value)) === JSON.stringify(previous)) {
+      return { error: 'la modifica non cambia il piano gara' };
+    }
+    return await requestWrite(ctx, athlete, access, 'race', {
+      raceId: String(target.id),
+      version: Number(target.version) || 0,
+      previous: racePlanView(target),
+      plan: cleaned.value
+    });
+  }
+
+  return { error: 'strumento sconosciuto: ' + name };
+}
+
+function rpcErrorPayload(id, code, message) {
+  return {
+    jsonrpc: '2.0',
+    id: id === undefined ? null : id,
+    error: { code: code, message: message }
+  };
+}
+
+function rpcError(ctx, id, code, message) {
+  return ctx.json(ctx.res, 200, rpcErrorPayload(id, code, message));
+}
+
+function accepted(ctx) {
+  ctx.res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8' });
+  ctx.res.end();
+  return true;
+}
+
+async function mcpHandle(ctx) {
+  const method = String(ctx.req.method || '').toUpperCase();
+  if (method !== 'POST') {
+    ctx.res.setHeader('Allow', 'POST');
+    return ctx.json(ctx.res, 405, { error: 'il server MCP risponde a POST' });
+  }
+  const header = String(ctx.req.headers.authorization || '');
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  const presented = match ? match[1].trim() : '';
+  if (!presented) {
+    return ctx.json(ctx.res, 401, { error: 'serve il token dell’accesso nell’header Authorization' });
+  }
+  if (!ctx.ready || !ctx.state) {
+    return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+  }
+  const now = Date.now();
+  const row = assistant.accessByToken(ctx.state, presented);
+  if (!row) {
+    return ctx.json(ctx.res, 401, { error: 'token non valido, revocato o scaduto: creane uno nuovo dall’app' });
+  }
+  if (!assistant.isOpen(row, now)) {
+    const swept = assistant.expireAccesses(ctx.state, now);
+    if (swept.changed) {
+      ctx.state.updatedAt = now;
+      try { await ctx.save(); } catch (e) { /* la scadenza non deve fermare la risposta 401 */ }
+    }
+    return ctx.json(ctx.res, 401, { error: 'token non valido, revocato o scaduto: creane uno nuovo dall’app' });
+  }
+  if (assistant.isPaused(row)) {
+    return ctx.json(ctx.res, 401, { error: 'accesso sospeso: riattivalo dall’app per usarlo di nuovo' });
+  }
+  const access = row;
+  const athlete = athleteOf(ctx, access.athleteId);
+  if (!athlete) {
+    return ctx.json(ctx.res, 401, { error: 'atleta dell’accesso non trovato' });
+  }
+
+  /* La richiesta si legge prima del tetto: una richiesta non valida non
+     consuma il tetto e non tocca l'archivio. */
+  let body = null;
+  try { body = await ctx.body(ctx.req); } catch (e) { body = null; }
+  if (!body || typeof body !== 'object' || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
+    return rpcError(ctx, body && body.id, -32600, 'richiesta JSON-RPC non valida');
+  }
+  const hasId = Object.prototype.hasOwnProperty.call(body, 'id');
+  const id = body.id;
+  const params = body.params && typeof body.params === 'object' ? body.params : {};
+
+  /* Tetto di chiamate MCP al minuto e al giorno: oltre il tetto si risponde
+     429 con Retry-After, senza aggiornare l'archivio e senza consumare il
+     tetto. */
+  const rate = rateTake(access, now);
+  if (!rate.ok) {
+    ctx.res.setHeader('Retry-After', String(rate.retryAfter));
+    return ctx.json(ctx.res, 429, {
+      jsonrpc: '2.0',
+      id: hasId ? id : null,
+      error: {
+        code: -32029,
+        message: rate.cap === 'day'
+          ? 'tetto giornaliero di chiamate MCP raggiunto: riprova tra ' + rate.retryAfter + ' secondi, fino alla mezzanotte'
+          : 'tetto di chiamate MCP raggiunto: riprova tra ' + rate.retryAfter + ' secondi'
+      }
+    });
+  }
+
+  async function touchAndSave(force) {
+    let changed = force === true;
+    if (assistant.touchAccess(access, now)) changed = true;
+    if (!changed) return;
+    ctx.state.updatedAt = now;
+    try { await ctx.save(); } catch (e) { /* l'ultimo uso non deve fermare la risposta */ }
+  }
+
+  let counted = true;
+  function rollbackRate() {
+    counted = false;
+    rateRollback(access.id, rate.hitId);
+  }
+  function noticeIfNearLimit() {
+    if (!counted) return false;
+    return !!notifyDailyThreshold(ctx, athlete, access, rate, now);
+  }
+
+  async function finish(code, payload, force) {
+    if (code !== 429) {
+      const notice = noticeIfNearLimit();
+      await touchAndSave(force === true || notice);
+    }
+    return ctx.json(ctx.res, code, payload);
+  }
+
+  if (body.method === 'notifications/initialized' || body.method.indexOf('notifications/') === 0) {
+    if (!hasId) {
+      const notice = noticeIfNearLimit();
+      await touchAndSave(notice);
+      return accepted(ctx);
+    }
+    return await finish(200, { jsonrpc: '2.0', id: id, result: {} });
+  }
+
+  if (body.method === 'initialize') {
+    /* Il client dichiara nome e versione: si salvano sull'accesso, senza
+       conservare niente delle chiamate. */
+    const clientChanged = assistant.recordClient(access, params.clientInfo);
+    return await finish(200, {
+      jsonrpc: '2.0',
+      id: hasId ? id : null,
+      result: {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: 'fuel-coach', version: String(ctx.version || '') },
+        instructions: 'Accesso limitato agli scope di questo atleta. Le scritture sono richieste da confermare nell’app: senza conferma non cambiano diario, ricette, piano o piano gara.'
+      }
+    }, clientChanged);
+  }
+
+  if (body.method === 'ping') {
+    return await finish(200, { jsonrpc: '2.0', id: hasId ? id : null, result: {} });
+  }
+
+  if (body.method === 'tools/list') {
+    return await finish(200, { jsonrpc: '2.0', id: hasId ? id : null, result: { tools: toolsFor(access) } });
+  }
+
+  if (body.method === 'tools/call') {
+    const name = String(params.name || '');
+    const tool = toolByName(name);
+    if (!tool) {
+      rollbackRate();
+      return await finish(200, rpcErrorPayload(id, -32602, 'strumento sconosciuto: ' + name));
+    }
+    if (tool.scope && !assistant.scopeAllows(access, tool.scope)) {
+      rollbackRate();
+      return await finish(200, rpcErrorPayload(id, -32003, 'scope ' + tool.scope + ' richiesto per questo accesso'));
+    }
+    const args = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
+    const result = await callTool(ctx, athlete, access, name, args);
+    if (result.error) {
+      if (result.status === 429) {
+        /* Richiesta respinta dal tetto: non consuma le chiamate al minuto,
+           non aggiorna l'ultimo uso e non tocca l'archivio. */
+        rollbackRate();
+        ctx.res.setHeader('Retry-After', String(Number(result.retryAfter) > 0 ? Number(result.retryAfter) : 60));
+        return ctx.json(ctx.res, 429, {
+          jsonrpc: '2.0',
+          id: hasId ? id : null,
+          error: { code: -32029, message: result.error }
+        });
+      }
+      rollbackRate();
+      return await finish(200, {
+        jsonrpc: '2.0',
+        id: hasId ? id : null,
+        result: { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: result.error }) }] }
+      });
+    }
+    return await finish(200, {
+      jsonrpc: '2.0',
+      id: hasId ? id : null,
+      result: { content: [{ type: 'text', text: JSON.stringify(result.payload) }] }
+    });
+  }
+
+  if (!hasId) {
+    const notice = noticeIfNearLimit();
+    await touchAndSave(notice);
+    return accepted(ctx);
+  }
+  rollbackRate();
+  return await finish(200, rpcErrorPayload(id, -32601, 'metodo non trovato: ' + body.method));
+}
+
+async function publicHandle(ctx) {
+  if (ctx.pathname !== '/api/mcp') return false;
+  await mcpHandle(ctx);
+  return true;
+}
+
+async function handle(ctx) {
+  if (ctx.pathname.indexOf('/api/assistant/') !== 0) return false;
+  const path = ctx.pathname;
+  const method = String(ctx.req.method || '').toUpperCase();
+
+  if (ctx.role !== 'atleta') {
+    return ctx.json(ctx.res, 403, { error: 'gli accessi per assistenti sono dell’atleta', code: 'assistant-role-required' });
+  }
+  if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+  const athlete = athleteOf(ctx, ctx.selfId);
+  if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+  if (!(await sweepExpired(ctx))) {
+    return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: scadenze non aggiornate, riprova' });
+  }
+
+  if (path === '/api/assistant/access' && method === 'GET') {
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      endpoint: '/api/mcp',
+      consentText: assistant.CONSENT_TEXT,
+      consentVersion: assistant.CONSENT_VERSION,
+      scopes: assistant.SCOPES,
+      limits: {
+        callsPerMinute: assistant.MCP_PER_MINUTE,
+        callsPerDay: assistant.MCP_PER_DAY,
+        pendingPerAccess: assistant.PENDING_PER_ACCESS
+      },
+      accesses: accessesWithLimits(ctx, athlete),
+      requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+        return withPreview(ctx, athlete, row);
+      })
+    });
+  }
+
+  if (path === '/api/assistant/access' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    if (body.consent !== true) {
+      return ctx.json(ctx.res, 400, {
+        error: 'serve il consenso esplicito prima di collegare un assistente',
+        consentText: assistant.CONSENT_TEXT
+      });
+    }
+    const before = JSON.parse(JSON.stringify(ctx.state.assistantAccesses || []));
+    const made = assistant.createAccess(ctx.state, athlete.id, {
+      label: body.label,
+      scopes: body.scopes,
+      expiresInDays: body.expiresInDays,
+      dailyLimit: body.dailyLimit
+    }, Date.now());
+    if (made.error) return ctx.json(ctx.res, 400, { error: made.error });
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantAccesses = before;
+    }, {
+      role: 'atleta',
+      user: athlete.id,
+      action: 'assistant.access-create',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { label: made.access.label, scopes: made.access.scopes.length, expiryDays: made.access.expiresInDays }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: accesso non creato, riprova' });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      token: made.token,
+      access: accessWithLimits(ctx, athlete, made.access),
+      accesses: accessesWithLimits(ctx, athlete),
+      endpoint: '/api/mcp',
+      hint: 'Aggiungi come server MCP: POST ' + String(ctx.origin || '') + '/api/mcp con header Authorization: Bearer <token>. Il token si vede solo ora.'
+    });
+  }
+
+  if (path === '/api/assistant/access/revoke' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const beforeAccesses = JSON.parse(JSON.stringify(ctx.state.assistantAccesses || []));
+    const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
+    const revoked = assistant.revokeAccess(ctx.state, athlete.id, String(body.id || ''), Date.now());
+    if (revoked.error) return ctx.json(ctx.res, 404, { error: revoked.error });
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantAccesses = beforeAccesses;
+      ctx.state.assistantRequests = beforeRequests;
+    }, {
+      role: 'atleta',
+      user: athlete.id,
+      action: 'assistant.access-revoke',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { access: revoked.access.id, withdrawn: revoked.withdrawn }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: accesso non revocato, riprova' });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      withdrawn: revoked.withdrawn,
+      accesses: accessesWithLimits(ctx, athlete),
+      requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+        return withPreview(ctx, athlete, row);
+      })
+    });
+  }
+
+  if (path === '/api/assistant/access/rotate' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const beforeAccesses = JSON.parse(JSON.stringify(ctx.state.assistantAccesses || []));
+    const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
+    const rotated = assistant.rotateAccess(ctx.state, athlete.id, String(body.id || ''), Date.now());
+    if (rotated.error) return ctx.json(ctx.res, 404, { error: rotated.error });
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantAccesses = beforeAccesses;
+      ctx.state.assistantRequests = beforeRequests;
+    }, {
+      role: 'atleta',
+      user: athlete.id,
+      action: 'assistant.access-rotate',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { access: rotated.access.id, previous: rotated.revoked.id, withdrawn: rotated.withdrawn }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: accesso non ruotato, riprova' });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      token: rotated.token,
+      access: accessWithLimits(ctx, athlete, rotated.access),
+      revoked: rotated.revoked,
+      withdrawn: rotated.withdrawn,
+      accesses: accessesWithLimits(ctx, athlete),
+      requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+        return withPreview(ctx, athlete, row);
+      }),
+      endpoint: '/api/mcp',
+      hint: 'Il nuovo token si vede solo ora: copialo adesso e aggiorna l’assistente.'
+    });
+  }
+
+  if (path === '/api/assistant/access/pause' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const beforeAccesses = JSON.parse(JSON.stringify(ctx.state.assistantAccesses || []));
+    const paused = assistant.pauseAccess(ctx.state, athlete.id, String(body.id || ''), Date.now());
+    if (paused.error) return ctx.json(ctx.res, 404, { error: paused.error });
+    if (!paused.changed) {
+      return ctx.json(ctx.res, 200, {
+        ok: true,
+        changed: false,
+        access: accessWithLimits(ctx, athlete, paused.access),
+        accesses: accessesWithLimits(ctx, athlete),
+        requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+          return withPreview(ctx, athlete, row);
+        })
+      });
+    }
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantAccesses = beforeAccesses;
+    }, {
+      role: 'atleta',
+      user: athlete.id,
+      action: 'assistant.access-pause',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { access: paused.access.id, paused: 1 }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: accesso non sospeso, riprova' });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      changed: true,
+      access: accessWithLimits(ctx, athlete, paused.access),
+      accesses: accessesWithLimits(ctx, athlete),
+      requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+        return withPreview(ctx, athlete, row);
+      })
+    });
+  }
+
+  if (path === '/api/assistant/access/resume' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const beforeAccesses = JSON.parse(JSON.stringify(ctx.state.assistantAccesses || []));
+    const resumed = assistant.resumeAccess(ctx.state, athlete.id, String(body.id || ''), Date.now());
+    if (resumed.error) return ctx.json(ctx.res, 404, { error: resumed.error });
+    if (!resumed.changed) {
+      return ctx.json(ctx.res, 200, {
+        ok: true,
+        changed: false,
+        access: accessWithLimits(ctx, athlete, resumed.access),
+        accesses: accessesWithLimits(ctx, athlete),
+        requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+          return withPreview(ctx, athlete, row);
+        })
+      });
+    }
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantAccesses = beforeAccesses;
+    }, {
+      role: 'atleta',
+      user: athlete.id,
+      action: 'assistant.access-resume',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { access: resumed.access.id, resumed: 1 }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: accesso non riattivato, riprova' });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      changed: true,
+      access: accessWithLimits(ctx, athlete, resumed.access),
+      accesses: accessesWithLimits(ctx, athlete),
+      requests: assistant.pendingRequestsFor(ctx.state, athlete.id).map(function (row) {
+        return withPreview(ctx, athlete, row);
+      })
+    });
+  }
+
+  if (path === '/api/assistant/request/reject' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const request = assistant.findRequest(ctx.state, athlete.id, String(body.id || ''));
+    if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
+    if (request.status !== assistant.STATUS.pending) {
+      return ctx.json(ctx.res, 409, { error: 'richiesta già decisa', status: request.status });
+    }
+    const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
+    request.status = assistant.STATUS.rejected;
+    request.decidedAt = Date.now();
+    request.decidedBy = 'atleta';
+    const requester = String(request.requester || '');
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantRequests = beforeRequests;
+    }, {
+      role: 'assistente',
+      user: requester,
+      action: 'assistant.reject',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { kind: request.kind, requester: requester, access: request.accessId, request: request.id }
+    });
+    if (!saved) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: richiesta non rifiutata, riprova' });
+    return ctx.json(ctx.res, 200, { ok: true, request: assistant.publicRequest(request) });
+  }
+
+  if (path === '/api/assistant/request/confirm' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const request = assistant.findRequest(ctx.state, athlete.id, String(body.id || ''));
+    if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
+    if (request.status !== assistant.STATUS.pending) {
+      return ctx.json(ctx.res, 409, { error: 'richiesta già decisa', status: request.status });
+    }
+    const access = list(ctx.state.assistantAccesses).find(function (row) {
+      return row && row.id === request.accessId;
+    });
+    if (!access || !assistant.isOpen(access, Date.now())) {
+      return ctx.json(ctx.res, 409, {
+        error: 'l’accesso che l’ha chiesta è stato revocato o è scaduto: la richiesta non si applica',
+        code: 'assistant-access-revoked'
+      });
+    }
+
+    const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
+    const undos = [];
+    let applied = null;
+
+    if (request.kind === 'diary') {
+      const entry = Object.assign({}, request.payload);
+      entry.id = 'ext_' + crypto.randomBytes(5).toString('hex');
+      entry.loggedAt = Date.now();
+      entry.source = 'assistente';
+      const beforeLog = Array.isArray(athlete.foodLog) ? athlete.foodLog.slice() : null;
+      athlete.foodLog = Array.isArray(athlete.foodLog) ? athlete.foodLog : [];
+      athlete.foodLog.push(entry);
+      if (athlete.foodLog.length > ingestBook.MAX_ENTRIES) {
+        athlete.foodLog = athlete.foodLog.slice(-ingestBook.MAX_ENTRIES);
+      }
+      undos.push(function () {
+        if (beforeLog) athlete.foodLog = beforeLog;
+        else delete athlete.foodLog;
+      });
+      applied = { kind: 'diary', entry: entry };
+    } else if (request.kind === 'recipe') {
+      const cleaned = ctx.cleanRecipeInput(request.payload, ctx.state.foods);
+      if (cleaned.error) return ctx.json(ctx.res, 409, { error: cleaned.error });
+      const recipe = Object.assign({
+        id: 'r_' + crypto.randomBytes(4).toString('hex'),
+        created: Date.now(),
+        ownerId: athlete.id,
+        visibility: 'private'
+      }, cleaned.recipe, {
+        macros: recipeBook.computeMacros(cleaned.recipe, ctx.state.foods)
+      });
+      const beforeRecipes = Array.isArray(ctx.state.recipes) ? ctx.state.recipes.slice() : null;
+      ctx.state.recipes = Array.isArray(ctx.state.recipes) ? ctx.state.recipes : [];
+      ctx.state.recipes.push(recipe);
+      undos.push(function () {
+        if (beforeRecipes) ctx.state.recipes = beforeRecipes;
+        else delete ctx.state.recipes;
+      });
+      applied = { kind: 'recipe', recipe: recipe };
+    } else if (request.kind === 'plan') {
+      const presets = nutritionBook.normalizePresets(ctx.state.nutritionPresets, ctx.state.schemes);
+      const result = nutritionBook.changeLoad(athlete, ctx.state.schemes, presets, {
+        index: Number(request.payload.index),
+        load: String(request.payload.load || '')
+      });
+      if (result.error) return ctx.json(ctx.res, 409, { error: result.error });
+      if (result.changed) {
+        const beforeDay = Array.isArray(athlete.dayLoad) ? athlete.dayLoad.slice() : null;
+        const beforeWeek = Array.isArray(athlete.week) ? athlete.week.slice() : null;
+        const beforeReviews = Array.isArray(ctx.state.nutritionReviews) ? ctx.state.nutritionReviews.slice() : null;
+        athlete.dayLoad = result.loads;
+        athlete.week = result.week;
+        if (result.significant) {
+          ctx.state.nutritionReviews = nutritionBook.queueReview(
+            Array.isArray(ctx.state.nutritionReviews) ? ctx.state.nutritionReviews : [],
+            athlete,
+            result,
+            result.schemeBefore,
+            ctx.today,
+            Number(request.payload.index),
+            Date.now()
+          );
+        }
+        undos.push(function () {
+          if (beforeDay) athlete.dayLoad = beforeDay;
+          else delete athlete.dayLoad;
+          if (beforeWeek) athlete.week = beforeWeek;
+          else delete athlete.week;
+          if (beforeReviews) ctx.state.nutritionReviews = beforeReviews;
+          else delete ctx.state.nutritionReviews;
+        });
+        applied = {
+          kind: 'plan',
+          changed: true,
+          day: Number(request.payload.index),
+          load: String(request.payload.load || ''),
+          significant: !!result.significant
+        };
+      } else {
+        applied = {
+          kind: 'plan',
+          changed: false,
+          day: Number(request.payload.index),
+          load: String(request.payload.load || '')
+        };
+      }
+    } else if (request.kind === 'race') {
+      const raceId = String(request.payload && request.payload.raceId || '');
+      const currentList = list(athlete.raceStrategies);
+      const index = currentList.findIndex(function (row) { return row && row.id === raceId; });
+      const current = index >= 0 ? currentList[index] : null;
+      if (!current || current.status !== 'approved') {
+        return ctx.json(ctx.res, 409, {
+          error: 'il piano gara non è più approvato o non esiste: la richiesta non si applica',
+          code: 'assistant-race-changed'
+        });
+      }
+      if (Number(current.version) !== Number(request.payload && request.payload.version)) {
+        return ctx.json(ctx.res, 409, {
+          error: 'il piano gara è cambiato dopo la richiesta: ricarica prima di confermare',
+          code: 'assistant-race-changed'
+        });
+      }
+      const cleaned = productBook.cleanRace(request.payload && request.payload.plan, ctx.today);
+      if (cleaned.error) {
+        return ctx.json(ctx.res, 409, { error: cleaned.error, code: 'assistant-race-invalid' });
+      }
+      const now = Date.now();
+      const next = Object.assign({}, cleaned.value, {
+        id: current.id,
+        version: (Number(current.version) || 0) + 1,
+        status: 'approved',
+        approvedBy: String(current.approvedBy || 'coach'),
+        approvedAt: Number(current.approvedAt) || now,
+        updatedAt: now,
+        author: 'assistente',
+        history: list(current.history).concat({ ...current, history: undefined }).slice(-10)
+      });
+      const beforeRace = Array.isArray(athlete.raceStrategies) ? athlete.raceStrategies.slice() : null;
+      athlete.raceStrategies = currentList.slice();
+      athlete.raceStrategies[index] = next;
+      undos.push(function () {
+        if (beforeRace) athlete.raceStrategies = beforeRace;
+        else delete athlete.raceStrategies;
+      });
+      applied = { kind: 'race', raceId: next.id, version: next.version, racePlan: racePlanView(next) };
+    } else {
+      return ctx.json(ctx.res, 400, { error: 'tipo di richiesta sconosciuto' });
+    }
+
+    request.status = assistant.STATUS.confirmed;
+    request.decidedAt = Date.now();
+    request.decidedBy = 'atleta';
+    const requester = String(request.requester || '');
+    const saved = await commit(ctx, function () {
+      ctx.state.assistantRequests = beforeRequests;
+      undos.forEach(function (fn) { fn(); });
+    }, {
+      role: 'assistente',
+      user: requester,
+      action: 'assistant.write',
+      target: athlete.id,
+      ip: ctx.ip || '',
+      ok: true,
+      meta: { kind: request.kind, requester: requester, access: request.accessId, request: request.id }
+    });
+    if (!saved) {
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito: nessuna modifica applicata, riprova' });
+    }
+    const payload = { ok: true, request: assistant.publicRequest(request), applied: applied };
+    if (request.kind === 'diary') {
+      payload.athleteId = athlete.id;
+      payload.foodLog = athlete.foodLog || [];
+      payload.hydration = athlete.hydration || [];
+    } else if (request.kind === 'recipe') {
+      payload.recipes = visibleRecipesFor(athlete, ctx.state);
+    } else if (request.kind === 'plan') {
+      payload.athleteId = athlete.id;
+      payload.dayLoad = athlete.dayLoad || [];
+      payload.week = athlete.week || [];
+    } else if (request.kind === 'race') {
+      payload.athleteId = athlete.id;
+      payload.raceStrategies = list(athlete.raceStrategies);
+    }
+    return ctx.json(ctx.res, 200, payload);
+  }
+
+  return ctx.json(ctx.res, 405, { error: 'operazione non consentita' });
+}
+
+module.exports = {
+  handle,
+  publicHandle,
+  TOOLS,
+  PROTOCOL_VERSION,
+  toolsFor,
+  notifyAssistantRequest,
+  noticeRequestText,
+  runExpiryReminders,
+  expiryNoticeText
+};

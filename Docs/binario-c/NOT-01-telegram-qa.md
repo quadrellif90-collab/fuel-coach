@@ -23,10 +23,13 @@ eseguirla.
   `getMe`/`getWebhookInfo` (URL, pending, ultimo errore).
 
 ### Collegamento guidato (coach / admin / atleta)
-1. Utente autenticato apre i propri canali e preme «Genera codice»
+1. Utente autenticato apre i propri canali e preme «Genera codice» oppure, se
+   atleta, **Profilo → Avvisi su Telegram → «Apri Telegram»**
    (`POST /api/channels/telegram-link`): codice monouso esadecimale 8 caratteri,
    scadenza **15 minuti**, salvato sul contatto del proprietario; risposta con
    codice, username bot e **deep link** `https://t.me/<bot>?start=<CODICE>`.
+   Dal profilo la scheda del bot si apre subito con il deep link; in Canali
+   resta anche il campo a mano del chat id come ripiego.
 2. L'utente apre il bot (deep link o manuale) e invia `/start CODICE`.
 3. Consegna via **webhook** `POST /api/channels/telegram/webhook`: verifica
    header `X-Telegram-Bot-Api-Secret-Token` (403 se errato), parsing
@@ -74,11 +77,12 @@ eseguirla.
   timeout 12 s; testo troncato a 4000 caratteri.
 
 ### Revoca / scollegamento
-- In Canali e notifiche, accanto a «Collegato», c'è il pulsante **«Scollega»**
-  (`x-telegram-unlink`): legge il contatto, azzera `telegramChatId` e spegne la
-  preferenza Telegram con `POST /api/channels/contact` (il resto del contatto
-  resta com'è). Lo stesso si può fare a mano dal contatto o sostituendo il
-  collegamento con un nuovo codice.
+- In Canali e notifiche e nel Profilo dell'atleta (accanto a «Telegram
+  collegato») c'è il pulsante **«Scollega»** (`x-telegram-unlink`): legge il
+  contatto, azzera `telegramChatId` e `telegramName` e spegne la preferenza
+  Telegram con `POST /api/channels/contact` (il resto del contatto resta com'è).
+  Lo stesso si può fare a mano dal contatto o sostituendo il collegamento con un
+  nuovo codice.
 - Dopo lo scollegamento: nessun invio Telegram (errore «Telegram non
   collegato»), messaggi in ingresso da quella chat ignorati (atleta non
   riconosciuto). Il bot resta avviato lato Telegram: l'utente può anche
@@ -121,7 +125,10 @@ eseguirla.
 - `test/telegram-webhook.test.js` (17/12/2026): dedup `update_id` (replay
   scartato, nota una volta), `/start CODICE` da un gruppo rifiutato (codice non
   consumato), messaggi da gruppi ignorati, collegamento da chat privata,
-  conferma dopo il salvataggio (segreto di prova, nessun bot vero).
+  conferma dopo il salvataggio (segreto di prova, nessun bot vero); un codice
+  sbagliato, scaduto o già usato non tocca il collegamento di un altro atleta.
+- `test/telegram-link.test.js` (5.71.0): rotta del profilo con codice monouso,
+  scadenza breve e deep link `https://t.me/<bot>?start=<codice>`.
 - Esito mirato binario C: vedi `STATO.md` (comandi e conteggi).
 
 ## 4. Checklist prova reale bot QA (da eseguire con autorizzazione proprietario)
