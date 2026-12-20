@@ -1,5 +1,33 @@
 # Changelog
 
+## 5.95.0
+
+- Creando un accesso per assistenti si sceglie anche il tetto delle richieste di scrittura in attesa fra 10, 20 e 50 (predefinito 20). Il server lo applica per quell’accesso con `429` e `Retry-After` quando finisce, e il riquadro «Accessi per assistenti» mostra il tetto scelto e quanto resta. Un accesso creato prima mantiene 20.
+
+## 5.94.0
+
+- Quando un accesso per assistenti resta sospeso da quattordici giorni, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso. Lo stesso accesso non lo ripete finché resta sospeso; il tocco apre il riquadro «Accessi per assistenti» e un accesso riattivato, revocato o ruotato non manda altri avvisi.
+
+## 5.93.0
+
+- Gli accessi per assistenti possono avere lo scope `tests:read` e lo strumento `get_tests`: legge i test dell’atleta (bioimpedenziometria e test di endurance) in un intervallo di date (gli ultimi centottanta giorni se manca), con data, tipo e valori principali. Restano fuori i test di altri atleti, i referti, gli allegati e le note; con il solo `tests:read` non si chiede nel diario e la lettura non scrive niente.
+
+## 5.92.0
+
+- Gli accessi per assistenti possono avere lo scope `calendar:write` e lo strumento `request_calendar_event`: chiede di aggiungere al calendario dell’atleta una seduta o un impegno per quell’atleta (titolo, tipo, data, ora e durata in minuti). Nel riquadro «Assistenti esterni» l’anteprima mostra titolo, data, ora, tipo e durata; senza conferma il calendario non cambia, un altro atleta resta fuori e la conferma scrive nel registro chi l’ha chiesta.
+
+## 5.91.0
+
+- Gli accessi per assistenti possono avere lo scope `activities:read` e lo strumento `get_activities`: legge le ultime attività dell’atleta in un intervallo di date (gli ultimi trenta giorni se manca), con data, tipo, durata in minuti, carico e fonte. Restano fuori le attività di altri atleti, i file GPX, gli allegati e le note; con il solo `activities:read` non si chiede nel diario e la lettura non scrive niente.
+
+## 5.90.0
+
+- Nel riquadro «Accessi per assistenti» ogni accesso mostra gli esiti delle proprie richieste di scrittura: confermate, rifiutate, ritirate e ancora in attesa, letti dall’archivio per quell’accesso come soli conteggi, senza il contenuto delle richieste; il numero di richieste in attesa resta quello del tetto.
+
+## 5.89.0
+
+- Gli accessi per assistenti possono avere lo scope `checkin:read` e lo strumento `get_checkins`: legge i check-in dell’atleta in un intervallo di date (gli ultimi quattordici giorni se manca), con data, peso, sonno, energia, frequenza a riposo, HRV e dolori. Restano fuori i check-in di altri atleti, gli esami del sangue, le visite e le note; con il solo `checkin:read` non si chiede nel diario e la lettura non scrive niente.
+
 ## 5.88.0
 
 - Gli accessi per assistenti possono avere lo scope `calendar:read` e lo strumento `get_calendar`: legge gli eventi del calendario dell’atleta in un intervallo di date (oggi e i prossimi sette giorni se manca), con titolo, tipo, data, ora, durata e se la seduta è segnata come fatta. Restano fuori gli eventi di altri atleti, gli allenamenti sincronizzati di altre persone, note, luogo, carico e dati di salute; non scrive niente.

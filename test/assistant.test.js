@@ -94,7 +94,7 @@ test('l’ultimo uso si aggiorna al massimo una volta al minuto', function () {
 test('il consenso e la versione sono dichiarati una volta sola', function () {
   assert.ok(A.CONSENT_TEXT.length > 80);
   assert.match(A.CONSENT_VERSION, /^\d{4}-\d{2}$/);
-  assert.deepEqual(A.SCOPE_KEYS, ['plan:read', 'diary:read', 'calendar:read', 'recipes:read', 'race:read', 'plan:write', 'diary:write', 'recipes:write', 'race:write']);
+  assert.deepEqual(A.SCOPE_KEYS, ['plan:read', 'diary:read', 'checkin:read', 'activities:read', 'tests:read', 'calendar:read', 'recipes:read', 'race:read', 'plan:write', 'diary:write', 'recipes:write', 'race:write', 'calendar:write']);
   const state = fresh();
   const made = A.createAccess(state, 'a1', { label: 'Claude', scopes: ['diary:read'] });
   assert.equal(made.access.consentVersion, A.CONSENT_VERSION);
@@ -110,6 +110,30 @@ test('il calendario ha il suo scope di lettura e non scrive', function () {
   assert.equal(A.scopeAllows(row, 'calendar:read'), true);
   assert.equal(A.scopeAllows(row, 'plan:read'), false);
   assert.ok(A.createRequest(state, row, 'diary', { foodName: 'Avena', kcal: 300 }, 3000).error, 'con il solo calendar:read non si chiede nel diario');
+});
+
+test('i check-in hanno il loro scope di lettura e non scrivono', function () {
+  const state = fresh();
+  const made = A.createAccess(state, 'a1', { label: 'Check-in', scopes: ['checkin:read'] }, 1000);
+  assert.equal(made.ok, true);
+  assert.deepEqual(made.access.scopes, ['checkin:read'], 'lo scope dei check-in è conservato');
+  const row = A.findAccess(state, made.token, 2000);
+  assert.equal(A.scopeAllows(row, 'checkin:read'), true);
+  assert.equal(A.scopeAllows(row, 'diary:read'), false);
+  assert.equal(A.scopeAllows(row, 'diary:write'), false);
+  assert.ok(A.createRequest(state, row, 'diary', { foodName: 'Avena', kcal: 300 }, 3000).error, 'con il solo checkin:read non si chiede nel diario');
+});
+
+test('le attività hanno il loro scope di lettura e non scrivono', function () {
+  const state = fresh();
+  const made = A.createAccess(state, 'a1', { label: 'Attività', scopes: ['activities:read'] }, 1000);
+  assert.equal(made.ok, true);
+  assert.deepEqual(made.access.scopes, ['activities:read'], 'lo scope delle attività è conservato');
+  const row = A.findAccess(state, made.token, 2000);
+  assert.equal(A.scopeAllows(row, 'activities:read'), true);
+  assert.equal(A.scopeAllows(row, 'checkin:read'), false);
+  assert.equal(A.scopeAllows(row, 'diary:write'), false);
+  assert.ok(A.createRequest(state, row, 'diary', { foodName: 'Avena', kcal: 300 }, 3000).error, 'con il solo activities:read non si chiede nel diario');
 });
 
 test('il piano gara ha i suoi scope: si legge con race:read e si chiede con race:write', function () {
@@ -353,6 +377,11 @@ test('il pannello degli accessi offre scadenza e rotazione', function () {
   assert.match(ui, /value="500"[^>]*>500 chiamate/, 'manca il tetto giornaliero di 500');
   assert.match(ui, /value="2000"[^>]*>2000 chiamate/, 'manca il tetto giornaliero di 2000');
   assert.match(ui, /dailyLimit: dailyLimit/, 'la creazione non manda il tetto giornaliero');
+  assert.match(ui, /id="assistantPending"/, 'manca la scelta del tetto delle richieste in attesa');
+  assert.match(ui, /value="10"[^>]*>10 richieste/, 'manca il tetto delle richieste in attesa di 10');
+  assert.match(ui, /value="20"[^>]*>20 richieste/, 'manca il tetto delle richieste in attesa di 20');
+  assert.match(ui, /value="50"[^>]*>50 richieste/, 'manca il tetto delle richieste in attesa di 50');
+  assert.match(ui, /pendingLimit: pendingLimit/, 'la creazione non manda il tetto delle richieste in attesa');
   assert.match(ui, /Client: non dichiarato/, 'manca il client non dichiarato nel riquadro');
   assert.match(ui, /a\.clientName/, 'il riquadro non legge il nome del client');
   assert.match(ui, /a\.clientVersion/, 'il riquadro non legge la versione del client');
@@ -422,6 +451,38 @@ test('ogni accesso ha un tetto di richieste in attesa e una richiesta respinta n
   const allowed = A.createRequest(state, access, 'diary', { foodName: 'Dopo', kcal: 100 }, t0 + 4000);
   assert.equal(allowed.ok, true);
   assert.equal(A.pendingCountForAccess(state, access.id), A.PENDING_PER_ACCESS);
+});
+
+test('il tetto delle richieste in attesa si sceglie fra 10, 20 e 50 e un accesso di prima mantiene 20', function () {
+  assert.deepEqual(A.PENDING_LIMITS, [10, 20, 50]);
+  assert.equal(A.DEFAULT_PENDING_LIMIT, 20);
+  const state = fresh();
+  const t0 = 1000000;
+  const plain = A.createAccess(state, 'a1', { label: 'Senza scelta', scopes: ['diary:write'], expiresInDays: 30 }, t0);
+  assert.equal(plain.access.pendingLimit, 20, 'senza scelta il tetto delle richieste in attesa è 20');
+  for (const limit of A.PENDING_LIMITS) {
+    const made = A.createAccess(state, 'a2', { label: 'Attesa ' + limit, scopes: ['diary:write'], expiresInDays: 30, pendingLimit: limit }, t0);
+    assert.equal(made.access.pendingLimit, limit, 'si sceglie il tetto delle richieste in attesa ' + limit);
+    assert.equal(state.assistantAccesses.find((row) => row.id === made.access.id).pendingLimit, limit, 'il tetto scelto resta nell’archivio');
+  }
+  assert.ok(A.createAccess(state, 'a1', { label: 'Tetto strano', scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 30 }, t0).error, 'un tetto diverso da 10, 20 o 50 si rifiuta');
+  assert.ok(A.createAccess(state, 'a1', { label: 'Tetto testo', scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 'tante' }, t0).error);
+  const old = { id: 'aa_old', athleteId: 'a1', label: 'Vecchio', scopes: ['diary:write'], createdAt: t0, pendingLimit: undefined };
+  assert.equal(A.publicAccess(old).pendingLimit, 20, 'un accesso creato prima mostra 20');
+  const chosen = A.createAccess(state, 'a2', { label: 'Da ruotare', scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 50 }, t0);
+  const rotated = A.rotateAccess(state, 'a2', chosen.access.id, t0 + 1000);
+  assert.equal(rotated.access.pendingLimit, 50, 'ruotare un accesso conserva il tetto delle richieste in attesa scelto');
+
+  const smallState = fresh();
+  const small = A.createAccess(smallState, 'a1', { label: 'Dieci', scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 10 }, t0);
+  const smallAccess = A.findAccess(smallState, small.token, t0 + 1000);
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal(A.createRequest(smallState, smallAccess, 'diary', { foodName: 'Voce ' + i, kcal: 100 }, t0 + 2000 + i).ok, true);
+  }
+  const blocked = A.createRequest(smallState, smallAccess, 'diary', { foodName: 'Oltre', kcal: 100 }, t0 + 3000);
+  assert.equal(blocked.status, 429, 'oltre il tetto scelto di 10 la richiesta si rifiuta');
+  assert.equal(blocked.code, 'assistant-pending-limit');
+  assert.ok(blocked.retryAfter > 0, 'il 429 delle richieste porta Retry-After');
 });
 
 test('una richiesta in attesa scade dopo sette giorni senza consumare il tetto', function () {
@@ -534,6 +595,44 @@ test('il riquadro degli accessi mostra il tetto e quanto resta', function () {
   assert.match(ui, /dailyRemaining/, 'manca il calcolo delle chiamate rimaste oggi');
   assert.match(ui, /callsPerDay/, 'manca il tetto giornaliero dal server');
   assert.match(ui, /pendingRemaining/, 'manca il calcolo delle richieste rimaste');
+});
+
+test('gli esiti delle richieste di un accesso sono solo conteggi e non mescolano gli accessi', function () {
+  const state = fresh();
+  const t0 = 1000000;
+  const one = A.createAccess(state, 'a1', { label: 'Scrive', scopes: ['diary:write'], expiresInDays: 30 }, t0);
+  const two = A.createAccess(state, 'a1', { label: 'Altro', scopes: ['diary:write'], expiresInDays: 30 }, t0);
+  const first = A.findAccess(state, one.token, t0 + 1);
+  const second = A.findAccess(state, two.token, t0 + 1);
+  const confirmed = A.createRequest(state, first, 'diary', { foodName: 'Confermata', kcal: 300 }, t0 + 1000).request;
+  const rejected = A.createRequest(state, first, 'diary', { foodName: 'Rifiutata', kcal: 200 }, t0 + 2000).request;
+  const withdrawn = A.createRequest(state, first, 'diary', { foodName: 'Ritirata', kcal: 100 }, t0 + 3000).request;
+  A.createRequest(state, first, 'diary', { foodName: 'In attesa', kcal: 150 }, t0 + 4000);
+  A.createRequest(state, second, 'diary', { foodName: 'Altro accesso', kcal: 250 }, t0 + 5000);
+  A.findRequest(state, 'a1', confirmed.id).status = A.STATUS.confirmed;
+  A.findRequest(state, 'a1', rejected.id).status = A.STATUS.rejected;
+  A.findRequest(state, 'a1', withdrawn.id).status = A.STATUS.withdrawn;
+  const outcomes = A.requestOutcomesForAccess(state, first.id);
+  assert.deepEqual(outcomes, { confirmed: 1, rejected: 1, withdrawn: 1, pending: 1 }, 'gli esiti contano confermate, rifiutate, ritirate e in attesa');
+  assert.ok(Object.values(outcomes).every(function (value) { return typeof value === 'number'; }), 'sono solo conteggi');
+  assert.equal(JSON.stringify(outcomes).includes('Confermata'), false, 'senza il contenuto delle richieste');
+  assert.deepEqual(A.requestOutcomesForAccess(state, second.id), { confirmed: 0, rejected: 0, withdrawn: 0, pending: 1 }, 'un altro accesso ha i propri conteggi');
+  assert.deepEqual(A.requestOutcomesForAccess(state, 'aa_inventato'), { confirmed: 0, rejected: 0, withdrawn: 0, pending: 0 });
+  assert.equal(A.pendingCountForAccess(state, first.id), 1, 'il numero di richieste in attesa resta quello del tetto');
+});
+
+test('il riquadro degli accessi mostra gli esiti delle richieste per accesso', function () {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'extras-assistants.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'routes', 'assistant.js'), 'utf8');
+  assert.match(routes, /requestOutcomesForAccess\(/, 'il server non legge gli esiti per accesso');
+  assert.match(routes, /outcomes: outcomes/, 'le rotte non portano gli esiti dell’accesso');
+  assert.match(ui, /Esiti delle richieste:/, 'il riquadro non mostra gli esiti delle richieste');
+  assert.match(ui, /confermate · /, 'manca il conteggio delle richieste confermate');
+  assert.match(ui, /rifiutate · /, 'manca il conteggio delle richieste rifiutate');
+  assert.match(ui, /ritirate · /, 'manca il conteggio delle richieste ritirate');
+  assert.match(ui, /in attesa<\/div>/, 'manca il conteggio delle richieste in attesa');
+  assert.match(ui, /a\.outcomes/, 'il riquadro non legge gli esiti dell’accesso');
+  assert.match(ui, /outcomePending/, 'il riquadro non legge le richieste in attesa dagli esiti');
 });
 
 test('l’assistente legge il piano gara approvato e ne chiede un cambio con anteprima', function () {

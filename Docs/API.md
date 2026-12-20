@@ -102,6 +102,9 @@ sola volta**; nell'archivio resta la sua impronta SHA-256.
 |---|---|
 | `plan:read` | leggere il piano di oggi e della settimana |
 | `diary:read` | leggere diario e idratazione |
+| `checkin:read` | leggere i check-in dell'atleta (peso, sonno, energia, frequenza a riposo, HRV e dolori) |
+| `activities:read` | leggere le attività dell'atleta (data, tipo, durata in minuti, carico e fonte) |
+| `tests:read` | leggere i test dell'atleta (bioimpedenziometria e test di endurance) |
 | `calendar:read` | leggere gli eventi del calendario degli allenamenti dell'atleta |
 | `recipes:read` | leggere il catalogo condiviso e le proprie ricette |
 | `race:read` | leggere il piano gara approvato dell'atleta |
@@ -109,6 +112,7 @@ sola volta**; nell'archivio resta la sua impronta SHA-256.
 | `diary:write` | chiedere una voce nel diario |
 | `recipes:write` | chiedere una ricetta personale |
 | `race:write` | chiedere un cambio al piano gara approvato |
+| `calendar:write` | chiedere di aggiungere una seduta o un impegno al calendario dell'atleta |
 
 Il server MCP risponde a `POST /api/mcp` in JSON-RPC 2.0 (metodi `initialize`,
 `tools/list`, `tools/call`) con l'header `Authorization: Bearer <token>`. Non usa
@@ -131,12 +135,15 @@ scope, scadenza, tetto e client restano quelli. «Riattiva»
 funzionano anche su un accesso sospeso, e il nuovo accesso nato dalla rotazione
 non è sospeso.
 
-Gli strumenti sono `get_plan`, `get_diary`, `get_calendar` (legge gli eventi del
-calendario dell'atleta in un intervallo di date), `list_recipes`,
+Gli strumenti sono `get_plan`, `get_diary`, `get_checkins` (legge i check-in
+dell'atleta in un intervallo di date), `get_activities` (legge le ultime
+attività dell'atleta in un intervallo di date), `get_tests` (legge i test
+dell'atleta in un intervallo di date), `get_calendar` (legge gli
+eventi del calendario dell'atleta in un intervallo di date), `list_recipes`,
 `get_race_plan` (legge il piano gara approvato, senza bozze né piani di altri
 atleti), e le richieste `request_diary_entry`, `request_recipe`,
-`request_plan_change`, `request_race_change`; `list_requests` dice l'esito delle
-richieste fatte con quell'accesso.
+`request_plan_change`, `request_race_change`, `request_calendar_event`;
+`list_requests` dice l'esito delle richieste fatte con quell'accesso.
 
 Con `get_calendar` l'assistente legge gli eventi del calendario dell'atleta in un
 intervallo (`from` e `to`, AAAA-MM-GG): senza intervallo legge oggi e i prossimi
@@ -146,14 +153,45 @@ seduta è segnata come fatta; restano fuori le note, il luogo, il carico, gli
 eventi di altri atleti e gli allenamenti sincronizzati di altre persone, e non
 scrive niente.
 
+Con `get_checkins` l'assistente legge i check-in dell'atleta in un intervallo
+(`from` e `to`, AAAA-MM-GG): senza intervallo legge gli ultimi quattordici
+giorni; con la sola data iniziale o finale completa quattordici giorni
+dall'altra parte. Restituisce data, peso, sonno, energia, frequenza a riposo,
+HRV e dolori; restano fuori le note, gli esami del sangue, le visite e i
+check-in di altri atleti, e non scrive niente. Con il solo `checkin:read` non si
+chiedono voci nel diario.
+
+Con `get_activities` l'assistente legge le ultime attività dell'atleta in un
+intervallo (`from` e `to`, AAAA-MM-GG): senza intervallo legge gli ultimi
+trenta giorni; con la sola data iniziale o finale completa trenta giorni
+dall'altra parte. Restituisce data, tipo, durata in minuti, carico e fonte;
+restano fuori le attività di altri atleti, i file GPX, gli allegati, le note e
+gli altri campi, e non scrive niente. Con il solo `activities:read` non si
+chiedono voci nel diario.
+
+Con `get_tests` l'assistente legge i test dell'atleta (bioimpedenziometria e
+test di endurance) in un intervallo (`from` e `to`, AAAA-MM-GG): senza
+intervallo legge gli ultimi centottanta giorni; con la sola data iniziale o
+finale completa centottanta giorni dall'altra parte. Restituisce data, tipo e
+valori principali di ogni test; restano fuori i test di altri atleti, i referti,
+gli allegati, le note, gli esami del sangue e le visite, e non scrive niente.
+Con il solo `tests:read` non si chiedono voci nel diario.
+
 Le scritture non entrano subito: `request_diary_entry`, `request_recipe`,
-`request_plan_change` e `request_race_change` creano una **richiesta in
-attesa**. L'atleta la conferma o la rifiuta dall'app; solo la conferma scrive
-nel diario, nelle ricette, nel piano o nel piano gara. Senza conferma non
-cambia niente. Per il piano gara la richiesta porta l'identificativo, la
-versione e i valori proposti: se nel frattempo il piano è cambiato o non è più
-approvato, la conferma risponde `409` e non applica niente; alla conferma la
-versione sale di uno e l'approvazione del coach resta.
+`request_plan_change`, `request_race_change` e `request_calendar_event`
+creano una **richiesta in attesa**. L'atleta la conferma o la rifiuta dall'app;
+solo la conferma scrive nel diario, nelle ricette, nel piano, nel piano gara o
+nel calendario. Senza conferma non cambia niente. Per il piano gara la richiesta
+porta l'identificativo, la versione e i valori proposti: se nel frattempo il
+piano è cambiato o non è più approvato, la conferma risponde `409` e non applica
+niente; alla conferma la versione sale di uno e l'approvazione del coach resta.
+`request_calendar_event` chiede di aggiungere al calendario dell'atleta una
+seduta o un impegno per quell'atleta (titolo, tipo, data, ora e durata in
+minuti; tipo allenamento, ora 08:00 e durata 0 se mancano): l'anteprima nel
+riquadro «Assistenti esterni» mostra titolo, data, ora, tipo e durata, senza
+conferma il calendario non cambia, un altro atleta resta fuori e alla conferma
+l'evento entra solo per l'atleta dell'accesso, con chi l'ha chiesta nel
+registro.
 
 Ogni richiesta in attesa scade dopo sette giorni: passa a «ritirata» come alla
 revoca, sparisce dall'elenco del riquadro «Assistenti esterni» e la conferma
@@ -167,18 +205,30 @@ consenso esplicito dell'atleta (`consent: true`).
 
 Ogni accesso ha un tetto di chiamate MCP al minuto (30) e al giorno (100, 500 o
 2000, scelto creando l'accesso con `dailyLimit`; predefinito 500, e un accesso
-creato prima mantiene 500) e di richieste di scrittura in attesa: oltre il
-tetto il server risponde `429` con `Retry-After`, senza toccare l'archivio; una
-chiamata o una richiesta respinta non consuma il tetto. Il tetto giornaliero si
-rinnova alla mezzanotte italiana e oltre il tetto il `Retry-After` dice quanto
-manca alla mezzanotte. Il riquadro «Accessi per assistenti» mostra per ogni
-accesso il tetto al minuto, quello giornaliero scelto e quanto resta.
+creato prima mantiene 500) e di richieste di scrittura in attesa (10, 20 o 50,
+scelto creando l'accesso con `pendingLimit`; predefinito 20, e un accesso creato
+prima mantiene 20): oltre il tetto il server risponde `429` con `Retry-After`,
+senza toccare l'archivio; una chiamata o una richiesta respinta non consuma il
+tetto. Il tetto giornaliero si rinnova alla mezzanotte italiana e oltre il tetto
+il `Retry-After` dice quanto manca alla mezzanotte. Il riquadro «Accessi per
+assistenti» mostra per ogni accesso il tetto al minuto, quello giornaliero
+scelto, il tetto delle richieste in attesa scelto e quanto resta.
 
 Quando le chiamate del giorno arrivano al 90% del tetto (90 su 100, 450 su 500,
 1800 su 2000), l'atleta riceve un avviso in app (e Web Push se lo ha attivato)
 con il nome dell'accesso e quante chiamate restano; lo stesso accesso non lo
 ripete nello stesso giorno e oltre il tetto non nasce un altro avviso. Il tocco
 apre il riquadro «Accessi per assistenti».
+
+Un accesso sospeso da quattordici giorni fa nascere un avviso in app (e Web
+Push se lo ha attivato) con il nome dell'accesso; lo stesso accesso non lo
+ripete finché resta sospeso, e un accesso riattivato, revocato o ruotato non
+manda altri avvisi. Il tocco apre il riquadro «Accessi per assistenti».
+
+Il riquadro mostra anche, per ogni accesso, gli esiti delle sue richieste di
+scrittura come soli conteggi: confermate, rifiutate, ritirate e ancora in attesa,
+letti dall'archivio per quell'accesso e senza il contenuto delle richieste. Il
+numero delle richieste in attesa resta quello del tetto.
 
 | Stato | Significato |
 |---|---|

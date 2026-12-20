@@ -10,18 +10,22 @@
 const crypto = require('crypto');
 
 const CONSENT_VERSION = '2026-12';
-const CONSENT_TEXT = 'Collegando un assistente esterno, Fuel Coach gli permette di leggere solo i dati scelti e di chiedere modifiche al diario, alle ricette, al piano e al piano gara. Ogni modifica entra solo dopo la tua conferma nell’app; il registro dice chi l’ha chiesta. Puoi revocare l’accesso quando vuoi.';
+const CONSENT_TEXT = 'Collegando un assistente esterno, Fuel Coach gli permette di leggere solo i dati scelti e di chiedere modifiche al diario, alle ricette, al piano, al piano gara e al calendario. Ogni modifica entra solo dopo la tua conferma nell’app; il registro dice chi l’ha chiesta. Puoi revocare l’accesso quando vuoi.';
 
 const SCOPES = [
   { key: 'plan:read', label: 'Leggere il piano', action: 'read' },
   { key: 'diary:read', label: 'Leggere il diario', action: 'read' },
+  { key: 'checkin:read', label: 'Leggere i check-in', action: 'read' },
+  { key: 'activities:read', label: 'Leggere le attività', action: 'read' },
+  { key: 'tests:read', label: 'Leggere i test', action: 'read' },
   { key: 'calendar:read', label: 'Leggere il calendario degli allenamenti', action: 'read' },
   { key: 'recipes:read', label: 'Leggere le ricette', action: 'read' },
   { key: 'race:read', label: 'Leggere il piano gara approvato', action: 'read' },
   { key: 'plan:write', label: 'Chiedere modifiche al piano', action: 'write' },
   { key: 'diary:write', label: 'Chiedere voci nel diario', action: 'write' },
   { key: 'recipes:write', label: 'Chiedere ricette', action: 'write' },
-  { key: 'race:write', label: 'Chiedere modifiche al piano gara', action: 'write' }
+  { key: 'race:write', label: 'Chiedere modifiche al piano gara', action: 'write' },
+  { key: 'calendar:write', label: 'Chiedere eventi nel calendario', action: 'write' }
 ];
 const SCOPE_KEYS = SCOPES.map(function (row) { return row.key; });
 
@@ -30,6 +34,7 @@ const EXPIRY_DAYS = [30, 90, 365];
 const DEFAULT_EXPIRY_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRY_NOTICE_DAYS = 7;
+const PAUSED_NOTICE_DAYS = 14;
 const REQUEST_EXPIRY_DAYS = 7;
 const REQUEST_EXPIRY_MS = REQUEST_EXPIRY_DAYS * DAY_MS;
 const MCP_PER_MINUTE = 30;
@@ -38,13 +43,15 @@ const DAILY_LIMITS = [100, 500, 2000];
 const DEFAULT_DAILY_LIMIT = MCP_PER_DAY;
 const DAILY_NOTICE_SHARE = 90;
 const PENDING_PER_ACCESS = 20;
+const PENDING_LIMITS = [10, 20, 50];
+const DEFAULT_PENDING_LIMIT = PENDING_PER_ACCESS;
 const MAX_ACCESSES = 20;
 const MAX_LABEL = 60;
 const MAX_CLIENT_NAME = 60;
 const MAX_CLIENT_VERSION = 40;
 const MAX_PENDING = 50;
 const MAX_CLOSED = 50;
-const REQUEST_KINDS = ['diary', 'recipe', 'plan', 'race'];
+const REQUEST_KINDS = ['diary', 'recipe', 'plan', 'race', 'calendar'];
 const STATUS = {
   pending: 'in-attesa',
   confirmed: 'confermata',
@@ -85,6 +92,14 @@ function cleanDailyLimit(value) {
   if (value === undefined || value === null || value === '') return DEFAULT_DAILY_LIMIT;
   const limit = Number(value);
   return DAILY_LIMITS.indexOf(limit) >= 0 ? limit : 0;
+}
+
+/* Il tetto delle richieste di scrittura in attesa si sceglie fra 10, 20 e 50:
+   senza scelta vale 20, come per un accesso creato prima. */
+function cleanPendingLimit(value) {
+  if (value === undefined || value === null || value === '') return DEFAULT_PENDING_LIMIT;
+  const limit = Number(value);
+  return PENDING_LIMITS.indexOf(limit) >= 0 ? limit : 0;
 }
 
 /* Il tetto giornaliero al 90%: raggiunto questo numero di chiamate del giorno
@@ -134,6 +149,7 @@ function publicAccess(row) {
     revokedAt: Number(row.revokedAt) || 0,
     pausedAt: Number(row.pausedAt) || 0,
     dailyLimit: cleanDailyLimit(row.dailyLimit) || DEFAULT_DAILY_LIMIT,
+    pendingLimit: cleanPendingLimit(row.pendingLimit) || DEFAULT_PENDING_LIMIT,
     clientName: cleanClientPart(row.clientName, MAX_CLIENT_NAME),
     clientVersion: cleanClientPart(row.clientVersion, MAX_CLIENT_VERSION)
   };
@@ -170,6 +186,24 @@ function expiringAccesses(state, now) {
     const expiresAt = Number(row.expiresAt) || 0;
     if (!expiresAt || expiresAt <= at) return false;
     return expiresAt - at <= limit;
+  }).map(function (row) {
+    return Object.assign({ athleteId: String(row.athleteId || '') }, publicAccess(row));
+  });
+}
+
+/* Accessi sospesi da almeno quattordici giorni: servono per l'avviso di
+   sospensione lunga. Un accesso riattivato, revocato, ruotato o scaduto non
+   c'è, perché non è più sospeso. */
+function pausedAccesses(state, now) {
+  const at = nowOf(now);
+  expireAccesses(state, at);
+  const limit = PAUSED_NOTICE_DAYS * DAY_MS;
+  return list(state && state.assistantAccesses).filter(function (row) {
+    if (!row || !row.id || row.revokedAt || row.expiredAt) return false;
+    const pausedAt = Number(row.pausedAt) || 0;
+    const expiresAt = Number(row.expiresAt) || 0;
+    if (!pausedAt || (expiresAt && expiresAt <= at)) return false;
+    return at - pausedAt >= limit;
   }).map(function (row) {
     return Object.assign({ athleteId: String(row.athleteId || '') }, publicAccess(row));
   });
@@ -285,6 +319,8 @@ function createAccess(state, athleteId, input, now) {
   if (!expiresInDays) return { error: 'la scadenza deve essere di 30, 90 o 365 giorni' };
   const dailyLimit = cleanDailyLimit(source.dailyLimit);
   if (!dailyLimit) return { error: 'il tetto giornaliero deve essere di 100, 500 o 2000 chiamate' };
+  const pendingLimit = cleanPendingLimit(source.pendingLimit);
+  if (!pendingLimit) return { error: 'il tetto delle richieste in attesa deve essere di 10, 20 o 50' };
   ensureLists(state);
   const at = nowOf(now);
   expireAccesses(state, at);
@@ -308,7 +344,8 @@ function createAccess(state, athleteId, input, now) {
     expiredAt: 0,
     revokedAt: 0,
     pausedAt: 0,
-    dailyLimit: dailyLimit
+    dailyLimit: dailyLimit,
+    pendingLimit: pendingLimit
   };
   state.assistantAccesses.push(row);
   pruneAccesses(state, owner);
@@ -379,6 +416,7 @@ function rotateAccess(state, athleteId, id, now) {
     revokedAt: 0,
     pausedAt: 0,
     dailyLimit: cleanDailyLimit(old.dailyLimit) || DEFAULT_DAILY_LIMIT,
+    pendingLimit: cleanPendingLimit(old.pendingLimit) || DEFAULT_PENDING_LIMIT,
     rotatedFrom: old.id
   };
   old.revokedAt = at;
@@ -450,6 +488,11 @@ function summaryOf(kind, payload) {
     return 'Piano gara «' + String(plan.title || '') + '» · ' + String(plan.date || '') +
       ' · ' + list(plan.rows).length + ' rifornimenti';
   }
+  if (kind === 'calendar') {
+    return 'Calendario · «' + String(row.title || 'Evento') + '» · ' + String(row.date || '') +
+      (row.time ? ' ' + String(row.time) : '') +
+      (Number(row.minutes) ? ' · ' + Math.round(Number(row.minutes)) + ' min' : '');
+  }
   return '';
 }
 
@@ -473,6 +516,21 @@ function pendingCountForAccess(state, accessId) {
   return list(state && state.assistantRequests).filter(function (row) {
     return row && row.accessId === wanted && row.status === STATUS.pending;
   }).length;
+}
+
+/* Esiti delle richieste di scrittura di un accesso, letti dall'archivio: solo
+   conteggi per stato, senza il contenuto delle richieste. */
+function requestOutcomesForAccess(state, accessId) {
+  const wanted = String(accessId || '');
+  const counts = { confirmed: 0, rejected: 0, withdrawn: 0, pending: 0 };
+  list(state && state.assistantRequests).forEach(function (row) {
+    if (!row || row.accessId !== wanted) return;
+    if (row.status === STATUS.confirmed) counts.confirmed += 1;
+    else if (row.status === STATUS.rejected) counts.rejected += 1;
+    else if (row.status === STATUS.withdrawn) counts.withdrawn += 1;
+    else if (row.status === STATUS.pending) counts.pending += 1;
+  });
+  return counts;
 }
 
 function pendingRequestsFor(state, athleteId, now) {
@@ -516,7 +574,8 @@ function createRequest(state, access, kind, payload, now) {
   const pendingAccess = list(state && state.assistantRequests).filter(function (row) {
     return row && row.accessId === access.id && row.status === STATUS.pending && !requestExpired(row, at);
   });
-  if (pendingAccess.length >= PENDING_PER_ACCESS) {
+  const pendingLimit = cleanPendingLimit(access.pendingLimit) || DEFAULT_PENDING_LIMIT;
+  if (pendingAccess.length >= pendingLimit) {
     return {
       error: 'tetto di richieste in attesa raggiunto per questo accesso: confermane o rifiutane qualcuna nell’app',
       status: 429,
@@ -574,6 +633,7 @@ module.exports = {
   EXPIRY_DAYS,
   DEFAULT_EXPIRY_DAYS,
   EXPIRY_NOTICE_DAYS,
+  PAUSED_NOTICE_DAYS,
   REQUEST_EXPIRY_DAYS,
   MCP_PER_MINUTE,
   MCP_PER_DAY,
@@ -581,6 +641,8 @@ module.exports = {
   DEFAULT_DAILY_LIMIT,
   DAILY_NOTICE_SHARE,
   PENDING_PER_ACCESS,
+  PENDING_LIMITS,
+  DEFAULT_PENDING_LIMIT,
   MAX_ACCESSES,
   MAX_LABEL,
   MAX_PENDING,
@@ -591,6 +653,7 @@ module.exports = {
   cleanScopes,
   cleanExpiryDays,
   cleanDailyLimit,
+  cleanPendingLimit,
   dailyNoticeAt,
   cleanClientPart,
   recordClient,
@@ -603,6 +666,7 @@ module.exports = {
   expireAccesses,
   expireRequests,
   expiringAccesses,
+  pausedAccesses,
   accessByToken: accessFor,
   findAccess,
   touchAccess,
@@ -614,6 +678,7 @@ module.exports = {
   resumeAccess,
   publicRequest,
   pendingCountForAccess,
+  requestOutcomesForAccess,
   pendingRequestsFor,
   requestsForAccess,
   findRequest,

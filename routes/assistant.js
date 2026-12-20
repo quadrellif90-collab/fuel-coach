@@ -254,6 +254,45 @@ const TOOLS = [
     }
   },
   {
+    name: 'get_checkins',
+    scope: 'checkin:read',
+    description: 'Legge i check-in dell’atleta in un intervallo di date (gli ultimi quattordici giorni se manca): data, peso, sonno, energia, frequenza a riposo, HRV e dolori. Non vede i check-in di altri atleti, gli esami del sangue né le visite.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Data iniziale AAAA-MM-GG (facoltativa; senza, tredici giorni prima della data finale o di oggi)' },
+        to: { type: 'string', description: 'Data finale AAAA-MM-GG (facoltativa; senza, oggi)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_activities',
+    scope: 'activities:read',
+    description: 'Legge le ultime attività dell’atleta in un intervallo di date (gli ultimi trenta giorni se manca): data, tipo, durata in minuti, carico e fonte. Non vede le attività di altri atleti, i file GPX né gli allegati, e non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Data iniziale AAAA-MM-GG (facoltativa; senza, ventinove giorni prima della data finale o di oggi)' },
+        to: { type: 'string', description: 'Data finale AAAA-MM-GG (facoltativa; senza, oggi)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_tests',
+    scope: 'tests:read',
+    description: 'Legge i test dell’atleta (bioimpedenziometria e test di endurance) in un intervallo di date (gli ultimi centottanta giorni se manca): data, tipo e valori principali. Non vede i test di altri atleti, né referti, allegati o note, e non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Data iniziale AAAA-MM-GG (facoltativa; senza, centosettantanove giorni prima della data finale o di oggi)' },
+        to: { type: 'string', description: 'Data finale AAAA-MM-GG (facoltativa; senza, oggi)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_recipes',
     scope: 'recipes:read',
     description: 'Elenca le ricette visibili all’atleta: il catalogo condiviso e le sue ricette personali. Non vede le ricette private di altri atleti.',
@@ -381,6 +420,23 @@ const TOOLS = [
     }
   },
   {
+    name: 'request_calendar_event',
+    scope: 'calendar:write',
+    description: 'Chiede di aggiungere al calendario dell’atleta una seduta o un impegno per quell’atleta: titolo, tipo, data, ora e durata in minuti. L’evento entra solo dopo la conferma nell’app: senza conferma il calendario non cambia.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Titolo della seduta o dell’impegno' },
+        type: { type: 'string', enum: calendarBook.TYPES.map(function (t) { return t.key; }), description: 'Tipo di evento (facoltativo; senza, allenamento)' },
+        date: { type: 'string', description: 'Data AAAA-MM-GG' },
+        time: { type: 'string', description: 'Ora di inizio HH:MM (facoltativa; senza, 08:00)' },
+        minutes: { type: 'number', description: 'Durata in minuti (facoltativa)' }
+      },
+      required: ['title', 'date'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_requests',
     scope: '',
     description: 'Elenca le richieste di scrittura inviate con questo accesso e il loro esito (in attesa, confermata, rifiutata, ritirata).',
@@ -461,6 +517,16 @@ function previewOf(ctx, athlete, request) {
       rows: after.rows,
       version: Number(payload.version) || 0,
       changes: racePlanChanges(before, after)
+    };
+  }
+  if (request.kind === 'calendar') {
+    return {
+      kind: 'calendar',
+      title: String(payload.title || ''),
+      type: String(payload.type || 'allenamento'),
+      date: String(payload.date || ''),
+      time: String(payload.time || ''),
+      minutes: Number(payload.minutes) || 0
     };
   }
   return null;
@@ -629,7 +695,8 @@ function rateRollback(accessId, hitId) {
 function accessWithLimits(ctx, athlete, access) {
   const rate = rateStatus(access, Date.now());
   const pending = assistant.pendingCountForAccess(ctx.state, access.id);
-  const pendingLimit = assistant.PENDING_PER_ACCESS;
+  const pendingLimit = assistant.cleanPendingLimit(access.pendingLimit) || assistant.DEFAULT_PENDING_LIMIT;
+  const outcomes = assistant.requestOutcomesForAccess(ctx.state, access.id);
   return Object.assign({}, access, {
     rateLimit: rate.limit,
     rateUsed: rate.used,
@@ -641,7 +708,8 @@ function accessWithLimits(ctx, athlete, access) {
     dailyRetryAfter: rate.dailyRetryAfter,
     pendingLimit: pendingLimit,
     pendingCount: pending,
-    pendingRemaining: Math.max(0, pendingLimit - pending)
+    pendingRemaining: Math.max(0, pendingLimit - pending),
+    outcomes: outcomes
   });
 }
 
@@ -701,6 +769,10 @@ function noticeRequestText(access, preview) {
     what = 'un cambio al piano gara: «' + String(preview.title || '') + '» · ' +
       String(preview.date || '') + (preview.start ? ' · ' + String(preview.start) : '') +
       (changes ? ' · ' + changes : '');
+  } else if (preview && preview.kind === 'calendar') {
+    what = 'una seduta nel calendario: «' + String(preview.title || '') + '» · ' +
+      String(preview.date || '') + (preview.time ? ' alle ' + String(preview.time) : '') +
+      (Number(preview.minutes) ? ' · ' + Number(preview.minutes) + ' min' : '');
   }
   return ('Accesso «' + label + '» chiede ' + what +
     '. Apri Diario → Assistenti esterni per confermare o rifiutare.').slice(0, 400);
@@ -765,6 +837,47 @@ function runExpiryReminders(ctx, now) {
       expiresAt: expiresAt,
       date: date,
       days: days
+    });
+    sent += 1;
+  });
+  return { sent: sent, swept: !!swept.changed };
+}
+
+function pausedNoticeText(access, pausedAt, now) {
+  const label = String(access && access.label || 'Assistente');
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const days = Math.max(1, Math.floor((at - (Number(pausedAt) || at)) / (24 * 60 * 60 * 1000)));
+  return ('L’accesso «' + label + '» è sospeso da ' + days +
+    ' giorni. Apri Diario → Accessi per assistenti per riattivarlo o revocarlo.').slice(0, 400);
+}
+
+/* Un accesso sospeso da quattordici giorni fa nascere un avviso per l'atleta
+   (in app e Web Push se attivo), una volta per sospensione: lo stesso accesso
+   non lo ripete finché resta sospeso e un accesso riattivato, revocato o
+   ruotato non manda altri avvisi. */
+function runPausedReminders(ctx, now) {
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  if (!ctx || !ctx.state) return { sent: 0, swept: false };
+  if (!Array.isArray(ctx.state.notifications)) ctx.state.notifications = [];
+  const swept = assistant.expireAccesses(ctx.state, at);
+  const due = assistant.pausedAccesses(ctx.state, at);
+  let sent = 0;
+  due.forEach(function (row) {
+    const pausedAt = Number(row.pausedAt) || 0;
+    const existing = ctx.state.notifications.find(function (item) {
+      return item && item.kind === 'assistant-paused' && item.meta &&
+        String(item.meta.accessId || '') === String(row.id) &&
+        (!item.meta.pausedAt || Number(item.meta.pausedAt) === pausedAt);
+    });
+    if (existing) return;
+    const athlete = athleteOf(ctx, row.athleteId);
+    if (!athlete) return;
+    ctx.notify(athlete.id, pausedNoticeText(row, pausedAt, at), {
+      kind: 'assistant-paused',
+      accessId: row.id,
+      requester: String(row.label || ''),
+      pausedAt: pausedAt,
+      days: assistant.PAUSED_NOTICE_DAYS
     });
     sent += 1;
   });
@@ -925,6 +1038,174 @@ async function callTool(ctx, athlete, access, name, args) {
     };
   }
 
+  if (name === 'get_checkins') {
+    const wantedFrom = input.from == null ? '' : String(input.from);
+    const wantedTo = input.to == null ? '' : String(input.to);
+    if (wantedFrom && !productBook.isDate(wantedFrom)) return { error: 'data iniziale non valida: usa AAAA-MM-GG' };
+    if (wantedTo && !productBook.isDate(wantedTo)) return { error: 'data finale non valida: usa AAAA-MM-GG' };
+    let from = wantedFrom;
+    let to = wantedTo;
+    if (!from) from = calendarBook.addDays(to || ctx.today, -13);
+    if (!to) to = wantedFrom ? calendarBook.addDays(from, 13) : ctx.today;
+    if (to < from) return { error: 'intervallo non valido: la data finale viene prima di quella iniziale' };
+    const rows = list(athlete.log)
+      .filter(function (entry) {
+        return entry && productBook.isDate(String(entry.date || '')) &&
+          String(entry.date) >= from && String(entry.date) <= to;
+      })
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); })
+      .map(function (entry) {
+        return {
+          date: String(entry.date || ''),
+          weight: entry.weight == null || entry.weight === '' ? null : Number(entry.weight),
+          sleepHours: entry.sleepHours == null || entry.sleepHours === '' ? null : Number(entry.sleepHours),
+          energy: entry.energy == null || entry.energy === '' ? null : Number(entry.energy),
+          restingHr: entry.restingHr == null || entry.restingHr === '' ? null : Number(entry.restingHr),
+          hrv: entry.hrv == null || entry.hrv === '' ? null : Number(entry.hrv),
+          soreness: entry.soreness == null || entry.soreness === '' ? null : Number(entry.soreness)
+        };
+      });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        from: from,
+        to: to,
+        count: rows.length,
+        checkins: rows
+      }
+    };
+  }
+
+  if (name === 'get_activities') {
+    const wantedFrom = input.from == null ? '' : String(input.from);
+    const wantedTo = input.to == null ? '' : String(input.to);
+    if (wantedFrom && !productBook.isDate(wantedFrom)) return { error: 'data iniziale non valida: usa AAAA-MM-GG' };
+    if (wantedTo && !productBook.isDate(wantedTo)) return { error: 'data finale non valida: usa AAAA-MM-GG' };
+    let from = wantedFrom;
+    let to = wantedTo;
+    if (!from) from = calendarBook.addDays(to || ctx.today, -29);
+    if (!to) to = wantedFrom ? calendarBook.addDays(from, 29) : ctx.today;
+    if (to < from) return { error: 'intervallo non valido: la data finale viene prima di quella iniziale' };
+    const rows = list(athlete.activities)
+      .filter(function (entry) {
+        if (!entry) return false;
+        const date = String(entry.date || '').slice(0, 10);
+        return productBook.isDate(date) && date >= from && date <= to;
+      })
+      .sort(function (a, b) {
+        return String(a.date || '').slice(0, 10).localeCompare(String(b.date || '').slice(0, 10));
+      })
+      .map(function (entry) {
+        const rawDuration = entry.duration != null && entry.duration !== '' ? entry.duration
+          : (entry.durationMin != null && entry.durationMin !== '' ? entry.durationMin : entry.minutes);
+        const duration = rawDuration == null || rawDuration === '' ? NaN : Number(rawDuration);
+        const rawLoad = entry.load;
+        const load = rawLoad == null || rawLoad === '' ? NaN : Number(rawLoad);
+        return {
+          date: String(entry.date || '').slice(0, 10),
+          type: String(entry.type || entry.sport || ''),
+          duration: Number.isFinite(duration) ? duration : null,
+          load: Number.isFinite(load) ? load : null,
+          source: String(entry.source || '')
+        };
+      });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        from: from,
+        to: to,
+        count: rows.length,
+        activities: rows
+      }
+    };
+  }
+
+  if (name === 'get_tests') {
+    const wantedFrom = input.from == null ? '' : String(input.from);
+    const wantedTo = input.to == null ? '' : String(input.to);
+    if (wantedFrom && !productBook.isDate(wantedFrom)) return { error: 'data iniziale non valida: usa AAAA-MM-GG' };
+    if (wantedTo && !productBook.isDate(wantedTo)) return { error: 'data finale non valida: usa AAAA-MM-GG' };
+    let from = wantedFrom;
+    let to = wantedTo;
+    if (!from) from = calendarBook.addDays(to || ctx.today, -179);
+    if (!to) to = wantedFrom ? calendarBook.addDays(from, 179) : ctx.today;
+    if (to < from) return { error: 'intervallo non valido: la data finale viene prima di quella iniziale' };
+    const numberOrNull = function (value) {
+      if (value == null || value === '') return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    };
+    const rows = list(athlete.tests)
+      .filter(function (entry) {
+        if (!entry || ['bia', 'endurance'].indexOf(String(entry.kind || '')) < 0) return false;
+        const date = String(entry.date || '').slice(0, 10);
+        return productBook.isDate(date) && date >= from && date <= to;
+      })
+      .sort(function (a, b) {
+        return String(a.date || '').slice(0, 10).localeCompare(String(b.date || '').slice(0, 10));
+      })
+      .map(function (entry) {
+        const date = String(entry.date || '').slice(0, 10);
+        if (entry.kind === 'bia') {
+          return {
+            date: date,
+            kind: 'bia',
+            weight: numberOrNull(entry.weight),
+            fatPct: numberOrNull(entry.fatPct),
+            leanMass: numberOrNull(entry.leanMass),
+            fatMass: numberOrNull(entry.fatMass),
+            muscleMass: numberOrNull(entry.muscleMass),
+            bodyWater: numberOrNull(entry.bodyWater),
+            ecwTbw: numberOrNull(entry.ecwTbw),
+            basalMetabolicRate: numberOrNull(entry.basalMetabolicRate),
+            phaseAngle: numberOrNull(entry.phaseAngle),
+            bmi: numberOrNull(entry.bmi)
+          };
+        }
+        const steps = list(entry.steps).map(function (step) {
+          const rawLoad = step && (step.load_fixed_speed != null ? step.load_fixed_speed : step.load);
+          return {
+            load_fixed_speed: numberOrNull(rawLoad),
+            unit: String(step && step.unit || ''),
+            hr: numberOrNull(step && step.hr),
+            lactate: numberOrNull(step && step.lactate)
+          };
+        });
+        return {
+          date: date,
+          kind: 'endurance',
+          sport: String(entry.sport || ''),
+          protocol: String(entry.protocol || ''),
+          vo2max: numberOrNull(entry.vo2max),
+          vo2maxRel: numberOrNull(entry.vo2maxRel),
+          maxHr: numberOrNull(entry.maxHr),
+          restingHr: numberOrNull(entry.restingHr),
+          thresholdHr: numberOrNull(entry.thresholdHr),
+          thresholdPower: numberOrNull(entry.thresholdPower),
+          ftp: numberOrNull(entry.ftp),
+          map: numberOrNull(entry.map),
+          cp: numberOrNull(entry.cp),
+          wPrime: numberOrNull(entry.wPrime),
+          thresholdPace: String(entry.thresholdPace || ''),
+          vam: numberOrNull(entry.vam),
+          economy: numberOrNull(entry.economy),
+          steps: steps
+        };
+      });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        from: from,
+        to: to,
+        count: rows.length,
+        tests: rows
+      }
+    };
+  }
+
   if (name === 'list_recipes') {
     const query = String(input.query || '').trim().toLowerCase();
     const rows = visibleRecipesFor(athlete, ctx.state)
@@ -998,6 +1279,42 @@ async function callTool(ctx, athlete, access, name, args) {
       version: Number(target.version) || 0,
       previous: racePlanView(target),
       plan: cleaned.value
+    });
+  }
+
+  if (name === 'request_calendar_event') {
+    const title = String(input.title == null ? '' : input.title).trim();
+    if (!title) return { error: 'titolo obbligatorio' };
+    const date = input.date == null ? '' : String(input.date);
+    if (!productBook.isDate(date)) return { error: 'data non valida: usa AAAA-MM-GG' };
+    const rawType = input.type == null ? '' : String(input.type).trim().toLowerCase();
+    if (rawType && !calendarBook.BY_TYPE[rawType]) {
+      return { error: 'tipo non valido: allenamento, gara, visita, scadenza, riabilitazione o altro' };
+    }
+    const time = input.time == null ? '' : String(input.time).trim();
+    if (time && !calendarBook.isTime(time)) return { error: 'ora non valida: usa HH:MM' };
+    let minutes;
+    if (input.minutes !== undefined && input.minutes !== null && input.minutes !== '') {
+      minutes = Number(input.minutes);
+      if (!Number.isFinite(minutes) || minutes < 0) {
+        return { error: 'durata non valida: usa un numero di minuti maggiore o uguale a zero' };
+      }
+    }
+    const cleaned = calendarBook.cleanEvent({
+      title: title,
+      type: rawType || 'allenamento',
+      date: date,
+      time: time || undefined,
+      minutes: minutes,
+      athleteId: athlete.id
+    }, ctx.today);
+    if (cleaned.error) return { error: cleaned.error };
+    return await requestWrite(ctx, athlete, access, 'calendar', {
+      title: cleaned.event.title,
+      type: cleaned.event.type,
+      date: cleaned.event.startDate,
+      time: cleaned.event.time,
+      minutes: cleaned.event.minutes
     });
   }
 
@@ -1248,7 +1565,8 @@ async function handle(ctx) {
       label: body.label,
       scopes: body.scopes,
       expiresInDays: body.expiresInDays,
-      dailyLimit: body.dailyLimit
+      dailyLimit: body.dailyLimit,
+      pendingLimit: body.pendingLimit
     }, Date.now());
     if (made.error) return ctx.json(ctx.res, 400, { error: made.error });
     const saved = await commit(ctx, function () {
@@ -1584,6 +1902,35 @@ async function handle(ctx) {
         else delete athlete.raceStrategies;
       });
       applied = { kind: 'race', raceId: next.id, version: next.version, racePlan: racePlanView(next) };
+    } else if (request.kind === 'calendar') {
+      const source = request.payload && typeof request.payload === 'object' ? request.payload : {};
+      const cleaned = calendarBook.cleanEvent({
+        title: source.title,
+        type: source.type,
+        date: source.date,
+        time: source.time,
+        minutes: source.minutes
+      }, ctx.today);
+      if (cleaned.error) {
+        return ctx.json(ctx.res, 409, { error: cleaned.error, code: 'assistant-calendar-invalid' });
+      }
+      const event = Object.assign({
+        id: 'ev_' + crypto.randomBytes(6).toString('hex'),
+        createdAt: Date.now(),
+        createdBy: 'assistente'
+      }, cleaned.event, { athleteIds: [athlete.id] });
+      const beforeEvents = Array.isArray(ctx.state.calendar && ctx.state.calendar.events)
+        ? ctx.state.calendar.events.slice()
+        : null;
+      if (!ctx.state.calendar) ctx.state.calendar = { events: [] };
+      ctx.state.calendar.events = Array.isArray(ctx.state.calendar.events) ? ctx.state.calendar.events : [];
+      ctx.state.calendar.events.push(event);
+      undos.push(function () {
+        if (!ctx.state.calendar) return;
+        if (beforeEvents) ctx.state.calendar.events = beforeEvents;
+        else delete ctx.state.calendar.events;
+      });
+      applied = { kind: 'calendar', event: event };
     } else {
       return ctx.json(ctx.res, 400, { error: 'tipo di richiesta sconosciuto' });
     }
@@ -1621,6 +1968,9 @@ async function handle(ctx) {
     } else if (request.kind === 'race') {
       payload.athleteId = athlete.id;
       payload.raceStrategies = list(athlete.raceStrategies);
+    } else if (request.kind === 'calendar') {
+      payload.athleteId = athlete.id;
+      payload.events = list(ctx.state.calendar && ctx.state.calendar.events);
     }
     return ctx.json(ctx.res, 200, payload);
   }
@@ -1637,5 +1987,7 @@ module.exports = {
   notifyAssistantRequest,
   noticeRequestText,
   runExpiryReminders,
-  expiryNoticeText
+  expiryNoticeText,
+  runPausedReminders,
+  pausedNoticeText
 };

@@ -209,6 +209,9 @@ test('una richiesta in attesa scade dopo sette giorni: sparisce dal riquadro e l
   assert.ok(listBox.capture.saved >= 1, 'la scadenza delle richieste si salva');
   assert.equal((listBox.capture.body.requests || []).some((row) => row.id === expiredAsk.id), false, 'la richiesta scaduta sparisce dal riquadro');
   assert.equal(listBox.capture.body.accesses[0].pendingCount, 0, 'la richiesta scaduta non conta più in attesa');
+  assert.deepEqual(listBox.capture.body.accesses[0].outcomes, { confirmed: 1, rejected: 1, withdrawn: 1, pending: 0 }, 'gli esiti contano confermate, rifiutate, ritirate e in attesa');
+  assert.equal(listBox.capture.body.accesses[0].pendingLimit, 20, 'il numero di richieste in attesa resta quello del tetto');
+  assert.equal(listBox.capture.body.accesses[0].outcomes.pending, listBox.capture.body.accesses[0].pendingCount, 'le richieste in attesa negli esiti sono quelle del tetto');
   assert.equal(A.findRequest(state, 'a1', expiredAsk.id).status, A.STATUS.withdrawn, 'la richiesta scaduta passa a ritirata');
   assert.equal(A.findRequest(state, 'a1', confirmedAsk.id).status, A.STATUS.confirmed, 'la richiesta confermata resta');
   assert.equal(A.findRequest(state, 'a1', rejectedAsk.id).status, A.STATUS.rejected, 'la richiesta rifiutata resta');

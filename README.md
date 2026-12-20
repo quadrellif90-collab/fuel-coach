@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.88.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.95.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -448,7 +448,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
 - `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS)
-- `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
+- `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
 ### Accessi e inviti

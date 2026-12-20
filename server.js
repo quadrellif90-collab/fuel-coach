@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.88.0';
+let APP_VERSION = '5.95.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3124,6 +3124,12 @@ async function runScheduledWork(options) {
       return pushNotificationTo((meta && meta.kind) || 'message', to, text, meta);
     }
   }, now);
+  const assistantPaused = assistantRoutes.runPausedReminders({
+    state: state,
+    notify: function (to, text, meta) {
+      return pushNotificationTo((meta && meta.kind) || 'message', to, text, meta);
+    }
+  }, now);
   const digest = runCoachDigest(now);
   const weekly = runCoachWeekly(now);
   const clientAlert = runClientErrorAlert(now);
@@ -3162,11 +3168,11 @@ async function runScheduledWork(options) {
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept) {
+  if (reminders || expiries || digest || nudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);

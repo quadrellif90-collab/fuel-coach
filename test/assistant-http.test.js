@@ -462,6 +462,19 @@ test('HTTP: accessi per assistenti con scope, conferma e revoca', { timeout: 600
   const dailyRow = (dailyList.accesses || []).find((row) => row.id === dailyAccess.access.id);
   assert.equal(dailyRow.dailyLimit, 100, 'il riquadro mostra il tetto giornaliero scelto');
   assert.equal(dailyRow.dailyRemaining, 100, 'il riquadro mostra quanto resta del tetto scelto');
+
+  /* Il tetto delle richieste in attesa si sceglie fra 10, 20 e 50; un valore diverso si rifiuta. */
+  const madePendingCap = await post('/api/assistant/access', { label: 'Tetto attesa scelto', consent: true, scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 10 }, athleteSession);
+  assert.equal(madePendingCap.status, 200);
+  const pendingCapAccess = await json(madePendingCap);
+  assert.equal(pendingCapAccess.access.pendingLimit, 10, 'si sceglie il tetto delle richieste in attesa fra 10, 20 e 50');
+  assert.equal(pendingCapAccess.access.pendingRemaining, 10);
+  const badPending = await post('/api/assistant/access', { label: 'Attesa strana', consent: true, scopes: ['diary:write'], expiresInDays: 30, pendingLimit: 30 }, athleteSession);
+  assert.equal(badPending.status, 400, 'un tetto delle richieste in attesa diverso da 10, 20 o 50 si rifiuta');
+  const pendingCapList = await json(await get('/api/assistant/access', athleteSession));
+  const pendingCapRow = (pendingCapList.accesses || []).find((row) => row.id === pendingCapAccess.access.id);
+  assert.equal(pendingCapRow.pendingLimit, 10, 'il riquadro mostra il tetto delle richieste in attesa scelto');
+  assert.equal(pendingCapRow.pendingRemaining, 10, 'il riquadro mostra quanto resta del tetto scelto');
   for (let i = 0; i < 30; i += 1) {
     const ping = await mcp(rateAccess.token, { jsonrpc: '2.0', id: i + 1, method: 'ping' });
     assert.equal(ping.status, 200, 'ping ' + (i + 1) + ' entro il tetto');
@@ -736,4 +749,244 @@ test('HTTP: accessi per assistenti con scope, conferma e revoca', { timeout: 600
   assert.ok((brunoCalendar.events || []).some((row) => row.id === otherEvent.id), 'l’altro atleta vede la propria seduta');
   assert.equal((brunoCalendar.events || []).some((row) => row.id === myToday.id), false, 'l’altro atleta non vede la seduta di questo atleta');
   assert.ok((brunoCalendar.events || []).some((row) => row.id === allEvent.id), 'l’evento per tutti è visibile anche all’altro atleta');
+
+  /* Check-in: lo scope checkin:read legge solo i check-in dell’atleta
+     nell’intervallo (ultimi quattordici giorni se manca), con data, peso,
+     sonno, energia, FC a riposo, HRV e dolori, senza note né check-in di
+     altri atleti, e non scrive. */
+  assert.equal((await post('/api/me/health-consent', { accept: true }, athleteSession)).status, 200, 'consenso salute per il check-in');
+  assert.equal((await post('/api/me/health-consent', { accept: true }, athlete2Session)).status, 200, 'consenso salute di Bruno');
+  assert.equal((await post('/api/checkin', {
+    weight: 70.3, energy: 4, sleepHours: 7.5, restingHr: 48, hrv: 74, soreness: 2, note: 'Nota riservata del check-in'
+  }, athleteSession)).status, 200, 'check-in dell’atleta');
+  assert.equal((await post('/api/checkin', { weight: 81.7, energy: 3 }, athlete2Session)).status, 200, 'check-in di Bruno');
+  const checkinCatalog = await json(await get('/api/assistant/access', athleteSession));
+  assert.ok((checkinCatalog.scopes || []).some((row) => row.key === 'checkin:read'), 'lo scope checkin:read manca dal catalogo');
+  const madeCheckin = await post('/api/assistant/access', { label: 'Check-in', consent: true, scopes: ['checkin:read'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeCheckin.status, 200);
+  const checkinAccess = await json(madeCheckin);
+  assert.deepEqual(checkinAccess.access.scopes, ['checkin:read']);
+  const checkinTools = await toolList(checkinAccess.token);
+  assert.deepEqual(checkinTools.body.result.tools.map((tool) => tool.name), ['get_checkins', 'list_requests'], 'solo gli strumenti dello scope checkin:read');
+  const checkinsCall = await callTool(checkinAccess.token, 'get_checkins', {});
+  const checkinsResult = toolResult(checkinsCall, 'get_checkins');
+  assert.equal(checkinsResult.isError, undefined, 'la lettura dei check-in è valida — ' + JSON.stringify(checkinsResult.content));
+  const checkinsPayload = toolPayload(checkinsCall);
+  assert.equal(checkinsPayload.athleteId, athlete.id);
+  assert.equal(checkinsPayload.from, romeDay(-13), 'senza intervallo si leggono gli ultimi quattordici giorni');
+  assert.equal(checkinsPayload.to, dayToday);
+  const myCheckin = (checkinsPayload.checkins || []).find((row) => row.date === dayToday && row.weight === 70.3);
+  assert.ok(myCheckin, 'il proprio check-in di oggi è nella lettura');
+  assert.deepEqual(Object.keys(myCheckin).sort(), ['date', 'energy', 'hrv', 'restingHr', 'sleepHours', 'soreness', 'weight'], 'la lettura porta solo i campi del check-in');
+  assert.equal(myCheckin.sleepHours, 7.5);
+  assert.equal(myCheckin.energy, 4);
+  assert.equal(myCheckin.restingHr, 48);
+  assert.equal(myCheckin.hrv, 74);
+  assert.equal(myCheckin.soreness, 2);
+  assert.equal((checkinsPayload.checkins || []).some((row) => row.weight === 81.7), false, 'il check-in di un altro atleta resta fuori');
+  assert.equal(JSON.stringify(checkinsPayload).includes('Nota riservata del check-in'), false, 'le note dei check-in non escono');
+  const madeCheckin2 = await post('/api/assistant/access', { label: 'Check-in di Bruno', consent: true, scopes: ['checkin:read'], expiresInDays: 30 }, athlete2Session);
+  assert.equal(madeCheckin2.status, 200);
+  const checkin2 = await json(madeCheckin2);
+  const brunoCheckins = toolPayload(await callTool(checkin2.token, 'get_checkins', {}));
+  assert.ok((brunoCheckins.checkins || []).some((row) => row.weight === 81.7), 'l’altro atleta vede il proprio check-in');
+  assert.equal((brunoCheckins.checkins || []).some((row) => row.weight === 70.3), false, 'l’altro atleta non vede il check-in di questo atleta');
+  const checkinWrite = await callTool(checkinAccess.token, 'request_diary_entry', { foodName: 'Avena', kcal: 300 });
+  assert.equal(checkinWrite.body.error.code, -32003, 'con il solo checkin:read non si chiede nel diario');
+
+  /* Esiti delle richieste per accesso: solo conteggi (confermate, rifiutate,
+     ritirate e in attesa) letti dall’archivio per quell’accesso, senza il
+     contenuto delle richieste; il numero in attesa resta quello del tetto. */
+  const madeOutcomes = await post('/api/assistant/access', { label: 'Esiti richieste', consent: true, scopes: ['diary:write'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeOutcomes.status, 200);
+  const outcomesAccess = await json(madeOutcomes);
+  assert.deepEqual(outcomesAccess.access.outcomes, { confirmed: 0, rejected: 0, withdrawn: 0, pending: 0 }, 'un accesso nuovo parte da zero esiti');
+  const askOutcome = async (name) => {
+    const res = await callTool(outcomesAccess.token, 'request_diary_entry', { date: dayToday, meal: 'Spuntino', foodName: name, kcal: 120 });
+    const result = toolResult(res, 'request_diary_entry ' + name);
+    assert.equal(result.isError, undefined, 'la richiesta valida nasce — ' + JSON.stringify(result.content));
+    return toolPayload(res).request;
+  };
+  const okAsk = await askOutcome('Esito confermato');
+  const noAsk = await askOutcome('Esito rifiutato');
+  await askOutcome('Esito in attesa');
+  assert.equal((await post('/api/assistant/request/confirm', { id: okAsk.id }, athleteSession)).status, 200);
+  assert.equal((await post('/api/assistant/request/reject', { id: noAsk.id }, athleteSession)).status, 200);
+  const outcomeList = await json(await get('/api/assistant/access', athleteSession));
+  const outcomeRow = (outcomeList.accesses || []).find((row) => row.id === outcomesAccess.access.id);
+  assert.ok(outcomeRow, 'l’accesso con gli esiti è nell’elenco');
+  assert.deepEqual(outcomeRow.outcomes, { confirmed: 1, rejected: 1, withdrawn: 0, pending: 1 }, 'gli esiti contano confermate, rifiutate, ritirate e in attesa');
+  assert.equal(outcomeRow.pendingCount, 1, 'il numero di richieste in attesa resta quello del tetto');
+  assert.equal(outcomeRow.pendingLimit, 20);
+  assert.equal(outcomeRow.pendingRemaining, 19);
+  assert.deepEqual(Object.keys(outcomeRow.outcomes).sort(), ['confirmed', 'pending', 'rejected', 'withdrawn'], 'sono solo conteggi');
+  assert.ok(Object.values(outcomeRow.outcomes).every((value) => typeof value === 'number'), 'gli esiti sono numeri, non il contenuto delle richieste');
+  assert.equal(JSON.stringify(outcomeRow.outcomes).includes('Esito'), false, 'il contenuto delle richieste non esce con gli esiti');
+  const otherOutcomeRow = (outcomeList.accesses || []).find((row) => row.id === checkinAccess.access.id);
+  assert.ok(otherOutcomeRow, 'l’altro accesso è nell’elenco');
+  assert.deepEqual(otherOutcomeRow.outcomes, { confirmed: 0, rejected: 0, withdrawn: 0, pending: 0 }, 'un altro accesso ha i propri conteggi');
+
+  /* Attività: lo scope activities:read legge le ultime attività dell’atleta
+     nell’intervallo (ultimi trenta giorni se manca), con data, tipo, durata in
+     minuti, carico e fonte, senza GPX, allegati né nome né attività di altri
+     atleti, e non scrive. */
+  const csvMine = 'date,type,name,duration,distance\n' + dayToday + ',Ride,Attivita di prova,75,30';
+  const csvOther = 'date,type,name,duration,distance\n' + dayToday + ',Run,Attivita di Bruno,120,20';
+  assert.equal((await post('/api/upload-activity', { name: 'attivita.csv', content: csvMine }, athleteSession)).status, 200, 'attività dell’atleta caricata');
+  assert.equal((await post('/api/upload-activity', { name: 'attivita-bruno.csv', content: csvOther }, athlete2Session)).status, 200, 'attività di Bruno caricata');
+  const activitiesCatalog = await json(await get('/api/assistant/access', athleteSession));
+  assert.ok((activitiesCatalog.scopes || []).some((row) => row.key === 'activities:read'), 'lo scope activities:read manca dal catalogo');
+  const madeActivities = await post('/api/assistant/access', { label: 'Attività', consent: true, scopes: ['activities:read'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeActivities.status, 200);
+  const activitiesAccess = await json(madeActivities);
+  assert.deepEqual(activitiesAccess.access.scopes, ['activities:read']);
+  const activitiesTools = await toolList(activitiesAccess.token);
+  assert.deepEqual(activitiesTools.body.result.tools.map((tool) => tool.name), ['get_activities', 'list_requests'], 'solo gli strumenti dello scope activities:read');
+  const activitiesCall = await callTool(activitiesAccess.token, 'get_activities', {});
+  const activitiesResult = toolResult(activitiesCall, 'get_activities');
+  assert.equal(activitiesResult.isError, undefined, 'la lettura delle attività è valida — ' + JSON.stringify(activitiesResult.content));
+  const activitiesPayload = toolPayload(activitiesCall);
+  assert.equal(activitiesPayload.athleteId, athlete.id);
+  assert.equal(activitiesPayload.from, romeDay(-29), 'senza intervallo si leggono gli ultimi trenta giorni');
+  assert.equal(activitiesPayload.to, dayToday);
+  const myActivity = (activitiesPayload.activities || []).find((row) => row.date === dayToday && row.duration === 75 && row.source === 'CSV');
+  assert.ok(myActivity, 'la propria attività di oggi è nella lettura');
+  assert.deepEqual(Object.keys(myActivity).sort(), ['date', 'duration', 'load', 'source', 'type'], 'la lettura porta solo i campi dell’attività');
+  assert.equal(myActivity.type, 'Ride');
+  assert.equal(myActivity.load, null, 'senza carico resta null');
+  assert.equal((activitiesPayload.activities || []).some((row) => row.duration === 120), false, 'l’attività di un altro atleta resta fuori');
+  assert.equal(JSON.stringify(activitiesPayload).includes('Attivita di prova'), false, 'il nome dell’attività non esce');
+  const madeActivities2 = await post('/api/assistant/access', { label: 'Attività di Bruno', consent: true, scopes: ['activities:read'], expiresInDays: 30 }, athlete2Session);
+  assert.equal(madeActivities2.status, 200);
+  const activities2 = await json(madeActivities2);
+  const brunoActivities = toolPayload(await callTool(activities2.token, 'get_activities', {}));
+  assert.ok((brunoActivities.activities || []).some((row) => row.duration === 120), 'l’altro atleta vede la propria attività');
+  assert.equal((brunoActivities.activities || []).some((row) => row.duration === 75), false, 'l’altro atleta non vede l’attività di questo atleta');
+  const activitiesWrite = await callTool(activitiesAccess.token, 'request_diary_entry', { foodName: 'Avena', kcal: 300 });
+  assert.equal(activitiesWrite.body.error.code, -32003, 'con il solo activities:read non si chiede nel diario');
+
+  /* Calendario in scrittura: lo scope calendar:write e request_calendar_event
+     chiedono una seduta o un impegno per l’atleta; l’anteprima mostra data,
+     ora, tipo e durata, senza conferma il calendario non cambia, un altro
+     atleta resta fuori e la conferma scrive nel registro chi l’ha chiesta. */
+  const madeCalWrite = await post('/api/assistant/access', { label: 'Calendario scrittura', consent: true, scopes: ['calendar:write'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeCalWrite.status, 200);
+  const calWrite = await json(madeCalWrite);
+  assert.deepEqual(calWrite.access.scopes, ['calendar:write']);
+  const calWriteTools = await toolList(calWrite.token);
+  assert.deepEqual(calWriteTools.body.result.tools.map((tool) => tool.name), ['request_calendar_event', 'list_requests'], 'solo gli strumenti dello scope calendar:write');
+  const calTitle = 'Seduta chiesta dall’assistente';
+  const askedCal = await callTool(calWrite.token, 'request_calendar_event', {
+    title: calTitle, type: 'allenamento', date: dayTomorrow, time: '09:45', minutes: 75
+  });
+  const calTool = toolResult(askedCal, 'request_calendar_event');
+  assert.equal(calTool.isError, undefined, 'la richiesta di evento è valida — ' + JSON.stringify(calTool.content));
+  const calRequest = toolPayload(askedCal).request;
+  assert.equal(calRequest.kind, 'calendar');
+  assert.equal(calRequest.status, 'in-attesa');
+  assert.match(calRequest.summary, /Seduta chiesta dall’assistente/);
+  const calList = await json(await get('/api/assistant/access', athleteSession));
+  const calPreviewRow = (calList.requests || []).find((row) => row.id === calRequest.id);
+  assert.ok(calPreviewRow && calPreviewRow.preview, 'la richiesta di evento porta l’anteprima');
+  assert.deepEqual(calPreviewRow.preview, {
+    kind: 'calendar', title: calTitle, type: 'allenamento', date: dayTomorrow, time: '09:45', minutes: 75
+  }, 'l’anteprima mostra data, ora, tipo e durata');
+  const calNotices = await json(await get('/api/notifications', athleteSession));
+  const calNotice = (calNotices.notifications || []).find((row) => row.kind === 'assistant' && row.meta && row.meta.requestId === calRequest.id);
+  assert.ok(calNotice, 'la richiesta di evento crea un avviso in app');
+  assert.match(calNotice.text, /Calendario scrittura/, 'l’avviso porta il nome dell’accesso');
+  assert.match(calNotice.text, /Seduta chiesta dall’assistente/);
+  assert.match(calNotice.text, /09:45/);
+  assert.match(calNotice.text, /75 min/);
+  const calStill = await json(await get('/api/calendar?from=' + dayTomorrow + '&to=' + dayTomorrow, athleteSession));
+  assert.equal((calStill.occurrences || []).some((row) => row.title === calTitle), false, 'senza conferma il calendario non cambia');
+  const confirmCal = await post('/api/assistant/request/confirm', { id: calRequest.id }, athleteSession);
+  assert.equal(confirmCal.status, 200);
+  const confirmCalBody = await json(confirmCal);
+  assert.equal(confirmCalBody.applied.kind, 'calendar');
+  const newCalendarEvent = confirmCalBody.applied.event;
+  assert.match(newCalendarEvent.id, /^ev_/);
+  assert.equal(newCalendarEvent.title, calTitle);
+  assert.equal(newCalendarEvent.type, 'allenamento');
+  assert.equal(newCalendarEvent.startDate, dayTomorrow);
+  assert.equal(newCalendarEvent.time, '09:45');
+  assert.equal(newCalendarEvent.minutes, 75);
+  assert.deepEqual(newCalendarEvent.athleteIds, [athlete.id], 'l’evento è solo dell’atleta dell’accesso');
+  assert.equal(newCalendarEvent.createdBy, 'assistente');
+  assert.ok((confirmCalBody.events || []).some((row) => row.id === newCalendarEvent.id));
+  const calAfter = await json(await get('/api/calendar?from=' + dayTomorrow + '&to=' + dayTomorrow, athleteSession));
+  const shownCalendarEvent = (calAfter.occurrences || []).find((row) => row.id === newCalendarEvent.id && row.occurrenceDate === dayTomorrow);
+  assert.ok(shownCalendarEvent, 'la conferma aggiunge l’evento al calendario dell’atleta');
+  assert.equal(shownCalendarEvent.title, calTitle);
+  assert.equal(shownCalendarEvent.time, '09:45');
+  assert.equal(shownCalendarEvent.minutes, 75);
+  assert.equal(shownCalendarEvent.type, 'allenamento');
+  const otherCalendarAfter = await json(await get('/api/calendar?from=' + dayTomorrow + '&to=' + dayTomorrow, athlete2Session));
+  assert.equal((otherCalendarAfter.occurrences || []).some((row) => row.title === calTitle), false, 'l’evento non è di un altro atleta');
+  const calAudit = await json(await get('/api/admin/audit?limit=200', admin));
+  const calWriteRow = (calAudit.entries || []).find((entry) => entry.action === 'assistant.write' && entry.user === 'Calendario scrittura' && entry.target === athlete.id && entry.meta && entry.meta.kind === 'calendar');
+  assert.ok(calWriteRow, 'la conferma scrive nel registro chi l’ha chiesta');
+  assert.equal(calWriteRow.role, 'assistente');
+  assert.equal((await post('/api/assistant/request/confirm', { id: calRequest.id }, athleteSession)).status, 409, 'una richiesta già decisa non si applica due volte');
+  const madeCalReadOnly = await post('/api/assistant/access', { label: 'Solo lettura calendario', consent: true, scopes: ['calendar:read'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeCalReadOnly.status, 200);
+  const calReadOnly = await json(madeCalReadOnly);
+  const calReadOutOfScope = await callTool(calReadOnly.token, 'request_calendar_event', { title: 'Non mia', date: dayTomorrow });
+  assert.equal(calReadOutOfScope.body.error.code, -32003, 'con il solo calendar:read non si chiede nel calendario');
+
+  /* Test dell’atleta: lo scope tests:read e get_tests leggono
+     bioimpedenziometria e test di endurance nell’intervallo (ultimi
+     centottanta giorni se manca), con data, tipo e valori principali, senza
+     referti, allegati, note né test di altri atleti, e non scrivono. */
+  const madeBia = await post('/api/athlete-tests', {
+    athleteId: athlete.id, kind: 'bia', date: dayToday, weight: 70.4, fatPct: 14.5, note: 'Nota riservata del test'
+  }, coach);
+  assert.equal(madeBia.status, 200, 'test BIA registrato: ' + JSON.stringify(madeBia.body || {}).slice(0, 200));
+  const madeEndurance = await post('/api/athlete-tests', {
+    athleteId: athlete.id, kind: 'endurance', date: dayToday, sport: 'ciclismo', protocol: 'ftp',
+    ftp: 300, thresholdHr: 170, note: 'Nota endurance'
+  }, coach);
+  assert.equal(madeEndurance.status, 200, 'test endurance registrato: ' + JSON.stringify(madeEndurance.body || {}).slice(0, 200));
+  const madeBia2 = await post('/api/athlete-tests', {
+    athleteId: athlete2.id, kind: 'bia', date: dayToday, weight: 81.4, fatPct: 20
+  }, coach);
+  assert.equal(madeBia2.status, 200, 'test BIA di Bruno registrato: ' + JSON.stringify(madeBia2.body || {}).slice(0, 200));
+  const testsCatalog = await json(await get('/api/assistant/access', athleteSession));
+  assert.ok((testsCatalog.scopes || []).some((row) => row.key === 'tests:read'), 'lo scope tests:read manca dal catalogo');
+  const madeTestsAccess = await post('/api/assistant/access', { label: 'Test', consent: true, scopes: ['tests:read'], expiresInDays: 30 }, athleteSession);
+  assert.equal(madeTestsAccess.status, 200);
+  const testsAccess = await json(madeTestsAccess);
+  assert.deepEqual(testsAccess.access.scopes, ['tests:read']);
+  const testsTools = await toolList(testsAccess.token);
+  assert.deepEqual(testsTools.body.result.tools.map((tool) => tool.name), ['get_tests', 'list_requests'], 'solo gli strumenti dello scope tests:read');
+  const testsCall = await callTool(testsAccess.token, 'get_tests', {});
+  const testsResult = toolResult(testsCall, 'get_tests');
+  assert.equal(testsResult.isError, undefined, 'la lettura dei test è valida — ' + JSON.stringify(testsResult.content));
+  const testsPayload = toolPayload(testsCall);
+  assert.equal(testsPayload.athleteId, athlete.id);
+  assert.equal(testsPayload.from, romeDay(-179), 'senza intervallo si leggono gli ultimi centottanta giorni');
+  assert.equal(testsPayload.to, dayToday);
+  const myBia = (testsPayload.tests || []).find((row) => row.date === dayToday && row.kind === 'bia');
+  assert.ok(myBia, 'la bioimpedenziometria di oggi è nella lettura');
+  assert.equal(myBia.weight, 70.4);
+  assert.equal(myBia.fatPct, 14.5);
+  assert.equal(myBia.leanMass, 60.2, 'la massa magra si legge dal test');
+  assert.deepEqual(Object.keys(myBia).sort(), ['basalMetabolicRate', 'bmi', 'bodyWater', 'date', 'ecwTbw', 'fatMass', 'fatPct', 'kind', 'leanMass', 'muscleMass', 'phaseAngle', 'weight'], 'la bioimpedenziometria porta solo i valori principali');
+  const myEndurance = (testsPayload.tests || []).find((row) => row.date === dayToday && row.kind === 'endurance');
+  assert.ok(myEndurance, 'il test di endurance di oggi è nella lettura');
+  assert.equal(myEndurance.ftp, 300);
+  assert.equal(myEndurance.thresholdHr, 170);
+  assert.equal(myEndurance.protocol, 'ftp');
+  assert.equal(myEndurance.sport, 'ciclismo');
+  assert.equal(JSON.stringify(testsPayload).includes('Nota riservata del test'), false, 'le note dei test non escono');
+  assert.equal(JSON.stringify(testsPayload).includes('Nota endurance'), false, 'le note endurance non escono');
+  assert.equal((testsPayload.tests || []).some((row) => row.weight === 81.4), false, 'il test di un altro atleta resta fuori');
+  const madeTests2 = await post('/api/assistant/access', { label: 'Test di Bruno', consent: true, scopes: ['tests:read'], expiresInDays: 30 }, athlete2Session);
+  assert.equal(madeTests2.status, 200);
+  const tests2 = await json(madeTests2);
+  const brunoTests = toolPayload(await callTool(tests2.token, 'get_tests', {}));
+  assert.ok((brunoTests.tests || []).some((row) => row.weight === 81.4), 'l’altro atleta vede il proprio test');
+  assert.equal((brunoTests.tests || []).some((row) => row.weight === 70.4), false, 'l’altro atleta non vede i test di questo atleta');
+  const testsWrite = await callTool(testsAccess.token, 'request_diary_entry', { foodName: 'Avena', kcal: 300 });
+  assert.equal(testsWrite.body.error.code, -32003, 'con il solo tests:read non si chiede nel diario');
 });

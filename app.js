@@ -6199,13 +6199,13 @@
     try { kind = new URLSearchParams(location.search).get('push') || ''; } catch (e) { kind = ''; }
     if (!kind) return;
     if (ROLE === 'atleta') {
-      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario', assistant: 'diario', 'assistant-expiry': 'diario', 'assistant-daily': 'diario' }[kind] || 'oggi';
+      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario', assistant: 'diario', 'assistant-expiry': 'diario', 'assistant-daily': 'diario', 'assistant-paused': 'diario' }[kind] || 'oggi';
       if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(tab);
       if (kind === 'assistant') {
         setTimeout(function () {
           if (window.FCAssistants && window.FCAssistants.focusCard) window.FCAssistants.focusCard();
         }, 0);
-      } else if (kind === 'assistant-expiry' || kind === 'assistant-daily') {
+      } else if (kind === 'assistant-expiry' || kind === 'assistant-daily' || kind === 'assistant-paused') {
         setTimeout(function () {
           if (window.FCAssistants && window.FCAssistants.openPanel) window.FCAssistants.openPanel();
         }, 0);

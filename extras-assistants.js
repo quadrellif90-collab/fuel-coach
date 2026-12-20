@@ -1,7 +1,7 @@
 /* Fuel Coach — accessi per assistenti esterni.
    L'atleta crea un token con scope limitati, lo revoca e conferma o rifiuta
-   le modifiche chieste al diario, alle ricette, al piano e al piano gara:
-   senza conferma l'assistente non scrive niente. */
+   le modifiche chieste al diario, alle ricette, al piano, al piano gara e al
+   calendario: senza conferma l'assistente non scrive niente. */
 (function () {
   'use strict';
 
@@ -87,7 +87,19 @@
         rows: Array.isArray(plan.rows) ? plan.rows : [], version: Number(p.version) || 0, changes: []
       };
     }
+    if (request.kind === 'calendar') {
+      return {
+        kind: 'calendar', title: p.title, type: p.type, date: p.date,
+        time: p.time, minutes: Number(p.minutes) || 0
+      };
+    }
     return null;
+  }
+
+  function calendarTypeLabel(key) {
+    var C = window.FCCalendar;
+    if (C && typeof C.typeLabel === 'function') return C.typeLabel(String(key || ''));
+    return String(key || 'Evento');
   }
 
   function raceRowsList(rows) {
@@ -159,6 +171,18 @@
         (rowsChanged ? raceRowsList(raceRows) : '') +
         '<div class="hint" style="margin:6px 0 0">Il piano gara cambierà solo alla conferma.</div></div>';
     }
+    if (kind === 'calendar') {
+      var calTitle = String(preview.title || 'Evento');
+      var calType = calendarTypeLabel(preview.type);
+      var calDate = String(preview.date || '');
+      var calTime = String(preview.time || '');
+      var calMinutes = Number(preview.minutes) || 0;
+      return '<div><b>Evento in calendario · «' + esc(calTitle) + '»</b>' + head +
+        '<div class="hint" style="margin:0">Data ' + esc(calDate) +
+        (calTime ? ' · ora ' + esc(calTime) : '') +
+        ' · ' + esc(calType) + ' · durata ' + esc(num1(calMinutes)) + ' min</div>' +
+        '<div class="hint" style="margin:6px 0 0">Il calendario cambierà solo alla conferma.</div></div>';
+    }
     return '<div><b>Modifica in attesa</b>' + head + '</div>';
   }
 
@@ -204,6 +228,11 @@
     var pendingLimit = Number(a.pendingLimit) || 20;
     var pendingCount = Number(a.pendingCount) || 0;
     var pendingRemaining = a.pendingRemaining == null ? Math.max(0, pendingLimit - pendingCount) : Number(a.pendingRemaining);
+    var outcomes = a.outcomes || {};
+    var confirmed = Number(outcomes.confirmed) || 0;
+    var rejected = Number(outcomes.rejected) || 0;
+    var withdrawn = Number(outcomes.withdrawn) || 0;
+    var outcomePending = outcomes.pending == null ? pendingCount : Number(outcomes.pending) || 0;
     return '<div class="list-row"><div><b>' + esc(a.label) + '</b>' +
       '<div class="hint" style="margin:0">' + esc(scopes || 'nessuno scope') + '</div>' +
       '<div class="hint" style="margin:0">' + esc(clientText) + '</div>' +
@@ -215,7 +244,9 @@
       '<div class="hint" style="margin:0">Tetto chiamate MCP al giorno: ' + esc(dailyUsed) + '/' + esc(dailyLimit) +
       ' · restano ' + esc(dailyRemaining) + '</div>' +
       '<div class="hint" style="margin:0">Tetto richieste in attesa: ' + esc(pendingCount) + '/' + esc(pendingLimit) +
-      ' · restano ' + esc(pendingRemaining) + '</div></div>' +
+      ' · restano ' + esc(pendingRemaining) + '</div>' +
+      '<div class="hint" style="margin:0">Esiti delle richieste: ' + esc(confirmed) + ' confermate · ' +
+      esc(rejected) + ' rifiutate · ' + esc(withdrawn) + ' ritirate · ' + esc(outcomePending) + ' in attesa</div></div>' +
       '<div class="row wrap" style="gap:6px">' +
         '<button class="btn sm" data-assistant-rotate="' + esc(a.id) + '">Ruota</button>' +
         (paused
@@ -252,6 +283,9 @@
         '</select></label>' +
         '<label class="field"><span>Tetto giornaliero MCP</span><select class="input" id="assistantDaily">' +
           '<option value="100">100 chiamate</option><option value="500" selected>500 chiamate</option><option value="2000">2000 chiamate</option>' +
+        '</select></label>' +
+        '<label class="field"><span>Tetto richieste in attesa</span><select class="input" id="assistantPending">' +
+          '<option value="10">10 richieste</option><option value="20" selected>20 richieste</option><option value="50">50 richieste</option>' +
         '</select></label>' +
         '<div class="hint" style="margin:6px 0 2px">Cosa può fare</div>' +
         scopes.map(function (s) {
@@ -312,7 +346,9 @@
     var expiresInDays = Number(expiryField ? expiryField.value : 30) || 30;
     var dailyField = X.byId('assistantDaily');
     var dailyLimit = Number(dailyField ? dailyField.value : 500) || 500;
-    api('POST', '/api/assistant/access', { label: label, scopes: scopes, consent: true, expiresInDays: expiresInDays, dailyLimit: dailyLimit }).then(function (r) {
+    var pendingField = X.byId('assistantPending');
+    var pendingLimit = Number(pendingField ? pendingField.value : 20) || 20;
+    api('POST', '/api/assistant/access', { label: label, scopes: scopes, consent: true, expiresInDays: expiresInDays, dailyLimit: dailyLimit, pendingLimit: pendingLimit }).then(function (r) {
       var host = X.byId('assistantResult');
       if (host) host.innerHTML = tokenNotice(r.token, r.endpoint);
       cache.at = 0;
@@ -386,6 +422,7 @@
     if (Array.isArray(r.dayLoad)) a.dayLoad = r.dayLoad;
     if (Array.isArray(r.week)) a.week = r.week;
     if (Array.isArray(r.raceStrategies)) a.raceStrategies = r.raceStrategies;
+    if (Array.isArray(r.events) && s.calendar) s.calendar.events = r.events;
   }
 
   function decide(id, action) {
@@ -446,7 +483,7 @@
       if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab('diario');
       X.render();
       setTimeout(function () {
-        if (note && (note.kind === 'assistant-expiry' || note.kind === 'assistant-daily')) openManagePanel();
+        if (note && (note.kind === 'assistant-expiry' || note.kind === 'assistant-daily' || note.kind === 'assistant-paused')) openManagePanel();
         else openAssistantCard();
       }, 0);
       return;
