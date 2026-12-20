@@ -1070,7 +1070,7 @@
     var me = FC.getMe ? FC.getMe() : null;
     if (me && me.healthConsent === false) return healthConsentCard(a);
     var last = (a.log || []).slice(-1)[0];
-    return '<div class="card"><div class="card-head"><h2>Check-in di oggi</h2>' +
+    return '<div class="card" id="xCheckinCard"><div class="card-head"><h2>Check-in di oggi</h2>' +
         (last ? '<span class="hint" style="margin:0">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
       '<div class="grid g2">' +
         '<label class="field"><span>Peso (kg)</span><input class="input num" id="mioWeight" type="number" min="30" max="150" step="0.1" value="' + (a.weight || '') + '"></label>' +

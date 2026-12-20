@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.96.0';
+let APP_VERSION = '5.97.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2838,6 +2838,37 @@ function runEngagementReminders(now) {
   return count;
 }
 
+/* Check-in mancante: chi non ne fa uno da sette giorni riceve un avviso in app
+   (e Web Push se lo ha attivato) che lo invita a compilarlo. Lo stesso atleta
+   non lo riceve più di una volta ogni sette giorni, dopo un check-in l'attesa
+   riparte da capo e senza il consenso ai dati di salute non arriva niente. */
+function runCheckinGapReminders(now) {
+  if (!state || !Array.isArray(state.athletes)) return 0;
+  const date = romeParts(Number(now) || Date.now()).date;
+  let count = 0;
+  state.athletes.forEach(function (athlete) {
+    if (!athlete) return;
+    athlete.reminderSent = athlete.reminderSent && typeof athlete.reminderSent === 'object' ? athlete.reminderSent : {};
+    const nudge = engagementBook.checkinGap({
+      athlete: athlete,
+      today: date,
+      consent: healthConsentOf(athlete).granted,
+      sent: athlete.reminderSent
+    });
+    if (!nudge) return;
+    athlete.reminderSent[nudge.key] = true;
+    pushNotificationTo(nudge.kind, athlete.id, nudge.text, {
+      kind: nudge.kind,
+      lastCheckin: nudge.lastCheckin,
+      days: nudge.days
+    });
+    const keys = Object.keys(athlete.reminderSent);
+    if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(function (key) { delete athlete.reminderSent[key]; });
+    count += 1;
+  });
+  return count;
+}
+
 /* Prova di ripristino: apre l'ultima copia dello storico e la valida, senza
    sostituire l'archivio in uso. Il risultato resta nel pannello Backup. */
 async function runRestoreDrill(source) {
@@ -3134,6 +3165,7 @@ async function runScheduledWork(options) {
   const weekly = runCoachWeekly(now);
   const clientAlert = runClientErrorAlert(now);
   const nudges = runEngagementReminders(now);
+  const checkinNudges = runCheckinGapReminders(now);
   let drill = null;
   const drillAge = now - Number((state.ops && state.ops.restoreDrillAt) || 0);
   if (storageReady && USE_SUPABASE && drillAge > 6 * 86400000) {
@@ -3168,11 +3200,11 @@ async function runScheduledWork(options) {
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept) {
+  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);

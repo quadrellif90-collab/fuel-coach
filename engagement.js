@@ -103,4 +103,56 @@ function plan(options) {
   return null;
 }
 
-module.exports = { DEFAULTS: DEFAULTS, WEIGHT_HOUR: WEIGHT_HOUR, normalizeConfig: normalizeConfig, quietDays: quietDays, plan: plan };
+/* Avviso di check-in mancante: chi non ne fa uno da sette giorni riceve un
+   invito, una volta ogni sette giorni, solo con il consenso ai dati di salute.
+   L'attesa parte dall'ultimo check-in: dopo un check-in riparte da capo. */
+const CHECKIN_GAP_DAYS = 7;
+
+function isCheckin(row) {
+  return !!(row && String(row.author || '') !== 'upload' && String(row.author || '') !== 'activity');
+}
+
+function lastCheckinDay(athlete) {
+  return lastDay(rowsOf(athlete, 'log').filter(function (row) {
+    return isCheckin(row) && /^\d{4}-\d{2}-\d{2}$/.test(dayOf(row));
+  }));
+}
+
+function checkinGap(options) {
+  const opts = options || {};
+  const athlete = opts.athlete;
+  const today = String(opts.today || '');
+  const consent = opts.consent === true;
+  const sent = opts.sent && typeof opts.sent === 'object' ? opts.sent : {};
+  if (!athlete || !consent) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  if (athlete.paused === true || athlete.archived === true) return null;
+  const latest = lastCheckinDay(athlete);
+  if (!latest) return null;
+  const gap = daysBetween(latest, today);
+  if (gap == null || gap < CHECKIN_GAP_DAYS) return null;
+  const recent = Object.keys(sent).some(function (key) {
+    if (key.indexOf('gap:') !== 0) return false;
+    const age = daysBetween(key.slice(4), today);
+    return age != null && age >= 0 && age < CHECKIN_GAP_DAYS;
+  });
+  if (recent) return null;
+  return {
+    key: 'gap:' + today,
+    kind: 'checkin-missing',
+    lastCheckin: latest,
+    days: gap,
+    text: 'Non fai un check-in da ' + gap + ' giorni: apri il check-in e registra peso, sonno ed energia.'
+  };
+}
+
+module.exports = {
+  DEFAULTS: DEFAULTS,
+  WEIGHT_HOUR: WEIGHT_HOUR,
+  CHECKIN_GAP_DAYS: CHECKIN_GAP_DAYS,
+  normalizeConfig: normalizeConfig,
+  quietDays: quietDays,
+  plan: plan,
+  lastCheckinDay: lastCheckinDay,
+  checkinGap: checkinGap
+};

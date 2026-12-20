@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.97.0
+
+- Un atleta che non fa un check-in da sette giorni riceve un avviso in app (e Web Push se lo ha attivato) che lo invita a compilarlo. Lo stesso atleta non lo riceve più di una volta ogni sette giorni e dopo un check-in l’attesa riparte da capo; senza il consenso ai dati di salute non arriva niente e il tocco apre il check-in.
+
 ## 5.96.0
 
 - Nel riquadro «Assistenti esterni» ogni richiesta in attesa ha una casella e due pulsanti, «Conferma scelte» e «Rifiuta scelte»: decidono insieme tutte quelle segnate, una dopo l’altra. Ognuna entra con la sua anteprima e la sua voce nel registro; una già decisa o scaduta non ferma le altre e il tocco dice il perché. Nessuna cambia senza il tocco e le richieste non segnate restano in attesa.

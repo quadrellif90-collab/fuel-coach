@@ -539,9 +539,21 @@
         note.read = true;
         api('POST', '/api/notifications', { id: nid }).catch(function () { /* la lettura non blocca l’apertura */ });
       }
-      if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab('diario');
+      var checkin = !!(note && note.kind === 'checkin-missing');
+      if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(checkin ? 'salute' : 'diario');
       X.render();
       setTimeout(function () {
+        if (checkin) {
+          var card = document.getElementById('xCheckinCard');
+          if (card) {
+            try {
+              card.setAttribute('tabindex', '-1');
+              if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              if (card.focus) card.focus({ preventScroll: true });
+            } catch (e) { /* l’apertura resta */ }
+          }
+          return;
+        }
         if (note && (note.kind === 'assistant-expiry' || note.kind === 'assistant-daily' || note.kind === 'assistant-paused')) openManagePanel();
         else openAssistantCard();
       }, 0);

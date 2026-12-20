@@ -6199,7 +6199,7 @@
     try { kind = new URLSearchParams(location.search).get('push') || ''; } catch (e) { kind = ''; }
     if (!kind) return;
     if (ROLE === 'atleta') {
-      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario', assistant: 'diario', 'assistant-expiry': 'diario', 'assistant-daily': 'diario', 'assistant-paused': 'diario' }[kind] || 'oggi';
+      var tab = { message: 'messaggi', coaching: 'messaggi', plan: 'piano', calendar: 'oggi', 'nutrition-load': 'diario', assistant: 'diario', 'assistant-expiry': 'diario', 'assistant-daily': 'diario', 'assistant-paused': 'diario', 'checkin-missing': 'salute' }[kind] || 'oggi';
       if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(tab);
       if (kind === 'assistant') {
         setTimeout(function () {
@@ -6208,6 +6208,16 @@
       } else if (kind === 'assistant-expiry' || kind === 'assistant-daily' || kind === 'assistant-paused') {
         setTimeout(function () {
           if (window.FCAssistants && window.FCAssistants.openPanel) window.FCAssistants.openPanel();
+        }, 0);
+      } else if (kind === 'checkin-missing') {
+        setTimeout(function () {
+          var card = document.getElementById('xCheckinCard');
+          if (!card) return;
+          try {
+            card.setAttribute('tabindex', '-1');
+            if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (card.focus) card.focus({ preventScroll: true });
+          } catch (e) { /* l’apertura resta */ }
         }, 0);
       }
       return;
