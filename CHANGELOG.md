@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.98.1
+
+- La prova HTTP degli accessi per assistenti conta i giorni sul calendario italiano, ancorati a mezzogiorno: l’ora legale non sposta più la data degli ultimi centottanta giorni e la build di produzione non si ferma sul confine dell’ora.
+
 ## 5.98.0
 
 - Nel piano gara approvato ogni versione si confronta con quella prima: i campi cambiati si vedono prima → dopo e i rifornimenti aggiunti, tolti o cambiati sono segnati uno per uno con la versione in cui sono entrati. Una versione uguale si dice senza novità; il confronto legge solo il piano dell’atleta e non modifica niente.

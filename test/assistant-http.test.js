@@ -695,10 +695,13 @@ test('HTTP: accessi per assistenti con scope, conferma e revoca', { timeout: 600
   /* Calendario: l’assistente legge solo gli eventi dell’atleta (e quelli per
      tutti) nell’intervallo, con titolo, tipo, data, ora, durata e stato fatto,
      senza note, luogo, carico né eventi di altri atleti. */
-  const romeDay = (offset) => new Intl.DateTimeFormat('en-CA', {
+  /* Il giorno si calcola sul calendario italiano, ancorato a mezzogiorno UTC:
+     né l’ora né l’ora legale spostano la data di un giorno. */
+  const romeDate = (value) => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).format(new Date(Date.now() + Number(offset || 0) * 86400000));
-  const dayToday = romeDay(0);
+  }).format(new Date(value));
+  const dayToday = romeDate(Date.now());
+  const romeDay = (offset) => romeDate(Date.parse(dayToday + 'T12:00:00Z') + Number(offset || 0) * 86400000);
   const dayTomorrow = romeDay(1);
   const dayLater = romeDay(20);
   const makeEvent = async (body) => {
