@@ -198,6 +198,13 @@ revoca, sparisce dall'elenco del riquadro «Assistenti esterni» e la conferma
 risponde `409`; le richieste già confermate o rifiutate restano e una richiesta
 scaduta non consuma più il tetto.
 
+Dal riquadro «Assistenti esterni» più richieste segnate si confermano o si
+rifiutano insieme con «Conferma scelte» e «Rifiuta scelte»: ognuna passa dalla
+sua rotta (`/api/assistant/request/confirm` o `/api/assistant/request/reject`)
+con la sua anteprima e la sua voce nel registro. Una richiesta già decisa o
+scaduta risponde `409` senza fermare le altre, e le richieste non segnate
+restano in attesa.
+
 Ogni richiesta e ogni scrittura confermata finisce nel registro con il nome
 dell'accesso che l'ha chiesta (`role: assistente`, `user: <nome>`). Revocare
 l'accesso chiude anche le richieste ancora in attesa. Creare un accesso vuole il

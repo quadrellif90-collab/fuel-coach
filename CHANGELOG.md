@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.96.0
+
+- Nel riquadro «Assistenti esterni» ogni richiesta in attesa ha una casella e due pulsanti, «Conferma scelte» e «Rifiuta scelte»: decidono insieme tutte quelle segnate, una dopo l’altra. Ognuna entra con la sua anteprima e la sua voce nel registro; una già decisa o scaduta non ferma le altre e il tocco dice il perché. Nessuna cambia senza il tocco e le richieste non segnate restano in attesa.
+
 ## 5.95.0
 
 - Creando un accesso per assistenti si sceglie anche il tetto delle richieste di scrittura in attesa fra 10, 20 e 50 (predefinito 20). Il server lo applica per quell’accesso con `429` e `Retry-After` quando finisce, e il riquadro «Accessi per assistenti» mostra il tetto scelto e quanto resta. Un accesso creato prima mantiene 20.

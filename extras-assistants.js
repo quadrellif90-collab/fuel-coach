@@ -195,15 +195,23 @@
     var error = cache.error ? '<p class="hint" style="color:var(--gold)">' + esc(cache.error) + '</p>' : '';
     var rows = pending.length ? pending.map(function (r) {
       return '<div class="list-row" data-assistant-request="' + esc(r.id) + '">' + requestPreview(a, r) +
-        '<div class="row wrap" style="gap:6px">' +
+        '<div class="row wrap" style="gap:6px;align-items:center">' +
+          '<input type="checkbox" data-assistant-pick="' + esc(r.id) + '" aria-label="Scegli questa richiesta">' +
           '<button class="btn sm" data-assistant-confirm="' + esc(r.id) + '">Conferma</button>' +
           '<button class="btn sm ghost" data-assistant-reject="' + esc(r.id) + '">Rifiuta</button>' +
         '</div></div>';
     }).join('') : '<div class="empty">Nessuna modifica in attesa di conferma.</div>';
+    /* Le richieste segnate si decidono una dopo l’altra con le rotte di sempre:
+       ognuna entra con la sua anteprima e la sua voce nel registro; una già
+       decisa o scaduta non ferma le altre e si dice il perché. */
+    var batch = pending.length ? '<div class="row wrap" style="gap:6px;margin-top:8px">' +
+      '<button class="btn sm" data-assistant-confirm-selected="1">Conferma scelte</button>' +
+      '<button class="btn sm ghost" data-assistant-reject-selected="1">Rifiuta scelte</button>' +
+    '</div>' : '';
     return '<div class="card" data-assistant-card="1"><div class="card-head"><h2>Assistenti esterni</h2>' +
       '<span class="chip' + (pending.length ? ' warn' : '') + '">' + (pending.length ? pending.length + ' da confermare' : (accesses.length ? accesses.length + ' accessi attivi' : 'nessun accesso')) + '</span></div>' +
       '<p class="hint">Un assistente collegato legge solo i dati che scegli e può chiedere di scrivere nel diario, nelle ricette, nel piano o nel piano gara: la modifica entra solo dopo la tua conferma.</p>' +
-      error + rows +
+      error + rows + batch +
       '<div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn primary" data-assistant-manage="1">Accessi per assistenti</button></div></div>';
   }
 
@@ -438,6 +446,51 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Non riuscito', true); });
   }
 
+  /* Le richieste segnate si decidono una dopo l’altra: ognuna passa dalla
+     rotta di sempre, con la sua anteprima e la sua voce nel registro. Una
+     già decisa o scaduta non ferma le altre e il tocco dice il perché. */
+  function toastSelected(action, done, failed) {
+    var ok = action === 'confirm'
+      ? (done === 1 ? 'Modifica confermata' : done + ' modifiche confermate')
+      : (done === 1 ? 'Richiesta rifiutata' : done + ' richieste rifiutate');
+    if (!failed.length) { X.toast(ok); return; }
+    var bad = action === 'confirm'
+      ? (failed.length === 1 ? '1 non confermata' : failed.length + ' non confermate')
+      : (failed.length === 1 ? '1 non rifiutata' : failed.length + ' non rifiutate');
+    X.toast((done ? ok + ' · ' : '') + bad + ': ' + failed[0], true);
+  }
+
+  function decideSelected(action) {
+    var boxes = document.querySelectorAll('[data-assistant-pick]');
+    var ids = [];
+    Array.prototype.forEach.call(boxes, function (box) {
+      if (box && box.checked) ids.push(box.getAttribute('data-assistant-pick'));
+    });
+    if (!ids.length) { X.toast('Segna almeno una richiesta', true); return; }
+    var url = action === 'confirm' ? '/api/assistant/request/confirm' : '/api/assistant/request/reject';
+    var done = 0;
+    var failed = [];
+    var chain = Promise.resolve();
+    ids.forEach(function (id) {
+      chain = chain.then(function () {
+        return api('POST', url, { id: id }).then(function (r) {
+          done += 1;
+          if (action === 'confirm') applyResult(r);
+          if (cache.data && r && r.request) {
+            cache.data.requests = (cache.data.requests || []).filter(function (row) { return row.id !== r.request.id; });
+          }
+        }).catch(function (error) {
+          failed.push((error && error.message) || 'non riuscito');
+        });
+      });
+    });
+    return chain.then(function () {
+      cache.at = 0;
+      X.render();
+      toastSelected(action, done, failed);
+    });
+  }
+
   document.addEventListener('click', function (event) {
     var t = event.target;
     if (!t || !t.closest) return;
@@ -463,6 +516,12 @@
 
     var resumeBtn = t.closest('[data-assistant-resume]');
     if (resumeBtn) { resume(resumeBtn.getAttribute('data-assistant-resume')); return; }
+
+    var confirmSelectedBtn = t.closest('[data-assistant-confirm-selected]');
+    if (confirmSelectedBtn) { decideSelected('confirm'); return; }
+
+    var rejectSelectedBtn = t.closest('[data-assistant-reject-selected]');
+    if (rejectSelectedBtn) { decideSelected('reject'); return; }
 
     var confirmBtn = t.closest('[data-assistant-confirm]');
     if (confirmBtn) { decide(confirmBtn.getAttribute('data-assistant-confirm'), 'confirm'); return; }

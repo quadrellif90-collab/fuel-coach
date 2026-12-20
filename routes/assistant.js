@@ -1737,7 +1737,12 @@ async function handle(ctx) {
     const request = assistant.findRequest(ctx.state, athlete.id, String(body.id || ''));
     if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
     if (request.status !== assistant.STATUS.pending) {
-      return ctx.json(ctx.res, 409, { error: 'richiesta già decisa', status: request.status });
+      return ctx.json(ctx.res, 409, {
+        error: request.status === assistant.STATUS.withdrawn
+          ? 'la richiesta è scaduta o si è chiusa con l’accesso'
+          : 'richiesta già decisa',
+        status: request.status
+      });
     }
     const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
     request.status = assistant.STATUS.rejected;
@@ -1764,7 +1769,12 @@ async function handle(ctx) {
     const request = assistant.findRequest(ctx.state, athlete.id, String(body.id || ''));
     if (!request) return ctx.json(ctx.res, 404, { error: 'richiesta non trovata' });
     if (request.status !== assistant.STATUS.pending) {
-      return ctx.json(ctx.res, 409, { error: 'richiesta già decisa', status: request.status });
+      return ctx.json(ctx.res, 409, {
+        error: request.status === assistant.STATUS.withdrawn
+          ? 'la richiesta è scaduta o si è chiusa con l’accesso'
+          : 'richiesta già decisa',
+        status: request.status
+      });
     }
     const access = list(ctx.state.assistantAccesses).find(function (row) {
       return row && row.id === request.accessId;
