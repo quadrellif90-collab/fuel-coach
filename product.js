@@ -151,5 +151,55 @@
   lines.push(p.note||'');
   return lines.join('\n');
  }
- return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+ /* Confronto delle versioni del piano gara: il piano in uso e le copie
+    precedenti (`history`), dalla prima all'ultima. Non inventa quello che una
+    copia vecchia non ha e non modifica niente. */
+ var RACE_VERSION_LABELS={title:'Titolo',date:'Data',start:'Partenza',before:'Prima della partenza',recovery:'Recupero',note:'Indicazioni',nutritionNote:'Nota nutrizionale'};
+ function raceClip(value,max){var text=String(value==null?'':value);return text.length>max?text.slice(0,max)+'…':text;}
+ function raceRow(row){var r=row&&typeof row==='object'?row:{};return {minute:Number(r.minute)||0,product:String(r.product||''),carbs:Number(r.carbs)||0,fluid:Number(r.fluid)||0,place:String(r.place||'')};}
+ function raceRowText(row){var r=raceRow(row);return '+' + r.minute+' min · '+(r.product||'Rifornimento')+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé');}
+ function sameRaceRow(a,b){return a.minute===b.minute&&a.product===b.product&&a.carbs===b.carbs&&a.fluid===b.fluid&&a.place===b.place;}
+ /* Un rifornimento si riconosce dal minuto: lo stesso minuto con valori
+    diversi è cambiato, un minuto in più è aggiunto, uno in meno è tolto. Ognuno
+    porta la versione in cui è entrato. */
+ function supplyChanges(before,after,version){
+  var groups=function(rows){var map={};list(rows).forEach(function(row){var r=raceRow(row);if(!map[r.minute])map[r.minute]=[];map[r.minute].push(r);});return map;};
+  var oldRows=groups(before),newRows=groups(after),out=[];
+  var minutes=Object.keys(oldRows).concat(Object.keys(newRows)).map(Number).filter(function(m,i,all){return all.indexOf(m)===i;}).sort(function(x,y){return x-y;});
+  minutes.forEach(function(minute){
+   var was=oldRows[minute]||[],now=newRows[minute]||[],usedNow=now.map(function(){return false;}),remainWas=[];
+   was.forEach(function(row){
+    var match=-1;now.forEach(function(other,i){if(match<0&&!usedNow[i]&&sameRaceRow(row,other))match=i;});
+    if(match>=0){usedNow[match]=true;return;}
+    remainWas.push(row);
+   });
+   var remainNow=now.filter(function(row,i){return !usedNow[i];});
+   var pairs=Math.min(remainWas.length,remainNow.length);
+   for(var k=0;k<pairs;k+=1)out.push({action:'changed',version:version,minute:minute,before:remainWas[k],after:remainNow[k]});
+   for(k=pairs;k<remainWas.length;k+=1)out.push({action:'removed',version:version,minute:minute,before:remainWas[k],after:null});
+   for(k=pairs;k<remainNow.length;k+=1)out.push({action:'added',version:version,minute:minute,before:null,after:remainNow[k]});
+  });
+  return out;
+ }
+ function raceVersions(plan){
+  var p=plan&&typeof plan==='object'?plan:{},current=Number(p.version)||0;
+  var rows=list(p.history).filter(function(v){var n=Number(v&&v.version)||0;return v&&typeof v==='object'&&n>0&&n!==current;});
+  if(current>0)rows.push(p);
+  return rows.sort(function(a,b){return Number(a.version)-Number(b.version);});
+ }
+ function raceVersionDiffs(plan){
+  var versions=raceVersions(plan),out=[];
+  for(var i=1;i<versions.length;i+=1){
+   var before=versions[i-1],after=versions[i],version=Number(after.version)||0,changes=[];
+   Object.keys(RACE_VERSION_LABELS).forEach(function(field){
+    var from=String(before[field]==null?'':before[field]),to=String(after[field]==null?'':after[field]);
+    if(from===to)return;
+    changes.push({field:field,label:RACE_VERSION_LABELS[field],from:raceClip(from,300)||'—',to:raceClip(to,300)||'—'});
+   });
+   var supplies=supplyChanges(before.rows,after.rows,version);
+   out.push({version:version,previousVersion:Number(before.version)||0,changes:changes,supplies:supplies,same:!changes.length&&!supplies.length});
+  }
+  return out.reverse();
+ }
+ return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

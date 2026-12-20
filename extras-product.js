@@ -239,6 +239,34 @@
     (i?'<span class="race-gap">+'+(at-prev)+'′</span>':'')+'</li>';
   }).join('')+'</ol>';
  }
+ /* Confronto delle versioni del piano gara approvato: ogni versione si
+    confronta con quella prima. I campi cambiati si vedono prima → dopo e i
+    rifornimenti aggiunti, tolti o cambiati sono segnati uno per uno con la
+    versione in cui sono entrati; una versione uguale si dice senza novità.
+    Legge solo il piano di questo atleta e non modifica niente. */
+ function raceVersionList(r){
+  if(!r||r.status!=='approved')return '';
+  var diffs=P.raceVersionDiffs?list(P.raceVersionDiffs(r)):[];
+  if(!diffs.length)return '';
+  return '<details class="race-versions"><summary>Versioni del piano · confronto con quella prima</summary>'+
+   diffs.map(function(d){
+    var head='<div class="race-version"><b>Versione '+esc(String(d.version))+'</b>'+
+     '<span class="hint" style="margin:0"> · confronto con v'+esc(String(d.previousVersion))+'</span>';
+    if(d.same)return head+'<div class="hint">Senza novità: stessi campi e stessi rifornimenti.</div></div>';
+    var fields=list(d.changes).map(function(c){
+     return '<li>'+esc(String(c.label||c.field||''))+': '+esc(String(c.from))+' → '+esc(String(c.to))+'</li>';
+    }).join('');
+    var supplies=list(d.supplies).map(function(s){
+     var verb=s.action==='added'?'Aggiunto':(s.action==='removed'?'Tolto':'Cambiato');
+     var body=s.action==='added'?P.raceRowText(s.after):(s.action==='removed'?P.raceRowText(s.before):P.raceRowText(s.before)+' → '+P.raceRowText(s.after));
+     return '<li>'+esc(verb+' in v'+String(s.version))+': '+esc(body)+'</li>';
+    }).join('');
+    return head+
+     (fields?'<div class="hint">Campi cambiati</div><ul style="margin:4px 0 0;padding-left:18px">'+fields+'</ul>':'')+
+     (supplies?'<div class="hint">Rifornimenti</div><ul style="margin:4px 0 0;padding-left:18px">'+supplies+'</ul>':'')+
+     '</div>';
+   }).join('')+'</details>';
+ }
  function raceScreen(a,staff){
   var pick=racePick(a,X.today());
   var dedicated=FC.workspace()==='race';
@@ -288,11 +316,11 @@
      '<section class="race-phase race-phase-active"><h3>In gara</h3>'+racePlanList(m)+'</section>'+
      racePhase('Recupero',r.recovery)+'</div></div></section>';
    }
-   return '<div class="race-page">'+hero+racePhases(r)+refillCountdown(r)+checklist+linked+
+   return '<div class="race-page">'+hero+racePhases(r)+refillCountdown(r)+checklist+linked+raceVersionList(r)+
     '<details class="race-options"><summary>Dettagli e altri piani gara</summary>'+
     selection+metrics+(r.note?racePhase('Indicazioni concordate',r.note):'')+actions+'</details></div>';
   }
-  return card('Piano di rifornimento',selection+hero+checklist+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+linked+actions);
+  return card('Piano di rifornimento',selection+hero+checklist+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+linked+raceVersionList(r)+actions);
  }
  /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un
     tocco porta alla schermata. Compare solo se la gara è davanti, non dopo. */

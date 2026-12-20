@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.98.0
+
+- Nel piano gara approvato ogni versione si confronta con quella prima: i campi cambiati si vedono prima → dopo e i rifornimenti aggiunti, tolti o cambiati sono segnati uno per uno con la versione in cui sono entrati. Una versione uguale si dice senza novità; il confronto legge solo il piano dell’atleta e non modifica niente.
+
 ## 5.97.0
 
 - Un atleta che non fa un check-in da sette giorni riceve un avviso in app (e Web Push se lo ha attivato) che lo invita a compilarlo. Lo stesso atleta non lo riceve più di una volta ogni sette giorni e dopo un check-in l’attesa riparte da capo; senza il consenso ai dati di salute non arriva niente e il tocco apre il check-in.
