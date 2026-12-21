@@ -462,6 +462,7 @@
     }
     if (!Array.isArray(S.groups)) S.groups = [];
     if (!Array.isArray(S.notifications)) S.notifications = [];
+    if (!Array.isArray(S.scheduledNotifs)) S.scheduledNotifs = [];
     if (!Array.isArray(S.recipes)) S.recipes = [];
     if (!Array.isArray(S.racePlans)) S.racePlans = [];
     if (!Array.isArray(S.removedFoodIds)) S.removedFoodIds = [];
@@ -546,6 +547,7 @@
       shareDrafts: Array.isArray(data.shareDrafts) ? JSON.parse(JSON.stringify(data.shareDrafts)) : [],
       groups: Array.isArray(data.groups) ? JSON.parse(JSON.stringify(data.groups)) : [],
       notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : [],
+      scheduledNotifs: Array.isArray(data.scheduledNotifs) ? JSON.parse(JSON.stringify(data.scheduledNotifs)) : [],
       recipes: Array.isArray(data.recipes) ? JSON.parse(JSON.stringify(data.recipes)) : [],
       racePlans: Array.isArray(data.racePlans) ? JSON.parse(JSON.stringify(data.racePlans)) : []
     });
@@ -2843,6 +2845,16 @@
         return '<button class="chip" data-group-rem-ath="' + esc(g.id) + '|' + esc(a.id) + '" style="margin:2px;cursor:pointer" title="Rimuovi dal gruppo">' + esc(a.name) + ' ×</button>';
       }).join('') : '<span class="hint">Nessun atleta assegnato</span>';
       var avail = athletes.filter(function (a) { return (g.ids || []).indexOf(a.id) < 0; });
+      /* Messaggi programmati del gruppo: restano qui finché non parte l'ora
+         scelta, e si possono annullare prima dell'invio. */
+      var sched = (S.scheduledNotifs || []).filter(function (item) { return item && item.groupId === g.id; });
+      var schedRows = sched.length ? '<div class="hint" style="margin-top:10px"><b>Programmati:</b></div>' + sched.map(function (item) {
+        var schedText = String(item.text || '');
+        return '<div class="row wrap" style="align-items:center;gap:8px;margin-top:6px">' +
+          '<span class="grow" style="min-width:140px"><b>' + esc(schedText.slice(0, 80)) + (schedText.length > 80 ? '…' : '') + '</b>' +
+          '<div class="hint">' + esc(item.scheduledDate || '') + ' · ' + esc(item.scheduledTime || '') + '</div></span>' +
+          '<button class="btn ghost sm" type="button" data-group-sched-cancel="' + esc(item.id) + '">Annulla programmazione</button></div>';
+      }).join('') : '';
       return '<div class="card" data-group-id="' + esc(g.id) + '">' +
         '<div class="card-head"><div><h2>' + esc(g.name) + '</h2><div class="hint">' + members.length + ' atleti</div></div>' +
         '<div class="row wrap">' +
@@ -2851,6 +2863,7 @@
         '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
+        schedRows +
         (avail.length ? '<div class="row wrap" style="margin-top:10px"><span class="hint">Aggiungi:</span>' +
           avail.map(function (a) {
             return '<button class="btn ghost sm" data-group-add-ath="' + esc(g.id) + '|' + esc(a.id) + '">+ ' + esc(a.name) + '</button>';
@@ -2928,6 +2941,15 @@
       '<p class="hint">' + memberCount + ' atleti nel gruppo</p>' +
       '<div class="grid" style="gap:12px;margin-top:12px">' +
       '<textarea class="input" id="grpNotifText" rows="4" placeholder="Scrivi il messaggio da inviare al gruppo…" maxlength="2000"></textarea>' +
+      /* Data e ora di invio: vuote il messaggio parte subito; con data e ora
+         resta programmato e parte da solo a quell'ora. */
+      '<div class="row wrap" style="gap:8px;align-items:flex-end">' +
+      '<label class="field" style="flex:1;min-width:140px;margin:0"><span>Data di invio</span>' +
+      '<input class="input" type="date" id="grpNotifDate"></label>' +
+      '<label class="field" style="flex:1;min-width:120px;margin:0"><span>Ora di invio</span>' +
+      '<input class="input" type="time" id="grpNotifTime"></label>' +
+      '</div>' +
+      '<p class="hint" style="margin:0">Senza data il messaggio parte subito. Con data e ora resta programmato e parte da solo.</p>' +
       '<div class="chan-pills">' +
       '<label class="chan-pill"><input type="checkbox" data-grp-channel="email"> Email</label>' +
       '<label class="chan-pill"><input type="checkbox" data-grp-channel="telegram"> Telegram</label>' +
@@ -2972,12 +2994,31 @@
     var textInput = $('#grpNotifText');
     var text = textInput ? textInput.value.trim() : '';
     if (!text) { toast('Scrivi prima il messaggio', true); return; }
+    var dateInput = $('#grpNotifDate');
+    var timeInput = $('#grpNotifTime');
+    var schedDate = dateInput ? dateInput.value : '';
+    var schedTime = timeInput ? timeInput.value : '';
+    if ((schedDate && !schedTime) || (!schedDate && schedTime)) {
+      toast('Scegli sia la data sia l’ora di invio', true); return;
+    }
     var picked = Array.prototype.map.call(document.querySelectorAll('[data-grp-channel]:checked'), function (input) {
       return input.getAttribute('data-grp-channel');
     });
     var kind = picked.indexOf('email') >= 0 ? 'email' : 'message';
-    api('POST', '/api/notify-group', { groupId: gid, text: text, kind: kind, channels: picked }).then(function (r) {
+    var payload = { groupId: gid, text: text, kind: kind, channels: picked };
+    if (schedDate) { payload.scheduledDate = schedDate; payload.scheduledTime = schedTime; }
+    api('POST', '/api/notify-group', payload).then(function (r) {
       if (r.ok) {
+        /* Programmato: il messaggio resta in attesa e non nascono notifiche
+           finché non arriva l'ora scelta. */
+        if (r.scheduled) {
+          if (r.scheduledMessage) {
+            S.scheduledNotifs = (S.scheduledNotifs || []).concat([r.scheduledMessage]);
+          }
+          closeModal(); render();
+          toast('Messaggio programmato per il ' + schedDate + ' alle ' + schedTime);
+          return;
+        }
         /* il server restituisce le notifiche realmente create e le ha già
            salvate: non serve un altro salvataggio dello stato */
         if (Array.isArray(r.notifications)) {
@@ -2993,6 +3034,20 @@
         closeModal(); render(); toast('Notifica inviata a ' + (r.sent || 0) + ' atleti' + extra);
       } else { toast(r.error || 'Errore invio notifica', true); }
     }).catch(function (error) { toast((error && error.message) || 'Errore invio notifica', true); });
+  }
+
+  /* Annulla un messaggio programmato prima dell'invio: sparisce e non lascia
+     notifiche. */
+  function cancelScheduledGroup(el) {
+    var id = el.getAttribute('data-group-sched-cancel');
+    api('POST', '/api/notify-group/cancel', { id: id }).then(function (r) {
+      if (r.ok) {
+        S.scheduledNotifs = Array.isArray(r.scheduledNotifs)
+          ? r.scheduledNotifs
+          : (S.scheduledNotifs || []).filter(function (item) { return item && item.id !== id; });
+        render(); toast('Programmazione annullata');
+      } else { toast(r.error || 'Errore annullamento', true); }
+    }).catch(function (error) { toast((error && error.message) || 'Errore annullamento', true); });
   }
 
 
@@ -3800,6 +3855,9 @@
 
     var groupNotify = t.closest('[data-group-notify]');
     if (groupNotify) { notifyGroupModal(groupNotify.getAttribute('data-group-notify')); return; }
+
+    var groupSchedCancel = t.closest('[data-group-sched-cancel]');
+    if (groupSchedCancel) { cancelScheduledGroup(groupSchedCancel); return; }
 
     var groupAddAth = t.closest('[data-group-add-ath]');
     if (groupAddAth) {
@@ -6004,6 +6062,7 @@
         if (st.auth) S.auth = st.auth;
         if (Array.isArray(st.groups)) S.groups = st.groups;
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
+        if (Array.isArray(st.scheduledNotifs)) S.scheduledNotifs = st.scheduledNotifs;
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
       } else {
         if (Array.isArray(st.foods)) S.foods = st.foods;

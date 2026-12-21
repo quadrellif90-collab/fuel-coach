@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.113.0';
+let APP_VERSION = '5.114.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -518,6 +518,7 @@ function seedState(prevAuth) {
     savedStudies: [],
     groups: [],
     notifications: [],
+    scheduledNotifs: [],
     recipes: recipeBook.defaultRecipes().map(function (recipe) {
       return Object.assign({}, recipe, { macros: recipeBook.computeMacros(recipe, foods) });
     }),
@@ -2324,6 +2325,74 @@ function pushNotificationTo(kind, targetId, text, meta) {
   return item;
 }
 
+/* Crea una notifica in app per ogni destinatario e la restituisce al
+   chiamante: il client aggiunge esattamente queste alla sua lista, senza
+   inventarne una e senza cancellare le altre al salvataggio. */
+function sendNotification(kind, targetIds, text, meta) {
+  if (!state) return [];
+  const now = Date.now();
+  const items = (Array.isArray(targetIds) ? targetIds : []).map(function (id) {
+    return { id: 'n_' + crypto.randomBytes(4).toString('hex'), kind: kind, to: id,
+      text: text, meta: meta || {}, created: now, read: false };
+  });
+  state.notifications = (state.notifications || []).concat(items);
+  if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
+  return items;
+}
+
+/* Consegna un messaggio a un gruppo: crea la notifica in app per ogni atleta
+   e, se il coach ha scelto dei canali, ne manda una copia a chi li ha attivati.
+   Restituisce le notifiche create e l'esito per canale. */
+async function deliverGroupMessage(entry, text, kind, channelsWanted) {
+  const created = sendNotification(kind, (entry && entry.ids) || [], text, { group: entry.id, from: 'coach' });
+  const requested = Array.isArray(channelsWanted)
+    ? channelsWanted.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
+    : (kind === 'email' ? ['email'] : []);
+  const delivered = {};
+  if (requested.length && state) {
+    const targets = ((entry && entry.ids) || []).map(function (id) {
+      const athlete = (state.athletes || []).find(function (x) { return x.id === id; });
+      return athlete ? { id: id, contact: athlete.contact } : null;
+    }).filter(Boolean);
+    const results = await channels.deliverMany(targets, text, { channels: requested, subject: 'Fuel Coach · ' + ((entry && entry.name) || '') });
+    results.forEach(function (row) {
+      Object.keys(row.results || {}).forEach(function (channel) {
+        const slot = delivered[channel] || (delivered[channel] = { ok: 0, failed: 0 });
+        if (row.results[channel] && row.results[channel].ok) slot.ok += 1;
+        else slot.failed += 1;
+      });
+    });
+  }
+  return { created: created, delivered: delivered };
+}
+
+/* Messaggi di gruppo programmati: quando arriva l'ora il messaggio parte da
+   solo e solo allora nascono le notifiche. Restituisce quanti ne sono partiti. */
+async function runScheduledGroupMessages(now) {
+  if (!state) return 0;
+  if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
+  const due = state.scheduledNotifs.filter(function (item) {
+    return item && Number(item.at) > 0 && Number(item.at) <= now;
+  });
+  let sent = 0;
+  let cleaned = 0;
+  for (const item of due) {
+    state.scheduledNotifs = state.scheduledNotifs.filter(function (x) { return x !== item; });
+    const entry = (state.groups || []).find(function (g) { return g.id === item.groupId; });
+    if (!entry) { cleaned += 1; continue; }
+    try {
+      await deliverGroupMessage(entry, item.text, item.kind, item.channels);
+      sent += 1;
+    } catch (e) {
+      console.error('Messaggio di gruppo programmato: ' + ((e && e.message) || e));
+    }
+  }
+  /* Una programmazione di un gruppo che non c'è più si toglie e basta: la
+     rimozione va salvata anche se non è partito nessun messaggio. */
+  if (cleaned && !sent && storageReady) await persist();
+  return sent;
+}
+
 function contactOfAthlete(athlete) {
   if (!athlete) return null;
   if (!athlete.contact || typeof athlete.contact !== 'object') {
@@ -3147,6 +3216,7 @@ async function runScheduledWork(options) {
   lastWorkAt = now;
   await attachmentDeletes.drain(state, persist);
   const comms = await runComms({});
+  const scheduledMsgs = await runScheduledGroupMessages(now);
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
   const assistantExpiry = assistantRoutes.runExpiryReminders({
@@ -3206,11 +3276,11 @@ async function runScheduledWork(options) {
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
+  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || scheduledMsgs || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
@@ -5190,6 +5260,7 @@ async function api(req, res, pathname, searchParams) {
         foods: state.foods, schemes: state.schemes, athletes: state.athletes,
         savedStudies: state.savedStudies || [], shareDrafts: draftsVisibleTo(sess), auth: security.publicAuth(state.auth), updatedAt: state.updatedAt || 0,
         groups: state.groups || [], notifications: state.notifications || [],
+        scheduledNotifs: state.scheduledNotifs || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
         nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
         /* Il tema serve al pannello e alla barra laterale; il resto delle
@@ -6357,18 +6428,7 @@ async function api(req, res, pathname, searchParams) {
   function ensureGroups() {
     if (!Array.isArray(state.groups)) state.groups = [];
     if (!Array.isArray(state.notifications)) state.notifications = [];
-  }
-  function sendNotification(kind, targetIds, text, meta) {
-    var now = Date.now();
-    var items = (Array.isArray(targetIds) ? targetIds : []).map(function (id) {
-      return { id: 'n_' + crypto.randomBytes(4).toString('hex'), kind: kind, to: id,
-        text: text, meta: meta || {}, created: now, read: false };
-    });
-    state.notifications = (state.notifications || []).concat(items);
-    if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
-    /* restituite al chiamante: il client aggiunge esattamente queste alla sua
-       lista, senza inventarne una e senza cancellare le altre al salvataggio */
-    return items;
+    if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
   }
 
   if (pathname === '/api/groups' && req.method === 'GET') {
@@ -6418,7 +6478,8 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, groups: state.groups });
   }
 
-  /* Notifica rapida a un gruppo (coach) */
+  /* Notifica rapida a un gruppo (coach): senza data parte subito, con data e
+     ora resta programmata e parte da sola a quell'ora. */
   if (pathname === '/api/notify-group' && req.method === 'POST') {
     if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -6429,28 +6490,55 @@ async function api(req, res, pathname, searchParams) {
     if (!nText) return sendJson(res, 400, { error: 'messaggio vuoto' });
     var nEntry = (state.groups || []).find(function (g) { return g.id === nGid; });
     if (!nEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
-    var created = sendNotification(nKind, nEntry.ids || [], nText, { group: nEntry.id, from: 'coach' });
+    ensureGroups();
     var requestedChannels = Array.isArray(nBody && nBody.channels)
       ? nBody.channels.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
       : (nKind === 'email' ? ['email'] : []);
-    var delivered = {};
-    if (requestedChannels.length) {
-      var targets = (nEntry.ids || []).map(function (id) {
-        var athlete = state.athletes.find(function (x) { return x.id === id; });
-        return athlete ? { id: id, contact: athlete.contact } : null;
-      }).filter(Boolean);
-      var results = await channels.deliverMany(targets, nText, { channels: requestedChannels, subject: 'Fuel Coach · ' + nEntry.name });
-      results.forEach(function (row) {
-        Object.keys(row.results || {}).forEach(function (channel) {
-          var slot = delivered[channel] || (delivered[channel] = { ok: 0, failed: 0 });
-          if (row.results[channel] && row.results[channel].ok) slot.ok += 1;
-          else slot.failed += 1;
-        });
-      });
+    var schedDate = nBody && nBody.scheduledDate ? String(nBody.scheduledDate) : '';
+    var schedTime = nBody && nBody.scheduledTime ? String(nBody.scheduledTime) : '';
+    if (schedDate || schedTime) {
+      if (!commsBook.isDate(schedDate)) return sendJson(res, 400, { error: 'data di invio non valida' });
+      if (!commsBook.isTime(schedTime)) return sendJson(res, 400, { error: 'ora di invio non valida' });
+      var schedAt = commsBook.stamp(schedDate, schedTime);
+      if (!schedAt || !isFinite(schedAt)) return sendJson(res, 400, { error: 'data di invio non valida' });
+      if (schedAt > Date.now()) {
+        var schedItem = {
+          id: 'sn_' + crypto.randomBytes(4).toString('hex'),
+          groupId: nEntry.id, text: nText, kind: nKind, channels: requestedChannels,
+          created: Date.now(), scheduledDate: schedDate, scheduledTime: schedTime, at: schedAt
+        };
+        state.scheduledNotifs.push(schedItem);
+        state.updatedAt = Date.now();
+        if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+        return sendJson(res, 200, { ok: true, sent: 0, scheduled: 1, scheduledMessage: schedItem, notifications: [] });
+      }
     }
+    var outcome = await deliverGroupMessage(nEntry, nText, nKind, requestedChannels);
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, sent: created.length, notifications: created, delivered: delivered });
+    return sendJson(res, 200, { ok: true, sent: outcome.created.length, notifications: outcome.created, delivered: outcome.delivered });
+  }
+
+  /* Annulla un messaggio di gruppo programmato, prima che parta: sparisce
+     senza lasciare notifiche. */
+  if (pathname === '/api/notify-group/cancel' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var cBody = await bodyJson(req);
+    var cId = cBody && cBody.id ? String(cBody.id) : '';
+    ensureGroups();
+    var cAt = state.scheduledNotifs.findIndex(function (item) { return item && item.id === cId; });
+    if (cAt < 0) return sendJson(res, 404, { error: 'programmazione non trovata' });
+    var cBefore = state.scheduledNotifs.slice();
+    var cBeforeUpdated = state.updatedAt;
+    state.scheduledNotifs.splice(cAt, 1);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.scheduledNotifs = cBefore;
+      state.updatedAt = cBeforeUpdated;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    return sendJson(res, 200, { ok: true, cancelled: cId, scheduledNotifs: state.scheduledNotifs });
   }
 
   /* Notifiche per l'atleta loggato */

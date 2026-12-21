@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.114.0
+
+- Nel riquadro per scrivere al gruppo si sceglie data e ora di invio: il messaggio resta programmato e parte da solo a quell’ora, creando le notifiche solo allora e comparendo tra le notifiche recenti; prima dell’invio si può annullare la programmazione, che toglie il messaggio senza lasciare notifiche, e un messaggio senza data parte subito come prima.
+
 ## 5.113.0
 
 - Nel riquadro «Notifiche recenti» del coach il tocco su un invio a un gruppo apre l’elenco degli atleti del gruppo con «letto» o «non letto» per ciascuno; il numero in alto resta «N di M letti» e si aggiorna quando gli atleti leggono, e l’apertura non cambia il gruppo né le notifiche.
