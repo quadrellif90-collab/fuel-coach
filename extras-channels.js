@@ -214,6 +214,7 @@
       '<h3 style="margin:0">Avvisi</h3>' +
       '<div class="row wrap" style="align-items:center;gap:8px">' +
       '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted)"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
+      '<button type="button" class="btn ghost sm" data-notif-remove-read="1">Elimina lette</button>' +
       '<button type="button" class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div></div>' +
       '<div class="hint" style="margin:0 0 6px">' + hint + '</div>' +
       rows + '</div>';

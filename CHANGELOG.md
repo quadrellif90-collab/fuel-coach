@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.109.0
+
+- Nell’elenco delle notifiche dal coach un pulsante «Elimina lette» toglie le notifiche già lette dell’atleta e dice quante ne ha tolte; le non lette restano, le notifiche degli altri non si toccano e senza lette lo dice. Il thread dei messaggi non cambia.
+
 ## 5.108.0
 
 - Nell’elenco delle notifiche dal coach dell’atleta un interruttore «Solo da leggere» mostra soltanto le non lette e dice quante sono; spegnendolo tornano tutte. Il filtro non cancella niente, non tocca le notifiche degli altri e si azzera ricaricando l’app, e senza non lette lo dice.

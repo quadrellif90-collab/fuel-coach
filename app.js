@@ -3206,6 +3206,7 @@
       '<div class="hint">' + hint + '</div></div>' +
       '<div class="row wrap" style="align-items:center;gap:8px">' +
       '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted)"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
+      '<button class="btn ghost sm" data-notif-remove-read="1">Elimina lette</button>' +
       '<button class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div></div>' + rows + '</div>';
   }
 
@@ -3662,6 +3663,26 @@
           if (n.to === myId) n.read = true;
         });
         toast(marked === 1 ? '1 notifica segnata come letta' : marked + ' notifiche segnate come lette');
+        render();
+      }).catch(function (error) {
+        toast((error && error.message) || 'Non riuscito', true);
+      });
+      return;
+    }
+
+    /* «Elimina lette»: il server toglie le sole notifiche già lette
+       dell'atleta collegato e dice quante ne ha tolte; il thread dei messaggi
+       non cambia. */
+    var notifRemoveRead = t.closest('[data-notif-remove-read]');
+    if (notifRemoveRead) {
+      api('POST', '/api/notifications', { removeRead: true }).then(function (r) {
+        var removed = Number(r && r.removed) || 0;
+        if (!removed) { toast('Nessuna notifica letta da eliminare'); return; }
+        var myId = ME && ME.athleteId;
+        S.notifications = (S.notifications || []).filter(function (n) {
+          return !(n.to === myId && n.read);
+        });
+        toast(removed === 1 ? '1 notifica letta eliminata' : removed + ' notifiche lette eliminate');
         render();
       }).catch(function (error) {
         toast((error && error.message) || 'Non riuscito', true);
