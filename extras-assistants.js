@@ -12,6 +12,9 @@
   var esc = X.esc;
   var api = FC.util.api;
   var cache = { athleteId: '', data: null, at: 0, loading: false, error: '' };
+  /* Il filtro delle ultime chiamate MCP per esito, per accesso: vive solo in
+     memoria, si azzera ricaricando l'app e non tocca l'archivio. */
+  var callFilters = {};
 
   function isAthlete() { return !!(FC.getRole && FC.getRole() === 'atleta'); }
 
@@ -257,16 +260,17 @@
     var withdrawn = Number(outcomes.withdrawn) || 0;
     var outcomePending = outcomes.pending == null ? pendingCount : Number(outcomes.pending) || 0;
     /* Le ultime chiamate MCP dell'accesso: ora, strumento ed esito, senza gli
-       argomenti né i dati letti. Oltre venti restano le più recenti. */
-    var calls = (Array.isArray(a.calls) ? a.calls : []).slice(-20).reverse();
-    var callsBlock = '<div class="hint" style="margin:4px 0 0">Ultime chiamate MCP' +
-      (calls.length ? ' (' + calls.length + ')' : '') + '</div>' +
-      (calls.length ? calls.map(function (call) {
-        var outcome = call.outcome === 'cap' ? 'rifiutata per il tetto'
-          : (call.outcome === 'error' ? 'in errore' : 'riuscita');
-        return '<div class="hint" style="margin:0">' + esc(X.when(call.at)) + ' · ' +
-          esc(String(call.tool || 'strumento')) + ' · ' + esc(outcome) + '</div>';
-      }).join('') : '<div class="hint" style="margin:0">Nessuna chiamata.</div>');
+       argomenti né i dati letti. Oltre venti restano le più recenti; il filtro
+       per esito lavora su quelle e ne mostra al massimo venti. */
+    var filter = callFilters[a.id] || 'tutte';
+    var callsBlock = '<label class="field" style="margin:4px 0 0"><span>Filtra per esito</span>' +
+      '<select class="input" data-assistant-call-filter="' + esc(a.id) + '">' +
+        '<option value="tutte"' + (filter === 'tutte' ? ' selected' : '') + '>Tutte</option>' +
+        '<option value="ok"' + (filter === 'ok' ? ' selected' : '') + '>Riuscite</option>' +
+        '<option value="cap"' + (filter === 'cap' ? ' selected' : '') + '>Rifiutate per il tetto</option>' +
+        '<option value="error"' + (filter === 'error' ? ' selected' : '') + '>In errore</option>' +
+      '</select></label>' +
+      '<div data-assistant-calls="' + esc(a.id) + '">' + callsHtml(a) + '</div>';
     return '<div class="list-row"><div><b>' + esc(a.label) + '</b>' +
       '<div class="hint" style="margin:0">' + esc(scopes || 'nessuno scope') + '</div>' +
       '<div class="hint" style="margin:0">' + esc(clientText) + '</div>' +
@@ -289,6 +293,26 @@
           : '<button class="btn sm ghost" data-assistant-pause="' + esc(a.id) + '">Sospendi</button>') +
         '<button class="btn sm ghost danger" data-assistant-revoke="' + esc(a.id) + '">Revoca</button>' +
       '</div></div>';
+  }
+
+  /* Le ultime chiamate MCP di un accesso, filtrate per esito: il filtro
+     lavora sulle ultime venti e ne mostra al massimo venti. Senza chiamate
+     per l'esito scelto lo dice. */
+  function callsHtml(a) {
+    var calls = (Array.isArray(a.calls) ? a.calls : []).slice(-20).reverse();
+    var filter = callFilters[a.id] || 'tutte';
+    var shownCalls = filter === 'tutte' ? calls : calls.filter(function (call) {
+      return (call && call.outcome === 'cap' ? 'cap' : (call && call.outcome === 'error' ? 'error' : 'ok')) === filter;
+    });
+    return '<div class="hint" style="margin:4px 0 0">Ultime chiamate MCP' +
+      (shownCalls.length ? ' (' + shownCalls.length + ')' : '') + '</div>' +
+      (shownCalls.length ? shownCalls.map(function (call) {
+        var outcome = call.outcome === 'cap' ? 'rifiutata per il tetto'
+          : (call.outcome === 'error' ? 'in errore' : 'riuscita');
+        return '<div class="hint" style="margin:0">' + esc(X.when(call.at)) + ' · ' +
+          esc(String(call.tool || 'strumento')) + ' · ' + esc(outcome) + '</div>';
+      }).join('') : '<div class="hint" style="margin:0">' +
+        (filter === 'tutte' && !calls.length ? 'Nessuna chiamata.' : 'Nessuna chiamata con questo esito.') + '</div>');
   }
 
   function tokenNotice(token, endpoint) {
@@ -517,6 +541,25 @@
       toastSelected(action, done, failed);
     });
   }
+
+  /* Il filtro per esito si sceglie da una tendina: un «change», non un click.
+     Si ridisegna solo l'elenco di quell'accesso, così la tendina resta al suo
+     posto e il resto del riquadro non si tocca. Vive in memoria: si azzera
+     ricaricando l'app e non manda niente all'archivio. */
+  document.addEventListener('change', function (event) {
+    var el = event.target;
+    if (!el || !el.getAttribute) return;
+    var id = el.getAttribute('data-assistant-call-filter');
+    if (!id) return;
+    var value = String(el.value || 'tutte');
+    if (value !== 'ok' && value !== 'cap' && value !== 'error') value = 'tutte';
+    if (value === 'tutte') delete callFilters[id];
+    else callFilters[id] = value;
+    var data = cache.data || {};
+    var access = (data.accesses || []).filter(function (row) { return row && row.id === id; })[0] || null;
+    var host = document.querySelector('[data-assistant-calls="' + id + '"]');
+    if (access && host) host.innerHTML = callsHtml(access);
+  });
 
   document.addEventListener('click', function (event) {
     var t = event.target;

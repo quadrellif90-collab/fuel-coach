@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.103.0
+
+- Nel riquadro «Accessi per assistenti» l’elenco delle ultime chiamate MCP di ogni accesso si filtra per esito (tutte, riuscite, rifiutate per il tetto o in errore): il filtro lavora sulle ultime venti chiamate, si azzera ricaricando l’app e non cambia l’archivio; senza chiamate per l’esito scelto si dice «Nessuna chiamata con questo esito».
+
 ## 5.102.0
 
 - Gli accessi per assistenti possono chiedere con `request_calendar_done` (scope `calendar:write`) di segnare come fatta una seduta del calendario dell’atleta, per identificativo e data oppure per data, ora e titolo. Nel riquadro «Assistenti esterni» l’anteprima mostra l’evento e la data; senza conferma la seduta resta da fare, un altro atleta resta fuori e alla conferma la seduta si segna come fatta solo per quell’occorrenza, con la voce nel registro.
