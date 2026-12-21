@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.108.0
+
+- Nell’elenco delle notifiche dal coach dell’atleta un interruttore «Solo da leggere» mostra soltanto le non lette e dice quante sono; spegnendolo tornano tutte. Il filtro non cancella niente, non tocca le notifiche degli altri e si azzera ricaricando l’app, e senza non lette lo dice.
+
 ## 5.107.0
 
 - Nell’elenco delle notifiche un pulsante «Segna tutte come lette» segna come lette tutte quelle non lette dell’atleta e dice quante ne ha toccate; le già lette restano e senza notifiche non lette lo dice. Il gesto non cancella le notifiche e non tocca quelle di altri atleti.

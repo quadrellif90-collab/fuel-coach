@@ -172,7 +172,7 @@
          prossimo ridisegno */
       unread = 0;
     }
-    var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; }).slice(-8).reverse();
+    var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; });
     return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
         '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div>' +
         '<div class="row" style="gap:6px">' +
@@ -188,11 +188,15 @@
   function notesAboutNotifications(list) {
     if (!list.length) return '';
     var unread = list.filter(function (n) { return !n.read; }).length;
-    return '<div style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-      '<h3 style="margin:0">Avvisi</h3>' +
-      '<button type="button" class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div>' +
-      '<div class="hint" style="margin:0 0 6px">' + (unread ? unread + ' da leggere' : 'Nessuna notifica da leggere') + '</div>' +
-      list.map(function (n) {
+    /* «Solo da leggere» mostra soltanto le non lette: il filtro vive solo a
+       schermo, non cancella niente, non tocca le notifiche degli altri e si
+       azzera ricaricando l'app. */
+    var onlyUnread = !!(FC.getNotifUnreadOnly && FC.getNotifUnreadOnly());
+    var visible = (onlyUnread ? list.filter(function (n) { return !n.read; }) : list).slice(-8).reverse();
+    var hint = onlyUnread
+      ? (unread ? unread + (unread === 1 ? ' notifica da leggere' : ' notifiche da leggere') : 'Nessuna notifica da leggere')
+      : (unread ? unread + ' da leggere' : 'Nessuna notifica da leggere');
+    var rows = visible.map(function (n) {
       var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing';
       var text = openable
         ? String(n.text || '')
@@ -205,7 +209,14 @@
           : body) +
         '</div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Letto</button>' : '') + '</div>';
-    }).join('') + '</div>';
+    }).join('') || '<div class="empty-box" style="margin-top:6px">Nessuna notifica da leggere</div>';
+    return '<div style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<h3 style="margin:0">Avvisi</h3>' +
+      '<div class="row wrap" style="align-items:center;gap:8px">' +
+      '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted)"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
+      '<button type="button" class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div></div>' +
+      '<div class="hint" style="margin:0 0 6px">' + hint + '</div>' +
+      rows + '</div>';
   }
 
   /* ---- impostazioni dei canali nel profilo dell'atleta ---- */

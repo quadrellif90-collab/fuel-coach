@@ -80,7 +80,10 @@
     search: '',
     inboxFilter: 'all',
     recipeIngredients: [],
-    activitySync: null
+    activitySync: null,
+    /* Il filtro «Solo da leggere» vive solo a schermo: non si salva e si
+       azzera ricaricando l'app. */
+    notifUnreadOnly: false
   };
 
   /* ===================== utilità ===================== */
@@ -722,6 +725,10 @@
      leggono da qui, così un clic sulla settimana resta coerente ovunque. */
   FC.getDay = function () { return Number(UI.day) || 0; };
   FC.setDay = function (index) { UI.day = Math.max(0, Math.min(6, Number(index) || 0)); };
+  /* Il filtro «Solo da leggere» delle notifiche dell'atleta: vive in memoria
+     (si azzera ricaricando l'app) e le viste aggiuntive lo leggono da qui. */
+  FC.getNotifUnreadOnly = function () { return !!UI.notifUnreadOnly; };
+  FC.setNotifUnreadOnly = function (on) { UI.notifUnreadOnly = !!on; };
 
   function macroTargets(a, kcal) {
     var k = kcal || a.base || 0;
@@ -3179,7 +3186,11 @@
     var notifs = (S.notifications || []).filter(function (n) { return n.to === a.id; });
     if (!notifs.length) return '';
     var unread = notifs.filter(function (n) { return !n.read; }).length;
-    var rows = notifs.slice(-10).reverse().map(function (n) {
+    /* «Solo da leggere» filtra a schermo: non cancella niente, non tocca le
+       notifiche degli altri e si azzera ricaricando l'app. */
+    var onlyUnread = !!UI.notifUnreadOnly;
+    var visible = onlyUnread ? notifs.filter(function (n) { return !n.read; }) : notifs;
+    var rows = visible.slice(-10).reverse().map(function (n) {
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var icon = n.kind === 'email' ? '✉' : '💬';
       return '<div class="list-row" style="' + (n.read ? 'opacity:0.6' : '') + '">' +
@@ -3187,10 +3198,15 @@
         '<div class="hint">' + esc(dateStr) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Segna letto</button>' : '') +
         '</div>';
-    }).join('');
+    }).join('') || '<div class="empty-box">Nessuna notifica da leggere</div>';
+    var hint = onlyUnread
+      ? (unread ? unread + (unread === 1 ? ' notifica da leggere' : ' notifiche da leggere') : 'Nessuna notifica da leggere')
+      : notifs.length + ' messaggi · ' + (unread ? unread + ' da leggere' : 'tutte lette');
     return '<div class="card"><div class="card-head"><div><h2>Notifiche dal coach</h2>' +
-      '<div class="hint">' + notifs.length + ' messaggi · ' + (unread ? unread + ' da leggere' : 'tutte lette') + '</div></div>' +
-      '<button class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div>' + rows + '</div>';
+      '<div class="hint">' + hint + '</div></div>' +
+      '<div class="row wrap" style="align-items:center;gap:8px">' +
+      '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted)"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
+      '<button class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div></div>' + rows + '</div>';
   }
 
   function roDay(a, sc, i) {
@@ -4765,6 +4781,15 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (!S) return;
+    /* «Solo da leggere»: il filtro vive solo a schermo e si azzera ricaricando
+       l'app; non salva niente e non cancella nessuna notifica. */
+    if (t.hasAttribute && t.hasAttribute('data-notif-unread')) {
+      UI.notifUnreadOnly = !!t.checked;
+      render();
+      var notifToggle = $('[data-notif-unread]');
+      if (notifToggle) notifToggle.focus();
+      return;
+    }
     /* Il menù di un contesto (schema, alimento, ricetta, protocollo gara,
        nota) collega l'evidenza scelta e ridisegna il riquadro. */
     if (t.hasAttribute && t.hasAttribute('data-evidence-pick')) {
