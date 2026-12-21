@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.105.0
+
+- Nel diario un pulsante «Esporta CSV» scarica le voci del mese scelto (data, pasto, alimento, grammi, calorie, proteine, carboidrati e grassi), una riga per voce. Il file si compone solo dalle voci dell’atleta e non cambia l’archivio; senza voci nel mese dice che non c’è niente da esportare.
+
 ## 5.104.0
 
 - Nel calendario una seduta che si ripete si salta in una data sola: l’occorrenza resta visibile e segnata come «saltata», la ricorrenza continua sulle altre date e la seduta d’origine non cambia. Una seduta saltata non manda promemoria né solleciti e «Fatta» non la segna; togliendo «saltata» la seduta torna da fare come prima.

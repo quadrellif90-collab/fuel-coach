@@ -823,6 +823,13 @@
           '<span class="chan-pill">Health Auto Export → token</span>' +
           '<span class="chan-pill">Garmin/Strava → allenamenti</span>' +
         '</div></div>' +
+      '<div class="card"><div class="card-head"><h2>Esporta il diario</h2>' +
+        '<span class="chip">CSV</span></div>' +
+        '<p class="hint">Il file porta le voci del mese scelto, una riga per voce: data, pasto, alimento, grammi, calorie, proteine, carboidrati e grassi. Solo le voci di questo diario; il diario non cambia.</p>' +
+        '<div class="row wrap" style="gap:8px;align-items:end">' +
+          '<label class="field"><span>Mese da esportare</span><input class="input" id="xExportMonth" type="month" value="' + esc(day.slice(0, 7)) + '" placeholder="AAAA-MM" maxlength="7" autocomplete="off"></label>' +
+          '<button class="btn" data-x-diary-export="1">Esporta CSV</button>' +
+        '</div></div>' +
       '<div class="card"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
         '<span class="chip">si aggiorna da sé</span></div>' +
         '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
@@ -1669,6 +1676,9 @@
     var importBtn = t.closest('[data-x-diary-import]');
     if (importBtn) { importDiary(); return; }
 
+    var exportBtn = t.closest('[data-x-diary-export]');
+    if (exportBtn) { exportDiary(); return; }
+
     var tokenBtn = t.closest('[data-x-ingest-token]');
     if (tokenBtn) { if (window.FCChannels) window.FCChannels.ingestModal(); return; }
 
@@ -1723,6 +1733,41 @@
     if (profile) { openProfileMenu(profile); return; }
 
     if (!t.closest('#profileMenu')) closePopover();
+  }
+
+  /* Esporta in CSV le voci del mese scelto: una riga per voce, solo quelle
+     dell'atleta e senza toccare l'archivio. Senza voci nel mese il server
+     risponde dicendo che non c'è niente da esportare. */
+  function exportDiary() {
+    var field = X.byId('xExportMonth');
+    var month = String(field ? field.value : '').trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) { X.toast('Scegli il mese da esportare (AAAA-MM)', true); return; }
+    var headers = {};
+    try {
+      var token = sessionStorage.getItem('fuelcoach.token');
+      if (token) headers.Authorization = 'Bearer ' + token;
+    } catch (e) { /* il cookie della sessione resta come ripiego */ }
+    fetch('/api/diary-export?month=' + encodeURIComponent(month), { credentials: 'same-origin', headers: headers })
+      .then(function (response) {
+        if (!response.ok) {
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            throw new Error((body && body.error) || 'Esportazione non riuscita');
+          });
+        }
+        return response.text().then(function (csv) {
+          var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'fuel-coach-diario-' + month + '.csv';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          var count = Math.max(0, csv.replace(/\n+$/, '').split('\n').length - 1);
+          X.toast('Diario esportato · ' + count + (count === 1 ? ' voce' : ' voci'));
+        });
+      })
+      .catch(function (error) { X.toast((error && error.message) || 'Esportazione non riuscita', true); });
   }
 
   function importDiary() {

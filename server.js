@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.104.0';
+let APP_VERSION = '5.105.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6195,6 +6195,30 @@ async function api(req, res, pathname, searchParams) {
       endpoint: '/api/ingest',
       hint: 'Invia POST /api/ingest con header Authorization: Bearer <token> e JSON { "entries": [{ "date": "2026-03-05", "meal": "Pranzo", "foodName": "…", "kcal": 650, "p": 30, "c": 80, "fat": 20 }], "water": [{ "date": "2026-03-05", "amount": 500 }] }'
     });
+  }
+
+  /* Il diario del mese in CSV: una riga per voce, con data, pasto, alimento,
+     grammi, calorie, proteine, carboidrati e grassi. Solo le voci dell'atleta
+     della sessione; il file non cambia l'archivio. Senza voci nel mese lo
+     dice invece di scaricare un file vuoto. */
+  if (pathname === '/api/diary-export' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const month = String((searchParams && searchParams.get('month')) || '');
+    const out = diary.exportCsv(athlete.foodLog, { month: month });
+    if (out.error) return sendJson(res, 400, { error: out.error });
+    if (!out.count) return sendJson(res, 404, { error: 'nessuna voce nel mese scelto: niente da esportare' });
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-diario-' + month + '.csv"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(out.csv)
+    });
+    res.end(out.csv);
+    audit(auditFrom(req, sess, 'diary-export', athlete.id, { month: month, rows: out.count }));
+    return true;
   }
 
   if (pathname === '/api/diary-import' && req.method === 'POST') {

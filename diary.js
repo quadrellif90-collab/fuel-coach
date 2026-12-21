@@ -250,9 +250,51 @@ function attachCoachNote(entries, options) {
   };
 }
 
+/* Diario del mese in CSV: una riga per voce, con data, pasto, alimento,
+   grammi, calorie, proteine, carboidrati e grassi. Si prendono solo le voci
+   del mese scelto (AAAA-MM), ordinate per data; l'archivio non si tocca e
+   senza voci nel mese il file porta la sola intestazione (count zero). */
+const CSV_HEADERS = ['data', 'pasto', 'alimento', 'grammi', 'calorie', 'proteine', 'carboidrati', 'grassi'];
+
+function csvCell(value) {
+  const text = String(value == null ? '' : value).replace(/\r?\n/g, ' ');
+  const guarded = /^[=+\-@]/.test(text) ? "'" + text : text;
+  return '"' + guarded.replace(/"/g, '""') + '"';
+}
+
+function exportCsv(entries, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const month = String(opts.month || '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: 'scegli il mese da esportare (AAAA-MM)' };
+  const list = (Array.isArray(entries) ? entries : []).filter(function (entry) {
+    if (!entry) return false;
+    const date = String(entry.date || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date.slice(0, 7) === month;
+  }).slice().sort(function (a, b) {
+    return String(a.date || '').slice(0, 10).localeCompare(String(b.date || '').slice(0, 10));
+  });
+  const lines = [CSV_HEADERS.join(',')];
+  list.forEach(function (entry) {
+    const grams = entry.grams == null || entry.grams === '' ? '' : String(round1(entry.grams));
+    lines.push([
+      csvCell(String(entry.date || '').slice(0, 10)),
+      csvCell(entry.meal),
+      csvCell(String(entry.foodName || entry.name || '').slice(0, 200)),
+      grams,
+      String(Math.round(num(entry.kcal))),
+      String(round1(entry.p)),
+      String(round1(entry.c)),
+      String(round1(entry.fat))
+    ].join(','));
+  });
+  return { csv: lines.join('\n') + '\n', count: list.length, month: month };
+}
+
 module.exports = {
   MEALS,
   LEGACY,
+  CSV_HEADERS,
+  exportCsv,
   normalizeMeal,
   isCanonicalMeal,
   recompute,
