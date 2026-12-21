@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.106.0';
+let APP_VERSION = '5.107.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6464,6 +6464,22 @@ async function api(req, res, pathname, searchParams) {
   if (pathname === '/api/notifications' && req.method === 'POST') {
     if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
     var rBody = await bodyJson(req);
+    /* «Segna tutte come lette»: solo le non lette dell'atleta collegato. Le già
+       lette restano, quelle degli altri non si toccano e nessuna si cancella. */
+    if (rBody && rBody.all) {
+      var rUnread = (state.notifications || []).filter(function (n) { return n.to === sess.athleteId && !n.read; });
+      if (!rUnread.length) return sendJson(res, 200, { ok: true, marked: 0 });
+      var rBeforeRead = rUnread.map(function (n) { return n.read; });
+      var rBeforeUpdated = state.updatedAt;
+      rUnread.forEach(function (n) { n.read = true; });
+      state.updatedAt = Date.now();
+      if (!(await persist())) {
+        rUnread.forEach(function (n, i) { n.read = rBeforeRead[i]; });
+        state.updatedAt = rBeforeUpdated;
+        return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+      }
+      return sendJson(res, 200, { ok: true, marked: rUnread.length });
+    }
     var rNid = rBody && rBody.id;
     var rNotif = (state.notifications || []).find(function (n) { return n.id === rNid && n.to === sess.athleteId; });
     if (!rNotif) return sendJson(res, 404, { error: 'notifica non trovata' });

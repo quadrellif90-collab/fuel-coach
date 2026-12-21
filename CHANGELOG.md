@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.107.0
+
+- Nell’elenco delle notifiche un pulsante «Segna tutte come lette» segna come lette tutte quelle non lette dell’atleta e dice quante ne ha toccate; le già lette restano e senza notifiche non lette lo dice. Il gesto non cancella le notifiche e non tocca quelle di altri atleti.
+
 ## 5.106.0
 
 - Quando un accesso per assistenti attivo resta senza uso da trenta giorni, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e l’ultimo uso. Lo stesso accesso non lo ripete per la stessa attesa; un accesso usato di nuovo, revocato, ruotato o scaduto non ne manda altri e il tocco apre il riquadro «Accessi per assistenti».

@@ -187,7 +187,12 @@
 
   function notesAboutNotifications(list) {
     if (!list.length) return '';
-    return '<div style="margin-top:14px"><h3>Avvisi</h3>' + list.map(function (n) {
+    var unread = list.filter(function (n) { return !n.read; }).length;
+    return '<div style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<h3 style="margin:0">Avvisi</h3>' +
+      '<button type="button" class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div>' +
+      '<div class="hint" style="margin:0 0 6px">' + (unread ? unread + ' da leggere' : 'Nessuna notifica da leggere') + '</div>' +
+      list.map(function (n) {
       var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing';
       var text = openable
         ? String(n.text || '')

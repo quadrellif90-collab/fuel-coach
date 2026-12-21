@@ -3178,6 +3178,7 @@
   function notificationsCard(a) {
     var notifs = (S.notifications || []).filter(function (n) { return n.to === a.id; });
     if (!notifs.length) return '';
+    var unread = notifs.filter(function (n) { return !n.read; }).length;
     var rows = notifs.slice(-10).reverse().map(function (n) {
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var icon = n.kind === 'email' ? '✉' : '💬';
@@ -3187,7 +3188,9 @@
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Segna letto</button>' : '') +
         '</div>';
     }).join('');
-    return '<div class="card"><div class="card-head"><h2>Notifiche dal coach</h2><div class="hint">' + notifs.length + ' messaggi</div></div>' + rows + '</div>';
+    return '<div class="card"><div class="card-head"><div><h2>Notifiche dal coach</h2>' +
+      '<div class="hint">' + notifs.length + ' messaggi · ' + (unread ? unread + ' da leggere' : 'tutte lette') + '</div></div>' +
+      '<button class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div>' + rows + '</div>';
   }
 
   function roDay(a, sc, i) {
@@ -3628,6 +3631,25 @@
         api('POST', '/api/notifications', { id: nid }).catch(function () {});
         render();
       }
+      return;
+    }
+
+    /* «Segna tutte come lette»: il server decide quali sono le non lette
+       dell'atleta collegato e dice quante ne ha toccate; nessuna si cancella. */
+    var notifReadAll = t.closest('[data-notif-read-all]');
+    if (notifReadAll) {
+      api('POST', '/api/notifications', { all: true }).then(function (r) {
+        var marked = Number(r && r.marked) || 0;
+        if (!marked) { toast('Nessuna notifica da segnare come letta'); return; }
+        var myId = ME && ME.athleteId;
+        (S.notifications || []).forEach(function (n) {
+          if (n.to === myId) n.read = true;
+        });
+        toast(marked === 1 ? '1 notifica segnata come letta' : marked + ' notifiche segnate come lette');
+        render();
+      }).catch(function (error) {
+        toast((error && error.message) || 'Non riuscito', true);
+      });
       return;
     }
 
