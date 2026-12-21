@@ -173,7 +173,7 @@
       unread = 0;
     }
     var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; });
-    return '<div class="card"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
+    return '<div class="card" data-msg-card="1"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
         '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div>' +
         '<div class="row" style="gap:6px">' +
           '<button class="btn sm ghost" data-act="x-notify-settings">Notifiche</button>' +
@@ -197,8 +197,11 @@
       ? (unread ? unread + (unread === 1 ? ' notifica da leggere' : ' notifiche da leggere') : 'Nessuna notifica da leggere')
       : (unread ? unread + ' da leggere' : 'Nessuna notifica da leggere');
     var rows = visible.map(function (n) {
-      var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing';
-      var text = openable
+      /* Gli avvisi degli assistenti si aprono come prima; anche un avviso di
+         messaggio si tocca e porta alla scheda «Messaggi» sul thread. */
+      var fullText = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing';
+      var openable = fullText || n.kind === 'message';
+      var text = fullText
         ? String(n.text || '')
         : String(n.text || '').slice(0, 120) + (String(n.text || '').length > 120 ? '…' : '');
       var body = '<b>' + esc(text) + '</b>' +

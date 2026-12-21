@@ -610,7 +610,10 @@
         api('POST', '/api/notifications', { id: nid }).catch(function () { /* la lettura non blocca l’apertura */ });
       }
       var checkin = !!(note && note.kind === 'checkin-missing');
-      if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(checkin ? 'salute' : 'diario');
+      /* Un avviso di messaggio apre la scheda «Messaggi» sul thread con il
+         coach; già letto si apre allo stesso modo, senza riscrivere niente. */
+      var message = !!(note && note.kind === 'message');
+      if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(checkin ? 'salute' : (message ? 'messaggi' : 'diario'));
       X.render();
       setTimeout(function () {
         if (checkin) {
@@ -620,6 +623,17 @@
               card.setAttribute('tabindex', '-1');
               if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
               if (card.focus) card.focus({ preventScroll: true });
+            } catch (e) { /* l’apertura resta */ }
+          }
+          return;
+        }
+        if (message) {
+          var threadCard = document.querySelector('[data-msg-card]');
+          if (threadCard) {
+            try {
+              threadCard.setAttribute('tabindex', '-1');
+              if (threadCard.scrollIntoView) threadCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              if (threadCard.focus) threadCard.focus({ preventScroll: true });
             } catch (e) { /* l’apertura resta */ }
           }
           return;

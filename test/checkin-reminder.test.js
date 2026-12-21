@@ -65,7 +65,7 @@ test('il tocco sull’avviso apre il check-in, in app e dal Web Push', function 
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(channels, /n\.kind === 'checkin-missing'/, 'l’avviso in app non si può toccare');
   assert.match(extras, /id="xCheckinCard"/, 'manca l’ancora del check-in');
-  assert.match(assistants, /setThemeTab\(checkin \? 'salute' : 'diario'\)/, 'il tocco in app non apre la scheda del check-in');
+  assert.match(assistants, /setThemeTab\(checkin \? 'salute' : \(message \? 'messaggi' : 'diario'\)\)/, 'il tocco in app non apre la scheda del check-in');
   assert.match(assistants, /getElementById\('xCheckinCard'\)/, 'il tocco in app non porta al check-in');
   assert.match(app, /'checkin-missing': 'salute'/, 'il tocco sul Web Push non apre la scheda del check-in');
   assert.match(app, /getElementById\('xCheckinCard'\)/, 'il tocco sul Web Push non porta al check-in');

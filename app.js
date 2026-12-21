@@ -3211,9 +3211,14 @@
     var rows = visible.slice(-10).reverse().map(function (n) {
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var icon = n.kind === 'email' ? '✉' : '💬';
+      /* Un avviso di messaggio si tocca e apre la scheda «Messaggi» sul thread
+         con il coach, segnandolo letto; gli altri restano come sono. */
+      var body = '<b>' + icon + ' ' + esc(n.text.slice(0, 100)) + (n.text.length > 100 ? '…' : '') + '</b>' +
+        '<div class="hint">' + esc(dateStr) + (n.read ? ' · letto' : ' · nuovo') + '</div>';
       return '<div class="list-row" style="' + (n.read ? 'opacity:0.6' : '') + '">' +
-        '<div class="grow"><b>' + icon + ' ' + esc(n.text.slice(0, 100)) + (n.text.length > 100 ? '…' : '') + '</b>' +
-        '<div class="hint">' + esc(dateStr) + (n.read ? ' · letto' : ' · nuovo') + '</div></div>' +
+        '<div class="grow">' + (n.kind === 'message'
+          ? '<button type="button" data-notif-open="' + esc(n.id) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + body + '</button>'
+          : body) + '</div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Segna letto</button>' : '') +
         '</div>';
     }).join('') || '<div class="empty-box">Nessuna notifica da leggere</div>';
