@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.111.0
+
+- Nel riquadro «Notifiche recenti» del coach ogni invio a un gruppo mostra quanti atleti l’hanno letto e quanti no (per esempio «2 di 5 letti»); il conteggio si aggiorna quando gli atleti leggono e non cambia con le notifiche di altri invii.
+
 ## 5.110.0
 
 - Nella barra delle schede dell’atleta un numero accanto alla scheda dove stanno le notifiche dice quante notifiche dal coach sono ancora da leggere; si aggiorna quando ne arriva una o quando viene segnata letta e senza non lette sparisce.

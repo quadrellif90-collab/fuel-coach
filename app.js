@@ -2750,6 +2750,33 @@
 
 
   /* ===================== vista: gruppi ===================== */
+  /* Il server crea una notifica per ogni atleta del gruppo: nel riepilogo del
+     coach vanno raggruppate per invio (stessa ora, gruppo e testo) e per ogni
+     invio si contano i destinatari e quanti l'hanno letto. Il conteggio legge
+     solo le notifiche di quell'invio: quelle di altri invii non lo cambiano. */
+  function notifBatches(list) {
+    var batches = {};
+    var order = [];
+    (list || []).forEach(function (n) {
+      var key = String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
+      if (!batches[key]) {
+        batches[key] = { item: n, count: 0, read: 0 };
+        order.push(batches[key]);
+      }
+      batches[key].count += 1;
+      if (n.read) batches[key].read += 1;
+    });
+    return order;
+  }
+
+  /* Per un invio a un gruppo il numero dice quanti atleti l'hanno letto e
+     quanti no («2 di 5 letti»); per le altre notifiche resta «letto» se la
+     prima è letta. */
+  function notifReadText(batch, n) {
+    if (!(n.meta && n.meta.group)) return n.read ? ' · letto' : '';
+    return ' · ' + batch.read + ' di ' + batch.count + (batch.count === 1 ? ' letto' : ' letti');
+  }
+
   function renderGruppi() {
     var host = $('#view-gruppi');
     var groups = S.groups || [];
@@ -2779,16 +2806,7 @@
 
     /* Il server crea una notifica per ogni atleta del gruppo: nel riepilogo
        del coach vanno raggruppate per invio, non ripetute venti volte. */
-    var batches = {};
-    var batchOrder = [];
-    notifs.forEach(function (n) {
-      var key = String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
-      if (!batches[key]) {
-        batches[key] = { item: n, count: 0 };
-        batchOrder.push(batches[key]);
-      }
-      batches[key].count += 1;
-    });
+    var batchOrder = notifBatches(notifs);
     var notifRows = batchOrder.length ? batchOrder.slice(-20).reverse().map(function (batch) {
       var n = batch.item;
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -2799,7 +2817,7 @@
       }
       return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
         '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + ' · ' + batch.count +
-        (batch.count === 1 ? ' destinatario' : ' destinatari') + (n.read ? ' · letto' : '') + '</div></div></div>';
+        (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div></div></div>';
     }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
