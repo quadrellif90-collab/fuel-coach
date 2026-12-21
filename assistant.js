@@ -36,6 +36,7 @@ const DEFAULT_EXPIRY_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRY_NOTICE_DAYS = 7;
 const PAUSED_NOTICE_DAYS = 14;
+const IDLE_NOTICE_DAYS = 30;
 const REQUEST_EXPIRY_DAYS = 7;
 const REQUEST_EXPIRY_MS = REQUEST_EXPIRY_DAYS * DAY_MS;
 const MCP_PER_MINUTE = 30;
@@ -266,6 +267,27 @@ function pausedAccesses(state, now) {
     const expiresAt = Number(row.expiresAt) || 0;
     if (!pausedAt || (expiresAt && expiresAt <= at)) return false;
     return at - pausedAt >= limit;
+  }).map(function (row) {
+    return Object.assign({ athleteId: String(row.athleteId || '') }, publicAccess(row));
+  });
+}
+
+/* Accessi attivi senza uso da almeno trenta giorni: servono per l'avviso di
+   accesso dimenticato. L'attesa conta dall'ultimo uso, o dalla creazione per
+   un accesso mai usato; un accesso sospeso, revocato, ruotato o scaduto non
+   c'è, perché non è più attivo o non aspetta più. */
+function idleAccesses(state, now) {
+  const at = nowOf(now);
+  expireAccesses(state, at);
+  const limit = IDLE_NOTICE_DAYS * DAY_MS;
+  return list(state && state.assistantAccesses).filter(function (row) {
+    if (!row || !row.id || !isActive(row, at)) return false;
+    const expiresAt = Number(row.expiresAt) || 0;
+    if (expiresAt && expiresAt <= at) return false;
+    const lastUsedAt = Number(row.lastUsedAt) || 0;
+    const since = lastUsedAt || Number(row.createdAt) || 0;
+    if (!since) return false;
+    return at - since >= limit;
   }).map(function (row) {
     return Object.assign({ athleteId: String(row.athleteId || '') }, publicAccess(row));
   });
@@ -704,6 +726,7 @@ module.exports = {
   DEFAULT_EXPIRY_DAYS,
   EXPIRY_NOTICE_DAYS,
   PAUSED_NOTICE_DAYS,
+  IDLE_NOTICE_DAYS,
   REQUEST_EXPIRY_DAYS,
   MCP_PER_MINUTE,
   MCP_PER_DAY,
@@ -745,6 +768,7 @@ module.exports = {
   expireRequests,
   expiringAccesses,
   pausedAccesses,
+  idleAccesses,
   accessByToken: accessFor,
   findAccess,
   touchAccess,

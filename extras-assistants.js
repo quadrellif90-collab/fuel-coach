@@ -624,7 +624,7 @@
           }
           return;
         }
-        if (note && (note.kind === 'assistant-expiry' || note.kind === 'assistant-daily' || note.kind === 'assistant-paused' || note.kind === 'assistant-errors')) openManagePanel();
+        if (note && (note.kind === 'assistant-expiry' || note.kind === 'assistant-daily' || note.kind === 'assistant-paused' || note.kind === 'assistant-errors' || note.kind === 'assistant-idle')) openManagePanel();
         else openAssistantCard();
       }, 0);
       return;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.106.0
+
+- Quando un accesso per assistenti attivo resta senza uso da trenta giorni, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e l’ultimo uso. Lo stesso accesso non lo ripete per la stessa attesa; un accesso usato di nuovo, revocato, ruotato o scaduto non ne manda altri e il tocco apre il riquadro «Accessi per assistenti».
+
 ## 5.105.0
 
 - Nel diario un pulsante «Esporta CSV» scarica le voci del mese scelto (data, pasto, alimento, grammi, calorie, proteine, carboidrati e grassi), una riga per voce. Il file si compone solo dalle voci dell’atleta e non cambia l’archivio; senza voci nel mese dice che non c’è niente da esportare.

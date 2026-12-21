@@ -924,6 +924,64 @@ function runPausedReminders(ctx, now) {
   return { sent: sent, swept: !!swept.changed };
 }
 
+/* Testo dell'avviso di accesso rimasto senza uso: porta il nome dell'accesso,
+   i giorni senza uso e l'ultimo uso (o che non è mai stato usato). */
+function idleNoticeText(access, lastUsedAt, now) {
+  const label = String(access && access.label || 'Assistente');
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const usedAt = Number(lastUsedAt) || 0;
+  if (!usedAt) {
+    const created = Number(access && access.createdAt) || at;
+    const days = Math.max(1, Math.floor((at - created) / (24 * 60 * 60 * 1000)));
+    return ('L’accesso «' + label + '» è attivo da ' + days +
+      ' giorni e non è mai stato usato. Apri Diario → Accessi per assistenti per ruotarlo o revocarlo.').slice(0, 400);
+  }
+  const days = Math.max(1, Math.floor((at - usedAt) / (24 * 60 * 60 * 1000)));
+  const clock = romeClock(usedAt);
+  const when = romeDate(usedAt) + (clock
+    ? ' alle ' + String(clock.hour).padStart(2, '0') + ':' + String(clock.minute).padStart(2, '0')
+    : '');
+  return ('L’accesso «' + label + '» non viene usato da ' + days +
+    ' giorni: l’ultimo uso è del ' + when + '. Apri Diario → Accessi per assistenti per ruotarlo o revocarlo.').slice(0, 400);
+}
+
+/* Un accesso attivo senza uso da trenta giorni fa nascere un avviso per
+   l'atleta (in app e Web Push se attivo), con il nome dell'accesso e l'ultimo
+   uso. Lo stesso accesso non lo ripete per la stessa attesa (stesso ultimo
+   uso, o stessa creazione se non è mai stato usato): usarlo di nuovo,
+   revocarlo, ruotarlo o farlo scadere non lascia altri avvisi indietro e una
+   nuova attesa dopo un uso riparte da capo. */
+function runIdleReminders(ctx, now) {
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  if (!ctx || !ctx.state) return { sent: 0, swept: false };
+  if (!Array.isArray(ctx.state.notifications)) ctx.state.notifications = [];
+  const swept = assistant.expireAccesses(ctx.state, at);
+  const due = assistant.idleAccesses(ctx.state, at);
+  let sent = 0;
+  due.forEach(function (row) {
+    const lastUsedAt = Number(row.lastUsedAt) || 0;
+    const idleSince = lastUsedAt || Number(row.createdAt) || 0;
+    const existing = ctx.state.notifications.find(function (item) {
+      return item && item.kind === 'assistant-idle' && item.meta &&
+        String(item.meta.accessId || '') === String(row.id) &&
+        (!item.meta.idleSince || Number(item.meta.idleSince) === idleSince);
+    });
+    if (existing) return;
+    const athlete = athleteOf(ctx, row.athleteId);
+    if (!athlete) return;
+    ctx.notify(athlete.id, idleNoticeText(row, lastUsedAt, at), {
+      kind: 'assistant-idle',
+      accessId: row.id,
+      requester: String(row.label || ''),
+      lastUsedAt: lastUsedAt,
+      idleSince: idleSince,
+      days: assistant.IDLE_NOTICE_DAYS
+    });
+    sent += 1;
+  });
+  return { sent: sent, swept: !!swept.changed };
+}
+
 function dailyNoticeText(access, dailyUsed, dailyLimit, remaining) {
   const label = String(access && access.label || 'Assistente');
   return ('L’accesso «' + label + '» ha quasi finito il tetto giornaliero di chiamate MCP: ' +
@@ -2231,5 +2289,7 @@ module.exports = {
   runExpiryReminders,
   expiryNoticeText,
   runPausedReminders,
-  pausedNoticeText
+  pausedNoticeText,
+  runIdleReminders,
+  idleNoticeText
 };
