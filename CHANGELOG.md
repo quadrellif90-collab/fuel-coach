@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.113.0
+
+- Nel riquadro «Notifiche recenti» del coach il tocco su un invio a un gruppo apre l’elenco degli atleti del gruppo con «letto» o «non letto» per ciascuno; il numero in alto resta «N di M letti» e si aggiorna quando gli atleti leggono, e l’apertura non cambia il gruppo né le notifiche.
+
 ## 5.112.0
 
 - Nell’elenco delle notifiche dal coach dell’atleta il tocco su un avviso di messaggio apre la scheda «Messaggi» sul thread con il coach e lo segna letto; un avviso già letto si apre allo stesso modo senza riscrivere niente, gli avvisi degli assistenti restano come sono e il thread dei messaggi non cambia.

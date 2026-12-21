@@ -1273,6 +1273,7 @@
     else if (UI.view === 'analytics') { show('analytics'); renderAnalytics(); }
     else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
     else { UI.view = 'atleti'; show('atleti'); renderDashboard(); }
+    syncNotifBatch();
   }
 
 
@@ -2750,6 +2751,10 @@
 
 
   /* ===================== vista: gruppi ===================== */
+  /* Se l'elenco di un invio è aperto, la chiave dell'invio si ricorda qui
+     (solo in memoria) per aggiornare numero e righe quando gli atleti leggono. */
+  var NOTIF_BATCH = '';
+
   /* Il server crea una notifica per ogni atleta del gruppo: nel riepilogo del
      coach vanno raggruppate per invio (stessa ora, gruppo e testo) e per ogni
      invio si contano i destinatari e quanti l'hanno letto. Il conteggio legge
@@ -2760,10 +2765,11 @@
     (list || []).forEach(function (n) {
       var key = String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
       if (!batches[key]) {
-        batches[key] = { item: n, count: 0, read: 0 };
+        batches[key] = { key: key, item: n, count: 0, read: 0, items: [] };
         order.push(batches[key]);
       }
       batches[key].count += 1;
+      batches[key].items.push(n);
       if (n.read) batches[key].read += 1;
     });
     return order;
@@ -2772,9 +2778,57 @@
   /* Per un invio a un gruppo il numero dice quanti atleti l'hanno letto e
      quanti no («2 di 5 letti»); per le altre notifiche resta «letto» se la
      prima è letta. */
+  function notifReadCount(batch) {
+    return batch.read + ' di ' + batch.count + (batch.count === 1 ? ' letto' : ' letti');
+  }
+
   function notifReadText(batch, n) {
     if (!(n.meta && n.meta.group)) return n.read ? ' · letto' : '';
-    return ' · ' + batch.read + ' di ' + batch.count + (batch.count === 1 ? ' letto' : ' letti');
+    return ' · ' + notifReadCount(batch);
+  }
+
+  /* L'elenco degli atleti di un invio a un gruppo: uno per riga con «letto» o
+     «non letto»; il numero in alto è lo stesso del riepilogo. */
+  function notifBatchBody(batch) {
+    if (!batch) return '';
+    var athletes = (S && S.athletes) || [];
+    var rows = batch.items.map(function (n) {
+      var person = athletes.find(function (a) { return a.id === n.to; });
+      var name = person ? (person.name || person.id) : 'Atleta non più presente';
+      return '<div class="list-row"><div class="grow"><b>' + esc(name) + '</b></div>' +
+        '<span class="chip' + (n.read ? ' ok' : '') + '">' + (n.read ? 'letto' : 'non letto') + '</span></div>';
+    }).join('');
+    return '<div class="hint" style="margin:0 0 8px" data-notif-batch-count="1">' + esc(notifReadCount(batch)) + '</div>' +
+      (rows || '<div class="empty">Nessun destinatario.</div>');
+  }
+
+  function openNotifBatch(key) {
+    var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === key; });
+    if (!batch || !(batch.item.meta && batch.item.meta.group)) return;
+    var grp = ((S && S.groups) || []).find(function (g) { return g.id === batch.item.meta.group; });
+    var text = String(batch.item.text || '');
+    NOTIF_BATCH = key;
+    openModal(
+      '<div class="row between"><div><span class="chip">Invio</span><h2 style="margin-top:8px">Chi ha letto l’invio</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint" style="margin:0 0 6px">' + esc(text.slice(0, 120)) + (text.length > 120 ? '…' : '') +
+        (grp ? ' · ' + esc(grp.name) : '') + '</p>' +
+      '<div id="notifBatchBody">' + notifBatchBody(batch) + '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-close>Chiudi</button></div>',
+      'Chi ha letto l’invio'
+    );
+  }
+
+  /* Se l'elenco di un invio è aperto, il numero e le righe si aggiornano da
+     soli quando gli atleti leggono: l'archivio del coach arriva a ogni giro. */
+  function syncNotifBatch() {
+    if (!NOTIF_BATCH) return;
+    var modal = document.getElementById('modal');
+    var host = document.getElementById('notifBatchBody');
+    if (!modal || !modal.classList.contains('on') || !host) { NOTIF_BATCH = ''; return; }
+    var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === NOTIF_BATCH; });
+    if (!batch) { NOTIF_BATCH = ''; return; }
+    host.innerHTML = notifBatchBody(batch);
   }
 
   function renderGruppi() {
@@ -2810,14 +2864,21 @@
     var notifRows = batchOrder.length ? batchOrder.slice(-20).reverse().map(function (batch) {
       var n = batch.item;
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      var groupSend = !!(n.meta && n.meta.group);
       var groupName = '';
-      if (n.meta && n.meta.group) {
+      if (groupSend) {
         var grp = groups.find(function (g) { return g.id === n.meta.group; });
         groupName = grp ? ' → ' + esc(grp.name) : '';
       }
-      return '<div class="list-row"><div class="grow"><b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
+      var rowBody = '<b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
         '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + ' · ' + batch.count +
-        (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div></div></div>';
+        (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div>';
+      /* Il tocco su un invio a un gruppo apre l'elenco degli atleti del gruppo
+         con «letto» o «non letto»; l'apertura non cambia il gruppo né le
+         notifiche. */
+      return '<div class="list-row"><div class="grow">' + (groupSend
+        ? '<button type="button" data-notif-batch="' + esc(batch.key) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + rowBody + '</button>'
+        : rowBody) + '</div></div>';
     }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
@@ -3710,6 +3771,14 @@
       }).catch(function (error) {
         toast((error && error.message) || 'Non riuscito', true);
       });
+      return;
+    }
+
+    /* Il tocco su un invio a un gruppo apre l'elenco degli atleti del gruppo
+       con «letto» o «non letto», senza cambiare il gruppo né le notifiche. */
+    var notifBatchRow = t.closest('[data-notif-batch]');
+    if (notifBatchRow) {
+      openNotifBatch(notifBatchRow.getAttribute('data-notif-batch'));
       return;
     }
 

@@ -261,8 +261,9 @@ test('il riepilogo del coach usa il conteggio per invio', function () {
   assert.match(source, /function notifBatches\(list\) \{/, 'manca il raggruppamento per invio');
   assert.match(source, /if \(n\.read\) batches\[key\]\.read \+= 1;/, 'ogni invio conta chi l’ha letto');
   assert.match(source, /function notifReadText\(batch, n\) \{/, 'manca il testo dell’esito di lettura');
-  assert.match(source, /' · ' \+ batch\.read \+ ' di ' \+ batch\.count \+ \(batch\.count === 1 \? ' letto' : ' letti'\)/,
-    'il testo dice quanti l’hanno letto di quanti destinatari');
+  assert.match(source, /function notifReadCount\(batch\) \{\s*\n\s*return batch\.read \+ ' di ' \+ batch\.count \+ \(batch\.count === 1 \? ' letto' : ' letti'\);/,
+    'il numero dice quanti l’hanno letto di quanti destinatari');
+  assert.match(source, /return ' · ' \+ notifReadCount\(batch\);/, 'il testo dell’esito usa lo stesso numero');
   assert.match(source, /var batchOrder = notifBatches\(notifs\);/, 'il riquadro usa gli invii raggruppati');
   assert.match(source, /notifReadText\(batch, n\)/, 'ogni riga del riquadro mostra l’esito di lettura');
   assert.match(source, /var notifs = \(S\.notifications \|\| \[\]\)\.filter\(function \(n\) \{ return n\.kind === 'message' \|\| n\.kind === 'email'; \}\);/,
