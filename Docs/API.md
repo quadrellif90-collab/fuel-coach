@@ -244,6 +244,12 @@ con il nome dell'accesso e quante chiamate restano; lo stesso accesso non lo
 ripete nello stesso giorno e oltre il tetto non nasce un altro avviso. Il tocco
 apre il riquadro «Accessi per assistenti».
 
+Quando un accesso somma tre chiamate MCP in errore nello stesso giorno, l'atleta
+riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell'accesso e
+lo strumento dell'ultimo errore; lo stesso accesso non lo ripete nello stesso
+giorno. Una chiamata respinta per il tetto non è un errore e non conta. Il tocco
+apre il riquadro «Accessi per assistenti».
+
 Un accesso sospeso da quattordici giorni fa nascere un avviso in app (e Web
 Push se lo ha attivato) con il nome dell'accesso; lo stesso accesso non lo
 ripete finché resta sospeso, e un accesso riattivato, revocato o ruotato non

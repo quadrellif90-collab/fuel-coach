@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.101.0
+
+- Quando un accesso per assistenti somma tre chiamate MCP in errore nello stesso giorno, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e lo strumento dell’ultimo errore. Lo stesso accesso non lo ripete nello stesso giorno; una chiamata respinta per il tetto non è un errore e non conta, e il tocco apre il riquadro «Accessi per assistenti».
+
 ## 5.100.0
 
 - Gli accessi per assistenti possono avere lo scope `shopping:read` e lo strumento `get_shopping_list`: legge la lista della spesa dell’atleta in una settimana (quella corrente se manca) con nome, quantità, unità, reparto e se è già comprato (l’alimento è nel diario dell’atleta, in un giorno della settimana fino a oggi). Restano fuori la lista di altri atleti, le note, i prezzi e i dati di salute, e non scrive niente; con il solo `shopping:read` non si chiede nel diario.

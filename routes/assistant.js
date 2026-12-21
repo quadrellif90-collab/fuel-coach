@@ -932,6 +932,34 @@ function notifyDailyThreshold(ctx, athlete, access, rate, now) {
   });
 }
 
+function callErrorsNoticeText(access, count, tool) {
+  const label = String(access && access.label || 'Assistente');
+  return ('L’accesso «' + label + '» ha sbagliato ' + count + ' chiamate MCP oggi: l’ultimo errore è su «' +
+    String(tool || 'strumento') + '». Apri Accessi per assistenti per vedere il registro.').slice(0, 400);
+}
+
+/* Quando un accesso somma tre chiamate MCP in errore nello stesso giorno
+   italiano nasce un avviso per l'atleta (in app e Web Push se attivo) con il
+   nome dell'accesso e lo strumento dell'ultimo errore. Lo stesso accesso non lo
+   ripete nello stesso giorno; una chiamata respinta per il tetto non è un errore
+   e non conta. */
+function notifyCallErrors(ctx, athlete, access, now) {
+  if (!ctx || !athlete || !access) return null;
+  const at = Number(now) > 0 ? Number(now) : Date.now();
+  const errors = assistant.errorCallsOn(access, romeMidnight(at, 0), romeMidnight(at, 1));
+  if (errors.length !== assistant.ERROR_NOTICE_CALLS) return null;
+  const last = errors[errors.length - 1] || {};
+  const tool = String(last.tool || 'strumento');
+  return ctx.notify(athlete.id, callErrorsNoticeText(access, errors.length, tool), {
+    kind: 'assistant-errors',
+    accessId: String(access.id || ''),
+    requester: String(access.label || ''),
+    date: romeDate(at),
+    tool: tool,
+    count: errors.length
+  });
+}
+
 async function requestWrite(ctx, athlete, access, kind, payload) {
   const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
   const beforeNotifications = Array.isArray(ctx.state.notifications) ? ctx.state.notifications.slice() : null;
@@ -1532,11 +1560,13 @@ async function mcpHandle(ctx) {
     const tool = toolByName(name);
     if (!tool) {
       assistant.recordCall(access, name, 'error', now);
+      notifyCallErrors(ctx, athlete, access, now);
       rollbackRate();
       return await finish(200, rpcErrorPayload(id, -32602, 'strumento sconosciuto: ' + name), true);
     }
     if (tool.scope && !assistant.scopeAllows(access, tool.scope)) {
       assistant.recordCall(access, name, 'error', now);
+      notifyCallErrors(ctx, athlete, access, now);
       rollbackRate();
       return await finish(200, rpcErrorPayload(id, -32003, 'scope ' + tool.scope + ' richiesto per questo accesso'), true);
     }
@@ -1558,6 +1588,7 @@ async function mcpHandle(ctx) {
         });
       }
       assistant.recordCall(access, name, 'error', now);
+      notifyCallErrors(ctx, athlete, access, now);
       rollbackRate();
       return await finish(200, {
         jsonrpc: '2.0',

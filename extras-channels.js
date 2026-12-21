@@ -188,7 +188,7 @@
   function notesAboutNotifications(list) {
     if (!list.length) return '';
     return '<div style="margin-top:14px"><h3>Avvisi</h3>' + list.map(function (n) {
-      var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'checkin-missing';
+      var openable = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'checkin-missing';
       var text = openable
         ? String(n.text || '')
         : String(n.text || '').slice(0, 120) + (String(n.text || '').length > 120 ? '…' : '');

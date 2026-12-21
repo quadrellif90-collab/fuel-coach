@@ -137,6 +137,9 @@ function recordClient(access, info) {
 /* Le ultime chiamate MCP dell'accesso: ora, strumento ed esito, senza gli
    argomenti né i dati letti. Oltre venti si tengono le più recenti. */
 const CALL_LOG_MAX = 20;
+/* Tre chiamate in errore nello stesso giorno fanno nascere un avviso: una
+   chiamata respinta per il tetto non è un errore e non conta. */
+const ERROR_NOTICE_CALLS = 3;
 
 function cleanCallOutcome(value) {
   return value === 'cap' || value === 'error' ? value : 'ok';
@@ -166,6 +169,18 @@ function recordCall(access, tool, outcome, now) {
   access.calls.push(entry);
   if (access.calls.length > CALL_LOG_MAX) access.calls = access.calls.slice(-CALL_LOG_MAX);
   return publicCall(entry);
+}
+
+/* Chiamate MCP in errore dell'accesso in un intervallo di tempo: una chiamata
+   respinta per il tetto (`cap`) non è un errore e non conta. */
+function errorCallsOn(access, from, to) {
+  const start = Number(from) || 0;
+  const end = Number(to) || 0;
+  return list(access && access.calls).filter(function (call) {
+    if (!call || call.outcome !== 'error') return false;
+    const at = Number(call.at) || 0;
+    return at >= start && at < end;
+  });
 }
 
 function publicAccess(row) {
@@ -685,6 +700,7 @@ module.exports = {
   PENDING_LIMITS,
   DEFAULT_PENDING_LIMIT,
   CALL_LOG_MAX,
+  ERROR_NOTICE_CALLS,
   MAX_ACCESSES,
   MAX_LABEL,
   MAX_PENDING,
@@ -703,6 +719,7 @@ module.exports = {
   publicAccess,
   publicCall,
   publicCalls,
+  errorCallsOn,
   recordCall,
   scopeAllows,
   isActive,
