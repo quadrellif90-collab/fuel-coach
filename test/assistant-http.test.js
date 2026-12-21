@@ -877,7 +877,7 @@ test('HTTP: accessi per assistenti con scope, conferma e revoca', { timeout: 600
   const calWrite = await json(madeCalWrite);
   assert.deepEqual(calWrite.access.scopes, ['calendar:write']);
   const calWriteTools = await toolList(calWrite.token);
-  assert.deepEqual(calWriteTools.body.result.tools.map((tool) => tool.name), ['request_calendar_event', 'list_requests'], 'solo gli strumenti dello scope calendar:write');
+  assert.deepEqual(calWriteTools.body.result.tools.map((tool) => tool.name), ['request_calendar_event', 'request_calendar_done', 'list_requests'], 'solo gli strumenti dello scope calendar:write');
   const calTitle = 'Seduta chiesta dall’assistente';
   const askedCal = await callTool(calWrite.token, 'request_calendar_event', {
     title: calTitle, type: 'allenamento', date: dayTomorrow, time: '09:45', minutes: 75

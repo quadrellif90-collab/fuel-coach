@@ -449,6 +449,22 @@ const TOOLS = [
     }
   },
   {
+    name: 'request_calendar_done',
+    scope: 'calendar:write',
+    description: 'Chiede di segnare come fatta una seduta del calendario dell’atleta, per identificativo e data oppure per data, ora e titolo. La seduta si segna come fatta solo dopo la conferma nell’app: senza conferma resta da fare.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Identificativo dell’evento (facoltativo; con la data sceglie la seduta)' },
+        date: { type: 'string', description: 'Data dell’occorrenza AAAA-MM-GG' },
+        time: { type: 'string', description: 'Ora di inizio HH:MM (serve senza identificativo)' },
+        title: { type: 'string', description: 'Titolo della seduta (serve senza identificativo)' }
+      },
+      required: ['date'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_requests',
     scope: '',
     description: 'Elenca le richieste di scrittura inviate con questo accesso e il loro esito (in attesa, confermata, rifiutata, ritirata).',
@@ -539,6 +555,15 @@ function previewOf(ctx, athlete, request) {
       date: String(payload.date || ''),
       time: String(payload.time || ''),
       minutes: Number(payload.minutes) || 0
+    };
+  }
+  if (request.kind === 'calendar-done') {
+    return {
+      kind: 'calendar-done',
+      eventId: String(payload.eventId || ''),
+      title: String(payload.title || ''),
+      date: String(payload.date || ''),
+      time: String(payload.time || '')
     };
   }
   return null;
@@ -785,6 +810,9 @@ function noticeRequestText(access, preview) {
     what = 'una seduta nel calendario: «' + String(preview.title || '') + '» · ' +
       String(preview.date || '') + (preview.time ? ' alle ' + String(preview.time) : '') +
       (Number(preview.minutes) ? ' · ' + Number(preview.minutes) + ' min' : '');
+  } else if (preview && preview.kind === 'calendar-done') {
+    what = 'una seduta da segnare come fatta: «' + String(preview.title || '') + '» · ' +
+      String(preview.date || '') + (preview.time ? ' alle ' + String(preview.time) : '');
   }
   return ('Accesso «' + label + '» chiede ' + what +
     '. Apri Diario → Assistenti esterni per confermare o rifiutare.').slice(0, 400);
@@ -1398,6 +1426,59 @@ async function callTool(ctx, athlete, access, name, args) {
       date: cleaned.event.startDate,
       time: cleaned.event.time,
       minutes: cleaned.event.minutes
+    });
+  }
+
+  if (name === 'request_calendar_done') {
+    const date = input.date == null ? '' : String(input.date);
+    if (!productBook.isDate(date)) return { error: 'data non valida: usa AAAA-MM-GG' };
+    const wantedId = input.id == null ? '' : String(input.id).trim();
+    const events = list(ctx.state.calendar && ctx.state.calendar.events);
+    let occ = null;
+    if (wantedId) {
+      const event = events.find(function (row) { return row && row.id === wantedId; }) || null;
+      if (!event || event.cancelled) {
+        return { error: 'seduta del calendario non trovata: controlla l’identificativo' };
+      }
+      const owners = list(event.athleteIds);
+      if (owners.length && owners.indexOf(athlete.id) < 0) {
+        return { error: 'la seduta non è dell’atleta di questo accesso: resta fuori' };
+      }
+      if (!calendarBook.occursOn(event, date)) {
+        return { error: 'la seduta non cade in quella data: controlla la data' };
+      }
+      occ = {
+        id: String(event.id),
+        title: String(event.title || ''),
+        time: String(event.time || ''),
+        done: Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0
+      };
+    } else {
+      const title = String(input.title == null ? '' : input.title).trim();
+      const time = input.time == null ? '' : String(input.time).trim();
+      if (!title) return { error: 'senza identificativo serve il titolo: data, titolo e ora' };
+      if (!calendarBook.isTime(time)) {
+        return { error: 'senza identificativo serve l’ora: data, titolo e ora (HH:MM)' };
+      }
+      const matches = calendarBook.occurrencesIn(events, date, date, { athleteId: athlete.id })
+        .filter(function (row) {
+          return String(row.title || '').trim().toLowerCase() === title.toLowerCase() &&
+            String(row.time || '') === time;
+        });
+      if (!matches.length) {
+        return { error: 'nessuna seduta trovata con data, ora e titolo: controlla i dati' };
+      }
+      if (matches.length > 1) {
+        return { error: 'più sedute corrispondono: indica l’identificativo' };
+      }
+      occ = matches[0];
+    }
+    if (occ.done) return { error: 'la seduta è già segnata come fatta' };
+    return await requestWrite(ctx, athlete, access, 'calendar-done', {
+      eventId: String(occ.id || ''),
+      date: date,
+      title: String(occ.title || ''),
+      time: String(occ.time || '')
     });
   }
 
@@ -2042,6 +2123,44 @@ async function handle(ctx) {
         else delete ctx.state.calendar.events;
       });
       applied = { kind: 'calendar', event: event };
+    } else if (request.kind === 'calendar-done') {
+      const source = request.payload && typeof request.payload === 'object' ? request.payload : {};
+      const eventId = String(source.eventId || '');
+      const date = String(source.date || '');
+      const events = list(ctx.state.calendar && ctx.state.calendar.events);
+      const event = events.find(function (row) { return row && row.id === eventId; }) || null;
+      if (!event || event.cancelled || !calendarBook.isDate(date) || !calendarBook.occursOn(event, date)) {
+        return ctx.json(ctx.res, 409, {
+          error: 'la seduta non è più nel calendario in quella data: la richiesta non si applica',
+          code: 'assistant-calendar-changed'
+        });
+      }
+      const owners = list(event.athleteIds);
+      if (owners.length && owners.indexOf(athlete.id) < 0) {
+        return ctx.json(ctx.res, 409, {
+          error: 'la seduta non è dell’atleta: la richiesta non si applica',
+          code: 'assistant-calendar-changed'
+        });
+      }
+      const beforeDone = Array.isArray(event.doneDates) ? event.doneDates.slice() : null;
+      const doneDates = Array.isArray(event.doneDates) ? event.doneDates.slice() : [];
+      const changed = doneDates.indexOf(date) < 0;
+      if (changed) {
+        doneDates.push(date);
+        event.doneDates = doneDates.slice(-400);
+        undos.push(function () {
+          if (beforeDone) event.doneDates = beforeDone;
+          else delete event.doneDates;
+        });
+      }
+      applied = {
+        kind: 'calendar-done',
+        eventId: String(event.id || ''),
+        date: date,
+        title: String(event.title || ''),
+        done: true,
+        changed: changed
+      };
     } else {
       return ctx.json(ctx.res, 400, { error: 'tipo di richiesta sconosciuto' });
     }
@@ -2080,6 +2199,9 @@ async function handle(ctx) {
       payload.athleteId = athlete.id;
       payload.raceStrategies = list(athlete.raceStrategies);
     } else if (request.kind === 'calendar') {
+      payload.athleteId = athlete.id;
+      payload.events = list(ctx.state.calendar && ctx.state.calendar.events);
+    } else if (request.kind === 'calendar-done') {
       payload.athleteId = athlete.id;
       payload.events = list(ctx.state.calendar && ctx.state.calendar.events);
     }

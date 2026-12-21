@@ -93,6 +93,12 @@
         time: p.time, minutes: Number(p.minutes) || 0
       };
     }
+    if (request.kind === 'calendar-done') {
+      return {
+        kind: 'calendar-done', eventId: p.eventId, title: p.title,
+        date: p.date, time: p.time
+      };
+    }
     return null;
   }
 
@@ -182,6 +188,15 @@
         (calTime ? ' · ora ' + esc(calTime) : '') +
         ' · ' + esc(calType) + ' · durata ' + esc(num1(calMinutes)) + ' min</div>' +
         '<div class="hint" style="margin:6px 0 0">Il calendario cambierà solo alla conferma.</div></div>';
+    }
+    if (kind === 'calendar-done') {
+      var doneTitle = String(preview.title || 'Evento');
+      var doneDate = String(preview.date || '');
+      var doneTime = String(preview.time || '');
+      return '<div><b>Seduta da segnare come fatta · «' + esc(doneTitle) + '»</b>' + head +
+        '<div class="hint" style="margin:0">Data ' + esc(doneDate) +
+        (doneTime ? ' · ora ' + esc(doneTime) : '') + '</div>' +
+        '<div class="hint" style="margin:6px 0 0">Senza conferma la seduta resta da fare; alla conferma si segna solo quella data.</div></div>';
     }
     return '<div><b>Modifica in attesa</b>' + head + '</div>';
   }

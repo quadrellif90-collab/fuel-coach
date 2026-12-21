@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.102.0
+
+- Gli accessi per assistenti possono chiedere con `request_calendar_done` (scope `calendar:write`) di segnare come fatta una seduta del calendario dell’atleta, per identificativo e data oppure per data, ora e titolo. Nel riquadro «Assistenti esterni» l’anteprima mostra l’evento e la data; senza conferma la seduta resta da fare, un altro atleta resta fuori e alla conferma la seduta si segna come fatta solo per quell’occorrenza, con la voce nel registro.
+
 ## 5.101.0
 
 - Quando un accesso per assistenti somma tre chiamate MCP in errore nello stesso giorno, l’atleta riceve un avviso in app (e Web Push se lo ha attivato) con il nome dell’accesso e lo strumento dell’ultimo errore. Lo stesso accesso non lo ripete nello stesso giorno; una chiamata respinta per il tetto non è un errore e non conta, e il tocco apre il riquadro «Accessi per assistenti».

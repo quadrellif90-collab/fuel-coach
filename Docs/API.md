@@ -113,7 +113,7 @@ sola volta**; nell'archivio resta la sua impronta SHA-256.
 | `diary:write` | chiedere una voce nel diario |
 | `recipes:write` | chiedere una ricetta personale |
 | `race:write` | chiedere un cambio al piano gara approvato |
-| `calendar:write` | chiedere di aggiungere una seduta o un impegno al calendario dell'atleta |
+| `calendar:write` | chiedere di aggiungere una seduta o un impegno al calendario dell'atleta, oppure di segnare come fatta una seduta |
 
 Il server MCP risponde a `POST /api/mcp` in JSON-RPC 2.0 (metodi `initialize`,
 `tools/list`, `tools/call`) con l'header `Authorization: Bearer <token>`. Non usa
@@ -144,7 +144,8 @@ spesa dell'atleta in una settimana), `get_calendar` (legge gli
 eventi del calendario dell'atleta in un intervallo di date), `list_recipes`,
 `get_race_plan` (legge il piano gara approvato, senza bozze né piani di altri
 atleti), e le richieste `request_diary_entry`, `request_recipe`,
-`request_plan_change`, `request_race_change`, `request_calendar_event`;
+`request_plan_change`, `request_race_change`, `request_calendar_event`,
+`request_calendar_done`;
 `list_requests` dice l'esito delle richieste fatte con quell'accesso.
 
 Con `get_calendar` l'assistente legge gli eventi del calendario dell'atleta in un
@@ -188,7 +189,8 @@ lista di altri atleti, le note, i prezzi e i dati di salute, e non scrive niente
 con il solo `shopping:read` non si chiedono voci nel diario.
 
 Le scritture non entrano subito: `request_diary_entry`, `request_recipe`,
-`request_plan_change`, `request_race_change` e `request_calendar_event`
+`request_plan_change`, `request_race_change`, `request_calendar_event` e
+`request_calendar_done`
 creano una **richiesta in attesa**. L'atleta la conferma o la rifiuta dall'app;
 solo la conferma scrive nel diario, nelle ricette, nel piano, nel piano gara o
 nel calendario. Senza conferma non cambia niente. Per il piano gara la richiesta
@@ -202,6 +204,15 @@ riquadro «Assistenti esterni» mostra titolo, data, ora, tipo e durata, senza
 conferma il calendario non cambia, un altro atleta resta fuori e alla conferma
 l'evento entra solo per l'atleta dell'accesso, con chi l'ha chiesta nel
 registro.
+`request_calendar_done` chiede di segnare come fatta una seduta del calendario
+dell'atleta, per identificativo e data oppure per data, ora e titolo: la seduta
+deve essere dell'atleta e cadere in quella data, e una già segnata come fatta
+si rifiuta. L'anteprima nel riquadro «Assistenti esterni» mostra l'evento e la
+data; senza conferma la seduta resta da fare, un altro atleta resta fuori e
+alla conferma la seduta si segna come fatta solo per quell'occorrenza (una
+ricorrenza resta aperta sulle altre date), con chi l'ha chiesta nel registro;
+se l'evento non c'è più o non cade più in quella data la conferma risponde
+`409` (`assistant-calendar-changed`).
 
 Ogni richiesta in attesa scade dopo sette giorni: passa a «ritirata» come alla
 revoca, sparisce dall'elenco del riquadro «Assistenti esterni» e la conferma

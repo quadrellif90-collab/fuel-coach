@@ -52,7 +52,18 @@ const MAX_CLIENT_NAME = 60;
 const MAX_CLIENT_VERSION = 40;
 const MAX_PENDING = 50;
 const MAX_CLOSED = 50;
-const REQUEST_KINDS = ['diary', 'recipe', 'plan', 'race', 'calendar'];
+const REQUEST_KINDS = ['diary', 'recipe', 'plan', 'race', 'calendar', 'calendar-done'];
+/* Lo scope che autorizza una richiesta: la ricetta e la seduta da segnare come
+   fatta usano lo scope del loro ambito, le altre il proprio nome. */
+const REQUEST_SCOPES = {
+  recipe: 'recipes:write',
+  'calendar-done': 'calendar:write'
+};
+
+function requestScope(kind) {
+  const wanted = String(kind || '');
+  return REQUEST_SCOPES[wanted] || (wanted + ':write');
+}
 const STATUS = {
   pending: 'in-attesa',
   confirmed: 'confermata',
@@ -549,6 +560,9 @@ function summaryOf(kind, payload) {
       (row.time ? ' ' + String(row.time) : '') +
       (Number(row.minutes) ? ' · ' + Math.round(Number(row.minutes)) + ' min' : '');
   }
+  if (kind === 'calendar-done') {
+    return 'Calendario · seduta fatta · «' + String(row.title || 'Evento') + '» · ' + String(row.date || '');
+  }
   return '';
 }
 
@@ -623,7 +637,7 @@ function createRequest(state, access, kind, payload, now) {
   if (isPaused(access)) return { error: 'accesso sospeso' };
   const wanted = String(kind || '');
   if (REQUEST_KINDS.indexOf(wanted) < 0) return { error: 'tipo di richiesta sconosciuto' };
-  const scope = (wanted === 'recipe' ? 'recipes' : wanted) + ':write';
+  const scope = requestScope(wanted);
   if (!scopeAllows(access, scope)) {
     return { error: 'scope ' + scope + ' richiesto per questo accesso' };
   }
@@ -706,6 +720,8 @@ module.exports = {
   MAX_PENDING,
   MAX_CLOSED,
   REQUEST_KINDS,
+  REQUEST_SCOPES,
+  requestScope,
   STATUS,
   cleanLabel,
   cleanScopes,

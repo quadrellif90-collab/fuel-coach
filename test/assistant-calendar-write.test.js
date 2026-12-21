@@ -133,7 +133,7 @@ test('lo scope calendar:write chiede una seduta, mostra l’anteprima e la confe
   const made = A.createAccess(state, 'a1', { label: 'Calendario', scopes: ['calendar:write'], expiresInDays: 30 });
   assert.equal(made.ok, true);
   const list = await toolList(state, made.token, '2026-12-15');
-  assert.deepEqual(list.body.result.tools.map((tool) => tool.name), ['request_calendar_event', 'list_requests'], 'con calendar:write si chiede un evento e si leggono le proprie richieste');
+  assert.deepEqual(list.body.result.tools.map((tool) => tool.name), ['request_calendar_event', 'request_calendar_done', 'list_requests'], 'con calendar:write si chiede un evento, di segnare una seduta come fatta e si leggono le proprie richieste');
 
   const asked = await callTool(state, made.token, 'request_calendar_event', {
     title: 'Lungo in bici', type: 'allenamento', date: '2026-12-18', time: '09:30', minutes: 120
