@@ -1447,11 +1447,13 @@ async function callTool(ctx, athlete, access, name, args) {
       if (!calendarBook.occursOn(event, date)) {
         return { error: 'la seduta non cade in quella data: controlla la data' };
       }
+      const skipped = Array.isArray(event.skippedDates) && event.skippedDates.indexOf(date) >= 0;
       occ = {
         id: String(event.id),
         title: String(event.title || ''),
         time: String(event.time || ''),
-        done: Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0
+        done: !skipped && Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0,
+        skipped: skipped
       };
     } else {
       const title = String(input.title == null ? '' : input.title).trim();
@@ -1473,6 +1475,7 @@ async function callTool(ctx, athlete, access, name, args) {
       }
       occ = matches[0];
     }
+    if (occ.skipped) return { error: 'la seduta è saltata: toglila prima «saltata» per segnarla come fatta' };
     if (occ.done) return { error: 'la seduta è già segnata come fatta' };
     return await requestWrite(ctx, athlete, access, 'calendar-done', {
       eventId: String(occ.id || ''),
@@ -2139,6 +2142,12 @@ async function handle(ctx) {
       if (owners.length && owners.indexOf(athlete.id) < 0) {
         return ctx.json(ctx.res, 409, {
           error: 'la seduta non è dell’atleta: la richiesta non si applica',
+          code: 'assistant-calendar-changed'
+        });
+      }
+      if (Array.isArray(event.skippedDates) && event.skippedDates.indexOf(date) >= 0) {
+        return ctx.json(ctx.res, 409, {
+          error: 'la seduta è saltata: la richiesta non si applica',
           code: 'assistant-calendar-changed'
         });
       }

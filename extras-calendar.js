@@ -141,6 +141,24 @@
     return r + '′';
   }
 
+  /* Una seduta che si ripete si può saltare in una data sola: la ricorrenza
+     resta sulle altre date e la seduta d'origine non cambia. Togliendo
+     «saltata» la seduta torna da fare come prima. */
+  function repeats(occ) {
+    return !!(occ && occ.recurrence && occ.recurrence.freq && occ.recurrence.freq !== 'nessuna');
+  }
+
+  function skipButton(occ) {
+    if (!occ) return '';
+    if (occ.skipped) {
+      return '<button class="btn sm ghost" data-cal-skip="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) +
+        '" data-cal-skip-on="0">Togli saltata</button>';
+    }
+    if (!repeats(occ)) return '';
+    return '<button class="btn sm ghost" data-cal-skip="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) +
+      '" data-cal-skip-on="1">Salta</button>';
+  }
+
   function chip(occ) {
     var color = C.typeColor(occ.type);
     var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
@@ -148,6 +166,7 @@
     return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true" ' +
       'style="border-left-color:' + color + '">' +
       '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
+      (occ.skipped ? '<small>saltata</small>' : '') +
       (occ.minutes > 0 ? '<small class="cal-dur">' + esc(durText(occ.minutes)) + '</small>' : '') +
       (names ? '<small>' + esc(names) + (occ.athleteIds.length > 2 ? ' +' + (occ.athleteIds.length - 2) : '') + '</small>' : '') +
       (flags ? '<small>' + esc(flags) + '</small>' : '') +
@@ -268,6 +287,7 @@
             '<div class="hint" style="margin:0">' + esc(C.typeLabel(occ.type)) +
             (occ.athleteIds.length ? ' · ' + esc(occ.athleteIds.map(nameOf).filter(Boolean).join(', ')) : ' · tutti') +
             (occ.place ? ' · ' + esc(occ.place) : '') +
+            (occ.skipped ? ' · saltata' : '') +
             (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
             '<div class="row" style="gap:6px">' +
               /* La seduta pronta per Zwift e per il rullo, senza passare dalla
@@ -275,6 +295,7 @@
               (occ.type === 'allenamento' && occ.minutes && occ.load
                 ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
                 : '') +
+              skipButton(occ) +
               '<button class="btn sm ghost" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Apri</button>' +
               '<button class="btn sm ghost" data-cal-move="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Sposta</button>' +
             '</div></div>';
@@ -670,6 +691,25 @@
       }).catch(function (error) { X.toast((error && error.message) || 'Non eliminato', true); });
       return;
     }
+    /* Saltare una seduta in una data sola: la ricorrenza resta sulle altre
+       date e la seduta d'origine non cambia. Togliendo «saltata» la seduta
+       torna da fare come prima. */
+    var skipBtn = t.closest('[data-cal-skip]');
+    if (skipBtn) {
+      var skipId = skipBtn.getAttribute('data-cal-skip');
+      var skipDate = skipBtn.getAttribute('data-cal-date');
+      var skipOn = skipBtn.getAttribute('data-cal-skip-on') !== '0';
+      api('POST', '/api/calendar/events/skip', { id: skipId, date: skipDate, skipped: skipOn }).then(function (result) {
+        var s = X.state();
+        var found = s && s.calendar
+          ? (s.calendar.events || []).find(function (e) { return e.id === skipId; })
+          : null;
+        if (found && result && result.event) Object.assign(found, result.event);
+        X.toast(skipOn ? 'Seduta saltata' : 'Seduta di nuovo da fare');
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non riuscita', true); });
+      return;
+    }
     /* L'atleta segna la propria seduta come fatta: il sollecito dopo la fine
        non parte più. La data individua l'occorrenza, non tutta la ricorrenza. */
     var doneBtn = t.closest('[data-cal-done]');
@@ -791,15 +831,21 @@
         return '<div class="list-row"><div><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
           (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
           '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
+          (occ.skipped ? ' · saltata' : '') +
           (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
           '<div class="row" style="gap:6px">' +
             (occ.type === 'allenamento' && occ.minutes && occ.load
               ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
               : '') +
             (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
-            (followUp && occ.done
-              ? '<span class="chip ok">Fatta</span>'
-              : (followUp ? '<button class="btn sm ghost" data-cal-done="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Segna come fatta</button>' : '')) +
+            /* Una seduta saltata resta visibile come «saltata»: «Fatta» non la
+               segna e si può togliere «saltata» per farla tornare da fare. */
+            (occ.skipped
+              ? '<span class="chip">Saltata</span>'
+              : (followUp && occ.done
+                ? '<span class="chip ok">Fatta</span>'
+                : (followUp ? '<button class="btn sm ghost" data-cal-done="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '">Segna come fatta</button>' : ''))) +
+            skipButton(occ) +
           '</div>' +
         '</div>';
       }).join('') +

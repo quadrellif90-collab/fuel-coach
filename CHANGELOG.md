@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.104.0
+
+- Nel calendario una seduta che si ripete si salta in una data sola: l’occorrenza resta visibile e segnata come «saltata», la ricorrenza continua sulle altre date e la seduta d’origine non cambia. Una seduta saltata non manda promemoria né solleciti e «Fatta» non la segna; togliendo «saltata» la seduta torna da fare come prima.
+
 ## 5.103.0
 
 - Nel riquadro «Accessi per assistenti» l’elenco delle ultime chiamate MCP di ogni accesso si filtra per esito (tutte, riuscite, rifiutate per il tetto o in errore): il filtro lavora sulle ultime venti chiamate, si azzera ricaricando l’app e non cambia l’archivio; senza chiamate per l’esito scelto si dice «Nessuna chiamata con questo esito».

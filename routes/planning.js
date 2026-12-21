@@ -175,6 +175,13 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 400, { error: 'data non in calendario per questo evento' });
     }
     const done = body.done !== false;
+    /* Una seduta saltata non si segna come fatta: prima si toglie «saltata». */
+    if (done && Array.isArray(event.skippedDates) && event.skippedDates.indexOf(date) >= 0) {
+      return ctx.json(ctx.res, 409, {
+        error: 'la seduta è saltata: toglila prima «saltata» per segnarla come fatta',
+        code: 'calendar-skipped'
+      });
+    }
     const beforeDates = Array.isArray(event.doneDates) ? event.doneDates.slice() : null;
     const beforeUpdatedAt = event.updatedAt;
     const dates = beforeDates ? beforeDates.slice() : [];
@@ -192,6 +199,52 @@ async function handle(ctx) {
     }
     ctx.audit('calendar.done', event.id, { date: date, done: done });
     return ctx.json(ctx.res, 200, { ok: true, event: event, date: date, done: done });
+  }
+
+  /* L'atleta salta una seduta in una data sola: l'occorrenza resta visibile
+     come «saltata», la ricorrenza continua sulle altre date e la seduta
+     d'origine non cambia. Una seduta saltata non manda promemoria né solleciti
+     e non si segna come fatta; togliendo «saltata» torna da fare come prima. */
+  if (path === '/api/calendar/events/skip' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    if (!ctx.role) return ctx.json(ctx.res, 403, { error: 'serve una sessione' });
+    if (!ctx.isStaff && ctx.role !== 'atleta') return ctx.json(ctx.res, 403, { error: 'solo atleta e staff' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const event = state.calendar.events.find(function (e) { return e && e.id === String(body.id || ''); });
+    if (!event) return ctx.json(ctx.res, 404, { error: 'evento non trovato' });
+    if (ctx.role === 'atleta' && !visibleTo(state, event, ctx.selfId)) {
+      return ctx.json(ctx.res, 403, { error: 'evento di un altro atleta' });
+    }
+    const date = calendarBook.isDate(body.date) ? String(body.date) : event.startDate;
+    if (!calendarBook.occursOn(event, date)) {
+      return ctx.json(ctx.res, 400, { error: 'data non in calendario per questo evento' });
+    }
+    const skipped = body.skipped !== false;
+    const beforeSkipped = Array.isArray(event.skippedDates) ? event.skippedDates.slice() : null;
+    const beforeDates = Array.isArray(event.doneDates) ? event.doneDates.slice() : null;
+    const beforeUpdatedAt = event.updatedAt;
+    const skippedDates = beforeSkipped ? beforeSkipped.slice() : [];
+    const doneDates = beforeDates ? beforeDates.slice() : [];
+    const skippedAt = skippedDates.indexOf(date);
+    const doneAt = doneDates.indexOf(date);
+    if (skipped && skippedAt < 0) skippedDates.push(date);
+    if (!skipped && skippedAt >= 0) skippedDates.splice(skippedAt, 1);
+    /* Saltare una seduta già segnata come fatta la toglie dalle fatte. */
+    if (skipped && doneAt >= 0) doneDates.splice(doneAt, 1);
+    skippedDates.sort();
+    doneDates.sort();
+    event.skippedDates = skippedDates.slice(-400);
+    event.doneDates = doneDates.slice(-400);
+    event.updatedAt = Date.now();
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      if (beforeSkipped) event.skippedDates = beforeSkipped; else delete event.skippedDates;
+      if (beforeDates) event.doneDates = beforeDates; else delete event.doneDates;
+      event.updatedAt = beforeUpdatedAt;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    }
+    ctx.audit('calendar.skip', event.id, { date: date, skipped: skipped });
+    return ctx.json(ctx.res, 200, { ok: true, event: event, date: date, skipped: skipped });
   }
 
   if (path === '/api/calendar/events/move' && ctx.req.method === 'POST') {

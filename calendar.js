@@ -149,6 +149,16 @@
         if (isDate(day) && doneDates.indexOf(day) < 0) doneDates.push(day);
       });
     }
+    /* Le date delle occorrenze saltate: la ricorrenza resta come prima e
+       salta solo la data segnata. Una data saltata non resta tra le fatte. */
+    var skippedDates = [];
+    if (Array.isArray(raw.skippedDates)) {
+      raw.skippedDates.forEach(function (value) {
+        var day = String(value || '');
+        if (isDate(day) && skippedDates.indexOf(day) < 0) skippedDates.push(day);
+      });
+    }
+    doneDates = doneDates.filter(function (day) { return skippedDates.indexOf(day) < 0; });
     return {
       event: {
         title: String(raw.title || 'Evento').slice(0, 120),
@@ -170,6 +180,7 @@
         reviewedAt: Number(raw.reviewedAt) > 0 ? Number(raw.reviewedAt) : 0,
         reminder: raw.reminder === false ? false : true,
         doneDates: doneDates.slice(-400),
+        skippedDates: skippedDates.slice(-400),
         recurrence: {
           freq: freq,
           days: days,
@@ -223,6 +234,8 @@
           if (!shared) continue;
         }
         if (!occursOn(event, date)) continue;
+        /* Una seduta saltata resta visibile, ma non si segna come fatta. */
+        var skipped = Array.isArray(event.skippedDates) && event.skippedDates.indexOf(date) >= 0;
         out.push({
           id: event.id,
           occurrenceDate: date,
@@ -240,7 +253,8 @@
           place: event.place || '',
           notes: event.notes || '',
           reminder: event.reminder !== false,
-          done: Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0,
+          done: !skipped && Array.isArray(event.doneDates) && event.doneDates.indexOf(date) >= 0,
+          skipped: skipped,
           recurrence: event.recurrence || { freq: 'nessuna' },
           startDate: event.startDate,
           endDate: event.endDate
@@ -314,7 +328,7 @@
      previste; con `now` solo quelle dentro la loro finestra. Il sollecito
      dopo la fine non esiste se la seduta è già segnata come fatta. */
   function reminderStages(occ, now) {
-    if (!occ || occ.reminder === false || occ.allDay) return [];
+    if (!occ || occ.reminder === false || occ.allDay || occ.skipped) return [];
     var start = stamp(occ.occurrenceDate, occ.time);
     if (!start) return [];
     var stages = [{ stage: 'before', at: start - REMINDER_BEFORE_MIN * 60000 }];
@@ -376,7 +390,7 @@
     var occurrences = occurrencesIn(events, fromDate, toDate);
     occurrences.forEach(function (occ) {
       var event = events.find(function (e) { return e.id === occ.id; }) || occ;
-      if (event.reminder === false || occ.allDay) return;
+      if (event.reminder === false || occ.allDay || occ.skipped) return;
       var lead = occ.type === 'scadenza' ? 0 : REMINDER_BEFORE_MIN;
       var at = stamp(occ.occurrenceDate, occ.time) - lead * 60000;
       if (!at) return;
