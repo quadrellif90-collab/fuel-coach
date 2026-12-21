@@ -133,6 +133,40 @@ function recordClient(access, info) {
   return true;
 }
 
+/* Le ultime chiamate MCP dell'accesso: ora, strumento ed esito, senza gli
+   argomenti né i dati letti. Oltre venti si tengono le più recenti. */
+const CALL_LOG_MAX = 20;
+
+function cleanCallOutcome(value) {
+  return value === 'cap' || value === 'error' ? value : 'ok';
+}
+
+function publicCall(row) {
+  if (!row || typeof row !== 'object') return null;
+  return {
+    at: Number(row.at) || 0,
+    tool: String(row.tool || '').slice(0, 80),
+    outcome: cleanCallOutcome(row.outcome)
+  };
+}
+
+function publicCalls(row) {
+  return list(row && row.calls).map(publicCall).filter(Boolean).slice(-CALL_LOG_MAX);
+}
+
+function recordCall(access, tool, outcome, now) {
+  if (!access || typeof access !== 'object') return null;
+  const entry = {
+    at: nowOf(now),
+    tool: String(tool || '').slice(0, 80),
+    outcome: cleanCallOutcome(outcome)
+  };
+  if (!Array.isArray(access.calls)) access.calls = [];
+  access.calls.push(entry);
+  if (access.calls.length > CALL_LOG_MAX) access.calls = access.calls.slice(-CALL_LOG_MAX);
+  return publicCall(entry);
+}
+
 function publicAccess(row) {
   if (!row) return null;
   return {
@@ -151,7 +185,8 @@ function publicAccess(row) {
     dailyLimit: cleanDailyLimit(row.dailyLimit) || DEFAULT_DAILY_LIMIT,
     pendingLimit: cleanPendingLimit(row.pendingLimit) || DEFAULT_PENDING_LIMIT,
     clientName: cleanClientPart(row.clientName, MAX_CLIENT_NAME),
-    clientVersion: cleanClientPart(row.clientVersion, MAX_CLIENT_VERSION)
+    clientVersion: cleanClientPart(row.clientVersion, MAX_CLIENT_VERSION),
+    calls: publicCalls(row)
   };
 }
 
@@ -345,7 +380,8 @@ function createAccess(state, athleteId, input, now) {
     revokedAt: 0,
     pausedAt: 0,
     dailyLimit: dailyLimit,
-    pendingLimit: pendingLimit
+    pendingLimit: pendingLimit,
+    calls: []
   };
   state.assistantAccesses.push(row);
   pruneAccesses(state, owner);
@@ -365,6 +401,8 @@ function revokeAccess(state, athleteId, id, now) {
   });
   if (!row) return { error: 'accesso non trovato' };
   row.revokedAt = at;
+  /* La revoca chiude anche il registro delle chiamate dell'accesso. */
+  row.calls = [];
   let withdrawn = 0;
   list(state.assistantRequests).forEach(function (request) {
     if (!request || request.accessId !== row.id || request.status !== STATUS.pending) return;
@@ -417,9 +455,11 @@ function rotateAccess(state, athleteId, id, now) {
     pausedAt: 0,
     dailyLimit: cleanDailyLimit(old.dailyLimit) || DEFAULT_DAILY_LIMIT,
     pendingLimit: cleanPendingLimit(old.pendingLimit) || DEFAULT_PENDING_LIMIT,
-    rotatedFrom: old.id
+    rotatedFrom: old.id,
+    calls: []
   };
   old.revokedAt = at;
+  old.calls = [];
   let withdrawn = 0;
   list(state.assistantRequests).forEach(function (request) {
     if (!request || request.accessId !== old.id || request.status !== STATUS.pending) return;
@@ -643,6 +683,7 @@ module.exports = {
   PENDING_PER_ACCESS,
   PENDING_LIMITS,
   DEFAULT_PENDING_LIMIT,
+  CALL_LOG_MAX,
   MAX_ACCESSES,
   MAX_LABEL,
   MAX_PENDING,
@@ -659,6 +700,9 @@ module.exports = {
   recordClient,
   ensureLists,
   publicAccess,
+  publicCall,
+  publicCalls,
+  recordCall,
   scopeAllows,
   isActive,
   isOpen,

@@ -205,6 +205,13 @@ con la sua anteprima e la sua voce nel registro. Una richiesta già decisa o
 scaduta risponde `409` senza fermare le altre, e le richieste non segnate
 restano in attesa.
 
+Nel riquadro «Accessi per assistenti» ogni accesso mostra le ultime venti
+chiamate MCP con ora, nome dello strumento ed esito: riuscita, rifiutata per il
+tetto o in errore. Sono lette dall’archivio dell’accesso e non portano gli
+argomenti né i dati letti; oltre venti si tengono le più recenti, una chiamata
+respinta per il tetto non nasconde le altre e la revoca chiude anche il
+registro.
+
 Ogni richiesta e ogni scrittura confermata finisce nel registro con il nome
 dell'accesso che l'ha chiesta (`role: assistente`, `user: <nome>`). Revocare
 l'accesso chiude anche le richieste ancora in attesa. Creare un accesso vuole il

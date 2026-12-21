@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.99.0
+
+- Nel riquadro «Accessi per assistenti» ogni accesso mostra le ultime venti chiamate MCP con ora, nome dello strumento ed esito (riuscita, rifiutata per il tetto o in errore), lette dall’archivio di quell’accesso e senza gli argomenti né i dati letti. Oltre venti si tengono le più recenti; una chiamata respinta per il tetto non nasconde le altre e la revoca chiude anche il registro.
+
 ## 5.98.1
 
 - La prova HTTP degli accessi per assistenti conta i giorni sul calendario italiano, ancorati a mezzogiorno: l’ora legale non sposta più la data degli ultimi centottanta giorni e la build di produzione non si ferma sul confine dell’ora.

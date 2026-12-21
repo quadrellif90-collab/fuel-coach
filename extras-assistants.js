@@ -241,6 +241,17 @@
     var rejected = Number(outcomes.rejected) || 0;
     var withdrawn = Number(outcomes.withdrawn) || 0;
     var outcomePending = outcomes.pending == null ? pendingCount : Number(outcomes.pending) || 0;
+    /* Le ultime chiamate MCP dell'accesso: ora, strumento ed esito, senza gli
+       argomenti né i dati letti. Oltre venti restano le più recenti. */
+    var calls = (Array.isArray(a.calls) ? a.calls : []).slice(-20).reverse();
+    var callsBlock = '<div class="hint" style="margin:4px 0 0">Ultime chiamate MCP' +
+      (calls.length ? ' (' + calls.length + ')' : '') + '</div>' +
+      (calls.length ? calls.map(function (call) {
+        var outcome = call.outcome === 'cap' ? 'rifiutata per il tetto'
+          : (call.outcome === 'error' ? 'in errore' : 'riuscita');
+        return '<div class="hint" style="margin:0">' + esc(X.when(call.at)) + ' · ' +
+          esc(String(call.tool || 'strumento')) + ' · ' + esc(outcome) + '</div>';
+      }).join('') : '<div class="hint" style="margin:0">Nessuna chiamata.</div>');
     return '<div class="list-row"><div><b>' + esc(a.label) + '</b>' +
       '<div class="hint" style="margin:0">' + esc(scopes || 'nessuno scope') + '</div>' +
       '<div class="hint" style="margin:0">' + esc(clientText) + '</div>' +
@@ -254,7 +265,8 @@
       '<div class="hint" style="margin:0">Tetto richieste in attesa: ' + esc(pendingCount) + '/' + esc(pendingLimit) +
       ' · restano ' + esc(pendingRemaining) + '</div>' +
       '<div class="hint" style="margin:0">Esiti delle richieste: ' + esc(confirmed) + ' confermate · ' +
-      esc(rejected) + ' rifiutate · ' + esc(withdrawn) + ' ritirate · ' + esc(outcomePending) + ' in attesa</div></div>' +
+      esc(rejected) + ' rifiutate · ' + esc(withdrawn) + ' ritirate · ' + esc(outcomePending) + ' in attesa</div>' +
+      callsBlock + '</div>' +
       '<div class="row wrap" style="gap:6px">' +
         '<button class="btn sm" data-assistant-rotate="' + esc(a.id) + '">Ruota</button>' +
         (paused

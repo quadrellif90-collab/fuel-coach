@@ -1393,6 +1393,14 @@ async function mcpHandle(ctx) {
   const rate = rateTake(access, now);
   if (!rate.ok) {
     ctx.res.setHeader('Retry-After', String(rate.retryAfter));
+    /* Una chiamata respinta per il tetto si segna nel registro dell’accesso,
+       senza nascondere le altre e senza consumare il tetto né toccare
+       l’ultimo uso. */
+    if (body.method === 'tools/call') {
+      assistant.recordCall(access, params.name, 'cap', now);
+      ctx.state.updatedAt = now;
+      try { await ctx.save(); } catch (e) { /* la risposta non si ferma */ }
+    }
     return ctx.json(ctx.res, 429, {
       jsonrpc: '2.0',
       id: hasId ? id : null,
@@ -1468,12 +1476,14 @@ async function mcpHandle(ctx) {
     const name = String(params.name || '');
     const tool = toolByName(name);
     if (!tool) {
+      assistant.recordCall(access, name, 'error', now);
       rollbackRate();
-      return await finish(200, rpcErrorPayload(id, -32602, 'strumento sconosciuto: ' + name));
+      return await finish(200, rpcErrorPayload(id, -32602, 'strumento sconosciuto: ' + name), true);
     }
     if (tool.scope && !assistant.scopeAllows(access, tool.scope)) {
+      assistant.recordCall(access, name, 'error', now);
       rollbackRate();
-      return await finish(200, rpcErrorPayload(id, -32003, 'scope ' + tool.scope + ' richiesto per questo accesso'));
+      return await finish(200, rpcErrorPayload(id, -32003, 'scope ' + tool.scope + ' richiesto per questo accesso'), true);
     }
     const args = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
     const result = await callTool(ctx, athlete, access, name, args);
@@ -1481,7 +1491,10 @@ async function mcpHandle(ctx) {
       if (result.status === 429) {
         /* Richiesta respinta dal tetto: non consuma le chiamate al minuto,
            non aggiorna l'ultimo uso e non tocca l'archivio. */
+        assistant.recordCall(access, name, 'cap', now);
         rollbackRate();
+        ctx.state.updatedAt = now;
+        try { await ctx.save(); } catch (e) { /* la risposta non si ferma */ }
         ctx.res.setHeader('Retry-After', String(Number(result.retryAfter) > 0 ? Number(result.retryAfter) : 60));
         return ctx.json(ctx.res, 429, {
           jsonrpc: '2.0',
@@ -1489,18 +1502,20 @@ async function mcpHandle(ctx) {
           error: { code: -32029, message: result.error }
         });
       }
+      assistant.recordCall(access, name, 'error', now);
       rollbackRate();
       return await finish(200, {
         jsonrpc: '2.0',
         id: hasId ? id : null,
         result: { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: result.error }) }] }
-      });
+      }, true);
     }
+    assistant.recordCall(access, name, 'ok', now);
     return await finish(200, {
       jsonrpc: '2.0',
       id: hasId ? id : null,
       result: { content: [{ type: 'text', text: JSON.stringify(result.payload) }] }
-    });
+    }, true);
   }
 
   if (!hasId) {
