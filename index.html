@@ -736,8 +736,12 @@ body[data-role="atleta"] .topbar{position:static;margin:0 0 30px;padding:10px 0 
 .nav-caption{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:650;padding:4px 12px}
 .nav-primary,.nav-secondary{display:flex;flex-direction:column;gap:5px}
 .nav-secondary{border-top:1px solid var(--line);padding-top:20px}
-.athlete-nav button{display:flex;align-items:center;gap:12px;min-height:46px;padding:12px;border:0;border-radius:9px;background:transparent;color:var(--muted);text-align:left;font-size:13px;font-weight:550}
+.athlete-nav button{position:relative;display:flex;align-items:center;gap:12px;min-height:46px;padding:12px;border:0;border-radius:9px;background:transparent;color:var(--muted);text-align:left;font-size:13px;font-weight:550}
 .athlete-nav button .icon{width:19px;height:19px}
+.athlete-nav button .count{
+  position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+  background:var(--accent);color:var(--accent-ink);font-size:10px;font-weight:700;display:grid;place-items:center;
+}
 .athlete-nav button:hover{background:var(--hover);color:var(--ink)}
 .athlete-nav button.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:650}
 .athlete-nav .nav-more{display:none}
@@ -1572,8 +1576,8 @@ button.workspace-metric:hover { border-color:var(--accent); }
   .today-heading .sub { margin:6px 0 0; }
 }
 </style>
-<link rel="stylesheet" href="workspaces.css?v=5.109.0">
-<script src="theme.js?v=5.109.0"></script>
+<link rel="stylesheet" href="workspaces.css?v=5.110.0">
+<script src="theme.js?v=5.110.0"></script>
 </head>
 <body data-role="none">
 
@@ -1703,47 +1707,47 @@ button.workspace-metric:hover { border-color:var(--accent); }
 <div class="modal" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div id="printArea"></div>
 
-<script src="data.js?v=5.109.0"></script>
-<script src="physio.js?v=5.109.0"></script>
-<script src="radar.js?v=5.109.0"></script>
-<script src="health.js?v=5.109.0"></script>
-<script src="blood.js?v=5.109.0"></script>
-<script src="calendar.js?v=5.109.0"></script>
-<script src="workout.js?v=5.109.0"></script>
-<script src="timeline.js?v=5.109.0"></script>
-<script src="comms.js?v=5.109.0"></script>
-<script src="recipes.js?v=5.109.0"></script>
-<script src="device.js?v=5.109.0"></script>
-<script src="coaching.js?v=5.109.0"></script>
-<script src="product.js?v=5.109.0"></script>
-<script src="install.js?v=5.109.0"></script>
-<script src="push-prompt.js?v=5.109.0"></script>
-<script src="portions.js?v=5.109.0"></script>
-<script src="evidence.js?v=5.109.0"></script>
-<script src="app.js?v=5.109.0"></script>
-<script src="gpx.js?v=5.109.0"></script>
-<script src="expenditure.js?v=5.109.0"></script>
-<script src="extras.js?v=5.109.0"></script>
-<script src="extras-admin.js?v=5.109.0"></script>
-<script src="extras-governance.js?v=5.109.0"></script>
-<script src="extras-health.js?v=5.109.0"></script>
-<script src="extras-channels.js?v=5.109.0"></script>
-<script src="extras-assistants.js?v=5.109.0"></script>
-<script src="extras-recipes.js?v=5.109.0"></script>
-<script src="offline.js?v=5.109.0"></script>
-<script src="extras-product.js?v=5.109.0"></script>
-<script src="extras-coaching.js?v=5.109.0"></script>
-<script src="extras-nutrition.js?v=5.109.0"></script>
-<script src="extras-ai.js?v=5.109.0"></script>
-<script src="share.js?v=5.109.0"></script>
-<script src="extras-share.js?v=5.109.0"></script>
-<script src="extras-security.js?v=5.109.0"></script>
-<script src="extras-invites.js?v=5.109.0"></script>
-<script src="extras-clinic.js?v=5.109.0"></script>
-<script src="extras-calendar.js?v=5.109.0"></script>
-<script src="extras-comms.js?v=5.109.0"></script>
-<script src="extras-connections.js?v=5.109.0"></script>
-<script src="extras-radar.js?v=5.109.0"></script>
-<script src="extras-timeline.js?v=5.109.0"></script>
+<script src="data.js?v=5.110.0"></script>
+<script src="physio.js?v=5.110.0"></script>
+<script src="radar.js?v=5.110.0"></script>
+<script src="health.js?v=5.110.0"></script>
+<script src="blood.js?v=5.110.0"></script>
+<script src="calendar.js?v=5.110.0"></script>
+<script src="workout.js?v=5.110.0"></script>
+<script src="timeline.js?v=5.110.0"></script>
+<script src="comms.js?v=5.110.0"></script>
+<script src="recipes.js?v=5.110.0"></script>
+<script src="device.js?v=5.110.0"></script>
+<script src="coaching.js?v=5.110.0"></script>
+<script src="product.js?v=5.110.0"></script>
+<script src="install.js?v=5.110.0"></script>
+<script src="push-prompt.js?v=5.110.0"></script>
+<script src="portions.js?v=5.110.0"></script>
+<script src="evidence.js?v=5.110.0"></script>
+<script src="app.js?v=5.110.0"></script>
+<script src="gpx.js?v=5.110.0"></script>
+<script src="expenditure.js?v=5.110.0"></script>
+<script src="extras.js?v=5.110.0"></script>
+<script src="extras-admin.js?v=5.110.0"></script>
+<script src="extras-governance.js?v=5.110.0"></script>
+<script src="extras-health.js?v=5.110.0"></script>
+<script src="extras-channels.js?v=5.110.0"></script>
+<script src="extras-assistants.js?v=5.110.0"></script>
+<script src="extras-recipes.js?v=5.110.0"></script>
+<script src="offline.js?v=5.110.0"></script>
+<script src="extras-product.js?v=5.110.0"></script>
+<script src="extras-coaching.js?v=5.110.0"></script>
+<script src="extras-nutrition.js?v=5.110.0"></script>
+<script src="extras-ai.js?v=5.110.0"></script>
+<script src="share.js?v=5.110.0"></script>
+<script src="extras-share.js?v=5.110.0"></script>
+<script src="extras-security.js?v=5.110.0"></script>
+<script src="extras-invites.js?v=5.110.0"></script>
+<script src="extras-clinic.js?v=5.110.0"></script>
+<script src="extras-calendar.js?v=5.110.0"></script>
+<script src="extras-comms.js?v=5.110.0"></script>
+<script src="extras-connections.js?v=5.110.0"></script>
+<script src="extras-radar.js?v=5.110.0"></script>
+<script src="extras-timeline.js?v=5.110.0"></script>
 </body>
 </html>

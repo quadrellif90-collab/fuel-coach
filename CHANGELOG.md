@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.110.0
+
+- Nella barra delle schede dell’atleta un numero accanto alla scheda dove stanno le notifiche dice quante notifiche dal coach sono ancora da leggere; si aggiorna quando ne arriva una o quando viene segnata letta e senza non lette sparisce.
+
 ## 5.109.0
 
 - Nell’elenco delle notifiche dal coach un pulsante «Elimina lette» toglie le notifiche già lette dell’atleta e dice quante ne ha tolte; le non lette restano, le notifiche degli altri non si toccano e senza lette lo dice. Il thread dei messaggi non cambia.

@@ -216,6 +216,14 @@
     return (a.notes || []).filter(function (n) { return n && n.author === 'coach' && !n.readAt && !n._deleted; }).length;
   }
 
+  /* Notifiche dal coach ancora da leggere: solo quelle dell'atleta, contate
+     dai dati ad ogni disegno, così il numero si aggiorna da sé quando ne
+     arriva una o quando viene segnata letta. */
+  function unreadNotifFor(a) {
+    var rows = (state() && state().notifications) || [];
+    return rows.filter(function (n) { return n && n.to === a.id && !n.read; }).length;
+  }
+
   function topbar(a) {
     var unread = unreadFor(a);
     return '<header class="topbar">' +
@@ -252,9 +260,14 @@
       preset === 'race' ? ['oggi', 'piano', 'diario', 'gara'] :
       ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
     var labels = preset === 'calendar' ? {piano:'Calendario'} : {};
+    var athlete = currentAthlete();
+    var unreadNotifs = athlete ? unreadNotifFor(athlete) : 0;
     function link(t) {
+      var badge = t.id === 'messaggi' && unreadNotifs
+        ? '<span class="count" title="' + unreadNotifs + (unreadNotifs === 1 ? ' notifica da leggere' : ' notifiche da leggere') + '">' + unreadNotifs + '</span>'
+        : '';
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
-        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + (labels[t.id] || t.label) + '</span></button>';
+        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + (labels[t.id] || t.label) + '</span>' + badge + '</button>';
     }
     return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + (primary.indexOf('gara') >= 0 ? ' race-week' : '') + '" aria-label="Navigazione atleta">' +
       '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + primary.map(function (id) {
