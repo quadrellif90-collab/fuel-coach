@@ -18,6 +18,7 @@ const SCOPES = [
   { key: 'checkin:read', label: 'Leggere i check-in', action: 'read' },
   { key: 'activities:read', label: 'Leggere le attività', action: 'read' },
   { key: 'tests:read', label: 'Leggere i test', action: 'read' },
+  { key: 'shopping:read', label: 'Leggere la lista della spesa', action: 'read' },
   { key: 'calendar:read', label: 'Leggere il calendario degli allenamenti', action: 'read' },
   { key: 'recipes:read', label: 'Leggere le ricette', action: 'read' },
   { key: 'race:read', label: 'Leggere il piano gara approvato', action: 'read' },

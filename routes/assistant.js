@@ -293,6 +293,18 @@ const TOOLS = [
     }
   },
   {
+    name: 'get_shopping_list',
+    scope: 'shopping:read',
+    description: 'Legge la lista della spesa dell’atleta in una settimana (quella corrente se manca): nome, quantità, unità, reparto e se è già comprato. Non vede la lista di altri atleti, le note, i prezzi né i dati di salute, e non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        week: { type: 'string', description: 'Un giorno della settimana AAAA-MM-GG (facoltativa; senza, quella corrente)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_recipes',
     scope: 'recipes:read',
     description: 'Elenca le ricette visibili all’atleta: il catalogo condiviso e le sue ricette personali. Non vede le ricette private di altri atleti.',
@@ -1202,6 +1214,49 @@ async function callTool(ctx, athlete, access, name, args) {
         to: to,
         count: rows.length,
         tests: rows
+      }
+    };
+  }
+
+  if (name === 'get_shopping_list') {
+    const wantedWeek = input.week == null ? '' : String(input.week);
+    if (wantedWeek && !productBook.isDate(wantedWeek)) return { error: 'data non valida: usa AAAA-MM-GG' };
+    const todayDate = String(ctx.today || '');
+    /* La settimana è quella di calendario (lunedì–domenica): senza, quella
+       corrente. La lista si compone dalla settimana effettiva dell’atleta. */
+    const monday = productBook.week(wantedWeek || todayDate);
+    const sunday = calendarBook.addDays(monday, 6);
+    const presets = nutritionBook.normalizePresets(ctx.state.nutritionPresets, ctx.state.schemes);
+    const shopList = nutritionBook.shoppingList(athlete, ctx.state.schemes, ctx.state.foods, { presets: presets });
+    /* Già comprato: l’alimento è nel diario dell’atleta in un giorno della
+       settimana richiesta fino a oggi. Un giorno dopo oggi non conta. */
+    const upTo = sunday < todayDate ? sunday : todayDate;
+    const bought = {};
+    list(athlete.foodLog).forEach(function (entry) {
+      const foodId = String(entry && entry.foodId || '');
+      if (!foodId) return;
+      const date = String(entry.date || '').slice(0, 10);
+      if (!productBook.isDate(date) || date < monday || date > upTo) return;
+      bought[foodId] = true;
+    });
+    const items = list(shopList.items).map(function (item) {
+      return {
+        name: String(item.name || ''),
+        quantity: Number(item.grams) || 0,
+        unit: item.unit === 'ml' ? 'ml' : 'g',
+        category: String(item.category || 'Altro'),
+        bought: !!bought[String(item.foodId || '')]
+      };
+    });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        week: monday,
+        from: monday,
+        to: sunday,
+        count: items.length,
+        items: items
       }
     };
   }

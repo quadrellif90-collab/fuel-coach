@@ -105,6 +105,7 @@ sola volta**; nell'archivio resta la sua impronta SHA-256.
 | `checkin:read` | leggere i check-in dell'atleta (peso, sonno, energia, frequenza a riposo, HRV e dolori) |
 | `activities:read` | leggere le attività dell'atleta (data, tipo, durata in minuti, carico e fonte) |
 | `tests:read` | leggere i test dell'atleta (bioimpedenziometria e test di endurance) |
+| `shopping:read` | leggere la lista della spesa dell'atleta (nome, quantità, unità, reparto e se è già comprato) |
 | `calendar:read` | leggere gli eventi del calendario degli allenamenti dell'atleta |
 | `recipes:read` | leggere il catalogo condiviso e le proprie ricette |
 | `race:read` | leggere il piano gara approvato dell'atleta |
@@ -138,7 +139,8 @@ non è sospeso.
 Gli strumenti sono `get_plan`, `get_diary`, `get_checkins` (legge i check-in
 dell'atleta in un intervallo di date), `get_activities` (legge le ultime
 attività dell'atleta in un intervallo di date), `get_tests` (legge i test
-dell'atleta in un intervallo di date), `get_calendar` (legge gli
+dell'atleta in un intervallo di date), `get_shopping_list` (legge la lista della
+spesa dell'atleta in una settimana), `get_calendar` (legge gli
 eventi del calendario dell'atleta in un intervallo di date), `list_recipes`,
 `get_race_plan` (legge il piano gara approvato, senza bozze né piani di altri
 atleti), e le richieste `request_diary_entry`, `request_recipe`,
@@ -176,6 +178,14 @@ finale completa centottanta giorni dall'altra parte. Restituisce data, tipo e
 valori principali di ogni test; restano fuori i test di altri atleti, i referti,
 gli allegati, le note, gli esami del sangue e le visite, e non scrive niente.
 Con il solo `tests:read` non si chiedono voci nel diario.
+
+Con `get_shopping_list` l'assistente legge la lista della spesa dell'atleta in
+una settimana (`week`, AAAA-MM-GG: un giorno della settimana) — senza, quella
+corrente, dal lunedì alla domenica. Restituisce nome, quantità, unità, reparto e
+se è già comprato; già comprato vuol dire che l'alimento è nel diario
+dell'atleta in un giorno della settimana richiesta fino a oggi. Restano fuori la
+lista di altri atleti, le note, i prezzi e i dati di salute, e non scrive niente;
+con il solo `shopping:read` non si chiedono voci nel diario.
 
 Le scritture non entrano subito: `request_diary_entry`, `request_recipe`,
 `request_plan_change`, `request_race_change` e `request_calendar_event`

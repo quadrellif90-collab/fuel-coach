@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.100.0
+
+- Gli accessi per assistenti possono avere lo scope `shopping:read` e lo strumento `get_shopping_list`: legge la lista della spesa dell’atleta in una settimana (quella corrente se manca) con nome, quantità, unità, reparto e se è già comprato (l’alimento è nel diario dell’atleta, in un giorno della settimana fino a oggi). Restano fuori la lista di altri atleti, le note, i prezzi e i dati di salute, e non scrive niente; con il solo `shopping:read` non si chiede nel diario.
+
 ## 5.99.0
 
 - Nel riquadro «Accessi per assistenti» ogni accesso mostra le ultime venti chiamate MCP con ora, nome dello strumento ed esito (riuscita, rifiutata per il tetto o in errore), lette dall’archivio di quell’accesso e senza gli argomenti né i dati letti. Oltre venti si tengono le più recenti; una chiamata respinta per il tetto non nasconde le altre e la revoca chiude anche il registro.

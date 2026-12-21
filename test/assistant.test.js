@@ -94,7 +94,7 @@ test('l’ultimo uso si aggiorna al massimo una volta al minuto', function () {
 test('il consenso e la versione sono dichiarati una volta sola', function () {
   assert.ok(A.CONSENT_TEXT.length > 80);
   assert.match(A.CONSENT_VERSION, /^\d{4}-\d{2}$/);
-  assert.deepEqual(A.SCOPE_KEYS, ['plan:read', 'diary:read', 'checkin:read', 'activities:read', 'tests:read', 'calendar:read', 'recipes:read', 'race:read', 'plan:write', 'diary:write', 'recipes:write', 'race:write', 'calendar:write']);
+  assert.deepEqual(A.SCOPE_KEYS, ['plan:read', 'diary:read', 'checkin:read', 'activities:read', 'tests:read', 'shopping:read', 'calendar:read', 'recipes:read', 'race:read', 'plan:write', 'diary:write', 'recipes:write', 'race:write', 'calendar:write']);
   const state = fresh();
   const made = A.createAccess(state, 'a1', { label: 'Claude', scopes: ['diary:read'] });
   assert.equal(made.access.consentVersion, A.CONSENT_VERSION);
