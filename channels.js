@@ -301,16 +301,25 @@ async function deliver(contact, text, options) {
 }
 
 /* Invia a più destinatari con concorrenza limitata: resend/telegram non devono
-   rallentare una notifica a un gruppo numeroso. */
+   rallentare una notifica a un gruppo numeroso. `options.channelsFor(item)` può
+   dire, destinatario per destinatario, su quali canali provare: un canale spento
+   dalla persona non si tenta nemmeno. */
 async function deliverMany(targets, text, options) {
   const list = Array.isArray(targets) ? targets : [];
+  const opts = options || {};
   const out = [];
   const size = 4;
   for (let i = 0; i < list.length; i += size) {
     const chunk = list.slice(i, i + size);
     const done = await Promise.all(chunk.map(function (item) {
       if (!item || !item.contact) return Promise.resolve({ id: item && item.id, results: {} });
-      return deliver(item.contact, text, options).then(function (results) {
+      const forItem = typeof opts.channelsFor === 'function'
+        ? Object.assign({}, opts, { channels: opts.channelsFor(item) || [] })
+        : opts;
+      if (Array.isArray(forItem.channels) && !forItem.channels.length) {
+        return Promise.resolve({ id: item.id, results: {} });
+      }
+      return deliver(item.contact, text, forItem).then(function (results) {
         return { id: item.id, results: results };
       }).catch(function (e) {
         return { id: item.id, results: { errore: { ok: false, error: e.message } } };

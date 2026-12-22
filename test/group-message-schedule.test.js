@@ -248,6 +248,58 @@ test('HTTP: il messaggio di gruppo programmato parte da solo all’ora scelta e 
   const stateAgain = (await request('GET', '/api/state', coach)).body;
   assert.equal((stateAgain.notifications || []).filter(function (n) { return n.text === 'Avviso che parte da solo QA'; }).length, 2,
     'nessun doppione dopo un altro giro');
+
+  /* 6. Un'ora già passata non diventa un invio immediato: il coach crede di
+     aver programmato, e il messaggio partirebbe davanti a tutti. */
+  const past = romeAt(-45);
+  const late = await request('POST', '/api/notify-group', coach, {
+    groupId, text: 'Ora passata QA', kind: 'message', channels: [],
+    scheduledDate: past.date, scheduledTime: past.time
+  });
+  assert.equal(late.status, 400, 'un’ora passata è rifiutata');
+  assert.match(late.body.error, /l’ora scelta è già passata/);
+  assert.equal((await request('GET', '/api/state', coach)).body.notifications.filter(function (n) { return n.text === 'Ora passata QA'; }).length, 0,
+    'il messaggio rifiutato non esce');
+  assert.equal((await athleteNotifs()).filter(function (n) { return n.text === 'Ora passata QA'; }).length, 0,
+    'e non arriva a nessun atleta');
+
+  /* 7. Eliminare il gruppo porta via le sue programmazioni: non restano
+     nell'archivio messaggi che non si possono né vedere né annullare. */
+  const doomed = romeAt(120);
+  const doomedGroup = await request('POST', '/api/groups', coach, { name: 'Gruppo da eliminare QA', ids: [athleteA.id, athleteB.id] });
+  assert.equal(doomedGroup.status, 200, 'gruppo: ' + JSON.stringify(doomedGroup.body).slice(0, 200));
+  const doomedId = doomedGroup.body.group.id;
+  const stillPlanned = await request('POST', '/api/notify-group', coach, {
+    groupId: doomedId, text: 'Avviso di un gruppo che sparisce QA', kind: 'message', channels: [],
+    scheduledDate: doomed.date, scheduledTime: doomed.time
+  });
+  assert.equal(stillPlanned.status, 200, 'programma: ' + JSON.stringify(stillPlanned.body).slice(0, 200));
+  assert.equal(stillPlanned.body.scheduled, 1);
+
+  /* Il client elimina il gruppo con il salvataggio per differenza: la
+     programmazione deve sparire anche da quella strada. */
+  const patched = await request('PUT', '/api/state', coach, {
+    collections: { groups: { remove: [doomedId] } }
+  });
+  assert.equal(patched.status, 200, 'salvataggio per differenza: ' + JSON.stringify(patched.body).slice(0, 200));
+  const afterPatch = (await request('GET', '/api/state', coach)).body;
+  assert.equal((afterPatch.scheduledNotifs || []).filter(function (item) { return item.groupId === doomedId; }).length, 0,
+    'la programmazione del gruppo eliminato è sparita');
+  const tickAfterDelete = await tick();
+  assert.equal(tickAfterDelete.scheduledMsgs || 0, 0, 'il messaggio del gruppo eliminato non parte');
+  assert.equal((await athleteNotifs()).filter(function (n) { return n.text === 'Avviso di un gruppo che sparisce QA'; }).length, 0);
+
+  /* Anche la rotta di eliminazione fa lo stesso, e dice quante ne ha tolte. */
+  const groupTwo = await request('POST', '/api/groups', coach, { name: 'Gruppo con rotta QA', ids: [athleteA.id] });
+  const groupTwoId = groupTwo.body.group.id;
+  const plannedTwo = await request('POST', '/api/notify-group', coach, {
+    groupId: groupTwoId, text: 'Avviso con rotta QA', kind: 'message', channels: [],
+    scheduledDate: doomed.date, scheduledTime: doomed.time
+  });
+  assert.equal(plannedTwo.body.scheduled, 1);
+  const deleted = await request('DELETE', '/api/groups', coach, { id: groupTwoId });
+  assert.equal(deleted.status, 200, 'elimina gruppo: ' + JSON.stringify(deleted.body).slice(0, 200));
+  assert.equal(deleted.body.cancelled, 1, 'la rotta dice quante programmazioni ha tolto');
 });
 
 test('nel riquadro del gruppo si sceglie data e ora e si annulla la programmazione', function () {
@@ -270,4 +322,10 @@ test('nel riquadro del gruppo si sceglie data e ora e si annulla la programmazio
   assert.match(server, /const scheduledMsgs = await runScheduledGroupMessages\(now\);/, 'il giro periodico manda le programmazioni');
   assert.match(server, /pathname === '\/api\/notify-group\/cancel' && req\.method === 'POST'/, 'manca la rotta di annullamento');
   assert.match(server, /scheduledNotifs: state\.scheduledNotifs \|\| \[\],/, 'lo stato del coach porta le programmazioni');
+  /* F-070 e F-072: un'ora passata non diventa un invio immediato, e un gruppo
+     eliminato porta via le sue programmazioni. */
+  assert.match(server, /l’ora scelta è già passata: scegli un orario futuro/, 'un’ora passata è rifiutata');
+  assert.match(server, /function pruneScheduledNotifs\(\) \{/, 'manca la pulizia delle programmazioni senza gruppo');
+  assert.match(server, /var dCancelled = pruneScheduledNotifs\(\);/, 'la rotta di eliminazione toglie anche le programmazioni');
+  assert.match(server, /pruneScheduledNotifs\(\);\s*\n\s*if \(Array\.isArray\(body\.removedFoodIds\)\)/, 'il salvataggio per differenza toglie le programmazioni senza gruppo');
 });

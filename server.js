@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.115.0';
+let APP_VERSION = '5.116.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2340,57 +2340,109 @@ function sendNotification(kind, targetIds, text, meta) {
   return items;
 }
 
+/* I canali esterni che un atleta accetta davvero: la richiesta del coach vale
+   solo dove la persona non li ha spenti in «Canali e notifiche» (`contact.pref`),
+   come per le comunicazioni programmate. L'app c'è sempre e si crea a parte. */
+function groupExternalChannels(athlete, requested) {
+  return commsBook.groupChannels(contactOfAthlete(athlete), requested, channelsAvailable());
+}
+
+/* Le sole copie esterne di un messaggio di gruppo: le notifiche in app le crea
+   chi chiama, così può salvare l'archivio prima che parta un'email o un
+   messaggio Telegram. Restituisce l'esito per canale. */
+async function deliverGroupChannels(entry, text, requested, kind) {
+  const delivered = {};
+  const wanted = (Array.isArray(requested) ? requested : []).filter(function (c) {
+    return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0;
+  });
+  const channelsWanted = wanted.length ? wanted : (kind === 'email' ? ['email'] : []);
+  if (!channelsWanted.length || !state) return delivered;
+  const targets = ((entry && entry.ids) || []).map(function (id) {
+    const athlete = (state.athletes || []).find(function (x) { return x.id === id; });
+    return athlete ? { id: id, contact: athlete.contact, athlete: athlete } : null;
+  }).filter(Boolean);
+  const results = await channels.deliverMany(targets, text, {
+    channels: channelsWanted,
+    subject: 'Fuel Coach · ' + ((entry && entry.name) || ''),
+    channelsFor: function (target) { return groupExternalChannels(target.athlete, channelsWanted); }
+  });
+  results.forEach(function (row) {
+    Object.keys(row.results || {}).forEach(function (channel) {
+      const slot = delivered[channel] || (delivered[channel] = { ok: 0, failed: 0 });
+      if (row.results[channel] && row.results[channel].ok) slot.ok += 1;
+      else slot.failed += 1;
+    });
+  });
+  return delivered;
+}
+
 /* Consegna un messaggio a un gruppo: crea la notifica in app per ogni atleta
    e, se il coach ha scelto dei canali, ne manda una copia a chi li ha attivati.
    Restituisce le notifiche create e l'esito per canale. */
 async function deliverGroupMessage(entry, text, kind, channelsWanted) {
   const created = sendNotification(kind, (entry && entry.ids) || [], text, { group: entry.id, from: 'coach' });
-  const requested = Array.isArray(channelsWanted)
-    ? channelsWanted.filter(function (c) { return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0; })
-    : (kind === 'email' ? ['email'] : []);
-  const delivered = {};
-  if (requested.length && state) {
-    const targets = ((entry && entry.ids) || []).map(function (id) {
-      const athlete = (state.athletes || []).find(function (x) { return x.id === id; });
-      return athlete ? { id: id, contact: athlete.contact } : null;
-    }).filter(Boolean);
-    const results = await channels.deliverMany(targets, text, { channels: requested, subject: 'Fuel Coach · ' + ((entry && entry.name) || '') });
-    results.forEach(function (row) {
-      Object.keys(row.results || {}).forEach(function (channel) {
-        const slot = delivered[channel] || (delivered[channel] = { ok: 0, failed: 0 });
-        if (row.results[channel] && row.results[channel].ok) slot.ok += 1;
-        else slot.failed += 1;
-      });
-    });
-  }
+  const delivered = await deliverGroupChannels(entry, text, channelsWanted, kind);
   return { created: created, delivered: delivered };
 }
 
-/* Messaggi di gruppo programmati: quando arriva l'ora il messaggio parte da
-   solo e solo allora nascono le notifiche. Restituisce quanti ne sono partiti. */
-async function runScheduledGroupMessages(now) {
+/* Una programmazione senza il suo gruppo non esiste: si toglie appena i gruppi
+   cambiano, così non resta nell'archivio un messaggio che non si può né
+   annullare né vedere. Restituisce quante ne ha tolte. */
+function pruneScheduledNotifs() {
   if (!state) return 0;
+  const groups = Array.isArray(state.groups) ? state.groups : [];
+  if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
+  const alive = state.scheduledNotifs.filter(function (item) {
+    return item && groups.some(function (g) { return g && g.id === item.groupId; });
+  });
+  const removed = state.scheduledNotifs.length - alive.length;
+  if (removed) state.scheduledNotifs = alive;
+  return removed;
+}
+
+/* Messaggi di gruppo programmati: quando arriva l'ora il messaggio parte da
+   solo e solo allora nascono le notifiche. Restituisce quanti ne sono partiti.
+   Prima si salvano le notifiche e la programmazione tolta, poi partono le copie
+   esterne: un salvataggio fallito non può duplicare un messaggio già uscito. */
+async function runScheduledGroupMessages(now) {
+  if (!state || !storageReady) return 0;
   if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
   const due = state.scheduledNotifs.filter(function (item) {
     return item && Number(item.at) > 0 && Number(item.at) <= now;
   });
-  let sent = 0;
-  let cleaned = 0;
-  for (const item of due) {
+  if (!due.length) return 0;
+  const beforeList = state.scheduledNotifs.slice();
+  const beforeNotifs = (state.notifications || []).slice();
+  const beforeUpdated = state.updatedAt;
+  const pending = [];
+  due.forEach(function (item) {
     state.scheduledNotifs = state.scheduledNotifs.filter(function (x) { return x !== item; });
     const entry = (state.groups || []).find(function (g) { return g.id === item.groupId; });
-    if (!entry) { cleaned += 1; continue; }
+    if (!entry) return;
+    const created = sendNotification(item.kind, entry.ids || [], item.text, { group: entry.id, from: 'coach' });
+    pending.push({ item: item, entry: entry, created: created });
+  });
+  if (!pending.length) {
+    /* Solo programmazioni di gruppi spariti: si tolgono e basta. */
+    state.updatedAt = Date.now();
+    await persist();
+    return 0;
+  }
+  state.updatedAt = Date.now();
+  if (!(await persist())) {
+    state.scheduledNotifs = beforeList;
+    state.notifications = beforeNotifs;
+    state.updatedAt = beforeUpdated;
+    return 0;
+  }
+  for (const row of pending) {
     try {
-      await deliverGroupMessage(entry, item.text, item.kind, item.channels);
-      sent += 1;
+      row.delivered = await deliverGroupChannels(row.entry, row.item.text, row.item.channels, row.item.kind);
     } catch (e) {
-      console.error('Messaggio di gruppo programmato: ' + ((e && e.message) || e));
+      console.error('Messaggio di gruppo programmato, copie esterne: ' + ((e && e.message) || e));
     }
   }
-  /* Una programmazione di un gruppo che non c'è più si toglie e basta: la
-     rimozione va salvata anche se non è partito nessun messaggio. */
-  if (cleaned && !sent && storageReady) await persist();
-  return sent;
+  return pending.length;
 }
 
 function contactOfAthlete(athlete) {
@@ -3216,6 +3268,9 @@ async function runScheduledWork(options) {
   lastWorkAt = now;
   await attachmentDeletes.drain(state, persist);
   const comms = await runComms({});
+  /* Un gruppo eliminato porta via le sue programmazioni prima che il giro
+     guardi cosa è scaduto. */
+  const prunedSched = pruneScheduledNotifs();
   const scheduledMsgs = await runScheduledGroupMessages(now);
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
@@ -3276,11 +3331,11 @@ async function runScheduledWork(options) {
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || scheduledMsgs || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
+  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || scheduledMsgs || prunedSched || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, prunedSched: prunedSched, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
@@ -3704,6 +3759,9 @@ async function applyStatePatch(res, sess, req, body) {
   PATCH_COLLECTIONS.forEach(function (name) {
     if (Array.isArray(merged.collections[name])) state[name] = merged.collections[name];
   });
+  /* Un gruppo tolto porta via le sue programmazioni: nessun messaggio
+     invisibile che non si può annullare. */
+  pruneScheduledNotifs();
 
   if (Array.isArray(body.removedFoodIds)) {
     state.removedFoodIds = Array.from(new Set(
@@ -5408,6 +5466,7 @@ async function api(req, res, pathname, searchParams) {
       }
     }
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
+    pruneScheduledNotifs();
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
     if (Array.isArray(incoming.racePlans)) state.racePlans = incoming.racePlans;
     /* notifications è di sola competenza del server: un salvataggio del coach
@@ -6472,10 +6531,12 @@ async function api(req, res, pathname, searchParams) {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     var dBody = await bodyJson(req);
     var dGid = dBody && dBody.id;
+    ensureGroups();
     state.groups = (state.groups || []).filter(function (g) { return g.id !== dGid; });
+    var dCancelled = pruneScheduledNotifs();
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, groups: state.groups });
+    return sendJson(res, 200, { ok: true, groups: state.groups, cancelled: dCancelled });
   }
 
   /* Notifica rapida a un gruppo (coach): senza data parte subito, con data e
@@ -6501,6 +6562,12 @@ async function api(req, res, pathname, searchParams) {
       if (!commsBook.isTime(schedTime)) return sendJson(res, 400, { error: 'ora di invio non valida' });
       var schedAt = commsBook.stamp(schedDate, schedTime);
       if (!schedAt || !isFinite(schedAt)) return sendJson(res, 400, { error: 'data di invio non valida' });
+      /* Un'ora passata non diventa un invio immediato: il coach crede di aver
+         programmato, e il messaggio partirebbe davanti a tutti. Entro due
+         minuti vale «adesso» (il giro periodico non è più fine del minuto). */
+      if (schedAt < Date.now() - 120000) {
+        return sendJson(res, 400, { error: 'l’ora scelta è già passata: scegli un orario futuro' });
+      }
       if (schedAt > Date.now()) {
         var schedItem = {
           id: 'sn_' + crypto.randomBytes(4).toString('hex'),

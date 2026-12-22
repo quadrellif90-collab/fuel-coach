@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.116.0
+
+- Correzioni trovate dal controllo a tappeto sui messaggi ai gruppi: la copia su email, Telegram o WhatsApp parte solo verso chi ha acceso quel canale nel proprio profilo (la notifica nell’app resta per tutti); un’ora di invio già passata viene rifiutata invece di far partire il messaggio subito; un messaggio programmato si salva prima che partano le copie esterne, così un errore di salvataggio non lo manda due volte; eliminare un gruppo toglie anche le sue programmazioni; l’ora scelta per un messaggio programmato è quella di Roma anche su un server impostato su un altro fuso.
+
 ## 5.115.0
 
 - Nel riquadro «Notifiche recenti» del coach ogni invio a un gruppo ha «Ritira non lette»: toglie le sole notifiche non lette di quell’invio e dice quante ne ha tolte; quelle già lette restano, gli altri invii non si toccano, senza non lette da ritirare lo dice e il thread dei messaggi non cambia.

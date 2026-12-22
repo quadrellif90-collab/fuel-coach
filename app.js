@@ -3896,6 +3896,9 @@
       if (gdelName) {
         confirmDialog('Eliminare il gruppo "' + gdelName.name + '"?', 'Gli atleti non verranno eliminati, solo il gruppo.', 'Elimina', function () {
           S.groups = (S.groups || []).filter(function (g) { return g.id !== gdelId; });
+          /* Con il gruppo se ne vanno le sue programmazioni: il server le toglie
+             al salvataggio, e qui spariscono subito dalla scheda. */
+          S.scheduledNotifs = (S.scheduledNotifs || []).filter(function (item) { return !item || item.groupId !== gdelId; });
           save(); render(); toast('Gruppo eliminato');
         });
       }

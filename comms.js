@@ -85,10 +85,72 @@
     var day = dayNumber(date);
     return day === null ? null : (((day + 3) % 7) + 7) % 7;
   }
+  /* Il fuso del prodotto: le date dell'app sono italiane, non quelle del
+     processo (il container può partire in UTC). Senza dati di fuso si ripiega
+     sull'ora locale, come prima. */
+  var PRODUCT_TIMEZONE = 'Europe/Rome';
+  var zoneFormat = null;
+
+  /* Spostamento del fuso (in ms) nell'istante dato: `ora locale − ora UTC`. */
+  function zoneOffset(at) {
+    try {
+      if (!zoneFormat) {
+        zoneFormat = new Intl.DateTimeFormat('en-US', {
+          timeZone: PRODUCT_TIMEZONE, hour12: false,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+      }
+      var parts = zoneFormat.formatToParts(new Date(at));
+      var map = {};
+      parts.forEach(function (part) {
+        if (part && part.type && part.type !== 'literal') map[part.type] = part.value;
+      });
+      var hour = Number(map.hour);
+      if (hour === 24) hour = 0;
+      var asUtc = Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day), hour, Number(map.minute), Number(map.second));
+      return isFinite(asUtc) ? asUtc - at : null;
+    } catch (e) { return null; }
+  }
+
+  /* L'ora di Roma di un istante: `{ date, hour, minute }`. */
+  function zoneParts(at) {
+    var offset = zoneOffset(at);
+    if (offset === null) {
+      var local = new Date(at);
+      return {
+        date: local.getFullYear() + '-' + pad(local.getMonth() + 1) + '-' + pad(local.getDate()),
+        hour: local.getHours(), minute: local.getMinutes(), offset: null
+      };
+    }
+    var shifted = new Date(at + offset);
+    return {
+      date: shifted.getUTCFullYear() + '-' + pad(shifted.getUTCMonth() + 1) + '-' + pad(shifted.getUTCDate()),
+      hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes(), offset: offset
+    };
+  }
+
+  /* L'istante di un'ora italiana: `date` + `time` letti a Roma, non nel fuso
+     del processo. Un'ora che a Roma non esiste (cambio d'ora) vale 0. */
   function stamp(date, time) {
     if (!isDate(date)) return 0;
-    var at = new Date(String(date) + 'T' + (isTime(time) ? time : '08:00') + ':00');
-    return isNaN(at.getTime()) ? 0 : at.getTime();
+    var hhmm = isTime(time) ? time : '08:00';
+    var wall = Date.parse(String(date) + 'T' + hhmm + ':00Z');
+    if (!isFinite(wall)) return 0;
+    var first = zoneOffset(wall);
+    if (first === null) {
+      var local = new Date(String(date) + 'T' + hhmm + ':00');
+      return isNaN(local.getTime()) ? 0 : local.getTime();
+    }
+    /* Il primo tentativo può cadere nell'altra metà dell'anno (ora legale):
+       si ripete una volta con lo spostamento dell'istante appena trovato. */
+    var at = wall - first;
+    var offset = zoneOffset(at);
+    if (offset === null) return 0;
+    if (offset !== first) at = wall - offset;
+    var back = zoneParts(at);
+    if (back.date !== String(date) || back.hour !== Number(hhmm.slice(0, 2)) || back.minute !== Number(hhmm.slice(3, 5))) return 0;
+    return at;
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -261,6 +323,21 @@
     return out;
   }
 
+  /* Canali esterni di un invio a un gruppo: la richiesta del coach vale solo
+     dove la persona non ha spento quel canale in «Canali e notifiche»
+     (`pref.email === false`). L'app c'è sempre e si crea a parte. */
+  function groupChannels(contact, requested, available) {
+    var pref = (contact && contact.pref && typeof contact.pref === 'object') ? contact.pref : {};
+    var reach = {
+      email: pref.email !== false,
+      telegram: pref.telegram !== false,
+      whatsapp: pref.whatsapp !== false
+    };
+    return resolveChannels(reach, requested, available).filter(function (channel) {
+      return channel !== 'app' && channel !== 'slack';
+    });
+  }
+
   /* Fascia di silenzio: da `from` a `to`, anche a cavallo della mezzanotte. */
   function inQuietHours(quiet, now) {
     if (!quiet || !isTime(quiet.from) || !isTime(quiet.to)) return false;
@@ -381,6 +458,7 @@
     backoffMinutes: backoffMinutes,
     retryAt: retryAt,
     resolveChannels: resolveChannels,
+    groupChannels: groupChannels,
     inQuietHours: inQuietHours,
     afterQuietHours: afterQuietHours,
     digestText: digestText,
