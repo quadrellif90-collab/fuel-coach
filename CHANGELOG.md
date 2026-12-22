@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.127.0
+
+- Coda di attenzione dello staff più completa e provata su scala: anche la proposta di pasti rimanenti rifiutata oggi compare tra i motivi con il suo scarto, e la coda è verificata su 200 atleti sintetici con motivi spiegati, ordine stabile per priorità e tempi sotto il secondo.
+
 ## 5.126.0
 
 - Lista della spesa aggregata del gruppo per chef e buffet: dalla scheda del gruppo si sceglie settimana intera o un singolo giorno e si vedono quantità sommate per tutti i membri, divise per reparto, con gli allergeni dichiarati dai membri in vista e la lista pronta da copiare.

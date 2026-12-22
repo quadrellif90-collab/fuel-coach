@@ -102,5 +102,7 @@ Debiti e rischi concreti:
   suite 1104/1104, pubblicata (`6b115ac`) e verificata live.
 - **5.125.0** (2026-12-22): FC-P3-1 piano collettivo gruppo con eccezioni,
   suite 1106/1106, pubblicata (`75932a4`) e verificata live.
-- **5.126.0**: FC-P3-2 lista spesa aggregata gruppo/chef (gate in corso).
+- **5.126.0** (2026-12-22): FC-P3-2 lista spesa aggregata gruppo/chef,
+  suite 1108/1108, pubblicata (`b0c9ba3`) e verificata live.
+- **5.127.0**: FC-P1-5 coda staff provata su 200 atleti sintetici (gate in corso).
   P0 manuali richiedono account/decisioni del titolare.
