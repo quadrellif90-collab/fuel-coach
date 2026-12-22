@@ -515,7 +515,63 @@
          'Ogni 30 minuti: un gel (o mezza barretta) con un sorso d’acqua.',
          'Ogni ora: 500-750 ml di bevanda sportiva, di più se fa caldo.',
          'Tieni un gel di scorta e non provare cibi nuovi il giorno della gara.'])
+    ].concat(performanceRecipes());
+  }
+
+
+  /* Libreria performance: combinazioni dichiarate per contesto, costruite
+     solo con alimenti del catalogo verificato e macro calcolati dagli
+     ingredienti. Non sono ricette da chef inventate: sono piatti base
+     dell'atleta, etichettati per quando servono (pre, post, recupero,
+     vigilia, carico, leggero). */
+  function foodName(id) {
+    var foods = (data && data.DEFAULT_FOODS) || [];
+    var found = foods.find(function (f) { return f.id === id; });
+    return found ? found.name : id;
+  }
+  function performanceRecipes() {
+    var contexts = [
+      { key: 'pre', label: 'Pre allenamento', meal: 'Spuntino', tags: ['pre allenamento', 'digeribile'],
+        desc: 'Carboidrati digeribili prima della seduta, pochi grassi e fibre.',
+        carbs: [['f_pane', 80], ['f_fette', 60], ['f_avena', 60], ['f_riso', 80], ['f_panera', 80], ['f_corn', 50]],
+        extras: [['f_marmellata', 30], ['f_miele', 20], ['f_banana', 120], ['f_ricotta', 80], ['f_yogurt_nat', 150], ['f_succo_arancia', 200]] },
+      { key: 'post', label: 'Post allenamento', meal: 'Merenda', tags: ['post allenamento', 'proteico'],
+        desc: 'Proteine e carboidrati per chiudere la seduta e ripartire.',
+        carbs: [['f_paneint', 80], ['f_avena', 60], ['f_riso', 90], ['f_patate', 250], ['f_pasta', 90], ['f_quinoa', 80]],
+        extras: [['f_yogurt', 250], ['f_proteine', 30], ['f_uova', 120], ['f_tonno', 100], ['f_pollo', 150], ['f_ricotta', 150]] },
+      { key: 'recupero', label: 'Cena di recupero', meal: 'Cena', tags: ['recupero', 'proteico'],
+        desc: 'Cena completa dopo la giornata dura: proteine, carboidrati e verdura.',
+        carbs: [['f_riso_integrale', 100], ['f_pasta_integra', 100], ['f_patate_dolci', 300], ['f_couscous', 90], ['f_farro', 90], ['f_polenta', 90]],
+        extras: [['f_salmone', 180], ['f_pollo', 200], ['f_tacchino', 200], ['f_merluzzo', 220], ['f_manzo', 180], ['f_tofu', 180]] },
+      { key: 'vigilia', label: 'Vigilia gara', meal: 'Cena', tags: ['pre gara', 'digeribile'],
+        desc: 'Sera prima della gara: carboidrati alti, grassi e fibre bassi.',
+        carbs: [['f_pasta', 140], ['f_riso', 130], ['f_gnocchi', 250], ['f_patate', 400], ['f_pane', 120], ['f_polenta', 110]],
+        extras: [['f_pollo', 150], ['f_tacchino', 150], ['f_merluzzo', 180], ['f_parmigiano', 20], ['f_olio', 10], ['f_carote', 150]] },
+      { key: 'carico', label: 'Carico carboidrati', meal: 'Pranzo', tags: ['carico', 'carboidrati'],
+        desc: 'Giorno di carico: quota carboidrati alta per riempire le scorte.',
+        carbs: [['f_pasta', 160], ['f_riso', 150], ['f_couscous', 130], ['f_orzo', 130], ['f_quinoa', 120], ['f_tortellini', 200]],
+        extras: [['f_salsa_pomodoro', 120], ['f_pesto', 40], ['f_tonno', 100], ['f_piselli', 150], ['f_parmigiano', 30], ['f_olio', 12]] },
+      { key: 'leggero', label: 'Giorno leggero', meal: 'Pranzo', tags: ['leggero', 'proteico'],
+        desc: 'Giorno di riposo o scarico: proteine e verdura, carboidrati contenuti.',
+        carbs: [['f_quinoa', 60], ['f_lenticchie', 80], ['f_ceci', 80], ['f_paneint', 60], ['f_patate', 200], ['f_farro', 60]],
+        extras: [['f_pollo', 180], ['f_salmone', 150], ['f_uova', 120], ['f_mozzarella_bf', 125], ['f_bresaola', 80], ['f_tofu', 150]] }
     ];
+    var out = [];
+    contexts.forEach(function (ctx) {
+      ctx.carbs.forEach(function (carb, i) {
+        var extra = ctx.extras[i % ctx.extras.length];
+        var veg = ctx.key === 'recupero' || ctx.key === 'leggero' ? [['f_zucchine', 200], ['f_broccoli', 200], ['f_insalata', 100]][i % 3] : null;
+        var ingredients = [carb, extra].concat(veg ? [veg] : []);
+        out.push(r('perf_' + ctx.key + '_' + (i + 1),
+          ctx.label + ': ' + foodName(carb[0]) + ' con ' + foodName(extra[0]).toLowerCase(),
+          ctx.meal, ctx.tags.concat(['performance']), ctx.desc, ingredients,
+          ['Pesa gli ingredienti secondo le dosi indicate.',
+           'Cuoci la base di carboidrati seguendo i tempi della confezione.',
+           'Prepara la parte proteica o il condimento e componi il piatto.',
+           'Adatta le dosi allo schema assegnato: i macro si ricalcolano dagli ingredienti.']));
+      });
+    });
+    return out;
   }
 
   /* Aggiunge i macro calcolati a ogni ricetta. */

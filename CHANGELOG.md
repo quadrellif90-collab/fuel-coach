@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.130.0
+
+- Contenuti (gap FoodCoach 4): libreria ricette performance da 26 a 62, con 36 piatti base etichettati per contesto (pre allenamento, post, cena di recupero, vigilia gara, carico carboidrati, giorno leggero) costruiti solo con alimenti del catalogo e macro calcolati dagli ingredienti. Il seed aggiunge le nuove ricette anche agli impianti esistenti, una volta sola, rispettando quelle rimosse. Catalogo alimenti misurato: 221/221 completi nei valori nutrizionali.
+
 ## 5.129.0
 
 - Registrazione pasto lampo (gap FoodCoach 2): chip «un tocco» con preferiti e recenti all'ultima dose usata, pasto dedotto dall'ora e preselezionato, «Come ieri» ripete l'intero pasto di ieri allo stesso slot con voci e kcal dichiarate. Mediana server misurata nei test: 5 ms su 20 registrazioni locali; il gesto utente è un tocco. La mediana reale sul telefono resta da misurare nel pilota.

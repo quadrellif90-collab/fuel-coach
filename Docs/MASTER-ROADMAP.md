@@ -109,6 +109,8 @@ Debiti e rischi concreti:
 - **5.128.0** (2026-12-22): carico automatico da seduta sincronizzata
   (gap FoodCoach 1), suite 1111/1111, pubblicata (`c7e0ec8`) e verificata live;
   prove account reali e Wahoo/TrainingPeaks/JOIN restano.
-- **5.129.0**: registrazione lampo un tocco + come ieri (gap FoodCoach 2,
-  gate in corso); foto/voce e mediana reale su telefono restano.
+- **5.129.0** (2026-12-22): registrazione lampo un tocco + come ieri
+  (gap FoodCoach 2), suite 1113/1113, pubblicata (`0afa847`) e verificata live;
+  foto/voce e mediana reale su telefono restano.
+- **5.130.0**: libreria ricette performance 62 (gap FoodCoach 4, gate in corso).
   P0 manuali richiedono account/decisioni del titolare.
