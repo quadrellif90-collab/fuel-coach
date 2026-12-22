@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.119.0';
+let APP_VERSION = '5.120.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2305,7 +2305,7 @@ async function removeStravaAccess(ownerId, objectId) {
    loro e si tengono le due cose che devono restare nel processo principale:
    l'invio sui canali e il salvataggio dell'archivio. */
 
-function pushNotificationTo(kind, targetId, text, meta) {
+function pushNotificationTo(kind, targetId, text, meta, deferPush) {
   if (!state) return null;
   if (!Array.isArray(state.notifications)) state.notifications = [];
   const item = {
@@ -2320,9 +2320,51 @@ function pushNotificationTo(kind, targetId, text, meta) {
   state.notifications.push(item);
   if (state.notifications.length > 500) state.notifications = state.notifications.slice(-500);
   /* La stessa notizia va anche sul telefono, se quella persona ha una
-     sottoscrizione Web Push: non si aspetta l'invio per rispondere. */
-  void sendPushForNotification(item);
+     sottoscrizione Web Push: non si aspetta l'invio per rispondere. Chi deve
+     prima salvare l'archivio la rimanda e la fa partire dopo. */
+  if (!deferPush) void sendPushForNotification(item);
   return item;
+}
+
+/* Avviso al coach quando l'ultimo atleta legge un invio a un gruppo: una
+   volta per invio (stesso gruppo, stessa ora, stesso testo), mai per gli
+   invii ritirati; i programmati non partiti non hanno notifiche e non
+   possono completarsi. Restituisce gli avvisi creati, con la copia Web Push
+   rimandata a salvataggio riuscito. */
+function groupAllReadNotices(changed) {
+  if (!state || !Array.isArray(changed)) return [];
+  const created = [];
+  const seen = new Set();
+  changed.forEach(function (item) {
+    if (!item || !item.meta || !item.meta.group) return;
+    if (item.kind !== 'message' && item.kind !== 'email') return;
+    const key = String(item.created || '') + '|' + String(item.meta.group) + '|' + String(item.text || '');
+    if (seen.has(key)) return;
+    seen.add(key);
+    const batch = (state.notifications || []).filter(function (n) {
+      return !!(n && n.meta && String(n.meta.group || '') === String(item.meta.group) &&
+        String(n.created || '') === String(item.created || '') &&
+        String(n.text || '') === String(item.text || ''));
+    });
+    if (!batch.length || !batch.every(function (n) { return n.read; })) return;
+    if (batch.some(function (n) { return n.meta && n.meta.withdrawn; })) return;
+    const already = (state.notifications || []).some(function (n) {
+      return !!(n && n.kind === 'group-read' && n.to === 'coach' && n.meta &&
+        String(n.meta.group || '') === String(item.meta.group) &&
+        String(n.meta.batchCreated || '') === String(item.created || '') &&
+        String(n.meta.batchText || '') === String(item.text || ''));
+    });
+    if (already) return;
+    const group = (state.groups || []).find(function (g) { return g.id === item.meta.group; });
+    const snippet = String(item.text || '').slice(0, 120);
+    const text = 'Tutti hanno letto «' + snippet + (String(item.text || '').length > 120 ? '…' : '') + '»' +
+      (group ? ' · ' + group.name : '');
+    const notice = pushNotificationTo('group-read', 'coach', text, {
+      group: item.meta.group, batchCreated: item.created, batchText: item.text
+    }, true);
+    if (notice) created.push(notice);
+  });
+  return created;
 }
 
 /* Crea una notifica in app per ogni destinatario e la restituisce al
@@ -6646,9 +6688,15 @@ async function api(req, res, pathname, searchParams) {
     if (!wRemoved.length) return sendJson(res, 200, { ok: true, removed: 0 });
     var wBeforeList = state.notifications;
     var wBeforeUpdated = state.updatedAt;
+    /* Le lette che restano portano il segno del ritiro: quell'invio non deve
+       far partire l'avviso «tutti hanno letto» al coach. */
+    var wKept = wAll.filter(function (n) { return wOfSend(n) && n.read; });
+    var wBeforeMeta = wKept.map(function (n) { return n.meta; });
+    wKept.forEach(function (n) { n.meta = Object.assign({}, n.meta, { withdrawn: true }); });
     state.notifications = wAll.filter(function (n) { return !(wOfSend(n) && !n.read); });
     state.updatedAt = Date.now();
     if (!(await persist())) {
+      wKept.forEach(function (n, i) { n.meta = wBeforeMeta[i]; });
       state.notifications = wBeforeList;
       state.updatedAt = wBeforeUpdated;
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
@@ -6719,13 +6767,17 @@ async function api(req, res, pathname, searchParams) {
       if (!rUnread.length) return sendJson(res, 200, { ok: true, marked: 0 });
       var rBeforeRead = rUnread.map(function (n) { return n.read; });
       var rBeforeUpdated = state.updatedAt;
+      var rBeforeNotifs = (state.notifications || []).slice();
       rUnread.forEach(function (n) { n.read = true; });
+      var rNotices = groupAllReadNotices(rUnread);
       state.updatedAt = Date.now();
       if (!(await persist())) {
         rUnread.forEach(function (n, i) { n.read = rBeforeRead[i]; });
+        state.notifications = rBeforeNotifs;
         state.updatedAt = rBeforeUpdated;
         return sendJson(res, 503, { error: 'salvataggio non riuscito' });
       }
+      rNotices.forEach(function (notice) { void sendPushForNotification(notice); });
       return sendJson(res, 200, { ok: true, marked: rUnread.length });
     }
     /* «Elimina lette»: toglie dall'archivio le sole notifiche già lette
@@ -6750,8 +6802,19 @@ async function api(req, res, pathname, searchParams) {
     var rNid = rBody && rBody.id;
     var rNotif = (state.notifications || []).find(function (n) { return n.id === rNid && n.to === sess.athleteId; });
     if (!rNotif) return sendJson(res, 404, { error: 'notifica non trovata' });
+    var rWasRead = rNotif.read;
+    var rBeforeListSingle = (state.notifications || []).slice();
+    var rBeforeUpdatedSingle = state.updatedAt;
     rNotif.read = true;
-    if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    var rSingleNotices = rWasRead ? [] : groupAllReadNotices([rNotif]);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      rNotif.read = rWasRead;
+      state.notifications = rBeforeListSingle;
+      state.updatedAt = rBeforeUpdatedSingle;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    rSingleNotices.forEach(function (notice) { void sendPushForNotification(notice); });
     return sendJson(res, 200, { ok: true });
   }
 

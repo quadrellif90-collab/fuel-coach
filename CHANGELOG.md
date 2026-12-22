@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.120.0
+
+- Quando l’ultimo atleta legge un invio a un gruppo, il coach riceve un avviso «Tutti hanno letto …» (anche Web Push, se attivo), una sola volta per invio; nella scheda Gruppi gli avvisi stanno in «Avvisi letture» e il tocco apre «Chi ha letto l’invio». Nessun avviso per gli invii ritirati né per i programmati non ancora partiti.
+
 ## 5.119.0
 
 - In «Notifiche recenti» ogni invio a un gruppo ha «Reinvia»: dopo una conferma con testo, membri attuali e canali già scelti, parte un nuovo invio uguale al gruppo e il vecchio invio con i suoi esiti di lettura resta com’era. I canali scelti restano ora registrati in ogni invio (anche programmato); per gli invii vecchi senza registrazione il reinvio usa solo l’app, o l’email per gli invii email, e la conferma lo dice.

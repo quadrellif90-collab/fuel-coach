@@ -175,8 +175,11 @@ test('HTTP: «Segna tutte come lette» tocca solo le non lette dell’atleta', {
     const whole = await request('GET', '/api/state', admin.token);
     assert.equal(whole.status, 200);
     const all = whole.body.notifications || [];
-    assert.equal(all.length, 4, 'nessuna notifica è stata cancellata');
-    assert.equal(all.every(n => n.read === true), true, 'tutte risultano lette');
+    const athleteNotifs = all.filter(n => n.kind !== 'group-read');
+    assert.equal(athleteNotifs.length, 4, 'nessuna notifica è stata cancellata');
+    assert.equal(athleteNotifs.every(n => n.read === true), true, 'tutte risultano lette');
+    assert.equal(all.filter(n => n.kind === 'group-read' && n.to === 'coach').length, 3,
+      'ogni invio letto da tutti ha il suo avviso per il coach');
   });
 
   await t.test('le schermate hanno il pulsante «Segna tutte come lette»', () => {

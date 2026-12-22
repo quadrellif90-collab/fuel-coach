@@ -182,9 +182,12 @@ test('HTTP: «Elimina lette» toglie solo le già lette dell’atleta', { timeou
     const mine = (await request('GET', '/api/notifications', sessionA.token)).body.notifications;
     assert.equal(mine.length, 0, 'ad A non resta nessuna notifica');
     const whole = await request('GET', '/api/state', admin.token);
-    assert.equal((whole.body.notifications || []).length, 1, 'nell’archivio resta solo quella di B');
-    assert.equal(whole.body.notifications[0].to, athleteB.id);
-    assert.equal(whole.body.notifications[0].read, false);
+    const athleteNotifs = (whole.body.notifications || []).filter(n => n.kind !== 'group-read');
+    assert.equal(athleteNotifs.length, 1, 'nell’archivio resta solo quella di B');
+    assert.equal(athleteNotifs[0].to, athleteB.id);
+    assert.equal(athleteNotifs[0].read, false);
+    assert.equal((whole.body.notifications || []).filter(n => n.kind === 'group-read').length, 2,
+      'i due invii letti da A hanno il loro avviso per il coach');
   });
 
   await t.test('le schermate hanno il pulsante «Elimina lette»', () => {

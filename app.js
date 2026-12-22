@@ -3075,10 +3075,30 @@
       ? 'Nessuna notifica inviata di recente a questo gruppo.'
       : 'Nessuna notifica inviata di recente.') + '</div>';
 
+    /* Gli avvisi «tutti hanno letto» per il coach: uno per invio, il tocco
+       apre «Chi ha letto l'invio». */
+    var readNotices = (S.notifications || []).filter(function (n) {
+      return n && n.kind === 'group-read' && n.to === 'coach';
+    }).slice(-10).reverse();
+    var readNoticeCard = readNotices.length
+      ? '<div class="card"><div class="card-head"><div><h2>Avvisi letture</h2>' +
+        '<div class="hint">Invii letti da tutti gli atleti del gruppo</div></div></div>' +
+        readNotices.map(function (n) {
+          var noticeDate = n.created
+            ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : '';
+          return '<div class="list-row"><div class="grow">' +
+            '<button type="button" data-group-read-notice="' + esc(n.id) + '" ' +
+            'style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' +
+            '<b>' + esc(n.text) + '</b><div class="hint">' + esc(noticeDate) + '</div></button></div>' +
+            '<span class="chip ok">tutto letto</span></div>';
+        }).join('') + '</div>'
+      : '';
+
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
       '<button class="btn primary" data-act="newGroup">+ Nuovo gruppo</button></div>' +
       '<div class="card"><div class="card-head"><div><h2>Gruppi creati</h2><div class="hint">' + groups.length + ' gruppi · ' + athletes.length + ' atleti totali</div></div></div>' +
-      groupCards + '</div>' +
+      groupCards + '</div>' + readNoticeCard +
       '<div class="card"><div class="card-head"><div><h2>Notifiche recenti</h2><div class="hint">Messaggi e email inviate ai gruppi</div></div>' +
       '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted);flex-wrap:wrap;min-width:0">Gruppo ' +
       '<select class="input" data-notif-group-filter="1" aria-label="Filtra le notifiche recenti per gruppo" ' +
@@ -4038,6 +4058,24 @@
     var notifResendConfirm = t.closest('[data-notif-resend-confirm]');
     if (notifResendConfirm) {
       resendNotifBatch(notifResendConfirm);
+      return;
+    }
+
+    /* Avviso «tutti hanno letto»: il tocco apre «Chi ha letto l'invio». */
+    var groupReadNotice = t.closest('[data-group-read-notice]');
+    if (groupReadNotice) {
+      var notice = (S.notifications || []).find(function (n) {
+        return n.id === groupReadNotice.getAttribute('data-group-read-notice');
+      });
+      var noticeKey = notice && notice.meta
+        ? String(notice.meta.batchCreated || '') + '|' + String(notice.meta.group || '') + '|' +
+          String(notice.meta.batchText || '')
+        : '';
+      if (noticeKey && notifBatches(S.notifications || []).some(function (b) { return b.key === noticeKey; })) {
+        openNotifBatch(noticeKey);
+      } else {
+        toast('Invio non più presente', true);
+      }
       return;
     }
 
