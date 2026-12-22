@@ -230,5 +230,52 @@
   var rows=list(a.foodLog).filter(function(r){return r&&r.date===y&&String(r.meal||'')===meal;});
   return rows.length?{date:y,meal:meal,entries:rows.length,kcal:rows.reduce(function(s,r){return s+(Number(r.kcal)||0);},0)}:null;
  }
- return {mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+
+ /* Focus settimanale e medaglie: scelte dichiarate e progressi dai dati
+    veri del diario, mai valori inventati. Le medaglie sono livelli
+    bronzo/argento/oro su abitudini misurabili. */
+ var FOCUS = [
+  {key:'diario',label:'Diario completo',desc:'Registra i pasti ogni giorno della settimana',target:7,unit:'giorni'},
+  {key:'proteine',label:'Proteine a target',desc:'Giorni con almeno 1,6 g/kg di proteine registrate',target:5,unit:'giorni'},
+  {key:'idratazione',label:'Idratazione',desc:'Giorni con almeno 2 litri registrati',target:5,unit:'giorni'},
+  {key:'checkin',label:'Check-in quotidiano',desc:'Check-in registrati nella settimana',target:7,unit:'giorni'}
+ ];
+ function focusProgress(a,today){
+  var from=week(today),to=days(from,6);
+  var inWeek=function(r){return r&&r.date>=from&&r.date<=to;};
+  var diaryDays=new Set(list(a.foodLog).filter(inWeek).map(function(r){return r.date;}));
+  var proteinByDay={};list(a.foodLog).filter(inWeek).forEach(function(r){proteinByDay[r.date]=(proteinByDay[r.date]||0)+(Number(r.p)||0);});
+  var weight=Number(a.weight)||0;
+  var proteinDays=weight>0?Object.keys(proteinByDay).filter(function(d){return proteinByDay[d]>=1.6*weight;}).length:null;
+  var waterByDay={};list(a.hydration).filter(inWeek).forEach(function(r){waterByDay[r.date]=(waterByDay[r.date]||0)+(Number(r.amount)||0);});
+  var waterDays=Object.keys(waterByDay).filter(function(d){return waterByDay[d]>=2000;}).length;
+  var checkinDays=new Set(list(a.log).filter(function(r){return inWeek(r)&&r.author==='atleta';}).map(function(r){return r.date;}));
+  var values={diario:diaryDays.size,proteine:proteinDays,idratazione:waterDays,checkin:checkinDays.size};
+  var chosen=a.weeklyFocus&&a.weeklyFocus.week===from?a.weeklyFocus.key:null;
+  return {week:from,chosen:chosen,options:FOCUS.map(function(f){
+   var value=values[f.key];
+   return {key:f.key,label:f.label,desc:f.desc,target:f.target,unit:f.unit,value:value,
+    available:value!=null,done:value!=null&&value>=f.target,
+    pct:value==null?null:Math.min(100,Math.round(value/f.target*100))};
+  })};
+ }
+ function medals(a){
+  var diaryDays=new Set(list(a.foodLog).map(function(r){return r.date;})).size;
+  var meals=list(a.foodLog).length;
+  var waterDays={};list(a.hydration).forEach(function(r){waterDays[r.date]=(waterDays[r.date]||0)+(Number(r.amount)||0);});
+  var hydrated=Object.keys(waterDays).filter(function(d){return waterDays[d]>=2000;}).length;
+  var checkins=list(a.log).filter(function(r){return r.author==='atleta';}).length;
+  var adapted=list(a.remainingAdjustments).filter(function(r){return r.status==='confirmed';}).length;
+  function tier(value,bronze,silver,gold){
+   return value>=gold?'oro':value>=silver?'argento':value>=bronze?'bronzo':null;
+  }
+  return [
+   {key:'diario',label:'Costanza diario',value:diaryDays,unit:'giorni',tier:tier(diaryDays,7,30,90),next:[7,30,90]},
+   {key:'pasti',label:'Pasti registrati',value:meals,unit:'pasti',tier:tier(meals,50,250,1000),next:[50,250,1000]},
+   {key:'idratazione',label:'Idratazione',value:hydrated,unit:'giorni',tier:tier(hydrated,7,30,90),next:[7,30,90]},
+   {key:'checkin',label:'Check-in',value:checkins,unit:'check-in',tier:tier(checkins,7,30,100),next:[7,30,100]},
+   {key:'adattamento',label:'Giorni adattati',value:adapted,unit:'giorni',tier:tier(adapted,1,10,30),next:[1,10,30]}
+  ];
+ }
+ return {FOCUS:FOCUS,focusProgress:focusProgress,medals:medals,mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

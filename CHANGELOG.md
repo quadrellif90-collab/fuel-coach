@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.131.0
+
+- Focus e medaglie (gap FoodCoach 5): l'atleta sceglie un focus settimanale (diario completo, proteine a target, idratazione, check-in) e il progresso viene dai dati veri della settimana, con peso mancante dichiarato invece di stimato. Medaglie bronzo/argento/oro su costanza diario, pasti registrati, idratazione, check-in e giorni adattati, con prossimo livello dichiarato. L'AI coach resta l'assistente esistente con chiavi dell'utente: nessun modello a pagamento aggiunto.
+
 ## 5.130.0
 
 - Contenuti (gap FoodCoach 4): libreria ricette performance da 26 a 62, con 36 piatti base etichettati per contesto (pre allenamento, post, cena di recupero, vigilia gara, carico carboidrati, giorno leggero) costruiti solo con alimenti del catalogo e macro calcolati dagli ingredienti. Il seed aggiunge le nuove ricette anche agli impianti esistenti, una volta sola, rispettando quelle rimosse. Catalogo alimenti misurato: 221/221 completi nei valori nutrizionali.

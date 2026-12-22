@@ -664,7 +664,7 @@
   FC.acceptProduct = function(result) {
     var a=athleteById(result.athleteId); if(!a)return;
     var baseline=LOADED && LOADED.athletes && LOADED.athletes[a.id]?JSON.parse(LOADED.athletes[a.id]):null;
-    ['userFeedback','foodLog','hydration','foodFavorites','raceStrategies','weeklyReviews','log'].forEach(function(k){if(result[k]!==undefined){a[k]=result[k];if(baseline)baseline[k]=JSON.parse(JSON.stringify(result[k]));}});
+    ['userFeedback','foodLog','hydration','foodFavorites','raceStrategies','weeklyReviews','log','weeklyFocus','remainingAdjustments'].forEach(function(k){if(result[k]!==undefined){a[k]=result[k];if(baseline)baseline[k]=JSON.parse(JSON.stringify(result[k]));}});
     if(result.weight!==undefined){a.weight=result.weight;if(baseline)baseline.weight=result.weight;}
     if(baseline)LOADED.athletes[a.id]=canonical(baseline);
     if(window.FCOffline&&window.FCOffline.cache)window.FCOffline.cache(ME,S);

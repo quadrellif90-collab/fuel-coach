@@ -4,7 +4,7 @@ const list=v=>Array.isArray(v)?v:[];
 /* Giorno operativo e proposta pasti rimanenti: calcolati dal server sullo
    stato vero; il client li mostra, non li inventa. */
 function operational(ctx,a,date){const day=OD.operationalDay({athlete:a,schemes:ctx.state.schemes,foods:ctx.state.foods,presets:ctx.state.nutritionPresets,date});return {day,proposal:OD.remainingMealsProposal(day),adjustment:list(a.remainingAdjustments).find(r=>r&&r.date===date)||null};}
-function payload(ctx,a){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),remainingAdjustments:list(a.remainingAdjustments),operational:operational(ctx,a,ctx.today),summary:P.summary(a,ctx.today)};}
+function payload(ctx,a){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),remainingAdjustments:list(a.remainingAdjustments),weeklyFocus:a.weeklyFocus||null,focus:P.focusProgress(a,ctx.today),medals:P.medals(a),operational:operational(ctx,a,ctx.today),summary:P.summary(a,ctx.today)};}
 async function run(ctx){
  if(!/^\/api\/product(?:\/|$)/.test(ctx.pathname))return false;
  const path=ctx.pathname,method=ctx.req.method;
@@ -48,6 +48,10 @@ async function run(ctx){
    if(list(a.foodLog).length+entries.length>10000)return ctx.json(ctx.res,409,{error:'limite diario raggiunto: contatta il coach'});
    changes.foodLog=list(a.foodLog).concat(entries);
   }action='product.diary';
+ }else if(path==='/api/product/focus'&&method==='POST'){
+  if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'il focus settimanale lo sceglie l’atleta'});
+  if(!P.FOCUS.some(f=>f.key===body.key))return ctx.json(ctx.res,400,{error:'focus non valido'});
+  changes={weeklyFocus:{key:body.key,week:P.week(ctx.today),at:Date.now()}};action='product.focus';
  }else if(path==='/api/product/dish'&&method==='POST'){
   /* Un piatto del ristorante si salva una volta e si riusa: lo stesso nome
      aggiorna il piatto invece di duplicarlo. */
