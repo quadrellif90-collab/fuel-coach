@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.125.0
+
+- Piano collettivo del gruppo con eccezioni: dalla scheda del gruppo, chi decide la nutrizione sceglie giorno e schema, guarda l'anteprima con le differenze per atleta (schema attuale, modalità, chi cambia), toglie la spunta alle eccezioni e conferma una volta. Solo i membri non esclusi ricevono lo schema per quel giorno (dieta fissata) e una notifica in app se cambia; fuori gruppo ed esclusi restano intatti, un salvataggio fallito rimette tutto com'era.
+
 ## 5.124.0
 
 - Promemoria automatico ai non lettori dei gruppi: dopo 4 ore dall'invio, chi non ha ancora letto riceve un solo sollecito in app (con copia Web Push e sui canali esterni già scelti per quell'invio, solo verso chi li ha attivati), mai di notte tra le 22 e le 7, mai per gli invii ritirati o più vecchi di sette giorni, mai due volte. Nelle «Notifiche recenti» l'invio dice quando il promemoria è partito. Il salvataggio precede copie e push: un errore non sollecita nessuno.

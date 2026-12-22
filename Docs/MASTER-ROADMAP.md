@@ -98,5 +98,7 @@ Debiti e rischi concreti:
 - **5.123.0** (2026-12-22): trigger cambio seduta + vista coach,
   suite 1102/1102, pubblicata (`99ad5e9`) e verificata live
   (`/healthz` 5.123.0 ready, `/opsz` ok, repo pulita allineata).
-- **5.124.0**: FC-P1-1 promemoria automatico ai non lettori (in corso di
-  gate/pubblicazione). P0 manuali richiedono account/decisioni del titolare.
+- **5.124.0** (2026-12-22): FC-P1-1 promemoria automatico ai non lettori,
+  suite 1104/1104, pubblicata (`6b115ac`) e verificata live.
+- **5.125.0**: FC-P3-1 piano collettivo gruppo con eccezioni (gate in corso).
+  P0 manuali richiedono account/decisioni del titolare.

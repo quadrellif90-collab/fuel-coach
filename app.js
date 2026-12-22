@@ -3047,6 +3047,7 @@
         '<button class="btn ghost sm" data-group-rename="' + esc(g.id) + '">Rinomina</button>' +
         '<button class="btn ghost sm danger" data-group-del="' + esc(g.id) + '">Elimina</button>' +
         '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
+        (can('plans:write') ? '<button class="btn ghost sm" data-group-plan="' + esc(g.id) + '">Piano collettivo</button>' : '') +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
         schedRows + lastRow +
@@ -3559,6 +3560,88 @@
       '</p><p aria-live="polite">' + status + '</p>' + actions +
       '<h3 style="margin-top:14px">Storico adattamenti</h3>' + history +
       '</div></div>';
+  }
+
+
+  /* Piano collettivo: scegli giorno e schema, guarda le differenze per
+     atleta, escludi le eccezioni, conferma una volta. */
+  function groupPlanModal(groupId) {
+    var group = (S.groups || []).find(function (g) { return g.id === groupId; });
+    if (!group) return;
+    var dayOptions = DAYS_FULL.map(function (name, i) {
+      return '<option value="' + i + '">' + esc(name) + '</option>';
+    }).join('');
+    var schemeOptions = (S.schemes || []).map(function (sc) {
+      return '<option value="' + esc(sc.id) + '">' + esc(sc.name) + ' · ' + esc(LOADS[sc.load] ? LOADS[sc.load].label : sc.load) + '</option>';
+    }).join('');
+    openModal(
+      '<div class="row between"><div><span class="chip">Gruppo</span><h2 style="margin-top:8px">Piano collettivo · ' + esc(group.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<label class="field"><span>Giorno</span><select class="input" id="groupPlanDay">' + dayOptions + '</select></label>' +
+      '<label class="field"><span>Schema</span><select class="input" id="groupPlanScheme">' + schemeOptions + '</select></label>' +
+      '<div id="groupPlanPreview" aria-live="polite"><div class="empty">Scegli giorno e schema, poi guarda l’anteprima.</div></div>' +
+      '<div class="row wrap" style="justify-content:flex-end;gap:8px">' +
+      '<button class="btn" data-close>Annulla</button>' +
+      '<button class="btn ghost" data-group-plan-preview="' + esc(groupId) + '">Anteprima differenze</button>' +
+      '<button class="btn primary" data-group-plan-confirm="' + esc(groupId) + '" disabled>Conferma per il gruppo</button>' +
+      '</div></div>',
+      'Piano collettivo'
+    );
+  }
+
+  function groupPlanPreview(el) {
+    var groupId = el.getAttribute('data-group-plan-preview');
+    var index = Number(($('#groupPlanDay') || {}).value || 0);
+    var schemeId = ($('#groupPlanScheme') || {}).value || '';
+    el.disabled = true;
+    api('POST', '/api/groups/plan', { groupId: groupId, index: index, schemeId: schemeId }).then(function (r) {
+      var host = $('#groupPlanPreview');
+      if (host) {
+        host.innerHTML = '<p><b>' + esc(r.schemeName) + '</b> · ' + r.changed + ' atleti cambiano schema. ' +
+          'Togli la spunta a chi deve restare com’è (eccezione).</p>' +
+          (r.rows || []).map(function (row) {
+            return '<label class="list-row" style="cursor:pointer"><input type="checkbox" data-group-plan-include="' +
+              esc(row.athleteId) + '"' + (row.missing ? ' disabled' : ' checked') + '>' +
+              '<span class="grow"><b>' + esc(row.name) + '</b><div class="hint">' +
+              (row.missing ? 'atleta non trovato' : 'ora: ' + esc(row.currentSchemeName) + ' · ' + esc(row.mode) +
+                (row.changed ? ' · cambia' : ' · già questo schema')) + '</div></span></label>';
+          }).join('');
+      }
+      var confirm = document.querySelector('[data-group-plan-confirm]');
+      if (confirm) confirm.disabled = false;
+      el.disabled = false;
+    }).catch(function (e) { el.disabled = false; toast(e.message || 'Anteprima non riuscita', true); });
+  }
+
+  function groupPlanConfirm(el) {
+    var groupId = el.getAttribute('data-group-plan-confirm');
+    var index = Number(($('#groupPlanDay') || {}).value || 0);
+    var schemeId = ($('#groupPlanScheme') || {}).value || '';
+    var excludeIds = [];
+    document.querySelectorAll('[data-group-plan-include]').forEach(function (box) {
+      if (!box.checked) excludeIds.push(box.getAttribute('data-group-plan-include'));
+    });
+    if (el.disabled) return;
+    el.disabled = true;
+    api('POST', '/api/groups/plan', { groupId: groupId, index: index, schemeId: schemeId, confirm: true, excludeIds: excludeIds })
+      .then(function (r) {
+        (r.rows || []).forEach(function (row) {
+          if (row.excluded || row.missing) return;
+          var athlete = athleteById(row.athleteId);
+          if (athlete) {
+            if (!Array.isArray(athlete.week)) athlete.week = ['', '', '', '', '', '', ''];
+            athlete.week[index] = schemeId;
+            athlete.nutritionMode = 'manuale';
+          }
+        });
+        if (r.notifications && r.notifications.length) {
+          S.notifications = (S.notifications || []).concat(r.notifications);
+        }
+        closeModal();
+        render();
+        toast('Piano collettivo applicato a ' + r.updated + ' atleti (' + r.changed + ' cambiati, ' + r.excluded + ' eccezioni)');
+      }).catch(function (e) { el.disabled = false; toast(e.message || 'Applicazione non riuscita', true); });
   }
 
   function hydrationCard(a) {
@@ -4235,6 +4318,12 @@
 
     var groupNotify = t.closest('[data-group-notify]');
     if (groupNotify) { notifyGroupModal(groupNotify.getAttribute('data-group-notify')); return; }
+    var groupPlan = t.closest('[data-group-plan]');
+    if (groupPlan) { groupPlanModal(groupPlan.getAttribute('data-group-plan')); return; }
+    var groupPlanPreviewBtn = t.closest('[data-group-plan-preview]');
+    if (groupPlanPreviewBtn) { groupPlanPreview(groupPlanPreviewBtn); return; }
+    var groupPlanConfirmBtn = t.closest('[data-group-plan-confirm]');
+    if (groupPlanConfirmBtn) { groupPlanConfirm(groupPlanConfirmBtn); return; }
 
     var groupSchedCancel = t.closest('[data-group-sched-cancel]');
     if (groupSchedCancel) { cancelScheduledGroup(groupSchedCancel); return; }

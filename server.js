@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.124.0';
+let APP_VERSION = '5.125.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6679,6 +6679,76 @@ async function api(req, res, pathname, searchParams) {
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     return sendJson(res, 200, { ok: true, groups: state.groups, cancelled: dCancelled });
+  }
+
+
+  /* Piano collettivo del gruppo con eccezioni: anteprima con differenze
+     individuali, poi una conferma applica lo schema al giorno scelto per
+     tutti i membri non esclusi. Chi decide la nutrizione lo assegna; con la
+     separazione accesa il coach non scrive piani. */
+  if (pathname === '/api/groups/plan' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo lo staff' });
+    var pPerms = access.effectivePermissions(sess.role, settings().separationOfDuties);
+    if (pPerms.indexOf('*') < 0 && pPerms.indexOf('plans:write') < 0) {
+      return sendJson(res, 403, { error: 'il piano alimentare è del nutrizionista', code: 'plans-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var pBody = await bodyJson(req);
+    var pGroup = (state.groups || []).find(function (g) { return g.id === (pBody && pBody.groupId); });
+    if (!pGroup) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    var pIndex = Number(pBody && pBody.index);
+    if (!Number.isInteger(pIndex) || pIndex < 0 || pIndex > 6) return sendJson(res, 400, { error: 'giorno non valido' });
+    var pScheme = (state.schemes || []).find(function (x) { return x.id === (pBody && pBody.schemeId); });
+    if (!pScheme) return sendJson(res, 404, { error: 'schema non trovato' });
+    var pExclude = Array.isArray(pBody && pBody.excludeIds) ? pBody.excludeIds.map(String) : [];
+    var pRows = (pGroup.ids || []).map(function (id) {
+      var athlete = (state.athletes || []).find(function (a) { return a.id === id; });
+      if (!athlete) return { athleteId: id, name: id, missing: true, excluded: true };
+      var currentId = Array.isArray(athlete.week) ? String(athlete.week[pIndex] || '') : '';
+      var current = (state.schemes || []).find(function (x) { return x.id === currentId; });
+      return {
+        athleteId: athlete.id, name: athlete.name || athlete.id,
+        currentSchemeId: currentId, currentSchemeName: current ? current.name : 'nessuno schema',
+        mode: athlete.nutritionMode === 'auto' ? 'auto' : 'manuale',
+        base: Number(athlete.base) || 0,
+        changed: currentId !== pScheme.id,
+        excluded: pExclude.indexOf(athlete.id) >= 0
+      };
+    });
+    if (!pBody || pBody.confirm !== true) {
+      return sendJson(res, 200, { ok: true, preview: true, groupId: pGroup.id, index: pIndex,
+        schemeId: pScheme.id, schemeName: pScheme.name, rows: pRows,
+        changed: pRows.filter(function (r) { return r.changed && !r.excluded; }).length });
+    }
+    var pTargets = pRows.filter(function (r) { return !r.missing && !r.excluded; });
+    if (!pTargets.length) return sendJson(res, 400, { error: 'nessun atleta da aggiornare: tutti esclusi' });
+    var pBefore = pTargets.map(function (r) {
+      var athlete = (state.athletes || []).find(function (a) { return a.id === r.athleteId; });
+      return { athlete: athlete, week: Array.isArray(athlete.week) ? athlete.week.slice() : null, mode: athlete.nutritionMode };
+    });
+    var pBeforeNotifs = (state.notifications || []).slice();
+    var pBeforeUpdated = state.updatedAt;
+    pTargets.forEach(function (r) {
+      var athlete = (state.athletes || []).find(function (a) { return a.id === r.athleteId; });
+      if (!Array.isArray(athlete.week)) athlete.week = ['', '', '', '', '', '', ''];
+      athlete.week[pIndex] = pScheme.id;
+      athlete.nutritionMode = 'manuale';
+    });
+    var pDay = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][pIndex];
+    var pCreated = sendNotification('message', pTargets.filter(function (r) { return r.changed; }).map(function (r) { return r.athleteId; }),
+      'Piano di ' + pDay + ' aggiornato: ' + pScheme.name, { group: pGroup.id, from: 'coach', channels: [] });
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      pBefore.forEach(function (row) { row.athlete.week = row.week; row.athlete.nutritionMode = row.mode; });
+      state.notifications = pBeforeNotifs;
+      state.updatedAt = pBeforeUpdated;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'groups.plan', pGroup.id, { day: pDay, schemeId: pScheme.id, updated: pTargets.length, excluded: pExclude.length }));
+    return sendJson(res, 200, { ok: true, groupId: pGroup.id, index: pIndex, schemeId: pScheme.id,
+      updated: pTargets.length, changed: pTargets.filter(function (r) { return r.changed; }).length,
+      excluded: pRows.filter(function (r) { return r.excluded; }).length,
+      notifications: pCreated, rows: pRows });
   }
 
   /* Notifica rapida a un gruppo (coach): senza data parte subito, con data e
