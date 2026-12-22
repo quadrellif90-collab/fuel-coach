@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.129.0
+
+- Registrazione pasto lampo (gap FoodCoach 2): chip «un tocco» con preferiti e recenti all'ultima dose usata, pasto dedotto dall'ora e preselezionato, «Come ieri» ripete l'intero pasto di ieri allo stesso slot con voci e kcal dichiarate. Mediana server misurata nei test: 5 ms su 20 registrazioni locali; il gesto utente è un tocco. La mediana reale sul telefono resta da misurare nel pilota.
+
 ## 5.128.0
 
 - Integrazioni automatiche: quando una seduta di oggi sincronizzata da Strava, Intervals.icu, Garmin o caricata da file è più dura del carico pianificato, il carico sale da solo (classificazione dichiarata da durata, TSS e intensità; gara riconosciuta), la dieta segue in automatico o la proposta pasti rimanenti colma la divergenza, e l'atleta riceve l'avviso. Mai abbassato in automatico: una seduta leggera al mattino non cancella il pomeriggio. Interruttore nella scheda «Pasti rimanenti di oggi» per spegnerlo.

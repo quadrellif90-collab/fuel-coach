@@ -206,5 +206,29 @@
   }
   return out.reverse();
  }
- return {pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+
+ /* Registrazione lampo: un tocco per i cibi abituali. Le chip sono i
+    preferiti e i recenti con l'ultima dose usata; il pasto si deduce
+    dall'ora, così non serve sceglierlo. «Come ieri» ripete l'intero
+    pasto di ieri allo stesso slot. */
+ function mealForHour(hour){var h=Number(hour);if(h<10)return 'Colazione';if(h<12)return 'Spuntino mattina';if(h<15)return 'Pranzo';if(h<18)return 'Spuntino pomeriggio';if(h<22)return 'Cena';return 'Spuntino sera';}
+ function quickChips(a,foods){
+  var byId={};list(foods).forEach(function(f){byId[f.id]=f;});
+  var lastByFood={};list(a.foodLog).slice().sort(function(x,y){return String(x.date||'').localeCompare(String(y.date||''));}).forEach(function(r){if(r&&r.foodId)lastByFood[r.foodId]=r;});
+  var chips=[],seen={};
+  function push(foodId,favorite){
+   if(!foodId||seen[foodId]||!byId[foodId])return;seen[foodId]=true;
+   var last=lastByFood[foodId];
+   chips.push({foodId:foodId,name:byId[foodId].name,grams:last&&Number(last.grams)>0?Number(last.grams):100,favorite:!!favorite});
+  }
+  list(a.foodFavorites).forEach(function(id){push(id,true);});
+  list(a.foodLog).slice().reverse().forEach(function(r){if(chips.length<8)push(r&&r.foodId,false);});
+  return chips.slice(0,8);
+ }
+ function yesterdayMeal(a,today,meal){
+  var y=days(today,-1);
+  var rows=list(a.foodLog).filter(function(r){return r&&r.date===y&&String(r.meal||'')===meal;});
+  return rows.length?{date:y,meal:meal,entries:rows.length,kcal:rows.reduce(function(s,r){return s+(Number(r.kcal)||0);},0)}:null;
+ }
+ return {mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
 });

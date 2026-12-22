@@ -106,6 +106,9 @@ Debiti e rischi concreti:
   suite 1108/1108, pubblicata (`b0c9ba3`) e verificata live.
 - **5.127.0** (2026-12-22): FC-P1-5 coda staff su 200 atleti sintetici,
   suite 1109/1109, pubblicata (`3b0fb88`) e verificata live.
-- **5.128.0**: carico automatico da seduta sincronizzata (gap FoodCoach 1,
-  gate in corso); prove account reali e Wahoo/TrainingPeaks/JOIN restano.
+- **5.128.0** (2026-12-22): carico automatico da seduta sincronizzata
+  (gap FoodCoach 1), suite 1111/1111, pubblicata (`c7e0ec8`) e verificata live;
+  prove account reali e Wahoo/TrainingPeaks/JOIN restano.
+- **5.129.0**: registrazione lampo un tocco + come ieri (gap FoodCoach 2,
+  gate in corso); foto/voce e mediana reale su telefono restano.
   P0 manuali richiedono account/decisioni del titolare.
