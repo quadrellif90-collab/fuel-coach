@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.135.0
+
+- Codici carboidrati 72 ore e disponibilità energetica (gap Hexis): scheda atleta con codice basso/medio/alto/carico per pasto di oggi e domani dai carichi del piano, cena di vigilia gara a carico, e disponibilità energetica di oggi da diario e attività sincronizzate. Fasce cliniche solo con massa magra registrata in test BIA, altrimenti indicatore per kg di peso etichettato.
+
 ## 5.134.0
 
 - Piano fueling seduta/gara (gap EatMyRide): in Allenamenti, durata e tipo danno carboidrati/liquidi/sodio all'ora, scaletta ogni 20 minuti, unità dei propri prodotti, pre e post seduta. Il piano non supera mai i carboidrati tollerati nelle prove registrate e usa il test del sudore per i liquidi; senza dati lo dichiara.

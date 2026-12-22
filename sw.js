@@ -2,7 +2,7 @@
    Regola: le richieste di navigazione e i file dell'app passano prima dalla
    rete, così una nuova pubblicazione arriva subito. La cache serve solo come
    ripiego quando la rete non c'è. I dati privati richiedono la rete e non vengono conservati nella cache. */
-const CACHE_NAME = 'fuel-coach-v5.134.0';
+const CACHE_NAME = 'fuel-coach-v5.135.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -13,6 +13,7 @@ const STATIC_ASSETS = [
   '/product.js',
   '/operational-day.js',
   '/fueling-plan.js',
+  '/carb-codes.js',
   '/offline.js',
   '/extras-product.js',
   '/extras-security.js',

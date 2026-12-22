@@ -120,5 +120,7 @@ Debiti e rischi concreti:
   suite 1117/1117, pubblicata (`90fad7f`) e verificata live.
 - **5.133.0** (2026-12-22): avviso di prova push (gap FoodCoach 3), suite 1118/1118,
   pubblicata (`663fafc`) e verificata live; prova iPhone di Filippo rimandata da lui.
-- **5.134.0**: piano fueling seduta/gara (gap EatMyRide, gate in corso).
+- **5.134.0** (2026-12-22): piano fueling seduta/gara (gap EatMyRide), suite 1119/1119,
+  pubblicata (`1df9b18`) e verificata live.
+- **5.135.0**: codici carboidrati 72h e disponibilità energetica (gap Hexis, gate in corso).
   P0 manuali richiedono account/decisioni del titolare.

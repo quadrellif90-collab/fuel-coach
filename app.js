@@ -3425,6 +3425,7 @@
       messagesCard(a) +
       foodLogCard(a) +
       remainingMealsCard(a) +
+      carbCodesCard(a) +
       hydrationCard(a) +
       achievementsCard(a) +
       weightGoalCard(a) +
@@ -3506,6 +3507,49 @@
       '<div class="row wrap" style="gap:8px;margin-top:10px">' +
       '<button class="btn primary sm" data-remaining-meals="confirm">Conferma proposta</button>' +
       '<button class="btn ghost sm" data-remaining-meals="reject">Rifiuta</button></div></div></div>';
+  }
+
+
+  /* Codici carboidrati 72h e disponibilità energetica (tipo Hexis): codici
+     per pasto da carichi di oggi/domani/dopodomani, EA da diario e attività
+     sincronizzate, massa magra solo se registrata in un test BIA. */
+  function carbCodesCard(a) {
+    if (!window.FCCarbCodes || !window.FCOperationalDay) return '';
+    function datePlus(days) {
+      var d = new Date(today() + 'T12:00:00');
+      d.setDate(d.getDate() + days);
+      return dateStr(d);
+    }
+    var loads = [0, 1, 2].map(function (offset) {
+      return window.FCOperationalDay.operationalDay({
+        athlete: a, schemes: S.schemes, foods: S.foods, presets: S.nutritionPresets, date: datePlus(offset)
+      }).load;
+    });
+    var codes = window.FCCarbCodes.codes72(loads);
+    var labels = ['Oggi', 'Domani'];
+    var rows = codes.days.map(function (day) {
+      return '<div class="list-row"><div class="grow"><b>' + labels[day.offset] + '</b> · carico ' + esc(day.load) +
+        '<div class="hint">' + day.meals.map(function (m) { return esc(m.meal) + ': <b>' + esc(m.code) + '</b>'; }).join(' · ') + '</div></div></div>';
+    }).join('');
+    var intake = (a.foodLog || []).filter(function (l) { return l.date === today(); })
+      .reduce(function (sum, l) { return sum + (Number(l.kcal) || 0); }, 0);
+    var exercise = (a.activities || []).filter(function (x) { return String(x.date || '').slice(0, 10) === today(); })
+      .reduce(function (sum, x) { return sum + (Number(x.calories) || 0); }, 0);
+    var bia = (a.tests || []).filter(function (t) { return t && t.kind === 'bia' && Number(t.leanMass) > 0; })
+      .sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); }).slice(-1)[0];
+    var ea = window.FCCarbCodes.energyAvailability({
+      intakeKcal: intake, exerciseKcal: exercise,
+      leanMassKg: bia ? Number(bia.leanMass) : 0, weightKg: Number(a.weight) || 0
+    });
+    var eaRow = ea.available
+      ? '<div class="list-row"><div class="grow"><b>Disponibilità energetica oggi: ' + ea.value + ' ' + esc(ea.perKg) + '</b>' +
+        (ea.band ? ' <span class="chip' + (ea.band === 'adeguata' ? ' ok' : '') + '">' + esc(ea.band) + '</span>' : '') +
+        '<div class="hint">Introito ' + ea.intakeKcal + ' kcal − esercizio ' + ea.exerciseKcal + ' kcal, base: ' + esc(ea.basis) + '. ' + esc(ea.note) + '</div></div></div>'
+      : '<div class="empty">' + esc(ea.reason) + '</div>';
+    return '<div class="card"><div class="card-head"><h2>Codici carboidrati prossime 72 ore</h2>' +
+      '<div class="hint">' + esc(codes.source) + '</div></div><div class="card-body">' +
+      '<p class="hint">Basso, medio, alto o carico per pasto: la cena sale prima di una giornata dura, il giorno di gara è carico. Il piano assegnato resta quello del coach.</p>' +
+      rows + eaRow + '</div></div>';
   }
 
   function remainingMealsAction(el) {

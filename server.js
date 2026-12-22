@@ -62,7 +62,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.134.0';
+let APP_VERSION = '5.135.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9448,6 +9448,7 @@ const STATIC = {
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
   '/operational-day.js': ['operational-day.js', 'application/javascript; charset=utf-8'],
   '/fueling-plan.js': ['fueling-plan.js', 'application/javascript; charset=utf-8'],
+  '/carb-codes.js': ['carb-codes.js', 'application/javascript; charset=utf-8'],
   '/gpx.js': ['gpx.js', 'application/javascript; charset=utf-8'],
   '/expenditure.js': ['expenditure.js', 'application/javascript; charset=utf-8'],
   /* Il riquadro del prodotto (porzioni, ricette assegnate): senza questa voce
