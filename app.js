@@ -3470,7 +3470,10 @@
     });
     var head = '<div class="card"><div class="card-head"><h2>Pasti rimanenti di oggi</h2>' +
       '<div class="hint">' + esc(day.schemeName || 'Nessun piano assegnato') +
-      (day.targetKcal ? ' · obiettivo ' + day.targetKcal + ' kcal' : '') + '</div></div><div class="card-body">';
+      (day.targetKcal ? ' · obiettivo ' + day.targetKcal + ' kcal' : '') + '</div></div><div class="card-body">' +
+      '<label class="list-row" style="cursor:pointer"><input type="checkbox" data-auto-load' +
+      (a.autoLoad === false ? '' : ' checked') + '><span class="grow"><b>Carico automatico dalla seduta sincronizzata</b>' +
+      '<div class="hint">Se la seduta di oggi è più dura del piano, il carico sale da solo e i pasti rimanenti si adattano. Mai abbassato in automatico.</div></span></label>';
     var adjustment = (a.remainingAdjustments || []).find(function (r) { return r && r.date === today(); });
     if (adjustment && adjustment.status === 'confirmed') {
       var confirmedRows = (adjustment.meals || []).map(function (m) {
@@ -4323,6 +4326,14 @@
       return;
     }
 
+    var autoLoadBox = t.closest('[data-auto-load]');
+    if (autoLoadBox) {
+      var autoTarget = athlete() || (S.athletes && S.athletes[0]);
+      api('POST', '/api/athlete/auto-load', { enabled: autoLoadBox.checked, athleteId: autoTarget && autoTarget.id })
+        .then(function (r) { if (autoTarget) autoTarget.autoLoad = r.autoLoad; toast(r.autoLoad ? 'Carico automatico acceso' : 'Carico automatico spento'); })
+        .catch(function (e) { autoLoadBox.checked = !autoLoadBox.checked; toast(e.message || 'Non riuscito', true); });
+      return;
+    }
     var remainingMeals = t.closest('[data-remaining-meals]');
     if (remainingMeals) {
       remainingMealsAction(remainingMeals);

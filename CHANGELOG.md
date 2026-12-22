@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.128.0
+
+- Integrazioni automatiche: quando una seduta di oggi sincronizzata da Strava, Intervals.icu, Garmin o caricata da file è più dura del carico pianificato, il carico sale da solo (classificazione dichiarata da durata, TSS e intensità; gara riconosciuta), la dieta segue in automatico o la proposta pasti rimanenti colma la divergenza, e l'atleta riceve l'avviso. Mai abbassato in automatico: una seduta leggera al mattino non cancella il pomeriggio. Interruttore nella scheda «Pasti rimanenti di oggi» per spegnerlo.
+
 ## 5.127.0
 
 - Coda di attenzione dello staff più completa e provata su scala: anche la proposta di pasti rimanenti rifiutata oggi compare tra i motivi con il suo scarto, e la coda è verificata su 200 atleti sintetici con motivi spiegati, ordine stabile per priorità e tempi sotto il secondo.

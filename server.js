@@ -53,6 +53,7 @@ const assistantRoutes = require('./routes/assistant.js');
 const icsBook = require('./ics.js');
 const clientErrorsBook = require('./client-errors.js');
 const nutritionBook = require('./nutrition.js');
+const activityLoadBook = require('./activity-load.js');
 /* Passkey, rotte pubbliche e cifratura dei dati sanitari a riposo. */
 const passkeyRoutes = require('./routes/passkeys.js');
 const publicRoutes = require('./routes/public.js');
@@ -61,7 +62,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.127.0';
+let APP_VERSION = '5.128.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2231,14 +2232,55 @@ async function saveSyncedActivities(athlete, provider, incoming) {
     seen.add(id);
   });
   athlete.activities = integrations.mergeActivities(athlete.activities, incoming);
+  /* Seduta sincronizzata di oggi più dura del piano: il carico sale da solo,
+     la dieta segue (automatico) o la proposta pasti rimanenti colma la
+     divergenza (manuale). Mai abbassare: il pomeriggio può ancora arrivare.
+     L'atleta può spegnerlo con autoLoad=false. */
+  var autoLoad = null;
+  var beforeAuto = null;
+  if (athlete.autoLoad !== false) {
+    var classified = activityLoadBook.classifyDay(athlete.activities, today());
+    var todayIndex = weekDayIndex(today());
+    var currentLoad = nutritionBook.dayLoads(athlete, state.schemes)[todayIndex];
+    var decision = activityLoadBook.autoLoadDecision(currentLoad, classified);
+    if (decision.apply) {
+      var presets = nutritionBook.normalizePresets(state.nutritionPresets, state.schemes);
+      var result = nutritionBook.changeLoad(athlete, state.schemes, presets, { index: todayIndex, load: decision.to });
+      if (!result.error && result.changed) {
+        beforeAuto = {
+          dayLoad: Array.isArray(athlete.dayLoad) ? athlete.dayLoad.slice() : null,
+          week: Array.isArray(athlete.week) ? athlete.week.slice() : null,
+          sessionChanges: Array.isArray(athlete.sessionChanges) ? athlete.sessionChanges.slice() : null,
+          notifications: (state.notifications || []).slice()
+        };
+        athlete.dayLoad = result.loads;
+        athlete.week = result.week;
+        athlete.sessionChanges = (beforeAuto.sessionChanges || []).concat({
+          date: today(), from: decision.from, to: decision.to, at: Date.now(), by: 'sincronizzazione:' + provider
+        }).slice(-60);
+        pushNotificationTo('message', athlete.id,
+          'Seduta di oggi sincronizzata (' + classified.minutes + ' min): carico da «' + decision.from + '» a «' + decision.to + '». Controlla i pasti rimanenti.',
+          { group: '', from: 'sistema', channels: [] }, true);
+        autoLoad = { from: decision.from, to: decision.to, minutes: classified.minutes, provider: provider };
+      }
+    }
+  }
   athlete.integrations = athlete.integrations || {};
   if (provider === 'strava' || provider === 'intervals') {
     athlete.integrations[provider] = athlete.integrations[provider] || {};
     athlete.integrations[provider].lastSyncedAt = Date.now();
   }
   state.updatedAt = Date.now();
-  if (!(await persist())) throw integrationError('attività ricevute ma salvataggio non riuscito', 503);
-  return { activities: athlete.activities, added: added, total: athlete.activities.length };
+  if (!(await persist())) {
+    if (beforeAuto) {
+      athlete.dayLoad = beforeAuto.dayLoad;
+      athlete.week = beforeAuto.week;
+      athlete.sessionChanges = beforeAuto.sessionChanges;
+      state.notifications = beforeAuto.notifications;
+    }
+    throw integrationError('attività ricevute ma salvataggio non riuscito', 503);
+  }
+  return { activities: athlete.activities, added: added, total: athlete.activities.length, autoLoad: autoLoad };
 }
 
 /* Attività cancellata su Strava: si toglie dal diario locale con la sua
@@ -5087,6 +5129,27 @@ async function api(req, res, pathname, searchParams) {
       }
     }
     return sendJson(res, 200, { ok: true, presets: state.nutritionPresets, affected: affected.length });
+  }
+
+
+  /* Carico automatico dalla seduta sincronizzata: l'atleta lo accende o lo
+     spegne per sé, lo staff per il proprio atleta. */
+  if (pathname === '/api/athlete/auto-load' && req.method === 'POST') {
+    if (!access.isStaff(sess.role) && sess.role !== 'atleta') return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    if (typeof body.enabled !== 'boolean') return sendJson(res, 400, { error: 'enabled deve essere vero o falso' });
+    const athlete = planAthlete(body.athleteId);
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const before = athlete.autoLoad;
+    athlete.autoLoad = body.enabled;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      athlete.autoLoad = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'training.auto-load', athlete.id, { enabled: body.enabled }));
+    return sendJson(res, 200, { ok: true, athleteId: athlete.id, autoLoad: athlete.autoLoad });
   }
 
   /* Chi decide la dieta: «automatico» segue l'allenamento, «manuale» resta
