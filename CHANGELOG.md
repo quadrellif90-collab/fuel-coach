@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.117.0
+
+- Nel riquadro «Notifiche recenti» del coach un selettore «Gruppo» filtra gli invii per gruppo: con «Tutti i gruppi» si vedono tutti gli invii come prima, scegliendo un gruppo si vedono solo i suoi, al massimo gli ultimi venti e dal più recente; senza invii per quel gruppo lo dice. Il filtro vive solo a schermo, si azzera ricaricando l’app e non cancella niente.
+
 ## 5.116.0
 
 - Correzioni trovate dal controllo a tappeto sui messaggi ai gruppi: la copia su email, Telegram o WhatsApp parte solo verso chi ha acceso quel canale nel proprio profilo (la notifica nell’app resta per tutti); un’ora di invio già passata viene rifiutata invece di far partire il messaggio subito; un messaggio programmato si salva prima che partano le copie esterne, così un errore di salvataggio non lo manda due volte; eliminare un gruppo toglie anche le sue programmazioni; l’ora scelta per un messaggio programmato è quella di Roma anche su un server impostato su un altro fuso.

@@ -83,7 +83,10 @@
     activitySync: null,
     /* Il filtro «Solo da leggere» vive solo a schermo: non si salva e si
        azzera ricaricando l'app. */
-    notifUnreadOnly: false
+    notifUnreadOnly: false,
+    /* Anche il filtro per gruppo delle «Notifiche recenti» vive solo a
+       schermo: vuoto vuol dire tutti i gruppi, ricaricando si azzera. */
+    notifGroupFilter: ''
   };
 
   /* ===================== utilità ===================== */
@@ -2777,6 +2780,20 @@
     return order;
   }
 
+  /* Gli invii da mostrare in «Notifiche recenti»: prima si filtra per gruppo
+     (vuoto vuol dire tutti, comprese le notifiche senza gruppo), poi si
+     tengono al massimo gli ultimi venti invii, dal più recente. Il filtro
+     legge soltanto: non cancella niente e non tocca le notifiche. */
+  function notifRecentBatches(list, groupId) {
+    var batches = notifBatches(list);
+    if (groupId) {
+      batches = batches.filter(function (batch) {
+        return !!(batch.item.meta && batch.item.meta.group === groupId);
+      });
+    }
+    return batches.slice(-20).reverse();
+  }
+
   /* La chiave di un invio a un gruppo: stessa ora, stesso gruppo e stesso
      testo. Serve al raggruppamento e al ritiro delle non lette. */
   function notifBatchKey(n) {
@@ -2909,9 +2926,19 @@
     }).join('') || '<div class="empty-box">Nessun gruppo creato. Crea il primo gruppo per organizzare gli atleti.</div>';
 
     /* Il server crea una notifica per ogni atleta del gruppo: nel riepilogo
-       del coach vanno raggruppate per invio, non ripetute venti volte. */
-    var batchOrder = notifBatches(notifs);
-    var notifRows = batchOrder.length ? batchOrder.slice(-20).reverse().map(function (batch) {
+       del coach vanno raggruppate per invio, non ripetute venti volte. Il
+       selettore filtra per gruppo (Tutti = ogni invio) e si tengono al
+       massimo gli ultimi venti invii del gruppo scelto; se il gruppo scelto
+       non c'è più si torna a Tutti. Il filtro non cancella niente. */
+    var notifGroup = groups.some(function (g) { return g.id === UI.notifGroupFilter; })
+      ? UI.notifGroupFilter : '';
+    var notifGroupOptions = '<option value=""' + (notifGroup ? '' : ' selected') + '>Tutti i gruppi</option>' +
+      groups.map(function (g) {
+        return '<option value="' + esc(g.id) + '"' + (g.id === notifGroup ? ' selected' : '') + '>' +
+          esc(g.name) + '</option>';
+      }).join('');
+    var batchOrder = notifRecentBatches(notifs, notifGroup);
+    var notifRows = batchOrder.length ? batchOrder.map(function (batch) {
       var n = batch.item;
       var dateStr = n.created ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       var groupSend = !!(n.meta && n.meta.group);
@@ -2933,13 +2960,18 @@
         : rowBody) + '</div>' +
         (groupSend ? '<button type="button" class="btn ghost sm" data-notif-withdraw="' + esc(batch.key) + '">Ritira non lette</button>' : '') +
         '</div>';
-    }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
+    }).join('') : '<div class="empty">' + (notifGroup
+      ? 'Nessuna notifica inviata di recente a questo gruppo.'
+      : 'Nessuna notifica inviata di recente.') + '</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
       '<button class="btn primary" data-act="newGroup">+ Nuovo gruppo</button></div>' +
       '<div class="card"><div class="card-head"><div><h2>Gruppi creati</h2><div class="hint">' + groups.length + ' gruppi · ' + athletes.length + ' atleti totali</div></div></div>' +
       groupCards + '</div>' +
-      '<div class="card"><div class="card-head"><div><h2>Notifiche recenti</h2><div class="hint">Messaggi e email inviate ai gruppi</div></div></div>' + notifRows + '</div>';
+      '<div class="card"><div class="card-head"><div><h2>Notifiche recenti</h2><div class="hint">Messaggi e email inviate ai gruppi</div></div>' +
+      '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted);flex-wrap:wrap;min-width:0">Gruppo ' +
+      '<select class="input" data-notif-group-filter="1" aria-label="Filtra le notifiche recenti per gruppo" ' +
+      'style="max-width:100%;min-width:0">' + notifGroupOptions + '</select></label></div>' + notifRows + '</div>';
   }
 
   /* --- modali gruppi --- */
@@ -5011,6 +5043,16 @@
       render();
       var notifToggle = $('[data-notif-unread]');
       if (notifToggle) notifToggle.focus();
+      return;
+    }
+    /* Il filtro per gruppo delle «Notifiche recenti» vive solo a schermo e
+       si azzera ricaricando l'app; non salva niente e non cancella nessuna
+       notifica. */
+    if (t.hasAttribute && t.hasAttribute('data-notif-group-filter')) {
+      UI.notifGroupFilter = String(t.value || '');
+      render();
+      var notifGroupSelect = $('[data-notif-group-filter]');
+      if (notifGroupSelect) notifGroupSelect.focus();
       return;
     }
     /* Il menù di un contesto (schema, alimento, ricetta, protocollo gara,
