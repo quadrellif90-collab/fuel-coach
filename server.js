@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.122.0';
+let APP_VERSION = '5.123.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4936,6 +4936,14 @@ async function api(req, res, pathname, searchParams) {
     if (!result.changed) return sendJson(res, 200, Object.assign(planView(athlete), { changed: false }));
     const before = athlete.dayLoad && Array.isArray(athlete.dayLoad) ? athlete.dayLoad.slice() : null;
     athlete.dayLoad = result.loads;
+    /* Cambio seduta di oggi: registrato, così la proposta pasti rimanenti
+       sa perché l'obiettivo è cambiato anche senza diario. */
+    const previousSessionChanges = Array.isArray(athlete.sessionChanges) ? athlete.sessionChanges : null;
+    if (Number(body.index) === weekDayIndex(today())) {
+      athlete.sessionChanges = (previousSessionChanges || []).concat({
+        date: today(), from: result.before, to: result.after, at: Date.now(), by: sess.role
+      }).slice(-60);
+    }
     /* In «automatico» la dieta segue il predefinito del nuovo carico: si salva
        la settimana effettiva, così quello che l'atleta legge è quello che mangia. */
     const previousWeek = Array.isArray(athlete.week) ? athlete.week.slice() : [];
@@ -4950,6 +4958,8 @@ async function api(req, res, pathname, searchParams) {
     state.updatedAt = Date.now();
     if (!(await persist())) {
       athlete.dayLoad = before;
+      if (previousSessionChanges) athlete.sessionChanges = previousSessionChanges;
+      else delete athlete.sessionChanges;
       athlete.week = previousWeek;
       if (state.nutritionReviews === queuedReviews) state.nutritionReviews = previousReviews;
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });

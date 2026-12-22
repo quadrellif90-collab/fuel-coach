@@ -44,6 +44,10 @@
  function attention(athletes,today) {
   var rows=[];list(athletes).forEach(function(a){var s=summary(a,today),reasons=[];
    if(s.openRequests)reasons.push({priority:1,label:s.openRequests+' richieste di adattamento aperte',tab:'percorso'});
+   var sessionToday=list(a.sessionChanges).filter(function(r){return r&&r.date===today;}).slice(-1)[0];
+   if(sessionToday)reasons.push({priority:2,label:'Seduta di oggi cambiata da '+sessionToday.from+' a '+sessionToday.to,tab:'piano'});
+   var adjustmentToday=list(a.remainingAdjustments).filter(function(r){return r&&r.date===today;}).slice(-1)[0];
+   if(adjustmentToday&&adjustmentToday.status==='confirmed')reasons.push({priority:3,label:'Pasti rimanenti adattati oggi ('+adjustmentToday.applied+' kcal)',tab:'piano'});
    var unread=list(a.notes).filter(function(n){return n.author==='atleta'&&!n.readAt&&!n._deleted;}).length;
    if(unread)reasons.push({priority:1,label:unread+' messaggi da leggere',tab:'messaggi'});
    list(a.visits).forEach(function(v){if(v.nextDue&&v.nextDue<=days(today,30))reasons.push({priority:2,label:'Controllo medico: '+v.nextDue,tab:'salute'});});

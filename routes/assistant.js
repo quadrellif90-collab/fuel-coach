@@ -2081,6 +2081,12 @@ async function handle(ctx) {
         const beforeReviews = Array.isArray(ctx.state.nutritionReviews) ? ctx.state.nutritionReviews.slice() : null;
         athlete.dayLoad = result.loads;
         athlete.week = result.week;
+        const beforeSessionChanges = Array.isArray(athlete.sessionChanges) ? athlete.sessionChanges.slice() : null;
+        if (Number(request.payload.index) === dayIndexFor(ctx.today)) {
+          athlete.sessionChanges = (beforeSessionChanges || []).concat({
+            date: ctx.today, from: result.before, to: result.after, at: Date.now(), by: 'assistente'
+          }).slice(-60);
+        }
         if (result.significant) {
           ctx.state.nutritionReviews = nutritionBook.queueReview(
             Array.isArray(ctx.state.nutritionReviews) ? ctx.state.nutritionReviews : [],
@@ -2095,6 +2101,8 @@ async function handle(ctx) {
         undos.push(function () {
           if (beforeDay) athlete.dayLoad = beforeDay;
           else delete athlete.dayLoad;
+          if (beforeSessionChanges) athlete.sessionChanges = beforeSessionChanges;
+          else delete athlete.sessionChanges;
           if (beforeWeek) athlete.week = beforeWeek;
           else delete athlete.week;
           if (beforeReviews) ctx.state.nutritionReviews = beforeReviews;

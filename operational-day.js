@@ -198,7 +198,15 @@
       mode: athlete.nutritionMode === 'auto' ? 'auto' : 'manuale',
       schemeId: schemeId || '',
       schemeName: scheme ? String(scheme.name || '') : '',
-      targetKcal: plan ? plan.target : 0,
+      schemeLoad: scheme && LOADS.indexOf(scheme.load) >= 0 ? scheme.load : '',
+      /* Obiettivo del giorno dal carico vero di oggi: se la seduta cambia e
+         la dieta è fissata (manuale), schema e obiettivo divergono e la
+         proposta deve colmare proprio quella divergenza. */
+      targetKcal: scheme ? Math.round(num(athlete.base) * LOAD_MULT[load] * (1 + num(scheme.adj) / 100)) : 0,
+      schemeTargetKcal: plan ? plan.target : 0,
+      sessionChange: list(athlete.sessionChanges).filter(function (row) {
+        return row && String(row.date || '').slice(0, 10) === date;
+      }).slice(-1)[0] || null,
       plannedTotal: plan ? plan.plannedTotal : clean(zero()),
       plannedConsumed: clean(plannedConsumed),
       plannedRemaining: clean(plannedRemaining),
@@ -219,8 +227,16 @@
   function remainingMealsProposal(day) {
     if (!day || !day.available) return { available: false, reason: 'giorno operativo non disponibile' };
     if (!day.schemeId) return { available: false, reason: 'nessun piano assegnato a questo giorno' };
-    if (!day.loggedEntries) return { available: false, reason: 'registra prima un pasto: senza diario non c’è scarto da ridistribuire' };
-    var deviation = Math.round(day.loggedTotal.kcal - day.plannedConsumed.kcal);
+    /* Scarto totale rispetto all'obiettivo di oggi: diario già fatto più
+       divergenza tra piano assegnato e obiettivo (seduta cambiata con dieta
+       fissata). Senza diario conta solo la divergenza del piano: è il
+       trigger del cambio seduta. */
+    var diaryDeviation = day.loggedEntries ? Math.round(day.loggedTotal.kcal - day.plannedConsumed.kcal) : 0;
+    var planDeviation = Math.round(day.plannedTotal.kcal - day.targetKcal);
+    if (!day.loggedEntries && !day.sessionChange && Math.abs(planDeviation) < thresholdKcal(day.targetKcal)) {
+      return { available: false, reason: 'registra prima un pasto: senza diario non c’è scarto da ridistribuire' };
+    }
+    var deviation = diaryDeviation + planDeviation;
     var remaining = day.meals.filter(function (meal) { return meal.state === 'rimanente' && meal.planned.kcal > 0; });
     var threshold = thresholdKcal(day.targetKcal);
     if (Math.abs(deviation) < threshold) {
@@ -270,9 +286,16 @@
       residual: residual,
       partial: partial,
       meals: rows,
-      reason: deviation > 0
-        ? 'Hai registrato ' + deviation + ' kcal in più del piano nei pasti già fatti: proposta di alleggerire i pasti rimanenti.'
-        : 'Hai registrato ' + Math.abs(deviation) + ' kcal in meno del piano nei pasti già fatti: proposta di rinforzare i pasti rimanenti.',
+      source: day.sessionChange ? 'sessione' : 'diario',
+      sessionChange: day.sessionChange || null,
+      diaryDeviation: diaryDeviation,
+      planDeviation: planDeviation,
+      reason: day.sessionChange
+        ? 'Seduta di oggi cambiata da «' + day.sessionChange.from + '» a «' + day.sessionChange.to + '»: obiettivo ' +
+          day.targetKcal + ' kcal contro ' + day.plannedTotal.kcal + ' pianificate. Proposta sui pasti rimanenti.'
+        : deviation > 0
+          ? 'Hai registrato ' + deviation + ' kcal in più del piano nei pasti già fatti: proposta di alleggerire i pasti rimanenti.'
+          : 'Hai registrato ' + Math.abs(deviation) + ' kcal in meno del piano nei pasti già fatti: proposta di rinforzare i pasti rimanenti.',
       note: partial
         ? 'Lo scarto non entra tutto nei pasti rimanenti senza stravolgerli: ' + Math.abs(residual) + ' kcal restano fuori dalla proposta.'
         : 'La proposta riporta la giornata sull’obiettivo senza toccare il diario già registrato.'

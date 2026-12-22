@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.123.0
+
+- Pasti rimanenti, seconda fetta: cambio seduta e vista coach. Cambiare il carico di oggi registra il cambio seduta (da chi, da quale carico a quale) e fa scattare la proposta anche senza diario: l'obiettivo segue il carico vero di oggi e, se la dieta è fissata, la proposta colma la divergenza tra piano assegnato e nuovo obiettivo; con diario, scarto del diario e divergenza del piano si sommano senza doppioni. Nella scheda atleta il coach vede «Giorno operativo e pasti rimanenti» con obiettivo, pianificate, registrate, cambio seduta, stato della proposta, conferma/rifiuto per l'atleta, annullamento e storico degli ultimi adattamenti; la coda di attenzione segnala seduta cambiata oggi e adattamento confermato.
+
 ## 5.122.0
 
 - Pasti rimanenti adattivi, prima fetta (backlog 09–11): il giorno operativo è una sola verità calcolata dal server (data Europe/Rome, carico, schema effettivo, obiettivo, pasti pianificati scalati, diario registrato, origine dei numeri). Se nei pasti già fatti lo scarto dal piano supera la soglia tarata (il maggiore tra 100 kcal e il 4% dell'obiettivo giornaliero) — pasto in più, in meno o saltato — l'atleta vede in «Pasti rimanenti di oggi» una proposta che ridistribuisce lo scarto sui pasti ancora da fare in proporzione alle loro calorie, con tetti tarati per tipo di pasto (principali 25%, spuntini 35%, pre/durante/post attività 15% per proteggere il carburante della seduta), pavimenti (principali almeno 300 kcal o metà del pianificato, spuntini 120 kcal) e residuo esplicito quando lo scarto non entra tutto. Conferma, rifiuto e annullamento sono registrati; alla conferma il server ricalcola la proposta dal diario vero (i numeri del client non contano), il diario già registrato e il piano assegnato non cambiano mai. Senza diario, in linea col piano, senza pasti rimanenti o senza piano assegnato, la scheda dice perché non c'è proposta.

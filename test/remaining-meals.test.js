@@ -139,6 +139,30 @@ test('HTTP pasti rimanenti: server ricalcola, conferma/rifiuto/annulla, isolamen
   assert.equal(r.body.remainingAdjustments[0].status, 'rejected');
   assert.equal((await req('POST', '/api/product/remaining-meals', athlete, { action: 'confirm', date: '2999-01-01' })).status, 400);
   assert.equal((await req('POST', '/api/product/remaining-meals', second, { action: 'confirm', date: today, athleteId: a.id })).status, 403);
+
+  /* Cambio seduta di oggi: registrato dal server, proposta con fonte
+     sessione, conferma dello staff per l'atleta. */
+  const todayIndex = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const loads = ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
+  const currentLoad = a.dayLoad && loads.includes(a.dayLoad[todayIndex]) ? a.dayLoad[todayIndex] : null;
+  const schemeLoad = state.schemes.find(x => x.id === a.week[todayIndex]);
+  const fromLoad = currentLoad || (schemeLoad && schemeLoad.load) || 'moderato';
+  const toLoad = fromLoad === 'riposo' ? 'gara' : 'riposo';
+  r = await req('POST', '/api/athlete/training', athlete, { index: todayIndex, load: toLoad });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await req('GET', '/api/product/operational-day', athlete);
+  assert.equal(r.status, 200);
+  assert.ok(r.body.day.sessionChange, 'cambio seduta registrato');
+  assert.equal(r.body.day.sessionChange.to, toLoad);
+  assert.equal(r.body.proposal.available, true, JSON.stringify(r.body.proposal));
+  assert.equal(r.body.proposal.source, 'sessione');
+  r = await req('POST', '/api/product/remaining-meals', coach, { action: 'confirm', date: today, athleteId: a.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.remainingAdjustments.slice(-1)[0].status, 'confirmed');
+  assert.equal(r.body.remainingAdjustments.slice(-1)[0].by, 'coach');
+  r = await req('GET', '/api/product/attention', coach);
+  assert.equal(r.status, 200);
+  assert.ok(JSON.stringify(r.body).includes('Seduta di oggi cambiata'), 'coda coach avvisata');
 });
 
 test('UI pasti rimanenti: scheda, azioni e modulo condiviso collegati', () => {
@@ -165,4 +189,38 @@ test('taratura: soglia relativa all’obiettivo e tetti per tipo di pasto', () =
   const proposal = OD.remainingMealsProposal(day);
   assert.equal(proposal.available, false);
   assert.equal(proposal.threshold, 148);
+});
+
+test('trigger cambio seduta: senza diario, obiettivo nuovo contro piano fissato', () => {
+  const foods = seed.DEFAULT_FOODS, schemes = seed.buildDefaultSchemes();
+  const athlete = seed.buildDefaultAthletes()[0];
+  athlete.dayLoad = [null, 'riposo'];
+  athlete.sessionChanges = [{ date: '2026-12-22', from: 'leggero', to: 'riposo', at: 1, by: 'atleta' }];
+  athlete.foodLog = [];
+  const day = OD.operationalDay({ athlete, schemes, foods, presets: {}, date: '2026-12-22' });
+  assert.equal(day.load, 'riposo');
+  assert.equal(day.schemeLoad, 'leggero');
+  assert.ok(day.targetKcal < day.plannedTotal.kcal);
+  const proposal = OD.remainingMealsProposal(day);
+  assert.equal(proposal.available, true);
+  assert.equal(proposal.source, 'sessione');
+  assert.ok(proposal.applied < 0);
+  assert.match(proposal.reason, /Seduta di oggi cambiata/);
+  /* Con diario, scarto diario e divergenza piano si sommano senza doppioni. */
+  athlete.foodLog = [{ date: '2026-12-22', meal: 'Colazione', kcal: 900, p: 30, c: 140, fat: 20 }];
+  const withDiary = OD.remainingMealsProposal(OD.operationalDay({ athlete, schemes, foods, presets: {}, date: '2026-12-22' }));
+  assert.equal(withDiary.deviation, withDiary.diaryDeviation + withDiary.planDeviation);
+  assert.ok(withDiary.planDeviation > 300);
+});
+
+test('vista coach: scheda giorno operativo, storico e azioni staff', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const product = fs.readFileSync(path.join(__dirname, '..', 'product.js'), 'utf8');
+  assert.match(app, /function operationalCoachCard/);
+  assert.match(app, /Giorno operativo e pasti rimanenti/);
+  assert.match(app, /Storico adattamenti/);
+  assert.match(app, /Conferma per l’atleta/);
+  assert.match(app, /operationalCoachCard\(a\)/);
+  assert.match(product, /Seduta di oggi cambiata/);
+  assert.match(product, /Pasti rimanenti adattati oggi/);
 });

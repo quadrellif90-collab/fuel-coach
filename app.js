@@ -1977,6 +1977,7 @@
     else if (UI.tab === 'progressi') body = progressPane(a);
     else body = planPane(a);
 
+    if (UI.tab === 'piano') body += operationalCoachCard(a);
     if (window.FCCoaching && UI.tab === 'piano') body += window.FCCoaching.staffPanel(a);
     if (window.FCGovernance && UI.tab === 'piano') body += window.FCGovernance.planCards(a);
     if (window.FCNutrition && UI.tab === 'piano') body += window.FCNutrition.staffCard(a);
@@ -3505,8 +3506,9 @@
     var act = el.getAttribute('data-remaining-meals');
     if (el.disabled) return;
     el.disabled = true;
-    api('POST', '/api/product/remaining-meals', { action: act, date: today() }).then(function (r) {
-      var a = athlete() || (S.athletes && S.athletes[0]);
+    var target = athlete() || (S.athletes && S.athletes[0]);
+    api('POST', '/api/product/remaining-meals', { action: act, date: today(), athleteId: target && target.id }).then(function (r) {
+      var a = target;
       if (a && r.remainingAdjustments) a.remainingAdjustments = r.remainingAdjustments;
       render();
       toast(act === 'confirm' ? 'Pasti rimanenti adattati' : act === 'reject' ? 'Proposta rifiutata: piano invariato' : 'Adattamento annullato');
@@ -3514,6 +3516,48 @@
       el.disabled = false;
       toast(e.message || 'Operazione non riuscita', true);
     });
+  }
+
+
+  /* Vista coach: giorno operativo di oggi, proposta e storico adattamenti.
+     Stessa logica pura del server; le azioni passano dalla stessa rotta, che
+     ricalcola e registra chi ha confermato. */
+  function operationalCoachCard(a) {
+    if (!window.FCOperationalDay || !isStaff()) return '';
+    var day = window.FCOperationalDay.operationalDay({
+      athlete: a, schemes: S.schemes, foods: S.foods,
+      presets: S.nutritionPresets, date: today()
+    });
+    var proposal = window.FCOperationalDay.remainingMealsProposal(day);
+    var adjustment = (a.remainingAdjustments || []).find(function (r) { return r && r.date === today(); });
+    var status = adjustment
+      ? (adjustment.status === 'confirmed' ? 'Adattamento confermato' : 'Proposta rifiutata') +
+        ' da ' + esc(adjustment.by || '') + ' · scarto ' + adjustment.deviation + ' kcal, applicato ' + adjustment.applied + ' kcal'
+      : proposal.available
+        ? 'Proposta in attesa: scarto ' + proposal.deviation + ' kcal (' + esc(proposal.source) + ')'
+        : esc(proposal.reason);
+    var history = (a.remainingAdjustments || []).slice().reverse().slice(0, 7).map(function (r) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(r.date) + '</b>' +
+        '<div class="hint">' + (r.status === 'confirmed' ? 'confermato' : 'rifiutato') + ' da ' + esc(r.by || '') +
+        ' · scarto ' + r.deviation + ' kcal · applicato ' + r.applied + ' kcal' +
+        (r.residual ? ' · residuo ' + r.residual + ' kcal' : '') + '</div></div></div>';
+    }).join('') || '<div class="empty">Nessun adattamento registrato finora.</div>';
+    var actions = proposal.available && !(adjustment && adjustment.status === 'confirmed')
+      ? '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+        '<button class="btn primary sm" data-remaining-meals="confirm">Conferma per l’atleta</button>' +
+        '<button class="btn ghost sm" data-remaining-meals="reject">Rifiuta</button></div>'
+      : adjustment && adjustment.status === 'confirmed'
+        ? '<div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn ghost sm" data-remaining-meals="undo">Annulla adattamento</button></div>'
+        : '';
+    return '<div class="card"><div class="card-head"><h2>Giorno operativo e pasti rimanenti</h2>' +
+      '<div class="hint">oggi · ' + esc(day.load) + ' · ' + esc(day.schemeName || 'nessun piano') + '</div></div>' +
+      '<div class="card-body">' +
+      '<p>Obiettivo <b>' + day.targetKcal + ' kcal</b> · pianificate ' + day.plannedTotal.kcal +
+      ' · registrate ' + day.loggedTotal.kcal + ' (' + day.loggedEntries + ' voci)' +
+      (day.sessionChange ? ' · seduta cambiata da «' + esc(day.sessionChange.from) + '» a «' + esc(day.sessionChange.to) + '»' : '') +
+      '</p><p aria-live="polite">' + status + '</p>' + actions +
+      '<h3 style="margin-top:14px">Storico adattamenti</h3>' + history +
+      '</div></div>';
   }
 
   function hydrationCard(a) {
