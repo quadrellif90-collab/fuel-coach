@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.134.0
+
+- Piano fueling seduta/gara (gap EatMyRide): in Allenamenti, durata e tipo danno carboidrati/liquidi/sodio all'ora, scaletta ogni 20 minuti, unità dei propri prodotti, pre e post seduta. Il piano non supera mai i carboidrati tollerati nelle prove registrate e usa il test del sudore per i liquidi; senza dati lo dichiara.
+
 ## 5.133.0
 
 - Avviso di prova push (gap FoodCoach 3): pulsante «Avviso di prova tra 15 s» accanto agli avvisi sul telefono, per dimostrare la consegna ad app chiusa senza un secondo account. Il server invia solo alle proprie sottoscrizioni, una prova al minuto, ritardo fino a 60 secondi. La prova reale su iPhone resta da fare sul dispositivo.

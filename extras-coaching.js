@@ -47,6 +47,46 @@
   function fuelList(a, staff) {
     return list(a.fuelTrials).length ? list(a.fuelTrials).slice(-20).reverse().map(function (r) { return '<details style="margin:10px 0"><summary>' + esc(r.date) + ' · ' + esc(r.sport) + ' · ' + esc(r.carbsPerHour) + ' g/h · fastidio ' + (r.symptoms == null ? 'non valutato' : esc(r.symptoms) + '/10') + '</summary><p>' + esc(r.duration) + ' min · liquidi ' + (r.fluidPerHour == null ? 'non registrati' : esc(r.fluidPerHour) + ' ml/h') + '</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.products || '') + '\n' + esc(r.note || '') + '</p>' + (!staff ? button('fuel-delete', 'Elimina prova', a, ' data-fuel="' + esc(r.id) + '"') : '') + '</details>'; }).join('') : '<p class="hint">Nessuna prova registrata. Puoi annotare anche un allenamento senza fastidi.</p>';
   }
+
+  /* Piano fueling seduta/gara: carboidrati, liquidi e sodio all'ora dalla
+     durata, limitati dalla tolleranza provata e dal test del sudore. */
+  var fuelingResult = '';
+  function fuelingPlanCard(a) {
+    if (!a || !window.FCFuelingPlan) return '';
+    return card('Piano fueling seduta o gara',
+      '<p class="hint">Quanto prendere durante, ogni 20 minuti, con i tuoi prodotti. Il piano non supera mai i carboidrati che hai già tollerato nelle prove.</p>' +
+      '<div class="grid g2">' +
+      field('Durata (minuti)', 'fuelingMinutes', 'number', '180', ' min="20" max="900"') +
+      '<label class="field"><span>Tipo</span><select class="input" id="fuelingLoad">' +
+      '<option value="leggero">Leggero</option><option value="moderato">Moderato</option>' +
+      '<option value="intenso">Intenso</option><option value="gara" selected>Gara</option></select></label>' +
+      field('Prodotto (facoltativo)', 'fuelingProduct', 'text', '', ' maxlength="60" placeholder="es. Gel"') +
+      field('Carboidrati per unità (g)', 'fuelingProductCarbs', 'number', '', ' min="1" max="200"') +
+      '</div>' + button('fueling-calc', 'Calcola il piano', a) +
+      '<div id="fuelingResult" aria-live="polite">' + fuelingResult + '</div>');
+  }
+  function fuelingCalc(a) {
+    var sweat = list(a.sweatTests).slice(-1)[0] || {};
+    var result = window.FCFuelingPlan.plan({
+      minutes: value('fuelingMinutes'), load: value('fuelingLoad'), weight: a.weight,
+      trials: a.fuelTrials, sweatRateMlPerHour: sweat.sweatRateMlPerHour,
+      products: value('fuelingProduct') ? [{ name: value('fuelingProduct'), carbs: value('fuelingProductCarbs') }] : []
+    });
+    if (result.error) { fuelingResult = '<p class="err">' + esc(result.error) + '</p>'; }
+    else {
+      fuelingResult = '<div class="list-row"><div class="grow"><b>' + result.carbsPerHour + ' g/h di carboidrati</b> · totale ' + result.totalCarbs + ' g' +
+        '<div class="hint" style="margin:0">Liquidi: ' + (result.fluidPerHourMl ? result.fluidPerHourMl + ' ml/h (dal tuo test del sudore)' : result.fluidRangeMl[0] + '–' + result.fluidRangeMl[1] + ' ml/h') +
+        (result.sodiumPerHourMg ? ' · Sodio: circa ' + result.sodiumPerHourMg + ' mg/h' : '') + '</div>' +
+        (result.steps.length ? '<div class="hint" style="margin:0">Ogni 20 minuti: ' + result.steps[0].carbs + ' g (minuti ' + result.steps.map(function (x) { return x.minute; }).join(', ') + ')</div>' : '') +
+        result.units.map(function (u) { return '<div class="hint" style="margin:0">Porta ' + u.count + ' × ' + esc(u.name) + ' (' + u.carbsEach + ' g l’uno = ' + u.totalCarbs + ' g)</div>'; }).join('') +
+        (result.pre ? '<div class="hint" style="margin:0">' + esc(result.pre.text) + '</div>' : '') +
+        (result.post ? '<div class="hint" style="margin:0">' + esc(result.post.text) + '</div>' : '') +
+        result.notes.map(function (n) { return '<div class="hint" style="margin:0">' + esc(n) + '</div>'; }).join('') +
+        '</div></div>';
+    }
+    var host = document.getElementById('fuelingResult');
+    if (host) host.innerHTML = fuelingResult;
+  }
   function fuelCard(a, staff) { return card('Tolleranza durante gli allenamenti', '<p class="hint">Annota ciò che hai effettivamente provato: prodotti, carboidrati, liquidi e fastidio gastrointestinale. Condividi le osservazioni con il coach prima di cambiare strategia in gara.</p>' + (!staff ? button('fuel-new', 'Registra una prova', a) : '') + fuelList(a, staff)); }
   /* Test del sudore: peso prima e dopo, liquidi e durata. Da qui il tasso in
      ml/h e quanto bere all'ora. Il sodio non si stima senza un test con
@@ -158,6 +198,7 @@
         X.toast((error && (error.message || error.error)) || 'Non presa in carico', true);
       });
     } else if (action === 'reply-save') save('PATCH', 'requests', { athleteId: a.id, id: value('coachingRequestId'), reply: value('coachingReply') }, el);
+    else if (action === 'fueling-calc') fuelingCalc(a);
     else if (action === 'fuel-new') open('Registra una prova di alimentazione', '<div class="grid g2">' + field('Data', 'coachingFuelDate', 'date', X.today(), ' max="' + X.today() + '"') + '<label class="field"><span>Sport</span><select class="input" id="coachingSport"><option value="ciclismo">Ciclismo</option><option value="corsa">Corsa</option><option value="altro">Altro</option></select></label>' + field('Durata (min)', 'coachingDuration', 'number', '', ' min="1" max="1440"') + field('Carboidrati effettivi (g/h)', 'coachingCarbs', 'number', '', ' min="0" max="200" step="0.1"') + field('Liquidi (ml/h, facoltativi)', 'coachingFluid', 'number', '', ' min="0" max="2000"') + field('Fastidio gastrointestinale (0 nessuno, 10 massimo; facoltativo)', 'coachingSymptoms', 'number', '', ' min="0" max="10"') + '</div>' + field('Prodotti e alimenti usati', 'coachingProducts', 'text', '', ' maxlength="200"') + textarea('Osservazioni per il coach', 'coachingFuelNote'), 'fuel-save', a);
     else if (action === 'fuel-save') save('POST', 'fuel', { athleteId: a.id, date: value('coachingFuelDate'), sport: value('coachingSport'), duration: value('coachingDuration'), carbsPerHour: value('coachingCarbs'), fluidPerHour: value('coachingFluid'), symptoms: value('coachingSymptoms'), products: value('coachingProducts'), note: value('coachingFuelNote') }, el);
     else if (action === 'fuel-delete') FC.util.confirmDialog('Elimina la prova', 'La registrazione verrà rimossa dal tuo diario di tolleranza.', 'Elimina', function () { save('DELETE', 'fuel', { athleteId: a.id, id: el.getAttribute('data-fuel') }, el); });
@@ -184,7 +225,7 @@
     else if (action === 'plan-new') open('Registra la versione del piano', textarea('Cosa cambia e perché?', 'coachingPlanReason') + '<p class="hint">Prima salva le modifiche del piano. La versione fotografa la settimana salvata sul server e resta consultabile dall’atleta.</p>', 'plan-save', a);
     else if (action === 'plan-save') save('POST', 'plan-versions', { athleteId: a.id, reason: value('coachingPlanReason'), plan: C.planSnapshot(FC.getState(), a) }, el);
   });
-  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, reviewCard: reviewCard, sweatCard: sweatCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
+  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, fuelingPlanCard: fuelingPlanCard, reviewCard: reviewCard, sweatCard: sweatCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
     inviteCheck: function (a) { var checks = C.readiness(FC.getState(), a); var missing = checks.filter(function (r) { return !r.ok; }); return '<div class="notice">' + (missing.length ? 'Prima dell’invito: ' + missing.map(function (r) { return esc(r.label); }).join(' · ') : 'I controlli del primo accesso sono completi.') + '<div style="margin-top:8px">' + button('preview', 'Verifica primo accesso', a) + '</div></div>'; }
   };
 })();
