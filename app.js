@@ -2765,7 +2765,7 @@
     var batches = {};
     var order = [];
     (list || []).forEach(function (n) {
-      var key = String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
+      var key = notifBatchKey(n);
       if (!batches[key]) {
         batches[key] = { key: key, item: n, count: 0, read: 0, items: [] };
         order.push(batches[key]);
@@ -2775,6 +2775,12 @@
       if (n.read) batches[key].read += 1;
     });
     return order;
+  }
+
+  /* La chiave di un invio a un gruppo: stessa ora, stesso gruppo e stesso
+     testo. Serve al raggruppamento e al ritiro delle non lette. */
+  function notifBatchKey(n) {
+    return String(n.created || '') + '|' + String((n.meta && n.meta.group) || '') + '|' + String(n.text || '');
   }
 
   /* Per un invio a un gruppo il numero dice quanti atleti l'hanno letto e
@@ -2833,6 +2839,37 @@
     host.innerHTML = notifBatchBody(batch);
   }
 
+  /* Ritira le notifiche non lette di un invio a un gruppo: il server toglie le
+     sole non lette e dice quante ne ha tolte; quelle già lette restano, gli
+     altri invii non si toccano e il thread dei messaggi non cambia. */
+  function withdrawNotifBatch(el) {
+    var key = el.getAttribute('data-notif-withdraw');
+    var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === key; });
+    if (!batch) { toast('Nessuna notifica non letta da ritirare'); return; }
+    var item = batch.item;
+    el.disabled = true;
+    api('POST', '/api/notify-group/withdraw', {
+      groupId: item.meta.group,
+      created: item.created,
+      text: item.text
+    }).then(function (r) {
+      el.disabled = false;
+      var removed = Number(r && r.removed) || 0;
+      if (!removed) { toast('Nessuna notifica non letta da ritirare'); return; }
+      S.notifications = (S.notifications || []).filter(function (n) {
+        return !(notifBatchKey(n) === key && !n.read);
+      });
+      if (NOTIF_BATCH === key && !notifBatches(S.notifications).some(function (b) { return b.key === key; })) {
+        closeModal();
+      }
+      render();
+      toast(removed === 1 ? '1 notifica non letta ritirata' : removed + ' notifiche non lette ritirate');
+    }).catch(function (error) {
+      el.disabled = false;
+      toast((error && error.message) || 'Ritiro non riuscito', true);
+    });
+  }
+
   function renderGruppi() {
     var host = $('#view-gruppi');
     var groups = S.groups || [];
@@ -2888,10 +2925,14 @@
         (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div>';
       /* Il tocco su un invio a un gruppo apre l'elenco degli atleti del gruppo
          con «letto» o «non letto»; l'apertura non cambia il gruppo né le
-         notifiche. */
+         notifiche. Accanto c'è «Ritira non lette»: toglie le sole notifiche
+         non lette di quell'invio, senza toccare quelle già lette né gli altri
+         invii. */
       return '<div class="list-row"><div class="grow">' + (groupSend
         ? '<button type="button" data-notif-batch="' + esc(batch.key) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + rowBody + '</button>'
-        : rowBody) + '</div></div>';
+        : rowBody) + '</div>' +
+        (groupSend ? '<button type="button" class="btn ghost sm" data-notif-withdraw="' + esc(batch.key) + '">Ritira non lette</button>' : '') +
+        '</div>';
     }).join('') : '<div class="empty">Nessuna notifica inviata di recente.</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
@@ -3834,6 +3875,14 @@
     var notifBatchRow = t.closest('[data-notif-batch]');
     if (notifBatchRow) {
       openNotifBatch(notifBatchRow.getAttribute('data-notif-batch'));
+      return;
+    }
+
+    /* «Ritira non lette»: toglie le sole notifiche non lette di quell'invio e
+       dice quante ne ha tolte; senza non lette lo dice. */
+    var notifWithdraw = t.closest('[data-notif-withdraw]');
+    if (notifWithdraw) {
+      withdrawNotifBatch(notifWithdraw);
       return;
     }
 

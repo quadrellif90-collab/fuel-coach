@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.115.0
+
+- Nel riquadro «Notifiche recenti» del coach ogni invio a un gruppo ha «Ritira non lette»: toglie le sole notifiche non lette di quell’invio e dice quante ne ha tolte; quelle già lette restano, gli altri invii non si toccano, senza non lette da ritirare lo dice e il thread dei messaggi non cambia.
+
 ## 5.114.0
 
 - Nel riquadro per scrivere al gruppo si sceglie data e ora di invio: il messaggio resta programmato e parte da solo a quell’ora, creando le notifiche solo allora e comparendo tra le notifiche recenti; prima dell’invio si può annullare la programmazione, che toglie il messaggio senza lasciare notifiche, e un messaggio senza data parte subito come prima.

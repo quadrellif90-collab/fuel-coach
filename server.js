@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.114.0';
+let APP_VERSION = '5.115.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6539,6 +6539,37 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     return sendJson(res, 200, { ok: true, cancelled: cId, scheduledNotifs: state.scheduledNotifs });
+  }
+
+  /* Ritira le notifiche non lette di un invio a un gruppo: toglie le sole non
+     lette di quell'invio, quelle già lette restano, gli altri invii non si
+     toccano e il thread dei messaggi non cambia. */
+  if (pathname === '/api/notify-group/withdraw' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var wBody = await bodyJson(req);
+    var wGroup = wBody && wBody.groupId ? String(wBody.groupId) : '';
+    var wCreated = wBody && wBody.created !== undefined && wBody.created !== null ? String(wBody.created) : '';
+    var wText = wBody && wBody.text !== undefined && wBody.text !== null ? String(wBody.text) : '';
+    if (!wGroup || !wCreated || !wText) return sendJson(res, 400, { error: 'invio non indicato' });
+    /* Stesso invio = stesso gruppo, stessa ora di creazione e stesso testo. */
+    var wOfSend = function (n) {
+      return !!(n && n.meta && String(n.meta.group || '') === wGroup &&
+        String(n.created || '') === wCreated && String(n.text || '') === wText);
+    };
+    var wAll = state.notifications || [];
+    var wRemoved = wAll.filter(function (n) { return wOfSend(n) && !n.read; });
+    if (!wRemoved.length) return sendJson(res, 200, { ok: true, removed: 0 });
+    var wBeforeList = state.notifications;
+    var wBeforeUpdated = state.updatedAt;
+    state.notifications = wAll.filter(function (n) { return !(wOfSend(n) && !n.read); });
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.notifications = wBeforeList;
+      state.updatedAt = wBeforeUpdated;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    return sendJson(res, 200, { ok: true, removed: wRemoved.length });
   }
 
   /* Notifiche per l'atleta loggato */
