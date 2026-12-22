@@ -3420,6 +3420,7 @@
       checkinCard(a) +
       messagesCard(a) +
       foodLogCard(a) +
+      remainingMealsCard(a) +
       hydrationCard(a) +
       achievementsCard(a) +
       weightGoalCard(a) +
@@ -3452,6 +3453,67 @@
       '</div>' +
       '<div id="foodLogResults" style="max-height:200px;overflow-y:auto;margin-bottom:10px"></div>' +
       rows + '</div></div>';
+  }
+
+  /* Pasti rimanenti adattivi: la proposta la calcola la stessa logica pura
+     del server (operational-day.js); alla conferma il server la ricalcola
+     dal diario vero, quindi qui si mostra e basta. */
+  function remainingMealsCard(a) {
+    if (!window.FCOperationalDay) return '';
+    var day = window.FCOperationalDay.operationalDay({
+      athlete: a, schemes: S.schemes, foods: S.foods,
+      presets: S.nutritionPresets, date: today()
+    });
+    var head = '<div class="card"><div class="card-head"><h2>Pasti rimanenti di oggi</h2>' +
+      '<div class="hint">' + esc(day.schemeName || 'Nessun piano assegnato') +
+      (day.targetKcal ? ' · obiettivo ' + day.targetKcal + ' kcal' : '') + '</div></div><div class="card-body">';
+    var adjustment = (a.remainingAdjustments || []).find(function (r) { return r && r.date === today(); });
+    if (adjustment && adjustment.status === 'confirmed') {
+      var confirmedRows = (adjustment.meals || []).map(function (m) {
+        return '<div class="list-row"><div class="grow"><b>' + esc(m.name) + '</b>' +
+          '<div class="hint">' + m.planned.kcal + ' → ' + m.proposed.kcal + ' kcal · P ' + m.proposed.p +
+          'g · C ' + m.proposed.c + 'g · G ' + m.proposed.fat + 'g</div></div>' +
+          '<span class="chip ok">' + (m.deltaKcal > 0 ? '+' : '') + m.deltaKcal + ' kcal</span></div>';
+      }).join('');
+      return head + '<p aria-live="polite"><b>Piano di oggi adattato.</b> Scarto registrato ' +
+        adjustment.deviation + ' kcal, ridistribuito sui pasti rimanenti. Il diario già registrato non cambia.</p>' +
+        confirmedRows +
+        '<div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn ghost sm" data-remaining-meals="undo">Annulla adattamento</button></div></div></div>';
+    }
+    var proposal = window.FCOperationalDay.remainingMealsProposal(day);
+    if (!proposal.available) {
+      return head + '<div class="empty">' + esc(proposal.reason) + '</div></div></div>';
+    }
+    if (adjustment && adjustment.status === 'rejected' && adjustment.deviation === proposal.deviation) {
+      return head + '<div class="empty">Proposta rifiutata: il piano di oggi resta quello assegnato. ' +
+        'Se registri altro, una nuova proposta può comparire.</div></div></div>';
+    }
+    var rows = proposal.meals.map(function (m) {
+      return '<div class="list-row"><div class="grow"><b>' + esc(m.name) + '</b>' +
+        '<div class="hint">' + m.planned.kcal + ' → ' + m.proposed.kcal + ' kcal · P ' + m.proposed.p +
+        'g · C ' + m.proposed.c + 'g · G ' + m.proposed.fat + 'g</div></div>' +
+        '<span class="chip">' + (m.deltaKcal > 0 ? '+' : '') + m.deltaKcal + ' kcal</span></div>';
+    }).join('');
+    return head + '<p aria-live="polite">' + esc(proposal.reason) + '</p>' + rows +
+      '<p class="hint">' + esc(proposal.note) + ' Confermando, solo i pasti rimanenti cambiano: diario e piano assegnato restano.</p>' +
+      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+      '<button class="btn primary sm" data-remaining-meals="confirm">Conferma proposta</button>' +
+      '<button class="btn ghost sm" data-remaining-meals="reject">Rifiuta</button></div></div></div>';
+  }
+
+  function remainingMealsAction(el) {
+    var act = el.getAttribute('data-remaining-meals');
+    if (el.disabled) return;
+    el.disabled = true;
+    api('POST', '/api/product/remaining-meals', { action: act, date: today() }).then(function (r) {
+      var a = athlete() || (S.athletes && S.athletes[0]);
+      if (a && r.remainingAdjustments) a.remainingAdjustments = r.remainingAdjustments;
+      render();
+      toast(act === 'confirm' ? 'Pasti rimanenti adattati' : act === 'reject' ? 'Proposta rifiutata: piano invariato' : 'Adattamento annullato');
+    }).catch(function (e) {
+      el.disabled = false;
+      toast(e.message || 'Operazione non riuscita', true);
+    });
   }
 
   function hydrationCard(a) {
@@ -4080,6 +4142,12 @@
     var notifResendConfirm = t.closest('[data-notif-resend-confirm]');
     if (notifResendConfirm) {
       resendNotifBatch(notifResendConfirm);
+      return;
+    }
+
+    var remainingMeals = t.closest('[data-remaining-meals]');
+    if (remainingMeals) {
+      remainingMealsAction(remainingMeals);
       return;
     }
 

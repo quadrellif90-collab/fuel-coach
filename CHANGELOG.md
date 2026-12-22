@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.122.0
+
+- Pasti rimanenti adattivi, prima fetta (backlog 09–11): il giorno operativo è una sola verità calcolata dal server (data Europe/Rome, carico, schema effettivo, obiettivo, pasti pianificati scalati, diario registrato, origine dei numeri). Se nei pasti già fatti lo scarto dal piano supera la soglia tarata (il maggiore tra 100 kcal e il 4% dell'obiettivo giornaliero) — pasto in più, in meno o saltato — l'atleta vede in «Pasti rimanenti di oggi» una proposta che ridistribuisce lo scarto sui pasti ancora da fare in proporzione alle loro calorie, con tetti tarati per tipo di pasto (principali 25%, spuntini 35%, pre/durante/post attività 15% per proteggere il carburante della seduta), pavimenti (principali almeno 300 kcal o metà del pianificato, spuntini 120 kcal) e residuo esplicito quando lo scarto non entra tutto. Conferma, rifiuto e annullamento sono registrati; alla conferma il server ricalcola la proposta dal diario vero (i numeri del client non contano), il diario già registrato e il piano assegnato non cambiano mai. Senza diario, in linea col piano, senza pasti rimanenti o senza piano assegnato, la scheda dice perché non c'è proposta.
+
 ## 5.121.0
 
 - Giro UI/UX e design: bersagli tattili dei comandi secondari verificati a 44 px; il conteggio dei messaggi da leggere e «N di M letti» si annunciano ai lettori di schermo quando cambiano; contrasto dei token derivati e dei colori di avviso controllato in entrambi i temi (oro scurito per restare sopra 4,5:1 sul suo sfondo, controllo aggiunto agli avvisi del pannello colori); a 320 px le righe vanno a capo senza allargare la pagina; «Avvisi letture» e programmazioni dicono cosa manca quando sono vuoti.

@@ -1,7 +1,10 @@
 'use strict';
-const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching'), access=require('../access');
+const crypto=require('node:crypto'), P=require('../product'), D=require('../diary'), C=require('./coaching'), access=require('../access'), OD=require('../operational-day');
 const list=v=>Array.isArray(v)?v:[];
-function payload(a,today){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),summary:P.summary(a,today)};}
+/* Giorno operativo e proposta pasti rimanenti: calcolati dal server sullo
+   stato vero; il client li mostra, non li inventa. */
+function operational(ctx,a,date){const day=OD.operationalDay({athlete:a,schemes:ctx.state.schemes,foods:ctx.state.foods,presets:ctx.state.nutritionPresets,date});return {day,proposal:OD.remainingMealsProposal(day),adjustment:list(a.remainingAdjustments).find(r=>r&&r.date===date)||null};}
+function payload(ctx,a){return {athleteId:a.id,foodLog:list(a.foodLog),hydration:list(a.hydration),foodFavorites:list(a.foodFavorites),raceStrategies:list(a.raceStrategies),weeklyReviews:list(a.weeklyReviews),userFeedback:list(a.userFeedback),myDishes:list(a.myDishes),remainingAdjustments:list(a.remainingAdjustments),operational:operational(ctx,a,ctx.today),summary:P.summary(a,ctx.today)};}
 async function run(ctx){
  if(!/^\/api\/product(?:\/|$)/.test(ctx.pathname))return false;
  const path=ctx.pathname,method=ctx.req.method;
@@ -11,7 +14,8 @@ async function run(ctx){
  const wanted=String(method==='GET'?ctx.params.get('athleteId')||'':body.athleteId||'');
  if(ctx.role==='atleta'&&wanted&&wanted!==ctx.selfId)return ctx.json(ctx.res,403,{error:'accesso riservato al proprio profilo'});
  const a=ctx.athlete(ctx.role==='atleta'?ctx.selfId:wanted);if(!a)return ctx.json(ctx.res,404,{error:'atleta non trovato'});
- if(path==='/api/product'&&method==='GET')return ctx.json(ctx.res,200,payload(a,ctx.today));
+ if(path==='/api/product'&&method==='GET')return ctx.json(ctx.res,200,payload(ctx,a));
+ if(path==='/api/product/operational-day'&&method==='GET'){const date=String(ctx.params.get('date')||ctx.today);if(!P.isDate(date))return ctx.json(ctx.res,400,{error:'data non valida'});return ctx.json(ctx.res,200,{athleteId:a.id,...operational(ctx,a,date)});}
  if(!ctx.ready)return ctx.json(ctx.res,503,{error:'archivio non pronto'});
  let changes,action,auditMeta={};
  if(path==='/api/product/favorites'&&method==='POST'){
@@ -22,7 +26,7 @@ async function run(ctx){
  }else if(path==='/api/product/diary'&&method==='POST'){
   if(ctx.role!=='atleta')return ctx.json(ctx.res,403,{error:'diario personale dell’atleta'});
   const key=String(body.clientId||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))return ctx.json(ctx.res,400,{error:'identificativo operazione non valido'});
-  if(list(a.diaryOps).some(r=>r.id===key))return ctx.json(ctx.res,200,{ok:true,duplicate:true,...payload(a,ctx.today)});
+  if(list(a.diaryOps).some(r=>r.id===key))return ctx.json(ctx.res,200,{ok:true,duplicate:true,...payload(ctx,a)});
   if(!P.isDate(body.date)||body.date>P.days(ctx.today,1)||body.date<P.days(ctx.today,-30))return ctx.json(ctx.res,400,{error:'data non valida (ultimi 30 giorni)'});
   const retained=list(a.diaryOps).filter(r=>r.at>Date.now()-7*86400000);
   if(retained.length>=1000)return ctx.json(ctx.res,429,{error:'limite invii settimanale raggiunto: riprova più tardi'});
@@ -62,7 +66,7 @@ async function run(ctx){
      operazione: la prima risposta resta quella valida e non nasce un doppione. */
   const clientId=String(body.clientId||'').trim();
   const opKey=/^[a-zA-Z0-9_-]{12,80}$/.test(clientId)?'race:'+clientId:'';
-  if(opKey&&list(a.diaryOps).some(r=>r&&r.id===opKey))return ctx.json(ctx.res,200,{...payload(a,ctx.today),duplicate:true});
+  if(opKey&&list(a.diaryOps).some(r=>r&&r.id===opKey))return ctx.json(ctx.res,200,{...payload(ctx,a),duplicate:true});
   const cleaned=P.cleanRace(body,ctx.today);if(cleaned.error)return ctx.json(ctx.res,400,cleaned);
   const previous=list(a.raceStrategies).find(r=>r.id===body.id);
   /* Una gara creata senza rete porta il proprio identificativo (collegato
@@ -101,9 +105,26 @@ async function run(ctx){
    if(!note||!decision||!next||[note,decision,next,nutritionNote].some(s=>s.length>1500))return ctx.json(ctx.res,400,{error:'completa osservazioni, decisione e prossima azione (massimo 1500 caratteri)'});
    changes={weeklyReviews:list(a.weeklyReviews).filter(r=>r.week!==week).concat({...current,week,note,decision,next,nutritionNote:nutritionNote||current.nutritionNote||'',decidedBy:ctx.role,updatedAt:Date.now()}).slice(-52)};action='product.review.decision';auditMeta={week};
   }
+ }else if(path==='/api/product/remaining-meals'&&method==='POST'){
+  /* Conferma/rifiuto/annullamento della proposta pasti rimanenti. I numeri
+     li ricalcola il server dal diario vero: dal client arrivano solo data e
+     azione, così una proposta vecchia o manomessa non entra nel piano. */
+  const date=String(body.date||ctx.today),act=String(body.action||'');
+  if(!P.isDate(date)||date>ctx.today)return ctx.json(ctx.res,400,{error:'la proposta vale per oggi o un giorno passato'});
+  if(['confirm','reject','undo'].indexOf(act)<0)return ctx.json(ctx.res,400,{error:'azione non valida'});
+  const rows=list(a.remainingAdjustments).filter(r=>r&&r.date!==date);
+  if(act==='undo'){
+   if(!list(a.remainingAdjustments).some(r=>r&&r.date===date))return ctx.json(ctx.res,404,{error:'nessuna proposta da annullare per questo giorno'});
+   changes={remainingAdjustments:rows};action='product.remaining-meals.undo';auditMeta={date};
+  }else{
+   const current=operational(ctx,a,date);
+   if(!current.proposal.available)return ctx.json(ctx.res,409,{error:current.proposal.reason||'nessuna proposta disponibile',proposal:current.proposal});
+   const record={id:'rm_'+crypto.randomBytes(8).toString('hex'),date,status:act==='confirm'?'confirmed':'rejected',by:ctx.role,at:Date.now(),deviation:current.proposal.deviation,applied:current.proposal.applied,residual:current.proposal.residual,meals:current.proposal.meals};
+   changes={remainingAdjustments:rows.concat(record).slice(-60)};action='product.remaining-meals.'+act;auditMeta={date,deviation:record.deviation,applied:record.applied};
+  }
  }else return ctx.json(ctx.res,405,{error:'operazione non consentita'});
  if(!(await C.commit(ctx,a,changes)))return ctx.json(ctx.res,503,{error:'salvataggio non riuscito: riprova'});
- ctx.audit(action,a.id,auditMeta);return ctx.json(ctx.res,200,{ok:true,...payload(a,ctx.today)});
+ ctx.audit(action,a.id,auditMeta);return ctx.json(ctx.res,200,{ok:true,...payload(ctx,a)});
 }
 let queue=Promise.resolve(),pending=0;
 async function handle(ctx){
