@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.119.0
+
+- In «Notifiche recenti» ogni invio a un gruppo ha «Reinvia»: dopo una conferma con testo, membri attuali e canali già scelti, parte un nuovo invio uguale al gruppo e il vecchio invio con i suoi esiti di lettura resta com’era. I canali scelti restano ora registrati in ogni invio (anche programmato); per gli invii vecchi senza registrazione il reinvio usa solo l’app, o l’email per gli invii email, e la conferma lo dice.
+
 ## 5.118.0
 
 - Sulla scheda di ogni gruppo l’ultimo invio dice quanti atleti non l’hanno ancora letto («2 da leggere», oppure «tutto letto» quando l’hanno letto tutti); il tocco sull’ultimo invio apre l’elenco «Chi ha letto l’invio». Il conteggio si aggiorna quando gli atleti leggono e gli invii degli altri gruppi non lo cambiano.

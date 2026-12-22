@@ -2906,6 +2906,78 @@
     });
   }
 
+  /* I canali di un invio a un gruppo, come li ha scelti il coach: registrati
+     nelle notifiche nuove; per gli invii vecchi senza registrazione vale
+     solo l'email degli invii email, e si dice che il resto non è noto. */
+  function notifBatchChannels(batch) {
+    var item = batch.item;
+    if (item.meta && Array.isArray(item.meta.channels)) {
+      return { channels: item.meta.channels.slice(), known: true };
+    }
+    return { channels: item.kind === 'email' ? ['email'] : [], known: item.kind === 'email' };
+  }
+
+  function notifChannelsLabel(batch) {
+    var picked = notifBatchChannels(batch);
+    var names = { email: 'Email', telegram: 'Telegram', whatsapp: 'WhatsApp' };
+    var labels = picked.channels.map(function (c) { return names[c] || c; });
+    if (labels.length) return 'app + ' + labels.join(', ');
+    return picked.known
+      ? 'solo nell’app'
+      : 'solo nell’app (canali esterni non registrati per questo invio)';
+  }
+
+  /* «Reinvia»: conferma con testo, gruppo attuale e canali già scelti, poi il
+     server crea un nuovo invio uguale; il vecchio e i suoi esiti restano. */
+  function resendNotifModal(key) {
+    var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === key; });
+    if (!batch || !(batch.item.meta && batch.item.meta.group)) return;
+    var grp = ((S && S.groups) || []).find(function (g) { return g.id === batch.item.meta.group; });
+    if (!grp) { toast('Gruppo non più presente: reinvio non possibile', true); return; }
+    var text = String(batch.item.text || '');
+    openModal(
+      '<div class="row between"><div><span class="chip">Invio</span><h2 style="margin-top:8px">Reinvia al gruppo</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(text) + '</p>' +
+      '<p class="hint">A ' + esc(grp.name) + ' (' + (grp.ids || []).length + ' atleti attuali) · canali: ' +
+      esc(notifChannelsLabel(batch)) + '. Il vecchio invio e i suoi esiti di lettura restano.</p>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">' +
+      '<button class="btn" data-close>Annulla</button>' +
+      '<button class="btn primary" data-notif-resend-confirm="' + esc(batch.key) + '">Reinvia ora</button></div>',
+      'Reinvia al gruppo'
+    );
+  }
+
+  function resendNotifBatch(el) {
+    var key = el.getAttribute('data-notif-resend-confirm');
+    var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === key; });
+    if (!batch) { toast('Invio non trovato', true); return; }
+    var item = batch.item;
+    el.disabled = true;
+    api('POST', '/api/notify-group/resend', {
+      groupId: item.meta.group,
+      created: item.created,
+      text: item.text
+    }).then(function (r) {
+      el.disabled = false;
+      if (Array.isArray(r.notifications)) {
+        S.notifications = (S.notifications || []).concat(r.notifications);
+      }
+      var extra = '';
+      if (r.delivered) {
+        var parts = Object.keys(r.delivered).map(function (channel) {
+          return channel + ' ' + (r.delivered[channel].ok || 0) + ' ok';
+        });
+        if (parts.length) extra = ' · ' + parts.join(', ');
+      }
+      closeModal(); render();
+      toast('Messaggio reinviato a ' + (r.sent || 0) + ' atleti' + extra);
+    }).catch(function (error) {
+      el.disabled = false;
+      toast((error && error.message) || 'Reinvio non riuscito', true);
+    });
+  }
+
   function renderGruppi() {
     var host = $('#view-gruppi');
     var groups = S.groups || [];
@@ -2989,13 +3061,15 @@
         (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div>';
       /* Il tocco su un invio a un gruppo apre l'elenco degli atleti del gruppo
          con «letto» o «non letto»; l'apertura non cambia il gruppo né le
-         notifiche. Accanto c'è «Ritira non lette»: toglie le sole notifiche
-         non lette di quell'invio, senza toccare quelle già lette né gli altri
-         invii. */
+         notifiche. Accanto ci sono «Reinvia», che dopo conferma rimanda lo
+         stesso messaggio con testo e canali già scelti lasciando il vecchio
+         invio com'è, e «Ritira non lette»: toglie le sole notifiche non lette
+         di quell'invio, senza toccare quelle già lette né gli altri invii. */
       return '<div class="list-row"><div class="grow">' + (groupSend
         ? '<button type="button" data-notif-batch="' + esc(batch.key) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + rowBody + '</button>'
         : rowBody) + '</div>' +
-        (groupSend ? '<button type="button" class="btn ghost sm" data-notif-withdraw="' + esc(batch.key) + '">Ritira non lette</button>' : '') +
+        (groupSend ? '<button type="button" class="btn ghost sm" data-notif-resend="' + esc(batch.key) + '">Reinvia</button>' +
+          '<button type="button" class="btn ghost sm" data-notif-withdraw="' + esc(batch.key) + '">Ritira non lette</button>' : '') +
         '</div>';
     }).join('') : '<div class="empty">' + (notifGroup
       ? 'Nessuna notifica inviata di recente a questo gruppo.'
@@ -3952,6 +4026,18 @@
     var notifWithdraw = t.closest('[data-notif-withdraw]');
     if (notifWithdraw) {
       withdrawNotifBatch(notifWithdraw);
+      return;
+    }
+
+    /* «Reinvia»: prima la conferma con testo e canali, poi il nuovo invio. */
+    var notifResend = t.closest('[data-notif-resend]');
+    if (notifResend) {
+      resendNotifModal(notifResend.getAttribute('data-notif-resend'));
+      return;
+    }
+    var notifResendConfirm = t.closest('[data-notif-resend-confirm]');
+    if (notifResendConfirm) {
+      resendNotifBatch(notifResendConfirm);
       return;
     }
 

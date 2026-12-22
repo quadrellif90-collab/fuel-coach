@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.118.0';
+let APP_VERSION = '5.119.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2352,10 +2352,13 @@ function groupExternalChannels(athlete, requested) {
    messaggio Telegram. Restituisce l'esito per canale. */
 async function deliverGroupChannels(entry, text, requested, kind) {
   const delivered = {};
-  const wanted = (Array.isArray(requested) ? requested : []).filter(function (c) {
-    return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0;
-  });
-  const channelsWanted = wanted.length ? wanted : (kind === 'email' ? ['email'] : []);
+  /* Un elenco esplicito vale com'è, anche vuoto (solo app); senza elenco
+     vale l'email degli invii email. */
+  const channelsWanted = Array.isArray(requested)
+    ? requested.filter(function (c) {
+        return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0;
+      })
+    : (kind === 'email' ? ['email'] : []);
   if (!channelsWanted.length || !state) return delivered;
   const targets = ((entry && entry.ids) || []).map(function (id) {
     const athlete = (state.athletes || []).find(function (x) { return x.id === id; });
@@ -2376,12 +2379,24 @@ async function deliverGroupChannels(entry, text, requested, kind) {
   return delivered;
 }
 
+/* I canali esterni scelti dal coach per un invio al gruppo, ripuliti: senza
+   scelta esplicita vale solo l'email degli invii email. Restano registrati
+   nelle notifiche, così il reinvio usa testo e canali già scelti. */
+function groupChannelsChosen(requested, kind) {
+  const wanted = (Array.isArray(requested) ? requested : []).filter(function (c) {
+    return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0;
+  });
+  return wanted.length ? wanted : (kind === 'email' ? ['email'] : []);
+}
+
 /* Consegna un messaggio a un gruppo: crea la notifica in app per ogni atleta
    e, se il coach ha scelto dei canali, ne manda una copia a chi li ha attivati.
    Restituisce le notifiche create e l'esito per canale. */
 async function deliverGroupMessage(entry, text, kind, channelsWanted) {
-  const created = sendNotification(kind, (entry && entry.ids) || [], text, { group: entry.id, from: 'coach' });
-  const delivered = await deliverGroupChannels(entry, text, channelsWanted, kind);
+  const chosen = groupChannelsChosen(channelsWanted, kind);
+  const created = sendNotification(kind, (entry && entry.ids) || [], text,
+    { group: entry.id, from: 'coach', channels: chosen });
+  const delivered = await deliverGroupChannels(entry, text, chosen, kind);
   return { created: created, delivered: delivered };
 }
 
@@ -2419,7 +2434,8 @@ async function runScheduledGroupMessages(now) {
     state.scheduledNotifs = state.scheduledNotifs.filter(function (x) { return x !== item; });
     const entry = (state.groups || []).find(function (g) { return g.id === item.groupId; });
     if (!entry) return;
-    const created = sendNotification(item.kind, entry.ids || [], item.text, { group: entry.id, from: 'coach' });
+    const created = sendNotification(item.kind, entry.ids || [], item.text,
+      { group: entry.id, from: 'coach', channels: groupChannelsChosen(item.channels, item.kind) });
     pending.push({ item: item, entry: entry, created: created });
   });
   if (!pending.length) {
@@ -2437,7 +2453,8 @@ async function runScheduledGroupMessages(now) {
   }
   for (const row of pending) {
     try {
-      row.delivered = await deliverGroupChannels(row.entry, row.item.text, row.item.channels, row.item.kind);
+      row.delivered = await deliverGroupChannels(row.entry, row.item.text,
+        groupChannelsChosen(row.item.channels, row.item.kind), row.item.kind);
     } catch (e) {
       console.error('Messaggio di gruppo programmato, copie esterne: ' + ((e && e.message) || e));
     }
@@ -6637,6 +6654,51 @@ async function api(req, res, pathname, searchParams) {
       return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     }
     return sendJson(res, 200, { ok: true, removed: wRemoved.length });
+  }
+
+  /* Reinvia lo stesso messaggio al gruppo: testo, tipo e canali sono quelli
+     dell'invio indicato (stesso gruppo, stessa ora, stesso testo), letti
+     dall'archivio e non dal client; va ai membri attuali del gruppo e il
+     vecchio invio con i suoi esiti di lettura resta com'è. Per gli invii
+     vecchi senza canali registrati vale solo l'email degli invii email. */
+  if (pathname === '/api/notify-group/resend' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var sBody = await bodyJson(req);
+    var sGroup = sBody && sBody.groupId ? String(sBody.groupId) : '';
+    var sCreated = sBody && sBody.created !== undefined && sBody.created !== null ? String(sBody.created) : '';
+    var sText = sBody && sBody.text !== undefined && sBody.text !== null ? String(sBody.text) : '';
+    if (!sGroup || !sCreated || !sText) return sendJson(res, 400, { error: 'invio non indicato' });
+    var sOriginal = (state.notifications || []).find(function (n) {
+      return !!(n && n.meta && String(n.meta.group || '') === sGroup &&
+        String(n.created || '') === sCreated && String(n.text || '') === sText);
+    });
+    if (!sOriginal) return sendJson(res, 404, { error: 'invio non trovato' });
+    var sEntry = (state.groups || []).find(function (g) { return g.id === sGroup; });
+    if (!sEntry) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    var sKind = sOriginal.kind === 'email' ? 'email' : 'message';
+    var sChannels = Array.isArray(sOriginal.meta.channels)
+      ? sOriginal.meta.channels.filter(function (c) {
+          return ['email', 'telegram', 'whatsapp'].indexOf(c) >= 0;
+        })
+      : groupChannelsChosen(null, sKind);
+    /* Prima le notifiche in app salvate, poi le copie esterne: un salvataggio
+       fallito non lascia un messaggio già uscito senza il suo invio. */
+    var sBeforeList = state.notifications;
+    var sBeforeUpdated = state.updatedAt;
+    var sCreatedNotifs = sendNotification(sKind, sEntry.ids || [], sOriginal.text,
+      { group: sEntry.id, from: 'coach', channels: sChannels });
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.notifications = sBeforeList;
+      state.updatedAt = sBeforeUpdated;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    var sDelivered = await deliverGroupChannels(sEntry, sOriginal.text, sChannels, sKind);
+    return sendJson(res, 200, {
+      ok: true, sent: sCreatedNotifs.length, notifications: sCreatedNotifs,
+      delivered: sDelivered, channels: sChannels
+    });
   }
 
   /* Notifiche per l'atleta loggato */

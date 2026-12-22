@@ -237,7 +237,7 @@ test('nel riquadro «Notifiche recenti» ogni invio a un gruppo ha «Ritira non 
   assert.match(source, /var key = notifBatchKey\(n\);/, 'il raggruppamento usa la stessa chiave');
   assert.match(source, /data-notif-withdraw="' \+ esc\(batch\.key\) \+ '"/, 'ogni invio a un gruppo ha il pulsante per ritirare');
   assert.match(source, /Ritira non lette/, 'il pulsante dice cosa ritira');
-  assert.match(source, /\(groupSend \? '<button type="button" class="btn ghost sm" data-notif-withdraw=/, 'solo l’invio a un gruppo si ritira');
+  assert.match(source, /\(groupSend \? '<button type="button" class="btn ghost sm" data-notif-resend="[^]*?data-notif-withdraw=/, 'solo l’invio a un gruppo si ritira');
   assert.match(source, /function withdrawNotifBatch\(el\) \{/, 'manca il ritiro nel client');
   assert.match(source, /api\('POST', '\/api\/notify-group\/withdraw', \{/, 'il client chiama la rotta del ritiro');
   assert.match(source, /groupId: item\.meta\.group,\s*\n\s*created: item\.created,\s*\n\s*text: item\.text/, 'il client indica l’invio da ritirare');
