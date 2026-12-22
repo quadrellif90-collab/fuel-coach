@@ -5,6 +5,16 @@ Per il lavoro successivo alla base 5.69.1, consultare il
 [backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
 riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 22/12/2026 — 5.116.0.** Corretti cinque difetti trovati dal
+controllo sui messaggi ai gruppi: F-069 (la copia esterna va solo a chi ha
+acceso il canale), F-070 (un’ora passata non diventa un invio immediato),
+F-071 (si salva prima di mandare le copie, senza doppioni), F-072 (un gruppo
+eliminato porta via le sue programmazioni), F-073 (l’ora si calcola a Roma,
+non nel fuso del processo). Tutti in `audit/FINDINGS.md` con prova e rilascio
+5.116.0. Nessun fronte nuovo da verificare: restano i quattro lavori di
+prodotto in roadmap e la passata di UI/UX/design descritta in
+[`Docs/PASSO-AGENTE-PC.md`](../Docs/PASSO-AGENTE-PC.md).
+
 **Revisione UI chiusa in 5.66.2.** F-048–F-050 sono corretti e tenuti chiusi da
 prove eseguite, non da correzioni in attesa: la suite browser è stata eseguita
 qui con Chromium 1234 e WebKit 2215, 50 prove verdi (25 per motore) sui quattro
