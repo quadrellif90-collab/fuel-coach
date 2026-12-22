@@ -62,7 +62,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.132.0';
+let APP_VERSION = '5.133.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2737,6 +2737,7 @@ function pushSubscriptions() {
    nutrizionista, nutricoach, amministratore dello staff), l'atleta, oppure
    l'account storico coach/amministratore senza riga staff. È lo stesso
    identificativo che usano le notifiche in-app (`pushNotificationTo`). */
+const pushTestLast = new Map();
 function pushTargetOf(sess) {
   if (!sess) return '';
   if (sess.staffId) return String(sess.staffId);
@@ -6352,6 +6353,34 @@ async function api(req, res, pathname, searchParams) {
     }
     audit(auditFrom(req, sess, 'push.unsubscribe', target, { ok: true, removed: removed }));
     return sendJson(res, 200, { ok: true, removed: removed, subscribed: still });
+  }
+
+
+  /* Avviso di prova a se stessi: serve a dimostrare la consegna ad app
+     chiusa senza un secondo account. Ritardo fino a 60 secondi per dare
+     il tempo di chiudere l'app; una prova al minuto per persona. */
+  if (pathname === '/api/push/test' && req.method === 'POST') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    const target = pushTargetOf(sess);
+    if (!target) return sendJson(res, 404, { error: 'profilo non trovato' });
+    const rows = pushSubscriptions().filter(function (row) { return row && pushMatches(row, target); });
+    if (!rows.length) return sendJson(res, 409, { error: 'nessun avviso attivo su questo account: prima tocca Attiva' });
+    const body = (await bodyJson(req)) || {};
+    const delay = Math.max(0, Math.min(60, Number(body.delaySeconds) || 0));
+    const now = Date.now();
+    if (pushTestLast.get(target) && now - pushTestLast.get(target) < 60000) {
+      return sendJson(res, 429, { error: 'prova già inviata: aspetta un minuto' });
+    }
+    pushTestLast.set(target, now);
+    const send = function () {
+      const item = pushNotificationTo('test', target,
+        'Avviso di prova Fuel Coach: se lo leggi ad app chiusa, le notifiche funzionano.',
+        { test: true }, true);
+      void sendPushForNotification(item);
+    };
+    if (delay > 0) setTimeout(send, delay * 1000); else send();
+    audit(auditFrom(req, sess, 'push.test', target, { subscriptions: rows.length, delaySeconds: delay }));
+    return sendJson(res, 200, { ok: true, subscriptions: rows.length, delaySeconds: delay });
   }
 
   /* Opzioni e contatti personali: ogni lato configura i propri canali. */

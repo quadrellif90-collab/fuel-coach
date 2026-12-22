@@ -385,7 +385,8 @@
           : 'Con l’app aperta gli avvisi restano nell’app. Attivali qui per riceverli anche ad app chiusa: il browser chiederà il permesso. Su iPhone serve l’app aggiunta alla schermata Home (iOS 16.4).' +
             (other ? ' Sono già attivi su un altro browser.' : ''))) + '</div></div>' +
       (supported && data.key
-        ? '<button class="btn sm' + (local ? ' ghost' : '') + '" data-act="x-push-toggle">' + (local ? 'Disattiva' : 'Attiva') + '</button>'
+        ? '<button class="btn sm' + (local ? ' ghost' : '') + '" data-act="x-push-toggle">' + (local ? 'Disattiva' : 'Attiva') + '</button>' +
+          (local ? ' <button class="btn sm" data-act="x-push-test">Avviso di prova tra 15 s</button>' : '')
         : '') +
       '</div>';
   }
@@ -997,6 +998,11 @@
     else if (name === 'x-telegram-unlink') telegramUnlink();
     else if (name === 'x-notify-settings') soundModal();
     else if (name === 'x-push-toggle') { if ((pushCache || {}).local) disablePush(); else enablePush(); }
+    else if (name === 'x-push-test') {
+      api('POST', '/api/push/test', { delaySeconds: 15 }).then(function (r) {
+        X.toast('Avviso di prova tra ' + r.delaySeconds + ' secondi: chiudi l’app e aspetta');
+      }).catch(function (e) { X.toast(e.message || 'Prova non riuscita', true); });
+    }
     else if (name === 'x-push-lost-enable') enablePush();
     else if (name === 'x-sound-save') { X.savePrefs(readSoundPrefs()); FC.util.closeModal(); X.toast('Preferenze salvate'); }
     else if (name === 'x-sound-test') { X.savePrefs(readSoundPrefs()); X.playSound(); }

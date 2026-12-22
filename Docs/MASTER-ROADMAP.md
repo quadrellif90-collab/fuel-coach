@@ -116,5 +116,7 @@ Debiti e rischi concreti:
   suite 1114/1114, pubblicata (`fc10616`) e verificata live.
 - **5.131.0** (2026-12-22): focus settimanale e medaglie (gap FoodCoach 5),
   suite 1116/1116, pubblicata (`e6b1b65`) e verificata live.
-- **5.132.0**: prova isolamento e metriche pilota (gap FoodCoach 6, gate in corso).
+- **5.132.0** (2026-12-22): prova isolamento e metriche pilota (gap FoodCoach 6),
+  suite 1117/1117, pubblicata (`90fad7f`) e verificata live.
+- **5.133.0**: avviso di prova push (gap FoodCoach 3, gate in corso).
   P0 manuali richiedono account/decisioni del titolare.

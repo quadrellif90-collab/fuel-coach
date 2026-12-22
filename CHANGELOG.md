@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.133.0
+
+- Avviso di prova push (gap FoodCoach 3): pulsante «Avviso di prova tra 15 s» accanto agli avvisi sul telefono, per dimostrare la consegna ad app chiusa senza un secondo account. Il server invia solo alle proprie sottoscrizioni, una prova al minuto, ritardo fino a 60 secondi. La prova reale su iPhone resta da fare sul dispositivo.
+
 ## 5.132.0
 
 - Pilota e isolamento (gap FoodCoach 6): prova automatica di isolamento — un atleta non legge né scrive dati di un altro sulle rotte principali e il suo stato non contiene altri atleti. Metriche pilota aggregate solo staff con tasso di attività, mediana giorni di diario, giorni adattati e focus scelti. Documenti commerciale e pilota aggiornati con i gap chiusi il 22/12/2026 e i gate che restano a Filippo (modello, hosting sempre acceso, DPIA, pagamenti, reclutamento).
