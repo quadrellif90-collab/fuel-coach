@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.118.0
+
+- Sulla scheda di ogni gruppo l’ultimo invio dice quanti atleti non l’hanno ancora letto («2 da leggere», oppure «tutto letto» quando l’hanno letto tutti); il tocco sull’ultimo invio apre l’elenco «Chi ha letto l’invio». Il conteggio si aggiorna quando gli atleti leggono e gli invii degli altri gruppi non lo cambiano.
+
 ## 5.117.0
 
 - Nel riquadro «Notifiche recenti» del coach un selettore «Gruppo» filtra gli invii per gruppo: con «Tutti i gruppi» si vedono tutti gli invii come prima, scegliendo un gruppo si vedono solo i suoi, al massimo gli ultimi venti e dal più recente; senza invii per quel gruppo lo dice. Il filtro vive solo a schermo, si azzera ricaricando l’app e non cancella niente.

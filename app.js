@@ -2794,6 +2794,25 @@
     return batches.slice(-20).reverse();
   }
 
+  /* L'ultimo invio di un gruppo: quello con l'ora di creazione più recente
+     fra gli invii di quel gruppo (a pari ora, l'ultimo nell'elenco). Senza
+     invii per il gruppo non c'è un ultimo invio. Legge soltanto. */
+  function notifLastGroupBatch(list, groupId) {
+    var last = null;
+    notifBatches(list).forEach(function (batch) {
+      if (!(batch.item.meta && batch.item.meta.group === groupId)) return;
+      if (!last || Number(batch.item.created || 0) >= Number(last.item.created || 0)) last = batch;
+    });
+    return last;
+  }
+
+  /* Quanti non hanno ancora letto un invio: «2 da leggere», oppure «tutto
+     letto» quando l'hanno letto tutti i destinatari. */
+  function notifUnreadText(batch) {
+    var unread = batch.count - batch.read;
+    return unread > 0 ? unread + ' da leggere' : 'tutto letto';
+  }
+
   /* La chiave di un invio a un gruppo: stessa ora, stesso gruppo e stesso
      testo. Serve al raggruppamento e al ritiro delle non lette. */
   function notifBatchKey(n) {
@@ -2909,6 +2928,24 @@
           '<div class="hint">' + esc(item.scheduledDate || '') + ' · ' + esc(item.scheduledTime || '') + '</div></span>' +
           '<button class="btn ghost sm" type="button" data-group-sched-cancel="' + esc(item.id) + '">Annulla programmazione</button></div>';
       }).join('') : '';
+      /* L'ultimo invio del gruppo dice quanti non l'hanno ancora letto
+         («2 da leggere» / «tutto letto»); il tocco apre l'elenco «Chi ha
+         letto l'invio». Senza invii non si mostra niente. */
+      var lastBatch = notifLastGroupBatch(notifs, g.id);
+      var lastRow = '';
+      if (lastBatch) {
+        var lastText = String(lastBatch.item.text || '');
+        var lastDate = lastBatch.item.created
+          ? new Date(lastBatch.item.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+          : '';
+        lastRow = '<div class="row wrap" style="align-items:center;gap:8px;margin-top:10px">' +
+          '<button type="button" data-notif-batch="' + esc(lastBatch.key) + '" data-group-last-send="' + esc(g.id) + '" ' +
+          'style="all:unset;display:block;flex:1 1 200px;min-width:0;text-align:left;cursor:pointer;color:inherit;font:inherit">' +
+          '<span class="hint"><b>Ultimo invio:</b> ' + esc(lastText.slice(0, 80)) + (lastText.length > 80 ? '…' : '') +
+          (lastDate ? ' · ' + esc(lastDate) : '') + '</span></button>' +
+          '<span class="chip' + (lastBatch.read >= lastBatch.count ? ' ok' : '') + '">' +
+          esc(notifUnreadText(lastBatch)) + '</span></div>';
+      }
       return '<div class="card" data-group-id="' + esc(g.id) + '">' +
         '<div class="card-head"><div><h2>' + esc(g.name) + '</h2><div class="hint">' + members.length + ' atleti</div></div>' +
         '<div class="row wrap">' +
@@ -2917,7 +2954,7 @@
         '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
-        schedRows +
+        schedRows + lastRow +
         (avail.length ? '<div class="row wrap" style="margin-top:10px"><span class="hint">Aggiungi:</span>' +
           avail.map(function (a) {
             return '<button class="btn ghost sm" data-group-add-ath="' + esc(g.id) + '|' + esc(a.id) + '">+ ' + esc(a.name) + '</button>';
