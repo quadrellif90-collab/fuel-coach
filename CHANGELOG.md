@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.132.0
+
+- Pilota e isolamento (gap FoodCoach 6): prova automatica di isolamento — un atleta non legge né scrive dati di un altro sulle rotte principali e il suo stato non contiene altri atleti. Metriche pilota aggregate solo staff con tasso di attività, mediana giorni di diario, giorni adattati e focus scelti. Documenti commerciale e pilota aggiornati con i gap chiusi il 22/12/2026 e i gate che restano a Filippo (modello, hosting sempre acceso, DPIA, pagamenti, reclutamento).
+
 ## 5.131.0
 
 - Focus e medaglie (gap FoodCoach 5): l'atleta sceglie un focus settimanale (diario completo, proteine a target, idratazione, check-in) e il progresso viene dai dati veri della settimana, con peso mancante dichiarato invece di stimato. Medaglie bronzo/argento/oro su costanza diario, pasti registrati, idratazione, check-in e giorni adattati, con prossimo livello dichiarato. L'AI coach resta l'assistente esistente con chiavi dell'utente: nessun modello a pagamento aggiunto.

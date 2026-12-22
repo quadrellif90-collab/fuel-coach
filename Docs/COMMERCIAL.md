@@ -1,5 +1,13 @@
 # Servizio a pagamento — cosa serve davvero prima del primo cliente
 
+> Aggiornamento 22/12/2026 (5.132.0): chiusi in codice pasti rimanenti
+> adattivi, carico automatico da seduta sincronizzata, registrazione lampo,
+> libreria ricette performance (62), focus/medaglie e prova di isolamento
+> atleta (`test/isolation-proof.test.js`). Restano decisioni e gate di
+> Filippo: modello commerciale tra i tre sotto, hosting sempre acceso e
+> monitoraggio esterno, DPIA/registro, pagamenti e fatturazione, supporto
+> dichiarato, reclutamento pilota. Nessun prezzo è stato inventato qui.
+
 Questo file non è un piano di marketing: è l'elenco di ciò che **manca nel
 codice e nell'infrastruttura** per vendere Fuel Coach, con quello che oggi c'è e
 quello che non c'è. Le cifre di costo sono da verificare: qui non sono prezzi.

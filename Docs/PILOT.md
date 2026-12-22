@@ -1,6 +1,6 @@
 # Fuel Coach — prova assistita e pilota commerciale
 
-Stato: protocollo pronto; reclutamento, sessioni reali e accordi non ancora eseguiti.
+Stato: protocollo pronto; reclutamento, sessioni reali e accordi non ancora eseguiti. Metriche aggregate disponibili solo staff in `/api/product/pilot`: atleti attivi 7 giorni e tasso, mediana giorni di diario, giorni adattati confermati, focus scelti, tempi autovalutati per attività.
 Non sono stati inventati partecipanti, osservazioni, prezzi o risultati.
 
 ## Prova di usabilità (punto 14)
