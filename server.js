@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.125.0';
+let APP_VERSION = '5.126.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6681,6 +6681,28 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, groups: state.groups, cancelled: dCancelled });
   }
 
+
+
+  if (pathname === '/api/groups/shopping' && req.method === 'GET') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo lo staff' });
+    var sGroup = (state.groups || []).find(function (g) { return g.id === url.searchParams.get('groupId'); });
+    if (!sGroup) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    var sIndexRaw = url.searchParams.get('index');
+    var sIndex = sIndexRaw === null || sIndexRaw === '' ? null : Number(sIndexRaw);
+    if (sIndex !== null && (!Number.isInteger(sIndex) || sIndex < 0 || sIndex > 6)) {
+      return sendJson(res, 400, { error: 'giorno non valido' });
+    }
+    var sMembers = (sGroup.ids || []).map(function (id) {
+      return (state.athletes || []).find(function (a) { return a.id === id; });
+    }).filter(Boolean);
+    var sList = nutritionBook.groupShoppingList(sMembers, state.schemes, state.foods, {
+      presets: nutritionBook.normalizePresets(state.nutritionPresets, state.schemes),
+      index: sIndex
+    });
+    return sendJson(res, 200, Object.assign({ ok: true, groupId: sGroup.id, groupName: sGroup.name }, sList, {
+      text: nutritionBook.shoppingText(sList)
+    }));
+  }
 
   /* Piano collettivo del gruppo con eccezioni: anteprima con differenze
      individuali, poi una conferma applica lo schema al giorno scelto per

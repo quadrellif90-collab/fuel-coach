@@ -3048,6 +3048,7 @@
         '<button class="btn ghost sm danger" data-group-del="' + esc(g.id) + '">Elimina</button>' +
         '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
         (can('plans:write') ? '<button class="btn ghost sm" data-group-plan="' + esc(g.id) + '">Piano collettivo</button>' : '') +
+        '<button class="btn ghost sm" data-group-shopping="' + esc(g.id) + '">Lista spesa gruppo</button>' +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
         schedRows + lastRow +
@@ -3642,6 +3643,55 @@
         render();
         toast('Piano collettivo applicato a ' + r.updated + ' atleti (' + r.changed + ' cambiati, ' + r.excluded + ' eccezioni)');
       }).catch(function (e) { el.disabled = false; toast(e.message || 'Applicazione non riuscita', true); });
+  }
+
+
+  /* Lista della spesa aggregata del gruppo (chef/buffet): settimana o un
+     giorno, quantità sommate e allergeni dichiarati in vista. */
+  function groupShoppingModal(groupId) {
+    var group = (S.groups || []).find(function (g) { return g.id === groupId; });
+    if (!group) return;
+    var dayOptions = '<option value="">Settimana intera</option>' + DAYS_FULL.map(function (name, i) {
+      return '<option value="' + i + '">' + esc(name) + '</option>';
+    }).join('');
+    openModal(
+      '<div class="row between"><div><span class="chip">Gruppo</span><h2 style="margin-top:8px">Lista spesa · ' + esc(group.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<label class="field"><span>Periodo</span><select class="input" id="groupShoppingDay">' + dayOptions + '</select></label>' +
+      '<div id="groupShoppingList" aria-live="polite"><div class="empty">Carico la lista aggregata…</div></div>' +
+      '<div class="row wrap" style="justify-content:flex-end;gap:8px">' +
+      '<button class="btn" data-close>Chiudi</button>' +
+      '<button class="btn ghost" data-group-shopping-load="' + esc(groupId) + '">Aggiorna</button>' +
+      '<button class="btn primary" data-group-shopping-copy>Copia lista</button>' +
+      '</div></div>',
+      'Lista spesa gruppo'
+    );
+    groupShoppingLoad(groupId);
+  }
+
+  function groupShoppingLoad(groupId) {
+    var day = ($('#groupShoppingDay') || {}).value;
+    var query = '/api/groups/shopping?groupId=' + encodeURIComponent(groupId) +
+      (day === '' || day == null ? '' : '&index=' + encodeURIComponent(day));
+    api('GET', query).then(function (r) {
+      var host = $('#groupShoppingList');
+      if (!host) return;
+      host.setAttribute('data-shopping-text', r.text || '');
+      var allergenNames = Object.keys(r.allergens || {});
+      var allergenHtml = allergenNames.length
+        ? '<p><b>Allergeni dichiarati:</b> ' + allergenNames.map(function (name) {
+            return esc(name) + ' (' + esc((r.allergens[name] || []).join(', ')) + ')';
+          }).join(' · ') + '</p>'
+        : '<p class="hint">Nessun allergene dichiarato dai membri.</p>';
+      host.innerHTML = '<p class="hint">' + r.members + ' atleti · ' + (r.items || []).length + ' alimenti</p>' +
+        allergenHtml +
+        ((r.items || []).length ? (r.items || []).map(function (item) {
+          return '<div class="list-row"><div class="grow"><b>' + esc(item.name) + '</b>' +
+            '<div class="hint">' + esc(item.category) + '</div></div>' +
+            '<span class="chip">' + item.grams + ' ' + esc(item.unit) + '</span></div>';
+        }).join('') : '<div class="empty">Nessun alimento: nessun piano assegnato nel periodo.</div>');
+    }).catch(function (e) { toast(e.message || 'Lista non riuscita', true); });
   }
 
   function hydrationCard(a) {
@@ -4324,6 +4374,19 @@
     if (groupPlanPreviewBtn) { groupPlanPreview(groupPlanPreviewBtn); return; }
     var groupPlanConfirmBtn = t.closest('[data-group-plan-confirm]');
     if (groupPlanConfirmBtn) { groupPlanConfirm(groupPlanConfirmBtn); return; }
+    var groupShopping = t.closest('[data-group-shopping]');
+    if (groupShopping) { groupShoppingModal(groupShopping.getAttribute('data-group-shopping')); return; }
+    var groupShoppingLoadBtn = t.closest('[data-group-shopping-load]');
+    if (groupShoppingLoadBtn) { groupShoppingLoad(groupShoppingLoadBtn.getAttribute('data-group-shopping-load')); return; }
+    var groupShoppingCopy = t.closest('[data-group-shopping-copy]');
+    if (groupShoppingCopy) {
+      var shoppingHost = $('#groupShoppingList');
+      var shoppingText = shoppingHost ? shoppingHost.getAttribute('data-shopping-text') || '' : '';
+      if (navigator.clipboard && shoppingText) {
+        navigator.clipboard.writeText(shoppingText).then(function () { toast('Lista copiata'); });
+      } else toast('Lista non ancora pronta', true);
+      return;
+    }
 
     var groupSchedCancel = t.closest('[data-group-sched-cancel]');
     if (groupSchedCancel) { cancelScheduledGroup(groupSchedCancel); return; }

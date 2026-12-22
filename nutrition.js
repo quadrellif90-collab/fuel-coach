@@ -190,6 +190,63 @@ function shoppingList(athlete, schemes, foods, options) {
   return { items: items, groups: groups, days: days, unknown: unknown };
 }
 
+
+/* Lista della spesa aggregata del gruppo (chef/buffet): somma le liste dei
+   membri, settimana intera o un solo giorno. Gli allergeni dichiarati dai
+   membri restano elencati a parte: chi cucina deve vederli, non dedurli. */
+function groupShoppingList(athletes, schemes, foods, options) {
+  const opts = options || {};
+  const index = Number.isInteger(opts.index) && opts.index >= 0 && opts.index <= 6 ? opts.index : null;
+  const totals = {};
+  const allergens = {};
+  let members = 0;
+  (Array.isArray(athletes) ? athletes : []).forEach(function (athlete) {
+    if (!athlete) return;
+    members += 1;
+    normalizeAllergens(athlete.allergens).forEach(function (name) {
+      if (!allergens[name]) allergens[name] = [];
+      allergens[name].push(String(athlete.name || athlete.id || ''));
+    });
+    const week = effectiveWeek(athlete, schemes, opts.presets);
+    const ids = index === null ? week : [week[index]];
+    ids.forEach(function (id) {
+      const scheme = schemeOf(schemes, id);
+      if (!scheme) return;
+      (scheme.meals || []).forEach(function (meal) {
+        (meal && meal.items || []).forEach(function (item) {
+          const foodId = String((item && item.foodId) || '');
+          const grams = Number(item && item.grams) || 0;
+          if (!foodId || grams <= 0) return;
+          totals[foodId] = (totals[foodId] || 0) + grams;
+        });
+      });
+    });
+  });
+  const byId = {};
+  (Array.isArray(foods) ? foods : []).forEach(function (f) { if (f && f.id) byId[f.id] = f; });
+  const unknown = [];
+  const items = Object.keys(totals).map(function (foodId) {
+    const food = byId[foodId];
+    if (!food) { unknown.push(foodId); return null; }
+    return {
+      foodId: foodId,
+      name: String(food.name || foodId),
+      category: String(food.category || food.cat || 'Altro'),
+      grams: Math.round(totals[foodId]),
+      unit: food.unit === 'ml' ? 'ml' : 'g'
+    };
+  }).filter(Boolean).sort(function (a, b) {
+    if (a.category !== b.category) return String(a.category).localeCompare(String(b.category), 'it');
+    return a.name.localeCompare(b.name, 'it');
+  });
+  const groups = {};
+  items.forEach(function (item) {
+    if (!groups[item.category]) groups[item.category] = [];
+    groups[item.category].push(item);
+  });
+  return { items: items, groups: groups, members: members, index: index, allergens: allergens, unknown: unknown };
+}
+
 /* Testo della lista, per copiarla o stamparla: una riga per alimento, divisa
    per reparto del supermercato. */
 function shoppingText(list) {
@@ -337,5 +394,6 @@ module.exports = {
   transitionReview: transitionReview,
   applyMenu: applyMenu,
   shoppingList: shoppingList,
+  groupShoppingList: groupShoppingList,
   shoppingText: shoppingText
 };

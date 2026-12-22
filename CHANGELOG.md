@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.126.0
+
+- Lista della spesa aggregata del gruppo per chef e buffet: dalla scheda del gruppo si sceglie settimana intera o un singolo giorno e si vedono quantità sommate per tutti i membri, divise per reparto, con gli allergeni dichiarati dai membri in vista e la lista pronta da copiare.
+
 ## 5.125.0
 
 - Piano collettivo del gruppo con eccezioni: dalla scheda del gruppo, chi decide la nutrizione sceglie giorno e schema, guarda l'anteprima con le differenze per atleta (schema attuale, modalità, chi cambia), toglie la spunta alle eccezioni e conferma una volta. Solo i membri non esclusi ricevono lo schema per quel giorno (dieta fissata) e una notifica in app se cambia; fuori gruppo ed esclusi restano intatti, un salvataggio fallito rimette tutto com'era.

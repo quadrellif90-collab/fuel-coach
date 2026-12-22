@@ -100,5 +100,7 @@ Debiti e rischi concreti:
   (`/healthz` 5.123.0 ready, `/opsz` ok, repo pulita allineata).
 - **5.124.0** (2026-12-22): FC-P1-1 promemoria automatico ai non lettori,
   suite 1104/1104, pubblicata (`6b115ac`) e verificata live.
-- **5.125.0**: FC-P3-1 piano collettivo gruppo con eccezioni (gate in corso).
+- **5.125.0** (2026-12-22): FC-P3-1 piano collettivo gruppo con eccezioni,
+  suite 1106/1106, pubblicata (`75932a4`) e verificata live.
+- **5.126.0**: FC-P3-2 lista spesa aggregata gruppo/chef (gate in corso).
   P0 manuali richiedono account/decisioni del titolare.
