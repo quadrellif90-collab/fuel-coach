@@ -3081,7 +3081,8 @@
       }
       var rowBody = '<b>' + esc(n.text.slice(0, 80)) + (n.text.length > 80 ? '…' : '') + '</b>' +
         '<div class="hint">' + esc(n.kind) + groupName + ' · ' + esc(dateStr) + ' · ' + batch.count +
-        (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) + '</div>';
+        (batch.count === 1 ? ' destinatario' : ' destinatari') + notifReadText(batch, n) +
+        (n.meta && n.meta.remindedAt ? ' · promemoria ai non lettori inviato' : '') + '</div>';
       /* Il tocco su un invio a un gruppo apre l'elenco degli atleti del gruppo
          con «letto» o «non letto»; l'apertura non cambia il gruppo né le
          notifiche. Accanto ci sono «Reinvia», che dopo conferma rimanda lo

@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.124.0
+
+- Promemoria automatico ai non lettori dei gruppi: dopo 4 ore dall'invio, chi non ha ancora letto riceve un solo sollecito in app (con copia Web Push e sui canali esterni già scelti per quell'invio, solo verso chi li ha attivati), mai di notte tra le 22 e le 7, mai per gli invii ritirati o più vecchi di sette giorni, mai due volte. Nelle «Notifiche recenti» l'invio dice quando il promemoria è partito. Il salvataggio precede copie e push: un errore non sollecita nessuno.
+
 ## 5.123.0
 
 - Pasti rimanenti, seconda fetta: cambio seduta e vista coach. Cambiare il carico di oggi registra il cambio seduta (da chi, da quale carico a quale) e fa scattare la proposta anche senza diario: l'obiettivo segue il carico vero di oggi e, se la dieta è fissata, la proposta colma la divergenza tra piano assegnato e nuovo obiettivo; con diario, scarto del diario e divergenza del piano si sommano senza doppioni. Nella scheda atleta il coach vede «Giorno operativo e pasti rimanenti» con obiettivo, pianificate, registrate, cambio seduta, stato della proposta, conferma/rifiuto per l'atleta, annullamento e storico degli ultimi adattamenti; la coda di attenzione segnala seduta cambiata oggi e adattamento confermato.

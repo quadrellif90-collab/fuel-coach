@@ -61,7 +61,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.123.0';
+let APP_VERSION = '5.124.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2504,6 +2504,78 @@ async function runScheduledGroupMessages(now) {
   return pending.length;
 }
 
+
+/* Promemoria automatico ai non lettori di un invio a un gruppo: dopo la
+   soglia (4 ore, FC_GROUP_REMINDER_MINUTES per le prove) chi non ha letto
+   riceve un solo sollecito, mai di notte (22–7 Europe/Rome), mai per invii
+   ritirati o più vecchi di sette giorni. Si salva prima delle copie
+   esterne e della Web Push: un salvataggio fallito non sollecita nessuno. */
+async function runGroupUnreadReminders(now) {
+  if (!state || !storageReady) return 0;
+  const minutes = Number(process.env.FC_GROUP_REMINDER_MINUTES);
+  const thresholdMs = (Number.isFinite(minutes) && minutes >= 0 ? minutes : 240) * 60000;
+  const hour = romeParts(new Date(now)).hour;
+  if ((hour >= 22 || hour < 7) && process.env.FC_GROUP_REMINDER_FORCE !== '1') return 0;
+  const batches = new Map();
+  (state.notifications || []).forEach(function (n) {
+    if (!n || !n.meta || !n.meta.group) return;
+    if (n.kind !== 'message' && n.kind !== 'email') return;
+    const created = Number(n.created) || 0;
+    if (!created || created > now - thresholdMs || created < now - 7 * 86400000) return;
+    const key = created + '|' + n.meta.group + '|' + String(n.text || '');
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(n);
+  });
+  const due = [];
+  batches.forEach(function (batch) {
+    if (batch.some(function (n) { return n.meta.withdrawn || n.meta.remindedAt; })) return;
+    const unread = batch.filter(function (n) { return !n.read; });
+    if (unread.length) due.push({ batch: batch, unread: unread });
+  });
+  if (!due.length) return 0;
+  const beforeNotifs = (state.notifications || []).slice();
+  const beforeMeta = due.flatMap(function (row) {
+    return row.batch.map(function (n) { return { n: n, meta: n.meta }; });
+  });
+  const beforeUpdated = state.updatedAt;
+  const created = [];
+  due.forEach(function (row) {
+    const first = row.batch[0];
+    const group = (state.groups || []).find(function (g) { return g.id === first.meta.group; });
+    const snippet = String(first.text || '').slice(0, 120);
+    const text = 'Promemoria: messaggio del coach da leggere' + (group ? ' · ' + group.name : '') +
+      ' — «' + snippet + (String(first.text || '').length > 120 ? '…' : '') + '»';
+    row.batch.forEach(function (n) { n.meta = Object.assign({}, n.meta, { remindedAt: now }); });
+    row.unread.forEach(function (n) {
+      const item = pushNotificationTo('group-reminder', n.to, text, {
+        group: first.meta.group, batchCreated: first.created, batchText: first.text
+      }, true);
+      if (item) created.push({ item: item, original: first });
+    });
+  });
+  state.updatedAt = Date.now();
+  if (!(await persist())) {
+    state.notifications = beforeNotifs;
+    beforeMeta.forEach(function (row) { row.n.meta = row.meta; });
+    state.updatedAt = beforeUpdated;
+    return 0;
+  }
+  for (const row of created) {
+    void sendPushForNotification(row.item);
+    try {
+      await deliverGroupChannels(
+        { id: row.original.meta.group, ids: [row.item.to], name: '' },
+        row.item.text,
+        Array.isArray(row.original.meta.channels) ? row.original.meta.channels : [],
+        row.original.kind
+      );
+    } catch (e) {
+      console.error('Promemoria non lettori, copie esterne: ' + ((e && e.message) || e));
+    }
+  }
+  return created.length;
+}
+
 function contactOfAthlete(athlete) {
   if (!athlete) return null;
   if (!athlete.contact || typeof athlete.contact !== 'object') {
@@ -3331,6 +3403,7 @@ async function runScheduledWork(options) {
      guardi cosa è scaduto. */
   const prunedSched = pruneScheduledNotifs();
   const scheduledMsgs = await runScheduledGroupMessages(now);
+  const groupReminders = await runGroupUnreadReminders(now);
   const reminders = runCalendarReminders(now);
   const expiries = runExpiryReminders(now);
   const assistantExpiry = assistantRoutes.runExpiryReminders({
@@ -3394,7 +3467,7 @@ async function runScheduledWork(options) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, prunedSched: prunedSched, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, groupReminders: groupReminders, prunedSched: prunedSched, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);

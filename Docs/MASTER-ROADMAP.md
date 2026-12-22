@@ -1,0 +1,102 @@
+# Fuel Coach — Master Roadmap (ciclo continuo)
+
+Aggiornata 2026-12-22. Metodo: Zero Drift / Zero Downtime — verità su
+ipotesi, gate obbligatorio prima del rilascio, stato sempre allineato
+(repo, CI, host, database, configurazioni, documenti), pubblicazione solo
+di ciò che è verde, verifica live dopo ogni deploy.
+
+## Fase 0 — Baseline verificata (2026-12-22)
+
+- Repo `quadrellif90-collab/fuel-coach`, `main` = produzione Render
+  `fuel-coach.onrender.com`, checkout locale pulito e allineato.
+- Stack: Node ≥20 senza dipendenze runtime (zero pacchetti), vanilla JS,
+  Docker su Render, archivio su Supabase (schema v18), email Resend.
+- 399 file, ~83k righe JS, 176 file di test, suite **1102/1102**,
+  copertura righe **85,3%** alla 5.123.0.
+- Gate di rilascio esistente: syntax check, secrets-check, audit-plan,
+  audit-routes, verify-backup-restore, suite completa con copertura;
+  build Docker di produzione come cancello del deploy.
+- Allineamento verificabile: `npm run sync:status` (GitHub, produzione;
+  Render/Supabase/Resend richiedono chiavi di lettura non configurate in
+  questa sessione: dichiarato, non presunto).
+- Roadmap storica `ROADMAP.md`: 79/91 chiusi; i 12 aperti sono tutti
+  **manuali** (monitoraggio esterno, restore su installazione di prova,
+  notifiche fuori app provate, DPIA, modello di vendita, pagamenti,
+  supporto, menu ristorante, isolamento per cliente).
+- Backlog di completamento `Docs/BACKLOG-COMPLETAMENTO.md`: attività
+  09–11 (giorno operativo, pasti rimanenti, conferma) avviate e in gran
+  parte consegnate in 5.122.0–5.123.0.
+
+## Fase 1 — Audit sintetico
+
+Punti forti verificati: zero dipendenze (superficie di attacco minima),
+logica pura condivisa server/client, permessi decisi dal server, prove
+HTTP reali, backup con ripristino verificato, UI accessibile e 320 px.
+
+Debiti e rischi concreti:
+
+1. **Suite browser Docker non eseguibile in questo ambiente**: la UI è
+   provata da test statici e HTTP, non da screenshot Chromium/WebKit.
+2. **Notifiche fuori app non provate end-to-end** su dispositivi reali
+   (M3-06): Web Push, Telegram, WhatsApp dichiarati, non dimostrati.
+3. **Monitoraggio esterno assente** (M1-03): una sosta Render si scopre
+   a mano; `sync:status` non ha chiavi di lettura per Render/Supabase.
+4. **File monolite**: `app.js` ~6.900 righe, `server.js` ~9.300 righe;
+   moduli puri già estratti, ma la navigazione resta costosa.
+5. **Integrazioni non provate su account reali** (Strava, Intervals.icu,
+   Garmin): sync/refresh/revoca da dimostrare.
+6. **Validazione sul campo assente**: nessun pilota osservato, metriche
+   di registrazione pasto non misurate su atleti veri.
+7. **Commerciale indefinito**: isolamento per cliente, pagamenti,
+   supporto, DPIA (M2-04, M4-03, M5-*).
+
+## Fase 2 — Roadmap operativa a wave
+
+### Wave P0 — Sicurezza operativa e uptime
+
+| ID | Obiettivo | Ambito | DoD | Rollback |
+| --- | --- | --- | --- | --- |
+| FC-P0-1 | Monitoraggio esterno gratuito su `/healthz` + `/opsz` con avviso | Ops | Sonda esterna attiva, avviso ricevuto in prova | Disattivare sonda |
+| FC-P0-2 | Chiavi di lettura in `sync:status` (Render/Supabase/Resend) | Ops | Registro allineamento completo senza segreti in repo | Rimuovere variabili |
+| FC-P0-3 | Restore di copia vecchia su installazione isolata (M1-04) | Ops | Tempi e conteggi misurati, documento aggiornato | Ambiente usa e getta |
+| FC-P0-4 | Prove notifiche fuori app su dispositivi reali (M3-06) | Prodotto | Esito per canale iOS/Android registrato | Nessun cambio codice |
+
+### Wave P1 — Core prodotto e pilota
+
+| ID | Obiettivo | Ambito | DoD | Rollback |
+| --- | --- | --- | --- | --- |
+| FC-P1-1 | Promemoria automatico ai non lettori dei gruppi | Prodotto | Sollecito una-tantum, test HTTP orologio controllato | Release precedente |
+| FC-P1-2 | Registrazione pasto sotto 30 s misurata | UX | Mediana misurata su flussi reali/sintetici | Release precedente |
+| FC-P1-3 | Prove integrazioni Strava/Intervals/Garmin su account QA | Integrazioni | Sync/refresh/revoca dimostrati per fornitore | Disconnessione |
+| FC-P1-4 | Pilota osservato con metriche (Docs/PILOT.md) | Prodotto | 4/5 atleti attivi, mediana pasto, tempo staff | — |
+| FC-P1-5 | Coda staff eccezioni con motivazioni | Prodotto | 200 atleti sintetici, ogni riga spiega la priorità | Release precedente |
+
+### Wave P2 — Semplificazione e vendita
+
+| ID | Obiettivo | Ambito | DoD | Rollback |
+| --- | --- | --- | --- | --- |
+| FC-P2-1 | Estrazione moduli da `app.js`/`server.js` per dominio | Codice | Nessun cambio comportamento, suite verde | Release precedente |
+| FC-P2-2 | Isolamento per cliente dimostrato (M2-04) | Sicurezza | Due clienti, nessuna fuga da API/job/export | — |
+| FC-P2-3 | Modello di vendita, pagamenti, supporto (M5-*) | Commerciale | Scelta scritta prima del codice incasso | — |
+| FC-P2-4 | DPIA e registro trattamenti (M4-03) | Privacy | Documenti firmati dal responsabile | — |
+
+### Wave P3 — Innovazione
+
+| ID | Obiettivo | Ambito | DoD | Rollback |
+| --- | --- | --- | --- | --- |
+| FC-P3-1 | Piano collettivo gruppo con eccezioni | Prodotto | Assegnazione con conflitti mostrati, una conferma | Release precedente |
+| FC-P3-2 | Chef/buffet e lista spesa aggregata | Prodotto | Quantità e allergeni per servizio | Release precedente |
+| FC-P3-3 | Gara offline: prossima azione e consuntivo | Prodotto | Modalità aereo provata iOS/Android | Release precedente |
+| FC-P3-4 | Menu ristorante assistito (M15-04) | Prodotto | Stima da confermare, mai valori inventati | Release precedente |
+
+## Fase 3 — Registro esecuzione
+
+- **5.117.0–5.121.0** (2026-12-22): quattro lavori messaggi ai gruppi +
+  giro UI/UX, pubblicati e verificati live uno alla volta.
+- **5.122.0** (2026-12-22): giorno operativo + pasti rimanenti adattivi
+  con soglie tarate su simulazioni, pubblicata e verificata live.
+- **5.123.0** (2026-12-22): trigger cambio seduta + vista coach,
+  suite 1102/1102, pubblicata (`99ad5e9`) e verificata live
+  (`/healthz` 5.123.0 ready, `/opsz` ok, repo pulita allineata).
+- **5.124.0**: FC-P1-1 promemoria automatico ai non lettori (in corso di
+  gate/pubblicazione). P0 manuali richiedono account/decisioni del titolare.
