@@ -53,6 +53,7 @@
   var HEALTH = null;
   var LOGIN_INFO = null;
   var stateEtag = '';
+  var NAV_UNREAD_SEEN = null;
   var LOGIN_RETRY = null;
   var CACHE_KEY = 'fuelcoach.cache.v1';
   var TOKEN_KEY = 'fuelcoach.token';
@@ -1165,9 +1166,29 @@
       integrazioni: ''
     };
     function navButton(n) {
+      var countLabel = counts[n.id] > 0
+        ? (n.id === 'inbox'
+          ? ', ' + counts[n.id] + (counts[n.id] === 1 ? ' messaggio da leggere' : ' messaggi da leggere')
+          : ', ' + counts[n.id] + ' elementi')
+        : '';
       return '<button data-nav="' + n.id + '" title="' + n.label + '" class="' + (active === n.id ? 'on' : '') + '"' +
+        ' aria-label="' + esc(n.label + countLabel) + '"' +
         (active === n.id ? ' aria-current="page"' : '') + '>' + navIcon(n.id) + '<span>' + n.label + '</span>' +
-        (counts[n.id] > 0 ? '<em>' + counts[n.id] + '</em>' : '') + '</button>';
+        (counts[n.id] > 0 ? '<em aria-hidden="true">' + counts[n.id] + '</em>' : '') + '</button>';
+    }
+    /* Il conteggio non lette si annuncia ai lettori di schermo quando cambia,
+       senza rileggere tutta la barra a ogni giro. */
+    var unreadLive = document.getElementById('navUnreadLive');
+    if (unreadLive) {
+      var unreadText = unread > 0
+        ? unread + (unread === 1 ? ' messaggio da leggere in Posta' : ' messaggi da leggere in Posta')
+        : 'Nessun messaggio da leggere in Posta';
+      if (NAV_UNREAD_SEEN === null) {
+        NAV_UNREAD_SEEN = unreadText;
+      } else if (NAV_UNREAD_SEEN !== unreadText) {
+        NAV_UNREAD_SEEN = unreadText;
+        unreadLive.textContent = unreadText;
+      }
     }
     var preset = FC.workspace();
     var compact = {
@@ -2857,7 +2878,7 @@
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       '<p class="hint" style="margin:0 0 6px">' + esc(text.slice(0, 120)) + (text.length > 120 ? '…' : '') +
         (grp ? ' · ' + esc(grp.name) : '') + '</p>' +
-      '<div id="notifBatchBody">' + notifBatchBody(batch) + '</div>' +
+      '<div id="notifBatchBody" aria-live="polite">' + notifBatchBody(batch) + '</div>' +
       '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-close>Chiudi</button></div>',
       'Chi ha letto l’invio'
     );
@@ -2872,7 +2893,8 @@
     if (!modal || !modal.classList.contains('on') || !host) { NOTIF_BATCH = ''; return; }
     var batch = notifBatches((S && S.notifications) || []).find(function (b) { return b.key === NOTIF_BATCH; });
     if (!batch) { NOTIF_BATCH = ''; return; }
-    host.innerHTML = notifBatchBody(batch);
+    var nextBody = notifBatchBody(batch);
+    if (host.innerHTML !== nextBody) host.innerHTML = nextBody;
   }
 
   /* Ritira le notifiche non lette di un invio a un gruppo: il server toglie le
@@ -2999,7 +3021,7 @@
           '<span class="grow" style="min-width:140px"><b>' + esc(schedText.slice(0, 80)) + (schedText.length > 80 ? '…' : '') + '</b>' +
           '<div class="hint">' + esc(item.scheduledDate || '') + ' · ' + esc(item.scheduledTime || '') + '</div></span>' +
           '<button class="btn ghost sm" type="button" data-group-sched-cancel="' + esc(item.id) + '">Annulla programmazione</button></div>';
-      }).join('') : '';
+      }).join('') : '<div class="hint" style="margin-top:10px">Nessuna programmazione per questo gruppo.</div>';
       /* L'ultimo invio del gruppo dice quanti non l'hanno ancora letto
          («2 da leggere» / «tutto letto»); il tocco apre l'elenco «Chi ha
          letto l'invio». Senza invii non si mostra niente. */
@@ -3080,10 +3102,9 @@
     var readNotices = (S.notifications || []).filter(function (n) {
       return n && n.kind === 'group-read' && n.to === 'coach';
     }).slice(-10).reverse();
-    var readNoticeCard = readNotices.length
-      ? '<div class="card"><div class="card-head"><div><h2>Avvisi letture</h2>' +
+    var readNoticeCard = '<div class="card"><div class="card-head"><div><h2>Avvisi letture</h2>' +
         '<div class="hint">Invii letti da tutti gli atleti del gruppo</div></div></div>' +
-        readNotices.map(function (n) {
+        (readNotices.length ? readNotices.map(function (n) {
           var noticeDate = n.created
             ? new Date(n.created).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
             : '';
@@ -3092,8 +3113,9 @@
             'style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' +
             '<b>' + esc(n.text) + '</b><div class="hint">' + esc(noticeDate) + '</div></button></div>' +
             '<span class="chip ok">tutto letto</span></div>';
-        }).join('') + '</div>'
-      : '';
+        }).join('')
+        : '<div class="empty-box">Nessun avviso per ora: quando tutti gli atleti di un gruppo avranno letto un invio, lo troverai qui.</div>') +
+        '</div>';
 
     host.innerHTML = '<div class="page-head"><div><h1>Gruppi atleti</h1><div class="sub">Organizza gli atleti in gruppi e invia messaggi o email in blocco.</div></div>' +
       '<button class="btn primary" data-act="newGroup">+ Nuovo gruppo</button></div>' +

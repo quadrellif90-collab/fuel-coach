@@ -190,7 +190,9 @@
     var cream = p.cream;
     var red = p.red;
     var ch = p.charcoal;
-    var gold = '#9A6200';
+    /* Oro scuro abbastanza da restare leggibile (≥4,5:1) anche sul suo
+       sfondo tenue, dove stanno le pillole di avviso. */
+    var gold = '#855200';
     var ok = '#2F6F4A';
     var danger = '#9B1C1C';
     /* Il blu di Roma: i collegamenti e i titoli lo usano, le azioni restano
@@ -312,6 +314,26 @@
     if (contrast(p.red, p.cream) < 3) out.push('Il rosso ha poco contrasto con la panna: i pulsanti verranno scuriti automaticamente.');
     if (luminance(p.cream) < 0.5) out.push('La panna è molto scura: scegli una tinta più chiara per lo sfondo.');
     if (luminance(p.charcoal) > 0.25) out.push('Il blu notte è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
+    /* Anche i token derivati e i colori di avviso, in entrambi i temi: il
+       testo piccolo deve restare sopra 4,5:1 sul suo sfondo. */
+    var pairs = [
+      ['ink', 'bg', 'il testo sullo sfondo'],
+      ['muted', 'bg', 'il testo secondario sullo sfondo'],
+      ['gold', 'gold-soft', 'gli avvisi oro sul loro sfondo'],
+      ['danger', 'danger-soft', 'gli avvisi rossi sul loro sfondo'],
+      ['ok', 'ok-soft', 'gli esiti verdi sul loro sfondo'],
+      ['accent-ink', 'accent', 'il testo dei pulsanti principali'],
+      ['panel-muted', 'panel', 'il testo secondario del menu']
+    ];
+    ['light', 'dark'].forEach(function (mode) {
+      var derived = tokens(p, mode);
+      pairs.forEach(function (pair) {
+        if (contrast(derived[pair[0]], derived[pair[1]]) < 4.5) {
+          out.push('Contrasto basso nel tema ' + (mode === 'dark' ? 'scuro' : 'chiaro') +
+            ': ' + pair[2] + ' scende sotto 4,5:1.');
+        }
+      });
+    });
     return out;
   }
 

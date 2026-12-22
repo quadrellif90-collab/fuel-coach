@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.121.0
+
+- Giro UI/UX e design: bersagli tattili dei comandi secondari verificati a 44 px; il conteggio dei messaggi da leggere e «N di M letti» si annunciano ai lettori di schermo quando cambiano; contrasto dei token derivati e dei colori di avviso controllato in entrambi i temi (oro scurito per restare sopra 4,5:1 sul suo sfondo, controllo aggiunto agli avvisi del pannello colori); a 320 px le righe vanno a capo senza allargare la pagina; «Avvisi letture» e programmazioni dicono cosa manca quando sono vuoti.
+
 ## 5.120.0
 
 - Quando l’ultimo atleta legge un invio a un gruppo, il coach riceve un avviso «Tutti hanno letto …» (anche Web Push, se attivo), una sola volta per invio; nella scheda Gruppi gli avvisi stanno in «Avvisi letture» e il tocco apre «Chi ha letto l’invio». Nessun avviso per gli invii ritirati né per i programmati non ancora partiti.
