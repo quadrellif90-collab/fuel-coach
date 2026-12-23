@@ -1610,17 +1610,6 @@
     var t = e.target;
     if (!t || !t.closest) return;
 
-    /* Versione desktop richiesta dal telefono: si salva la scelta e si ricarica,
-       perché il viewport va ricalcolato prima che la pagina si disegni. */
-    var layoutBtn = t.closest('[data-x-layout]');
-    if (layoutBtn) {
-      var wanted = layoutBtn.getAttribute('data-x-layout');
-      if (window.FCTheme && window.FCTheme.setLayout) window.FCTheme.setLayout(wanted);
-      X.toast(wanted === 'desktop' ? 'Versione desktop' : 'Versione mobile');
-      setTimeout(function () { location.reload(); }, 250);
-      return;
-    }
-
     var logout = t.closest('[data-x-logout]');
     if (logout) { if (FC.render.doLogout) FC.render.doLogout(); return; }
 
@@ -1987,16 +1976,14 @@
     if (!menu) return;
     if (menu.classList.contains('on')) { closePopover(true); return; }
     profileOpener = trigger;
-    var desktopNow = document.documentElement.getAttribute('data-layout') === 'desktop';
     var items = [
       ['x-tab-messaggi', 'Messaggi'],
       ['x-tab-profilo', 'Profilo e impostazioni'],
       ['x-channels', 'Canali e notifiche'],
-      ['x-layout', desktopNow ? 'Passa alla versione mobile' : 'Passa alla versione desktop'],
       ['x-logout', 'Esci']
     ];
     menu.innerHTML = items.map(function (item) {
-      var attr = item[0] === 'x-channels' ? 'data-x-channels="1"' : (item[0] === 'x-layout' ? 'data-x-layout="' + (desktopNow ? 'mobile' : 'desktop') + '"' : (item[0] === 'x-logout' ? 'data-x-logout="1"' : 'data-x-tab="' + item[0].replace('x-tab-', '') + '"'));
+      var attr = item[0] === 'x-channels' ? 'data-x-channels="1"' : (item[0] === 'x-logout' ? 'data-x-logout="1"' : 'data-x-tab="' + item[0].replace('x-tab-', '') + '"');
       return '<button ' + attr + ' class="' + (item[0] === 'x-logout' ? 'danger' : '') + '">' + esc(item[1]) + '</button>';
     }).join('');
     menu.classList.add('on');

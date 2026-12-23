@@ -221,7 +221,7 @@
     [X.byId('loginForm'), X.byId('setupForm'), lead].forEach(function (el) {
       if (el) el.style.display = 'none';
     });
-    panel.style.display = '';
+    panel.style.display = 'block';
     panel.innerHTML = '<p class="hint">Verifico l’invito…</p>';
 
     api('GET', '/api/invite/' + encodeURIComponent(token)).then(function (data) {
@@ -321,7 +321,7 @@
     [X.byId('loginForm'), X.byId('setupForm'), lead].forEach(function (el) {
       if (el) el.style.display = 'none';
     });
-    panel.style.display = '';
+    panel.style.display = 'block';
     panel.innerHTML =
       '<div class="card"><h2>Nuova password dell’amministratore</h2>' +
       '<p class="hint">Scegli la nuova password. Il link funziona una sola volta e scade dopo 30 minuti.</p>' +

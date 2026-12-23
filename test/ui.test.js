@@ -380,39 +380,59 @@ test('La mia gara: una schermata sola, conto alla rovescia e approvazione del co
 
 
 
-test('versione desktop dal telefono: «Sito desktop» su iOS non restava mobile', function () {
+test('l’accesso sta in una colonna sola e non ha più la versione desktop', function () {
   const theme = require('../theme.js');
   const extras = read('extras.js');
-  /* Lo user-agent che iOS manda con «Sito desktop»: Macintosh, senza «Mobile/». */
-  const iosDesktop = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
-  const iosMobile = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-  const ipadNormal = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
-
-  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: iosDesktop, touchPoints: 5 }), 'desktop',
-    'lo user-agent desktop su un dispositivo a tocco è la richiesta di versione desktop');
-  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: iosMobile, touchPoints: 5 }), 'mobile');
-  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: ipadNormal, touchPoints: 5 }), 'mobile',
-    'un iPad normale manda «Mobile/»: resta la versione mobile');
-  assert.equal(theme.decideLayout({ choice: 'auto', userAgent: mac, touchPoints: 0 }), 'mobile',
-    'un Mac vero non ha punti di tocco: nulla cambia');
-  assert.equal(theme.decideLayout({ choice: 'mobile', userAgent: iosDesktop, touchPoints: 5 }), 'mobile',
-    'la scelta esplicita vince sullo user-agent');
-  assert.equal(theme.decideLayout({ choice: 'desktop', userAgent: iosMobile, touchPoints: 5 }), 'desktop');
-
   const themeSrc = read('theme.js');
-  assert.match(themeSrc, /width=' \+ DESKTOP_WIDTH \+ 'px'/);
-  assert.match(themeSrc, /data-layout/);
-  assert.match(themeSrc, /\[\\?\?&\]layout=\(desktop\|mobile\|auto\)/);
-  assert.match(html, /html\[data-layout="desktop"\] body:not\(\[data-role="none"\]\) \.side\{display:flex\}/);
-  assert.match(html, /html\[data-layout="desktop"\] \.bottomnav\{display:none\}/);
-  assert.match(app, /data-act="toggleLayout"/);
-  assert.match(app, /earlyName === 'toggleLayout'/, 'la scelta si fa anche prima di entrare');
-  assert.match(app, /window\.FCTheme/);
-  assert.match(html, /id="loginForm"[\s\S]*data-act="toggleLayout" data-layout-label/);
-  assert.match(themeSrc, /data-layout-label/);
-  assert.match(extras, /data-x-layout=/);
-  assert.match(extras, /data-x-layout\]/);
+  /* Spariscono il comando «Passa alla versione desktop» e il viewport fissato
+     a 1180 px: la pagina sta in una colonna sola da 320 px fino al computer. */
+  assert.equal(theme.DESKTOP_WIDTH, undefined);
+  assert.equal(theme.decideLayout, undefined);
+  assert.equal(theme.layoutChoice, undefined);
+  assert.equal(theme.applyLayout, undefined);
+  assert.equal(theme.setLayout, undefined);
+  assert.equal(theme.isDesktop, undefined);
+  [themeSrc, html, app, extras].forEach(function (source, index) {
+    const name = ['theme.js', 'index.html + app.css', 'app.js', 'extras.js'][index];
+    assert.doesNotMatch(source, /data-layout(?![\w-])/, name + ': resta data-layout');
+    assert.doesNotMatch(source, /toggleLayout/, name + ': resta il comando della versione desktop');
+  });
+  [themeSrc, html, app].forEach(function (source, index) {
+    const name = ['theme.js', 'index.html + app.css', 'app.js'][index];
+    assert.doesNotMatch(source, /1180/, name + ': resta il viewport a 1180 px');
+  });
+  assert.doesNotMatch(html, /Passa alla versione (desktop|mobile)/, 'resta il comando della versione desktop');
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/,
+    'il viewport torna quello del telefono a ogni larghezza');
+  assert.match(html, /\.login-wrap\{[^}]*width:100%;[^}]*max-width:/, 'la card di accesso resta una colonna sola');
+  assert.match(html, /\.login-wrap\{[^}]*padding:clamp\(/, 'la card di accesso si adatta alla larghezza');
+  assert.match(html, /@media \(max-width:380px\)\{\n  \.login-wrap\{padding:20px 16px\}/, 'manca il ripiego sotto i 380 px');
+  /* Titolo, modulo, errori e nomi accessibili restano quelli provati: il campo
+     «Password» si chiama solo «Password», l’errore è role="alert" e il fuoco va
+     al primo campo. */
+  assert.match(html, /id="loginPass" type="password"[\s\S]*?aria-labelledby="loginPassLabel"/);
+  assert.match(html, /id="loginErr" role="alert"/);
+  assert.match(html, /id="setupErr" role="alert"/);
+  assert.match(html, /id="loginUser"[^>]*autofocus/);
+});
+
+test('accesso, codice di verifica, passkey e prima password hanno la grafica sola', function () {
+  /* Codice di verifica: un riquadro chiuso della stessa forma delle altre
+     superfici, con il titolo provato e il bersaglio da 44 px. */
+  assert.match(html, /\.login-verification\{[^}]*border:1px solid var\(--glass-line\)[^}]*border-radius:var\(--r-sm\)/);
+  assert.match(html, /\.login-verification summary\{[^}]*min-height:44px/);
+  assert.match(html, /\.login-verification summary:focus-visible\{outline:2px solid var\(--accent\)/);
+  /* Passkey e prima password: nascosti all’avvio (li accende app.js), con lo
+     stesso modulo e gli stessi nomi accessibili. */
+  assert.match(html, /\.login-passkey-btn\{[^}]*display:none/);
+  assert.match(html, /\.login-passkey-note\{[^}]*display:none/);
+  assert.match(html, /\.login-setup-form\{display:none\}/);
+  assert.match(html, /\.login-wrap \.err:not\(:empty\)\{[^}]*border:1px solid var\(--danger\)/);
+  assert.match(html, /\.login-password-row\{[^}]*gap:8px[^}]*min-width:0/);
+  assert.doesNotMatch(html, /\.login-toggle-row/, 'resta lo spazio del comando sparito');
+  assert.match(app, /passkeyBtn\.style\.display = 'flex'/, 'il pulsante della passkey resta nascosto dal foglio');
+  assert.match(app, /if \(title\) title\.textContent = 'Imposta la password'/);
+  assert.match(app, /if \(el\) el\.focus\(\)/, 'il fuoco va al primo campo della prima password');
 });
 
 test('F-058: un aggiornamento in secondo piano aspetta la fine della pressione', function () {

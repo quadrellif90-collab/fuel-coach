@@ -1351,22 +1351,6 @@ body[data-role="none"] .main{padding:24px 16px}
 /* Nel mese della gara la barra in basso ha una voce in più: la griglia passa
    a sei colonne invece di mandare «Altro» a capo su una riga nuova. */
 @media (max-width:760px){.athlete-nav.race-week{grid-template-columns:repeat(6,minmax(0,1fr))}}
-/* «Versione desktop» scelta dal telefono (o «Sito desktop» su iPhone/iPad, che
-   cambia solo lo user-agent): il viewport si fissa a 1180 px in theme.js e qui
-   la struttura torna quella del computer — barra laterale, niente barra in
-   basso, scheda atleta a colonne. Senza questa scelta nulla cambia. */
-html[data-layout="desktop"] body:not([data-role="none"]) .app{grid-template-columns:262px minmax(0,1fr)}
-html[data-layout="desktop"] body:not([data-role="none"]) .side{display:flex}
-html[data-layout="desktop"] .bottomnav{display:none}
-html[data-layout="desktop"] .main{padding:30px 30px 100px}
-html[data-layout="desktop"] .athlete-workspace{display:grid;grid-template-columns:188px minmax(0,1fr);gap:40px;align-items:start}
-html[data-layout="desktop"] .athlete-nav{display:flex;flex-direction:column;gap:20px;position:sticky;top:24px}
-html[data-layout="desktop"] .athlete-nav .nav-more{display:none}
-html[data-layout="desktop"] .nav-primary,html[data-layout="desktop"] .nav-secondary{display:flex;flex-direction:column}
-html[data-layout="desktop"] .athlete-nav button{flex-direction:row;justify-content:flex-start;text-align:left;font-size:13px}
-html[data-layout="desktop"] .athlete-cols{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:24px;align-items:start}
-html[data-layout="desktop"] .athlete-cols-nav{margin-bottom:0}
-html[data-layout="desktop"] .athlete-cols-nav button.on{border-left:3px solid var(--accent);border-bottom-color:transparent;background:var(--accent-soft)}
 /* Scheda atleta (staff): su desktop le sezioni sono una colonna a sinistra —
    stessa filettatura rossa della barra principale — invece di una striscia
    orizzontale. Sul telefono resta la striscia scorrevole di oggi. */
@@ -1818,16 +1802,85 @@ button.workspace-metric:hover { border-color:var(--accent); }
   .race-page .fuel-checklist header button { width: 100%; }
   body[data-role="atleta"]:has(.guided-day) .athlete-content { padding-bottom: .5rem; }
 }
-/* Stili delle schermate di accesso, senza attributi style nel documento. */
-.login-passkey-btn { margin-top: 8px; display: none; }
-.login-passkey-note { margin: 6px 0 0; display: none; }
-.login-toggle-row { margin: 10px 0 0; }
-.login-setup-form { display: none; }
-.login-setup-cancel { margin-top: 6px; }
-.login-invite-panel { display: none; }
-.consent-head { margin-bottom: 8px; }
-.consent-open { margin-top: 12px; }
-.consent-copy { margin: 14px 0 0; font-size: 10.5px; }
+/* Accesso, codice di verifica, passkey e prima password: una grafica sola e
+   una colonna da 320 px fino al computer. Titolo, modulo, errori e nomi
+   accessibili restano quelli provati; qui cambiano solo lo spazio, la misura e
+   la superficie (token del foglio unico). */
+.login-wrap{
+  width:100%; max-width:420px; display:flex; flex-direction:column;
+  padding:clamp(20px,5.5vw,34px); border-radius:var(--r);
+}
+.login-brand-row{align-items:center; margin-bottom:clamp(14px,4vw,22px)}
+.login-wrap .brand{
+  display:flex; align-items:center; gap:10px; min-width:0;
+  margin:0; padding:0; font-size:clamp(1.02rem,4.4vw,1.22rem);
+  font-family:var(--sans); color:var(--ink); letter-spacing:-.015em;
+}
+.login-wrap .brand .mark{
+  width:40px; height:40px; border-radius:14px; flex:0 0 auto;
+  background:var(--accent); color:var(--accent-ink); border:0; box-shadow:0 0 0 4px var(--accent-soft);
+}
+.login-wrap .brand em{color:var(--accent-dark)}
+.login-wrap .login-title{
+  font-family:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  font-size:clamp(1.5rem,6vw,1.95rem); font-weight:650;
+  letter-spacing:-.03em; line-height:1.08; margin:0 0 6px;
+}
+.login-wrap .lead{
+  font-size:var(--fs-body); line-height:1.5; color:var(--muted);
+  margin:0 0 clamp(14px,4vw,20px); overflow-wrap:anywhere;
+}
+.login-wrap .field{margin-bottom:12px; min-width:0}
+.login-wrap .field>span:not(.row){
+  font-family:var(--sans); text-transform:none; letter-spacing:0;
+  font-size:var(--fs-label); font-weight:600; color:var(--ink);
+}
+.login-wrap .hint{font-size:var(--fs-label); line-height:1.5; color:var(--muted); overflow-wrap:anywhere}
+.login-password-row{gap:8px; align-items:stretch; min-width:0}
+.login-password-row .input{flex:1 1 auto; min-width:0}
+.login-password-row .btn{flex:0 0 auto; white-space:nowrap}
+/* Codice di verifica: un riquadro chiuso che si apre con il titolo provato;
+   il fuoco e il nome accessibile restano quelli di prima. */
+.login-verification{
+  margin:0 0 12px; padding:0 12px;
+  border:1px solid var(--glass-line); border-radius:var(--r-sm);
+  background:var(--hover); min-width:0;
+}
+.login-verification summary{
+  min-height:44px; padding:10px 0; line-height:1.5;
+  color:var(--ink); font-size:var(--fs-body); font-weight:600; cursor:pointer;
+  overflow-wrap:anywhere;
+}
+.login-verification summary::marker{color:var(--accent-dark)}
+.login-verification summary:hover{color:var(--accent-dark)}
+.login-verification .field{margin:4px 0 12px}
+.login-verification .hint{margin:0 0 6px}
+.login-wrap .btn.primary.block{min-height:48px; margin-top:2px}
+.login-wrap .btn.block+.btn.block{margin-top:8px}
+.login-wrap .err:not(:empty){
+  margin:0 0 12px; padding:10px 12px;
+  border:1px solid var(--danger); border-radius:var(--r-sm);
+  background:var(--danger-soft); line-height:1.45;
+}
+#loginInfo{margin-top:14px!important; padding-top:12px; border-top:1px solid var(--glass-line); font-size:var(--fs-label); line-height:1.5}
+#loginInfo:empty{display:none}
+/* Passkey: compare solo se il browser la offre (lo decide app.js). */
+.login-passkey-btn{margin-top:8px; display:none}
+.login-passkey-note{margin:6px 0 0; display:none; text-align:center}
+/* Prima password (configurazione): lo stesso modulo, una colonna sola. */
+.login-setup-form{display:none}
+.login-setup-form .hint{margin:0 0 12px}
+.login-setup-cancel{margin-top:8px}
+.login-invite-panel{display:none}
+.consent-head{margin-bottom:8px}
+.consent-open{margin-top:12px}
+.consent-copy{margin:14px 0 0; font-size:var(--fs-xs)}
+@media (max-width:380px){
+  .login-wrap{padding:20px 16px}
+  .login-password-row{gap:6px}
+  .login-password-row .btn{padding:8px 10px}
+  .login-wrap .brand .mark{width:36px; height:36px; border-radius:12px}
+}
 
 /* ===== Vetro ===== */
 /* Lo stile «Vetro»: superfici traslucide con una sfocatura leggera, un filo di

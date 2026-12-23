@@ -276,107 +276,10 @@
         }).join('') + '</select></label>';
   }
 
-  /* ---------------- versione desktop richiesta dal telefono ----------------
-     Una sola regola, verificabile senza browser: se la persona ha chiesto la
-     versione desktop (scelta esplicita, `?layout=desktop` oppure lo user-agent
-     «Macintosh» che iOS manda con «Sito desktop» su un dispositivo a tocco),
-     la pagina si disegna a 1180 px. Su un Mac vero `maxTouchPoints` è 0, quindi
-     nulla cambia; su un iPad normale lo user-agent contiene «Mobile/», quindi
-     resta la versione mobile. */
-  var LAYOUT_KEY = 'fc_layout';
-  var DESKTOP_WIDTH = 1180;
-
-  function decideLayout(input) {
-    var source = input && typeof input === 'object' ? input : {};
-    var choice = String(source.choice || 'auto');
-    if (choice === 'desktop') return 'desktop';
-    if (choice === 'mobile') return 'mobile';
-    var ua = String(source.userAgent || '');
-    var touch = Number(source.touchPoints || 0);
-    var macLike = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod|Android|Mobile\//i.test(ua);
-    return macLike && touch > 1 ? 'desktop' : 'mobile';
-  }
-
-  function storedLayout() {
-    try {
-      var value = String(localStorage.getItem(LAYOUT_KEY) || 'auto');
-      return ['auto', 'desktop', 'mobile'].indexOf(value) >= 0 ? value : 'auto';
-    } catch (e) { return 'auto'; }
-  }
-
-  function urlLayout() {
-    try {
-      var found = /[?&]layout=(desktop|mobile|auto)(?:&|$)/.exec(String(location.search || ''));
-      return found ? found[1] : '';
-    } catch (e) { return ''; }
-  }
-
-  function layoutChoice() { return urlLayout() || storedLayout(); }
-
-  /* Il tag del viewport si cerca in modo difensivo: in un documento minimo (le
-     prove) `querySelector` può non esserci, e un'eccezione qui fermerebbe anche
-     l'applicazione del tema, che parte dallo stesso `boot`. */
-  function viewportMeta() {
-    if (typeof document === 'undefined') return null;
-    try {
-      if (typeof document.querySelector === 'function') {
-        var found = document.querySelector('meta[name="viewport"]');
-        if (found) return found;
-      }
-    } catch (e) { /* documento senza querySelector utile */ }
-    try {
-      var all = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('meta[name="viewport"]') : null;
-      return all && all.length ? all[0] : null;
-    } catch (e) { return null; }
-  }
-
-  function applyLayout(choice) {
-    if (typeof document === 'undefined') return 'mobile';
-    var nav = typeof navigator !== 'undefined' && navigator ? navigator : {};
-    var layout = decideLayout({ choice: choice, userAgent: nav.userAgent, touchPoints: nav.maxTouchPoints });
-    document.documentElement.setAttribute('data-layout', layout);
-    var meta = viewportMeta();
-    if (meta && meta.setAttribute) {
-      meta.setAttribute('content', layout === 'desktop'
-        ? 'width=' + DESKTOP_WIDTH + 'px'
-        : 'width=device-width, initial-scale=1, viewport-fit=cover');
-    }
-    /* Le etichette dei comandi che cambiano versione dicono cosa fanno: senza
-       questo, dopo il passaggio alla versione desktop il pulsante continuerebbe
-       a proporre «Passa alla versione desktop». */
-    try {
-      var labels = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-layout-label]') : null;
-      if (labels) {
-        for (var i = 0; i < labels.length; i += 1) {
-          if (labels[i] && typeof labels[i].textContent === 'string') {
-            labels[i].textContent = layout === 'desktop' ? 'Passa alla versione mobile' : 'Passa alla versione desktop';
-          }
-        }
-      }
-    } catch (e) { /* nessuna etichetta da aggiornare */ }
-    return layout;
-  }
-
-  function setLayout(value) {
-    try { localStorage.setItem(LAYOUT_KEY, String(value)); } catch (e) { /* navigazione privata */ }
-    return applyLayout(value);
-  }
-
-  function isDesktop() {
-    return typeof document !== 'undefined' && document.documentElement.getAttribute('data-layout') === 'desktop';
-  }
-
   function boot() {
     try {
       applyFont(readFont(), false);
       refresh();
-      /* «Sito desktop» su iPhone e iPad: iOS cambia **solo** lo user-agent e
-         tiene il viewport del telefono, quindi i punti di rottura del foglio di
-         stile non scattavano e la pagina restava mobile. Qui la scelta si legge
-         dallo user-agent (Macintosh senza «Mobile/») e il viewport si fissa a
-         1180 px: la struttura torna quella del computer, con lo zoom per
-         leggerla. La preferenza esplicita (`fc_layout`, o `?layout=`) vince. */
-      applyLayout(layoutChoice());
       if (!watching && typeof window !== 'undefined') {
         watching = true;
         window.addEventListener('storage', function (event) {
@@ -407,12 +310,6 @@
     workspace: workspace,
     fontPicker: fontPicker,
     applyFont: applyFont,
-    readFont: readFont,
-    DESKTOP_WIDTH: DESKTOP_WIDTH,
-    decideLayout: decideLayout,
-    layoutChoice: layoutChoice,
-    applyLayout: applyLayout,
-    setLayout: setLayout,
-    isDesktop: isDesktop
+    readFont: readFont
   };
 });
