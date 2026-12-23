@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.137.0
+
+- Nella scheda Salute un pulsante «Esporta pesi CSV» scarica i check-in del periodo scelto (data, peso, sonno, energia e frequenza a riposo), una riga per check-in. Il file si compone solo dai check-in dell’atleta e non cambia l’archivio; senza check-in nel periodo dice che non c’è niente da esportare.
+
 ## 5.136.0
 
 - I campi «Password», «Nuova password» e «Ripeti la password» hanno il solo nome del campo come nome accessibile: il comando «Mostra»/«Nascondi» non ne fa più parte (un `aria-labelledby` sullo span del nome, che prevale sul `<label>` che avvolge campo e comando), in accesso e in configurazione; il comando conserva il proprio nome e `aria-pressed`. Chiude F-075.

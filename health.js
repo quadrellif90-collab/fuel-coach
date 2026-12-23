@@ -277,6 +277,57 @@
     return { metrics: existing, report: report };
   }
 
+  /* Check-in del periodo in CSV: una riga per check-in, con data, peso,
+     sonno, energia e FC a riposo. Si prendono solo i check-in dell'atleta nel
+     periodo scelto (AAAA-MM-GG, estremi compresi), ordinati per data;
+     l'archivio non si tocca e senza check-in il file porta la sola
+     intestazione (count zero). Le attività importate non sono check-in. */
+  var CHECKIN_CSV_HEADERS = ['data', 'peso', 'sonno', 'energia', 'fc_a_riposo'];
+
+  function csvCell(value) {
+    var text = String(value == null ? '' : value).replace(/\r?\n/g, ' ');
+    var guarded = /^[=+\-@]/.test(text) ? "'" + text : text;
+    return '"' + guarded.replace(/"/g, '""') + '"';
+  }
+
+  function realDate(value) {
+    return isDate(value) && dateFromDay(dayNumber(String(value))) === String(value);
+  }
+
+  function csvNumber(value, digits) {
+    var n = num(value);
+    if (n === null) return '';
+    return String(round(n, digits || 0));
+  }
+
+  function exportCsv(log, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var from = String(opts.from || '');
+    var to = String(opts.to || '');
+    if (!realDate(from) || !realDate(to)) return { error: 'scegli il periodo da esportare (dal e al, AAAA-MM-GG)' };
+    if (to < from) return { error: 'il periodo non è valido: la data finale viene prima di quella iniziale' };
+    var list = (Array.isArray(log) ? log : []).filter(function (entry) {
+      if (!entry) return false;
+      var author = String(entry.author || '');
+      if (author === 'upload' || author === 'activity') return false;
+      var date = String(entry.date || '').slice(0, 10);
+      return realDate(date) && date >= from && date <= to;
+    }).slice().sort(function (a, b) {
+      return String(a.date || '').slice(0, 10).localeCompare(String(b.date || '').slice(0, 10));
+    });
+    var lines = [CHECKIN_CSV_HEADERS.join(',')];
+    list.forEach(function (entry) {
+      lines.push([
+        csvCell(String(entry.date || '').slice(0, 10)),
+        csvNumber(entry.weight, 1),
+        csvNumber(entry.sleepHours, 1),
+        csvNumber(entry.energy, 0),
+        csvNumber(entry.restingHr, 0)
+      ].join(','));
+    });
+    return { csv: lines.join('\n') + '\n', count: list.length, from: from, to: to };
+  }
+
   /* Unisce la serie clinica e quella dei check-in. Sulla stessa data vince la
      misurazione clinica: il giorno non si duplica e il punto inserito dal coach
      non sparisce quando i check-in sono più numerosi. */
@@ -342,6 +393,8 @@
     upcomingVisits: upcomingVisits,
     expiringVisits: expiringVisits,
     importRows: importRows,
+    CHECKIN_CSV_HEADERS: CHECKIN_CSV_HEADERS,
+    exportCsv: exportCsv,
     summary: summary
   };
 });

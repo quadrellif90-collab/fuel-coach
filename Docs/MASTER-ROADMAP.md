@@ -1,6 +1,6 @@
 # Fuel Coach — Master Roadmap (ciclo continuo)
 
-Aggiornata 2026-12-22. Metodo: Zero Drift / Zero Downtime — verità su
+Aggiornata 2026-12-23. Metodo: Zero Drift / Zero Downtime — verità su
 ipotesi, gate obbligatorio prima del rilascio, stato sempre allineato
 (repo, CI, host, database, configurazioni, documenti), pubblicazione solo
 di ciò che è verde, verifica live dopo ogni deploy.
@@ -124,6 +124,8 @@ Debiti e rischi concreti:
   pubblicata (`1df9b18`) e verificata live.
 - **5.135.0**: codici carboidrati 72h e disponibilità energetica (gap Hexis, gate in corso).
   P0 manuali richiedono account/decisioni del titolare.
+- **5.136.0** (23/12/2026): F-075 chiuso — i campi «Password», «Nuova password» e «Ripeti la password» hanno il solo nome del campo come nome accessibile (`aria-labelledby` sullo span del nome, che prevale sul `<label>`), con prova statica in `test/ui.test.js` e browser in `test/browser/ci/a11y.spec.js`; il comando «Mostra»/«Nascondi» conserva nome e `aria-pressed`.
+- **5.137.0** (23/12/2026): esportazione in CSV dei pesi nella scheda Salute — `health.js` `exportCsv(log, { from, to })` con intestazione `data,peso,sonno,energia,fc_a_riposo` e una riga per check-in, `GET /api/weights-export` (solo atleta, `404` senza check-in nel periodo, `400` periodo sbagliato), riquadro «Esporta pesi» con date Dal e Al e pulsante «Esporta pesi CSV» in `extras.js`, riga in `audit/MATRIX.md`; prova in `test/weights-export.test.js`. Il job `browser` della CI resta rosso (F-074, aperto).
 - **Allineamento del 22/12/2026 (telefono ↔ GitHub, 5.135.0)**: la copia locale,
   ferma a `de5b815` (5.116.0), è stata portata a `ee38dc3` con fast-forward (19
   commit, nessun conflitto); la roadmap della chat è tornata a 54/54; la regola

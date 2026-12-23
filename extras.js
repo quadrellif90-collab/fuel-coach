@@ -1074,6 +1074,7 @@
         return window.FCClinic ? window.FCClinic.athletePane(a) : '';
       }) +
       safeSection('Check-in', function () { return checkinCard(a); }) +
+      safeSection('Esporta pesi', function () { return weightsExportCard(); }) +
       safeSection('Radar', function () {
         return window.FCRadarView ? window.FCRadarView.athleteCard(a) : '';
       }) +
@@ -1104,6 +1105,23 @@
       '</div>' +
       '<button class="btn primary" data-act="sendCheckin">Invia check-in</button>' +
     '</div>';
+  }
+
+  /* Esporta in CSV i check-in del periodo scelto: una riga per check-in con
+     data, peso, sonno, energia e FC a riposo. Solo i dati dell'atleta e senza
+     toccare l'archivio; senza check-in nel periodo il server risponde
+     dicendo che non c'è niente da esportare. */
+  function weightsExportCard() {
+    var day = X.today();
+    var start = day.slice(0, 7) + '-01';
+    return '<div class="card" id="xWeightsExportCard"><div class="card-head"><h2>Esporta pesi</h2>' +
+        '<span class="chip">CSV</span></div>' +
+      '<p class="hint">Il file porta i check-in del periodo scelto, una riga per check-in: data, peso, sonno, energia e FC a riposo. Solo i tuoi check-in; l’archivio non cambia.</p>' +
+      '<div class="row wrap" style="gap:8px;align-items:end">' +
+        '<label class="field"><span>Dal</span><input class="input" id="xWeightsFrom" type="date" value="' + esc(start) + '" maxlength="10" autocomplete="off"></label>' +
+        '<label class="field"><span>Al</span><input class="input" id="xWeightsTo" type="date" value="' + esc(day) + '" maxlength="10" autocomplete="off"></label>' +
+        '<button class="btn" data-x-weights-export="1">Esporta pesi CSV</button>' +
+      '</div></div>';
   }
 
   function achievementsCard(a) {
@@ -1692,6 +1710,9 @@
     var exportBtn = t.closest('[data-x-diary-export]');
     if (exportBtn) { exportDiary(); return; }
 
+    var weightsExportBtn = t.closest('[data-x-weights-export]');
+    if (weightsExportBtn) { exportWeights(); return; }
+
     var tokenBtn = t.closest('[data-x-ingest-token]');
     if (tokenBtn) { if (window.FCChannels) window.FCChannels.ingestModal(); return; }
 
@@ -1778,6 +1799,46 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
           var count = Math.max(0, csv.replace(/\n+$/, '').split('\n').length - 1);
           X.toast('Diario esportato · ' + count + (count === 1 ? ' voce' : ' voci'));
+        });
+      })
+      .catch(function (error) { X.toast((error && error.message) || 'Esportazione non riuscita', true); });
+  }
+
+  /* Esporta in CSV i check-in del periodo scelto: una riga per check-in, solo
+     quelli dell'atleta e senza toccare l'archivio. Senza check-in nel periodo
+     il server risponde dicendo che non c'è niente da esportare. */
+  function exportWeights() {
+    var fromField = X.byId('xWeightsFrom');
+    var toField = X.byId('xWeightsTo');
+    var from = String(fromField ? fromField.value : '').trim();
+    var to = String(toField ? toField.value : '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      X.toast('Scegli il periodo da esportare (dal e al)', true); return;
+    }
+    if (to < from) { X.toast('Il periodo non è valido: la data finale viene prima di quella iniziale', true); return; }
+    var headers = {};
+    try {
+      var token = sessionStorage.getItem('fuelcoach.token');
+      if (token) headers.Authorization = 'Bearer ' + token;
+    } catch (e) { /* il cookie della sessione resta come ripiego */ }
+    fetch('/api/weights-export?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to), { credentials: 'same-origin', headers: headers })
+      .then(function (response) {
+        if (!response.ok) {
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            throw new Error((body && body.error) || 'Esportazione non riuscita');
+          });
+        }
+        return response.text().then(function (csv) {
+          var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'fuel-coach-pesi-' + from + '_' + to + '.csv';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          var count = Math.max(0, csv.replace(/\n+$/, '').split('\n').length - 1);
+          X.toast('Pesi esportati · ' + count + ' check-in');
         });
       })
       .catch(function (error) { X.toast((error && error.message) || 'Esportazione non riuscita', true); });

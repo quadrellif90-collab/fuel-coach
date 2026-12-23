@@ -62,7 +62,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.136.0';
+let APP_VERSION = '5.137.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6588,6 +6588,31 @@ async function api(req, res, pathname, searchParams) {
     });
     res.end(out.csv);
     audit(auditFrom(req, sess, 'diary-export', athlete.id, { month: month, rows: out.count }));
+    return true;
+  }
+
+  /* I check-in del periodo in CSV: una riga per check-in, con data, peso,
+     sonno, energia e FC a riposo. Solo i check-in dell'atleta della sessione;
+     il file non cambia l'archivio. Senza check-in nel periodo lo dice invece
+     di scaricare un file vuoto. */
+  if (pathname === '/api/weights-export' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const athlete = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const from = String((searchParams && searchParams.get('from')) || '');
+    const to = String((searchParams && searchParams.get('to')) || '');
+    const out = healthBook.exportCsv(athlete.log, { from: from, to: to });
+    if (out.error) return sendJson(res, 400, { error: out.error });
+    if (!out.count) return sendJson(res, 404, { error: 'nessun check-in nel periodo scelto: niente da esportare' });
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-pesi-' + from + '_' + to + '.csv"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(out.csv)
+    });
+    res.end(out.csv);
+    audit(auditFrom(req, sess, 'weights-export', athlete.id, { from: from, to: to, rows: out.count }));
     return true;
   }
 

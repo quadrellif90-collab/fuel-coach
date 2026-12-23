@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 22/12/2026 — **5.135.0 in produzione, allineamento telefono ↔ GitHub**. La copia locale, ferma alla 5.116.0, è stata portata con fast-forward a `ee38dc3`; lo stato vivo è `/healthz` → 5.135.0 pronto. Aperto **F-074**: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto». Regola permanente di allineamento in `AGENTS.md` §8.
+Ultimo aggiornamento: 23/12/2026 — **5.137.0**. Aggiunta l’esportazione in CSV dei check-in nella scheda Salute: `health.js` `exportCsv(log, { from, to })` compone una riga per check-in con data, peso, sonno, energia e FC a riposo; `GET /api/weights-export` risponde `text/csv` solo all’atleta, `404` senza check-in nel periodo e `400` con un periodo sbagliato; in `extras.js` il riquadro «Esporta pesi» ha date Dal e Al e il pulsante «Esporta pesi CSV». Prove in `test/weights-export.test.js`, riga in `audit/MATRIX.md`. La 5.136.0 (nome accessibile dei campi password) era live all’inizio del giro; il job `browser` della CI resta rosso (F-074, aperto).
 
 Non verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop» compreso) — il meccanismo è coperto da una funzione pura con quattro user-agent reali, non da un dispositivo. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo. La suite browser non è stata rieseguita: serve Docker e dal telefono non gira.
 
