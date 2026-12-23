@@ -602,6 +602,29 @@
     return changed;
   }
 
+  /* Ricerca fra le ricette per nome o per nome degli ingredienti: il testo
+     vuoto restituisce l'elenco com'è, senza toccare le ricette; l'ingrediente
+     si riconosce dalla libreria (`foodId`) o dal nome libero. */
+  function filterRecipes(list, query, foods) {
+    var items = Array.isArray(list) ? list : [];
+    var text = String(query == null ? '' : query).trim().toLowerCase();
+    if (!text) return items.slice();
+    var byId = foodMap(foods);
+    return items.filter(function (recipe) {
+      if (!recipe) return false;
+      if (String(recipe.name || '').toLowerCase().indexOf(text) >= 0) return true;
+      return (Array.isArray(recipe.ingredients) ? recipe.ingredients : []).some(function (ing) {
+        if (!ing) return false;
+        var food = ing.foodId ? byId[ing.foodId] : null;
+        return String((food && food.name) || ing.name || '').toLowerCase().indexOf(text) >= 0;
+      });
+    });
+  }
+
+  function recipeMatches(recipe, query, foods) {
+    return filterRecipes([recipe], query, foods).length > 0;
+  }
+
   return {
     MEALS: MEALS,
     SEED_MARKER: SEED_MARKER,
@@ -615,6 +638,8 @@
     normalizeExternal: normalizeExternal,
     withMacros: withMacros,
     ensureSeed: ensureSeed,
+    filterRecipes: filterRecipes,
+    recipeMatches: recipeMatches,
     per100: per100,
     roundGrams: roundGrams
   };

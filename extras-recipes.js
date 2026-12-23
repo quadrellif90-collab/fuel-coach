@@ -21,6 +21,7 @@
     searchResults: [],
     searchLoading: false,
     searchError: '',
+    filter: '',
     generator: { meal: 'Pranzo', items: [], preview: null, name: '' }
   };
 
@@ -107,10 +108,42 @@
 
   /* ---------------- vista atleta ---------------- */
 
+  /* Ricerca a schermo fra le ricette per nome o ingrediente: vive solo in
+     memoria, non cambia l'archivio e si azzera ricaricando l'app. */
+  function filterRecipes(list) {
+    if (!R.filterRecipes) return Array.isArray(list) ? list.slice() : [];
+    return R.filterRecipes(list, ui.filter, foods());
+  }
+
+  function recipeListHtml(a) {
+    var tab = ui.tab;
+    var query = String(ui.filter || '').trim();
+    var noMatch = query ? '<div class="empty-box">Nessuna ricetta con questo nome.</div>' : '';
+    if (tab === 'assegnate') {
+      var assigned = filterRecipes((a.assignedRecipes || []).slice().reverse());
+      return assigned.length ? assigned.map(function (entry) {
+        var pseudo = {
+          id: entry.id, name: entry.name, meal: entry.meal, description: entry.note || 'Assegnata dal coach',
+          servings: 1, ingredients: entry.ingredients, instructions: entry.instructions,
+          source: { label: 'Assegnata dal coach · ' + X.dateLabel(String(entry.assignedAt ? new Date(entry.assignedAt).toISOString().slice(0, 10) : '')) }
+        };
+        return recipeCard(pseudo, { athlete: true, assigned: true });
+      }).join('') : (noMatch || '<div class="empty-box">Il coach non ha ancora assegnato ricette.</div>');
+    }
+    if (tab === 'mie') {
+      var personal = filterRecipes(((state() || {}).recipes || []).filter(function (r) { return r.visibility === 'private' && r.ownerId === a.id; }));
+      return personal.length ? personal.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
+        : (noMatch || '<div class="empty-box">Non hai ancora ricette tue. Creane una dai pasti del diario o dagli alimenti.</div>');
+    }
+    var catalog = filterRecipes(((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; }));
+    return catalog.length ? catalog.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
+      : (noMatch || '<div class="empty-box">Nessuna ricetta nel catalogo.</div>');
+  }
+
   function athletePane(a) {
-    var assigned = (a.assignedRecipes || []).slice().reverse();
-    var personal = ((state() || {}).recipes || []).filter(function (r) { return r.visibility === 'private' && r.ownerId === a.id; });
-    var catalog = ((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; });
+    var allAssigned = (a.assignedRecipes || []).slice().reverse();
+    var allPersonal = ((state() || {}).recipes || []).filter(function (r) { return r.visibility === 'private' && r.ownerId === a.id; });
+    var allCatalog = ((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; });
     var tab = ui.tab;
 
     var header = '<div class="notice">'+(a.restrictions?'Le tue restrizioni: '+esc(a.restrictions)+'. ':'')+'Verifica ingredienti, allergeni e contaminazioni sull’etichetta; dati non dichiarati non significano assenza di allergeni.</div><div class="card"><div class="card-head"><div><h2>Ricette</h2>' +
@@ -118,30 +151,15 @@
         '<button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div>' +
       '<div class="tabs">' +
         ['assegnate', 'catalogo', 'mie'].map(function (id) {
-          var labels = { assegnate: 'Assegnate (' + assigned.length + ')', catalogo: 'Catalogo (' + catalog.length + ')', mie: 'Mie (' + personal.length + ')' };
+          var labels = { assegnate: 'Assegnate (' + allAssigned.length + ')', catalogo: 'Catalogo (' + allCatalog.length + ')', mie: 'Mie (' + allPersonal.length + ')' };
           return '<button data-act="x-recipes-tab" data-tab="' + id + '" class="' + (tab === id ? 'on' : '') + '">' + labels[id] + '</button>';
         }).join('') +
-      '</div></div>';
+      '</div>' +
+      '<label class="field" style="margin-top:10px"><span>Cerca per nome o ingrediente</span>' +
+        '<input class="input" id="xRecipeFilter" type="search" placeholder="Scrivi per cercare…" value="' + esc(ui.filter) + '" autocomplete="off"></label>' +
+      '</div>';
 
-    var body = '';
-    if (tab === 'assegnate') {
-      body = assigned.length ? assigned.map(function (entry) {
-        var pseudo = {
-          id: entry.id, name: entry.name, meal: entry.meal, description: entry.note || 'Assegnata dal coach',
-          servings: 1, ingredients: entry.ingredients, instructions: entry.instructions,
-          source: { label: 'Assegnata dal coach · ' + X.dateLabel(String(entry.assignedAt ? new Date(entry.assignedAt).toISOString().slice(0, 10) : '')) }
-        };
-        return recipeCard(pseudo, { athlete: true, assigned: true });
-      }).join('') : '<div class="empty-box">Il coach non ha ancora assegnato ricette.</div>';
-    } else if (tab === 'mie') {
-      body = personal.length ? personal.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
-        : '<div class="empty-box">Non hai ancora ricette tue. Creane una dai pasti del diario o dagli alimenti.</div>';
-    } else {
-      body = catalog.length ? catalog.map(function (recipe) { return recipeCard(recipe, { athlete: true }); }).join('')
-        : '<div class="empty-box">Nessuna ricetta nel catalogo.</div>';
-    }
-
-    return header + body;
+    return header + '<div id="xRecipeList">' + recipeListHtml(a) + '</div>';
   }
 
   function logRecipe(recipeId, kind) {
@@ -579,6 +597,20 @@
       if (ui.generator.items[index]) ui.generator.items[index].grams = Number(t.value) || 1;
     }
   });
+
+  /* Il campo di ricerca filtra a schermo per nome o ingrediente: si ridisegna
+     solo l'elenco, così il fuoco resta nel campo; l'archivio non cambia. */
+  function onSearchInput(e) {
+    var t = e.target;
+    if (!t || t.id !== 'xRecipeFilter') return;
+    ui.filter = String(t.value || '');
+    var host = X.byId('xRecipeList');
+    var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];
+    if (!host || !a) return;
+    host.innerHTML = recipeListHtml(a);
+  }
+
+  document.addEventListener('input', onSearchInput);
 
   /* Il coach vede, nella scheda dell'atleta, le ricette assegnate e quelle che
      l'atleta si è creato: sola lettura, gli inserimenti restano dalla sua
