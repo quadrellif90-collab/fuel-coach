@@ -199,7 +199,7 @@
     var rows = visible.map(function (n) {
       /* Gli avvisi degli assistenti si aprono come prima; anche un avviso di
          messaggio si tocca e porta alla scheda «Messaggi» sul thread. */
-      var fullText = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing';
+      var fullText = n.kind === 'assistant' || n.kind === 'assistant-expiry' || n.kind === 'assistant-daily' || n.kind === 'assistant-paused' || n.kind === 'assistant-errors' || n.kind === 'assistant-idle' || n.kind === 'checkin-missing' || n.kind === 'hydration';
       var openable = fullText || n.kind === 'message';
       var text = fullText
         ? String(n.text || '')

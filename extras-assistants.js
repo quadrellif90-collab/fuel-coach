@@ -613,6 +613,9 @@
       /* Un avviso di messaggio apre la scheda «Messaggi» sul thread con il
          coach; già letto si apre allo stesso modo, senza riscrivere niente. */
       var message = !!(note && note.kind === 'message');
+      /* Il promemoria di idratazione apre la scheda «Diario», sul riquadro
+         dell'idratazione. */
+      var hydration = !!(note && note.kind === 'hydration');
       if (window.FCAthlete && window.FCAthlete.setThemeTab) window.FCAthlete.setThemeTab(checkin ? 'salute' : (message ? 'messaggi' : 'diario'));
       X.render();
       setTimeout(function () {
@@ -634,6 +637,17 @@
               threadCard.setAttribute('tabindex', '-1');
               if (threadCard.scrollIntoView) threadCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
               if (threadCard.focus) threadCard.focus({ preventScroll: true });
+            } catch (e) { /* l’apertura resta */ }
+          }
+          return;
+        }
+        if (hydration) {
+          var hydroCard = document.getElementById('xHydrationCard');
+          if (hydroCard) {
+            try {
+              hydroCard.setAttribute('tabindex', '-1');
+              if (hydroCard.scrollIntoView) hydroCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              if (hydroCard.focus) hydroCard.focus({ preventScroll: true });
             } catch (e) { /* l’apertura resta */ }
           }
           return;

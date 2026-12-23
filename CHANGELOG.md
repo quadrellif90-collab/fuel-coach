@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.139.0
+
+- Promemoria di idratazione la sera: nel Profilo si sceglie l’ora e lo si accende o lo si spegne; all’ora scelta, se l’atleta è ancora sotto l’obiettivo di idratazione del giorno, riceve un avviso in app (e Web Push se lo ha attivato). Si manda una volta al giorno, non arriva se l’obiettivo è già raggiunto né a chi ha spento gli avvisi, e il tocco apre il Diario.
+
 ## 5.138.0
 
 - Nella scheda Piano si sceglie una settimana passata e la si vede affiancata a quella corrente: per ogni giorno e pasto gli alimenti aggiunti, tolti o cambiati. Il confronto è in sola lettura, non cambia il piano e senza una settimana passata dice che non c’è niente da confrontare.

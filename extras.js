@@ -627,6 +627,8 @@
   function litres(ml) { return (ml / 1000).toFixed(1).replace('.', ','); }
 
   function hydrationGoalFor(a, target) {
+    var goal = window.FCOperationalDay && window.FCOperationalDay.hydrationGoal;
+    if (goal) return goal({ weight: a.weight, base: a.base, targetKcal: target });
     var base = Number(a.weight) ? Math.round(Number(a.weight) * 33 / 50) * 50 : 2500;
     var training = target && a.base ? Math.round((target - a.base) / 100) * 100 : 0;
     return Math.max(2000, Math.min(4500, base + Math.max(0, training)));
@@ -890,7 +892,7 @@
 
       '<div class="card"><div class="card-head"><h2>Pasti di oggi</h2><span class="hint" style="margin:0">' + logs.length + ' voci</span></div>' + mealsHtml + '</div>' +
 
-      '<div class="card"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</span></div>' +
+      '<div class="card" id="xHydrationCard"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</span></div>' +
         X.progressBar(hydration, hydrationGoal, true) +
         '<div class="row wrap" style="gap:6px">' +
           '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
@@ -1268,6 +1270,7 @@
       telegramCard(a) +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       healthConsentCard(a) +
+      hydrationReminderCard(a) +
       installCard() +
       passwordCard(a) +
       (window.FCGovernance ? window.FCGovernance.athleteData(a) : '') +
@@ -1316,6 +1319,37 @@
         (granted ? '<button class="btn ghost danger" data-x-health-consent="revoke">Revoca</button>'
           : '<button class="btn primary" data-x-health-consent="grant">Concedi il consenso</button>') +
       '</div></div>';
+  }
+
+  /* Promemoria di idratazione la sera: si sceglie l'ora nel Profilo e lo si
+     accende o si spegne; all'ora scelta, se l'atleta è ancora sotto
+     l'obiettivo del giorno, riceve un avviso in app (e Web Push se attivo). */
+  function hydrationReminderCard(a) {
+    var config = a && a.hydrationReminder && typeof a.hydrationReminder === 'object' ? a.hydrationReminder : {};
+    var time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(config.time || '')) ? String(config.time) : '20:00';
+    var enabled = config.enabled !== false;
+    return '<div class="card" id="xHydrationReminderCard"><div class="card-head"><h2>Promemoria di idratazione</h2>' +
+        '<span class="chip' + (enabled ? ' ok' : '') + '">' + (enabled ? 'acceso' : 'spento') + '</span></div>' +
+      '<p class="hint">All’ora scelta, se sei ancora sotto l’obiettivo di idratazione del giorno, ricevi un avviso nell’app (e sul telefono se hai attivato gli avvisi ad app chiusa). Una volta al giorno; non arriva se l’obiettivo è già raggiunto.</p>' +
+      '<div class="row wrap" style="gap:8px;align-items:end">' +
+        '<label class="field"><span>Ora dell’avviso</span><input class="input" id="xHydrationTime" type="time" value="' + esc(time) + '"></label>' +
+        '<label class="row" style="gap:8px;align-items:center;margin:0"><input type="checkbox" id="xHydrationEnabled"' + (enabled ? ' checked' : '') + '> <span>Avvisi di idratazione</span></label>' +
+        '<button class="btn" data-x-hydration-reminder="1">Salva promemoria</button>' +
+      '</div></div>';
+  }
+
+  function saveHydrationReminder() {
+    var timeField = X.byId('xHydrationTime');
+    var enabledField = X.byId('xHydrationEnabled');
+    var time = String(timeField ? timeField.value : '').trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { X.toast('Scegli l’ora del promemoria (HH:MM)', true); return; }
+    var enabled = !!(enabledField && enabledField.checked);
+    api('POST', '/api/me/hydration-reminder', { time: time, enabled: enabled }).then(function (r) {
+      var a = currentAthlete();
+      if (a && r && r.hydrationReminder) a.hydrationReminder = r.hydrationReminder;
+      X.toast(enabled ? 'Promemoria di idratazione acceso · ' + time : 'Promemoria di idratazione spento');
+      X.render();
+    }).catch(function (error) { X.toast((error && error.message) || 'Promemoria non salvato', true); });
   }
 
   function healthConsent(action) {
@@ -1799,6 +1833,9 @@
 
     var healthConsentBtn = t.closest('[data-x-health-consent]');
     if (healthConsentBtn) { healthConsent(healthConsentBtn.getAttribute('data-x-health-consent')); return; }
+
+    var hydrationReminderBtn = t.closest('[data-x-hydration-reminder]');
+    if (hydrationReminderBtn) { saveHydrationReminder(); return; }
 
     var weekBtn = t.closest('[data-x-week-sheet]');
     if (weekBtn) { printWeek(); return; }

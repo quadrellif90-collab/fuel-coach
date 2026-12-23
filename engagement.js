@@ -146,11 +146,81 @@ function checkinGap(options) {
   };
 }
 
+/* Promemoria di idratazione la sera: all'ora scelta nel Profilo, se l'atleta
+   è ancora sotto l'obiettivo di idratazione del giorno, riceve un avviso in
+   app (e Web Push se lo ha attivato). Si manda una volta al giorno; non
+   arriva se l'obiettivo è già raggiunto né a chi ha spento gli avvisi. */
+const HYDRATION_TIME = '20:00';
+
+function isTime(value) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
+}
+
+function normalizeHydration(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: source.enabled !== false,
+    time: isTime(source.time) ? String(source.time) : HYDRATION_TIME
+  };
+}
+
+function hydrationConfig(athlete) {
+  return normalizeHydration(athlete && athlete.hydrationReminder);
+}
+
+function cleanHydration(body) {
+  const source = body && typeof body === 'object' ? body : {};
+  if (!isTime(source.time)) return { error: 'scegli l’ora del promemoria (HH:MM)' };
+  if (source.enabled !== undefined && typeof source.enabled !== 'boolean') return { error: 'enabled deve essere vero o falso' };
+  return { value: { enabled: source.enabled !== false, time: String(source.time) } };
+}
+
+function litresText(ml) {
+  return (Math.max(0, Number(ml) || 0) / 1000).toFixed(1).replace('.', ',');
+}
+
+function hydrationReminder(options) {
+  const opts = options || {};
+  const athlete = opts.athlete;
+  const today = String(opts.today || '');
+  if (!athlete) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  if (athlete.paused === true || athlete.archived === true) return null;
+  const config = hydrationConfig(athlete);
+  if (!config.enabled) return null;
+  const hour = Number(opts.hour);
+  const minute = Number(opts.minute);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  const nowMinutes = hour * 60 + (Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : 0);
+  const chosen = Number(config.time.slice(0, 2)) * 60 + Number(config.time.slice(3, 5));
+  if (nowMinutes < chosen) return null;
+  const goal = Number(opts.goalMl);
+  if (!isFinite(goal) || goal <= 0) return null;
+  const gotRaw = Number(opts.gotMl);
+  const got = isFinite(gotRaw) && gotRaw > 0 ? gotRaw : 0;
+  if (got >= goal) return null;
+  const sent = opts.sent && typeof opts.sent === 'object' ? opts.sent : {};
+  const key = 'hydration:' + today;
+  if (sent[key]) return null;
+  return {
+    key: key,
+    kind: 'hydration',
+    goalMl: goal,
+    gotMl: Math.round(got),
+    text: 'Sei a ' + litresText(got) + ' L su ' + litresText(goal) + ' L di oggi: apri il Diario e registra cosa bevi.'
+  };
+}
+
 module.exports = {
   DEFAULTS: DEFAULTS,
   WEIGHT_HOUR: WEIGHT_HOUR,
   CHECKIN_GAP_DAYS: CHECKIN_GAP_DAYS,
+  HYDRATION_TIME: HYDRATION_TIME,
   normalizeConfig: normalizeConfig,
+  normalizeHydration: normalizeHydration,
+  hydrationConfig: hydrationConfig,
+  cleanHydration: cleanHydration,
+  hydrationReminder: hydrationReminder,
   quietDays: quietDays,
   plan: plan,
   lastCheckinDay: lastCheckinDay,

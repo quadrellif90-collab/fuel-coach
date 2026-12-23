@@ -54,6 +54,7 @@ const icsBook = require('./ics.js');
 const clientErrorsBook = require('./client-errors.js');
 const nutritionBook = require('./nutrition.js');
 const activityLoadBook = require('./activity-load.js');
+const operationalDayBook = require('./operational-day.js');
 /* Passkey, rotte pubbliche e cifratura dei dati sanitari a riposo. */
 const passkeyRoutes = require('./routes/passkeys.js');
 const publicRoutes = require('./routes/public.js');
@@ -62,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.138.0';
+let APP_VERSION = '5.139.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3164,6 +3165,75 @@ function runCheckinGapReminders(now) {
   return count;
 }
 
+/* Obiettivo calorico del giorno per l'idratazione: vale lo schema approvato
+   della revisione nutrizionale di oggi, se c'è, altrimenti quello della
+   settimana; senza schema l'obiettivo base resta 0. */
+function hydrationDayTarget(athlete, date) {
+  const schemes = Array.isArray(state.schemes) ? state.schemes : [];
+  const reviews = Array.isArray(state.nutritionReviews) ? state.nutritionReviews : [];
+  const approved = reviews.find(function (row) {
+    return row && row.athleteId === athlete.id && row.date === date && row.status === 'approved';
+  });
+  let scheme = approved ? (schemes.find(function (s) { return s && s.id === approved.schemeId; }) || null) : null;
+  if (!scheme) {
+    const index = weekDayIndex(date);
+    const week = Array.isArray(athlete.week) ? athlete.week : [];
+    const id = index >= 0 ? week[index] : '';
+    scheme = id ? (schemes.find(function (s) { return s && s.id === id; }) || null) : null;
+  }
+  if (!scheme) return 0;
+  const mult = operationalDayBook.LOAD_MULT[scheme.load] || operationalDayBook.LOAD_MULT.moderato;
+  return Math.round((Number(athlete.base) || 0) * mult * (1 + (Number(scheme.adj) || 0) / 100));
+}
+
+/* Promemoria di idratazione la sera: all'ora scelta nel Profilo, se l'atleta
+   è ancora sotto l'obiettivo di idratazione del giorno, riceve un avviso in
+   app (e Web Push se lo ha attivato). Una volta al giorno; non arriva se
+   l'obiettivo è già raggiunto né a chi ha spento gli avvisi. */
+function runHydrationReminders(now) {
+  if (!state || !Array.isArray(state.athletes)) return 0;
+  const at = Number(now) || Date.now();
+  const parts = romeParts(at);
+  const date = parts.date;
+  let count = 0;
+  state.athletes.forEach(function (athlete) {
+    if (!athlete) return;
+    const config = engagementBook.hydrationConfig(athlete);
+    if (!config.enabled) return;
+    athlete.reminderSent = athlete.reminderSent && typeof athlete.reminderSent === 'object' ? athlete.reminderSent : {};
+    const target = hydrationDayTarget(athlete, date);
+    const goalMl = operationalDayBook.hydrationGoal({
+      weight: athlete.weight,
+      base: athlete.base,
+      targetKcal: target
+    });
+    const gotMl = (Array.isArray(athlete.hydration) ? athlete.hydration : []).filter(function (row) {
+      return row && String(row.date || '').slice(0, 10) === date;
+    }).reduce(function (sum, row) { return sum + (Number(row.amount) || 0); }, 0);
+    const nudge = engagementBook.hydrationReminder({
+      athlete: athlete,
+      today: date,
+      hour: parts.hour,
+      minute: parts.minute,
+      goalMl: goalMl,
+      gotMl: gotMl,
+      sent: athlete.reminderSent
+    });
+    if (!nudge) return;
+    athlete.reminderSent[nudge.key] = true;
+    pushNotificationTo(nudge.kind, athlete.id, nudge.text, {
+      kind: nudge.kind,
+      date: date,
+      goalMl: nudge.goalMl,
+      gotMl: nudge.gotMl
+    });
+    const keys = Object.keys(athlete.reminderSent);
+    if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(function (key) { delete athlete.reminderSent[key]; });
+    count += 1;
+  });
+  return count;
+}
+
 /* Prova di ripristino: apre l'ultima copia dello storico e la valida, senza
    sostituire l'archivio in uso. Il risultato resta nel pannello Backup. */
 async function runRestoreDrill(source) {
@@ -3472,6 +3542,7 @@ async function runScheduledWork(options) {
   const clientAlert = runClientErrorAlert(now);
   const nudges = runEngagementReminders(now);
   const checkinNudges = runCheckinGapReminders(now);
+  const hydrationNudges = runHydrationReminders(now);
   let drill = null;
   const drillAge = now - Number((state.ops && state.ops.restoreDrillAt) || 0);
   if (storageReady && USE_SUPABASE && drillAge > 6 * 86400000) {
@@ -3506,11 +3577,11 @@ async function runScheduledWork(options) {
       if (external.length) void channels.deliver(coachContact(), message, { channels: external, subject: 'Fuel Coach · backup da controllare' }).catch(function () {});
     }
   }
-  if (reminders || expiries || digest || nudges || checkinNudges || drill || backupAlert || scheduledMsgs || prunedSched || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
+  if (reminders || expiries || digest || nudges || checkinNudges || hydrationNudges || drill || backupAlert || scheduledMsgs || prunedSched || assistantExpiry.sent || assistantExpiry.swept || assistantPaused.sent || assistantPaused.swept || assistantIdle.sent || assistantIdle.swept) {
     state.updatedAt = Date.now();
     if (storageReady) await persist();
   }
-  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, groupReminders: groupReminders, prunedSched: prunedSched, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
+  const work = Object.assign({}, comms, { reminders: reminders, expiries: expiries, digest: digest, weekly: weekly, clientAlert: clientAlert, nudges: nudges, checkinNudges: checkinNudges, hydrationNudges: hydrationNudges, drill: drill && drill.ok, scheduledMsgs: scheduledMsgs, groupReminders: groupReminders, prunedSched: prunedSched, assistantExpiry: assistantExpiry.sent, assistantPaused: assistantPaused.sent, assistantIdle: assistantIdle.sent });
   /* Le attività si scaricano solo dal timer: la sveglia esterna deve
      rispondere in fretta, senza restare appesa a un fornitore lento. */
   if (opts.withSync) work.syncs = await runActivitySync(now);
@@ -3708,6 +3779,10 @@ function preserveAthlete(a, p, sess) {
     ['weightGoal','carbPeriodization'].forEach(function(k){ if(p[k]===undefined) delete a[k]; else a[k]=p[k]; });
   }
   if (p.notify && typeof p.notify === 'object') a.notify = p.notify;
+  /* Il promemoria di idratazione nasce dalla rotta dedicata dell'atleta: un
+     salvataggio stato lo conserva com'è e non lo inventa. */
+  if (p.hydrationReminder && typeof p.hydrationReminder === 'object') a.hydrationReminder = engagementBook.normalizeHydration(p.hydrationReminder);
+  else delete a.hydrationReminder;
   /* SEC-08/09: proprietà, contatti, consensi e collegamenti nascono solo da
      endpoint dedicati. Un salvataggio stato (patch o documento intero) non li
      crea, non li cancella e non li sostituisce. */
@@ -3731,7 +3806,7 @@ function sanitizeNewAthlete(a, sess) {
   /* SEC-04/05/06: un atleta nuovo via stato non nasce con gara approvata,
      decisione, salute, test o storico server-owned già scritti. */
   ['raceStrategies','weeklyReviews','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
-  delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify;
+  delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
     ['week','restrictions','supplements','assignedRecipes','recipes'].forEach(function(k){ a[k]=[]; });
@@ -5256,6 +5331,36 @@ async function api(req, res, pathname, searchParams) {
         { athleteId: me.id });
     }
     return sendJson(res, 200, { ok: true, consent: healthConsentOf(me) });
+  }
+
+  /* Promemoria di idratazione la sera: l'atleta sceglie l'ora nel Profilo e
+     lo accende o lo spegne; il lavoro periodico lo manda una volta al giorno
+     se all'ora scelta è ancora sotto l'obiettivo di idratazione. */
+  if (pathname === '/api/me/hydration-reminder' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
+    return sendJson(res, 200, { hydrationReminder: engagementBook.hydrationConfig(me) });
+  }
+
+  if (pathname === '/api/me/hydration-reminder' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const me = state.athletes.find(function (x) { return x.id === sess.athleteId; });
+    if (!me) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const body = (await bodyJson(req)) || {};
+    const cleaned = engagementBook.cleanHydration(body);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    const before = me.hydrationReminder;
+    me.hydrationReminder = cleaned.value;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      if (before === undefined) delete me.hydrationReminder;
+      else me.hydrationReminder = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'hydration-reminder', me.id, { enabled: cleaned.value.enabled, time: cleaned.value.time }));
+    return sendJson(res, 200, { ok: true, hydrationReminder: cleaned.value });
   }
 
   const moduleCtx = routeContext(req, res, sess, pathname, searchParams);

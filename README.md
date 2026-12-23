@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.138.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.139.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -552,6 +552,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `GET /api/ping` | stato pubblico per i monitoraggi; fa partire il lavoro periodico come `/readyz` |
 | `POST /api/ics-token` · `GET /api/ics-token` | genera, revoca o legge lo stato del feed iCalendar personale dell'atleta |
 | `GET /api/me/health-consent` · `POST /api/me/health-consent` | consenso esplicito ai dati di salute (art. 9): senza, le rotte della salute rifiutano le scritture |
+| `GET /api/me/hydration-reminder` · `POST /api/me/hydration-reminder` | promemoria di idratazione la sera: ora scelta e acceso/spento (solo atleta), mandato una volta al giorno se all’ora scelta l’atleta è sotto l’obiettivo |
 | `GET /api/athlete/week` | foglio stampabile della settimana dell'atleta, senza dati di salute |
 | `GET /api/calendar/<token>.ics` | feed iCalendar del calendario di un atleta (pubblico, protetto dal token) |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |

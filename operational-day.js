@@ -302,10 +302,24 @@
     };
   }
 
+  /* Obiettivo di idratazione del giorno: 33 ml per kg di peso (arrotondato a
+     50 ml), più 100 ml per ogni 100 kcal oltre il fabbisogno base; resta fra
+     2 e 4,5 litri. Senza peso si parte da 2,5 litri. */
+  function hydrationGoal(options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var weight = num(opts.weight);
+    var base = num(opts.base);
+    var target = num(opts.targetKcal);
+    var baseMl = weight > 0 ? Math.round(weight * 33 / 50) * 50 : 2500;
+    var training = target && base ? Math.round((target - base) / 100) * 100 : 0;
+    return Math.max(2000, Math.min(4500, baseMl + Math.max(0, training)));
+  }
+
   return {
     LOADS: LOADS, LOAD_MULT: LOAD_MULT, SLOTS: SLOTS,
     RULES: RULES, thresholdKcal: thresholdKcal, mealKind: mealKind,
     slotOf: slotOf, weekdayIndex: weekdayIndex,
-    operationalDay: operationalDay, remainingMealsProposal: remainingMealsProposal
+    operationalDay: operationalDay, remainingMealsProposal: remainingMealsProposal,
+    hydrationGoal: hydrationGoal
   };
 });
