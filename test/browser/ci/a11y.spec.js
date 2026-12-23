@@ -95,3 +95,38 @@ test('la regione principale e le zone della pagina sono dichiarate', async ({ pa
   expect(regions.headings.length).toBeGreaterThan(0);
   expect(regions.headings[0]).toBe('H1');
 });
+
+test('F-075: il campo password si chiama solo «Password» prima e dopo «Mostra»', async ({ page }) => {
+  await load(page);
+  /* L’accessibile name del campo è quello dello span del nome: il comando
+     «Mostra» sta dentro il <label> e senza aria-labelledby entrerebbe nel nome. */
+  await expect(page.locator('#loginPass')).toHaveAccessibleName('Password');
+  const show = page.getByRole('button', { name: 'Mostra la password', exact: true });
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await show.click();
+  await expect(page.locator('#loginPass')).toHaveAccessibleName('Password');
+  await expect(page.locator('#loginShow')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#loginShow')).toHaveAccessibleName('Nascondi la password');
+  await page.locator('#loginShow').click();
+  await expect(page.locator('#loginPass')).toHaveAccessibleName('Password');
+  await expect(page.locator('#loginShow')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#loginShow')).toHaveAccessibleName('Mostra la password');
+
+  /* La configurazione: stessi nomi, campo per campo, e il comando conserva
+     nome e stato premuto. */
+  await page.evaluate(() => {
+    document.getElementById('loginForm').style.display = 'none';
+    document.getElementById('setupForm').style.display = '';
+  });
+  await expect(page.locator('#setupPass1')).toHaveAccessibleName('Nuova password');
+  await expect(page.locator('#setupPass2')).toHaveAccessibleName('Ripeti la password');
+  await expect(page.locator('#setupShow1')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#setupShow2')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#setupShow1')).toHaveAccessibleName('Mostra la password');
+  await page.locator('#setupShow2').click();
+  await expect(page.locator('#setupPass2')).toHaveAccessibleName('Ripeti la password');
+  await expect(page.locator('#setupShow2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#setupShow2')).toHaveAccessibleName('Nascondi la password');
+  await page.locator('#setupShow2').click();
+  await expect(page.locator('#setupShow2')).toHaveAttribute('aria-pressed', 'false');
+});

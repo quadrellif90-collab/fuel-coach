@@ -71,16 +71,16 @@ il lavoro, e da dove riprende chi arriva adesso.
 ## Prossimo passo esatto
 
 Il primo fronte aperto è **A9 — Interfaccia, accessibilità e stati vuoti**, per
-**F-074** e **F-075**. La prova in ambiente reale del 23/12 è in
+**F-074**. La prova in ambiente reale del 23/12 è in
 [`Docs/QA-AMBIENTE-REALE-2026-12-23.md`](../Docs/QA-AMBIENTE-REALE-2026-12-23.md):
 sonde, Render, Supabase e interfaccia vera sono verdi; F-074 è confermato sul
 commit di `main` e la causa è accertata dai registri della CI (il filtro
 `hasText:'Attiva'` in `test/browser/product-flow.js` riga 11 trova anche
 «Disattiva offline»: il tocco spegne la coda già accesa). La riproduzione e la
 correzione della prova richiedono Docker sul PC (`docker build -f
-Dockerfile.browser .`), perché dal telefono la suite Playwright non gira. F-075
-è il nome accessibile dei campi password («Password Mostra»), da correggere con
-`aria-labelledby` e prova browser.
+Dockerfile.browser .`), perché dal telefono la suite Playwright non gira.
+**F-075 è chiuso con prova in 5.136.0**: il nome accessibile dei campi
+password («Password Mostra») è ora il solo nome del campo.
 
 Il resto del lavoro è **prodotto e servizi**, non audit: le onde P0–P3 di
 [`Docs/MASTER-ROADMAP.md`](../Docs/MASTER-ROADMAP.md) elencano monitoraggio
@@ -186,7 +186,7 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | difetti aperti | F-074: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto» (`test/browser/product-flow.js` righe 11–13); la causa è accertata dai registri del job 158439288031 (il filtro `hasText:'Attiva'` trova anche «Disattiva offline») e va corretta e riprodotta con Docker sul PC · F-075: nome accessibile dei campi password («Password Mostra»), da correggere con `aria-labelledby` e prova browser · rapporto in `Docs/QA-AMBIENTE-REALE-2026-12-23.md`. Le prove storiche del fronte restano valide: la suite browser del merge `0880727` (ramo `8f684f9`) è stata verde su Chromium e WebKit in 3m 30s e 3m 28s su test/browser/ci/reliability.spec.js, test/browser/ci/a11y.spec.js, test/browser/ci/responsive.spec.js e test/browser/ci/staff-roles.spec.js; le prove Node del fronte sono test/ui.test.js, test/ui-ux-pass.test.js e test/contrast.test.js | — | 22/12/2026 | telefono |
+| A9 | 4 | difetti aperti | F-074: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto» (`test/browser/product-flow.js` righe 11–13); la causa è accertata dai registri del job 158439288031 (il filtro `hasText:'Attiva'` trova anche «Disattiva offline») e va corretta e riprodotta con Docker sul PC · il nome accessibile dei campi password («Password Mostra») è chiuso con prova in 5.136.0 · rapporto in `Docs/QA-AMBIENTE-REALE-2026-12-23.md`. Le prove storiche del fronte restano valide: la suite browser del merge `0880727` (ramo `8f684f9`) è stata verde su Chromium e WebKit in 3m 30s e 3m 28s su test/browser/ci/reliability.spec.js, test/browser/ci/a11y.spec.js, test/browser/ci/responsive.spec.js e test/browser/ci/staff-roles.spec.js; le prove Node del fronte sono test/ui.test.js, test/ui-ux-pass.test.js e test/contrast.test.js | 5.136.0 | 23/12/2026 | telefono |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |

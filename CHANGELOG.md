@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.136.0
+
+- I campi «Password», «Nuova password» e «Ripeti la password» hanno il solo nome del campo come nome accessibile: il comando «Mostra»/«Nascondi» non ne fa più parte (un `aria-labelledby` sullo span del nome, che prevale sul `<label>` che avvolge campo e comando), in accesso e in configurazione; il comando conserva il proprio nome e `aria-pressed`. Chiude F-075.
+
 ## Documentazione (22/12/2026, 5.135.0)
 
 - Allineamento telefono ↔ GitHub: copia locale portata a `ee38dc3` (5.135.0), regola permanente di allineamento in `AGENTS.md` §8 (ogni giro parte dal confronto locale/`origin`/`/healthz` e chiude con i documenti aggiornati, commit, push e verifica live), handoff, stato del controllo a tappeto, master roadmap e registro di lavoro riallineati alla 5.135.0. Registrato **F-074**: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto» e il fronte A9 torna «difetti aperti». Nessuna modifica al codice.

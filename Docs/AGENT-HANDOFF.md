@@ -16,10 +16,12 @@ F-074 confermato sul commit di `main` e causa accertata dai registri della CI
 (il filtro `hasText:'Attiva'` in `test/browser/product-flow.js` riga 11 trova
 anche «Disattiva offline»); nuovo **F-075** (nome accessibile dei campi password
 «Password Mostra»). Resta sul PC: correggere la prova con Docker, correggere
-F-075 con `aria-labelledby` e prova browser, impostare `SECURITY_CONTACT` su
-Render (oggi `security.txt` pubblica un commento al posto di `Contact`),
-profilare la memoria dell’istanza (53,9 → 70,5 MB in 17 minuti). Roadmap:
-54/55, in attesa «Fai dire “Password” ai lettori di schermo».
+impostare `SECURITY_CONTACT` su Render (oggi `security.txt` pubblica un
+commento al posto di `Contact`) e profilare la memoria dell’istanza (53,9 → 70,5
+MB in 17 minuti). F-075 è chiuso con prova in 5.136.0 (`aria-labelledby` sui
+tre campi password, prova statica in `test/ui.test.js` e prova browser in
+`test/browser/ci/a11y.spec.js`). Roadmap: 55/55, con cinque nuovi lavori di
+prodotto in coda.
 
 **Regola permanente di allineamento** (`AGENTS.md` §8): ogni giro comincia con
 `git fetch` e il confronto fra locale, `origin/main` e `/healthz`, e finisce con

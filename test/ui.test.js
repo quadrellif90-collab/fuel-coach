@@ -87,6 +87,24 @@ test('il setup password indica il contesto e guida la correzione degli errori', 
   assert.match(app, /setupSubmit\.disabled = true; setupSubmit\.textContent = 'Salvataggio…'/);
 });
 
+test('F-075: i campi password si chiamano solo «Password», non col comando «Mostra»', function () {
+  /* Il nome accessibile viene da `aria-labelledby`, che prevale sul `<label>`
+     che avvolge campo e comando: senza, il lettore di schermo dice «Password
+     Mostra» e, dopo il tocco, «Password Nascondi». */
+  assert.match(html, /<span id="loginPassLabel">Password<\/span>/);
+  assert.match(html, /id="loginPass"[^>]*aria-labelledby="loginPassLabel"/);
+  assert.match(html, /<span id="setupPass1Label">Nuova password<\/span>/);
+  assert.match(html, /id="setupPass1"[^>]*aria-labelledby="setupPass1Label"/);
+  assert.match(html, /<span id="setupPass2Label">Ripeti la password<\/span>/);
+  assert.match(html, /id="setupPass2"[^>]*aria-labelledby="setupPass2Label"/);
+  /* Il comando conserva il proprio nome e lo stato premuto. */
+  assert.match(html, /id="loginShow"[^>]*aria-label="Mostra la password" aria-pressed="false"/);
+  assert.match(html, /id="setupShow1"[^>]*aria-label="Mostra la password" aria-pressed="false"/);
+  assert.match(html, /id="setupShow2"[^>]*aria-label="Mostra la password" aria-pressed="false"/);
+  assert.match(app, /showBtn\.setAttribute\('aria-label', hidden \? 'Nascondi la password' : 'Mostra la password'\)/);
+  assert.match(app, /showBtn\.setAttribute\('aria-pressed', hidden \? 'true' : 'false'\)/);
+});
+
 test('il codice di verifica è progressivo e il login guida al campo quando serve', function () {
   assert.match(html, /<details id="loginVerification" class="login-verification">/);
   assert.match(html, /<summary>Hai un codice di verifica\?<\/summary>/);
