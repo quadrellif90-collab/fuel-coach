@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.143.0
+
+- Una libreria di comandi sola: pulsanti, campi, schede, pillole, card, tabelle, finestre, avvisi e stati vuoti hanno una forma sola in tutto il sito; spariscono gli stili propri delle varianti nate modulo per modulo (`tab-mini`, `pick-item`, `chan-pill`, `btn sm ghost`). Bersagli tattili di almeno 44 px, fuoco visibile, nessuno scorrimento orizzontale a 320 px, e stati vuoti, di caricamento e di errore con lo stesso aspetto e le stesse parole.
+
 ## 5.142.0
 
 - Un foglio di stile solo: lo stile in linea di `index.html` e `workspaces.css` diventano `app.css`, con i token in cima (colori, spazi, raggi, ombre, caratteri), una scala di spazi e una di caratteri e i blocchi in ordine: struttura, componenti, schede. Si tolgono le regole doppie e quelle che nessuna pagina usa; `index.html` non porta più blocchi `<style>` né attributi `style` di struttura, e un controllo statico impedisce che rientrino.
