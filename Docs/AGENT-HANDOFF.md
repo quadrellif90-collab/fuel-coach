@@ -1,6 +1,6 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
-**Ripresa dal telefono (23/12/2026, 5.137.0)**: aggiunta l’esportazione in CSV dello storico dei pesi nella scheda Salute (`health.js` `exportCsv(log, { from, to })`, `GET /api/weights-export`, riquadro «Esporta pesi» con «Esporta pesi CSV» in `extras.js`, riga in `audit/MATRIX.md`, prova in `test/weights-export.test.js`). Versione 5.137.0 in `package.json`, `sw.js`, `server.js`, `index.html` e `README.md`. La 5.136.0 era live all’inizio del giro; verifica live della 5.137.0 dopo il push. Il job `browser` della CI resta rosso (F-074, aperto).
+**Ripresa dal telefono (23/12/2026, 5.137.0)**: aggiunta l’esportazione in CSV dello storico dei pesi nella scheda Salute (`health.js` `exportCsv(log, { from, to })`, `GET /api/weights-export`, riquadro «Esporta pesi» con «Esporta pesi CSV» in `extras.js`, riga in `audit/MATRIX.md`, prova in `test/weights-export.test.js`). Versione 5.137.0 in `package.json`, `sw.js`, `server.js`, `index.html` e `README.md`. **Verificata live**: deploy `dep-dclqg4ijnfac73encht0` sul commit `0ca1328`, `/healthz` → `{"ok":true,"version":"5.137.0","ready":true}`, `/api/ping` → 5.137.0; build Docker e suite Node verdi (CI: test 20, 22, 24, coverage, secrets, roadmap e Supabase Preview), il job `browser` resta rosso (F-074, aperto).
 
 **Ripresa dal telefono (22/12/2026, 5.135.0)**: lo stato vero è sul remoto, non in
 questo documento. `main` = `ee38dc3` = produzione (`/healthz` →
