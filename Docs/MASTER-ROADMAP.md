@@ -124,3 +124,13 @@ Debiti e rischi concreti:
   pubblicata (`1df9b18`) e verificata live.
 - **5.135.0**: codici carboidrati 72h e disponibilità energetica (gap Hexis, gate in corso).
   P0 manuali richiedono account/decisioni del titolare.
+- **Allineamento del 22/12/2026 (telefono ↔ GitHub, 5.135.0)**: la copia locale,
+  ferma a `de5b815` (5.116.0), è stata portata a `ee38dc3` con fast-forward (19
+  commit, nessun conflitto); la roadmap della chat è tornata a 54/54; la regola
+  permanente di allineamento è scritta in `AGENTS.md` §8 e ripetuta in
+  `Docs/AGENT-HANDOFF.md`; `audit/STATE.md`, `audit/FINDINGS.md` e `WORKLOG.md`
+  sono riallineati alla 5.135.0. Guardando la CI è emerso che il job `browser`
+  è rosso dal 5.109.0 sulla prova «percorso prodotto»: registrato come
+  **F-074** (aperto, S3, fronte A9) e il fronte A9 è tornato «difetti aperti».
+  La produzione non dipende da quel job, quindi il rosso non ha fermato i
+  rilasci: la copertura dell’interfaccia va ripristinata dal PC con Docker.

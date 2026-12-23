@@ -1,5 +1,9 @@
 # Changelog
 
+## Documentazione (22/12/2026, 5.135.0)
+
+- Allineamento telefono ↔ GitHub: copia locale portata a `ee38dc3` (5.135.0), regola permanente di allineamento in `AGENTS.md` §8 (ogni giro parte dal confronto locale/`origin`/`/healthz` e chiude con i documenti aggiornati, commit, push e verifica live), handoff, stato del controllo a tappeto, master roadmap e registro di lavoro riallineati alla 5.135.0. Registrato **F-074**: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto» e il fronte A9 torna «difetti aperti». Nessuna modifica al codice.
+
 ## 5.135.0
 
 - Codici carboidrati 72 ore e disponibilità energetica (gap Hexis): scheda atleta con codice basso/medio/alto/carico per pasto di oggi e domani dai carichi del piano, cena di vigilia gara a carico, e disponibilità energetica di oggi da diario e attività sincronizzate. Fasce cliniche solo con massa magra registrata in test BIA, altrimenti indicatore per kg di peso etichettato.

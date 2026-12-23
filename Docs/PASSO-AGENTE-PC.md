@@ -1,5 +1,13 @@
 # Passaggio all’agente sul PC — 22/12/2026
 
+> **Eseguito.** Il 22/12/2026 l’agente sul PC ha portato il progetto dalla
+> 5.116.0 alla **5.135.0** seguendo questo file: i quattro lavori della §3.1 e la
+> passata UI/UX della §3.2 sono in produzione, e il registro esecuzione è in
+> [`Docs/MASTER-ROADMAP.md`](MASTER-ROADMAP.md). Resta aperto un solo punto della
+> §3.3, la suite browser: il job è rosso dal 5.109.0 (**F-074**). Per lo stato
+> corrente valgono `main`, `/healthz` e
+> [`audit/STATE.md`](../audit/STATE.md), non questo documento.
+
 Questo file è il punto di ripresa per chi continua il lavoro da un computer con
 shell. Dice **dov’è il progetto**, **cosa resta da fare**, **come è stato
 pensato** e **come si porta avanti** senza rompere niente. Le regole del

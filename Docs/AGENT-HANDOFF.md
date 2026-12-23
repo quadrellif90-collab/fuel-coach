@@ -1,10 +1,20 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
-**Ripresa dal PC (22/12/2026, 5.116.0)**: leggere prima
-[`Docs/PASSO-AGENTE-PC.md`](PASSO-AGENTE-PC.md). Dice dove siamo (5.116.0,
-build verde, roadmap 46/50), cosa resta (i quattro lavori in roadmap e la
-passata di UI/UX/design), come è stato pensato e la sequenza esatta per
-portarlo avanti (prove, versione, deploy, suite browser con Docker).
+**Ripresa dal telefono (22/12/2026, 5.135.0)**: lo stato vero è sul remoto, non in
+questo documento. `main` = `ee38dc3` = produzione (`/healthz` →
+`{"ok":true,"version":"5.135.0","ready":true}`); la suite Node e la copertura sono
+verdi, mentre il **job `browser` della CI è rosso dal 5.109.0** sulla prova
+«percorso prodotto» — è **F-074**, aperto in `audit/FINDINGS.md`, e il fronte A9 è
+tornato «difetti aperti» in `audit/STATE.md`. La prima cosa da rifare sul PC è
+quella, con Docker. Il passaggio al PC scritto il 22/12/2026 per la 5.116.0 è stato
+eseguito: [`Docs/PASSO-AGENTE-PC.md`](PASSO-AGENTE-PC.md) resta come traccia
+storica, non come istruzione.
+
+**Regola permanente di allineamento** (`AGENTS.md` §8): ogni giro comincia con
+`git fetch` e il confronto fra locale, `origin/main` e `/healthz`, e finisce con
+changelog, questo handoff, `audit/STATE.md`, `Docs/MASTER-ROADMAP.md` e
+`WORKLOG.md` aggiornati nello stesso commit, poi push, deploy e verifica live.
+Nessun documento può contraddire il codice.
 
 ## Ripresa 19/12 · Accessi per assistenti esterni (MCP) con scope e conferma
 

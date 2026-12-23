@@ -1,8 +1,36 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 14/12/2026 — **5.64.153: A9 chiuso con la prova browser in Docker**. La suite Playwright (Chromium e WebKit) è verde; F-005, F-035 e F-036 chiusi con quella prova, F-047 corretto. Tutti i fronti A1–A14 verificati, nessun difetto aperto. Il Dockerfile di produzione resta senza Playwright: la prova si chiede con `docker build -f Dockerfile.browser .`.
+Ultimo aggiornamento: 22/12/2026 — **5.135.0 in produzione, allineamento telefono ↔ GitHub**. La copia locale, ferma alla 5.116.0, è stata portata con fast-forward a `ee38dc3`; lo stato vivo è `/healthz` → 5.135.0 pronto. Aperto **F-074**: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto». Regola permanente di allineamento in `AGENTS.md` §8.
 
-Non verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop» compreso) — il meccanismo è coperto da una funzione pura con quattro user-agent reali, non da un dispositivo. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo.
+Non verificato: nessuna prova su un iPhone o un iPad fisico («Sito desktop» compreso) — il meccanismo è coperto da una funzione pura con quattro user-agent reali, non da un dispositivo. Installazione A14 provata su archivio locale temporaneo, non su Supabase nuovo. La suite browser non è stata rieseguita: serve Docker e dal telefono non gira.
+
+## Allineamento — 5.135.0 (22/12/2026)
+
+- **Cosa è cambiato**: diciannove commit fra il 5.116.0 e il 5.135.0, tutti di
+  prodotto: filtro delle notifiche recenti per gruppo, conteggio dei non lettori
+  sull'ultimo invio, reinvio, avviso al coach quando tutti hanno letto
+  (5.117–5.120); giro UI/UX con bersagli a 44 px, annunci `aria-live`, contrasto
+  e stati vuoti (5.121); giorno operativo e pasti rimanenti con cambio seduta e
+  vista coach (5.122–5.123); promemoria ai non lettori (5.124); piano collettivo
+  del gruppo e lista spesa aggregata (5.125–5.126); coda staff su 200 atleti
+  sintetici (5.127); carico automatico da seduta sincronizzata (5.128);
+  registrazione pasto a un tocco (5.129); ricette performance a 62 (5.130);
+  focus e medaglie (5.131); prova di isolamento e metriche pilota (5.132);
+  avviso push di prova (5.133); piano fueling seduta e gara (5.134); codici
+  carboidrati 72 ore e disponibilità energetica (5.135).
+- **Cosa ho fatto qui**: allineata la copia locale (`git pull --ff-only`), portata
+  la roadmap della chat a 54/54, scritta la regola permanente di allineamento in
+  `AGENTS.md` §8, riallineati `Docs/AGENT-HANDOFF.md`, `Docs/PASSO-AGENTE-PC.md`
+  (segnato come eseguito), `Docs/MASTER-ROADMAP.md`, `audit/STATE.md`,
+  `audit/FINDINGS.md` e questo file.
+- **Trovato**: il job `browser` della CI è rosso a ogni push dal 5.109.0 sulla
+  prova «percorso prodotto» (`test/browser/product-flow.js` righe 11–13), su
+  Chromium e WebKit, mentre tutti gli altri job sono verdi. Registrato come
+  F-074 e il fronte A9 è tornato «difetti aperti». La build Render non esegue
+  Playwright, quindi la produzione è avanzata lo stesso: la copertura
+  dell'interfaccia è cieca da giorni.
+- **Non verificato**: la riproduzione di F-074 (serve Docker); nessun deploy
+  nuovo è servito, il commit è di sola documentazione.
 
 ## Interfaccia — 5.64.142 → 5.64.153
 

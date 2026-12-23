@@ -5,6 +5,17 @@ Per il lavoro successivo alla base 5.69.1, consultare il
 [backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
 riporta le verifiche storiche delle versioni indicate.
 
+**Allineamento del 22/12/2026 — 5.135.0.** Dal telefono la copia locale, ferma al
+5.116.0, è stata portata con fast-forward a `ee38dc3` (diciannove commit, nessun
+conflitto), la roadmap della chat è tornata a 54/54 e la regola permanente di
+allineamento è scritta in `AGENTS.md` §8: ogni giro parte da `git fetch` e dal
+confronto locale/`origin/main`/`/healthz` e si chiude con changelog, handoff,
+questo file, master roadmap e worklog aggiornati. Guardando la CI è emerso che il
+job `browser` è rosso dal 5.109.0 sulla prova «percorso prodotto»: è registrato
+come **F-074** e il fronte A9 torna «difetti aperti». La produzione non dipende da
+quel job (la build Docker esegue i controlli Node, non Playwright), quindi i
+rilasci sono proseguiti: la copertura dell'interfaccia è però cieca da giorni.
+
 **Giro del 22/12/2026 — 5.116.0.** Corretti cinque difetti trovati dal
 controllo sui messaggi ai gruppi: F-069 (la copia esterna va solo a chi ha
 acceso il canale), F-070 (un’ora passata non diventa un invio immediato),
@@ -59,20 +70,25 @@ il lavoro, e da dove riprende chi arriva adesso.
 
 ## Prossimo passo esatto
 
-**Nessun fronte da verificare e nessun difetto aperto** (fronte A9 compreso):
-la Tranche U è su `main` (PR #30, `0880727`) e in produzione (5.69.3, deploy
-`dep-dchptpqvcj2c738ma61g` `live`); la CI parte da sola su push a `main` e
-`agent/**` ed è verde sul merge. F-058 e F-062 sono chiusi con la prova davanti
-in `audit/FINDINGS.md`.
-Il lavoro che resta è **prodotto**, non audit, e sta in
-[`Docs/SENZA-EMAIL.md`](../Docs/SENZA-EMAIL.md) §6: (1) collegamento Telegram
-guidato con token monouso sul webhook esistente; (2) Web Push con VAPID e
-handler `push`/`notificationclick` in `sw.js`; (3) dominio e Resend verificato
-solo se l'email serve davvero. L'hosting alternativo a costo zero (Oracle A1 +
-Coolify + Forgejo) è descritto in
-[`Docs/HOSTING-GRATIS.md`](../Docs/HOSTING-GRATIS.md). Se si tocca il prodotto,
-il registo riparte da `audit/PLAN.md`: un difetto nuovo entra in
-`FINDINGS.md` **prima** della correzione.
+Il primo fronte aperto è **A9 — Interfaccia, accessibilità e stati vuoti**, per
+**F-074**: il job `browser` della CI è rosso a ogni push dal 5.109.0 e la causa
+non è accertata. Il lavoro non si può fare dal telefono — la suite Playwright
+richiede Docker — quindi sul PC: `docker build -f Dockerfile.browser .`, oppure
+`npm test --prefix test/browser` con l'archivio di prova, e si guarda
+`test/browser/product-flow.js` righe 11–13, dove la prova spegne la rete sulla
+rotta del diario e aspetta la voce in coda. Il primo sospetto è il contesto della
+pagina di prova (crypto e `FCOffline.enable()`): se lì la coda non si attiva, la
+prova cade sempre su entrambi i motori. Trovata la causa, si corregge con la prova
+davanti e F-074 si chiude con il suo rilascio.
+
+Il resto del lavoro è **prodotto e servizi**, non audit: le onde P0–P3 di
+[`Docs/MASTER-ROADMAP.md`](../Docs/MASTER-ROADMAP.md) elencano monitoraggio
+esterno su `/healthz` e `/opsz`, ripristino di una copia vecchia su installazione
+isolata, prove delle notifiche fuori app su dispositivi reali, estrazione dei
+moduli da `app.js` e `server.js`, isolamento per cliente, modello di vendita,
+pagamenti, DPIA e supporto dichiarato. I gate manuali — hosting sempre acceso,
+DPIA, pagamenti, reclutamento del pilota — restano decisioni del titolare e non si
+possono chiudere da un agente.
 
 ## Riscontro statico A9
 
@@ -128,19 +144,25 @@ il registo riparte da `audit/PLAN.md`: un difetto nuovo entra in
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  nessuno. La 5.66.2 è in produzione e verificata; il
-                        lavoro che resta è prodotto (Telegram guidato, Web
-                        Push), descritto in Docs/SENZA-EMAIL.md §6.
-Fronte e passo:         A9 · onda 6 · chiuso con prova browser su due motori;
-                        A1–A8, A10–A14 verificati come nei fronti.
-Cosa ho verificato:     vedi «Riscontro statico A9» sopra e la tabella dei
-                        fronti: 50 prove browser, 847 prove Node, copertura
-                        85.48%, registro coerente, roadmap 79/91, produzione
-                        5.66.2 con /opsz verde.
-Cosa NON ho verificato: nessun iPhone o iPad fisico; Docker non disponibile
-                        qui, quindi le due immagini non sono state costruite.
-Rischio lasciato:       nessun difetto aperto. Hosting alternativo ed email-free
-                        sono piani scritti, non lavoro fatto.
+Prossimo passo esatto:  A9 · F-074: riprodurre con Docker sul PC la prova
+                        «percorso prodotto» (product-flow.js righe 11–13),
+                        accertare perché la coda cifrata non si attiva nella
+                        pagina di prova, correggere e chiudere F-074 con prova
+                        e rilascio.
+Fronte e passo:         A9 · onda 6 · difetti aperti (F-074); A1–A8 e A10–A14
+                        verificati come nella tabella dei fronti.
+Cosa ho verificato:    locale = origin/main = ee38dc3 = produzione 5.135.0
+                        (/healthz pronto); tre job Node, copertura, segreti,
+                        roadmap e Supabase Preview verdi sul commit; job
+                        browser rosso sulla stessa prova dal 5.109.0 (F-074).
+                        Registro coerente secondo scripts/audit-plan.js.
+Cosa NON ho verificato: la suite browser (serve Docker, non gira dal telefono);
+                        la causa di F-074; nessun iPhone o iPad fisico; i gate
+                        manuali di MASTER-ROADMAP (hosting sempre acceso,
+                        monitoraggio esterno, DPIA, pagamenti, pilota).
+Rischio lasciato:       F-074 aperto: l'interfaccia non è coperta da giorni,
+                        anche se la produzione è avanti. Hosting alternativo ed
+                        email-free restano piani scritti, non lavoro fatto.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -163,21 +185,24 @@ di dieci rilasci fa vale meno.
 | A6 | 3 | verificato | test/roles-matrix.test.js (5.64.129) · le sei righe del MATRIX A6 con la loro prova (F-021: check-in, import, nota e sonda); il giro del consenso in test/health-consent-http.test.js · test/encryption-install.test.js (5.64.130) · «la visita entra in chiaro via API, sta cifrata su disco e riapre al riavvio»: medico, studio ed esito sigillati uno per uno su disco (`sealed_`), nessun testo sensibile in chiaro nel `state.json`, la lettura API che riapre con lo stesso identificativo · la cifratura in test/fieldcrypto.test.js | 5.64.130 | 11/12/2026 | — |
 | A7 | 4 | verificato | test/a7-comms.test.js · preview 5.64.138, build completa verde: cinque ruoli e metodi, preferenze prima del body, Telegram, WhatsApp HMAC e segreti mancanti, coda dopo riavvio e ricorrenza successiva | 5.64.138 | 12/12/2026 | — |
 | A8 | 3 | verificato | test/ai-roles.test.js · preview 5.64.137: coach/nutrizionista/nutricoach/atleta, chiavi personali, proposta non applicata prima dell’approvazione, atleta isolato dal coach, rifiuto, istruzione ostile, assistente spento; build completa verde · test/ai.test.js (`saveOk = false`) | 5.64.137 | 12/12/2026 | — |
-| A9 | 4 | verificato | F-058 e F-062 chiusi con la prova davanti: la suite browser del merge `0880727` (ramo `8f684f9`) è verde su Chromium e WebKit in 3m 30s e 3m 28s — test/browser/ci/reliability.spec.js («F-058: un aggiornamento in secondo piano durante la pressione non perde il dialogo», «coach e atleta: gara approvata, zoom e checklist nel file offline»), test/browser/ci/a11y.spec.js, test/browser/ci/responsive.spec.js e test/browser/ci/staff-roles.spec.js; test/ui.test.js · «F-058: un aggiornamento in secondo piano aspetta la fine della pressione»; le prove del 5.66.2 restano per il resto del fronte | 5.69.3 | 17/12/2026 | — |
+| A9 | 4 | difetti aperti | F-074: il job `browser` della CI è rosso dal 5.109.0 sulla prova «percorso prodotto» (`test/browser/product-flow.js` righe 11–13) e la causa va accertata con Docker sul PC. Le prove storiche del fronte restano valide: la suite browser del merge `0880727` (ramo `8f684f9`) è stata verde su Chromium e WebKit in 3m 30s e 3m 28s su test/browser/ci/reliability.spec.js, test/browser/ci/a11y.spec.js, test/browser/ci/responsive.spec.js e test/browser/ci/staff-roles.spec.js; le prove Node del fronte sono test/ui.test.js, test/ui-ux-pass.test.js e test/contrast.test.js | — | 22/12/2026 | telefono |
 | A10 | 4 | verificato | F-046 chiuso con la build davanti: `bld-dcfss78u01pc73brf450` `succeeded` e `/healthz` → 5.64.152. Le prove restano quelle esistenti: header su 200/401/403/sonda/statico, corpo oltre 4 MB = 413, segreto Telegram casuale (F-038–F-040), con l'attesa del server portata a novanta secondi | 5.64.152 | 14/12/2026 | — |
 | A11 | 2 | verificato | F-045 chiuso con la build davanti: `bld-dcfqfcd9el5s73ao9180` (commit `112d25b`) ha superato il passo delle prove e il deploy `dep-dcfqfcd9el5s73ao917g` è `live`; `/healthz` → 5.64.149 e `/opsz` → `cron`/`backup` verdi, `workMinutes: 0`, `uptimeMinutes: 0`. Resta la causa storica F-011/F-014 (attesa a trenta secondi) | 5.64.149 | 14/12/2026 | — |
 | A12 | 4 | verificato | test/api-docs.test.js · «A12: .env.example parla al cliente, non allo sviluppatore» e «A12: le intestazioni delle guide dichiarano le versioni del codice» (F-006, F-041, F-042 chiusi); roadmap e package verdi | 5.64.141 | 12/12/2026 | — |
 | A13 | 2 | verificato | test/a13-scale.test.js · 200 atleti: /api/state ~298 kB sotto la soglia 8 MB, 304 senza corpo, soglie 8/20 MB in Panoramica; tetti di diario/acqua/notifiche/audit/coda nel codice | 5.64.141 | 12/12/2026 | — |
 | A14 | 5 | verificato | test/a14-delivery.test.js · installazione da zero su archivio temporaneo (admin, staff dal pannello, invito senza canali, reset demo), pacchetto completo, PROVENANCE rigenerato (F-043 chiuso) | 5.64.141 | 12/12/2026 | — |
 
-Fuori dalla tabella, ma da sapere: **nessun difetto è aperto**. In 5.66.2 sono
+Fuori dalla tabella, ma da sapere: **un difetto è aperto — F-074**, il job
+`browser` della CI rosso dal 5.109.0 sulla prova «percorso prodotto»; la causa
+non è accertata e serve Docker. Tutti gli altri sono chiusi. In 5.66.2 sono
 chiusi con la prova davanti F-048, F-049, F-050 (difetti dell'interfaccia
 rimasti `aperto` solo perché la prova non era mai stata eseguita qui) e F-055
 (barra inferiore a 320 px, trovato durante questa verifica). F-045, F-046 e
 F-047 restano chiusi con il deploy e la prova davanti. Il 17/12/2026, con la CI
 verde del merge `0880727`, sono chiusi con la prova davanti F-058 (guardia del
-clic sotto aggiornamento) e F-062 (tetto API della suite browser).
-I chiusi con prova arrivano a `F-062`; `F-008` è chiuso «senza difetto» perché
+clic sotto aggiornamento) e F-062 (tetto API della suite browser); il 22/12/2026
+si chiudono F-069–F-073 con la 5.116.0.
+I chiusi con prova arrivano a `F-073`; `F-008` è chiuso «senza difetto» perché
 il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 `node scripts/audit-plan.js` («chiusi con prova», «chiusi senza prova»).
 
@@ -192,6 +217,7 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 | 4 | 5.64.138–5.64.153 | 14/12/2026 | A7, A10, A12 e A13 verificati; **A9 verificato in 5.64.153** con la prova browser in Docker (Chromium e WebKit) e F-047 corretto |
 | 5 | 5.64.141–5.64.153 | 14/12/2026 | A14 verificato con installazione da zero su archivio temporaneo; ripassata finale dentro 5.64.152–5.64.153 |
 | 6 | 5.66.1–5.66.2 | 14/12/2026 | F-051–F-054 (suite verde a ogni giro, soglia di copertura, porta della suite browser), F-055 (barra a 320 px), F-056 (percorso coach stabile su WebKit) e F-057 (roadmap che perdeva passi); F-048–F-050 chiusi con la prova browser su due motori. **In produzione**: `/healthz` 5.66.2, `/opsz` verde |
+| 7 | 5.117.0–5.135.0 | 22/12/2026 | quattro lavori sui messaggi ai gruppi e giro UI/UX (5.117–5.121), poi dodici funzioni di prodotto: giorno operativo e pasti rimanenti (5.122–5.123), promemoria ai non lettori (5.124), piano collettivo e spesa aggregata (5.125–5.126), coda staff su 200 atleti (5.127), carico automatico (5.128), pasti lampo (5.129), ricette performance (5.130), focus e medaglie (5.131), isolamento e metriche pilota (5.132), push di prova (5.133), piano fueling (5.134), codici carboidrati ed EA (5.135). **In produzione** la 5.135.0, suite Node verde a ogni tappa; **job browser rosso dal 5.109.0** (F-074, aperto) |
 
 ## Come si aggiorna questo file
 
