@@ -116,7 +116,10 @@ test('F-075: il campo password si chiama solo «Password» prima e dopo «Mostra
      nome e stato premuto. */
   await page.evaluate(() => {
     document.getElementById('loginForm').style.display = 'none';
-    document.getElementById('setupForm').style.display = '';
+    /* Il foglio di stile nasconde `.login-setup-form` all'avvio (niente lampo
+       del modulo di configurazione): come `showSetup()`, si accende con
+       `block`, non svuotando lo stile in linea. */
+    document.getElementById('setupForm').style.display = 'block';
   });
   await expect(page.locator('#setupPass1')).toHaveAccessibleName('Nuova password');
   await expect(page.locator('#setupPass2')).toHaveAccessibleName('Ripeti la password');
