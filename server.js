@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.141.0';
+let APP_VERSION = '5.142.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -8556,13 +8556,13 @@ async function api(req, res, pathname, searchParams) {
       settings: demoSettings,
       permissions: access.effectivePermissions(role, demoSettings.separationOfDuties)
     }).replace(/</g, '\\u003c');
-    const [index, style] = await Promise.all(['index.html', 'workspaces.css'].map((file) =>
+    const [index, style] = await Promise.all(['index.html', 'app.css'].map((file) =>
       fs.promises.readFile(path.join(__dirname, file), 'utf8')
     ));
     const nonce = crypto.randomBytes(18).toString('base64');
     const shell = index
       .replace(/\b(src|href)="([a-z][^":]*)"/gi, '$1="/$2"')
-      .replace(/<link rel="stylesheet" href="\/workspaces\.css[^"]*">/, () => '<style>' + style + '</style>')
+      .replace(/<link rel="stylesheet" href="\/app\.css[^"]*">/, () => '<style>' + style + '</style>')
       .replace(/<script src=/g, '<script nonce="' + nonce + '" src=')
       .replace('<body data-role="none">', () => '<body data-role="none" data-role-preview>' +
         '<script id="rolePreviewConfig" type="application/json">' + preview + '</script>');
@@ -9593,7 +9593,7 @@ const STATIC = {
   '/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],
-  '/workspaces.css': ['workspaces.css', 'text/css; charset=utf-8'],
+  '/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/physio.js': ['physio.js', 'application/javascript; charset=utf-8'],
   '/recipes.js': ['recipes.js', 'application/javascript; charset=utf-8'],
   /* Porzioni a occhio (cucchiaio, tazza, palmo): le usa il diario dell'atleta. */

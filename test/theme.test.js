@@ -20,7 +20,7 @@ const themeSource = read('theme.js');
 const appSource = read('app.js');
 const extrasSource = read('extras.js');
 const html = read('index.html');
-const css = read('workspaces.css');
+const css = read('app.css');
 const health = read('extras-health.js');
 
 test('i tre colori di base sono panna, verde del tema atleta e blu notte', function () {
@@ -61,7 +61,7 @@ test('i tre colori si cambiano ancora dal pannello «Colori del sito»', functio
 
 test('si tolgono data-theme, il comando «Temi», la scelta chiaro/scuro/automatico e il tema di ogni scheda', function () {
   [themeSource, appSource, extrasSource, html, css, health].forEach(function (source, index) {
-    const name = ['theme.js', 'app.js', 'extras.js', 'index.html', 'workspaces.css', 'extras-health.js'][index];
+    const name = ['theme.js', 'app.js', 'extras.js', 'index.html', 'app.css', 'extras-health.js'][index];
     assert.doesNotMatch(source, /data-theme(?![\w-])/, name + ': resta data-theme');
     assert.doesNotMatch(source, /fc_theme|fc_workspace/, name + ': resta la preferenza dei temi');
   });
@@ -71,8 +71,8 @@ test('si tolgono data-theme, il comando «Temi», la scelta chiaro/scuro/automat
   assert.doesNotMatch(extrasSource, /chooseTheme|workspacePicker|fc-workspace-change/, 'extras.js: resta il comando «Temi» o il tema della scheda');
   assert.doesNotMatch(html, /themeBtnSide|chooseTheme|>Temi</, 'index.html: resta il comando «Temi»');
   assert.doesNotMatch(html, /html\[data-theme/, 'index.html: restano le regole del tema scuro');
-  assert.doesNotMatch(css, /data-theme/, 'workspaces.css: resta data-theme');
-  assert.doesNotMatch(css, /--accent:\s*#/, 'workspaces.css: resta una palette per scheda');
+  assert.doesNotMatch(css, /data-theme/, 'app.css: resta data-theme');
+  assert.doesNotMatch(css, /data-workspace/, 'app.css: resta il tema di ogni scheda');
   assert.match(html, /<meta name="theme-color" content="#FDFBF7">/, 'manca la sola barra del browser con il fondo panna');
   assert.doesNotMatch(html, /prefers-color-scheme/, 'index.html: resta la scelta chiaro/scuro');
   assert.doesNotMatch(html, /html\[data-theme="dark"\]\{/, 'index.html: resta il blocco del tema scuro');

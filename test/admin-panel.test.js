@@ -88,7 +88,7 @@ test('il passaggio tecnico si legge come un documento, non come markdown grezzo'
      il lettore ora riconosce anche gli elenchi numerati. */
   assert.match(admin, /\^\\s\*\\d\+\[\.\)\]/, 'manca il riconoscimento degli elenchi numerati');
   assert.doesNotMatch(admin, /max-height:70vh/, 'il documento non va chiuso in una casella che scorre da sola');
-  assert.ok(read('index.html').includes('.handoff-doc{'), 'il documento non ha uno stile leggibile');
+  assert.ok(read('app.css').includes('.handoff-doc{'), 'il documento non ha uno stile leggibile');
 });
 
 test('la presa in carico non chiude la richiesta e non blocca la risposta', () => {

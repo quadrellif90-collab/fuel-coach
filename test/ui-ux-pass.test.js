@@ -12,7 +12,7 @@ const path = require('node:path');
 const theme = require('../theme.js');
 
 const root = path.join(__dirname, '..');
-const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8') + fs.readFileSync(path.join(root, 'app.css'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 
 test('i comandi secondari hanno bersagli tattili da almeno 44 px', function () {

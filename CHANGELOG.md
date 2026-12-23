@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.142.0
+
+- Un foglio di stile solo: lo stile in linea di `index.html` e `workspaces.css` diventano `app.css`, con i token in cima (colori, spazi, raggi, ombre, caratteri), una scala di spazi e una di caratteri e i blocchi in ordine: struttura, componenti, schede. Si tolgono le regole doppie e quelle che nessuna pagina usa; `index.html` non porta più blocchi `<style>` né attributi `style` di struttura, e un controllo statico impedisce che rientrino.
+
 ## 5.141.0
 
 - Una tavolozza sola al posto della scelta chiaro/scuro e dei sei temi delle schede: il fondo panna del tema chiaro, il pannello blu notte del tema scuro, l’accento del tema atleta (verde) e l’oro del banco di lavoro. Si tolgono `data-theme`, il comando «Temi», la scelta chiaro/scuro/automatico e il tema di ogni scheda; i tre colori si cambiano ancora dal pannello «Colori del sito» e il contrasto di testo, etichette e avvisi resta sopra 4,5:1.

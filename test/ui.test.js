@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const html = read('index.html');
+const html = read('index.html') + read('app.css');
 const app = read('app.js');
 
 test('le aree di tocco principali sono almeno 44px', function () {
@@ -443,7 +443,7 @@ test('UIX-06: Console offre la dimensione del testo, ricordata per dispositivo',
 
 test('UIX-02: Agenda mostra le barre dei macronutrienti nella griglia', function () {
   const calendar = read('extras-calendar.js');
-  const css = read('workspaces.css');
+  const css = read('app.css');
   /* Ogni giorno con uno schema porta tre barre (carboidrati, proteine, grassi)
      rapportate ai valori del fabbisogno: la stessa regola di Oggi. */
   assert.match(calendar, /class="cal-macros" aria-hidden="true"/);
@@ -466,7 +466,7 @@ test('UIX-02: Agenda mostra le barre dei macronutrienti nella griglia', function
 });
 
 test('UIX-01: Scrivania mostra la sessione di oggi e la motivazione quando sono registrate', function () {
-  const css = read('workspaces.css');
+  const css = read('app.css');
   const overview = app.slice(app.indexOf('  function workspaceOverview('), app.indexOf('  /* ===================== vista: elenco atleti'));
   /* Nel riepilogo laterale di Scrivania: la seduta del giorno dal calendario,
      il prima e dopo della revisione, e il motivo dell’ultima versione del piano
@@ -482,7 +482,7 @@ test('UIX-01: Scrivania mostra la sessione di oggi e la motivazione quando sono 
 
 test('UIX-03: Performance mostra la nutrizione in allenamento dalla prova registrata', function () {
   const extras = read('extras.js');
-  const css = read('workspaces.css');
+  const css = read('app.css');
   const summary = extras.slice(extras.indexOf('  function plannedDaySummary('), extras.indexOf('  function guidedDay('));
   /* I carboidrati della seduta vengono dalla prova registrata (g/h × ore):
      senza prova la sezione non compare. */
@@ -495,7 +495,7 @@ test('UIX-03: Performance mostra la nutrizione in allenamento dalla prova regist
 });
 
 test('UIX-04: le revisioni mostrano l’icona del pasto accanto al nome', function () {
-  const css = read('workspaces.css');
+  const css = read('app.css');
   /* La riga del confronto porta l’icona del pasto davanti al nome; il pasto
      fuori elenco resta senza icona. */
   assert.match(app, /function mealKind\(name\)/);
@@ -507,7 +507,7 @@ test('UIX-04: le revisioni mostrano l’icona del pasto accanto al nome', functi
 
 test('UIX-05: Endurance mostra il conto alla rovescia e le fasi della gara', function () {
   const product = read('extras-product.js');
-  const css = read('workspaces.css');
+  const css = read('app.css');
   /* L’ora si legge nel fuso del prodotto, come le date; senza ora di
      partenza o fuori dal giorno della gara non si inventa il conto alla rovescia. */
   assert.match(product, /timeZone:'Europe\/Rome'/);

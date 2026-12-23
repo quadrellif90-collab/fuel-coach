@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'extras.js'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
 
 function makeUi(state, athlete) {
   const contentEl = { innerHTML: '' };

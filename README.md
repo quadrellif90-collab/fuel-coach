@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.141.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.142.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -66,7 +66,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 
 ## Struttura
 
-- `index.html` — struttura e stile dell'interfaccia (variabili CSS del tema)
+- `index.html` — struttura dell'interfaccia, senza blocchi `<style>` né attributi `style` di struttura
+- `app.css` — foglio di stile unico: token in cima (colori, spazi, raggi, ombre, caratteri), scala di spazi e di caratteri, blocchi struttura, componenti, schede
 - `app.js` — nucleo dell'interfaccia: piani, schemi, alimenti, analytics, amministrazione
 - `extras.js` — dashboard atleta, diario, generatore di ricette, profilo, suoni
 - `extras-health.js` — bioimpedenziometria, test di endurance, grafici e colori del sito

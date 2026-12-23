@@ -39,7 +39,7 @@ RUN rm /tmp/fuel-coach-verification-package.json
 
 # L'app non ha dipendenze esterne: bastano i file sorgente.
 # package.json viene incluso perché il server ne legge la versione per /api/health.
-COPY index.html app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js robots.txt theme.js workspaces.css physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-assistants.js extras-recipes.js extras-invites.js evidence.js LICENSE PRIVACY.md SECURITY.md ./
+COPY index.html app.css app.js data.js server.js migrations.js integrations.js access.js package.json manifest.json sw.js robots.txt theme.js physio.js recipes.js channels.js invites.js diary.js extras.js extras-health.js extras-channels.js extras-assistants.js extras-recipes.js extras-invites.js evidence.js LICENSE PRIVACY.md SECURITY.md ./
 COPY gpx.js restore-check.js expenditure.js mailer.js health.js blood.js attachments.js calendar.js comms.js secrets.js oauth.js ./
 COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js extras-radar.js ./
 COPY workout.js ./
