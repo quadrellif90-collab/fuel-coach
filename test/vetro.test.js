@@ -62,6 +62,11 @@ test('la sfocatura sta solo sulle superfici grandi, non sui comandi', function (
   assert.match(vetro, /@media print\{[^}]*body\{background:#fff\}/, 'in stampa il fondo non torna bianco');
 });
 
+test('i campi e la card di accesso non escono dal bordo a 320 px', function () {
+  assert.ok(css.includes('*,*::before,*::after{box-sizing:border-box}'), 'manca box-sizing:border-box sul foglio');
+  assert.match(css, /\.input\{[^}]*width:100%;[^}]*padding:10px 13px/, 'i campi sommano il padding alla larghezza');
+  assert.match(css, /\.login-wrap\{[^}]*width:100%;[^}]*padding:/, 'la card di accesso somma il padding alla larghezza');
+});
 test('i componenti della libreria portano il vetro', function () {
   assert.match(library, /\.btn\{[^}]*background:var\(--glass\)/, 'i pulsanti non hanno il velo');
   assert.match(library, /\.btn\.danger\{[^}]*background:var\(--glass\)/, 'il pulsante di pericolo non ha il velo');
