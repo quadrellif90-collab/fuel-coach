@@ -254,5 +254,143 @@
     };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence };
+  /* ---------------- confronto di due settimane del piano ---------------- */
+  /* Una settimana passata è una versione registrata in `planHistory`: il suo
+     `plan` è l'istantanea di una settimana (giorni, pasti e alimenti). Si
+     scelgono le sole voci con una settimana vera, dalla più recente. */
+  function pastWeeks(a) {
+    var history = a && Array.isArray(a.planHistory) ? a.planHistory : [];
+    return history.filter(function (row) {
+      return row && typeof row === 'object' && row.plan && typeof row.plan === 'object' && Array.isArray(row.plan.week);
+    }).map(function (row) {
+      return {
+        id: String(row.id || ('v' + (Number(row.version) || 0))),
+        version: Number(row.version) || 0,
+        createdAt: Number(row.createdAt) || 0,
+        reason: String(row.reason || ''),
+        plan: row.plan
+      };
+    }).sort(function (x, y) {
+      return (y.version - x.version) || (y.createdAt - x.createdAt);
+    });
+  }
+
+  function foodsOfPlan(plan) {
+    var map = {};
+    (plan && Array.isArray(plan.foods) ? plan.foods : []).forEach(function (food) {
+      if (food && food.id) map[String(food.id)] = food;
+    });
+    return map;
+  }
+
+  function dayOf(plan, index) {
+    var day = plan && Array.isArray(plan.week) ? plan.week[index] : null;
+    return day && typeof day === 'object' && Array.isArray(day.meals) ? day : null;
+  }
+
+  /* Gli alimenti del pasto come li vede l'atleta: la sostituzione registrata
+     (`overrides`) vince sull'articolo dello schema. Lo stesso alimento due
+     volte nello stesso pasto si somma. */
+  function mealFoods(plan, day, meal, foods) {
+    var overrides = plan && plan.overrides && typeof plan.overrides === 'object' ? plan.overrides : {};
+    var rows = [];
+    (meal && Array.isArray(meal.items) ? meal.items : []).forEach(function (item) {
+      if (!item) return;
+      var key = String(day && day.id || '') + '|' + String(meal.id || '') + '|' + String(item.id || '');
+      var override = overrides[key];
+      var foodId = String((override && override.foodId) || item.foodId || '');
+      if (!foodId) return;
+      var rawGrams = override && override.grams != null ? override.grams : item.grams;
+      var grams = Number(rawGrams);
+      if (!isFinite(grams) || grams < 0) grams = 0;
+      grams = Math.round(grams * 10) / 10;
+      var food = foods[foodId];
+      var name = food && food.name ? String(food.name) : 'Alimento non disponibile';
+      var found = null;
+      rows.forEach(function (row) { if (row.foodId === foodId) found = row; });
+      if (!found) { found = { foodId: foodId, name: name, grams: 0 }; rows.push(found); }
+      found.grams = Math.round((found.grams + grams) * 10) / 10;
+    });
+    return rows;
+  }
+
+  /* Alimenti aggiunti, tolti o cambiati fra due pasti dello stesso nome:
+     lo stesso alimento con grammi diversi è cambiato, uno in più è aggiunto,
+     uno in meno è tolto. */
+  function foodChanges(before, after) {
+    var was = {};
+    var now = {};
+    var order = [];
+    before.forEach(function (row) {
+      if (!was[row.foodId]) order.push(row.foodId);
+      was[row.foodId] = row;
+    });
+    after.forEach(function (row) {
+      if (!now[row.foodId] && !was[row.foodId]) order.push(row.foodId);
+      now[row.foodId] = row;
+    });
+    var changes = [];
+    order.forEach(function (foodId) {
+      var old = was[foodId] || null;
+      var cur = now[foodId] || null;
+      if (!old && cur) changes.push({ action: 'added', foodId: foodId, food: cur.name, before: null, after: cur.grams });
+      else if (old && !cur) changes.push({ action: 'removed', foodId: foodId, food: old.name, before: old.grams, after: null });
+      else if (old && cur && Math.abs(old.grams - cur.grams) >= 0.05) {
+        changes.push({ action: 'changed', foodId: foodId, food: cur.name, before: old.grams, after: cur.grams });
+      }
+    });
+    return changes;
+  }
+
+  function mealNames(beforeMeals, afterMeals) {
+    var names = [];
+    beforeMeals.concat(afterMeals).forEach(function (meal) {
+      var name = String(meal && meal.name || '').trim();
+      if (name && names.indexOf(name) < 0) names.push(name);
+    });
+    return names;
+  }
+
+  /* Confronto fra la settimana corrente e una passata: per ogni giorno
+     (lunedì…domenica) e ogni pasto gli alimenti aggiunti, tolti o cambiati.
+     Legge i due piani e non ne modifica nessuno; i giorni uguali restano
+     segnati `same`, senza pasti. */
+  function weekCompare(current, past) {
+    var afterPlan = current && typeof current === 'object' ? current : {};
+    var beforePlan = past && typeof past === 'object' ? past : {};
+    var afterFoods = foodsOfPlan(afterPlan);
+    var beforeFoods = foodsOfPlan(beforePlan);
+    var days = [];
+    var count = 0;
+    for (var index = 0; index < 7; index += 1) {
+      var beforeDay = dayOf(beforePlan, index);
+      var afterDay = dayOf(afterPlan, index);
+      var beforeMeals = beforeDay ? beforeDay.meals : [];
+      var afterMeals = afterDay ? afterDay.meals : [];
+      var meals = [];
+      mealNames(beforeMeals, afterMeals).forEach(function (name) {
+        var wasMeal = null;
+        var nowMeal = null;
+        beforeMeals.forEach(function (meal) { if (!wasMeal && String(meal && meal.name || '').trim() === name) wasMeal = meal; });
+        afterMeals.forEach(function (meal) { if (!nowMeal && String(meal && meal.name || '').trim() === name) nowMeal = meal; });
+        var changes = foodChanges(
+          wasMeal ? mealFoods(beforePlan, beforeDay, wasMeal, beforeFoods) : [],
+          nowMeal ? mealFoods(afterPlan, afterDay, nowMeal, afterFoods) : []
+        );
+        if (!changes.length) return;
+        count += changes.length;
+        meals.push({ name: name, changes: changes });
+      });
+      days.push({
+        index: index,
+        beforeScheme: beforeDay ? String(beforeDay.name || '') : '',
+        afterScheme: afterDay ? String(afterDay.name || '') : '',
+        meals: meals,
+        same: meals.length === 0
+      });
+    }
+    return { days: days, count: count, same: count === 0 };
+  }
+
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence, pastWeeks: pastWeeks, weekCompare: weekCompare };
 });

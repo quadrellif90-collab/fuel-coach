@@ -188,7 +188,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '' };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -708,18 +708,96 @@
       '</div></div>';
   }
 
+  /* Confronto fra la settimana corrente e una settimana passata del piano:
+     si sceglie una versione registrata e si vedono affiancate, per ogni
+     giorno e pasto, gli alimenti aggiunti, tolti o cambiati. Sola lettura:
+     non tocca il piano. Senza una settimana passata dice che non c'è niente
+     da confrontare. */
+  function weekCompareHtml(a, pastWeek) {
+    var C = window.FCCoachingBook;
+    if (!C || !pastWeek || typeof C.weekCompare !== 'function' || typeof C.planSnapshot !== 'function') {
+      return '<div class="empty">Confronto non disponibile.</div>';
+    }
+    var diff = C.weekCompare(C.planSnapshot(state(), a), pastWeek.plan);
+    if (!diff || diff.same) {
+      return '<div class="empty">Nessuna differenza: gli alimenti della settimana sono gli stessi in tutti i giorni.</div>';
+    }
+    var days = [];
+    var same = [];
+    diff.days.forEach(function (day) {
+      var label = FC.DAYS_FULL[day.index] || ('Giorno ' + (day.index + 1));
+      if (day.same) { same.push(label); return; }
+      var scheme = day.beforeScheme !== day.afterScheme
+        ? '<div class="hint" style="margin:2px 0 0">' + esc(day.beforeScheme || 'Giorno libero') + ' → ' +
+          esc(day.afterScheme || 'Giorno libero') + '</div>'
+        : '';
+      var meals = day.meals.map(function (meal) {
+        var before = [];
+        var after = [];
+        meal.changes.forEach(function (change) {
+          var oldGrams = change.before == null ? '' : ' · ' + esc(String(change.before)) + ' g';
+          var newGrams = change.after == null ? '' : ' · ' + esc(String(change.after)) + ' g';
+          if (change.action === 'removed') {
+            before.push('<div style="padding:3px 0;font-size:13px"><span class="tag">Tolto</span> ' + esc(change.food) + oldGrams + '</div>');
+          } else if (change.action === 'added') {
+            after.push('<div style="padding:3px 0;font-size:13px"><span class="tag">Aggiunto</span> ' + esc(change.food) + newGrams + '</div>');
+          } else {
+            before.push('<div style="padding:3px 0;font-size:13px"><span class="tag">Cambiato</span> ' + esc(change.food) + oldGrams + '</div>');
+            after.push('<div style="padding:3px 0;font-size:13px"><span class="tag">Cambiato</span> ' + esc(change.food) + newGrams + '</div>');
+          }
+        });
+        return '<div style="margin-top:8px"><b>' + esc(meal.name) + '</b>' +
+          '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px">' +
+            '<div style="min-width:0;overflow-wrap:anywhere"><span class="eyebrow">Settimana passata</span>' +
+              (before.join('') || '<div class="hint">Nessun alimento tolto o cambiato.</div>') + '</div>' +
+            '<div style="min-width:0;overflow-wrap:anywhere"><span class="eyebrow">Settimana corrente</span>' +
+              (after.join('') || '<div class="hint">Nessun alimento aggiunto o cambiato.</div>') + '</div>' +
+          '</div></div>';
+      }).join('');
+      days.push('<div style="margin-top:10px"><b>' + esc(label) + '</b>' + scheme + meals + '</div>');
+    });
+    return days.join('') + (same.length ? '<p class="hint" style="margin-top:10px">Senza differenze: ' +
+      esc(same.join(' · ')) + '.</p>' : '');
+  }
+
+  function weekCompareCard(a) {
+    var C = window.FCCoachingBook;
+    if (!C || typeof C.pastWeeks !== 'function') return '';
+    var past = C.pastWeeks(a);
+    if (!past.length) {
+      return '<div class="card" id="xWeekCompare"><div class="card-head"><h2>Confronta con una settimana passata</h2>' +
+          '<span class="chip">sola lettura</span></div>' +
+        '<div class="empty-box">Nessuna settimana passata registrata: niente da confrontare.</div></div>';
+    }
+    var picked = null;
+    past.forEach(function (row) { if (!picked && row.id === view.compareWeek) picked = row; });
+    if (!picked) picked = past[0];
+    view.compareWeek = picked.id;
+    var options = past.map(function (row) {
+      return '<option value="' + esc(row.id) + '"' + (row.id === picked.id ? ' selected' : '') + '>Versione ' +
+        esc(String(row.version)) + (row.createdAt ? ' · ' + esc(X.when(row.createdAt)) : '') +
+        (row.reason ? ' · ' + esc(row.reason) : '') + '</option>';
+    }).join('');
+    return '<div class="card" id="xWeekCompare"><div class="card-head"><div><h2>Confronta con una settimana passata</h2>' +
+        '<div class="hint">Sola lettura: il piano non cambia.</div></div><span class="chip">confronto</span></div>' +
+      '<label class="field"><span>Settimana passata da confrontare</span>' +
+        '<select class="input" id="xCompareWeek">' + options + '</select></label>' +
+      '<div id="xCompareResult" aria-live="polite">' + weekCompareHtml(a, picked) + '</div></div>';
+  }
+
   function tabPiano(a) {
     var index = view.day || 0;
     if (FC.getDay) index = FC.getDay();
     var extra = (window.FCNutrition ? window.FCNutrition.trainingCard(a) + window.FCNutrition.shoppingCard(a) : '');
+    var compare = weekCompareCard(a);
     var sc = dayScheme(a, index, view.calDate || X.today());
     if (!sc) {
       return planMonth(a) +
         '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
           '<span class="chip">giorno libero</span></div>' +
-          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>' + extra;
+          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>' + compare + extra;
     }
-    return planMonth(a) + FC.render.roDay(a, sc, index) + extra;
+    return planMonth(a) + FC.render.roDay(a, sc, index) + compare + extra;
   }
 
   /* ---- scheda: diario ---- */
@@ -1922,8 +2000,26 @@
     }
   }
 
+  /* La settimana passata si sceglie dal confronto: si ridisegna solo il
+     risultato, così il fuoco resta sulla tendina. Sola lettura. */
+  function onCompareChange(e) {
+    var t = e.target;
+    if (!t || t.id !== 'xCompareWeek') return;
+    var value = String(t.value || '');
+    view.compareWeek = value;
+    var a = currentAthlete();
+    var host = X.byId('xCompareResult');
+    var C = window.FCCoachingBook;
+    if (!a || !host || !C || typeof C.pastWeeks !== 'function') return;
+    var past = null;
+    C.pastWeeks(a).forEach(function (row) { if (!past && row.id === value) past = row; });
+    if (!past) return;
+    host.innerHTML = weekCompareHtml(a, past);
+  }
+
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
+  document.addEventListener('change', onCompareChange);
   document.addEventListener('submit', function (event) {
     if (event.target.id !== 'xBarcodeForm') return;
     event.preventDefault();

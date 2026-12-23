@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.138.0
+
+- Nella scheda Piano si sceglie una settimana passata e la si vede affiancata a quella corrente: per ogni giorno e pasto gli alimenti aggiunti, tolti o cambiati. Il confronto è in sola lettura, non cambia il piano e senza una settimana passata dice che non c’è niente da confrontare.
+
 ## 5.137.0
 
 - Nella scheda Salute un pulsante «Esporta pesi CSV» scarica i check-in del periodo scelto (data, peso, sonno, energia e frequenza a riposo), una riga per check-in. Il file si compone solo dai check-in dell’atleta e non cambia l’archivio; senza check-in nel periodo dice che non c’è niente da esportare.
