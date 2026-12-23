@@ -8,7 +8,7 @@ module.exports=async function productFlow(page){
  const before=await page.evaluate(()=>FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}).foodLog.length);
  await page.locator('[data-product="quick-add"]').click();await page.waitForFunction(n=>FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}).foodLog.length===n+1,before);
  check(Date.now()-started<30000,'Registrazione QA sotto trenta secondi');
- const offlineToggle=page.locator('[data-product="offline"]');if(await offlineToggle.filter({hasText:'Attiva'}).count())await offlineToggle.click();await offlineToggle.filter({hasText:'Disattiva'}).waitFor();
+ const offlineToggle=page.locator('[data-product="offline"]');if(await offlineToggle.filter({hasText:/^Attiva offline$/}).count())await offlineToggle.click();await offlineToggle.filter({hasText:/^Disattiva offline$/}).waitFor();
  let offline=true;await page.route('**/api/product/diary',async route=>{if(offline)await route.fulfill({status:503,contentType:'application/json',body:'{"error":"rete di prova non disponibile"}'});else await route.fallback();});
  await page.locator('[data-product="water"]').click();await page.locator('[data-product="sync"]').filter({hasText:'1 in attesa'}).waitFor();
  const stored=await page.evaluate(async()=>{

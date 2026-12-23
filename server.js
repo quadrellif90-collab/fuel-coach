@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.143.0';
+let APP_VERSION = '5.144.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3462,7 +3462,15 @@ async function runActivitySync(now) {
    quello, così un lavoro che fallisce sempre non resta verde. */
 let lastWorkAt = 0;
 let lastWorkOkAt = 0;
-const WAKE_MIN_INTERVAL_MS = 55 * 1000;
+/* La sveglia esterna (Render, /readyz) non ripete il giro del timer: il timer
+   gira ogni sessanta secondi, e con cinquantacinque la sveglia partiva cinque
+   secondi prima di ogni giro, facendo il lavoro due volte al minuto. Ora parte
+   solo se il timer non ha fatto il giro da almeno sessantacinque secondi. */
+const WAKE_MIN_INTERVAL_MS = 65 * 1000;
+/* Un giro alla volta: timer, sveglia e /api/cron/tick possono chiederlo nello
+   stesso istante. Senza, promemoria e riepiloghi partivano due volte e
+   l'archivio si salvava due volte. */
+let workRun = null;
 
 /* Contatori delle sonde pubbliche, tenuti in memoria (nessuna scrittura
    sull'archivio, nessun dato personale). Rispondono a una domanda che i pannelli
@@ -3507,6 +3515,12 @@ function wakeScheduledWork() {
 
 async function runScheduledWork(options) {
   if (!state) return { skipped: true };
+  if (workRun) return workRun;
+  workRun = scheduledWorkOnce(options);
+  try { return await workRun; } finally { workRun = null; }
+}
+
+async function scheduledWorkOnce(options) {
   const opts = options || {};
   const now = Date.now();
   lastWorkAt = now;
@@ -9754,8 +9768,8 @@ const server = http.createServer((req, res) => {
        sveglia più affidabile che abbia il servizio. Senza questa riga il
        lavoro periodico girava solo con /api/ping, che nessuno chiama, e i
        promemoria si fermavano quando il timer del processo si fermava.
-       wakeScheduledWork limita il giro a uno al minuto: il polling fitto non
-       moltiplica il lavoro. */
+       wakeScheduledWork salta il giro se il timer l'ha fatto da meno di 65 s:
+       il polling fitto non lo moltiplica. */
     if (storageReady && state) wakeScheduledWork();
     void (async function () {
       const ready = storageReady && !storageBlocker() && await storageProbe();

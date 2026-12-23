@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.144.0
+
+- Stile «Vetro»: le superfici del sito diventano traslucide con una sfocatura leggera, un filo di luce sul bordo alto e raggi morbidi. `theme.js` ricava dalla tavolozza sola i token del vetro (`glass`, `glass-strong`, `glass-panel`, `glass-line`, `glass-hi`); `app.css` li stende in un blocco `Vetro` dopo le schede (schede, finestre, popover, barra laterale, barra inferiore, avvisi e stati vuoti; comandi, campi, pillole e card della libreria portano il velo) e rispetta trasparenza ridotta, contrasto alto, assenza di sfocatura e stampa. Prove in `test/vetro.test.js`.
+- F-074 corretto: la prova «percorso prodotto» sceglie il pulsante offline per nome intero (`/^Attiva offline$/`, `/^Disattiva offline$/`) invece della sottostringa «Attiva» che trovava anche «Disattiva offline»; il tocco non spegne più la coda già accesa. Prova statica in `test/browser-flow-fix.test.js`, verifica del job `browser` nella CI.
+- Giro periodico ottimizzato: la sveglia di Render (`/readyz`) salta il giro se il timer l'ha fatto da meno di 65 secondi (prima partiva a 55 secondi e faceva il lavoro due volte al minuto) e un giro alla volta vale per timer, sveglia e `/api/cron/tick`, così promemoria e riepiloghi non partono doppi e l'archivio non si salva due volte. Prove in `test/cron-plan.test.js`.
+
 ## 5.143.0
 
 - Una libreria di comandi sola: pulsanti, campi, schede, pillole, card, tabelle, finestre, avvisi e stati vuoti hanno una forma sola in tutto il sito; spariscono gli stili propri delle varianti nate modulo per modulo (`tab-mini`, `pick-item`, `chan-pill`, `btn sm ghost`). Bersagli tattili di almeno 44 px, fuoco visibile, nessuno scorrimento orizzontale a 320 px, e stati vuoti, di caricamento e di errore con lo stesso aspetto e le stesse parole.

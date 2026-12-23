@@ -151,7 +151,13 @@
     t['panel-ink'] = mix(cream, WHITE, 0.35);
     t['panel-muted'] = ensureContrast(mix(cream, p.charcoal, 0.45), panel, 4.5, WHITE);
     t['panel-accent'] = ensureContrast(mix(accent, WHITE, 0.3), panel, 4.5, WHITE);
-    t['glass'] = 'rgba(' + rgb(card).join(',') + ',.9)';
+    /* Vetro: superfici traslucide ricavate dalla tavolozza sola. Le superfici
+       grandi sfocano ciò che sta dietro; i comandi portano solo il velo. */
+    t['glass'] = 'rgba(' + rgb(card).join(',') + ',.84)';
+    t['glass-strong'] = 'rgba(' + rgb(card).join(',') + ',.95)';
+    t['glass-panel'] = 'rgba(' + rgb(panel).join(',') + ',.94)';
+    t['glass-line'] = 'rgba(' + rgb(p.charcoal).join(',') + ',.16)';
+    t['glass-hi'] = 'rgba(' + rgb(WHITE).join(',') + ',.65)';
     t['avatar-bg'] = mix(cream, p.red, 0.2);
     t['glow'] = mix(cream, p.red, 0.1);
     t['glow-2'] = mix(cream, p.red, 0.08);

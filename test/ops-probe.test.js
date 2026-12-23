@@ -111,7 +111,7 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);
   assert.equal(after.body.cron, true);
-  /* L'età del lavoro periodico si confronta con il suo periodo (55 s), non con
+  /* L'età del lavoro periodico si confronta con il suo periodo (65 s), non con
      zero: fra un giro e l'altro l'età cresce fino al giro successivo, e su una
      macchina lenta la lettura arriva a metà intervallo. F-045: la build di
      Render si fermava qui due volte di fila, e la riprova isolata — più veloce

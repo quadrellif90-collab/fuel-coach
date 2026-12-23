@@ -5,6 +5,8 @@ Per il lavoro successivo alla base 5.69.1, consultare il
 [backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
 riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 23/12/2026 — 5.144.0.** Stile «Vetro»: `app.css` ha il blocco `Vetro` dopo le schede e prima della libreria (schede, finestre, popover, barra laterale, barra inferiore, avvisi e stati vuoti traslucidi con sfocatura leggera e filo di luce; comandi, campi, pillole e card della libreria con il solo velo; ripieghi per trasparenza ridotta, contrasto alto, assenza di sfocatura e stampa), con i token ricavati dalla tavolozza sola in `theme.js`; prova in `test/vetro.test.js`. F-074 corretto nella prova `test/browser/product-flow.js` (il pulsante offline si sceglie per nome intero: `/^Attiva offline$/`, `/^Disattiva offline$/`) con prova statica in `test/browser-flow-fix.test.js`; il difetto resta `aperto` nel registro finché il job `browser` della CI non dà la prova verde. Giro periodico ottimizzato: la sveglia di Render salta il giro se il timer l'ha fatto da meno di 65 secondi e un giro alla volta vale per timer, sveglia e `/api/cron/tick` (`workRun` in `runScheduledWork`, `scheduledWorkOnce`); prova in `test/cron-plan.test.js`. Suite Node, build Docker, deploy e verifica live da registrare.
+
 **Allineamento del 22/12/2026 — 5.135.0.** Dal telefono la copia locale, ferma al
 5.116.0, è stata portata con fast-forward a `ee38dc3` (diciannove commit, nessun
 conflitto), la roadmap della chat è tornata a 54/54 e la regola permanente di
