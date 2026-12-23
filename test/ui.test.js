@@ -293,7 +293,7 @@ test('⌘K: comando rapido — scorciatoia, modale accessibile e voci con gestor
 
 test('F-044: login essenziale — niente tema duplicato, rigo legale e nota di routine', function () {
   assert.doesNotMatch(html, /id="themeBtn"/, 'il pulsante tema di testa è duplicato dalla barra laterale');
-  assert.match(html, /id="themeBtnSide"/, 'il tema resta nella barra laterale');
+  assert.doesNotMatch(html, /id="themeBtnSide"|data-act="chooseTheme"/, 'il comando «Temi» è tolto: la tavolozza è una sola');
   const loginForm = html.split('id="loginForm"')[1].split('</form>')[0];
   assert.doesNotMatch(loginForm, /© 2026 Francesco Quadrelli/, 'il rigo legale non sta nel modulo di accesso');
   const infoFn = app.slice(app.indexOf('  function loginInfo()'), app.indexOf('  function showSetup()'));

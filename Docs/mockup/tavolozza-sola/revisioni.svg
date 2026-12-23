@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-label="Revisioni con la tavolozza sola">
+  <rect width="1440" height="900" fill="#FDFBF7"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#13253A">
+    <!-- desktop -->
+    <rect x="24" y="20" width="880" height="860" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="24" y="20" width="176" height="860" rx="12" fill="#0D1826"/>
+    <circle cx="56" cy="56" r="14" fill="#829368"/><text x="78" y="61" font-size="15" font-weight="700" fill="#FEFCFA">Fuel Coach</text>
+    <g font-size="13" fill="#949BA2">
+      <rect x="40" y="96" width="144" height="36" rx="8" fill="#112134"/><text x="56" y="119" fill="#829368" font-weight="600">Inbox</text>
+      <text x="56" y="159">Atleti</text><text x="56" y="195">Calendario</text><text x="56" y="231">Amministrazione</text>
+    </g>
+    <text x="224" y="64" font-size="26" font-weight="800" letter-spacing="-0.6">Revisioni del piano</text>
+    <text x="224" y="86" font-size="12" fill="#5E6976">Coda filtrabile e confronto affiancato per pasto</text>
+    <g font-size="12">
+      <rect x="224" y="106" width="170" height="32" rx="8" fill="#E4E6DA" stroke="#4C6427"/><text x="309" y="127" text-anchor="middle" font-weight="600">Da rivedere (3)</text>
+      <text x="422" y="127">In revisione (1)</text><text x="552" y="127">Approvate (4)</text>
+    </g>
+    <!-- coda -->
+    <rect x="224" y="154" width="262" height="700" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <g font-size="12">
+      <rect x="236" y="166" width="238" height="70" rx="8" fill="#E4E6DA" stroke="#4C6427"/><text x="250" y="192" font-weight="700">Marta Rossi · oggi</text><text x="250" y="212" fill="#5E6976">Proposta carico · Da rivedere</text>
+      <rect x="236" y="246" width="238" height="70" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="250" y="272" font-weight="700">Luca Ferri · oggi</text><text x="250" y="292" fill="#5E6976">Proposta piano · Da rivedere</text>
+      <rect x="236" y="326" width="238" height="70" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="250" y="352" font-weight="700">Giulia Conti · domani</text><text x="250" y="372" fill="#5E6976">Proposta pasto · Da rivedere</text>
+    </g>
+    <!-- confronto -->
+    <rect x="502" y="154" width="386" height="700" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="520" y="184" font-size="15" font-weight="800">Marta Rossi · oggi</text>
+    <rect x="520" y="198" width="160" height="26" rx="13" fill="#EAE0CF"/><text x="600" y="215" font-size="11" text-anchor="middle" fill="#855200">Da rivedere</text>
+    <g font-size="11" fill="#5E6976"><text x="520" y="254">PRIMA</text><text x="700" y="254">DOPO</text></g>
+    <g font-size="12">
+      <text x="520" y="280" font-weight="700">Colazione</text>
+      <rect x="520" y="290" width="160" height="54" rx="8" fill="#F1E0DD"/><text x="530" y="312">Avena 80 g</text><text x="530" y="332" fill="#5E6976">Latte 300 g</text>
+      <rect x="700" y="290" width="170" height="54" rx="8" fill="#E0E7DF"/><text x="710" y="312">Avena 100 g</text><text x="710" y="332" fill="#5E6976">Latte 300 g</text>
+      <text x="520" y="378" font-weight="700">Pranzo</text>
+      <rect x="520" y="388" width="160" height="54" rx="8" fill="#E4E6DA"/><text x="530" y="410">Riso 100 g</text><text x="530" y="430" fill="#5E6976">Pollo 150 g</text>
+      <rect x="700" y="388" width="170" height="54" rx="8" fill="#E0E7DF"/><text x="710" y="410">Riso 100 g</text><text x="710" y="430" fill="#5E6976">Pollo 170 g</text>
+    </g>
+    <rect x="520" y="474" width="350" height="44" rx="8" fill="#4C6427"/><text x="695" y="501" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Approva il piano</text>
+    <rect x="520" y="530" width="350" height="44" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="695" y="557" font-size="13" text-anchor="middle">Chiedi una modifica</text>
+    <text x="520" y="612" font-size="12" font-weight="700">Totali del giorno</text>
+    <text x="520" y="636" font-size="12" fill="#5E6976">Carboidrati 380 g · Proteine 140 g · Grassi 88 g</text>
+    <!-- telefono -->
+    <rect x="904" y="20" width="512" height="860" rx="28" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="992" y="34" width="336" height="18" rx="9" fill="#E1E1E0"/>
+    <text x="932" y="86" font-size="12" letter-spacing="1.4" fill="#855200">OGGI</text>
+    <text x="932" y="122" font-size="26" font-weight="800" letter-spacing="-0.8">Revisione del piano</text>
+    <rect x="932" y="144" width="456" height="64" rx="10" fill="#E0E7DF"/>
+    <text x="952" y="172" font-size="13" font-weight="700">Piano approvato</text><text x="952" y="192" font-size="12" fill="#5E6976">Marta Rossi · oggi · versione 2</text>
+    <g font-size="12">
+      <rect x="932" y="224" width="456" height="64" rx="10" fill="#E4E6DA"/><text x="952" y="250" font-weight="700">Colazione</text><text x="952" y="270" fill="#5E6976">Avena 100 g · Latte 300 g · 620 kcal</text>
+      <rect x="932" y="298" width="456" height="64" rx="10" fill="#E4E6DA"/><text x="952" y="324" font-weight="700">Pranzo</text><text x="952" y="344" fill="#5E6976">Riso 100 g · Pollo 170 g · 810 kcal</text>
+      <rect x="932" y="372" width="456" height="64" rx="10" fill="#E4E6DA"/><text x="952" y="398" font-weight="700">Cena</text><text x="952" y="418" fill="#5E6976">Pasta 90 g · Verdure 200 g · 760 kcal</text>
+    </g>
+    <rect x="932" y="456" width="456" height="40" rx="8" fill="#4C6427"/><text x="1160" y="481" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Conferma la revisione</text>
+    <text x="932" y="540" font-size="13" font-weight="700">Totali del giorno</text>
+    <text x="932" y="566" font-size="12" fill="#5E6976">2.890 kcal · C 380 g · P 140 g · G 88 g</text>
+  </g>
+</svg>

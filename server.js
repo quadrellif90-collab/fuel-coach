@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.140.0';
+let APP_VERSION = '5.141.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -8546,14 +8546,12 @@ async function api(req, res, pathname, searchParams) {
 
   if (pathname === '/api/admin/role-preview' && req.method === 'GET') {
     const role = searchParams.get('role');
-    const theme = require('./theme.js').workspaceId(searchParams.get('theme'));
-    if (!access.ROLES.includes(role) || theme === 'classic') {
-      return sendJson(res, 400, { error: 'scegli un ruolo e un tema validi' });
+    if (!access.ROLES.includes(role)) {
+      return sendJson(res, 400, { error: 'scegli un ruolo valido' });
     }
     const demoSettings = access.normalizeSettings({ separationOfDuties: settings().separationOfDuties });
     const preview = JSON.stringify({
       role,
-      theme,
       version: APP_VERSION,
       settings: demoSettings,
       permissions: access.effectivePermissions(role, demoSettings.separationOfDuties)

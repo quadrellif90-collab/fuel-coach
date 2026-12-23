@@ -69,30 +69,28 @@ module.exports = async function athleteSmoke(page) {
       check(await page.locator('[data-x-more]').getAttribute('aria-expanded') === 'false', 'Altro: chiusura con Escape');
     }
   }
-  await page.locator('#view-mio [data-act="chooseTheme"]').press('Enter');
-  const chooser = page.getByRole('dialog', { name: 'Temi', exact: true });
-  check(await chooser.getByRole('combobox', { name: 'Tema', exact: true }).locator('option').count() === 6, 'Sei temi nel selettore rapido');
-  await page.evaluate(() => localStorage.setItem('fc_theme', 'light'));
-  await chooser.getByRole('combobox', { name: 'Tema', exact: true }).selectOption({ label: 'Performance' });
-  await chooser.getByRole('button', { name: 'Applica e apri' }).click();
-  await page.locator('.performance-day').waitFor();
-  check(await page.locator('html').getAttribute('data-theme') === 'dark', 'Performance applica la propria palette');
+  /* La tavolozza è una sola: nessun comando «Temi», nessun selettore per
+     scheda e nessun data-theme; il fondo resta il panna, il pannello blu
+     notte e l'accento del tema atleta. */
+  check(await page.locator('#view-mio [data-act="chooseTheme"], #themeBtnSide').count() === 0, 'Nessun comando Temi');
+  check(await page.locator('html').getAttribute('data-theme') === null, 'Niente data-theme');
+  check(await page.locator('html').getAttribute('data-workspace') === null, 'Nessun tema di ogni scheda');
   await tab('profilo');
-  await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption({ label: 'Agenda' });
-  check(await page.locator('html').getAttribute('data-workspace') === 'calendar', 'Interfaccia: calendario');
-  const mode = await page.locator('html').getAttribute('data-theme');
+  check(await page.getByRole('combobox', { name: 'Tema', exact: true }).count() === 0, 'Nessun selettore dei temi nel Profilo');
+  check(await page.getByRole('combobox', { name: 'Dimensione testo', exact: true }).count() === 1, 'La dimensione testo resta');
   await tab('oggi');
-  check(await page.getByRole('heading', { name: 'Progressi di oggi', exact: true }).isVisible(), 'Calendario: progresso del giorno in primo piano');
-  const extraDay = page.getByText('Riepilogo e monitoraggio', { exact: true });
-  await extraDay.press('Enter');
-  check(await page.locator('.guided-day .today-week').isVisible(), 'Calendario: settimana disponibile nel riepilogo');
-  await tab('profilo');
-  await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption('race');
-  check(await page.locator('.athlete-nav .nav-primary [data-x-tab="gara"]').count() === 1, 'Giorno gara: ingresso principale');
+  const palette = await page.evaluate(() => ({
+    bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+    gold: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()
+  }));
+  check(palette.bg === '#FDFBF7', 'Fondo panna della tavolozza sola');
+  check(palette.panel === '#0D1826', 'Pannello blu notte della tavolozza sola');
+  check(palette.accent === '#4C6427', 'Accento del tema atleta');
+  check(palette.gold === '#855200', 'Oro del banco di lavoro');
   await page.reload();
   await page.locator('.athlete-nav').waitFor();
-  check(await page.locator('html').getAttribute('data-workspace') === 'race', 'Interfaccia: persistenza dopo reload');
-  check(await page.locator('html').getAttribute('data-theme') === mode && mode === 'light', 'Palette Agenda ed Endurance');
-  check(await page.locator('[data-theme-preference], [data-x-toggle-theme]').count() === 0, 'Un solo sistema di temi');
+  check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()) === palette.bg, 'La tavolozza resta dopo reload');
   return { passed: checks.length, checks };
 };

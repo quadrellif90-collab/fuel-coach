@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-label="Calendario integrato con la tavolozza sola">
+  <rect width="1440" height="900" fill="#FDFBF7"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#13253A">
+    <!-- desktop -->
+    <rect x="24" y="20" width="860" height="860" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="24" y="20" width="176" height="860" rx="12" fill="#0D1826"/>
+    <circle cx="56" cy="56" r="14" fill="#829368"/><text x="78" y="61" font-size="15" font-weight="700" fill="#FEFCFA">Fuel Coach</text>
+    <g font-size="13" fill="#949BA2">
+      <rect x="40" y="96" width="144" height="36" rx="8" fill="#112134"/><text x="56" y="119" fill="#829368" font-weight="600">Calendario</text>
+      <text x="56" y="159">Atleti</text><text x="56" y="195">Inbox</text><text x="56" y="231">Amministrazione</text>
+    </g>
+    <text x="226" y="66" font-size="12" letter-spacing="1.4" fill="#855200">SETTIMANA 8–14 DICEMBRE</text>
+    <text x="226" y="102" font-size="28" font-weight="800" letter-spacing="-0.8">Allenamenti e piani sulla stessa settimana</text>
+    <rect x="636" y="72" width="106" height="36" rx="8" fill="#FFFFFE" stroke="#E1E1E0"/><text x="689" y="95" font-size="12" text-anchor="middle">‹</text>
+    <rect x="746" y="72" width="118" height="36" rx="8" fill="#4C6427"/><text x="805" y="95" font-size="12" font-weight="600" text-anchor="middle" fill="#FFFFFF">Oggi</text>
+    <rect x="226" y="126" width="642" height="412" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <g font-size="11" letter-spacing="1" fill="#5E6976">
+      <text x="242" y="150">LUN</text><text x="332" y="150">MAR</text><text x="422" y="150">MER</text><text x="512" y="150">GIO</text><text x="602" y="150">VEN</text><text x="692" y="150">SAB</text><text x="782" y="150">DOM</text>
+    </g>
+    <g>
+      <rect x="236" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/><rect x="326" y="160" width="82" height="170" rx="8" fill="#EAE0CF"/><rect x="416" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/><rect x="506" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/><rect x="596" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/><rect x="686" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/><rect x="776" y="160" width="82" height="170" rx="8" fill="#E4E6DA"/>
+      <g font-size="12" font-weight="600"><text x="246" y="188">Fondo medio</text><text x="246" y="208" fill="#5E6976">2 h 00 · Z2</text><text x="336" y="188">Intervalli</text><text x="336" y="208" fill="#5E6976">1 h 15 · Z4</text><text x="426" y="188">Riposo</text><text x="516" y="188">Lungo</text><text x="656" y="188">Gara</text><text x="796" y="188">Riposo</text></g>
+      <g font-size="11" fill="#2F6F4A"><rect x="246" y="230" width="62" height="20" rx="10" fill="#E0E7DF"/><text x="277" y="244" text-anchor="middle">2.890 kcal</text><rect x="336" y="230" width="62" height="20" rx="10" fill="#E0E7DF"/><text x="367" y="244" text-anchor="middle">3.315 kcal</text><rect x="516" y="230" width="62" height="20" rx="10" fill="#E0E7DF"/><text x="547" y="244" text-anchor="middle">3.640 kcal</text></g>
+      <g fill="#4C6427"><rect x="246" y="268" width="62" height="4" rx="2"/><rect x="246" y="276" width="38" height="4" rx="2" fill="#855200"/><rect x="336" y="268" width="62" height="4" rx="2"/><rect x="336" y="276" width="46" height="4" rx="2" fill="#855200"/></g>
+    </g>
+    <!-- dettaglio del giorno -->
+    <rect x="226" y="556" width="642" height="300" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="246" y="592" font-size="16" font-weight="800">Lunedì 8 dicembre · Fondo medio</text>
+    <text x="246" y="614" font-size="12" fill="#5E6976">Allenamento 08:30 · 2 h 00 · Carico medio · 2.890 kcal</text>
+    <rect x="246" y="632" width="602" height="72" rx="8" fill="#EAE0CF"/>
+    <text x="262" y="658" font-size="12" font-weight="700">Colazione 07:00</text><text x="262" y="678" font-size="12" fill="#5E6976">Avena, latte, frutta · 620 kcal</text>
+    <rect x="246" y="716" width="292" height="72" rx="8" fill="#E4E6DA"/>
+    <text x="262" y="742" font-size="12" font-weight="700">Pranzo 12:30</text><text x="262" y="762" font-size="12" fill="#5E6976">Riso, pollo, verdure · 780 kcal</text>
+    <rect x="556" y="716" width="292" height="72" rx="8" fill="#E4E6DA"/>
+    <text x="572" y="742" font-size="12" font-weight="700">Cena 19:30</text><text x="572" y="762" font-size="12" fill="#5E6976">Pasta, pesce, verdure · 860 kcal</text>
+    <!-- telefono -->
+    <rect x="908" y="20" width="508" height="860" rx="28" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="994" y="34" width="336" height="18" rx="9" fill="#E1E1E0"/>
+    <text x="936" y="86" font-size="12" letter-spacing="1.4" fill="#855200">LUNEDÌ 8 DICEMBRE</text>
+    <text x="936" y="122" font-size="26" font-weight="800" letter-spacing="-0.8">La giornata</text>
+    <rect x="936" y="142" width="452" height="40" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="952" y="167" font-size="12" fill="#5E6976">Vista calendario · settimana</text>
+    <g font-size="12">
+      <rect x="936" y="198" width="452" height="64" rx="10" fill="#EAE0CF"/><text x="952" y="222" font-weight="700">07:00 Colazione</text><text x="952" y="242" fill="#5E6976">Avena, latte, frutta · 620 kcal</text>
+      <rect x="936" y="272" width="452" height="64" rx="10" fill="#E0E7DF"/><text x="952" y="296" font-weight="700">08:30 Allenamento</text><text x="952" y="316" fill="#5E6976">Fondo medio · 2 h 00 · 1.080 kcal</text>
+      <rect x="936" y="346" width="452" height="64" rx="10" fill="#E4E6DA"/><text x="952" y="370" font-weight="700">12:30 Pranzo</text><text x="952" y="390" fill="#5E6976">Riso, pollo, verdure · 780 kcal</text>
+      <rect x="936" y="420" width="452" height="64" rx="10" fill="#E4E6DA"/><text x="952" y="444" font-weight="700">19:30 Cena</text><text x="952" y="464" fill="#5E6976">Pasta, pesce, verdure · 860 kcal</text>
+    </g>
+    <rect x="936" y="504" width="452" height="40" rx="8" fill="#4C6427"/><text x="1162" y="529" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Apri il giorno</text>
+    <text x="936" y="580" font-size="13" font-weight="700">Totali della settimana</text>
+    <text x="936" y="606" font-size="12" fill="#5E6976">Carboidrati 1.840 g · Proteine 620 g · Grassi 310 g</text>
+  </g>
+</svg>

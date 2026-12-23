@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.140.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.141.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -69,10 +69,10 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `index.html` — struttura e stile dell'interfaccia (variabili CSS del tema)
 - `app.js` — nucleo dell'interfaccia: piani, schemi, alimenti, analytics, amministrazione
 - `extras.js` — dashboard atleta, diario, generatore di ricette, profilo, suoni
-- `extras-health.js` — bioimpedenziometria, test di endurance, grafici e temi
+- `extras-health.js` — bioimpedenziometria, test di endurance, grafici e colori del sito
 - `extras-channels.js` — messaggeria, canali esterni, token per automazioni
 - `extras-recipes.js` — catalogo ricette, assegnazione e generazione
-- `theme.js` — i tre colori di base e tutte le varianti del tema
+- `theme.js` — la tavolozza sola dai tre colori di base (panna, verde, blu notte)
 - `physio.js` — fisiologia (lattato, tendenze, carichi) e grafici SVG
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
 - `portions.js` — porzioni a occhio (cucchiaio, tazza, palmo, manciata): grammi e macro stimati senza bilancia, con la dose correggibile
@@ -283,7 +283,7 @@ Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra
 
 Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, **colori del sito**, registro delle operazioni e controllo di integrità dei dati.
 
-I colori del sito sono tre (panna, rosso e blu notte) e si cambiano in **Impostazioni**: da quei tre si ricavano sfondi, bordi, testi secondari e tema scuro, con i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso.
+I colori del sito sono tre (panna, verde e blu notte) e si cambiano in **Impostazioni**: da quei tre si ricava una tavolozza sola — il fondo panna, il pannello blu notte, l'accento e l'oro del banco di lavoro — con sfondi, bordi e testi secondari e i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso e per tutte le schermate, senza scelta chiaro/scuro né tema di ogni scheda.
 
 #### Chi può fare cosa
 
@@ -502,7 +502,7 @@ Dataset alimentare, migrazioni dello schema (v1→v18), parser di attività (TCX
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 
-Su telefono la barra laterale è sostituita dalla navigazione in basso e dal menu **Altro**, che contiene archivio e versione, tema, backup, password ed esci.
+Su telefono la barra laterale è sostituita dalla navigazione in basso e dal menu **Altro**, che contiene archivio e versione, backup, password ed esci.
 
 ## Limiti e responsabilità
 
@@ -670,7 +670,7 @@ Password atleta migrate a hash senza cambiarle; reset visibile una sola volta,
 revoca delle sessioni dopo cambio password, TOTP facoltativo per coach/admin.
 I dati privati non sono conservati offline. Backup tecnico con `BACKUP_TOKEN`,
 cifratura e prova di ripristino automatica; sonde `/readyz` e `/opsz`.
-Playwright in CI copre navigazione, temi, pulizia del dispositivo ed errori API.
+Playwright in CI copre navigazione, ruoli, pulizia del dispositivo ed errori API.
 Dettagli operativi in `Docs/ADMIN.md`.
 
 `/opsz` (4.13.0) non dipende più solo dai job pianificati di GitHub: vale il

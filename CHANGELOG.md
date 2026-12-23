@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.141.0
+
+- Una tavolozza sola al posto della scelta chiaro/scuro e dei sei temi delle schede: il fondo panna del tema chiaro, il pannello blu notte del tema scuro, l’accento del tema atleta (verde) e l’oro del banco di lavoro. Si tolgono `data-theme`, il comando «Temi», la scelta chiaro/scuro/automatico e il tema di ogni scheda; i tre colori si cambiano ancora dal pannello «Colori del sito» e il contrasto di testo, etichette e avvisi resta sopra 4,5:1.
+
 ## 5.140.0
 
 - Nella scheda Ricette un campo di ricerca filtra le ricette per nome e per nome degli ingredienti: senza testo tornano tutte, la ricerca non cambia l’archivio e senza risultati dice «Nessuna ricetta con questo nome».

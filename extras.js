@@ -236,9 +236,6 @@
           '<svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg>' +
           (unread ? '<span class="count">' + unread + '</span>' : '') +
         '</button>' +
-        '<button class="iconbtn" data-act="chooseTheme" aria-label="Temi">' +
-          '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M10 9v11"/></svg>' +
-        '</button>' +
         '<button class="iconbtn" data-x-profile="1" aria-controls="profileMenu" aria-expanded="false" aria-label="Profilo">' +
           '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' +
         '</button>' +
@@ -376,15 +373,6 @@
     if (!window.FCChannels || !window.FCChannels.pushLostCard) return '';
     return window.FCChannels.pushLostCard(a);
   }
-
-  document.addEventListener('fc-workspace-change', function () {
-    if (!FC || FC.getRole() !== 'atleta') return;
-    var active = document.activeElement;
-    var refocus = active && active.matches('[data-workspace-preference]');
-    X.render();
-    var picker = refocus && X.byId('view-mio').querySelector('[data-workspace-preference]');
-    if (picker) picker.focus({ preventScroll: true });
-  });
 
   /* ---- scheda: oggi ---- */
   function scheduledSession(a, date) {
@@ -1244,8 +1232,7 @@
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
     var settings = FC.workspace() === 'settings';
     var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
-    var picker = (window.FCTheme && window.FCTheme.workspacePicker ? window.FCTheme.workspacePicker() : '') +
-      (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '');
+    var picker = (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '');
     var cards = settings ? '<section class="settings-section"><header><h2>Interfaccia</h2></header><div class="settings-action">' + picker +
       '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
       '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +

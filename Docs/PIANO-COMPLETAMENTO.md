@@ -22,6 +22,10 @@ Il benchmark è la fotografia delle funzioni pubbliche consultabili al 15 dicemb
 
 ## Contratto dei sei temi
 
+> Dalla 5.141.0 i sei temi sono sostituiti dalla tavolozza sola (vedi
+> [AGENT-HANDOFF](AGENT-HANDOFF.md) e [mockup](mockup/README.md)): questo
+> contratto resta il riferimento storico della tranche dei temi.
+
 ### Comportamento comune
 
 - **Temi** è un ingresso persistente nella barra desktop, nella navigazione mobile e nell’account. È raggiungibile anche dalla barra compatta di Performance e durante una gara. Il pannello mostra tema corrente, anteprima desktop e telefono e una descrizione breve di come cambia il lavoro quotidiano.

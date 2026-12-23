@@ -608,15 +608,15 @@
   window.FCThemeAdmin = {
     /* Riquadro dei tre colori nelle impostazioni dell'amministratore. */
     panel: function (theme, defaults) {
-      var current = theme || (defaults || { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' });
-      var rows = [['cream', 'Panna (sfondo)'], ['red', 'Rosso (accento)'], ['charcoal', 'Blu notte (testo e menu)']];
+      var current = theme || (defaults || { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' });
+      var rows = [['cream', 'Panna (sfondo)'], ['red', 'Verde (accento)'], ['charcoal', 'Blu notte (testo e pannello)']];
       return '<div class="card" style="margin-top:18px"><div class="card-head"><div><h2>Colori del sito</h2>' +
-          '<div class="hint">Tre colori di base: tutte le altre tinte (sfondi, bordi, testi secondari, tema scuro) si ricavano da questi.</div></div>' +
+          '<div class="hint">Tre colori di base: tutte le altre tinte (sfondi, bordi, testi secondari, oro, avvisi) si ricavano da questi.</div></div>' +
           '<button class="btn sm ghost" data-act="x-theme-reset">Ripristina</button></div>' +
         '<div class="grid g3">' + rows.map(function (row) {
           return '<label class="field"><span>' + esc(row[1]) + '</span>' +
-            '<input class="input" type="color" data-theme-key="' + row[0] + '" value="' + esc(current[row[0]] || '#000000') + '" style="height:46px;padding:4px">' +
-            '<input class="input" data-theme-hex="' + row[0] + '" value="' + esc(current[row[0]] || '') + '" style="margin-top:6px;font-family:ui-monospace,Menlo,monospace">' +
+            '<input class="input" type="color" data-palette-key="' + row[0] + '" value="' + esc(current[row[0]] || '#000000') + '" style="height:46px;padding:4px">' +
+            '<input class="input" data-palette-hex="' + row[0] + '" value="' + esc(current[row[0]] || '') + '" style="margin-top:6px;font-family:ui-monospace,Menlo,monospace">' +
             '</label>';
         }).join('') + '</div>' +
         '<div class="swatches" id="themePreview">' +
@@ -636,8 +636,8 @@
   window.FCThemeAdmin.save = function (el) {
     void el;
     var theme = {};
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-key]'), function (input) {
-      theme[input.getAttribute('data-theme-key')] = input.value;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-palette-key]'), function (input) {
+      theme[input.getAttribute('data-palette-key')] = input.value;
     });
     api('POST', '/api/admin/settings', { settings: { theme: theme } }).then(function (r) {
       var s = state();
@@ -650,8 +650,8 @@
 
   window.FCThemeAdmin.preview = function () {
     var theme = {};
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-key]'), function (input) {
-      theme[input.getAttribute('data-theme-key')] = input.value;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-palette-key]'), function (input) {
+      theme[input.getAttribute('data-palette-key')] = input.value;
     });
     if (window.FCTheme) {
       window.FCTheme.setPalette(theme);
@@ -662,11 +662,11 @@
   };
 
   window.FCThemeAdmin.reset = function () {
-    var defaults = window.FCTheme ? window.FCTheme.DEFAULT_PALETTE : { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-key]'), function (input) {
-      var key = input.getAttribute('data-theme-key');
+    var defaults = window.FCTheme ? window.FCTheme.DEFAULT_PALETTE : { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-palette-key]'), function (input) {
+      var key = input.getAttribute('data-palette-key');
       input.value = defaults[key] || '#000000';
-      var hex = document.querySelector('[data-theme-hex="' + key + '"]');
+      var hex = document.querySelector('[data-palette-hex="' + key + '"]');
       if (hex) hex.value = defaults[key] || '';
     });
     window.FCThemeAdmin.preview();
@@ -675,12 +675,12 @@
   document.addEventListener('change', function (e) {
     var input = e.target;
     if (!input || !input.hasAttribute) return;
-    if (input.hasAttribute('data-theme-key') || input.hasAttribute('data-theme-hex')) {
-      var key = input.getAttribute('data-theme-key') || input.getAttribute('data-theme-hex');
+    if (input.hasAttribute('data-palette-key') || input.hasAttribute('data-palette-hex')) {
+      var key = input.getAttribute('data-palette-key') || input.getAttribute('data-palette-hex');
       var value = input.value;
-      var color = document.querySelector('[data-theme-key="' + key + '"]');
-      var text = document.querySelector('[data-theme-hex="' + key + '"]');
-      if (input.hasAttribute('data-theme-hex')) {
+      var color = document.querySelector('[data-palette-key="' + key + '"]');
+      var text = document.querySelector('[data-palette-hex="' + key + '"]');
+      if (input.hasAttribute('data-palette-hex')) {
         if (!/^#[0-9a-f]{6}$/i.test(value)) return;
         if (color) color.value = value;
       } else if (text) {

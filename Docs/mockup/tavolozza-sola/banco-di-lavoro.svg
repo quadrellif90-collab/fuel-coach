@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-label="Banco di lavoro con la tavolozza sola">
+  <rect width="1440" height="900" fill="#FDFBF7"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#13253A">
+    <!-- desktop -->
+    <rect x="24" y="20" width="880" height="860" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="24" y="20" width="188" height="860" rx="12" fill="#0D1826"/>
+    <circle cx="56" cy="56" r="14" fill="#829368"/><text x="78" y="61" font-size="16" font-weight="700" fill="#FEFCFA">Fuel Coach</text>
+    <g font-size="13" fill="#949BA2">
+      <rect x="40" y="96" width="156" height="36" rx="8" fill="#112134"/><text x="56" y="119" fill="#829368" font-weight="600">Oggi</text>
+      <text x="56" y="159">Atleti</text><text x="56" y="195">Calendario</text><text x="56" y="231">Inbox</text>
+      <text x="56" y="267">Amministrazione</text>
+    </g>
+    <text x="236" y="62" font-size="12" letter-spacing="1.4" fill="#5E6976">LUNEDÌ 14 DICEMBRE</text>
+    <text x="236" y="104" font-size="34" font-weight="800" letter-spacing="-1">Da gestire oggi</text>
+    <text x="236" y="130" font-size="13" fill="#5E6976">3 atleti con decisioni prioritarie · 20 atleti totali</text>
+    <rect x="760" y="76" width="124" height="40" rx="8" fill="#4C6427"/><text x="822" y="102" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">+ Invita atleta</text>
+    <g>
+      <rect x="236" y="156" width="310" height="72" rx="10" fill="#EAE0CF"/><text x="252" y="198" font-size="26" font-weight="800">3</text><text x="286" y="186" font-size="13" font-weight="600">Prioritari</text><text x="286" y="204" font-size="11.5" fill="#5E6976">Richiedono un intervento oggi</text>
+      <rect x="560" y="156" width="156" height="72" rx="10" fill="#E4E6DA"/><text x="576" y="198" font-size="26" font-weight="800">17</text><text x="612" y="186" font-size="13" font-weight="600">In linea</text><text x="612" y="204" font-size="11.5" fill="#5E6976">Piano confermato</text>
+      <rect x="730" y="156" width="154" height="72" rx="10" fill="#E0E7DF"/><text x="746" y="198" font-size="26" font-weight="800">0</text><text x="782" y="186" font-size="13" font-weight="600">In attesa</text><text x="782" y="204" font-size="11.5" fill="#5E6976">Da rivedere</text>
+    </g>
+    <rect x="236" y="248" width="306" height="40" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="252" y="273" font-size="13" fill="#5E6976">Cerca atleta (nome, gruppo…)</text>
+    <rect x="554" y="248" width="170" height="40" rx="8" fill="#FEFDFB" stroke="#E1E1E0"/><text x="570" y="273" font-size="13" fill="#5E6976">Tutti i gruppi</text>
+    <rect x="236" y="308" width="626" height="544" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <g font-size="11" letter-spacing="1" fill="#5E6976"><text x="252" y="336">ATLETA</text><text x="430" y="336">PESO</text><text x="500" y="336">STATO</text><text x="590" y="336">CARICO DI OGGI</text><text x="732" y="336">DECISIONE</text></g>
+    <g font-size="13">
+      <rect x="244" y="350" width="610" height="46" rx="8" fill="#EAE0CF"/>
+      <circle cx="268" cy="373" r="12" fill="#E4E6DA"/><text x="288" y="378" font-weight="700">Marta Rossi</text><text x="430" y="378">72 kg</text>
+      <rect x="500" y="360" width="70" height="24" rx="12" fill="#F1E0DD"/><text x="535" y="376" font-size="11" text-anchor="middle" fill="#855200">Prioritario</text>
+      <text x="590" y="378">2.890 kcal</text><text x="732" y="378" fill="#3B4E1E" font-weight="600">Riduci del 10% ›</text>
+      <g fill="#13253A">
+        <circle cx="268" cy="421" r="12" fill="#E4E6DA"/><text x="288" y="426">Luca Ferri</text><text x="430" y="426">69 kg</text><text x="590" y="426">3.315 kcal</text><text x="732" y="426">Rivedi sessione ›</text>
+        <circle cx="268" cy="467" r="12" fill="#E4E6DA"/><text x="288" y="472">Giulia Conti</text><text x="430" y="472">66 kg</text><text x="590" y="472">2.760 kcal</text><text x="732" y="472">Aumenta del 5% ›</text>
+        <circle cx="268" cy="513" r="12" fill="#E4E6DA"/><text x="288" y="518">Andrea De Santis</text><text x="430" y="518">74 kg</text><text x="590" y="518">3.145 kcal</text><text x="732" y="518">Mantieni ›</text>
+        <circle cx="268" cy="559" r="12" fill="#E4E6DA"/><text x="288" y="564">Elena Costa</text><text x="430" y="564">70 kg</text><text x="590" y="564">2.980 kcal</text><text x="732" y="564">Mantieni ›</text>
+      </g>
+    </g>
+    <!-- dettaglio persistente -->
+    <rect x="878" y="248" width="10" height="604" fill="none"/>
+    <rect x="640" y="248" width="248" height="604" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="658" y="282" font-size="18" font-weight="800">Marta Rossi</text>
+    <text x="658" y="302" font-size="12" fill="#5E6976">Ciclismo · 72 kg · Gruppo Elite</text>
+    <text x="658" y="340" font-size="13" font-weight="700">Carico aggiornato</text>
+    <text x="658" y="372" font-size="22" font-weight="800">3.210 → 2.890 kcal</text>
+    <rect x="658" y="392" width="212" height="64" rx="8" fill="#EAE0CF"/><text x="672" y="418" font-size="11" letter-spacing="1" fill="#5E6976">SEDUTA AGGIORNATA</text><text x="672" y="438" font-size="13" font-weight="600">Fondo medio · 2 h 00</text>
+    <text x="658" y="492" font-size="13" font-weight="700">Motivazione</text>
+    <text x="658" y="514" font-size="12" fill="#5E6976">Carico settimanale sopra target (+12%):</text>
+    <text x="658" y="532" font-size="12" fill="#5E6976">riduciamo volume mantenendo la qualità.</text>
+    <rect x="658" y="564" width="212" height="40" rx="8" fill="#4C6427"/><text x="764" y="589" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Apri il giorno</text>
+    <!-- telefono -->
+    <rect x="912" y="20" width="504" height="860" rx="28" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="996" y="34" width="336" height="18" rx="9" fill="#E1E1E0"/>
+    <text x="940" y="86" font-size="12" letter-spacing="1.4" fill="#855200">LUN 14 DIC</text>
+    <text x="940" y="122" font-size="28" font-weight="800" letter-spacing="-0.8">La tua giornata</text>
+    <rect x="940" y="144" width="448" height="86" rx="12" fill="#EAE0CF"/>
+    <text x="960" y="174" font-size="13" font-weight="700">Prossima sessione</text><text x="960" y="198" font-size="15" font-weight="700">Fondo medio · 10:30</text><text x="960" y="218" font-size="12" fill="#5E6976">2 h 00 · Z2 · ~1.080 kcal</text>
+    <rect x="940" y="246" width="448" height="78" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="960" y="274" font-size="13" font-weight="700">Pranzo · 13:00</text><text x="960" y="296" font-size="12" fill="#5E6976">Riso, pollo, verdure · ~780 kcal</text>
+    <text x="940" y="364" font-size="14" font-weight="700">Registra la tua nutrizione</text>
+    <rect x="940" y="380" width="448" height="44" rx="10" fill="#4C6427"/><text x="1164" y="407" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">+ Registra pasto</text>
+    <rect x="940" y="434" width="448" height="44" rx="10" fill="#FEFDFB" stroke="#E1E1E0"/><text x="1164" y="461" font-size="14" text-anchor="middle">Acqua +250 ml</text>
+    <text x="940" y="520" font-size="14" font-weight="700">Progressi di oggi</text>
+    <text x="940" y="550" font-size="18" font-weight="800">1.250 / 2.890 kcal</text><text x="1360" y="550" font-size="13" text-anchor="end" fill="#5E6976">43%</text>
+    <rect x="940" y="564" width="448" height="10" rx="5" fill="#E4E6DA"/><rect x="940" y="564" width="192" height="10" rx="5" fill="#4C6427"/>
+    <g font-size="12" fill="#5E6976"><text x="940" y="610">Carboidrati 180 / 380 g</text><text x="1120" y="610">Proteine 72 / 140 g</text><text x="1300" y="610">Grassi 34 / 88 g</text></g>
+  </g>
+</svg>

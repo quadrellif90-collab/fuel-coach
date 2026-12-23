@@ -50,10 +50,13 @@ vengono persuasi). Aggiornata con la versione 4.44.53.
   altro, la chiusura torna al pulsante che aveva aperto il primo.
 
 Un solo sistema, **minimal e moderno** (Omarchy) con **iscrizioni romane** nei
-font. La tavolozza nasce da tre colori configurabili dall'amministratore —
-**panna** (`#F2E8D5`), **rosso** (`#A3261E`), **blu notte** (`#1A2331`) — e da
-`theme.js`, che deriva tutti i token chiari e scuri e corregge automaticamente i
-contrasti. Nessun colore nuovo viene scritto nei componenti: si usano sempre le
+font. La tavolozza è una sola: nasce da tre colori configurabili dall'amministratore —
+**panna** (`#F2E8D5`) per il fondo, **verde** (`#4C6427`) per l'accento e
+**blu notte** (`#13253A`) per il pannello — e da `theme.js`, che deriva tutti i
+token (fondo panna, pannello blu notte, oro del banco di lavoro, avvisi) e
+corregge automaticamente i contrasti. Non c'è più la scelta chiaro/scuro né un
+tema per scheda: `data-theme`, il comando «Temi» e il selettore dei temi sono
+tolti. Nessun colore nuovo viene scritto nei componenti: si usano sempre le
 variabili CSS.
 
 | Ruolo | Token | Uso |
@@ -68,9 +71,9 @@ variabili CSS.
 | Movimento | `--ease` = `cubic-bezier(.2,.7,.2,1)` | unica curva per transizioni |
 
 Il blu di Roma è l'unico colore in più della tavolozza, come oro, verde e rosso
-degli esiti: **non è un quarto colore di base configurabile**. Il tema scuro
-ricalcola gli stessi token. Per questo il vecchio verde del focus nel tema scuro è
-stato rimosso.
+degli esiti: **non è un quarto colore di base configurabile**. L'oro resta quello
+del banco di lavoro (`#855200`). Il vecchio verde del focus nel tema scuro è stato
+rimosso con la tavolozza sola.
 
 ### Redesign completo 4.44.52 — un solo blocco in fondo al foglio
 

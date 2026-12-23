@@ -177,34 +177,28 @@ test('normalizePalette: accetta solo colori esadecimali validi', function () {
   assert.strictEqual(palette.charcoal, theme.DEFAULT_PALETTE.charcoal);
 });
 
-test('tokens: il tema chiaro resta leggibile con i colori predefiniti', function () {
-  const light = theme.tokens(theme.DEFAULT_PALETTE, 'light');
-  assert.ok(theme.contrast(light['ink'], light['bg']) >= 7, 'testo su sfondo');
-  assert.ok(theme.contrast(light['accent-ink'], light['accent']) >= 4.5, 'testo sul pulsante principale');
-  assert.ok(theme.contrast(light['muted'], light['bg']) >= 4.5, 'testo secondario');
-});
-
-test('tokens: anche il tema scuro mantiene i contrasti', function () {
-  const dark = theme.tokens(theme.DEFAULT_PALETTE, 'dark');
-  assert.ok(theme.contrast(dark['ink'], dark['bg']) >= 7);
-  assert.ok(theme.contrast(dark['accent-ink'], dark['accent']) >= 4.5);
-  assert.ok(theme.contrast(dark['muted'], dark['bg']) >= 4.5);
+test('tokens: la tavolozza sola resta leggibile con i colori predefiniti', function () {
+  const tokens = theme.tokens(theme.DEFAULT_PALETTE);
+  assert.ok(theme.contrast(tokens['ink'], tokens['bg']) >= 7, 'testo su sfondo');
+  assert.ok(theme.contrast(tokens['accent-ink'], tokens['accent']) >= 4.5, 'testo sul pulsante principale');
+  assert.ok(theme.contrast(tokens['muted'], tokens['bg']) >= 4.5, 'testo secondario');
+  assert.ok(theme.contrast(tokens['panel-muted'], tokens['panel']) >= 4.5, 'testo secondario sul pannello');
 });
 
 test('tokens: un rosso troppo chiaro viene scurito fino al contrasto minimo', function () {
-  const light = theme.tokens({ cream: '#FFFFFF', red: '#FFE0E0', charcoal: '#222222' }, 'light');
-  assert.ok(theme.contrast(light['accent'], light['bg']) >= 4.5, 'il pulsante deve restare leggibile');
+  const tokens = theme.tokens({ cream: '#FFFFFF', red: '#FFE0E0', charcoal: '#222222' });
+  assert.ok(theme.contrast(tokens['accent'], tokens['bg']) >= 4.5, 'il pulsante deve restare leggibile');
 });
 
 test('tokens: un grigio troppo chiaro viene scurito come testo', function () {
-  const light = theme.tokens({ cream: '#F4ECDD', red: '#B42A24', charcoal: '#B0B0B0' }, 'light');
-  assert.ok(theme.contrast(light['ink'], light['bg']) >= 7);
+  const tokens = theme.tokens({ cream: '#F4ECDD', red: '#B42A24', charcoal: '#B0B0B0' });
+  assert.ok(theme.contrast(tokens['ink'], tokens['bg']) >= 7);
 });
 
 test('tokens: espone anche i nomi storici usati dal foglio di stile', function () {
-  const light = theme.tokens(theme.DEFAULT_PALETTE, 'light');
-  assert.ok(light['lime'] && light['lime-soft'], 'gli alias devono esserci');
-  assert.ok(light['panel'] && light['panel-ink']);
+  const tokens = theme.tokens(theme.DEFAULT_PALETTE);
+  assert.ok(tokens['lime'] && tokens['lime-soft'], 'gli alias devono esserci');
+  assert.ok(tokens['panel'] && tokens['panel-ink']);
 });
 
 test('warnings: segnala una combinazione illeggibile', function () {

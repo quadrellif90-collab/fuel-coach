@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-label="Giorno gara con la tavolozza sola">
+  <rect width="1440" height="900" fill="#FDFBF7"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#13253A">
+    <!-- telefono prima -->
+    <rect x="24" y="20" width="440" height="860" rx="28" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="88" y="34" width="312" height="18" rx="9" fill="#E1E1E0"/>
+    <text x="52" y="84" font-size="12" letter-spacing="1.4" fill="#855200">GARA · DOMENICA 14 DICEMBRE</text>
+    <text x="52" y="120" font-size="26" font-weight="800" letter-spacing="-0.8">Gran Fondo</text>
+    <rect x="52" y="144" width="384" height="88" rx="12" fill="#E0E7DF"/>
+    <text x="70" y="172" font-size="12" letter-spacing="1" fill="#5E6976">PROSSIMA AZIONE</text>
+    <text x="70" y="198" font-size="17" font-weight="800">Parti tra 02:15:00</text>
+    <text x="70" y="220" font-size="12" fill="#5E6976">Colazione alle 06:00 · 2 h prima</text>
+    <g font-size="12">
+      <rect x="52" y="252" width="384" height="64" rx="10" fill="#EAE0CF"/><text x="70" y="278" font-weight="700">Pre-partenza 06:00–08:00</text><text x="70" y="298" fill="#5E6976">Colazione e borraccia 500 ml</text>
+      <rect x="52" y="326" width="384" height="64" rx="10" fill="#E4E6DA"/><text x="70" y="352" font-weight="700">Gara 08:00–12:30</text><text x="70" y="372" fill="#5E6976">Gel a 25′ e 55′ · Borraccia a 40′</text>
+      <rect x="52" y="400" width="384" height="64" rx="10" fill="#E4E6DA"/><text x="70" y="426" font-weight="700">Recupero 12:30–18:00</text><text x="70" y="446" fill="#5E6976">Proteine e carboidrati entro 30′</text>
+    </g>
+    <rect x="52" y="488" width="384" height="44" rx="10" fill="#4C6427"/><text x="244" y="515" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Segna la fase come fatta</text>
+    <rect x="52" y="548" width="384" height="44" rx="10" fill="#FEFDFB" stroke="#E1E1E0"/><text x="244" y="575" font-size="13" text-anchor="middle">Copia offline del piano</text>
+    <!-- desktop -->
+    <rect x="492" y="20" width="924" height="860" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="520" y="64" font-size="12" letter-spacing="1.4" fill="#855200">DOMENICA 14 DICEMBRE · 08:00</text>
+    <text x="520" y="102" font-size="30" font-weight="800" letter-spacing="-0.8">Gran Fondo · Piano gara approvato</text>
+    <rect x="520" y="122" width="540" height="60" rx="10" fill="#EAE0CF"/>
+    <text x="538" y="148" font-size="13" font-weight="700">Prossima azione: parti tra 02:15:00</text>
+    <text x="538" y="168" font-size="12" fill="#5E6976">Colazione alle 06:00 · 2 h prima della partenza</text>
+    <rect x="520" y="204" width="540" height="310" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="538" y="234" font-size="14" font-weight="800">Timeline</text>
+    <g font-size="12">
+      <line x1="560" y1="260" x2="560" y2="480" stroke="#E1E1E0" stroke-width="2"/>
+      <circle cx="560" cy="276" r="6" fill="#855200"/><text x="580" y="280" font-weight="700">06:00 Pre-partenza</text><text x="580" y="298" fill="#5E6976">Colazione · borraccia 500 ml</text>
+      <circle cx="560" cy="346" r="6" fill="#4C6427"/><text x="580" y="350" font-weight="700">08:00 Gara</text><text x="580" y="368" fill="#5E6976">Rifornimenti a 25′, 40′, 55′</text>
+      <circle cx="560" cy="424" r="6" fill="#2F6F4A"/><text x="580" y="428" font-weight="700">12:30 Recupero</text><text x="580" y="446" fill="#5E6976">Proteine e carboidrati entro 30′</text>
+    </g>
+    <rect x="1080" y="122" width="316" height="392" rx="10" fill="#0D1826"/>
+    <text x="1100" y="156" font-size="14" font-weight="800" fill="#FEFCFA">Materiale e copia offline</text>
+    <g font-size="12" fill="#949BA2">
+      <text x="1100" y="190">Gel 3 · Borraccia 2 · Barretta 1</text>
+      <text x="1100" y="216">Tasca 1: gel a 25′ e 55′</text>
+      <text x="1100" y="242">Tasca 2: borraccia a 40′</text>
+      <text x="1100" y="286" fill="#FEFCFA">Copia offline pronta: 06:00</text>
+      <text x="1100" y="312">Ultimo aggiornamento: ieri 21:40</text>
+    </g>
+    <rect x="1100" y="440" width="276" height="44" rx="8" fill="#829368"/><text x="1238" y="467" font-size="13" font-weight="600" text-anchor="middle" fill="#0D1826">Scarica la copia</text>
+    <rect x="520" y="536" width="876" height="320" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="538" y="566" font-size="14" font-weight="800">Rifornimenti</text>
+    <g font-size="12">
+      <text x="538" y="598" fill="#5E6976">Minuto</text><text x="640" y="598" fill="#5E6976">Prodotto</text><text x="800" y="598" fill="#5E6976">Carboidrati</text><text x="920" y="598" fill="#5E6976">Liquidi</text><text x="1020" y="598" fill="#5E6976">Dove</text>
+      <text x="538" y="632">25′</text><text x="640" y="632">Gel</text><text x="800" y="632">25 g</text><text x="920" y="632">—</text><text x="1020" y="632">Tasca 1</text>
+      <text x="538" y="666">40′</text><text x="640" y="666">Borraccia</text><text x="800" y="666">—</text><text x="920" y="666">300 ml</text><text x="1020" y="666">Tasca 2</text>
+      <text x="538" y="700">55′</text><text x="640" y="700">Gel</text><text x="800" y="700">25 g</text><text x="920" y="700">—</text><text x="1020" y="700">Tasca 1</text>
+    </g>
+  </g>
+</svg>

@@ -1,8 +1,8 @@
 'use strict';
 
 /* Giro UI/UX e design: bersagli tattili da 44 px, numeri annunciati ai
-   lettori di schermo, contrasto dei token derivati e degli avvisi in
-   entrambi i temi, righe che a 320 px vanno a capo e stati vuoti che
+   lettori di schermo, contrasto dei token derivati e degli avvisi sulla
+   tavolozza sola, righe che a 320 px vanno a capo e stati vuoti che
    dicono cosa manca. */
 
 const test = require('node:test');
@@ -38,19 +38,17 @@ test('i numeri che cambiano si annunciano ai lettori di schermo', function () {
     'gli esiti (ritiri, richieste) passano dai toast annunciati');
 });
 
-test('contrasto dei token derivati e degli avvisi sopra 4,5:1 in entrambi i temi', function () {
+test('contrasto dei token derivati e degli avvisi sopra 4,5:1 sulla tavolozza sola', function () {
   const pairs = [
     ['ink', 'bg'], ['muted', 'bg'], ['gold', 'gold-soft'],
     ['danger', 'danger-soft'], ['ok', 'ok-soft'],
-    ['accent-ink', 'accent'], ['panel-muted', 'panel']
+    ['accent-ink', 'accent'], ['panel-muted', 'panel'], ['panel-accent', 'panel']
   ];
-  ['light', 'dark'].forEach(function (mode) {
-    const tokens = theme.tokens(theme.DEFAULT_PALETTE, mode);
-    pairs.forEach(function (pair) {
-      const ratio = theme.contrast(tokens[pair[0]], tokens[pair[1]]);
-      assert.ok(ratio >= 4.5,
-        mode + ': ' + pair[0] + ' su ' + pair[1] + ' è ' + ratio.toFixed(2) + ':1');
-    });
+  const tokens = theme.tokens(theme.DEFAULT_PALETTE);
+  pairs.forEach(function (pair) {
+    const ratio = theme.contrast(tokens[pair[0]], tokens[pair[1]]);
+    assert.ok(ratio >= 4.5,
+      pair[0] + ' su ' + pair[1] + ' è ' + ratio.toFixed(2) + ':1');
   });
   assert.deepEqual(theme.warnings(theme.DEFAULT_PALETTE), [],
     'la tavolozza di casa non produce avvisi di contrasto');
@@ -59,6 +57,7 @@ test('contrasto dei token derivati e degli avvisi sopra 4,5:1 in entrambi i temi
     'gli avvisi del pannello colori controllano anche i token derivati');
   assert.match(source, /\['danger', 'danger-soft', 'gli avvisi rossi sul loro sfondo'\]/,
     'controllo anche per il rosso di avviso');
+  assert.match(source, /\['panel-accent', 'panel',/, 'controllo anche per l’accento sul pannello');
 });
 
 test('a 320 px le righe vanno a capo e non allargano la pagina', function () {

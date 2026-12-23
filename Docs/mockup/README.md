@@ -13,6 +13,25 @@ prima di implementare la vista corrispondente.
 | [Giorno gara](giorno-gara.png) | Atleta → Gara con un piano approvato | Dopo il riepilogo, dare precedenza alla prossima azione. Timeline di pre-partenza, gara e recupero; materiale e copia offline a destra su desktop. Su telefono ordinare prossima azione, fasi e copia offline come nel riferimento. |
 | [Impostazioni](impostazioni.png) | Amministrazione → Impostazioni. Atleta → Profilo | Tre ingressi evidenti in un’unica testata, aspetto, accesso e servizi con righe compatte. Su telefono raggruppare aspetto, notifiche e sicurezza; ogni controllo mantiene le autorizzazioni del ruolo. |
 
+## Tavolozza sola (5.141.0)
+
+Le sei schermate sono rifatte con la tavolozza sola, in [`tavolozza-sola/`](tavolozza-sola/):
+fondo panna `#FDFBF7`, pannello blu notte `#0D1826`, accento del tema atleta
+`#4C6427` e oro del banco di lavoro `#855200`. Non c’è più la scelta
+chiaro/scuro né un tema per scheda; i tre colori di base si cambiano ancora dal
+pannello «Colori del sito» e il contrasto di testo, etichette e avvisi resta
+sopra 4,5:1. I sei PNG originali sotto restano il riferimento storico di
+composizione.
+
+| Interfaccia | Schermata rifatta |
+| --- | --- |
+| Banco di lavoro | [banco-di-lavoro.svg](tavolozza-sola/banco-di-lavoro.svg) |
+| Calendario integrato | [calendario-integrato.svg](tavolozza-sola/calendario-integrato.svg) |
+| Vista atleta | [vista-atleta.svg](tavolozza-sola/vista-atleta.svg) |
+| Revisioni | [revisioni.svg](tavolozza-sola/revisioni.svg) |
+| Giorno gara | [giorno-gara.svg](tavolozza-sola/giorno-gara.svg) |
+| Impostazioni | [impostazioni.svg](tavolozza-sola/impostazioni.svg) |
+
 ## Consegna e verifica
 
 [Catture dell’app e scostamenti nella 5.69.1](verifica-5.69.1.md) ·

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-label="Impostazioni con la tavolozza sola">
+  <rect width="1440" height="900" fill="#FDFBF7"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#13253A">
+    <!-- desktop -->
+    <rect x="24" y="20" width="880" height="860" rx="12" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="24" y="20" width="176" height="860" rx="12" fill="#0D1826"/>
+    <circle cx="56" cy="56" r="14" fill="#829368"/><text x="78" y="61" font-size="15" font-weight="700" fill="#FEFCFA">Fuel Coach</text>
+    <g font-size="13" fill="#949BA2">
+      <rect x="40" y="96" width="144" height="36" rx="8" fill="#112134"/><text x="56" y="119" fill="#829368" font-weight="600">Impostazioni</text>
+      <text x="56" y="159">Atleti</text><text x="56" y="195">Calendario</text><text x="56" y="231">Inbox</text>
+    </g>
+    <text x="224" y="64" font-size="28" font-weight="800" letter-spacing="-0.8">Impostazioni</text>
+    <text x="224" y="88" font-size="12" fill="#5E6976">Aspetto, accesso e servizi in un’unica testata</text>
+    <rect x="224" y="110" width="660" height="72" rx="10" fill="#E4E6DA" stroke="#4C6427"/>
+    <text x="244" y="140" font-size="14" font-weight="800">Aspetto</text>
+    <text x="244" y="162" font-size="12" fill="#5E6976">Colori del sito, dimensione del testo, tavolozza sola</text>
+    <rect x="224" y="194" width="660" height="72" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="244" y="224" font-size="14" font-weight="800">Accesso</text>
+    <text x="244" y="246" font-size="12" fill="#5E6976">Password, verifica in due passaggi, sessioni attive</text>
+    <rect x="224" y="278" width="660" height="72" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="244" y="308" font-size="14" font-weight="800">Servizi</text>
+    <text x="244" y="330" font-size="12" fill="#5E6976">Email, Telegram, WhatsApp, Strava, Intervals.icu, TheMealDB</text>
+    <rect x="224" y="374" width="660" height="480" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <text x="244" y="404" font-size="14" font-weight="800">Colori del sito</text>
+    <text x="244" y="426" font-size="12" fill="#5E6976">Tre colori di base: panna, verde e blu notte. Da questi si ricava la tavolozza sola.</text>
+    <g font-size="12">
+      <rect x="244" y="448" width="190" height="64" rx="8" fill="#FFFFFE" stroke="#E1E1E0"/><rect x="256" y="460" width="36" height="36" rx="8" fill="#F2E8D5" stroke="#E1E1E0"/><text x="304" y="474" font-weight="700">Panna</text><text x="304" y="492" fill="#5E6976">#F2E8D5</text>
+      <rect x="446" y="448" width="190" height="64" rx="8" fill="#FFFFFE" stroke="#E1E1E0"/><rect x="458" y="460" width="36" height="36" rx="8" fill="#4C6427"/><text x="506" y="474" font-weight="700">Verde</text><text x="506" y="492" fill="#5E6976">#4C6427</text>
+      <rect x="648" y="448" width="190" height="64" rx="8" fill="#FFFFFE" stroke="#E1E1E0"/><rect x="660" y="460" width="36" height="36" rx="8" fill="#13253A"/><text x="708" y="474" font-weight="700">Blu notte</text><text x="708" y="492" fill="#5E6976">#13253A</text>
+    </g>
+    <text x="244" y="550" font-size="13" font-weight="700">Anteprima della tavolozza</text>
+    <rect x="244" y="566" width="300" height="110" rx="10" fill="#FDFBF7" stroke="#E1E1E0"/>
+    <text x="262" y="596" font-size="13" font-weight="700">Fondo panna</text><text x="262" y="620" font-size="12" fill="#5E6976">Testo e etichette leggibili</text>
+    <rect x="262" y="636" width="110" height="28" rx="8" fill="#4C6427"/><text x="317" y="655" font-size="12" font-weight="600" text-anchor="middle" fill="#FFFFFF">Azione</text>
+    <rect x="560" y="566" width="304" height="110" rx="10" fill="#0D1826"/>
+    <text x="578" y="596" font-size="13" font-weight="700" fill="#FEFCFA">Pannello blu notte</text>
+    <text x="578" y="620" font-size="12" fill="#949BA2">Voci del menu leggibili</text>
+    <rect x="578" y="636" width="110" height="28" rx="8" fill="#829368"/><text x="633" y="655" font-size="12" font-weight="600" text-anchor="middle" fill="#0D1826">Attivo</text>
+    <text x="244" y="716" font-size="13" font-weight="700">Contrasto</text>
+    <text x="244" y="740" font-size="12" fill="#2F6F4A">Testo 15,1:1 · Secondario 5,4:1 · Accento 6,4:1 · Oro 7,1:1</text>
+    <rect x="244" y="766" width="150" height="40" rx="8" fill="#4C6427"/><text x="319" y="791" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Salva i colori</text>
+    <rect x="410" y="766" width="120" height="40" rx="8" fill="#FFFFFE" stroke="#E1E1E0"/><text x="470" y="791" font-size="13" text-anchor="middle">Anteprima</text>
+    <!-- telefono -->
+    <rect x="924" y="20" width="492" height="860" rx="28" fill="#FFFFFE" stroke="#E1E1E0"/>
+    <rect x="1002" y="34" width="336" height="18" rx="9" fill="#E1E1E0"/>
+    <text x="948" y="86" font-size="12" letter-spacing="1.4" fill="#855200">PROFILO</text>
+    <text x="948" y="122" font-size="26" font-weight="800" letter-spacing="-0.8">Profilo e impostazioni</text>
+    <rect x="948" y="144" width="444" height="64" rx="10" fill="#E4E6DA"/>
+    <text x="968" y="172" font-size="13" font-weight="700">Aspetto</text><text x="968" y="192" font-size="12" fill="#5E6976">Colori del sito · Dimensione testo</text>
+    <rect x="948" y="222" width="444" height="64" rx="10" fill="#EAE0CF"/>
+    <text x="968" y="250" font-size="13" font-weight="700">Notifiche</text><text x="968" y="270" font-size="12" fill="#5E6976">Canali · Promemoria · Suono e avvisi</text>
+    <rect x="948" y="300" width="444" height="64" rx="10" fill="#E4E6DA"/>
+    <text x="968" y="328" font-size="13" font-weight="700">Sicurezza</text><text x="968" y="348" font-size="12" fill="#5E6976">Password · Verifica in due passaggi · Sessioni</text>
+    <rect x="948" y="378" width="444" height="64" rx="10" fill="#E4E6DA"/>
+    <text x="968" y="406" font-size="13" font-weight="700">Colori del sito</text><text x="968" y="426" font-size="12" fill="#5E6976">Panna, verde e blu notte · contrasto sopra 4,5:1</text>
+    <rect x="948" y="456" width="444" height="44" rx="10" fill="#4C6427"/><text x="1170" y="483" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Salva il profilo</text>
+    <rect x="948" y="516" width="444" height="44" rx="10" fill="#FFFFFE" stroke="#E1E1E0"/><text x="1170" y="543" font-size="13" text-anchor="middle">Esci</text>
+  </g>
+</svg>

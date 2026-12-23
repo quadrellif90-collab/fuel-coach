@@ -120,8 +120,8 @@ test('dopo l’accesso il modulo sparisce e resta il consenso', async ({ page })
   await expect(page.locator('#view-consenso')).toBeHidden();
 });
 
-test('toolbox admin mostra i cinque ruoli con i temi e la larghezza scelta', async ({ page }) => {
-  const previewUrl = '/api/admin/role-preview?role=coach&theme=desk';
+test('toolbox admin mostra i cinque ruoli con la larghezza scelta e nessun tema', async ({ page }) => {
+  const previewUrl = '/api/admin/role-preview?role=coach';
   expect((await page.request.get(base + previewUrl)).status()).toBe(401);
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
@@ -129,25 +129,23 @@ test('toolbox admin mostra i cinque ruoli con i temi e la larghezza scelta', asy
   await launch.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Anteprima per ruolo', exact: true });
   const role = panel.getByLabel('Ruolo');
-  const theme = panel.getByLabel('Tema dell’anteprima');
   const frame = page.frameLocator('#previewFrame');
   const layouts = [
-    ['coach', 'desk', '#view-atleti'],
-    ['nutrizionista', 'review', '#view-inbox'],
-    ['nutricoach', 'calendar', '#view-calendario'],
-    ['atleta', 'race', '#view-mio'],
-    ['admin', 'settings', '#view-admin']
+    ['coach', '#view-atleti'],
+    ['nutrizionista', '#view-atleti'],
+    ['nutricoach', '#view-atleti'],
+    ['atleta', '#view-mio'],
+    ['admin', '#view-admin']
   ];
-  await expect(theme.locator('option')).toHaveCount(6);
-  for (const [actor, layout, view] of layouts) {
+  await expect(panel.getByLabel('Tema dell’anteprima')).toHaveCount(0);
+  for (const [actor, view] of layouts) {
     await role.selectOption(actor);
-    await theme.selectOption(layout);
     await panel.getByRole('button', { name: 'Apri anteprima' }).click();
     await expect(frame.locator('body')).toHaveAttribute('data-role', actor);
-    await expect(frame.locator('html')).toHaveAttribute('data-workspace', layout);
     await expect(frame.locator(view)).toBeVisible();
+    await expect(frame.locator('html')).not.toHaveAttribute('data-theme', /.*/);
+    await expect(frame.locator('html')).not.toHaveAttribute('data-workspace', /.*/);
     if (actor !== 'admin') await expect(frame.locator('#nav [data-nav="admin"]')).toHaveCount(0);
-    if (actor === 'atleta') await expect(frame.getByRole('region', {name:'Sequenza in gara'})).toBeVisible();
   }
   await panel.getByLabel('Formato').selectOption('mobile');
   await expect.poll(async () => (await page.locator('#previewFrame').boundingBox()).width).toBeLessThanOrEqual(390);
@@ -247,118 +245,47 @@ test('F-055: a 320 px le cinque voci della barra inferiore restano dentro il bor
     .toBeLessThanOrEqual(box.client + 1);
 });
 
-test('sei interfacce staff cambiano layout e mantengono le viste utilizzabili', async ({ page }) => {
+test('la tavolozza è una sola e le schermate dello staff restano utilizzabili', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  const picker = page.locator('#view-admin').getByRole('combobox', { name: 'Tema', exact: true });
-  await expect(picker).toBeVisible();
   await page.locator('#view-admin .kv').first().waitFor();
-  const themes = [
-    ['desk', 'Scrivania', '#view-atleti', 'Riepilogo atleta'],
-    ['calendar', 'Agenda', '#view-calendario'],
-    ['athlete', 'Performance', '#view-atleta', 'Scheda atleta'],
-    ['review', 'Confronto', '#view-inbox'],
-    ['race', 'Endurance', '#view-atleta'],
-    ['settings', 'Console', '#view-admin']
-  ];
-  for (const [id, label, landing, overview] of themes) {
-    await picker.selectOption({label});
-    await expect(page.locator('html')).toHaveAttribute('data-workspace', id);
-    await expect(picker).toHaveValue(id);
-    if (id === 'settings') {
-      await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
-      await expect(page.locator('#view-admin [data-theme-preference]')).toHaveCount(0);
-    } else {
-      await expect(page.locator('#adminInterfaceGuide h2')).toHaveText(label);
-      await page.getByRole('button', { name:'Apri la schermata del tema' }).press('Enter');
-      await expect(page.locator(landing)).toBeVisible();
-    }
-    await expect(page.locator('html')).toHaveAttribute('data-theme', id === 'athlete' ? 'dark' : 'light');
-    await page.locator('#nav [data-nav="atleti"]').click();
-    if (overview) await expect(page.getByRole('complementary', { name: overview, exact: true })).toBeVisible();
-    else await expect(page.locator('#view-atleti .workspace-overview')).toHaveCount(0);
-    if (id === 'desk') {
-      const roster = page.getByRole('region', {name:'Coda atleti'});
-      await expect(roster.getByRole('columnheader', {name:'Piano di oggi'})).toBeVisible();
-      const people = roster.locator('[data-roster-preview]');
-      await people.nth(1).press('Enter');
-      await expect(people.nth(1)).toHaveAttribute('aria-pressed','true');
-    }
-    if (id === 'athlete') {
-      const themesButton = page.locator('.side').getByRole('button', {name:'Temi', exact:true});
-      await themesButton.press('Enter');
-      await expect(page.getByRole('dialog', {name:'Temi', exact:true})).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(themesButton).toBeFocused();
-      const profile = page.getByRole('complementary', {name:'Scheda atleta',exact:true});
-      await expect(profile.getByRole('navigation', {name:'Scheda atleta'})).toBeVisible();
-      const roster = page.locator('.workspace-roster');
-      expect((await profile.boundingBox()).width).toBeGreaterThan((await roster.boundingBox()).width);
-      await profile.getByRole('button', {name:'Allenamenti',exact:true}).press('Enter');
-      await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
-      const persistent = page.locator('.athlete-detail-roster');
-      await expect(persistent).toBeVisible();
-      const second = persistent.locator('[data-detail-athlete]').nth(1);
-      await second.press('Enter');
-      await expect(second).toHaveAttribute('aria-pressed','true');
-      await expect(page.locator('#view-atleta [data-tab="allenamenti"]')).toHaveAttribute('aria-current','page');
-      await persistent.getByRole('searchbox').fill('nessun risultato qa');
-      await expect(persistent.getByText('Nessun atleta corrisponde alla ricerca.')).toBeVisible();
-      await persistent.getByRole('searchbox').fill('');
-      await page.locator('#view-atleta [data-tab="oggi"]').click();
-      const load = page.getByRole('combobox', {name:'Carico di oggi'});
-      const originalLoad = await load.inputValue();
-      const newLoad = originalLoad === 'riposo' ? 'leggero' : 'riposo';
-      const changed = page.waitForResponse((response) =>
-        response.url().endsWith('/api/athlete/training') && response.request().method() === 'POST');
-      await load.selectOption(newLoad);
-      expect(await (await changed).json()).toMatchObject({changed:true});
-      await expect(load).toHaveValue(newLoad);
-    }
-    if (id === 'review') {
-      await page.locator('#nav [data-nav="inbox"]').click();
-      const board = page.getByRole('region', {name:'Revisioni del piano'});
-      const approved = board.getByRole('button', {name:/Approvate/});
-      await approved.press('Enter');
-      await expect(approved).toHaveAttribute('aria-pressed','true');
-    }
-    if (id === 'calendar') {
-      await page.locator('#nav [data-nav="calendario"]').click();
-      await expect(page.getByRole('table')).toContainText('Piano alimentare');
-      await page.getByLabel('Atleta', {exact:true}).selectOption({index:1});
-      const day = page.locator('[data-cal-inspect]').first();
-      await day.click();
-      await expect(day).toHaveAttribute('aria-pressed','true');
-      await expect(page.locator('.integrated-day')).toContainText('In programma');
-      await expect(page.getByLabel('Vista calendario')).toHaveValue('settimana');
-      await page.locator('.integrated-day').getByRole('button', {name:'Apri il giorno'}).press('Enter');
-      await expect(page.locator('#view-atleta button[data-day="0"]')).toHaveClass(/\bon\b/);
-    }
-    if (id === 'race') {
-      await page.locator('.ath-card[data-athlete]').first().click();
-      await expect(page.locator('#view-atleta [data-tab="gara"]')).toHaveAttribute('aria-current', 'page');
-    }
-    await noOverflow(page, id + ' · desktop');
+  await expect(page.locator('#themeBtnSide')).toHaveCount(0);
+  await expect(page.locator('#view-admin').getByRole('combobox', { name: 'Tema', exact: true })).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
+  await expect(page.locator('html')).not.toHaveAttribute('data-workspace', /.*/);
+  await expect(page.getByRole('heading', { name: 'Amministrazione del sito', exact: true })).toBeVisible();
+  const palette = await page.evaluate(() => ({
+    bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+    gold: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()
+  }));
+  expect(palette).toEqual({ bg: '#FDFBF7', panel: '#0D1826', accent: '#4C6427', gold: '#855200' });
+
+  for (const [id, label] of [['atleti', 'Atleti'], ['calendario', 'Calendario'], ['inbox', 'Inbox']]) {
+    await page.locator('#nav [data-nav="' + id + '"]').click();
+    await expect(page.locator('#view-' + id)).toBeVisible();
+    await noOverflow(page, label + ' · desktop');
     await page.setViewportSize({ width: 320, height: 720 });
-    await noOverflow(page, id + ' · telefono');
-    await page.locator('#bottomnav [data-nav="admin"]').click();
-    await expect(picker).toBeVisible();
-    if (id === 'settings') await expect(page.locator('#settingsProviders [data-admin-system="verify-providers"]')).toBeVisible();
-    await noOverflow(page, id + ' · amministrazione a 320 px');
+    await noOverflow(page, label + ' · telefono');
     await page.setViewportSize({ width: 1440, height: 900 });
   }
-  await page.getByRole('button', { name: 'Spazio di lavoro', exact: true }).click();
-  const field = page.getByLabel('Richieste API al minuto');
-  await field.fill('111');
-  await picker.selectOption('desk');
-  await expect(field).toHaveValue('111');
-  await picker.selectOption('settings');
-  await expect(page.getByRole('heading', { name: 'Impostazioni', exact: true })).toBeVisible();
-  await noOverflow(page, 'Impostazioni · configurazione');
-  await page.getByRole('button', {name:'Il mio account',exact:true}).press('Enter');
-  await expect(page.getByRole('heading', {name:'Accesso e sessioni'})).toBeVisible();
-  await expect(page.locator('#view-admin [data-theme-preference]')).toHaveCount(0);
-  await expect(page.locator('#settingsProviders').getByRole('heading',{name:'Servizi collegati'})).toBeVisible();
+  await page.locator('#nav [data-nav="atleti"]').click();
+  await page.locator('.ath-card[data-athlete]').first().click();
+  await expect(page.locator('#view-atleta .tabs')).toBeVisible();
+  await expect(page.locator('#view-atleta [data-tab="piano"]')).toHaveAttribute('aria-current', 'page');
+  await page.locator('#view-atleta [data-tab="profilo"]').click();
+  await expect(page.locator('#view-atleta [data-tab="profilo"]')).toHaveAttribute('aria-current', 'page');
+  await noOverflow(page, 'Profilo atleta · desktop');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await noOverflow(page, 'Profilo atleta · telefono');
+  await page.locator('#bottomnav [data-nav="admin"]').click();
+  await expect(page.locator('#view-admin')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Amministrazione del sito', exact: true })).toBeVisible();
+  await noOverflow(page, 'Amministrazione · telefono a 320 px');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-workspace', 'settings');
+  await page.locator('#view-admin .kv').first().waitFor();
+  const after = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  expect(after).toBe('#FDFBF7');
 });
