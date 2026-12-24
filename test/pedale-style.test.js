@@ -42,7 +42,7 @@ test('i font del club sono serviti da casa, senza CDN', function () {
   });
   assert.match(css, /@font-face\{font-family:"Manrope Variable"/);
   assert.match(css, /@font-face\{font-family:"Barlow Condensed"/);
-  assert.match(css, /url\("fonts\/barlow-condensed-latin-800-normal\.woff2"\)/);
+  assert.match(css, /url\("\/fonts\/barlow-condensed-latin-800-normal\.woff2"\)/);
   assert.match(css, /--display:"Barlow Condensed"/);
   assert.match(css, /--sans:"Manrope Variable",Manrope/);
   const server = read('server.js');

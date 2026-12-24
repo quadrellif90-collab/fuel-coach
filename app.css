@@ -49,10 +49,10 @@
 }
 
 /* ===== Caratteri Pedale Bellariese ===== */
-@font-face{font-family:"Manrope Variable";font-style:normal;font-display:swap;font-weight:200 800;src:url("fonts/manrope-latin-wght-normal.woff2") format("woff2-variations")}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:600;src:url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:700;src:url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:800;src:url("fonts/barlow-condensed-latin-800-normal.woff2") format("woff2")}
+@font-face{font-family:"Manrope Variable";font-style:normal;font-display:swap;font-weight:200 800;src:url("/fonts/manrope-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:600;src:url("/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:700;src:url("/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-display:swap;font-weight:800;src:url("/fonts/barlow-condensed-latin-800-normal.woff2") format("woff2")}
 
 /* ===== Struttura ===== */
 html,body{margin:0;padding:0}
@@ -2781,6 +2781,7 @@ body .athlete-nav{
 body .athlete-nav::-webkit-scrollbar{display:none}
 body .athlete-nav .nav-caption,body .athlete-nav .nav-foot{display:none}
 body .athlete-nav .nav-primary,body .athlete-nav .nav-secondary{display:flex;flex-flow:row nowrap;gap:8px;align-items:center;padding:0 4px}
+body .athlete-nav .nav-secondary{border-top:0;padding-top:0}
 body .athlete-nav button{
   flex:none;
   border:1px solid var(--line-strong);
