@@ -105,8 +105,13 @@ test('HTTP sonde: /opsz usa il lavoro periodico interno e la copia di ripristino
   const after = await get('/opsz');
   assert.equal(after.status, 200);
   assert.deepEqual(Object.keys(after.body).sort(),
-    ['backup', 'backupHours', 'backupRecent', 'cron', 'ok', 'probes', 'ready', 'snapshot', 'uptimeMinutes', 'workMinutes']);
+    ['backup', 'backupHours', 'backupRecent', 'cron', 'memory', 'ok', 'probes', 'ready', 'snapshot', 'uptimeMinutes', 'workMinutes']);
   assert.equal(after.body.ok, true);
+  assert.ok(after.body.memory && Number.isFinite(after.body.memory.rssMb) && Number.isFinite(after.body.memory.heapUsedMb),
+    '/opsz mostra RSS e heap usato in MB');
+  assert.equal(after.body.memory.thresholdMb, 256, 'soglia dichiarata della memoria');
+  assert.equal(after.body.memory.over, false, 'sotto soglia non c’è avviso');
+  assert.equal(after.body.memory.warning, '');
   assert.equal(after.body.backup, true);
   assert.equal(after.body.backupRecent, true);
   assert.equal(after.body.backupHours, 0);

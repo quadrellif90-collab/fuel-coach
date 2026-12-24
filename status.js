@@ -7,6 +7,7 @@
    Logica pura: riceve i numeri, non li va a cercare. */
 
 const HOUR = 60 * 60 * 1000;
+const { MEMORY_THRESHOLD_MB } = require('./readiness');
 
 function ageHours(at, now) {
   const value = Number(at) || 0;
@@ -34,6 +35,20 @@ function build(metrics, options) {
 
   const uptime = Number(m.uptimeMinutes);
   rows.push(row('uptime', 'In esecuzione da', 'ok', Number.isFinite(uptime) ? uptime + (uptime === 1 ? ' minuto' : ' minuti') : 'non misurato', 'Da quando il processo è partito.'));
+
+  /* Memoria dell'istanza: RSS e heap usato in MB, con la soglia dichiarata.
+     Oltre la soglia la riga diventa «attenzione» e dice di quanto si è passati. */
+  const memory = m.memory && typeof m.memory === 'object' ? m.memory : {};
+  const rssMb = Number(memory.rssMb);
+  const heapUsedMb = Number(memory.heapUsedMb);
+  const memoryKnown = Number.isFinite(rssMb) && Number.isFinite(heapUsedMb);
+  const memoryThreshold = Number(memory.thresholdMb) > 0 ? Number(memory.thresholdMb) : MEMORY_THRESHOLD_MB;
+  const memoryOver = memoryKnown && (memory.over === true || rssMb > memoryThreshold || heapUsedMb > memoryThreshold);
+  rows.push(row('memoria', 'Memoria dell’istanza', memoryKnown ? (memoryOver ? 'attenzione' : 'ok') : 'spento',
+    memoryKnown ? 'RSS ' + rssMb + ' MB · heap ' + heapUsedMb + ' MB' : 'non misurata',
+    memoryOver
+      ? (memory.warning || ('Oltre la soglia dichiarata di ' + memoryThreshold + ' MB')) + ' · soglia ' + memoryThreshold + ' MB'
+      : 'Soglia dichiarata ' + memoryThreshold + ' MB fra RSS e heap usato: oltre la riga diventa «attenzione».'));
 
   const storage = m.storage && typeof m.storage === 'object' ? m.storage : {};
   const storageState = storage.ready === false ? 'guasto' : (storage.configured === false ? 'attenzione' : 'ok');

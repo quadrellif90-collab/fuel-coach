@@ -165,7 +165,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
-| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
+| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
 ### Inviti per gli atleti
@@ -696,13 +696,14 @@ sotto.
   parte più da solo, perché ogni corsa rifiutata mandava un'email;
 - **unica garanzia**: istanza sempre accesa (piano a pagamento di Render).
 
-La lacuna si vede da sola, con tre cifre in `GET /opsz` (pubblica):
+La lacuna si vede da sola, con i campi in `GET /opsz` (pubblica):
 
 | Campo | Cosa dice | Come si legge |
 |---|---|---|
 | `uptimeMinutes` | da quanti minuti è vivo il processo | se torna a zero **senza un deploy**, il servizio è stato sospeso e risvegliato |
 | `probes` | quante chiamate a `/healthz`, `/readyz`, `/opsz`, `/api/ping` da quando è partito | con un pinger ogni 5 minuti `readyz` cresce di ~12 l'ora; se resta a zero, nessuno sveglia il servizio |
 | `workMinutes` | età dell'ultimo giro di coda, promemoria e riepilogo concluso | se cresce oltre 25 minuti, il lavoro periodico non gira |
+| `memory` | memoria dell'istanza: `rssMb` e `heapUsedMb` in MB, `thresholdMb` 256, `over` e `warning` | oltre la soglia dichiarata di 256 MB l'avviso dice quanto pesa il processo: riavviare o profilare prima che il contenitore finisca la memoria |
 
 ## 15. Integrazioni e cifratura
 

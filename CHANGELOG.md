@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.154.0
+
+- **Memoria dell’istanza visibile**: `readiness.js` aggiunge la soglia dichiarata `MEMORY_THRESHOLD_MB = 256` e `memoryInfo(usage)` con `rssMb`, `heapUsedMb`, `thresholdMb`, `over` e `warning` (RSS e heap usato in MB, arrotondati a 0,1). `GET /opsz` porta `memory`; `/api/admin/system` lo espone in `metrics.memory` e `summary.memory`; il pannello Sistema (`status.js`) ha la riga «Memoria dell’istanza» con RSS e heap in MB, stato «attenzione» e l’avviso quando la soglia di 256 MB viene superata (la riga non cambia l’esito di `/opsz`).
+- **Memoria che non cresce a ogni lettura**: la crescita veniva da `sanitizeStateForClient` (`server.js`), che per ogni `/api/state` clonava e riparsava l’intero archivio con `JSON.parse(JSON.stringify(stateObj))`. Ora fa una copia in superficie e copia uno per uno gli atleti e i pezzi toccati (consensi senza IP, `healthConsent`, contatto senza codice di collegamento, integrazioni e credenziali nutrizionali senza segreti, `oauth1`, `diaryOps`, `auth` pubblico), lasciando l’archivio intatto; con 200 atleti lo heap usato e l’RSS restano stabili fra l’inizio e la fine di molti giri di lettura.
+- Prove: nuova `test/memory.test.js` (200 atleti, tetto API alzato per la prova, giri di riscaldamento e 100 letture di `/api/state`, raccolta dei rifiuti con `--expose-gc` e `test/gc-hook.js` anche durante le letture, crescita di heap usato e RSS ≤ 5% fra inizio e fine, riga del pannello Sistema, `/opsz` e soglia); aggiornate `test/status.test.js` e `test/ops-probe.test.js`. `Docs/ADMIN.md` e `Docs/RUNBOOK.md` descrivono la memoria in `/opsz` e nel pannello Sistema.
+
 ## 5.153.0
 
 - **Tema e layout Pedale Bellariese**: `theme.js` e `app.css` passano alla palette del club — fondo carta `#EEF3F5`, blu cyano dell’accento `#0066B3`, nero della scritta `#001319` per pannello e testo, turchese `#1DBECF` e verde `#00FABC` come accenti di marca, ambra `#92400E` per gli avvisi e rosso `#A62C21` per il pericolo. `access.js` allinea `DEFAULT_THEME` e rilegge le vecchie tavolozze come quella nuova; il pannello «Colori del sito» (`extras-health.js`) aggiorna etichette e valori; `manifest.json` e `index.html` portano sfondo `#EEF3F5` e icone nere con il verde del club; il piano gara offline (`extras-product.js`) usa gli stessi colori.

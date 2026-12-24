@@ -18,6 +18,7 @@ function healthy(extra) {
     email: { configured: true, provider: 'resend', verified: true },
     quotas: { alarmed: 0, full: 0 },
     crypto: { configured: true, sealed: 12 },
+    memory: { rssMb: 48.2, heapUsedMb: 14.6, thresholdMb: 256, over: false, warning: '' },
     clientErrors: 0
   }, extra || {});
 }
@@ -45,8 +46,12 @@ test('tutto a posto: nessuna segnalazione e stato ok', function () {
   const found = S.build(healthy(), { now: NOW });
   assert.equal(found.state, 'ok');
   assert.equal(found.issues, 0);
-  assert.equal(found.rows.length, 10);
+  assert.equal(found.rows.length, 11);
   assert.equal(found.rows.filter(function (r) { return r.key === 'archivio'; })[0].state, 'ok');
+  const memoryRow = found.rows.filter(function (r) { return r.key === 'memoria'; })[0];
+  assert.equal(memoryRow.state, 'ok');
+  assert.match(memoryRow.value, /RSS 48\.2 MB · heap 14\.6 MB/);
+  assert.match(memoryRow.hint, /256 MB/);
   const cryptoRow = found.rows.filter(function (r) { return r.key === 'cifratura'; })[0];
   assert.equal(cryptoRow.state, 'ok');
   assert.match(cryptoRow.value, /12 campi/);
@@ -104,7 +109,19 @@ test('email spenta e archivio mai usato non colorano di rosso, ma si leggono', f
   assert.equal(email.value, 'non configurata');
   assert.equal(found.rows.filter(function (r) { return r.key === 'lavoro'; })[0].value, 'mai eseguito');
   assert.equal(found.state, 'attenzione', 'il lavoro mai eseguito resta da guardare');
-  assert.equal(S.build(null, { now: NOW }).rows.length, 10);
+  assert.equal(S.build(null, { now: NOW }).rows.length, 11);
+});
+
+test('la memoria oltre la soglia dichiarata diventa «attenzione» e porta l’avviso', function () {
+  const over = S.build(healthy({ memory: { rssMb: 310.5, heapUsedMb: 120.2, thresholdMb: 256, over: true, warning: 'Memoria dell’istanza oltre la soglia dichiarata di 256 MB (RSS 310.5 MB, heap 120.2 MB)' } }), { now: NOW });
+  const row = over.rows.filter(function (r) { return r.key === 'memoria'; })[0];
+  assert.equal(row.state, 'attenzione');
+  assert.match(row.value, /RSS 310\.5 MB · heap 120\.2 MB/);
+  assert.match(row.hint, /oltre la soglia dichiarata di 256 MB/);
+  assert.equal(over.state, 'attenzione');
+  const empty = S.build(healthy({ memory: undefined }), { now: NOW });
+  assert.equal(empty.rows.filter(function (r) { return r.key === 'memoria'; })[0].state, 'spento');
+  assert.equal(empty.state, 'ok', 'un dato non dichiarato non colora di rosso');
 });
 
 test('un’email configurata ma non verificata resta facoltativa e non promette consegna', function () {

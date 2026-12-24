@@ -25,6 +25,31 @@ const OPS_WINDOWS = {
   snapshotMs: 6 * 3600 * 1000       /* copia di ripristino nell'archivio */
 };
 
+/* Soglia dichiarata della memoria dell'istanza: il contenitore ha 512 MB e a
+   metà strada si avvisa, prima che l'heap o il processo vengano uccisi. Vale
+   sia per l'RSS sia per l'heap usato, misurati in MB. */
+const MEMORY_THRESHOLD_MB = 256;
+
+function mb(bytes) {
+  const value = Number(bytes) || 0;
+  return Math.round(value / 1048576 * 10) / 10;
+}
+
+function memoryInfo(usage) {
+  const value = usage && typeof usage === 'object' ? usage : {};
+  const rssMb = mb(value.rss);
+  const heapUsedMb = mb(value.heapUsed);
+  const thresholdMb = MEMORY_THRESHOLD_MB;
+  const over = rssMb > thresholdMb || heapUsedMb > thresholdMb;
+  return {
+    rssMb: rssMb,
+    heapUsedMb: heapUsedMb,
+    thresholdMb: thresholdMb,
+    over: over,
+    warning: over ? 'Memoria dell’istanza oltre la soglia dichiarata di ' + thresholdMb + ' MB (RSS ' + rssMb + ' MB, heap ' + heapUsedMb + ' MB)' : ''
+  };
+}
+
 /* Stato operativo senza dati personali: le stesse regole per `/opsz` e per i
    test. `snapshot` è informativo e non sostituisce il backup fuori sede. */
 function opsStatus(input) {
@@ -54,4 +79,4 @@ function opsStatus(input) {
   };
 }
 
-module.exports = { createProbe, opsStatus, OPS_WINDOWS };
+module.exports = { createProbe, opsStatus, memoryInfo, OPS_WINDOWS, MEMORY_THRESHOLD_MB };

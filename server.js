@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.153.0';
+let APP_VERSION = '5.154.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1675,95 +1675,91 @@ function lastLoginFromAudit(role, target) {
 }
 
 /* Rimuove i segreti (token OAuth, API key) dallo stato prima di inviarlo al client.
-   Il server li usa internamente, il browser non deve mai vederli. */
+   Il server li usa internamente, il browser non deve mai vederli.
+   La copia è fatta solo dove serve: gli atleti e i loro pezzi toccati si copiano
+   uno per uno, il resto (alimenti, schemi, diario) viaggia per riferimento e
+   viene letto una volta sola da JSON.stringify. Prima ogni lettura clonava e
+   riparsava l'intero archivio, e con 200 atleti la memoria dell'istanza
+   cresceva a ogni giro di /api/state. */
 function sanitizeStateForClient(stateObj) {
   if (!stateObj) return stateObj;
-  const out = JSON.parse(JSON.stringify(stateObj));
+  const out = Object.assign({}, stateObj);
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
-  delete out.sessions;
-  if (Array.isArray(out.athletes)) out.athletes.forEach(a => { delete a.diaryOps; });
-  /* Il consenso ai dati di salute viaggia come riepilogo (concesso, data,
-     versione): lo storico con gli indirizzi IP resta nell'archivio. */
+  ['sessions', 'mfa', 'passkeys', 'ops', 'attachmentDeletes', 'assistantAccesses', 'assistantRequests',
+    'aiProfiles', 'invites', 'providers', 'pushKeys', 'pushSubscriptions', 'adminProfile'].forEach(function (key) {
+    delete out[key];
+  });
+  /* Le accettazioni di condizioni e privacy restano sul server: si dimostrano
+     dal registro, non servono al browser. */
+  delete out.terms;
   if (Array.isArray(out.athletes)) {
-    out.athletes.forEach(function (a) {
-      if (!a || typeof a !== 'object') return;
-      if (Array.isArray(a.consents)) {
-        a.consents = a.consents.map(function (row) {
+    out.athletes = out.athletes.map(function (a) {
+      if (!a || typeof a !== 'object') return a;
+      const clean = Object.assign({}, a);
+      delete clean.diaryOps;
+      /* Il consenso ai dati di salute viaggia come riepilogo (concesso, data,
+         versione): lo storico con gli indirizzi IP resta nell'archivio. */
+      if (Array.isArray(clean.consents)) {
+        clean.consents = clean.consents.map(function (row) {
           if (!row || typeof row !== 'object') return row;
-          const clean = Object.assign({}, row);
-          delete clean.ip;
-          return clean;
+          const copy = Object.assign({}, row);
+          delete copy.ip;
+          return copy;
         });
       }
-      const active = privacyBook.activeConsent(null, a);
-      a.healthConsent = {
+      const active = privacyBook.activeConsent(null, clean);
+      clean.healthConsent = {
         granted: active.granted === true && active.version === HEALTH_CONSENT_VERSION,
         at: Number(active.at) || 0,
         version: String(active.version || ''),
         revokedAt: active.granted === true ? 0 : (Number(active.at) || 0)
       };
-    });
-  }
-  delete out.mfa;
-  /* Le credenziali passkey (chiave pubblica e identificativo) restano sul
-     server: il browser non deve poterle leggere, nemmeno per errore. */
-  delete out.passkeys;
-  delete out.ops;
-  delete out.attachmentDeletes;
-  /* Gli accessi per assistenti contengono l'impronta del token e le richieste
-     in attesa: si leggono dalla rotta dell'atleta, non escono con lo stato. */
-  delete out.assistantAccesses;
-  delete out.assistantRequests;
-  /* Le chiavi AI delle persone restano sul server, sigillate: al browser arriva
-     solo la maschera, dalla rotta dello stato dell'assistente. */
-  delete out.aiProfiles;
-  if (out.auth) out.auth = security.publicAuth(out.auth);
-  /* Gli inviti si leggono dall'endpoint dedicato, senza impronte. */
-  delete out.invites;
-  /* Le credenziali dei provider inserite dall'amministratore sono cifrate e
-     restano sul server: il browser vede solo lo stato in /api/admin/providers. */
-  delete out.providers;
-  /* Le accettazioni di condizioni e privacy restano sul server: si dimostrano
-     dal registro, non servono al browser. */
-  delete out.terms;
-  if (Array.isArray(out.athletes)) {
-    out.athletes.forEach(function (a) {
       /* Il codice di collegamento Telegram e l'impronta del token per i servizi
          esterni non servono al browser: si vedono solo quando si generano. */
-      if (a.contact) {
-        delete a.contact.linkCode;
-        delete a.contact.linkCodeExpiresAt;
+      if (clean.contact && typeof clean.contact === 'object') {
+        clean.contact = Object.assign({}, clean.contact);
+        delete clean.contact.linkCode;
+        delete clean.contact.linkCodeExpiresAt;
       }
-      if (a.integrations) {
-        Object.keys(a.integrations).forEach(function (provider) {
-          const slot = a.integrations[provider];
-          if (!slot || typeof slot !== 'object') return;
-          Object.keys(slot).forEach(function (field) {
-            if (/^sealed/i.test(field) || /token|secret|hash|key|password/i.test(field)) delete slot[field];
+      if (clean.integrations && typeof clean.integrations === 'object') {
+        const integrations = {};
+        Object.keys(clean.integrations).forEach(function (provider) {
+          const slot = clean.integrations[provider];
+          if (!slot || typeof slot !== 'object') { integrations[provider] = slot; return; }
+          const copy = Object.assign({}, slot);
+          Object.keys(copy).forEach(function (field) {
+            if (/^sealed/i.test(field) || /token|secret|hash|key|password/i.test(field)) delete copy[field];
           });
+          integrations[provider] = copy;
         });
+        clean.integrations = integrations;
       }
       /* Le credenziali dei servizi nutrizionali restano sul server: al browser
          arriva solo la maschera della chiave. */
-      if (a.nutrition) {
-        Object.keys(a.nutrition).forEach(function (provider) {
-          if (a.nutrition[provider] && typeof a.nutrition[provider] === 'object') delete a.nutrition[provider].sealed;
+      if (clean.nutrition && typeof clean.nutrition === 'object') {
+        const nutrition = {};
+        Object.keys(clean.nutrition).forEach(function (provider) {
+          const slot = clean.nutrition[provider];
+          if (!slot || typeof slot !== 'object') { nutrition[provider] = slot; return; }
+          const copy = Object.assign({}, slot);
+          delete copy.sealed;
+          nutrition[provider] = copy;
         });
+        clean.nutrition = nutrition;
       }
       /* Il segreto OAuth 1.0a dei token di richiesta non serve al browser. */
-      delete a.oauth1;
+      delete clean.oauth1;
+      return clean;
     });
   }
   if (out.coachProfile && out.coachProfile.contact) {
+    out.coachProfile = Object.assign({}, out.coachProfile);
+    out.coachProfile.contact = Object.assign({}, out.coachProfile.contact);
     delete out.coachProfile.contact.linkCode;
     delete out.coachProfile.contact.linkCodeExpiresAt;
   }
-  /* Le chiavi VAPID (privata compresa) e le sottoscrizioni dei browser
-     restano sul server: al browser non servono, e la privata non deve uscire. */
-  delete out.pushKeys;
-  delete out.pushSubscriptions;
-  delete out.adminProfile;
+  if (out.auth) out.auth = security.publicAuth(out.auth);
   return out;
 }
 /* SEC-10/11: copia admin minimizzata. Sessioni, inviti, MFA, passkey,
@@ -8846,7 +8842,9 @@ async function api(req, res, pathname, searchParams) {
          invece di lasciar credere che il file di segnalazione sia a posto. */
       securityContact: securityTxt.summarize(env)
     };
+    metrics.memory = memoryInfo(process.memoryUsage());
     const summary = statusBook.build(metrics, { now: Date.now() });
+    summary.memory = metrics.memory;
     summary.providers = await statusBook.providers({
       env, mail, storage: metrics.storage, version: APP_VERSION,
       verify: !(process.env.NODE_ENV === 'test' || process.env.FC_DISABLE_JOBS === '1') && searchParams.get('verifyProviders') === '1'
@@ -9750,6 +9748,7 @@ function applySecurityHeaders(res) {
 }
 
 const opsStatus = require('./readiness').opsStatus;
+const memoryInfo = require('./readiness').memoryInfo;
 const OPS_WINDOWS = require('./readiness').OPS_WINDOWS;
 
 const storageProbe = require('./readiness').createProbe(async function () {
@@ -9815,7 +9814,8 @@ const server = http.createServer((req, res) => {
           /* Quanto è vivo questo processo e quante volte le sonde l'hanno
              chiamato: è la misura della sveglia, non un'ipotesi. */
           uptimeMinutes: Math.round((Date.now() - BOOTED_AT) / 60000),
-          probes: probesSnapshot()
+          probes: probesSnapshot(),
+          memory: memoryInfo(process.memoryUsage())
         })));
     })();
     return;
