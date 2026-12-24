@@ -247,7 +247,7 @@
  }
  function raceOfflinePage(r){
   return '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-   '<title>Piano gara offline</title><style>body{margin:0 auto;padding:24px;max-width:680px;background:#f7eedb;color:#102f27;font:17px/1.5 system-ui}h1{line-height:1.1}header{background:#102f27;color:white;padding:16px;border-radius:12px}button{background:#ffdf88;color:#102f27;border:0;border-radius:8px;font:inherit;font-weight:700;padding:12px;min-height:48px}button:disabled{opacity:.6}.fuel-step{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #aeaa93}.fuel-step input{width:24px;height:24px;accent-color:#245a46}small{display:block}button:focus-visible,input:focus-visible{outline:3px solid #a85808;outline-offset:3px}</style>'+
+   '<title>Piano gara offline</title><style>body{margin:0 auto;padding:24px;max-width:680px;background:#FDFBF7;color:#13253A;font:17px/1.5 system-ui}h1{line-height:1.1}header{background:#0D1826;color:#FDFBF7;padding:16px;border-radius:12px}button{background:#4C6427;color:#FFFFFF;border:0;border-radius:8px;font:inherit;font-weight:700;padding:12px;min-height:48px}button:disabled{opacity:.6}.fuel-step{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #E1E1E0}.fuel-step input{width:24px;height:24px;accent-color:#4C6427}small{display:block}button:focus-visible,input:focus-visible{outline:3px solid #855200;outline-offset:3px}</style>'+
    '<h1>'+esc(r.title)+'</h1><p>'+esc(r.date)+' · Partenza '+esc(r.start)+' · Piano approvato v'+esc(r.version)+'</p>'+
    '<p>Copia offline salvata sul dispositivo. Verifica la versione prima della partenza.</p>'+raceChecklist(r)+
    (r.note?'<h2>Indicazioni concordate</h2><p>'+esc(r.note)+'</p>':'')+

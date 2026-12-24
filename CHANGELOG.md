@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.147.0
+
+- Grafica sola e sobria in tutte le viste: una sola famiglia di caratteri per titoli e testi (via i residui serif in accesso, impostazioni e gara), numeri in mono tabulare, etichette di servizio con la stessa spaziatura, superfici e raggi coerenti (`--r` per le schede, `--r-sm` per riquadri e comandi) e fuoco visibile anche sui riquadri che si aprono (`summary`). `app.css` non scrive più colori fissi né gradienti su marchio, pulsanti, avatar, barre e tessere: restano solo i token della tavolozza sola; le barre di avanzamento sono piene (`--accent`, oltre l’obiettivo `--gold`), il punto attivo della gara è dell’accento, la stampa usa i token. `theme.js` ricava dalla tavolozza anche le ombre (`shadow`, `shadow-lg`) e smorza i derivati (velo dell’accento, avvisi neutri, bagliori di fondo); i token `--studio-rail*` seguono il pannello, quindi barra laterale, ricerca e menu cambiano con i tre colori di «Colori del sito». `app.js` usa i token per i puntini dei carichi e lo stato dell’archivio; il piano gara offline porta la tavolozza sola. Nuovo blocco `Grafica sola` in `app.css` dopo `Scheda Oggi` e prima della libreria; prova in `test/tema-sobrio.test.js`.
+
 ## 5.146.0
 
 - La scheda «Oggi» dell’atleta si rifà con la grafica sola: striscia di oggi in cima con calorie, acqua, peso, check-in e messaggi, riepilogo nutrizionale con barra e macro, piano del giorno con «Prossimo pasto» (il primo pasto del piano non ancora registrato, con alimenti e kcal; quando sono tutti registrati lo dice) e poi i riquadri. Idratazione e peso escono dai riquadri perché sono già nella striscia; i comandi restano ≥ 44 px, le righe vanno a capo a 320 px e i numeri che cambiano si annunciano in una regione viva che si aggiorna solo quando cambiano. Prove in `test/oggi-tab.test.js` e nella prova browser del percorso atleta.

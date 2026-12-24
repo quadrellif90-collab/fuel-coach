@@ -4,12 +4,12 @@
 
   /* ===================== costanti ===================== */
   var LOADS = {
-    riposo:   { label: 'Riposo',   mult: 0.85, color: '#94a3b8' },
-    leggero:  { label: 'Leggero',  mult: 0.95, color: '#3f9bd6' },
-    moderato: { label: 'Moderato', mult: 1.08, color: '#22a06b' },
-    intenso:  { label: 'Intenso',  mult: 1.22, color: '#e0910c' },
-    molto:    { label: 'Molto',    mult: 1.35, color: '#e2563f' },
-    gara:     { label: 'Gara',     mult: 1.45, color: '#8b5cf6' }
+    riposo:   { label: 'Riposo',   mult: 0.85, color: 'var(--muted)' },
+    leggero:  { label: 'Leggero',  mult: 0.95, color: 'var(--navy)' },
+    moderato: { label: 'Moderato', mult: 1.08, color: 'var(--ok)' },
+    intenso:  { label: 'Intenso',  mult: 1.22, color: 'var(--gold)' },
+    molto:    { label: 'Molto',    mult: 1.35, color: 'var(--danger)' },
+    gara:     { label: 'Gara',     mult: 1.45, color: 'var(--accent)' }
   };
   var LOAD_KEYS = ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
   var DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
@@ -436,12 +436,12 @@
 
   function storageChip() {
     var label = 'archivio…';
-    var color = '#cfd4cd';
+    var color = 'var(--line-strong)';
     if (HEALTH) {
-      if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; color = '#22a06b'; }
-      else if (HEALTH.storage === 'file') { label = 'archivio su file'; color = '#e0910c'; }
-      else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; color = '#e2563f'; }
-      else { label = 'archivio non disponibile'; color = '#e2563f'; }
+      if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; color = 'var(--ok)'; }
+      else if (HEALTH.storage === 'file') { label = 'archivio su file'; color = 'var(--gold)'; }
+      else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; color = 'var(--danger)'; }
+      else { label = 'archivio non disponibile'; color = 'var(--danger)'; }
     }
     return '<button class="chip" data-act="storageInfo"><i class="dot" style="background:' + color + '"></i>' + label + '</button>';
   }
@@ -1443,7 +1443,7 @@
           '</div>' +
         '</div>' +
         '<div class="row between">' +
-          '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : '#cfd4cd') + '"></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
+          '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : 'var(--line-strong)') + '"></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
           '<span class="kcal">' + (sc ? r0(dayTarget(a, sc)) : '—') + ' <small>kcal</small></span>' +
         '</div>' +
         '<div class="foot">' +
@@ -2088,7 +2088,7 @@
         '<span class="dow">' + d + '</span>' +
         '<span class="nm">' + (sc ? esc(sc.name) : '— libero —') + '</span>' +
         '<span class="kc">' + (sc ? r0(dayTarget(a, sc)) + ' kcal' : '&nbsp;') + '</span>' +
-        '<span class="chip" style="font-size:9.5px;padding:2px 6px;align-self:flex-start"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : '#d5d9d3') + '"></i>' + (sc ? LOADS[sc.load].label : '') + '</span>' +
+        '<span class="chip" style="font-size:9.5px;padding:2px 6px;align-self:flex-start"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : 'var(--line-strong)') + '"></i>' + (sc ? LOADS[sc.load].label : '') + '</span>' +
       '</button>';
     }).join('') + '</div>';
   }

@@ -49,15 +49,19 @@ vengono persuasi). Aggiornata con la versione 4.44.53.
 - Dialoghi. Il titolo dà il nome alla finestra. Se un dialogo ne sostituisce un
   altro, la chiusura torna al pulsante che aveva aperto il primo.
 
-Un solo sistema, **minimal e moderno** (Omarchy) con **iscrizioni romane** nei
-font. La tavolozza è una sola: nasce da tre colori configurabili dall'amministratore —
-**panna** (`#F2E8D5`) per il fondo, **verde** (`#4C6427`) per l'accento e
-**blu notte** (`#13253A`) per il pannello — e da `theme.js`, che deriva tutti i
-token (fondo panna, pannello blu notte, oro del banco di lavoro, avvisi) e
-corregge automaticamente i contrasti. Non c'è più la scelta chiaro/scuro né un
-tema per scheda: `data-theme`, il comando «Temi» e il selettore dei temi sono
-tolti. Nessun colore nuovo viene scritto nei componenti: si usano sempre le
-variabili CSS.
+Un solo sistema, **minimal e sobrio**. La tavolozza è una sola: nasce da tre
+colori configurabili dall'amministratore — **panna** (`#F2E8D5`) per il fondo,
+**verde** (`#4C6427`) per l'accento e **blu notte** (`#13253A`) per il pannello
+— e da `theme.js`, che deriva tutti i token (fondo panna, pannello blu notte,
+oro del banco di lavoro, avvisi, ombre e barra laterale) e corregge
+automaticamente i contrasti. Non c'è più la scelta chiaro/scuro né un tema per
+scheda: `data-theme`, il comando «Temi» e il selettore dei temi sono tolti.
+Nessun colore nuovo viene scritto nei componenti: si usano sempre le variabili
+CSS, senza gradienti su marchio, comandi, barre e tessere. Dal 5.147.0 una sola
+famiglia di caratteri per titoli e testi (`--sans`), numeri in `--mono`
+tabulare, etichette di servizio maiuscole con la stessa spaziatura, raggi
+coerenti (`--r` per le schede, `--r-sm` per riquadri e comandi) e fuoco visibile
+anche sui riquadri che si aprono.
 
 | Ruolo | Token | Uso |
 |---|---|---|
@@ -66,7 +70,8 @@ variabili CSS.
 | Azione | `--accent`, `--accent-soft`, `--accent-ink` | pulsanti, stato attivo, focus |
 | Riferimento | `--navy`, `--navy-soft`, `--navy-line` | collegamenti, testi di riferimento |
 | Esito | `--ok`, `--gold`, `--danger` e i relativi `-soft` | badge, avvisi, errori |
-| Struttura | `--line`, `--line-strong`, `--shadow` | separatori e profondità |
+| Struttura | `--line`, `--line-strong`, `--shadow`, `--shadow-lg` | separatori e profondità (ombre dalla tavolozza) |
+| Barra laterale | `--studio-rail`… | segue `--panel`, `--panel-ink`, `--panel-muted`, `--panel-line`, `--panel-2` |
 | Fondo romano | `--roman-line`, `--roman-glow` | trama di lastre e luce in alto |
 | Movimento | `--ease` = `cubic-bezier(.2,.7,.2,1)` | unica curva per transizioni |
 
