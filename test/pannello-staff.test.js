@@ -50,23 +50,18 @@ test('il blocco CSS dello staff sta prima della libreria, usa i token e non scri
   assert.match(block, /\.admin-form\{[^}]*repeat\(auto-fit,minmax\(min\(100%,220px\),1fr\)\)/, 'i moduli non stanno nella griglia comune');
   assert.match(block, /\.admin-check\{[^}]*min-height:44px/, 'le caselle sotto 44 px');
   assert.match(block, /\.cal-form-actions \.btn\{[^}]*min-height:44px/, 'i comandi delle finestre del calendario sotto 44 px');
-  assert.match(block, /@media \(max-width:560px\)\{[\s\S]*?\.calendar-heading-actions \.btn,\.calendar-filters \.btn,\.cal-form-actions \.btn\{flex:1 1 100%\}/);
+  assert.match(block, /@media \(max-width:560px\)\{[\s\S]*?\.calendar-filters \.btn,\.cal-form-actions \.btn\{flex:1 1 100%\}/);
 });
 
 test('banco di lavoro, revisione e inbox usano la grafica sola: niente stili a mano', function () {
-  const overview = slice(app, '  function workspaceOverview(', '  /* ===================== vista: elenco atleti');
   const dashboard = slice(app, '  function renderDashboard()', '  function workspaceMetric(');
   const review = slice(app, '  function reviewPlan(person, item, label)', '  function transitionNutritionReview(');
   const inbox = slice(app, '  function renderInbox()', '  /* ===================== letteratura scientifica');
   const profile = slice(app, "      case 'myProfile':", "      case 'moreMenu':");
-  [['riepilogo atleta', overview], ['elenco atleti', dashboard], ['revisione', review], ['inbox', inbox], ['profilo', profile]].forEach(function (pair) {
+  [['elenco atleti', dashboard], ['revisione', review], ['inbox', inbox], ['profilo', profile]].forEach(function (pair) {
     assert.doesNotMatch(pair[1], /style="/, pair[0] + ' scrive ancora stili a mano');
   });
   assert.match(app, /function renderNav\(\)/);
-  assert.match(overview, /<h4>Sessione di oggi<\/h4>/);
-  assert.match(overview, /<h4>Motivazione<\/h4>/);
-  assert.match(overview, /class="workspace-intake"/);
-  assert.doesNotMatch(overview, /workspace-energy-ring/, 'il riepilogo disegna ancora un cerchio suo');
   assert.match(dashboard, /data-act="x-invite-new">Invita atleta</);
   assert.match(dashboard, /data-act="newAthlete">Crea senza accesso</);
   assert.match(dashboard, /aria-label="Riepilogo atleti"/);
@@ -81,7 +76,6 @@ test('banco di lavoro, revisione e inbox usano la grafica sola: niente stili a m
   assert.match(review, /id="revisionNote"/);
   assert.match(review, /id="review-board-title"/);
   assert.match(review, /review-meals/);
-  assert.match(app, /window\.FCCalendar\.occurrencesIn\(S\.calendar && S\.calendar\.events, today, today/);
 });
 
 test('amministrazione: elenchi e moduli della stessa forma, senza stili a mano', function () {
@@ -159,10 +153,10 @@ test('i colori del sito e la coda delle priorità usano la grafica sola', functi
 
 test('calendario condiviso: stessi comandi, nessuno stile a mano', function () {
   const parts = [
-    ['barra', slice(calendar, '  function toolbar(periodTitle) {', '  /* Cosa manca a una seduta')],
+    ['barra', slice(calendar, '  function toolbar() {', '  /* Cosa manca a una seduta')],
     ['mese', slice(calendar, '  function monthView() {', '  function listView() {')],
     ['elenco', slice(calendar, '  function listView() {', '  /* Libreria delle sedute')],
-    ['strumenti', slice(calendar, '  function blockPreview() {', '  function integratedWeek() {')],
+    ['strumenti', slice(calendar, '  function blockPreview() {', '  function toolsCard() {')],
     ['evento', slice(calendar, '  function eventForm(occ) {', '  function openEvent(id) {')],
     ['sposta', slice(calendar, '  function moveEvent(element) {', '  function applyMove(id) {')],
     ['prossimi impegni', slice(calendar, '  function athleteUpcoming(athlete) {', '  window.FCCalendarView = {')]
@@ -171,8 +165,6 @@ test('calendario condiviso: stessi comandi, nessuno stile a mano', function () {
     assert.doesNotMatch(pair[1], /style="/, 'il calendario (' + pair[0] + ') scrive ancora stili a mano');
   });
   assert.doesNotMatch(slice(calendar, '  function chip(occ) {', '  /* Fabbisogno del giorno scelto'), /typeColor|border-left-color/, 'i chip hanno ancora un colore per tipo');
-  assert.match(calendar, /class="cal-macros" aria-hidden="true"/);
-  assert.match(calendar, /cal-macro cal-macro-/);
   assert.match(calendar, /data-cal-move-save="/);
   assert.match(calendar, /id="calTitle"/);
   assert.match(calendar, /data-cal-save="/);
@@ -182,7 +174,4 @@ test('calendario condiviso: stessi comandi, nessuno stile a mano', function () {
   assert.match(calendar, /class="cal-form-grid"/);
   assert.match(calendar, /class="calendar-legend"/);
   assert.match(calendar, /class="calendar-actions"/);
-  const integrated = slice(calendar, '  function integratedWeek() {', '  function render(host) {');
-  assert.match(integrated, /FC\.model\.macroTargets\(person, day\.target\)/);
-  assert.match(integrated, /Allenamenti' \+ \(trainingMin > 0/);
 });

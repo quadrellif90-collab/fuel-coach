@@ -704,10 +704,6 @@
     if (current) window.FCTheme.setPalette(current);
     else window.FCTheme.refresh();
   };
-  /* La tavolozza è una sola: il vecchio nome resta per compatibilità. */
-  FC.workspace = function () {
-    return window.FCTheme && typeof window.FCTheme.workspace === 'function' ? window.FCTheme.workspace() : 'classic';
-  };
   /* Il giorno scelto vive in app.js (ui del piano): le viste aggiuntive lo
      leggono da qui, così un clic sulla settimana resta coerente ovunque. */
   FC.getDay = function () { return Number(UI.day) || 0; };
@@ -1171,22 +1167,7 @@
         unreadLive.textContent = unreadText;
       }
     }
-    var preset = FC.workspace();
-    var compact = {
-      desk: ['atleti', 'calendario', 'inbox', 'admin'],
-      calendar: ['calendario', 'atleti', 'schemi', 'analytics', 'inbox', 'admin'],
-      athlete: ['atleti', 'calendario', 'inbox', 'analytics', 'admin'],
-      review: ['atleti', 'inbox', 'calendario', 'schemi', 'admin'],
-      race: ['atleti', 'calendario', 'inbox', 'admin'],
-      settings: ['atleti', 'calendario', 'schemi', 'inbox', 'analytics', 'admin']
-    }[preset];
-    if (compact) {
-      var first = compact.map(function (id) { return items.find(function (item) { return item.id === id; }); }).filter(Boolean);
-      var more = items.filter(function (item) { return compact.indexOf(item.id) < 0; });
-      $('#nav').innerHTML = '<div class="workspace-primary-nav">' + first.map(navButton).join('') + '</div>' +
-        '<details class="workspace-nav-more"><summary aria-label="Altre sezioni">' + navIcon('more') +
-        '<span>Altro</span></summary><div>' + more.map(navButton).join('') + '</div></details>';
-    } else $('#nav').innerHTML = navSections(items).map(function (group) {
+    $('#nav').innerHTML = navSections(items).map(function (group) {
       return '<div class="staff-nav-group" role="group" aria-label="' + group.label + '">' +
         '<div class="staff-nav-caption" aria-hidden="true">' + group.label + '</div>' +
         group.items.map(navButton).join('') + '</div>';
@@ -1284,114 +1265,14 @@
   }
 
 
-  function workspaceOverview(id, list, day, inlineDetail) {
-    var title = id === 'desk' ? 'Riepilogo atleta' : 'Scheda atleta';
-    var body = '';
-    if (list.length) {
-      var person = list.find(function (item) { return item.id === (UI.rosterPreview || UI.athleteId); }) || list[0];
-      var today = todayStr();
-      var revisions = (S.nutritionReviews || []).filter(function (row) { return row.athleteId === person.id && row.date >= today; });
-      var approved = revisions.find(function (row) { return row.date === today && row.approvedAt; });
-      var scheme = schemeById(approved ? approved.schemeId : person.week[day]);
-      var next = window.FCCalendar && window.FCCalendar.occurrencesIn(
-        S.calendar && S.calendar.events, today, window.FCCalendar.addDays(today, 28), { athleteId: person.id }
-      ).find(function (row) { return row.type === 'allenamento' || row.type === 'gara'; });
-      var pending = (S.nutritionReviews || []).find(function (row) {
-        return row.athleteId === person.id && row.status !== 'approved' && row.date >= today;
-      });
-      var nutrition = scheme && computeDay(person, scheme);
-      var macros = nutrition && nutrition.tot;
-      var before = pending && schemeById(pending.before.schemeId);
-      var proposed = pending && schemeById(pending.proposed.schemeId);
-      var change = id === 'desk' && before && proposed ?
-        '<section class="desk-change"><h4>Carico aggiornato</h4><div class="desk-change-values"><div><strong>' +
-          r0(dayTarget(person, before)) + ' kcal</strong><small>Piano precedente</small></div><span aria-hidden="true">→</span>' +
-          '<div><strong>' + r0(dayTarget(person, proposed)) + ' kcal</strong><small>Proposta da rivedere</small></div></div></section>' : '';
-      /* «Sessione di oggi» e «Motivazione» (mockup Banco di lavoro, UIX-01):
-         compaiono quando sono registrati — la seduta del calendario, il prima e
-         dopo della revisione, e il motivo dell’ultima versione del piano. */
-      var history = person.planHistory || [];
-      var reason = history.length ? String(history[history.length - 1].reason || '').trim() : '';
-      var session = id === 'desk' && window.FCCalendar && window.FCCalendar.occurrencesIn ?
-        window.FCCalendar.occurrencesIn(S.calendar && S.calendar.events, today, today, { athleteId: person.id })
-          .find(function (row) { return row.type === 'allenamento' || row.type === 'gara'; }) : null;
-      var sessionBox = id === 'desk' && (session || pending) ?
-        '<section class="desk-session"><h4>Sessione di oggi</h4>' +
-          (session ? '<p><b>' + esc(session.title || 'Seduta') + '</b>' +
-            (session.minutes ? ' · ' + r0(session.minutes) + ' min' : '') +
-            (session.load && LOADS[session.load] ? ' · ' + LOADS[session.load].label : '') + '</p>' : '') +
-          (before ? '<div class="desk-change-values"><div><strong>' + esc(before.name) +
-            '</strong><small>Piano precedente' + (before.load && LOADS[before.load] ? ' · ' + LOADS[before.load].label : '') + '</small></div><span aria-hidden="true">→</span>' +
-            '<div><strong>' + esc(proposed ? proposed.name : 'Senza piano') + '</strong><small>Proposta da rivedere' +
-            (pending.proposed && pending.proposed.load && LOADS[pending.proposed.load] ? ' · ' + LOADS[pending.proposed.load].label : '') + '</small></div></div>' : '') +
-        '</section>' : '';
-      var motivation = id === 'desk' && reason ?
-        '<section class="desk-reason"><h4>Motivazione</h4><p>' + esc(reason) + '</p></section>' : '';
-      var diary = (person.foodLog || []).filter(function (row) { return row.date === today; });
-      var logged = diary.reduce(function (sum, line) { return sum + (Number(line.kcal) || 0); }, 0);
-      var intake = id === 'athlete' && nutrition ? '<div class="workspace-intake">' +
-        '<progress aria-label="Calorie registrate sul piano" max="' + Math.max(nutrition.target, 1) + '" value="' + logged + '"></progress>' +
-        '<p><b>' + r0(logged) + ' kcal</b> registrate · ' + r0(Math.max(0, nutrition.target - logged)) + ' kcal rimanenti</p></div>' : '';
-      var quickLoad = inlineDetail && window.FCNutrition ? window.FCNutrition.quickLoad(person, day) : '';
-      var athleteLink = ' data-athlete="' + esc(person.id) + '" data-plan-day="' + day + '"';
-      var athleteTabs = id === 'athlete' && !inlineDetail ? '<nav class="workspace-athlete-tabs" aria-label="Scheda atleta"><span aria-current="page">Oggi</span>' +
-        [['piano', 'Piano'], ['allenamenti', 'Allenamenti'], ['note', 'Messaggi']].map(function (tab) {
-          return '<button class="btn ghost" type="button"' + athleteLink + ' data-athlete-tab="' + tab[0] + '">' + tab[1] + '</button>';
-        }).join('') + '</nav>' : '';
-      body = (inlineDetail ? '' : '<div class="workspace-athlete-identity"><span class="avatar lg" aria-hidden="true">' + esc(initials(person.name)) +
-        '</span><div><h3>' + esc(person.name) + '</h3><p>' +
-        (person.weight ? esc(person.weight) + ' kg · ' : '') + esc(GOALS[person.goal] ? GOALS[person.goal].label : '') + '</p></div></div>') +
-        athleteTabs + change + sessionBox + motivation + (inlineDetail ? '<div class="workspace-today-grid"><section>' : '') +
-        '<h4>Piano di oggi</h4><p>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza piano') + '</p>' +
-        intake + (inlineDetail ? '</section>' + quickLoad + '</div>' : '') +
-        (macros ? '<dl class="workspace-macros">' + [[macros.c, 'Carboidrati'], [macros.p, 'Proteine'], [macros.fat, 'Grassi']].map(function (item) {
-          return '<div><dt>' + item[1] + '</dt><dd>' + r0(item[0]) + ' g</dd></div>';
-        }).join('') + '</dl>' : '') +
-        (pending ? '<p>Carico da rivedere · ' + esc(pending.date) + '</p>' : '') +
-        (next ? '<h4>Prossimo impegno</h4><p>' + esc(next.occurrenceDate + ' · ' + next.title) + '</p>' : '') +
-        (id === 'athlete' && nutrition ? '<h4>Pasti di oggi</h4><ul class="workspace-today-meals">' + nutrition.meals.map(function (meal) {
-          return '<li><b>' + esc(meal.name) + '</b><span>' + r0(meal.kcal) + ' kcal</span></li>';
-        }).join('') + '</ul>' : '') +
-        '<div class="row wrap"><button type="button" class="btn primary"' + athleteLink + '>Apri il giorno</button>' +
-        (id === 'desk' && pending ? '<button type="button" class="btn" data-review-jump="' + esc(reviewKey(pending)) + '">Rivedi il piano</button>' : '') + '</div>';
-    } else {
-      body = '<p>Nessun atleta da mostrare.</p>';
-    }
-    return inlineDetail ? '<section class="workspace-athlete-summary">' + body + '</section>' :
-      '<aside class="card workspace-overview" aria-label="' + title + '"><h2>' + title + '</h2>' + body + '</aside>';
-  }
-
   /* ===================== vista: elenco atleti ===================== */
   function renderDashboard() {
     var host = $('#view-atleti');
     var q = (UI.search || '').toLowerCase().trim();
-    var desk = FC.workspace() === 'desk';
-    var athleteWorkspace = FC.workspace() === 'athlete';
-    var compact = desk || athleteWorkspace;
-    var groups = S.groups || [];
-    var group = compact && groups.find(function (item) { return item.id === UI.rosterGroup; });
     var list = S.athletes.filter(function (a) {
-      return (!q || a.name.toLowerCase().indexOf(q) >= 0) && (!group || (group.ids || []).indexOf(a.id) >= 0);
+      return !q || a.name.toLowerCase().indexOf(q) >= 0;
     });
     var today = todayStr();
-    var revisions = new Map();
-    var pending = new Map();
-    var priority = new Map();
-    if (desk) {
-      S.athletes.forEach(function (a) {
-        var unread = (a.notes || []).some(function (note) { return note.author === 'atleta' && !note.readAt && !note._deleted; });
-        var request = (a.planRequests || []).some(function (r) { return r && !r._deleted && r.status !== 'resolved' && r.status !== 'closed'; });
-        if (unread || request) priority.set(a.id, request ? 'Richiesta sul piano' : 'Messaggio da leggere');
-      });
-      (S.nutritionReviews || []).forEach(function (row) {
-        if (row.approvedAt && row.date === today) revisions.set(row.athleteId, row);
-        if (row.status !== 'approved' && row.date >= today) {
-          if (!pending.has(row.athleteId) || row.date < pending.get(row.athleteId).date) pending.set(row.athleteId, row);
-          priority.set(row.athleteId, 'Rivedi il piano');
-        }
-      });
-      list.sort(function (a, b) { return Number(priority.has(b.id)) - Number(priority.has(a.id)); });
-    }
     var todayIdx = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
 
     var plannedToday = S.athletes.filter(function (a) { return !!schemeById(a.week[todayIdx]); }).length;
@@ -1403,37 +1284,13 @@
       }).length;
     }, 0);
 
-    var selectedPerson = list.find(function (item) { return item.id === (UI.rosterPreview || UI.athleteId); }) || list[0];
     var cards = list.map(function (a) {
-      if (desk) {
-        var approved = revisions.get(a.id);
-        var dayScheme = schemeById(approved ? approved.schemeId : a.week[todayIdx]);
-        var need = priority.get(a.id);
-        var selected = a === selectedPerson;
-        var action = pending.has(a.id) ? ' data-review-jump="' + esc(reviewKey(pending.get(a.id))) + '"' :
-          need === 'Richiesta sul piano' ? ' data-nav="inbox"' : ' data-athlete="' + esc(a.id) + '" data-plan-day="' + todayIdx + '"' +
-          (need === 'Messaggio da leggere' ? ' data-athlete-tab="note"' : '');
-        return '<tr class="' + (selected ? 'selected' : '') + '"><th scope="row"><button type="button" class="desk-person" data-roster-preview="' +
-          esc(a.id) + '" aria-pressed="' + selected + '"><span class="avatar" aria-hidden="true">' + esc(initials(a.name)) + '</span>' +
-          esc(a.name) + '</button></th><td>' + (a.weight ? esc(a.weight) + ' kg' : '—') + '</td><td>' +
-          '<span class="chip ' + (need ? 'warn' : dayScheme ? 'ok' : '') + '">' + (need ? 'Prioritario' : dayScheme ? 'In linea' : 'In attesa') +
-          '</span></td><td>' + (dayScheme ? r0(dayTarget(a, dayScheme)) + ' kcal' : '—') + '</td><td>' +
-          '<button type="button" class="btn sm"' + action + ' aria-label="' + (need || 'Apri il giorno') + ' · ' +
-          esc(a.name) + '">' + (need || 'Apri il giorno') + '</button></td></tr>';
-      }
       var sc = a.week[todayIdx] ? schemeById(a.week[todayIdx]) : null;
-      if (athleteWorkspace) {
-        return '<button class="ath-card workspace-roster-person" type="button" data-roster-preview="' + esc(a.id) +
-          '" aria-pressed="' + (a === selectedPerson) + '"><span class="avatar" aria-hidden="true">' + esc(initials(a.name)) +
-          '</span><span class="grow"><b>' + esc(a.name) + '</b><small>' + (a.weight ? esc(a.weight) + ' kg' : 'Peso non registrato') +
-          '</small></span><i class="dot' + (sc ? ' has-plan' : '') + '" aria-label="' + (sc ? 'Piano assegnato oggi' : 'Senza piano oggi') + '"></i></button>';
-      }
       var msgs = (a.notes || []).filter(function (n) { return n.author === 'atleta' && !n._deleted; });
       var lastMsg = msgs.length ? msgs[msgs.length - 1].date : null;
       var wk = a.week.filter(Boolean).length;
 
-      return (compact ? '<div class="roster-entry">' : '') + '<button class="ath-card"' +
-        (compact ? ' data-roster-preview="' + esc(a.id) + '" aria-pressed="' + (a === selectedPerson) + '"' : ' data-athlete="' + esc(a.id) + '"') + '>' +
+      return '<button class="ath-card" data-athlete="' + esc(a.id) + '">' +
         '<div class="top">' +
           '<span class="avatar">' + esc(initials(a.name)) + '</span>' +
           '<div class="grow">' +
@@ -1450,18 +1307,14 @@
           (lastMsg ? '<span class="chip warn">msg ' + esc(lastMsg.slice(5)) + '</span>' : '') +
           ((a.planRequests || []).some(function (r) { return r.status === 'open'; }) ? '<span class="chip warn">Richiesta sul piano</span>' : '') +
         '</div>' +
-      '</button>' + (compact ? '</div>' : '');
+      '</button>';
     }).join('');
-    var roster = cards && desk ? '<div class="desk-table-scroll" tabindex="0" role="region" aria-label="Coda atleti"><table class="desk-table"><thead><tr>' +
-      ['Atleta', 'Peso', 'Stato', 'Piano di oggi', 'Azione'].map(function (label) { return '<th scope="col">' + label + '</th>'; }).join('') +
-      '</tr></thead><tbody>' + cards + '</tbody></table></div>' : '<div class="ath-grid">' + (cards ||
-        '<div class="empty-box">' + (q || group ? 'Nessun atleta corrisponde alla ricerca.' : 'Non ci sono ancora atleti. Inizia con un invito.') + '</div>') + '</div>';
-    var onTrack = desk ? S.athletes.filter(function (a) { return !priority.has(a.id) && !!schemeById(a.week[todayIdx]); }).length : 0;
+    var roster = '<div class="ath-grid">' + (cards ||
+      '<div class="empty-box">' + (q ? 'Nessun atleta corrisponde alla ricerca.' : 'Non ci sono ancora atleti. Inizia con un invito.') + '</div>') + '</div>';
 
     host.innerHTML =
       '<div class="page-head">' +
-        '<div>' + (desk ? '<p class="desk-date">' + esc(window.FCX.dateLabel(today)) + '</p>' : '') +
-        '<h1>' + (desk ? 'Da gestire oggi' : 'Atleti') + '</h1></div>' +
+        '<div><h1>Atleti</h1></div>' +
         '<div class="head-tools">' +
           storageChip() +
           /* Lo staff invita: il link crea l'atleta e il suo accesso, così
@@ -1470,20 +1323,14 @@
           (can('athletes:write') ? '<button class="btn" data-act="newAthlete">Crea senza accesso</button>' : '') +
         '</div>' +
       '</div>' +
-      (athleteWorkspace ? '' : '<section class="workspace-metrics" aria-label="Riepilogo atleti">' + (desk ?
-        workspaceMetric('Prioritari', priority.size, true) + workspaceMetric('In linea', onTrack, true) +
-        workspaceMetric('In attesa', S.athletes.length - priority.size - onTrack, true) :
+      '<section class="workspace-metrics" aria-label="Riepilogo atleti">' +
         workspaceMetric('In gestione', S.athletes.length, true) +
         workspaceMetric('Con piano oggi', plannedToday, true) +
-        '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>') +
-      '</section>') +
-      '<div class="workspace-listing"><div class="workspace-roster"><div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
-        '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '">' +
-        (compact && groups.length ? '<select class="input" id="rosterGroup" aria-label="Gruppo"><option value="">Tutti i gruppi</option>' +
-          groups.map(function (item) { return '<option value="' + esc(item.id) + '"' +
-            (group === item ? ' selected' : '') + '>' + esc(item.name) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
-      roster + '</div>' +
-      (compact ? workspaceOverview(FC.workspace(), list, todayIdx) : '') + '</div>';
+        '<button type="button" class="workspace-metric" data-nav="inbox"><span>Da rispondere in Inbox</span><b data-metric-number>' + awaiting + '</b></button>' +
+      '</section>' +
+      '<div class="workspace-toolbar"><div><h2>Elenco atleti</h2><p class="hint">' + list.length + ' di ' + S.athletes.length + '</p></div>' +
+        '<input type="search" class="input" id="athSearch" aria-label="Cerca atleta" placeholder="Cerca atleta" value="' + esc(UI.search) + '"></div>' +
+      roster;
   }
 
   function workspaceMetric(label, content, numeric) {
@@ -1532,20 +1379,11 @@
   }
 
   function nutritionReviewPanel() {
-    var isReview = FC.workspace() === 'review';
     var rows = (S.nutritionReviews || []).filter(function (row) {
-      return (row.date >= todayStr() || (isReview && row.status === 'approved')) && athleteById(row.athleteId);
+      return row.date >= todayStr() && athleteById(row.athleteId);
     }).sort(function (a, b) { return a.date.localeCompare(b.date); });
-    if (!rows.length && !isReview) return '';
+    if (!rows.length) return '';
     var status = { pending: 'Da rivedere', reviewing: 'In revisione', approved: 'Approvate' };
-    var filter = isReview ? UI.reviewFilter || '' : '';
-    var filters = isReview ? '<div class="review-filters" role="group" aria-label="Stato revisione">' +
-      [''].concat(Object.keys(status)).map(function (key) {
-        var count = key ? rows.filter(function (row) { return row.status === key; }).length : rows.length;
-        return '<button type="button" class="btn sm" data-review-filter="' + key + '" aria-pressed="' +
-          (filter === key) + '">' + (status[key] || 'Tutte') + ' (' + count + ')</button>';
-      }).join('') + '</div>' : '';
-    if (filter) rows = rows.filter(function (row) { return row.status === filter; });
     var selected = rows.find(function (row) { return reviewKey(row) === UI.nutritionReview; }) ||
       rows.find(function (row) { return row.status !== 'approved'; }) || rows[0];
     status.approved = 'Approvato';
@@ -1582,9 +1420,9 @@
         (selected.note ? '<p>' + esc(selected.note) + '</p>' : '') + buttons + '</article>';
     }
     return '<section class="review-board" aria-labelledby="review-board-title">' +
-      (isReview ? '' : '<h2 id="review-board-title">Revisioni del piano</h2>') +
-      '<div class="review-board-grid"><div class="card review-queue">' + (isReview ? '<h3>Scegli una revisione</h3>' : '') +
-      filters + (items || '<p class="empty-box">Nessuna revisione da mostrare.</p>') + '</div>' + detail + '</div></section>';
+      '<h2 id="review-board-title">Revisioni del piano</h2>' +
+      '<div class="review-board-grid"><div class="card review-queue">' +
+      (items || '<p class="empty-box">Nessuna revisione da mostrare.</p>') + '</div>' + detail + '</div></section>';
   }
 
   function transitionNutritionReview(button) {
@@ -1604,7 +1442,6 @@
         return reviewKey(item) === reviewKey(response.review) ? response.review : item;
       });
       UI.nutritionReview = reviewKey(response.review);
-      if (UI.reviewFilter) UI.reviewFilter = response.review.status;
       if (UI.view === 'inbox') {
         renderInbox();
         var title = $('#review-board-title');
@@ -1638,15 +1475,6 @@
     }).filter(Boolean).join('');
     return items ? '<section class="training-updates" aria-label="Cambi di carico recenti"><h2>Cambi di carico recenti</h2><div class="inbox-items">' + items + '</div></section>' : '';
   }
-
-  document.addEventListener('fc-workspace-change', function () {
-    if (S && isStaff()) renderNav();
-    if (S && isStaff() && UI.view === 'atleti') renderDashboard();
-    if (S && isStaff() && UI.view === 'atleta') renderAthletePage();
-    if (S && isStaff() && UI.view === 'inbox') renderInbox();
-    if (S && isStaff() && UI.view === 'calendario' && window.FCCalendarView) window.FCCalendarView.render($('#view-calendario'));
-    if (isAdmin() && UI.view === 'admin') refreshAdminLayout();
-  });
 
   /* ===================== inbox coach ===================== */
   function checkinDetails(item, includeWeight) {
@@ -1724,7 +1552,6 @@
       '</article>';
     }).join('') || '<div class="empty-box">' + (pending ? 'Non ci sono elementi da gestire.' : 'Nessun messaggio, check-in o richiesta ricevuto.') + '</div>';
     var toReply = unread + openRequests;
-    var reviewWorkspace = FC.workspace() === 'review';
     var inboxMetrics = '<section class="workspace-metrics" aria-label="Riepilogo inbox">' +
         workspaceMetric('Da rispondere', toReply, true) +
         workspaceMetric('Richieste aperte', openRequests, true) +
@@ -1735,12 +1562,8 @@
         '<button type="button" class="btn sm" data-act="inboxAll" aria-pressed="' + !pending + '">Tutte</button>' +
         '<button type="button" class="btn sm" data-act="inboxPending" aria-pressed="' + pending + '">Da gestire</button>' +
       '</div></div><div class="inbox-items">' + cards + '</div>';
-    host.innerHTML = '<div class="page-head"><div><h1' + (reviewWorkspace ? ' id="review-board-title"' : '') + '>' +
-      (reviewWorkspace ? 'Revisioni del piano' : 'Inbox') + '</h1>' +
-      (reviewWorkspace ? '<p class="review-heading-date">' + esc(window.FCX.dateLabel(todayStr())) + '</p>' : '') +
-      '</div><button class="btn" data-nav="atleti">Vai agli atleti</button></div>' +
-      (reviewWorkspace ? nutritionReviewPanel() + '<details class="review-inbox"><summary>Inbox (' + toReply + ' da gestire)</summary>' +
-        inboxMetrics + activity + '</details>' : inboxMetrics + nutritionReviewPanel() + activity);
+    host.innerHTML = '<div class="page-head"><div><h1>Inbox</h1></div><button class="btn" data-nav="atleti">Vai agli atleti</button></div>' +
+      inboxMetrics + nutritionReviewPanel() + activity;
   }
 
   /* ===================== letteratura scientifica ===================== */
@@ -1897,19 +1720,6 @@
   }
 
   /* ===================== vista: scheda atleta ===================== */
-  function detailRoster(selected) {
-    var needle = quickNorm(UI.detailSearch || '');
-    var matches = S.athletes.filter(function (item) { return quickNorm(item.name).indexOf(needle) >= 0; });
-    return '<aside class="athlete-detail-roster"><h2>Atleti <small>' + S.athletes.length + '</small></h2>' +
-      '<input class="input" type="search" aria-label="Cerca nella scheda atleti" placeholder="Cerca atleta" data-detail-search value="' + esc(UI.detailSearch || '') + '">' +
-      '<div class="athlete-detail-results">' + S.athletes.map(function (item) {
-        return '<button type="button" class="workspace-roster-person" data-detail-athlete="' + esc(item.id) +
-          '" aria-pressed="' + (item.id === selected.id) + '"' + (matches.indexOf(item) < 0 ? ' hidden' : '') + '><span class="avatar" aria-hidden="true">' +
-          esc(initials(item.name)) + '</span><span class="grow"><b>' + esc(item.name) + '</b>' +
-          (item.weight ? '<small>' + esc(item.weight) + ' kg</small>' : '') + '</span></button>';
-      }).join('') + '<p class="hint" data-detail-empty' + (matches.length ? ' hidden' : '') + '>Nessun atleta corrisponde alla ricerca.</p></div></aside>';
-  }
-
   function renderAthletePage() {
     var a = athlete();
     if (!a) { UI.view = 'atleti'; render(); return; }
@@ -1920,8 +1730,6 @@
     /* Gli stessi tab che vede l'atleta (diario, allenamenti, ricette) accanto a
        quelli che solo il coach ha: così vede tutto e può inserire ciò che
        spetta a lui, senza scrivere al posto dell'atleta. */
-    var persistent = FC.workspace() === 'athlete';
-    if (!persistent && UI.tab === 'oggi') UI.tab = 'piano';
     var tabs = [['piano', 'Piano'], ['gara', 'Gara'], ['diario', 'Diario'], ['ricette', 'Ricette'], ['progressi', 'Progressi'], ['radar', 'Radar'], ['fisiologia', 'Check-in e test'], ['clinica', 'Salute'], ['note', 'Messaggi'], ['profilo', 'Profilo']];
     tabs.splice(ROLE === 'nutrizionista' ? 4 : 1, 0, ['allenamenti', 'Allenamenti']);
     var noteCount = (a.notes || []).filter(function (n) { return !n._deleted && n.author === 'atleta' && !n.readAt; }).length;
@@ -1930,20 +1738,10 @@
       return '<button data-tab="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '"' +
         (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + badge + '</button>';
     }
-    var mainTabs = [['oggi', 'Oggi'], ['piano', 'Piano'], ['allenamenti', 'Allenamenti'], ['note', 'Messaggi']];
-    var otherTabs = tabs.filter(function (candidate) {
-      return !mainTabs.some(function (item) { return item[0] === candidate[0]; });
-    });
-    var tabHtml = persistent ? mainTabs.map(tabButton).join('') +
-      '<details class="athlete-extra-tabs"' + (otherTabs.some(function (item) { return item[0] === UI.tab; }) ? ' open' : '') +
-      '><summary>Altre schede</summary><div>' + otherTabs.map(tabButton).join('') + '</div></details>' : tabs.map(tabButton).join('');
+    var tabHtml = tabs.map(tabButton).join('');
 
     var body = '';
-    if (UI.tab === 'oggi') {
-      var index = (new Date(todayStr() + 'T12:00:00Z').getUTCDay() + 6) % 7;
-      body = workspaceOverview('athlete', [a], index, true);
-    }
-    else if (UI.tab === 'diario') body = window.FCCoachViews ? window.FCCoachViews.diary(a) : '<div class="empty-box">Diario non disponibile.</div>';
+    if (UI.tab === 'diario') body = window.FCCoachViews ? window.FCCoachViews.diary(a) : '<div class="empty-box">Diario non disponibile.</div>';
     else if (UI.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, true) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (UI.tab === 'allenamenti') body = window.FCCoachViews ? window.FCCoachViews.activities(a) : '<div class="empty-box">Allenamenti non disponibili.</div>';
     else if (UI.tab === 'ricette') body = window.FCRecipesView && window.FCRecipesView.staffAthletePane ? window.FCRecipesView.staffAthletePane(a) : '<div class="empty-box">Ricette non disponibili.</div>';
@@ -1968,7 +1766,7 @@
       '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
       '<a class="btn ghost" href="/api/athlete/report?athleteId=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">Report del mese</a>' +
       (can('athletes:write') ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '');
-    host.innerHTML = (persistent ? '<div class="athlete-detail-layout">' + detailRoster(a) + '<div class="athlete-detail-main">' : '') +
+    host.innerHTML =
       '<div class="page-head">' +
         '<div class="row" style="gap:12px;align-items:flex-start">' +
           '<button class="btn ghost sm" data-nav="atleti" aria-label="Torna agli atleti" style="align-self:center">←</button>' +
@@ -1981,8 +1779,7 @@
               ' · base ' + a.base + ' kcal</div>' +
           '</div>' +
         '</div>' +
-        (persistent ? '<details class="athlete-detail-actions"><summary>Azioni</summary><div class="head-tools">' + tools + '</div></details>' :
-          '<div class="head-tools">' + tools + '</div>') +
+        '<div class="head-tools">' + tools + '</div>' +
       '</div>' +
       '<div class="athlete-cols">' +
         '<nav class="athlete-cols-nav tabs" aria-label="Sezioni della scheda atleta">' + tabHtml + '</nav>' +
@@ -1992,7 +1789,7 @@
             : '') +
           body +
         '</div>' +
-      '</div>' + (persistent ? '</div></div>' : '');
+      '</div>';
     if (restoreDayFocus) {
       var selectedDay = host.querySelector('button.day-btn.on[data-day]');
       if (selectedDay) selectedDay.focus({ preventScroll: true });
@@ -4000,24 +3797,6 @@
       return;
     }
 
-    var reviewJump = t.closest('[data-review-jump]');
-    if (reviewJump) {
-      UI.nutritionReview = reviewJump.getAttribute('data-review-jump');
-      UI.reviewFilter = '';
-      UI.view = 'inbox';
-      render();
-      var boardTitle = $('#review-board-title');
-      if (boardTitle) { boardTitle.tabIndex = -1; boardTitle.focus(); }
-      return;
-    }
-    var reviewFilter = t.closest('[data-review-filter]');
-    if (reviewFilter) {
-      UI.reviewFilter = reviewFilter.getAttribute('data-review-filter');
-      renderInbox();
-      var selectedFilter = $('.review-filters [aria-pressed="true"]');
-      if (selectedFilter) selectedFilter.focus();
-      return;
-    }
     var reviewChoice = t.closest('[data-nutrition-review]');
     if (reviewChoice) {
       UI.nutritionReview = reviewChoice.getAttribute('data-nutrition-review');
@@ -4090,30 +3869,11 @@
       return;
     }
 
-    var rosterPreview = t.closest('[data-roster-preview]');
-    if (rosterPreview) {
-      UI.rosterPreview = rosterPreview.getAttribute('data-roster-preview');
-      renderDashboard();
-      var previewTitle = $('.workspace-overview h2');
-      if (previewTitle) { previewTitle.tabIndex = -1; previewTitle.focus(); }
-      return;
-    }
-
-    var detail = t.closest('[data-detail-athlete]');
-    if (detail) {
-      UI.athleteId = detail.getAttribute('data-detail-athlete');
-      UI.rosterPreview = UI.athleteId;
-      renderAthletePage();
-      var current = $('.athlete-detail-roster [aria-pressed="true"]');
-      if (current) current.focus();
-      return;
-    }
     var ath = t.closest('[data-athlete]');
     if (ath) {
       UI.athleteId = ath.getAttribute('data-athlete');
-      UI.rosterPreview = UI.athleteId;
       var planDay = ath.getAttribute('data-plan-day');
-      UI.tab = ath.getAttribute('data-athlete-tab') || (planDay === null && FC.workspace() === 'race' ? 'gara' : 'piano');
+      UI.tab = ath.getAttribute('data-athlete-tab') || 'piano';
       UI.day = planDay === null ? 0 : Number(planDay);
       UI.view = 'atleta';
       render();
@@ -5681,25 +5441,7 @@
   function onInput(e) {
     var t = e.target;
     if (!t) return;
-    if (t.hasAttribute('data-detail-search')) {
-      UI.detailSearch = t.value;
-      var needle = quickNorm(UI.detailSearch);
-      var names = t.closest('.athlete-detail-roster').querySelectorAll('[data-detail-athlete]');
-      var visible = 0;
-      Array.prototype.forEach.call(names, function (button) {
-        button.hidden = quickNorm(button.querySelector('b').textContent).indexOf(needle) < 0;
-        if (!button.hidden) visible++;
-      });
-      $('[data-detail-empty]').hidden = visible > 0;
-      return;
-    }
     if (!t.id) return;
-    if (t.id === 'rosterGroup') {
-      UI.rosterGroup = t.value;
-      renderDashboard();
-      $('#rosterGroup').focus();
-      return;
-    }
     if (t.id === 'athSearch') {
       UI.search = t.value;
       var pos = t.selectionStart;
@@ -5902,7 +5644,6 @@
     var request;
     if (ADMIN_TAB === 'panoramica') {
       request = api('GET', '/api/admin/overview').then(store('overview'));
-      if (FC.workspace() === 'settings' && window.FCAdmin) request = Promise.all([request, FCAdmin.loadProviders()]);
     } else     if (ADMIN_TAB === 'utenti') {
       request = api('GET', '/api/admin/users').then(store('users'));
     } else if (ADMIN_TAB === 'staff') {
@@ -5989,7 +5730,6 @@
     if (!host) return;
     var focused = document.activeElement;
     var restoreTabFocus = focused && host.contains(focused) && (focused.hasAttribute('data-admin-tab') || focused.hasAttribute('data-admin-shortcut'));
-    var settings = FC.workspace() === 'settings';
     var sections = '<nav class="admin-sections" aria-label="Sezioni di amministrazione">' + ADMIN_SECTIONS.map(function (section) {
       return '<div class="admin-section" role="group" aria-label="' + section.label + '">' +
         '<div class="staff-nav-caption" aria-hidden="true">' + section.label + '</div><div class="admin-section-actions">' +
@@ -6001,7 +5741,7 @@
     host.innerHTML =
       '<div class="card admin-workspace">' +
         '<div class="card-head">' +
-          '<h1>' + (settings ? 'Impostazioni' : 'Amministrazione del sito') + '</h1>' +
+          '<h1>Amministrazione del sito</h1>' +
           '<div class="admin-header-actions">' +
             (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '') +
             '<button class="btn sm" data-act="rolePreview">Anteprima per ruolo</button>' +
@@ -6009,41 +5749,20 @@
             (ADMIN_TAB === 'backup' ? '<button class="btn sm ghost" data-act="adminExport">Scarica archivio completo</button>' : '') +
           '</div>' +
         '</div>' +
-        (settings ? '' : sections) +
+        sections +
         '<div class="card-body" id="adminBody">' + adminBody() + '</div>' +
-        (settings ? '<details class="settings-tools"><summary>Strumenti di amministrazione</summary>' + sections + '</details>' : '') +
       '</div>';
     if (restoreTabFocus) {
       var nextFocus = host.querySelector('[data-admin-shortcut][aria-pressed="true"]') ||
-        host.querySelector('.settings-tools summary') || host.querySelector('.admin-sections [aria-current="page"]');
+        host.querySelector('.admin-sections [aria-current="page"]');
       if (nextFocus) nextFocus.focus();
-    }
-  }
-
-  function refreshAdminLayout() {
-    var previous = ADMIN_TAB === 'panoramica' ? null : $('#adminBody');
-    renderAdmin();
-    if (previous) $('#adminBody').replaceWith(previous);
-    if (ADMIN_TAB === 'panoramica' && FC.workspace() === 'settings' && window.FCAdmin) {
-      FCAdmin.loadProviders().then(function () {
-        var target = $('#settingsProviders');
-        if (target) target.innerHTML = FCAdmin.providersCard();
-      });
     }
   }
 
   function adminBody() {
     if (ADMIN_DATA.loading) return '<div class="empty">Caricamento…</div>';
     if (ADMIN_DATA.error) return '<div class="notice notice-bad">' + esc(ADMIN_DATA.error) + '</div>';
-    if (ADMIN_TAB === 'panoramica') {
-      if (FC.workspace() !== 'settings') return adminOverview();
-      return '<section class="settings-section"><header><h2>Accesso e sessioni</h2></header><div class="settings-action">' +
-        '<span>Verifica in due passaggi</span><button type="button" class="btn" data-mfa="open">Configura</button></div>' +
-        '<div class="settings-action"><span>Sessioni attive</span><button type="button" class="btn" data-admin-shortcut="sessioni">Gestisci sessioni</button></div>' +
-        '<div class="settings-action"><span>Preferenze e account</span><button type="button" class="btn" data-act="myProfile">Apri profilo</button></div></section>' +
-        (window.FCAdmin ? '<div id="settingsProviders">' + FCAdmin.providersCard() + '</div>' : '') +
-        '<details class="settings-section"><summary>Panoramica tecnica</summary>' + adminOverview() + '</details>';
-    }
+    if (ADMIN_TAB === 'panoramica') return adminOverview();
     if (ADMIN_TAB === 'utenti') return adminUsers();
     if (ADMIN_TAB === 'staff') return window.FCGovernance ? FCGovernance.staffPane() : '';
     if (ADMIN_TAB === 'sessioni') return adminSessions();

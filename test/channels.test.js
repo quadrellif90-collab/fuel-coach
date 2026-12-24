@@ -195,10 +195,10 @@ test('tokens: un grigio troppo chiaro viene scurito come testo', function () {
   assert.ok(theme.contrast(tokens['ink'], tokens['bg']) >= 7);
 });
 
-test('tokens: espone anche i nomi storici usati dal foglio di stile', function () {
+test('tokens: espone i nomi del pannello usati dal foglio di stile', function () {
   const tokens = theme.tokens(theme.DEFAULT_PALETTE);
-  assert.ok(tokens['lime'] && tokens['lime-soft'], 'gli alias devono esserci');
-  assert.ok(tokens['panel'] && tokens['panel-ink']);
+  assert.ok(tokens['panel'] && tokens['panel-ink'], 'i token del pannello devono esserci');
+  assert.equal(tokens['lime'], undefined, 'gli alias storici non ci sono più');
 });
 
 test('warnings: segnala una combinazione illeggibile', function () {

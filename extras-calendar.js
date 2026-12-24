@@ -11,7 +11,7 @@
 
   var esc = X.esc;
   var api = FC.util.api;
-  var view = { mode: 'mese', modeChosen: false, anchor: X.today(), athleteId: '', type: '', editing: '' };
+  var view = { mode: 'mese', anchor: X.today(), athleteId: '', type: '', editing: '' };
   /* Ultimo blocco letto: resta a schermo finché non si cambiano i parametri.
      È un'anteprima, non un'applicazione: il blocco si guarda prima. */
   var blockRows = null;
@@ -74,7 +74,7 @@
     return !occ.athleteIds.length || occ.athleteIds.indexOf(view.athleteId) >= 0;
   }
 
-  function toolbar(periodTitle) {
+  function toolbar() {
     var modes = [['giorno', 'Giorno'], ['settimana', 'Settimana'], ['mese', 'Mese']];
     var athleteOptions = '<option value="">Tutti gli atleti</option>' + athletes().map(function (a) {
       return '<option value="' + esc(a.id) + '"' + (view.athleteId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>';
@@ -82,11 +82,6 @@
     var typeOptions = '<option value="">Tutti i tipi</option>' + C.TYPES.map(function (t) {
       return '<option value="' + t.key + '"' + (view.type === t.key ? ' selected' : '') + '>' + esc(t.label) + '</option>';
     }).join('');
-    var integrated = FC.workspace() === 'calendar';
-    var chooseMode = '<label class="field"><span>Vista calendario</span><select class="input" data-cal-view>' +
-      modes.map(function (mode) {
-        return '<option value="' + mode[0] + '"' + (view.mode === mode[0] ? ' selected' : '') + '>' + mode[1] + '</option>';
-      }).join('') + '</select></label>';
     var steps = '<div class="calendar-steps">' +
       '<button class="btn sm" aria-label="Periodo precedente" data-cal-shift="-1">‹</button>' +
       '<button class="btn sm" data-cal-today="1">Oggi</button>' +
@@ -94,16 +89,6 @@
     var filtersHtml = '<label class="field"><span>Atleta</span><select class="input" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select></label>' +
       '<label class="field"><span>Tipo di evento</span><select class="input" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select></label>';
     var addEvent = '<button class="btn primary" data-cal-new="1">Nuovo evento</button>';
-    if (integrated) {
-      var selected = (X.state().nutritionReviews || []).find(function (entry) {
-        return entry.athleteId === view.athleteId && entry.date === view.anchor && entry.status !== 'approved';
-      });
-      var action = selected ? '<button class="btn primary" data-review-jump="' +
-        esc(selected.athleteId + '|' + selected.date) + '">Rivedi piano</button>' : addEvent;
-      return '<div class="calendar-heading"><div><h1>Calendario</h1><p class="calendar-period">' + esc(periodTitle) +
-        '</p></div><div class="calendar-heading-actions">' + steps + chooseMode + action + '</div></div>' +
-        '<div class="calendar-filters">' + filtersHtml + (selected ? addEvent : '') + '</div>';
-    }
     return '<div class="calendar-toolbar">' +
         '<div class="calendar-toolbar-head"><div class="tabs">' + modes.map(function (m) {
           return '<button type="button" data-cal-mode="' + m[0] + '" class="' + (view.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>';
@@ -349,97 +334,14 @@
       '</div>';
   }
 
-  function integratedWeek() {
-    var bounds = range();
-    var dates = Array.from({ length: 7 }, function (_, index) { return C.addDays(bounds.from, index); });
-    var calendar = C.occurrencesIn(events(), bounds.from, bounds.to, filters()).filter(visible);
-    var person = athletes().find(function (a) { return a.id === view.athleteId; });
-    var revisions = (X.state().nutritionReviews || []).filter(function (row) { return row.athleteId === view.athleteId; });
-    var selected = dates.includes(view.anchor) ? view.anchor : dates[0];
-    function schemeOn(date) {
-      var revision = revisions.find(function (row) { return row.date === date; });
-      var plan = planOf(date);
-      var schemes = plans();
-      var approved = revision && revision.approvedAt && schemes.find(function (sc) { return sc.id === revision.schemeId; });
-      return approved || (plan && schemes.find(function (sc) { return sc.id === plan.schemeId; }));
-    }
-    var header = dates.map(function (date, index) {
-      return '<th scope="col"' + (date === X.today() ? ' aria-current="date"' : '') + '>' +
-        '<button type="button" class="btn sm" data-cal-inspect="' + esc(date) + '" aria-pressed="' + (date === selected) + '">' +
-        esc(FC.DAYS[index] + ' ' + Number(date.slice(-2))) + '</button></th>';
-    }).join('');
-    var training = dates.map(function (date) {
-      var items = calendar.filter(function (row) { return row.occurrenceDate === date; });
-      var plan = planOf(date);
-      return '<td>' + (items.length ? items.map(chip).join('') :
-        plan && plan.title ? '<b>' + esc(plan.title) + '</b>' : '—') + '</td>';
-    }).join('');
-    /* Carico settimanale della riga Allenamenti: la somma delle durate delle
-       sedute in calendario; senza eventi non si inventa un totale. */
-    var trainingMin = calendar.reduce(function (sum, row) {
-      return sum + (row.occurrenceDate && dates.indexOf(row.occurrenceDate) >= 0 ? (Number(row.minutes) || 0) : 0);
-    }, 0);
-    var nutrition = dates.map(function (date) {
-      if (!person) return '<td>—</td>';
-      var revision = revisions.find(function (row) { return row.date === date; });
-      var scheme = schemeOn(date);
-      var before = revision && revision.before && plans().find(function (entry) { return entry.id === revision.before.schemeId; });
-      var target = scheme && FC.model.dayTarget(person, scheme);
-      var delta = before && scheme ? Math.round(target - FC.model.dayTarget(person, before)) : 0;
-      /* Barre dei macronutrienti nella griglia (UIX-02): ogni barra è il totale
-         del giorno rispetto ai valori del fabbisogno, come nel giorno di Oggi. */
-      var day = scheme ? FC.model.computeDay(person, scheme) : null;
-      var goals = day && FC.model.macroTargets ? FC.model.macroTargets(person, day.target) : null;
-      var bars = day && goals ? '<span class="cal-macros" aria-hidden="true">' +
-        [['c', day.tot.c, goals.c], ['p', day.tot.p, goals.p], ['f', day.tot.fat, goals.f]].map(function (row) {
-          var pct = row[2] > 0 ? Math.max(0, Math.min(100, Math.round(row[1] / row[2] * 100))) : 0;
-          return '<i class="cal-macro cal-macro-' + row[0] + '" style="--pct:' + pct + '"></i>';
-        }).join('') + '</span>' : '';
-      return '<td' + (revision ? ' class="calendar-day-changed"' : '') + '>' +
-        (scheme ? '<b class="calendar-energy">' + X.r0(target) + ' kcal</b><small>' + esc(scheme.name) + '</small>' : '—') +
-        bars +
-        (delta ? '<small class="calendar-delta">' + (delta > 0 ? '+' : '') + X.r0(delta) + ' kcal</small>' : '') +
-        (revision ? '<small class="badge">' + (revision.status === 'approved' ? 'Piano approvato' : 'Carico da rivedere') + '</small>' : '') + '</td>';
-    }).join('');
-    var selectedEvents = calendar.filter(function (row) { return row.occurrenceDate === selected; });
-    var selectedPlan = planOf(selected);
-    var selectedScheme = person && schemeOn(selected);
-    var numbers = selectedScheme && FC.model.computeDay(person, selectedScheme);
-    var detail = '<aside class="card integrated-day"><header><h2>' + esc(X.dateLabel(selected)) + '</h2>' +
-      (person ? '<p>' + esc(person.name) + '</p>' : '') + '</header><section><h3>In programma</h3>' +
-      (selectedEvents.length ? selectedEvents.map(chip).join('') :
-        '<p>' + (selectedPlan && selectedPlan.title ? esc(selectedPlan.title) : 'Nessun allenamento in calendario') + '</p>') +
-      '</section>' + (numbers ? '<section><h3>Piano alimentare</h3><b>' + X.r0(numbers.target) + ' kcal</b><p>' +
-        X.r0(numbers.tot.c) + ' g carboidrati · ' + X.r0(numbers.tot.p) + ' g proteine · ' + X.r0(numbers.tot.fat) + ' g grassi</p></section>' : '') +
-      (person && bounds.from === C.startOfWeek(X.today()) ? '<div><button class="btn primary" data-athlete="' + esc(person.id) + '" data-plan-day="' +
-        dates.indexOf(selected) + '">Apri il giorno</button></div>' : '') + '</aside>';
-    return '<div class="integrated-layout"><section class="card integrated-week"><h2>Allenamenti e nutrizione</h2>' +
-      (person ? '' : '<p>Scegli un atleta per affiancare il suo piano alimentare agli eventi.</p>') +
-      '<div class="integrated-week-scroll" tabindex="0" role="region" aria-label="Settimana integrata">' +
-      '<table><thead><tr><th scope="col">Settimana</th>' + header + '</tr></thead><tbody>' +
-      '<tr><th scope="row">Allenamenti' + (trainingMin > 0 ? ' <span class="cal-dur">' + esc(durText(trainingMin)) + '</span>' : '') + '</th>' + training + '</tr><tr><th scope="row">Piano alimentare</th>' +
-      nutrition + '</tr></tbody></table></div></section>' + detail + '</div>';
-  }
-
   function render(host) {
     if (!host) return;
-    var integrated = FC.workspace() === 'calendar';
-    if (!view.modeChosen) view.mode = integrated ? 'settimana' : 'mese';
-    var bounds = range();
-    var month = new Intl.DateTimeFormat('it-IT', {month:'long', timeZone:'UTC'});
-    var date = new Date(view.anchor + 'T12:00:00Z');
-    var first = new Date(bounds.from + 'T12:00:00Z');
-    var last = new Date(bounds.to + 'T12:00:00Z');
-    var periodTitle = view.mode === 'settimana' ?
-      first.getUTCDate() + (first.getUTCMonth() === last.getUTCMonth() ? '' : ' ' + month.format(first)) +
-      '–' + last.getUTCDate() + ' ' + month.format(last) :
-      view.mode === 'giorno' ? X.dateLabel(view.anchor) : month.format(date) + ' ' + date.getUTCFullYear();
     host.innerHTML =
-      (integrated ? '' : '<div class="page-head"><div><h1>Calendario</h1>' +
+      '<div class="page-head"><div><h1>Calendario</h1>' +
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
-      '</div></div>') +
-      toolbar(periodTitle) +
-      (view.mode === 'mese' ? monthView() : integrated && view.mode === 'settimana' ? integratedWeek() : listView()) + toolsCard();
+      '</div></div>' +
+      toolbar() +
+      (view.mode === 'mese' ? monthView() : listView()) + toolsCard();
   }
 
   /* ---------------- finestra evento ---------------- */
@@ -618,15 +520,7 @@
     if (!t || !t.closest) return;
 
     var mode = t.closest('[data-cal-mode]');
-    if (mode) { view.modeChosen = true; view.mode = mode.getAttribute('data-cal-mode'); FC.util.render(); return; }
-    var inspect = t.closest('[data-cal-inspect]');
-    if (inspect) {
-      view.anchor = inspect.getAttribute('data-cal-inspect');
-      FC.util.render();
-      var selected = document.querySelector('[data-cal-inspect][aria-pressed="true"]');
-      if (selected) selected.focus();
-      return;
-    }
+    if (mode) { view.mode = mode.getAttribute('data-cal-mode'); FC.util.render(); return; }
     var today = t.closest('[data-cal-today]');
     if (today) { view.anchor = X.today(); FC.util.render(); return; }
     var shiftBtn = t.closest('[data-cal-shift]');
@@ -759,14 +653,6 @@
 
   document.addEventListener('change', function (event) {
     var t = event.target;
-    if (t && t.matches('[data-cal-view]')) {
-      view.mode = t.value;
-      view.modeChosen = true;
-      FC.util.render();
-      var control = document.querySelector('[data-cal-view]');
-      if (control) control.focus();
-      return;
-    }
     if (!t || !t.getAttribute) return;
     var filter = t.getAttribute('data-cal-filter');
     if (filter === 'athlete') { view.athleteId = t.value; FC.util.render(); }

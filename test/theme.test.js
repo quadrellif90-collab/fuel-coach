@@ -79,7 +79,7 @@ test('si tolgono data-theme, il comando «Temi», la scelta chiaro/scuro/automat
 });
 
 test('theme.js non espone più modalità né temi, ma la tavolozza sola sì', function () {
-  assert.equal(theme.workspace(), 'classic');
+  assert.equal(typeof theme.workspace, 'undefined');
   assert.equal(typeof theme.refresh, 'function');
   assert.equal(typeof theme.setPalette, 'function');
   assert.equal(typeof theme.tokens, 'function');

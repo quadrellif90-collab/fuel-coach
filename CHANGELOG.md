@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.152.0
+
+- Pulizia di ciò che nessuno usa: un controllo statico (`scripts/audit-unused.js`, in `Dockerfile` con `--check` prima della suite e in `package.json` `check`) elenca e ferma la build su moduli JavaScript che nessun file carica, classi e id di `app.css` che nessuna vista nomina, token dichiarati e mai richiamati con `var()`, funzioni dichiarate e mai chiamate e residui del tema sparito (`data-theme`, `fc_theme`, `data-workspace`, `fc_workspace`, `FC.workspace`, `fc-workspace-change`). Le prove restano come uso per moduli e funzioni; per il foglio e i token si aggiornano le prove che nominavano voci tolte. Prova in `test/audit-unused.test.js` (casi finti per ogni regola e controllo del repository).
+- Tolti i rami del tema sparito: `theme.js` perde `workspace()` (restava `'classic'`) e i token e gli alias che nessuno usava (`bg-deep`, `accent-lift`, `hi-soft`, `navy-soft`, `navy-line`, `roman-line`, `roman-glow`, `avatar-bg`, `s7`, `s8`, `fs-base`, `fs-display`, `lime`, `lime-soft`); via `FC.workspace()` da `app.js`, `extras.js`, `extras-calendar.js` ed `extras-product.js`: elenco atleti, navigazione, scheda atleta, calendario, scheda Oggi, profilo, amministrazione e gara tengono il solo ramo che il sito usava (`workspaceOverview`, `detailRoster`, calendario integrato con `integratedWeek`, `plannedDaySummary`/`guidedDay`, `racePhases`/`refillCountdown`, il riepilogo «Impostazioni» dell’amministrazione, l’ascoltatore `fc-workspace-change`); tolte `athleteIdsOf` in `routes/planning.js`, `consentOf` in `extras-governance.js` e `hashPass` in `server.js`.
+- `app.css`: via le regole delle classi che nessuno nomina più (banco di lavoro, workspace del tema sparito, calendario integrato, impostazioni, guide, ecc.) e i token non richiamati; restano le regole vive.
+- Aggiornate `test/ui.test.js`, `test/pannello-staff.test.js`, `test/oggi-tab.test.js`, `test/theme.test.js`, `test/theme-mode.test.js`, `test/channels.test.js` e `test/stylesheet.test.js`; `Docs/DESIGN.md` allineato ai token restanti.
+
 ## 5.151.0
 
 - Il pannello dello staff si rifà con la grafica sola: banco di lavoro, revisione, calendario condiviso, impostazioni e amministrazione (staff e utenti) usano gli stessi riquadri, elenchi, tabelle, riepiloghi, moduli e finestre del resto del sito. La barra laterale è scura (`--panel`, `--panel-ink`, `--panel-muted`, `--panel-line`, `--panel-2`) con le voci del ruolo raggruppate come prima (Priorità, Libreria, Altre sezioni), comandi da 44 px e voce attiva dell’accento del pannello.

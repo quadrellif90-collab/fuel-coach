@@ -122,7 +122,6 @@
     var t = {};
 
     t['bg'] = cream;
-    t['bg-deep'] = mix(cream, p.charcoal, 0.04);
     t['card'] = card;
     t['ink'] = inkColor;
     t['muted'] = ensureContrast(mix(inkColor, cream, 0.32), cream, 4.5, inkColor);
@@ -130,7 +129,6 @@
     t['line-strong'] = mix(cream, p.charcoal, 0.22);
     t['accent'] = accent;
     t['accent-dark'] = mix(accent, BLACK, 0.22);
-    t['accent-lift'] = mix(accent, WHITE, 0.12);
     t['accent-soft'] = mix(cream, p.red, 0.10);
     t['accent-ink'] = readableOn(accent);
     t['hi'] = mix(p.red, WHITE, 0.45);
@@ -158,7 +156,6 @@
     t['glass-panel'] = 'rgba(' + rgb(panel).join(',') + ',.94)';
     t['glass-line'] = 'rgba(' + rgb(p.charcoal).join(',') + ',.16)';
     t['glass-hi'] = 'rgba(' + rgb(WHITE).join(',') + ',.65)';
-    t['avatar-bg'] = mix(cream, p.red, 0.16);
     t['glow'] = mix(cream, p.red, 0.06);
     t['glow-2'] = mix(cream, p.red, 0.045);
     /* Ombre della tavolozza sola: il colore dell'inchiostro, non un blu fisso. */
@@ -172,13 +169,6 @@
     t['danger'] = danger;
     t['danger-soft'] = mix(cream, danger, 0.12);
     t['navy'] = ensureContrast(navy, cream, 4.5, BLACK);
-    t['navy-soft'] = mix(cream, navy, 0.1);
-    t['navy-line'] = mix(cream, navy, 0.22);
-    t['roman-line'] = 'rgba(' + rgb(navy).join(',') + ',.05)';
-    t['roman-glow'] = 'rgba(' + rgb(navy).join(',') + ',.045)';
-    /* alias usati dal foglio di stile storico */
-    t['lime'] = t['hi'];
-    t['lime-soft'] = t['accent-soft'];
     return t;
   }
 
@@ -245,9 +235,6 @@
     return p;
   }
 
-  /* La tavolozza è una sola: il vecchio nome resta per compatibilità. */
-  function workspace() { return 'classic'; }
-
   /* Dimensione del testo (mockup Impostazioni, UIX-06): la scelta si ricorda
      per dispositivo e vale su tutta l’app; «normale» non tocca il foglio. */
   var FONT_KEY = 'fc_font';
@@ -311,7 +298,6 @@
     setPalette: setPalette,
     refresh: refresh,
     stored: stored,
-    workspace: workspace,
     fontPicker: fontPicker,
     applyFont: applyFont,
     readFont: readFont

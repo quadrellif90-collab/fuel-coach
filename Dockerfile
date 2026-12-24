@@ -18,10 +18,12 @@ COPY . .
 # `audit-routes.js --check` fa lo stesso per la superficie: ogni famiglia di
 # rotte del codice deve avere la sua riga in `audit/MATRIX.md`, con l'esito
 # atteso per ciascuna delle otto persone. Una rotta nuova non entra in silenzio.
-# I due registri girano **prima** della suite: sono i controlli più rapidi, e un
+# `audit-unused.js --check` ferma la build su moduli, classi, id, token e
+# funzioni che nessuno usa e sui residui del tema sparito.
+# I tre controlli girano **prima** della suite: sono i più rapidi, e un
 # registro incoerente va detto per intero, non nascosto dietro il primo test che
 # cade (la suite ferma l'uscita con il proprio codice, non con il loro).
-RUN npm run check && node scripts/secrets-check.js && node scripts/audit-plan.js --check && node scripts/audit-routes.js --check && node scripts/verify-backup-restore.js && node scripts/coverage.js
+RUN npm run check && node scripts/secrets-check.js && node scripts/audit-plan.js --check && node scripts/audit-routes.js --check && node scripts/audit-unused.js --check && node scripts/verify-backup-restore.js && node scripts/coverage.js
 
 # ---------- immagine pubblicata ----------
 FROM node:22-slim

@@ -34,7 +34,7 @@ test('la striscia di oggi sta in cima con calorie, acqua, check-in e messaggi', 
   assert.match(oggi, /today-strip-messages">Messaggi /);
   assert.doesNotMatch(extras, /today-strip-kcal/);
   /* La striscia viene prima del riepilogo, del piano e dei riquadri. */
-  assert.match(oggi, /var order = ordering\[profile\] \|\| \['actions', 'nutrition', 'monitoring', 'week', 'support'\];/);
+  assert.match(oggi, /var order = \['actions', 'nutrition', 'monitoring', 'week', 'support'\];/);
   const sectionsAt = oggi.indexOf('var sections = {');
   assert.ok(sectionsAt > 0, 'mancano le sezioni della scheda Oggi');
   const actionsAt = oggi.indexOf('actions: strip', sectionsAt);

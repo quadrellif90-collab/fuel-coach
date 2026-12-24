@@ -249,14 +249,8 @@
        resta lì, senza occupare spazio. */
     var nearRace = window.FCProductView && window.FCProductView.racePick
       ? window.FCProductView.racePick(currentAthlete(), X.today()) : null;
-    var raceFirst = FC.workspace() === 'race' || !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
-    var preset = FC.workspace();
-    var primary = preset === 'desk' || preset === 'calendar' ? ['oggi', 'piano', 'diario', 'salute'] :
-      preset === 'athlete' ? ['oggi', 'piano', 'diario'] :
-      preset === 'review' ? ['oggi', 'piano', 'diario', 'profilo'] :
-      preset === 'race' ? ['oggi', 'piano', 'diario', 'gara'] :
-      ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
-    var labels = preset === 'calendar' ? {piano:'Calendario'} : {};
+    var raceFirst = !!(nearRace && nearRace.upcoming && typeof nearRace.days === 'number' && nearRace.days >= 0 && nearRace.days <= 30);
+    var primary = ['oggi', 'piano'].concat(raceFirst ? ['gara'] : []).concat(['diario', 'salute']);
     var athlete = currentAthlete();
     var unreadNotifs = athlete ? unreadNotifFor(athlete) : 0;
     function link(t) {
@@ -264,7 +258,7 @@
         ? '<span class="count" title="' + unreadNotifs + (unreadNotifs === 1 ? ' notifica da leggere' : ' notifiche da leggere') + '">' + unreadNotifs + '</span>'
         : '';
       return '<button data-x-tab="' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + ' class="' + (view.tab === t.id ? 'on' : '') + '">' +
-        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + (labels[t.id] || t.label) + '</span>' + badge + '</button>';
+        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + t.label + '</span>' + badge + '</button>';
     }
     return '<nav class="athlete-nav' + (view.more ? ' expanded' : '') + (primary.indexOf('gara') >= 0 ? ' race-week' : '') + '" aria-label="Navigazione atleta">' +
       '<span class="nav-caption">Il tuo spazio</span><div class="nav-primary">' + primary.map(function (id) {
@@ -285,10 +279,7 @@
     if (FC.getDay) view.day = FC.getDay();
 
     var body = '';
-    if (view.tab === 'piano') {
-      body = tabPiano(a);
-      if (FC.workspace() === 'athlete') body = plannedDaySummary(a) + body;
-    }
+    if (view.tab === 'piano') body = tabPiano(a);
     else if (view.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, false) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (view.tab === 'diario') body = tabDiario(a);
     else if (view.tab === 'allenamenti') body = tabAllenamenti(a);
@@ -298,11 +289,10 @@
     else if (view.tab === 'profilo') body = tabProfilo(a);
     else body = tabOggi(a);
 
-    var guidedHome = ['desk', 'calendar', 'review'].indexOf(FC.workspace()) >= 0;
     if (window.FCCoaching) {
       if (view.tab === 'oggi') {
         var onboarding = window.FCCoaching.welcome(a) + window.FCCoaching.onboardingCard(a);
-        body = (guidedHome ? body + onboarding : onboarding + body) + window.FCCoaching.requestCard(a, false);
+        body = onboarding + body + window.FCCoaching.requestCard(a, false);
       }
       if (view.tab === 'piano') body += window.FCCoaching.requestCard(a, false) + window.FCCoaching.versionsCard(a, false);
       if (view.tab === 'allenamenti') body += window.FCCoaching.fuelingPlanCard(a) + window.FCCoaching.fuelCard(a, false) + window.FCCoaching.sweatCard(a) + window.FCCoaching.reviewCard(a, false) + window.FCCoaching.confidenceCard(a);
@@ -314,7 +304,7 @@
       if (view.tab === 'profilo') body += FCProductView.feedback(a);
       if (view.tab === 'oggi') {
         var race = FCProductView.raceBanner(a);
-        body = (guidedHome ? body + race : race + body) + FCProductView.weekly(a, false);
+        body = race + body + FCProductView.weekly(a, false);
       }
       if (view.tab === 'allenamenti') body += FCProductView.races(a, false);
     }
@@ -334,10 +324,7 @@
       messaggi: ['Parla con il coach', 'Aggiornamenti e indicazioni per il tuo percorso.'],
       profilo: ['Profilo e preferenze', 'Personalizza l’esperienza e gestisci i tuoi collegamenti.']
     }[view.tab];
-    var focused = (view.tab === 'gara' && FC.workspace() === 'race' && window.FCProductView) ||
-      (view.tab === 'piano' && FC.workspace() === 'athlete') || (view.tab === 'profilo' && FC.workspace() === 'settings');
-    var intro = context && !focused ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' :
-      view.tab === 'profilo' && focused ? '<div class="athlete-intro"><h1>Impostazioni</h1></div>' : '';
+    var intro = context ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' : '';
     var content = host.querySelector('.athlete-content');
     if (!content) {
       host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content"></div></div>' +
@@ -377,91 +364,6 @@
   }
 
   /* ---- scheda: oggi ---- */
-  function scheduledSession(a, date) {
-    var calendar = window.FCCalendar;
-    var archive = state();
-    return calendar && archive && calendar.occurrencesIn(archive.calendar && archive.calendar.events, date, date, { athleteId: a.id })
-      .find(function (event) { return event.type === 'allenamento' || event.type === 'gara'; });
-  }
-
-  function mobileSession(event) {
-    return '<button class="day-event" type="button" data-x-tab="allenamenti"><span>Allenamento' +
-      (event && event.time ? ' · ' + esc(event.time) : '') + '</span><strong>' +
-      esc(event ? event.title : 'Nessuna seduta in calendario') + '</strong>' +
-      (event && event.minutes ? '<small>' + X.r0(event.minutes) + ' min</small>' : '') + '</button>';
-  }
-
-  function plannedDaySummary(a) {
-    var date = view.calDate || X.today();
-    var sc = dayScheme(a, weekdayOf(date), date);
-    var numbers = sc && FC.model.computeDay(a, sc);
-    var session = scheduledSession(a, date);
-    var today = date === X.today();
-    var logged = (a.foodLog || []).filter(function (row) { return row.date === date; })
-      .reduce(function (sum, row) { return sum + (Number(row.kcal) || 0); }, 0);
-    /* Nutrizione in allenamento (mockup Vista atleta, UIX-03): i carboidrati
-       della seduta vengono dalla prova registrata (g/h × ore); senza prova la
-       sezione non compare e non si inventa un numero. */
-    var fuel = session ? (a.fuelTrials || []).filter(function (row) {
-      return row && row.carbsPerHour != null && (!session.sport || !row.sport || row.sport === session.sport);
-    }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); })[0] : null;
-    var duringGrams = fuel && session.minutes ? Math.round(Number(fuel.carbsPerHour) * session.minutes / 60) : null;
-    var during = duringGrams != null ?
-      '<section class="during-nutrition"><h2>Nutrizione in allenamento</h2><strong>' + X.r0(duringGrams) +
-      ' g carboidrati</strong> <span>≈ ' + X.r0(duringGrams * 4) + ' kcal</span>' +
-      '<small>Durante l’allenamento · prova registrata' + (fuel.sport ? ' · ' + esc(fuel.sport) : '') + ' · ' +
-      X.r0(fuel.carbsPerHour) + ' g/h</small></section>' : '';
-    return '<section class="performance-day"><div class="athlete-intro"><p class="eyebrow">Piano</p><h1>' + esc(X.dateLabel(date)) + '</h1></div>' +
-      mobileSession(session) + during + (today ? '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
-      '<button class="btn" data-x-hydration="250">Acqua +250 ml</button></div>' : '') +
-      (numbers ? '<div class="mobile-plan-total"><h2>Piano alimentare</h2><strong>' + X.r0(logged) + ' / ' + X.r0(numbers.target) +
-        ' kcal</strong>' + X.progressBar(logged, numbers.target || 1) + '<dl class="day-macros">' +
-        [['Carboidrati', numbers.tot.c], ['Proteine', numbers.tot.p], ['Grassi', numbers.tot.fat]].map(function (item) {
-          return '<div><dt>' + item[0] + '</dt><dd>' + X.r0(item[1]) + ' g</dd></div>';
-        }).join('') + '</dl></div>' : '') + '</section>';
-  }
-
-  function guidedDay(a, preset, plan, target, eaten, approved, sections) {
-    var date = X.today();
-    var total = eaten.reduce(function (sum, line) { return sum + (Number(line.kcal) || 0); }, 0);
-    var progress = '<section class="mobile-plan-total"><h2>Progressi di oggi</h2><strong>' + X.r0(total) + ' / ' +
-      X.r0(target) + ' kcal</strong>' + X.progressBar(total, target || 1) + '</section>';
-    var actions = '<div class="day-fast-actions"><button class="btn primary" data-x-tab="diario">Registra pasto</button>' +
-      (preset === 'desk' ? '<button class="btn" data-x-hydration="250">Acqua +250 ml</button>' : '') + '</div>';
-    function mealRow(meal) {
-      var macros = preset === 'review' ? ['c', 'p', 'fat'].map(function (key) {
-        return X.r0(meal.items.reduce(function (sum, item) { return sum + item[key]; }, 0));
-      }).map(function (amount, index) { return amount + ' g ' + ['C', 'P', 'G'][index]; }).join(' · ') : '';
-      return '<li><button class="day-event" type="button" data-x-tab="piano"><strong>' + esc(meal.name) +
-        '</strong><small>' + X.r0(meal.kcal) + ' kcal' + (macros ? ' · ' + macros : '') + '</small></button></li>';
-    }
-    var meals = plan ? plan.meals.map(mealRow).join('') : '';
-    var nextMeal = plan && plan.meals.find(function (meal) {
-      var name = mealOf(meal.name);
-      if (!name) return true;
-      return !eaten.some(function (entry) {
-        return mealOf(entry.meal) === name;
-      });
-    });
-    var session = mobileSession(scheduledSession(a, date));
-    var timeline = meals ? '<section><h2>' + (preset === 'review' ? 'Piano alimentare' : 'Pasti di oggi') +
-      '</h2><ol class="day-events">' + meals + '</ol>' + (preset === 'review'
-      ? '<p class="review-daily-total"><strong>Totale pianificato</strong><span>' + X.r0(plan.tot.kcal) + ' kcal</span></p>' : '') + '</section>' : '';
-    var calendar = '<section><h2>In programma</h2><ol class="day-events">' +
-      (plan ? plan.meals.slice(0, 2).map(mealRow).join('') : '') + '<li>' + session + '</li></ol></section>' +
-      (plan ? '<section class="mobile-plan-total"><h2>Totale pianificato</h2><strong>' + X.r0(target) + ' kcal</strong></section>' : '');
-    var top = '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(date)) + '</p><h1>' +
-      (preset === 'review' ? 'Piano di oggi' : 'La tua giornata') + '</h1></div>' +
-      (approved ? '<span class="chip ok">Piano approvato</span>' : '') + '</div>';
-    var content = preset === 'calendar' ? progress + actions + calendar +
-      (timeline ? '<details class="day-extra"><summary>Tutti i pasti</summary>' + timeline + '</details>' : '') :
-      preset === 'review' ? session + (approved && approved.note ? '<p class="mobile-plan-total">' + esc(approved.note) + '</p>' : '') + timeline + actions :
-      session + (nextMeal ? '<section><h2>Prossimo pasto</h2><ol class="day-events">' + mealRow(nextMeal) + '</ol></section>' : '') +
-        actions + progress + (timeline ? '<details class="day-extra"><summary>Pasti di oggi</summary>' + timeline + '</details>' : '');
-    return '<div class="guided-day">' + top + content + '<details class="day-extra"><summary>Riepilogo e monitoraggio</summary>' +
-      sections.nutrition + sections.week + sections.monitoring + sections.support + '</details></div>';
-  }
-
   /* Numeri del giorno della scheda Oggi, calcolati una volta sola: li usano
      la striscia, il riepilogo nutrizionale, il piano e la regione viva. */
   function todayStats(a) {
@@ -658,18 +560,8 @@
       monitoring: '<div class="section-heading"><h2>Monitoraggio di oggi</h2></div><div class="tiles today-support">' + tiles + '</div>',
       support: '<div class="tiles support-secondary">' + trainingTile + recipesTile + '</div>'
     };
-    var ordering = {
-      calendar: ['week', 'actions', 'nutrition', 'monitoring', 'support'],
-      athlete: ['nutrition', 'actions', 'monitoring', 'week', 'support'],
-      review: ['nutrition', 'actions', 'week', 'monitoring', 'support']
-    };
-    var profile = FC.workspace();
-    if (['desk', 'calendar', 'review'].indexOf(profile) >= 0) return guidedDay(a, profile, plan, target, eaten, approved, sections);
-    var order = ordering[profile] || ['actions', 'nutrition', 'monitoring', 'week', 'support'];
-    var raceLink = profile === 'race'
-      ? '<button class="btn" data-x-tab="gara">Apri il piano gara</button>'
-      : '';
-    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1></div>' + raceLink + '</div>' +
+    var order = ['actions', 'nutrition', 'monitoring', 'week', 'support'];
+    return '<div class="page-head today-heading"><div><p class="eyebrow">' + esc(X.dateLabel(X.today())) + '</p><h1>La tua giornata</h1></div></div>' +
       order.map(function (section) { return sections[section]; }).join('');
   }
 
@@ -1365,10 +1257,7 @@
     if (contact.pref && contact.pref.email) channels.push('email ' + (contact.email || ''));
     if (contact.pref && contact.pref.telegram) channels.push('Telegram');
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
-    var settings = FC.workspace() === 'settings';
     var picker = (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '');
-    var security = settings ? '<section class="settings-section"><header><h2>Sicurezza accesso</h2></header><div class="settings-action">' +
-      '<span>Verifica in due passaggi</span><button class="btn" data-mfa="open">Configura</button></div></section>' : '';
     var profile = '<section class="card profile-card"><div class="card-head"><div><h2>Il tuo profilo</h2>' +
         '<div class="hint">Dati, preferenze e accesso al tuo spazio.</div></div>' +
         '<span class="avatar lg">' + esc(FC.util.initials(a.name)) + '</span></div>' +
@@ -1385,7 +1274,7 @@
         '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></section>';
-    return '<div class="profile-view">' + security + profile +
+    return '<div class="profile-view">' + profile +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       telegramCard(a) +
       calendarFeedCard() +

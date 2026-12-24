@@ -136,34 +136,6 @@
   if(isNaN(a)||isNaN(b))return null;
   return Math.round((a-b)/86400000);
  }
- /* Conto alla rovescia al prossimo rifornimento e fase della gara (UIX-05):
-    l’ora si legge nel fuso del prodotto, come le date; senza ora di partenza o
-    fuori dal giorno della gara non si inventa un conto alla rovescia. */
- function nowMinutes(){
-  var parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':').map(Number);
-  return parts.length===2&&parts.every(Number.isFinite)?parts[0]*60+parts[1]:null;
- }
- function raceStartMinutes(r){
-  var start=String(r&&r.start||'').split(':').map(Number);
-  return start.length===2&&start.every(Number.isFinite)?start[0]*60+start[1]:null;
- }
- function refillCountdown(r){
-  var now=nowMinutes(),begin=raceStartMinutes(r);
-  if(now===null||begin===null||r.date!==X.today())return '';
-  var nextItem=raceRows(r).find(function(row){return begin+(Number(row.minute)||0)>=now;});
-  if(!nextItem)return '<p class="race-next-timer">Nessun altro rifornimento in programma.</p>';
-  var left=begin+(Number(nextItem.minute)||0)-now;
-  var label=left<=0?'adesso':left<60?'tra '+left+' min':'tra '+Math.floor(left/60)+' h '+left%60+' min';
-  return '<p class="race-next-timer"><b>'+esc(label)+'</b> · '+esc(nextItem.product||'Rifornimento')+' alle '+esc(raceTime(r,Number(nextItem.minute)||0))+'</p>';
- }
- function racePhases(r){
-  var now=nowMinutes(),begin=raceStartMinutes(r),duration=raceMetrics(r).duration;
-  var known=now!==null&&begin!==null&&r.date===X.today();
-  var phase=!known?'':now<begin?'prima':duration&&now>begin+duration?'dopo':'gara';
-  return '<ol class="race-phases" aria-label="Fasi della gara">'+[['prima','Pre-partenza'],['gara','In gara'],['dopo','Recupero']].map(function(row){
-   return '<li'+(phase===row[0]?' aria-current="step"':'')+'>'+row[1]+'</li>';
-  }).join('')+'</ol>';
- }
  /* La gara da guardare: la prossima in calendario, altrimenti l'ultima corsa.
     Senza piani non si mostra una schermata vuota ma come crearne uno. */
  function racePick(a,today){
@@ -303,10 +275,8 @@
  }
  function raceScreen(a,staff){
   var pick=racePick(a,X.today());
-  var dedicated=FC.workspace()==='race';
-  var title=staff?'<h2 class="race-page-title">Piano gara</h2>':'<h1 class="race-page-title">Piano gara</h1>';
   if(!pick){
-   return (dedicated?title:'')+card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
+   return card('La mia gara','<p class="hint">Nessuna gara in programma. Il piano gara si prepara prima: prodotti e dosi già provati in allenamento, poi il coach lo approva.</p>'+
     '<div class="row wrap" style="gap:8px">'+button('race-new','Prepara un piano gara',a)+'<button class="btn sm ghost" data-act="raceFuel">Calcolatore carboidrati</button></div>');
   }
   var races=list(a.raceStrategies).filter(function(r){return r&&r.date;}).sort(function(x,y){return x.date.localeCompare(y.date);});
@@ -315,8 +285,8 @@
    races.map(function(race){
     return '<option value="'+esc(race.id)+'"'+(race.id===r.id?' selected':'')+'>'+esc(X.dateLabel(race.date)+' · '+race.title)+'</option>';
    }).join('')+'</select></div>':'';
-  var hero='<div class="race-hero'+(dedicated?' race-hero-compact':'')+'">'+
-   (dedicated?title:raceCountdown(raceDayDiff(r.date,X.today())))+
+  var hero='<div class="race-hero">'+
+   raceCountdown(raceDayDiff(r.date,X.today()))+
    '<h2>'+esc(r.title||'Gara')+'</h2>'+
    '<p class="race-when">'+esc(X.dateLabel(r.date))+(r.start?' · partenza '+esc(r.start):'')+(m.duration?' · '+m.duration+' min':'')+'</p>'+
    '<div class="race-chips">'+raceChip(r)+'<span class="chip">versione '+esc(String(r.version||1))+'</span></div>'+
@@ -341,19 +311,6 @@
   var checklist = copy ? raceChecklist(r,copy) :
    racePhase('Prima della partenza',r.before)+racePlanList(m)+racePhase('Recupero',r.recovery);
   var linked = staff?evidence(a,'protocols',a.id,r.id,'Le evidenze collegate a questo protocollo gara si ritrovano qui.'):'';
-  if(dedicated){
-   if(staff && r.status==='approved' && m.rows.length){
-    var first=raceItems(r)[0];
-    checklist='<section class="fuel-checklist" aria-label="Sequenza in gara"><header><div><h3>Primo rifornimento</h3>'+
-     '<p>'+esc(first.when)+' · '+esc(first.label)+'</p><small>'+esc(first.details)+'</small></div></header>'+
-     '<div class="race-checklist-layout"><div class="race-timeline">'+racePhase('Prima della partenza',r.before)+
-     '<section class="race-phase race-phase-active"><h3>In gara</h3>'+racePlanList(m)+'</section>'+
-     racePhase('Recupero',r.recovery)+'</div></div></section>';
-   }
-   return '<div class="race-page">'+hero+racePhases(r)+refillCountdown(r)+checklist+linked+raceVersionList(r)+
-    '<details class="race-options"><summary>Dettagli e altri piani gara</summary>'+
-    selection+metrics+(r.note?racePhase('Indicazioni concordate',r.note):'')+actions+'</details></div>';
-  }
   return card('Piano di rifornimento',selection+hero+checklist+metrics+(r.note?'<div class="race-note"><span class="eyebrow">Indicazioni concordate</span><p>'+esc(r.note)+'</p></div>':'')+linked+raceVersionList(r)+actions);
  }
  /* Sulla home dell'atleta: la gara si annuncia con il conto alla rovescia e un

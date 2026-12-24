@@ -313,13 +313,6 @@
   }
 
   /* ---------------- dati personali dell'atleta ---------------- */
-  function consentOf(a) {
-    var rows = Array.isArray(a && a.consents) ? a.consents : [];
-    var last = rows[rows.length - 1];
-    if (!last) return { granted: null, at: null, version: '' };
-    return { granted: !!last.granted, at: last.at, version: last.version || '' };
-  }
-
   function athleteData(a) {
     if (!a || role() !== 'atleta') return '';
     return '<section class="card profile-card"><div class="card-head"><h2>Dati, note e privacy</h2></div>' +

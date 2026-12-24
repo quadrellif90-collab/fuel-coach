@@ -29,7 +29,7 @@ test('all’avvio si applica la tavolozza sola, senza data-theme né modalità d
   assert.equal(b.attrs['data-theme'], undefined, 'data-theme non si scrive più');
   assert.equal(b.attrs['data-workspace'], undefined, 'non c’è il tema della scheda');
   assert.equal(b.storage.has('fc_theme'), false, 'la vecchia preferenza chiaro/scuro non si scrive');
-  assert.equal(b.theme.workspace(), 'classic');
+  assert.equal(typeof b.theme.workspace, 'undefined', 'il vecchio nome della tavolozza non c’è più');
   assert.equal(typeof b.theme.setMode, 'undefined', 'la scelta chiaro/scuro/automatico non c’è più');
   assert.equal(typeof b.theme.preference, 'undefined', 'la preferenza chiaro/scuro/automatico non c’è più');
   assert.equal(typeof b.theme.setWorkspace, 'undefined', 'il tema di ogni scheda non c’è più');

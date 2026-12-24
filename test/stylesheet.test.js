@@ -39,7 +39,7 @@ test('app.css esiste, è l’unico foglio e ha i token in cima', function () {
   ['--bg:', '--panel:', '--accent:', '--gold:', '--ink:', '--muted:'].forEach(function (key) {
     assert.ok(tokens.includes(key), 'manca il token di colore ' + key);
   });
-  ['--s1:4px', '--s2:8px', '--s4:16px', '--s6:32px', '--s8:64px'].forEach(function (key) {
+  ['--s1:4px', '--s2:8px', '--s4:16px', '--s6:32px'].forEach(function (key) {
     assert.ok(tokens.includes(key), 'manca la scala di spazi ' + key);
   });
   ['--fs-xs:', '--fs-sm:', '--fs-label:', '--fs-body:', '--fs-md:', '--fs-lg:', '--fs-xl:'].forEach(function (key) {
@@ -60,7 +60,7 @@ test('i blocchi stanno in ordine: struttura, componenti, schede', function () {
   assert.match(css, /\.app\{display:grid;grid-template-columns:262px/, 'manca la struttura della pagina');
   assert.match(css, /\.btn\.sm\{min-height:44px/, 'mancano i comandi secondari nel blocco Componenti');
   assert.match(css, /\.review-meals \.review-meal-icon/, 'mancano le schede nel blocco Schede');
-  assert.match(css, /\.cal-macro::before/, 'mancano le viste condivise nel blocco Schede');
+  assert.match(css, /\.race-timeline \.race-phase-active::before \{ background: var\(--accent\); border-color: var\(--accent\); \}/, 'mancano le viste condivise nel blocco Schede');
 });
 
 test('il server, il service worker e l’immagine usano il foglio unico', function () {

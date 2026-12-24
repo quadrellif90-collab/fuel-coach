@@ -77,18 +77,19 @@ senza comandi doppi né stili propri delle schede. Dal 5.151.0 anche il pannello
 dello staff (banco di lavoro, revisione, calendario condiviso, impostazioni e
 amministrazione) usa la stessa grafica: barra laterale scura con le voci del
 ruolo, riepiloghi, elenchi, tabelle, moduli e finestre della stessa forma,
-senza riquadri, colori o stili in linea propri delle viste.
+senza riquadri, colori o stili in linea propri delle viste. Dal 5.152.0 il
+foglio tiene solo le regole vive: classi, id e token senza uso sono tolti, con
+un controllo statico che ferma la build se rientrano (`scripts/audit-unused.js`).
 
 | Ruolo | Token | Uso |
 |---|---|---|
 | Fondo / superficie | `--bg`, `--card`, `--field` | pagina, schede, campi |
 | Testo | `--ink`, `--muted` | titoli e testi secondari |
 | Azione | `--accent`, `--accent-soft`, `--accent-ink` | pulsanti, stato attivo, focus |
-| Riferimento | `--navy`, `--navy-soft`, `--navy-line` | collegamenti, testi di riferimento |
+| Riferimento | `--navy` | collegamenti, testi di riferimento |
 | Esito | `--ok`, `--gold`, `--danger` e i relativi `-soft` | badge, avvisi, errori |
 | Struttura | `--line`, `--line-strong`, `--shadow`, `--shadow-lg` | separatori e profondità (ombre dalla tavolozza) |
 | Barra laterale | `--studio-rail`… | segue `--panel`, `--panel-ink`, `--panel-muted`, `--panel-line`, `--panel-2` |
-| Fondo romano | `--roman-line`, `--roman-glow` | trama di lastre e luce in alto |
 | Movimento | `--ease` = `cubic-bezier(.2,.7,.2,1)` | unica curva per transizioni |
 
 Il blu di Roma è l'unico colore in più della tavolozza, come oro, verde e rosso
@@ -169,7 +170,7 @@ vivi, fili e comandi in mono sono invece allineati al sistema.
 
 ### Aggiornamento 4.44.46 — sobrietà e gerarchia
 
-- **Spazi su scala 4/8** (`--s1` = 4 px … `--s7` = 48 px): testata, schede,
+- **Spazi su scala 4/8** (`--s1` = 4 px … `--s6` = 32 px): testata, schede,
   righe e moduli seguono lo stesso ritmo verticale.
 - **Superfici piatte** separate da `1px var(--line)`, non da ombre: la profondità
   resta solo su finestre e barra inferiore (`--shadow`, `--shadow-lg`). La tessera

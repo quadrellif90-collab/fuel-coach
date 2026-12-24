@@ -36,11 +36,6 @@ function ensureState(state) {
   return state;
 }
 
-function athleteIdsOf(state, athlete) {
-  if (!athlete) return [];
-  return [athlete.id];
-}
-
 function visibleTo(state, event, athleteId) {
   if (!event) return false;
   if (!athleteId) return true;
