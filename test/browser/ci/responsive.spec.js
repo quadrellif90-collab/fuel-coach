@@ -260,7 +260,7 @@ test('la tavolozza è una sola e le schermate dello staff restano utilizzabili',
     accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
     gold: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()
   }));
-  expect(palette).toEqual({ bg: '#FDFBF7', panel: '#0D1826', accent: '#4C6427', gold: '#855200' });
+  expect(palette).toEqual({ bg: '#EEF3F5', panel: '#001319', accent: '#0066B3', gold: '#92400E' });
 
   for (const [id, label] of [['atleti', 'Atleti'], ['calendario', 'Calendario'], ['inbox', 'Inbox']]) {
     await page.locator('#nav [data-nav="' + id + '"]').click();
@@ -287,5 +287,5 @@ test('la tavolozza è una sola e le schermate dello staff restano utilizzabili',
   await page.reload();
   await page.locator('#view-admin .kv').first().waitFor();
   const after = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-  expect(after).toBe('#FDFBF7');
+  expect(after).toBe('#EEF3F5');
 });

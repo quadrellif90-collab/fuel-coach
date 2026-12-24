@@ -24,18 +24,20 @@ const beyondTokens = css.replace(rootBlock, '');
 
 test('i token derivati restano sobri, leggibili e seguono la tavolozza', function () {
   const tokens = theme.tokens(theme.DEFAULT_PALETTE);
-  assert.equal(tokens['bg'], theme.mix('#F2E8D5', '#FFFFFF', 0.82), 'lo sfondo non è il panna del tema chiaro');
-  assert.equal(tokens['panel'], theme.mix('#13253A', '#000000', 0.34), 'il pannello non è il blu notte del tema scuro');
-  assert.equal(tokens['accent'], '#4C6427', 'l’accento non è il verde dell’atleta');
-  assert.equal(tokens['gold'], '#855200', 'l’oro non è quello del banco di lavoro');
+  assert.equal(tokens['bg'], '#EEF3F5', 'lo sfondo non è il fondo carta di Pedale');
+  assert.equal(tokens['panel'], '#001319', 'il pannello non è il nero della scritta');
+  assert.equal(tokens['accent'], '#0066B3', 'l’accento non è il blu cyano di Pedale');
+  assert.equal(tokens['gold'], '#92400E', 'gli avvisi non sono dell’ambra di Pedale');
+  assert.equal(tokens['cyan'], '#1DBECF', 'manca il turchese del club');
+  assert.equal(tokens['verde'], '#00FABC', 'manca il verde del club');
   assert.deepEqual(theme.warnings(theme.DEFAULT_PALETTE), [], 'la tavolozza di casa produce avvisi di contrasto');
   [['accent-dark', 'accent-soft'], ['notice-ink', 'notice-bg'], ['accent-dark', 'alt-bg'], ['muted', 'bg'], ['ink', 'bg']].forEach(function (pair) {
     const ratio = theme.contrast(tokens[pair[0]], tokens[pair[1]]);
     assert.ok(ratio >= 4.5, pair[0] + ' su ' + pair[1] + ' = ' + ratio.toFixed(2) + ':1');
   });
   /* Le ombre seguono l'inchiostro della tavolozza, non un blu fisso. */
-  assert.match(tokens['shadow'], /^0 1px 2px rgba\(19,37,58,/);
-  assert.match(tokens['shadow-lg'], /^0 18px 50px -20px rgba\(19,37,58,/);
+  assert.match(tokens['shadow'], /^0 1px 2px rgba\(0,19,25,/);
+  assert.match(tokens['shadow-lg'], /^0 24px 48px -24px rgba\(0,19,25,/);
   const changed = theme.tokens({ cream: '#F4ECDD', red: '#305899', charcoal: '#2A2C2E' });
   assert.notEqual(changed['shadow'], tokens['shadow'], 'le ombre non seguono la tavolozza');
   ['glass', 'glass-strong', 'glass-panel', 'glass-line', 'glass-hi'].forEach(function (key) {
@@ -43,14 +45,14 @@ test('i token derivati restano sobri, leggibili e seguono la tavolozza', functio
   });
 });
 
-test('il foglio non scrive più colori fissi né gradienti fuori dalla tavolozza', function () {
+test('il foglio non scrive più i colori delle tavolozze vecchie', function () {
   ['#ffcf69', '#f2b45a', 'rgba(180,42,36', 'rgba(23,107,69', 'rgba(18,26,22', 'rgba(12,20,16', '#6c7570', 'ui-serif', 'Georgia, serif', 'Georgia,serif'].forEach(function (dead) {
     assert.ok(!beyondTokens.includes(dead), 'resta il colore fisso ' + dead);
   });
-  assert.doesNotMatch(beyondTokens, /linear-gradient\(/, 'resta un gradiente su superfici, pulsanti o barre');
+  assert.match(css, /linear-gradient\(160deg,var\(--glass-strong\),var\(--glass\)\)/, 'mancano le superfici in vetro del tema Pedale');
   assert.match(css, /\.bar>i\{[^}]*background:var\(--accent\)/, 'la barra di avanzamento non è dell’accento');
   assert.match(css, /\.bar\.over>i\{background:var\(--gold\)\}/, 'la barra oltre l’obiettivo non è dell’oro');
-  /* La barra laterale segue il pannello della tavolozza sola. */
+  /* La barra laterale segue il pannello della tavolozza. */
   ['--studio-rail:var(--panel)', '--studio-rail-ink:var(--panel-ink)', '--studio-rail-muted:var(--panel-muted)',
     '--studio-rail-line:var(--panel-line)', '--studio-rail-hover:var(--panel-2)', '--studio-rail-active:var(--panel-2)',
     '--studio-rail-accent:var(--panel-accent)'].forEach(function (token) {
@@ -78,7 +80,7 @@ test('il piano gara offline porta la tavolozza sola, non il vecchio verde e oro'
   const start = product.indexOf('function raceOfflinePage(r)');
   const end = product.indexOf('function bindRacePage', start);
   const page = product.slice(start, end);
-  ['#FDFBF7', '#13253A', '#0D1826', '#4C6427', '#855200'].forEach(function (colour) {
+  ['#EEF3F5', '#001319', '#1DBECF', '#0066B3'].forEach(function (colour) {
     assert.ok(page.includes(colour), 'manca ' + colour + ' nel piano gara offline');
   });
   ['#f7eedb', '#102f27', '#ffdf88', '#245a46', '#aeaa93', '#a85808'].forEach(function (old) {

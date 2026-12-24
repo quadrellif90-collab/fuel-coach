@@ -49,6 +49,7 @@ COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-co
 COPY readiness.js security.js securitytxt.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
 COPY activity-load.js operational-day.js fueling-plan.js carb-codes.js product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js assistant.js webauthn.js fieldcrypto.js push.js offsite.js admin-reset.js ./
 COPY scripts ./scripts
+COPY fonts ./fonts
 COPY roadmap.js ./
 COPY ops/Passaggio-Fuel-Coach.md ops/
 COPY routes ./routes

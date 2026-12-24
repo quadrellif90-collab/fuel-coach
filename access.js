@@ -290,9 +290,10 @@ function generatePassword(length) {
 }
 
 /* ---------------- impostazioni operative ---------------- */
-/* I tre colori di base della tavolozza sola: panna (fondo), verde (accento) e
-   blu notte (pannello). Tutte le altre tinte si ricavano da questi (vedi theme.js). */
-const DEFAULT_THEME = Object.freeze({ cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' });
+/* I tre colori di base della tavolozza Pedale Bellariese: fondo carta freddo,
+   blu cyano dell'accento e nero della scritta. Tutte le altre tinte si ricavano
+   da questi (vedi theme.js). */
+const DEFAULT_THEME = Object.freeze({ cream: '#EEF3F5', red: '#0066B3', charcoal: '#001319' });
 const THEME_KEYS = ['cream', 'red', 'charcoal'];
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -302,6 +303,7 @@ function normalizeTheme(raw) {
     const value = raw && typeof raw[key] === 'string' ? raw[key].trim() : '';
     out[key] = HEX_COLOR.test(value) ? value.toUpperCase() : DEFAULT_THEME[key];
   });
+  if (out.cream === '#F2E8D5' && out.red === '#4C6427' && out.charcoal === '#13253A') return { ...DEFAULT_THEME };
   if (out.cream === '#F2E8D5' && out.red === '#A3261E' && out.charcoal === '#1A2331') return { ...DEFAULT_THEME };
   if (out.cream === '#E8F0F6' && out.red === '#00675F' && out.charcoal === '#13253A') return { ...DEFAULT_THEME };
   return out;

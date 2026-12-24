@@ -1,12 +1,10 @@
 'use strict';
 
-/* La tavolozza sola: al posto della scelta chiaro/scuro e dei sei temi delle
-   schede resta una tavolozza sola che tiene il meglio di ognuno — il fondo
-   panna del tema chiaro, il pannello blu notte del tema scuro, l'accento del
-   tema atleta e l'oro del banco di lavoro. Si tolgono data-theme, il comando
-   «Temi», la scelta chiaro/scuro/automatico e il tema di ogni scheda; i tre
-   colori si cambiano ancora dal pannello «Colori del sito» e il contrasto di
-   testo, etichette e avvisi resta sopra 4,5:1. */
+/* La tavolozza Pedale Bellariese: fondo carta freddo, blu cyano dell'accento e
+   nero della scritta, con turchese e verde del club come accenti di marca. Si
+   tolgono data-theme, il comando «Temi», la scelta chiaro/scuro/automatico e il
+   tema di ogni scheda; i tre colori si cambiano ancora dal pannello «Colori del
+   sito» e il contrasto di testo, etichette e avvisi resta sopra 4,5:1. */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,14 +21,16 @@ const html = read('index.html');
 const css = read('app.css');
 const health = read('extras-health.js');
 
-test('i tre colori di base sono panna, verde del tema atleta e blu notte', function () {
-  assert.deepEqual(theme.DEFAULT_PALETTE, { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' },
-    'la tavolozza sola non tiene il panna, il verde dell’atleta e il blu notte');
+test('i tre colori di base sono la tavolozza Pedale Bellariese', function () {
+  assert.deepEqual(theme.DEFAULT_PALETTE, { cream: '#EEF3F5', red: '#0066B3', charcoal: '#001319' },
+    'la tavolozza non tiene il fondo carta, il blu cyano e il nero di Pedale');
   const tokens = theme.tokens(theme.DEFAULT_PALETTE);
-  assert.equal(tokens['bg'], theme.mix('#F2E8D5', '#FFFFFF', 0.82), 'lo sfondo non è il panna del tema chiaro');
-  assert.equal(tokens['panel'], theme.mix('#13253A', '#000000', 0.34), 'il pannello non è il blu notte del tema scuro');
-  assert.equal(tokens['accent'], '#4C6427', 'l’accento non è quello del tema atleta');
-  assert.equal(tokens['gold'], '#855200', 'l’oro non è quello del banco di lavoro');
+  assert.equal(tokens['bg'], '#EEF3F5', 'lo sfondo non è il fondo carta di Pedale');
+  assert.equal(tokens['panel'], '#001319', 'il pannello non è il nero della scritta');
+  assert.equal(tokens['accent'], '#0066B3', 'l’accento non è il blu cyano di Pedale');
+  assert.equal(tokens['gold'], '#92400E', 'gli avvisi non usano l’ambra di Pedale');
+  assert.equal(tokens['cyan'], '#1DBECF', 'manca il turchese di Pedale');
+  assert.equal(tokens['verde'], '#00FABC', 'manca il verde di Pedale');
 });
 
 test('testo, etichette e avvisi restano sopra 4,5:1 sulla tavolozza sola', function () {
@@ -73,7 +73,7 @@ test('si tolgono data-theme, il comando «Temi», la scelta chiaro/scuro/automat
   assert.doesNotMatch(html, /html\[data-theme/, 'index.html: restano le regole del tema scuro');
   assert.doesNotMatch(css, /data-theme/, 'app.css: resta data-theme');
   assert.doesNotMatch(css, /data-workspace/, 'app.css: resta il tema di ogni scheda');
-  assert.match(html, /<meta name="theme-color" content="#FDFBF7">/, 'manca la sola barra del browser con il fondo panna');
+  assert.match(html, /<meta name="theme-color" content="#EEF3F5">/, 'manca la barra del browser sul fondo carta di Pedale');
   assert.doesNotMatch(html, /prefers-color-scheme/, 'index.html: resta la scelta chiaro/scuro');
   assert.doesNotMatch(html, /html\[data-theme="dark"\]\{/, 'index.html: resta il blocco del tema scuro');
 });
@@ -92,5 +92,5 @@ test('theme.js non espone più modalità né temi, ma la tavolozza sola sì', fu
   assert.equal(typeof theme.workspaceInfo, 'undefined');
   assert.equal(typeof theme.refreshMode, 'undefined');
   assert.match(themeSource, /root\.FCTheme\.boot\(\);/);
-  assert.match(themeSource, /var DEFAULT_PALETTE = \{ cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' \};/);
+  assert.match(themeSource, /var DEFAULT_PALETTE = \{ cream: '#EEF3F5', red: '#0066B3', charcoal: '#001319' \};/);
 });

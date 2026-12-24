@@ -41,7 +41,7 @@ test('il fuoco non usa un verde estraneo alla tavolozza', function () {
 });
 
 test('il movimento ha un’unica curva e rispetta reduced-motion', function () {
-  assert.match(html, /--ease:cubic-bezier\(\.2,\.7,\.2,1\)/);
+  assert.match(html, /--ease:cubic-bezier\(\.2,\.8,\.2,1\)/);
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)\{/);
   assert.match(html, /scroll-behavior:auto!important/);
 });

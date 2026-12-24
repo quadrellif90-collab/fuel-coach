@@ -214,11 +214,12 @@ inventa.
 
 ### Colori del sito
 
-Tre soli colori di base — **panna** (sfondo), **rosso** (accento), **grigio
-scuro** (testo e menu). Tutte le altre tinte (bordi, testi secondari, tema
-scuro) si ricavano da questi e i contrasti vengono corretti in automatico. Si
-cambiano in **Impostazioni → Colori del sito**; "Ripristina" torna ai valori di
-fabbrica `#F2E8D5`, `#A3261E`, `#1A2331`.
+Tre soli colori di base — **fondo carta** (sfondo freddo), **blu PB** (accento)
+e **nero PB** (testo e menu). Tutte le altre tinte (bordi, testi secondari,
+superfici in vetro, avvisi) si ricavano da questi e i contrasti vengono corretti
+in automatico; il turchese e il verde di Pedale Bellariese restano gli accenti
+di marca. Si cambiano in **Impostazioni → Colori del sito**; "Ripristina" torna
+ai valori di fabbrica `#EEF3F5`, `#0066B3`, `#001319`.
 
 ---
 

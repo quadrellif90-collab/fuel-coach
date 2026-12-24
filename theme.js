@@ -19,12 +19,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* La tavolozza sola: il fondo panna del tema chiaro, l'accento del tema atleta
-     (verde) e il pannello blu notte del tema scuro. L'oro resta quello del
-     banco di lavoro. */
-  var DEFAULT_PALETTE = { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' };
-  /* Le tavolozze di casa di prima si leggono come la tavolozza sola. */
+  /* La tavolozza Pedale Bellariese: il fondo carta freddo, il blu cyano
+     dell'accento (--cyano-dark di Pedale) e il nero della scritta. Il turchese
+     e il verde del club restano i due accenti di marca. */
+  var DEFAULT_PALETTE = { cream: '#EEF3F5', red: '#0066B3', charcoal: '#001319' };
+  /* Le tavolozze di casa di prima si leggono come la tavolozza nuova. */
   var PREVIOUS_PALETTES = [
+    { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' },
     { cream: '#F2E8D5', red: '#A3261E', charcoal: '#1A2331' },
     { cream: '#E8F0F6', red: '#00675F', charcoal: '#13253A' }
   ];
@@ -102,29 +103,32 @@
     return onDark >= onWhite ? dark : WHITE;
   }
 
-  /* Variabili CSS (senza il prefisso --) della tavolozza sola. */
+  /* Variabili CSS (senza il prefisso --) della tavolozza Pedale Bellariese. */
   function tokens(base) {
     var p = normalizePalette(base);
-    /* Fondo panna del tema chiaro. */
-    var cream = mix(p.cream, WHITE, 0.82);
+    /* Fondo carta freddo e carta chiara per le superfici. */
+    var cream = p.cream;
     var card = mix(cream, WHITE, 0.9);
-    var inkColor = ensureContrast(p.charcoal, cream, 7, BLACK);
-    var accent = ensureContrast(p.red, cream, 4.5, BLACK);
-    /* Oro del banco di lavoro. */
-    var gold = '#855200';
-    var ok = '#2F6F4A';
-    var danger = '#9B1C1C';
-    /* Il blu di Roma: i collegamenti e i titoli lo usano, le azioni restano
-       dell'accento. Non è un quarto colore di base configurabile. */
-    var navy = '#1E3A5F';
-    /* Pannello blu notte del tema scuro. */
-    var panel = mix(p.charcoal, BLACK, 0.34);
+    var darkBg = luminance(cream) < 0.5;
+    var inkColor = ensureContrast(p.charcoal, cream, 7, darkBg ? WHITE : BLACK);
+    var accent = ensureContrast(p.red, cream, 4.5, darkBg ? WHITE : BLACK);
+    /* Avvisi e pericolo: ambra di Pedale per gli avvisi, rosso del club. */
+    var gold = '#92400E';
+    var ok = '#00695C';
+    var danger = '#A62C21';
+    /* Il blu cyano dei collegamenti e dei riferimenti. */
+    var navy = '#0066B3';
+    /* Pannello nero della scritta: la superficie scura di Pedale. */
+    var panel = p.charcoal;
+    /* I due accenti di marca di Pedale: turchese e verde. */
+    var cyan = '#1DBECF';
+    var verde = '#00FABC';
     var t = {};
 
     t['bg'] = cream;
     t['card'] = card;
     t['ink'] = inkColor;
-    t['muted'] = ensureContrast(mix(inkColor, cream, 0.32), cream, 4.5, inkColor);
+    t['muted'] = ensureContrast(mix(inkColor, cream, 0.32), cream, 4.5, darkBg ? WHITE : inkColor);
     t['line'] = mix(cream, p.charcoal, 0.12);
     t['line-strong'] = mix(cream, p.charcoal, 0.22);
     t['accent'] = accent;
@@ -132,6 +136,8 @@
     t['accent-soft'] = mix(cream, p.red, 0.10);
     t['accent-ink'] = readableOn(accent);
     t['hi'] = mix(p.red, WHITE, 0.45);
+    t['cyan'] = cyan;
+    t['verde'] = verde;
     t['hover'] = mix(cream, p.charcoal, 0.05);
     t['strong'] = mix(cream, p.charcoal, 0.22);
     t['tag-bg'] = mix(cream, p.charcoal, 0.08);
@@ -144,24 +150,23 @@
     t['notice-ink'] = mix(inkColor, cream, 0.18);
     t['notice-strong'] = mix(accent, BLACK, 0.22);
     t['panel'] = panel;
-    t['panel-2'] = mix(p.charcoal, BLACK, 0.1);
-    t['panel-line'] = mix(p.charcoal, cream, 0.1);
-    t['panel-ink'] = mix(cream, WHITE, 0.35);
+    t['panel-2'] = mix(panel, WHITE, 0.08);
+    t['panel-line'] = mix(panel, WHITE, 0.16);
+    t['panel-ink'] = mix(cream, WHITE, 0.72);
     t['panel-muted'] = ensureContrast(mix(cream, p.charcoal, 0.45), panel, 4.5, WHITE);
-    t['panel-accent'] = ensureContrast(mix(accent, WHITE, 0.3), panel, 4.5, WHITE);
-    /* Vetro: superfici traslucide ricavate dalla tavolozza sola. Le superfici
-       grandi sfocano ciò che sta dietro; i comandi portano solo il velo. */
-    t['glass'] = 'rgba(' + rgb(card).join(',') + ',.84)';
-    t['glass-strong'] = 'rgba(' + rgb(card).join(',') + ',.95)';
-    t['glass-panel'] = 'rgba(' + rgb(panel).join(',') + ',.94)';
-    t['glass-line'] = 'rgba(' + rgb(p.charcoal).join(',') + ',.16)';
-    t['glass-hi'] = 'rgba(' + rgb(WHITE).join(',') + ',.65)';
-    t['glow'] = mix(cream, p.red, 0.06);
-    t['glow-2'] = mix(cream, p.red, 0.045);
-    /* Ombre della tavolozza sola: il colore dell'inchiostro, non un blu fisso. */
+    t['panel-accent'] = ensureContrast(accent, panel, 4.5, WHITE);
+    /* Vetro: superfici traslucide bianche, filo scuro tenue, luce in alto. */
+    t['glass'] = 'rgba(255,255,255,.55)';
+    t['glass-strong'] = 'rgba(255,255,255,.78)';
+    t['glass-panel'] = 'rgba(' + rgb(panel).join(',') + ',.88)';
+    t['glass-line'] = 'rgba(' + rgb(p.charcoal).join(',') + ',.10)';
+    t['glass-hi'] = 'rgba(255,255,255,.72)';
+    t['glow'] = 'rgba(' + rgb(cyan).join(',') + ',.14)';
+    t['glow-2'] = 'rgba(' + rgb(verde).join(',') + ',.09)';
+    /* Ombre della tavolozza: il nero della scritta, non un blu fisso. */
     var inkRgb = rgb(inkColor).join(',');
-    t['shadow'] = '0 1px 2px rgba(' + inkRgb + ',.06), 0 10px 30px -12px rgba(' + inkRgb + ',.16)';
-    t['shadow-lg'] = '0 18px 50px -20px rgba(' + inkRgb + ',.32)';
+    t['shadow'] = '0 1px 2px rgba(' + inkRgb + ',.06), 0 18px 40px -24px rgba(' + inkRgb + ',.35)';
+    t['shadow-lg'] = '0 24px 48px -24px rgba(' + inkRgb + ',.55)';
     t['gold'] = gold;
     t['gold-soft'] = mix(cream, gold, 0.16);
     t['ok'] = ok;
@@ -176,10 +181,10 @@
   function warnings(base) {
     var p = normalizePalette(base);
     var out = [];
-    if (contrast(p.charcoal, p.cream) < 4.5) out.push('Il blu notte è poco leggibile sulla panna: il testo verrà scurito automaticamente.');
-    if (contrast(p.red, p.cream) < 3) out.push('Il verde ha poco contrasto con la panna: i pulsanti verranno scuriti automaticamente.');
-    if (luminance(p.cream) < 0.5) out.push('La panna è molto scura: scegli una tinta più chiara per lo sfondo.');
-    if (luminance(p.charcoal) > 0.25) out.push('Il blu notte è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
+    if (contrast(p.charcoal, p.cream) < 4.5) out.push('Il nero della scritta è poco leggibile sul fondo: il testo verrà scurito automaticamente.');
+    if (contrast(p.red, p.cream) < 3) out.push('Il blu dell’accento ha poco contrasto con il fondo: i pulsanti verranno scuriti automaticamente.');
+    if (luminance(p.cream) < 0.5) out.push('Il fondo è molto scuro: scegli una tinta più chiara per lo sfondo.');
+    if (luminance(p.charcoal) > 0.25) out.push('Il nero della scritta è piuttosto chiaro: il menu laterale potrebbe risultare poco contrastato.');
     /* Anche i token derivati e i colori di avviso: il testo piccolo deve
        restare sopra 4,5:1 sul suo sfondo. */
     var pairs = [

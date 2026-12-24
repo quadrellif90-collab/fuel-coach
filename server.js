@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.152.0';
+let APP_VERSION = '5.153.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9604,6 +9604,11 @@ const STATIC = {
   '/data.js': ['data.js', 'application/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'application/javascript; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
+  /* I caratteri del tema Pedale Bellariese, serviti da casa (nessuna CDN). */
+  '/fonts/manrope-latin-wght-normal.woff2': ['fonts/manrope-latin-wght-normal.woff2', 'font/woff2'],
+  '/fonts/barlow-condensed-latin-600-normal.woff2': ['fonts/barlow-condensed-latin-600-normal.woff2', 'font/woff2'],
+  '/fonts/barlow-condensed-latin-700-normal.woff2': ['fonts/barlow-condensed-latin-700-normal.woff2', 'font/woff2'],
+  '/fonts/barlow-condensed-latin-800-normal.woff2': ['fonts/barlow-condensed-latin-800-normal.woff2', 'font/woff2'],
   '/physio.js': ['physio.js', 'application/javascript; charset=utf-8'],
   '/recipes.js': ['recipes.js', 'application/javascript; charset=utf-8'],
   /* Porzioni a occhio (cucchiaio, tazza, palmo): le usa il diario dell'atleta. */

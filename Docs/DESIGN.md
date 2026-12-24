@@ -49,53 +49,58 @@ vengono persuasi). Aggiornata con la versione 4.44.53.
 - Dialoghi. Il titolo dà il nome alla finestra. Se un dialogo ne sostituisce un
   altro, la chiusura torna al pulsante che aveva aperto il primo.
 
-Un solo sistema, **minimal e sobrio**. La tavolozza è una sola: nasce da tre
-colori configurabili dall'amministratore — **panna** (`#F2E8D5`) per il fondo,
-**verde** (`#4C6427`) per l'accento e **blu notte** (`#13253A`) per il pannello
-— e da `theme.js`, che deriva tutti i token (fondo panna, pannello blu notte,
-oro del banco di lavoro, avvisi, ombre e barra laterale) e corregge
-automaticamente i contrasti. Non c'è più la scelta chiaro/scuro né un tema per
-scheda: `data-theme`, il comando «Temi» e il selettore dei temi sono tolti.
-Nessun colore nuovo viene scritto nei componenti: si usano sempre le variabili
-CSS, senza gradienti su marchio, comandi, barre e tessere. Dal 5.147.0 una sola
-famiglia di caratteri per titoli e testi (`--sans`), numeri in `--mono`
-tabulare, etichette di servizio maiuscole con la stessa spaziatura, raggi
-coerenti (`--r` per le schede, `--r-sm` per riquadri e comandi) e fuoco visibile
-anche sui riquadri che si aprono. Dal 5.148.0 il manifesto dell’app installata e
-le icone portano la stessa tavolozza (sfondo e tema `#FDFBF7`, icone `#4C6427`
-su panna) e gli script del corpo della pagina sono differiti (`defer`), con
-`theme.js` lasciato nella testata perché la tavolozza si applichi prima del
-primo disegno. Dal 5.149.0 anche le schede Piano, Diario e Allenamenti seguono
-la grafica sola: calendario e piano della settimana in righe che vanno a capo,
-diario con il modulo rapido e le voci una per riga, allenamenti con i grafici
-del foglio (griglia, etichette e token: Fitness `--accent`, Fatica `--gold`,
-Forma `--navy`) e le attività in righe al posto delle tabelle. Dal 5.150.0 anche
-Salute, Ricette, Messaggi e Profilo seguono la stessa grafica: un solo elenco
-salute per misure, esami e visite, ricette con ricerca e ingredienti in righe,
-thread e avvisi a capo, profilo con canali, Telegram, calendario e consenso,
-senza comandi doppi né stili propri delle schede. Dal 5.151.0 anche il pannello
-dello staff (banco di lavoro, revisione, calendario condiviso, impostazioni e
-amministrazione) usa la stessa grafica: barra laterale scura con le voci del
-ruolo, riepiloghi, elenchi, tabelle, moduli e finestre della stessa forma,
-senza riquadri, colori o stili in linea propri delle viste. Dal 5.152.0 il
-foglio tiene solo le regole vive: classi, id e token senza uso sono tolti, con
-un controllo statico che ferma la build se rientrano (`scripts/audit-unused.js`).
+Un solo sistema, **minimal e sobrio**. La tavolozza è quella di **Pedale
+Bellariese**: nasce da tre colori configurabili dall'amministratore — **fondo
+carta** (`#EEF3F5`) per lo sfondo, **blu PB** (`#0066B3`, il cyano scuro del
+club) per l'accento e **nero PB** (`#001319`, la scritta del club) per pannello
+e testo — e da `theme.js`, che deriva tutti i token (superfici in vetro chiaro,
+avvisi ambra, rosso del club, ombre e barra laterale) e corregge automaticamente
+i contrasti. Il turchese (`#1DBECF`) e il verde (`#00FABC`) di Pedale sono gli
+accenti di marca (`--cyan`, `--verde`). Non c'è più la scelta chiaro/scuro né un
+tema per scheda: `data-theme`, il comando «Temi» e il selettore dei temi sono
+tolti. Dal 5.153.0 il sito usa anche i caratteri e il layout del club: Manrope
+per i testi e Barlow Condensed maiuscolo per i titoli, serviti da casa senza
+CDN (`fonts/`), barra laterale nera da 252 px con la voce attiva turchese,
+testata dell'atleta scura, schede e comandi a pillola, superfici in vetro con
+luce in alto (`--glass`, `--glass-strong`, `--glass-hi`) e intestazioni di
+pagina con occhiello e titolo condensato. Dal 5.148.0 il manifesto dell’app
+installata e le icone portano la stessa tavolozza (sfondo e tema `#EEF3F5`,
+icone nero `#001319` e verde `#00FABC`) e gli script del corpo della pagina
+sono differiti (`defer`), con `theme.js` lasciato nella testata perché la
+tavolozza si applichi prima del primo disegno. Dal 5.149.0 anche le schede Piano,
+Diario e Allenamenti seguono la grafica sola: calendario e piano della settimana
+in righe che vanno a capo, diario con il modulo rapido e le voci una per riga,
+allenamenti con i grafici del foglio (griglia, etichette e token: Fitness
+`--accent`, Fatica `--gold`, Forma `--navy`) e le attività in righe al posto
+delle tabelle. Dal 5.150.0 anche Salute, Ricette, Messaggi e Profilo seguono la
+stessa grafica: un solo elenco salute per misure, esami e visite, ricette con
+ricerca e ingredienti in righe, thread e avvisi a capo, profilo con canali,
+Telegram, calendario e consenso, senza comandi doppi né stili propri delle
+schede. Dal 5.151.0 anche il pannello dello staff (banco di lavoro, revisione,
+calendario condiviso, impostazioni e amministrazione) usa la stessa grafica:
+barra laterale scura con le voci del ruolo, riepiloghi, elenchi, tabelle, moduli
+e finestre della stessa forma, senza riquadri, colori o stili in linea propri
+delle viste. Dal 5.152.0 il foglio tiene solo le regole vive: classi, id e token
+senza uso sono tolti, con un controllo statico che ferma la build se rientrano
+(`scripts/audit-unused.js`).
 
 | Ruolo | Token | Uso |
 |---|---|---|
 | Fondo / superficie | `--bg`, `--card`, `--field` | pagina, schede, campi |
 | Testo | `--ink`, `--muted` | titoli e testi secondari |
 | Azione | `--accent`, `--accent-soft`, `--accent-ink` | pulsanti, stato attivo, focus |
-| Riferimento | `--navy` | collegamenti, testi di riferimento |
+| Marca Pedale | `--cyan`, `--verde` | turchese e verde del club, accenti e voce attiva |
+| Riferimento | `--navy` | collegamenti, testi di riferimento (blu cyano del club) |
 | Esito | `--ok`, `--gold`, `--danger` e i relativi `-soft` | badge, avvisi, errori |
-| Struttura | `--line`, `--line-strong`, `--shadow`, `--shadow-lg` | separatori e profondità (ombre dalla tavolozza) |
+| Struttura | `--line`, `--line-strong`, `--shadow`, `--shadow-lg` | separatori e profondità (ombre dal nero della scritta) |
 | Barra laterale | `--studio-rail`… | segue `--panel`, `--panel-ink`, `--panel-muted`, `--panel-line`, `--panel-2` |
-| Movimento | `--ease` = `cubic-bezier(.2,.7,.2,1)` | unica curva per transizioni |
+| Movimento | `--ease` = `cubic-bezier(.2,.8,.2,1)` | unica curva per transizioni |
+| Caratteri | `--sans`, `--display`, `--mono` | Manrope, Barlow Condensed, cifre tabulari |
 
-Il blu di Roma è l'unico colore in più della tavolozza, come oro, verde e rosso
-degli esiti: **non è un quarto colore di base configurabile**. L'oro resta quello
-del banco di lavoro (`#855200`). Il vecchio verde del focus nel tema scuro è stato
-rimosso con la tavolozza sola.
+Il blu cyano è l'unico colore in più della tavolozza, come ambra e rosso degli
+esiti: **non è un quarto colore di base configurabile**. L'ambra degli avvisi
+(`#92400E`) e il rosso del club (`#A62C21`) restano fissi; turchese e verde
+sono i due accenti di marca di Pedale Bellariese.
 
 ### Redesign completo 4.44.52 — un solo blocco in fondo al foglio
 

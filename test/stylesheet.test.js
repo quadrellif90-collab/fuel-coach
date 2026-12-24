@@ -57,7 +57,7 @@ test('i blocchi stanno in ordine: struttura, componenti, schede', function () {
   assert.ok(struttura >= 0, 'manca il blocco Struttura');
   assert.ok(componenti > struttura, 'il blocco Componenti non viene dopo Struttura');
   assert.ok(schede > componenti, 'il blocco Schede non viene dopo Componenti');
-  assert.match(css, /\.app\{display:grid;grid-template-columns:262px/, 'manca la struttura della pagina');
+  assert.match(css, /\.app\{display:grid;grid-template-columns:252px/, 'manca la struttura della pagina');
   assert.match(css, /\.btn\.sm\{min-height:44px/, 'mancano i comandi secondari nel blocco Componenti');
   assert.match(css, /\.review-meals \.review-meal-icon/, 'mancano le schede nel blocco Schede');
   assert.match(css, /\.race-timeline \.race-phase-active::before \{ background: var\(--accent\); border-color: var\(--accent\); \}/, 'mancano le viste condivise nel blocco Schede');

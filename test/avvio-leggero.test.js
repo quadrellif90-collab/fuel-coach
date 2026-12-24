@@ -39,12 +39,12 @@ test('il manifesto e le icone dell’app installata usano la tavolozza sola', fu
   const manifest = JSON.parse(read('manifest.json'));
   const html = read('index.html');
   const meta = (html.match(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">/) || [])[1];
-  assert.equal(manifest.background_color, '#FDFBF7', 'lo sfondo dell’avvio resta il tema sparito');
+  assert.equal(manifest.background_color, '#EEF3F5', 'lo sfondo dell’avvio non è il fondo carta di Pedale');
   assert.equal(manifest.theme_color, meta, 'theme_color del manifesto e della pagina devono coincidere');
   const icons = JSON.stringify(manifest.icons || []);
-  assert.ok(icons.indexOf('%234C6427') >= 0, 'le icone non portano il verde dell’accento');
-  assert.ok(icons.indexOf('%23F2E8D5') >= 0, 'le icone non portano la panna della tavolozza');
-  assert.doesNotMatch(icons, /00675F|E8F0F6/, 'le icone portano ancora i colori del tema sparito');
+  assert.ok(icons.indexOf('%23001319') >= 0, 'le icone non portano il nero di Pedale');
+  assert.ok(icons.indexOf('%2300FABC') >= 0, 'le icone non portano il verde di Pedale');
+  assert.doesNotMatch(icons, /4C6427|F2E8D5|00675F|E8F0F6/, 'le icone portano ancora i colori vecchi');
 });
 
 test('l’anteprima per ruolo mette il nonce anche sugli script differiti', function () {

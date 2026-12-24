@@ -99,10 +99,10 @@ module.exports = async function athleteSmoke(page) {
     accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
     gold: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()
   }));
-  check(palette.bg === '#FDFBF7', 'Fondo panna della tavolozza sola');
-  check(palette.panel === '#0D1826', 'Pannello blu notte della tavolozza sola');
-  check(palette.accent === '#4C6427', 'Accento del tema atleta');
-  check(palette.gold === '#855200', 'Oro del banco di lavoro');
+  check(palette.bg === '#EEF3F5', 'Fondo carta di Pedale Bellariese');
+  check(palette.panel === '#001319', 'Pannello nero della scritta');
+  check(palette.accent === '#0066B3', 'Accento blu cyano di Pedale');
+  check(palette.gold === '#92400E', 'Ambra degli avvisi');
   await page.reload();
   await page.locator('.athlete-nav').waitFor();
   check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()) === palette.bg, 'La tavolozza resta dopo reload');

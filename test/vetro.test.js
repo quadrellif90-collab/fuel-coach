@@ -25,13 +25,13 @@ test('il vetro viene dalla tavolozza sola, con contrasti leggibili', function ()
   ['glass', 'glass-strong', 'glass-panel', 'glass-line', 'glass-hi'].forEach(function (key) {
     assert.match(tokens[key], /^rgba\(/, key + ' non è un velo rgba');
   });
-  assert.match(css, /--glass:rgba\(255,255,254,\.84\)/, 'manca il velo predefinito del foglio');
-  assert.match(css, /--glass-strong:rgba\(255,255,254,\.95\)/, 'manca il velo pieno del foglio');
-  assert.match(css, /--glass-panel:rgba\(13,24,38,\.94\)/, 'manca il velo del pannello');
-  assert.match(css, /--glass-line:rgba\(19,37,58,\.16\)/, 'manca il filo del vetro');
-  assert.match(css, /--glass-hi:rgba\(255,255,255,\.65\)/, 'manca il filo di luce');
+  assert.match(css, /--glass:rgba\(255,255,255,\.55\)/, 'manca il velo predefinito del foglio');
+  assert.match(css, /--glass-strong:rgba\(255,255,255,\.78\)/, 'manca il velo pieno del foglio');
+  assert.match(css, /--glass-panel:rgba\(0,19,25,\.88\)/, 'manca il velo del pannello');
+  assert.match(css, /--glass-line:rgba\(0,19,25,\.10\)/, 'manca il filo del vetro');
+  assert.match(css, /--glass-hi:rgba\(255,255,255,\.72\)/, 'manca il filo di luce');
   assert.match(css, /--glass-blur:blur\(18px\) saturate\(1\.5\)/, 'manca la sfocatura del vetro');
-  assert.match(css, /--r:20px; --r-sm:12px;/, 'i raggi del vetro non sono morbidi');
+  assert.match(css, /--r:16px; --r-sm:12px;/, 'i raggi del vetro non sono morbidi');
 });
 
 test('il blocco Vetro sta dopo le schede e prima della libreria', function () {
