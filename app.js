@@ -3854,9 +3854,9 @@
         m.items.map(function (it) {
           if (!it.food) return '';
           var alts = it.alts.length
-            ? '<div class="alt-row"><span class="hint" style="margin:0">oppure</span>' +
+            ? '<div class="alt-row"><span class="hint">oppure</span>' +
               it.alts.map(function (al) {
-                return '<span class="alt-btn" style="pointer-events:none">' + esc(al.food.name) + ' ' + al.grams + ' g</span>';
+                return '<span class="alt-btn alt-off">' + esc(al.food.name) + ' ' + al.grams + ' g</span>';
               }).join('') + '</div>'
             : '';
           return '<div class="item-row"><span class="fname">' + esc(it.food.name) + '</span>' +
@@ -3865,9 +3865,9 @@
       '</div>';
     }).join('');
 
-    return '<div class="card">' +
+    return '<section class="card plan-day">' +
       '<div class="day-head">' +
-        '<div><div class="section-title" style="margin:0">' + DAYS_FULL[i] + '</div><h2>' + esc(sc.name) + '</h2></div>' +
+        '<div><div class="section-title day-title">' + DAYS_FULL[i] + '</div><h2>' + esc(sc.name) + '</h2></div>' +
         '<span class="chip"><i class="dot" style="background:' + LOADS[sc.load].color + '"></i>' + LOADS[sc.load].label + '</span>' +
       '</div>' +
       '<div class="summary"><span class="big">' + r0(p.tot.kcal) + ' kcal</span>' +
@@ -3879,8 +3879,8 @@
         macroBox('Grassi', p.tot.fat, mt.f) +
       '</div>' +
       (sc.rule ? '<p class="hint">' + esc(sc.rule) + '</p>' : '') +
-      meals +
-    '</div>';
+      '<div class="plan-meals">' + meals + '</div>' +
+    '</section>';
   }
 
   function checkinCard(a) {

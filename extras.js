@@ -720,6 +720,16 @@
     return (new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay() + 6) % 7;
   }
 
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  /* Data a distanza di giorni da una data AAAA-MM-GG, sempre in UTC: il
+     cambio d'ora non sposta il giorno. */
+  function addDaysIso(date, delta) {
+    var parts = String(date || '').split('-').map(Number);
+    var day = new Date(Date.UTC(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + (Number(delta) || 0)));
+    return day.getUTCFullYear() + '-' + pad2(day.getUTCMonth() + 1) + '-' + pad2(day.getUTCDate());
+  }
+
   function planMonth(a) {
     var anchor = monthAnchor();
     var year = Number(anchor.slice(0, 4));
@@ -732,32 +742,58 @@
     var i;
     for (i = 0; i < pad; i += 1) cells.push('<div class="cal-day off" aria-hidden="true"></div>');
     for (i = 1; i <= total; i += 1) {
-      var date = anchor + '-' + (i < 10 ? '0' + i : i);
+      var date = anchor + '-' + pad2(i);
       var sc = dayScheme(a, weekdayOf(date), date);
+      var plan = sc ? FC.model.computeDay(a, sc) : null;
+      var meals = plan && plan.meals ? plan.meals.length : 0;
+      var meta = plan ? meals + (meals === 1 ? ' pasto · ' : ' pasti · ') + X.r0(plan.tot.kcal) + ' kcal' : '—';
       cells.push('<button type="button" class="cal-day' + (date === today ? ' today' : '') + '"' +
-        (date === selected ? ' aria-current="date" style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '') +
+        (date === selected ? ' aria-current="date"' : '') +
         ' data-x-pday="' + date + '"><span class="cal-num">' + i + '</span>' +
-        '<span style="display:block;font-size:11px;font-weight:600;line-height:1.25;margin-top:2px">' +
-          esc(sc ? sc.name : 'libero') + '</span>' +
-        '<span style="display:block;font-size:10px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums">' +
-          (sc ? X.r0(FC.model.dayTarget(a, sc)) + ' kcal' : '—') + '</span></button>');
+        '<span class="cal-day-name">' + esc(sc ? sc.name : 'libero') + '</span>' +
+        '<span class="cal-day-meta">' + esc(meta) + '</span></button>');
     }
     while (cells.length % 7) cells.push('<div class="cal-day off" aria-hidden="true"></div>');
-    return '<div class="card"><div class="card-head"><div><h2>Calendario del piano</h2>' +
+    return '<section class="card plan-month-card"><div class="card-head"><div><h2>Calendario del piano</h2>' +
         '<div class="hint">' + esc(monthLabel(anchor)) + ' · i pasti seguono il giorno della settimana</div></div>' +
-        '<div class="row" style="gap:4px">' +
+        '<div class="calendar-actions">' +
           '<button class="btn sm ghost" data-x-pmonth="-1" aria-label="Mese precedente">‹</button>' +
           '<button class="btn sm ghost" data-x-pmonth="0">Oggi</button>' +
           '<button class="btn sm ghost" data-x-pmonth="1" aria-label="Mese successivo">›</button>' +
         '</div></div>' +
       '<div class="cal-head">' + FC.DAYS.map(function (d) {
-        return '<span class="hint" style="margin:0;text-align:center">' + esc(d) + '</span>';
+        return '<span>' + esc(d) + '</span>';
       }).join('') + '</div>' +
       '<div class="cal-week">' + cells.join('') + '</div>' +
-      '<div class="row wrap" style="gap:8px;margin-top:12px;align-items:center">' +
+      '<div class="calendar-actions calendar-foot">' +
         '<button class="btn sm" data-act="printWeek">Stampa la settimana</button>' +
-        '<span class="hint" style="margin:0">Tocca un giorno per vedere i pasti.</span>' +
-      '</div></div>';
+        '<span class="hint">Tocca un giorno per vedere i pasti.</span>' +
+      '</div></section>';
+  }
+
+  /* Il piano della settimana: una riga per giorno, con i pasti del giorno e il
+     totale. Toccare un giorno lo sceglie come il calendario del mese. */
+  function planWeek(a) {
+    var selected = view.calDate || X.today();
+    var monday = addDaysIso(selected, -weekdayOf(selected));
+    var sunday = addDaysIso(monday, 6);
+    var thisMonday = addDaysIso(X.today(), -weekdayOf(X.today()));
+    var rows = FC.DAYS.map(function (name, index) {
+      var date = addDaysIso(monday, index);
+      var sc = dayScheme(a, index, date);
+      var plan = sc ? FC.model.computeDay(a, sc) : null;
+      var meals = plan && plan.meals ? plan.meals.map(function (meal) { return meal.name; }).filter(Boolean) : [];
+      return '<button type="button" class="plan-week-row' + (date === selected ? ' on' : '') + '"' +
+        ' aria-pressed="' + (date === selected ? 'true' : 'false') + '" data-x-pday="' + date + '">' +
+        '<span class="plan-week-day">' + esc(name) + '</span>' +
+        '<span class="plan-week-main"><span class="plan-week-name">' + esc(sc ? sc.name : 'Giorno libero') + '</span>' +
+          '<span class="plan-week-meals">' + (meals.length ? esc(meals.join(' · ')) : 'Nessun pasto assegnato') + '</span></span>' +
+        '<span class="plan-week-total">' + (plan ? X.r0(plan.tot.kcal) + ' kcal' : '—') + '</span></button>';
+    }).join('');
+    return '<section class="card plan-week-card"><div class="card-head"><div><h2>Piano della settimana</h2>' +
+        '<div class="hint">' + esc(X.dateLabel(monday)) + ' → ' + esc(X.dateLabel(sunday)) + ' · pasti e totale di ogni giorno</div></div>' +
+        '<span class="chip">' + (monday === thisMonday ? 'questa settimana' : 'settimana scelta') + '</span></div>' +
+      '<div class="plan-week">' + rows + '</div></section>';
   }
 
   /* Confronto fra la settimana corrente e una settimana passata del piano:
@@ -843,13 +879,12 @@
     var extra = (window.FCNutrition ? window.FCNutrition.trainingCard(a) + window.FCNutrition.shoppingCard(a) : '');
     var compare = weekCompareCard(a);
     var sc = dayScheme(a, index, view.calDate || X.today());
-    if (!sc) {
-      return planMonth(a) +
-        '<div class="card"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
+    var detail = sc
+      ? FC.render.roDay(a, sc, index)
+      : '<section class="card plan-day"><div class="card-head"><h2>' + FC.DAYS_FULL[index] + '</h2>' +
           '<span class="chip">giorno libero</span></div>' +
-          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></div>' + compare + extra;
-    }
-    return planMonth(a) + FC.render.roDay(a, sc, index) + compare + extra;
+          '<div class="empty-box">Il coach non ha assegnato un piano a questo giorno.</div></section>';
+    return planMonth(a) + planWeek(a) + detail + compare + extra;
   }
 
   /* ---- scheda: diario ---- */
@@ -871,19 +906,20 @@
   }
 
   function diaryEntryRow(l) {
-    return '<div class="list-row" style="padding:7px 0;flex-wrap:wrap"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
-        '<div class="hint" style="margin:0">' + (Number(l.kcal) || 0) + ' kcal · P ' +
+    return '<div class="diary-entry"><div class="grow"><b>' + esc(l.foodName) + '</b>' +
+        '<div class="diary-entry-macros">' + (Number(l.kcal) || 0) + ' kcal · P ' +
         FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
         (l.review ? ' · da rivedere' : '') +
         (l.source ? ' · ' + esc(l.source) : '') +
         (l.coachNote && l.coachNote.text ? ' · <b>dal coach:</b> ' + esc(l.coachNote.text) : '') + '</div></div>' +
-        '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi" style="max-width:78px">' +
-        '<span class="hint" style="margin:0 4px">g</span>' +
+        '<div class="diary-entry-amount">' +
+        '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi">' +
+        '<span class="hint">g</span>' +
         '<button class="btn ghost sm" data-x-foodlog-save="' + esc(l.id) + '">Salva</button>' +
         /* Una voce arrivata da un database esterno o scritta a mano (il piatto del
            ristorante) si salva una volta e torna nella ricerca dell'atleta. */
         (l.foodId || role() !== 'atleta' ? '' : '<button class="btn ghost sm" data-x-dish-save="' + esc(l.id) + '">Salva nei miei piatti</button>') +
-        '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div>';
+        '<button class="btn ghost sm danger" data-x-foodlog-del="' + esc(l.id) + '" aria-label="Elimina">×</button></div></div>';
   }
 
   function tabDiario(a) {
@@ -908,75 +944,83 @@
           '<span class="meal-kcal">' + X.r0(sub.kcal) + ' kcal · P ' + FC.util.num1(sub.p) +
           ' · C ' + FC.util.num1(sub.c) + ' · G ' + FC.util.num1(sub.fat) + '</span></div>' +
         items.map(diaryEntryRow).join('') +
-        '<button class="btn ghost sm" data-x-recipe-from-meal="' + esc(meal) + '" style="margin-top:6px">Crea una ricetta da questo pasto</button>' +
+        '<button class="btn ghost sm" data-x-recipe-from-meal="' + esc(meal) + '">Crea una ricetta da questo pasto</button>' +
       '</div>';
-    }).join('') || '<div class="empty">Nessun pasto registrato oggi.</div>';
+    }).join('') || '<div class="empty-box">Nessun pasto registrato oggi: usa il modulo rapido qui sopra o cerca un alimento.</div>';
 
-    return '<div class="card"><div class="card-head"><div><h2>Diario di oggi</h2>' +
+    var summary = '<section class="card diary-summary" aria-labelledby="diaryTodayTitle"><div class="card-head"><div><h2 id="diaryTodayTitle">Diario di oggi</h2>' +
         '<div class="hint">' + X.dateLabel(day) + ' · ' + X.r0(total.kcal) + ' kcal su ' + X.r0(target) + '</div></div>' +
         '<span class="chip">' + X.macroLine(total) + '</span></div>' +
       X.progressBar(total.kcal, target || 1) +
-      '</div>' +
+      '</section>';
 
-      '<div class="card"><div class="card-head"><h2>Aggiungi un alimento</h2>' +
+    var todayCard = '<section class="card diary-today" aria-labelledby="diaryMealsTitle"><div class="card-head"><h2 id="diaryMealsTitle">Pasti di oggi</h2>' +
+        '<span class="chip">' + logs.length + (logs.length === 1 ? ' voce' : ' voci') + '</span></div>' + mealsHtml + '</section>';
+
+    var addCard = '<section class="card diary-add" aria-labelledby="diaryAddTitle"><div class="card-head"><div><h2 id="diaryAddTitle">Aggiungi un alimento</h2>' +
+        '<div class="hint">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div></div>' +
         '<span class="chip ok">libreria + database online</span></div>' +
-        '<div class="row wrap" style="gap:8px">' +
-          '<input class="input grow" id="xFoodQuery" placeholder="Cerca: pasta, banana, yogurt greco…" autocomplete="off" style="max-width:320px">' +
-          '<select class="input" id="xFoodMeal" required style="max-width:190px" aria-label="Tipo pasto">' +
-            '<option value="">Pasto…</option>' +
-            DIARY_MEALS.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') +
-          '</select>' +
-          '<input class="input num" id="xFoodGrams" type="number" min="1" value="100" style="max-width:90px" aria-label="grammi">' +
-          '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
-        '</div>' +
-        '<form id="xBarcodeForm" class="row wrap" style="gap:8px;align-items:end;margin-top:12px">' +
-          '<label class="field"><span>Codice a barre</span><input class="input" id="xBarcodeCode" inputmode="numeric" maxlength="14" autocomplete="off" aria-describedby="xBarcodeStatus"></label>' +
-          '<button class="btn" type="submit">Cerca codice</button>' +
-          '<button class="btn ghost" type="button" data-x-barcode-scan>Scansiona barcode</button>' +
-        '</form><div id="xBarcodeStatus" class="hint" role="status"></div><div id="xBarcodeResult"></div>' +
-        '<div class="hint" style="margin-top:6px">La ricerca unisce la libreria del coach (fonti italiane) e Open Food Facts; se nessuna fonte risponde resta la libreria locale.</div>' +
-        '<div class="hint" style="margin-top:6px">Senza bilancia: nel risultato scegli «grammi» o una porzione a occhio (cucchiaio, tazza, palmo…). La stima è indicativa e la dose resta correggibile nel diario.</div>' +
-        '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
-        '<div id="xFoodResults" style="margin-top:10px"></div>' +
+      '<div class="diary-search-row">' +
+        '<label class="field grow"><span>Cerca alimento</span><input class="input" id="xFoodQuery" placeholder="pasta, banana, yogurt greco…" autocomplete="off"></label>' +
+        '<label class="field"><span>Tipo pasto</span><select class="input" id="xFoodMeal" required aria-label="Tipo pasto">' +
+          '<option value="">Pasto…</option>' +
+          DIARY_MEALS.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label class="field diary-grams"><span>Grammi</span><input class="input num" id="xFoodGrams" type="number" min="1" value="100" aria-label="grammi"></label>' +
+        '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
       '</div>' +
+      '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
+      '<form id="xBarcodeForm" class="diary-barcode">' +
+        '<label class="field"><span>Codice a barre</span><input class="input" id="xBarcodeCode" inputmode="numeric" maxlength="14" autocomplete="off" aria-describedby="xBarcodeStatus"></label>' +
+        '<button class="btn" type="submit">Cerca codice</button>' +
+        '<button class="btn ghost" type="button" data-x-barcode-scan>Scansiona barcode</button>' +
+      '</form><div id="xBarcodeStatus" class="hint" role="status"></div><div id="xBarcodeResult"></div>' +
+      '<p class="hint">Senza bilancia: nel risultato scegli «grammi» o una porzione a occhio (cucchiaio, tazza, palmo…). La stima è indicativa e la dose resta correggibile nel diario.</p>' +
+      '<div id="xFoodResults"></div>' +
+    '</section>';
 
-      '<div class="card"><div class="card-head"><h2>Pasti di oggi</h2><span class="hint" style="margin:0">' + logs.length + ' voci</span></div>' + mealsHtml + '</div>' +
+    var hydrationCard = '<section class="card" id="xHydrationCard"><div class="card-head"><h2>Idratazione</h2>' +
+        '<span class="chip">' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</span></div>' +
+      X.progressBar(hydration, hydrationGoal, true) +
+      '<div class="diary-actions">' +
+        '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
+        '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
+        '<button class="btn sm" data-x-hydration="750">+750 ml</button>' +
+      '</div></section>';
 
-      '<div class="card" id="xHydrationCard"><div class="card-head"><h2>Idratazione</h2><span class="chip">' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</span></div>' +
-        X.progressBar(hydration, hydrationGoal, true) +
-        '<div class="row wrap" style="gap:6px">' +
-          '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
-          '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
-          '<button class="btn sm" data-x-hydration="750">+750 ml</button>' +
-        '</div></div>' +
-
-      '<div class="card"><div class="card-head"><h2>Importa da un’altra app</h2>' +
+    var importCard = '<section class="card diary-import"><div class="card-head"><div><h2>Importa da un’altra app</h2>' +
+        '<div class="hint">MyFitnessPal e gli altri diari non offrono un’API pubblica: si importa l’export CSV (MyFitnessPal → Impostazioni → Esporta dati) oppure si collega un’automazione con il token personale.</div></div>' +
         '<span class="chip">MyFitnessPal, Cronometer, Yazio</span></div>' +
-        '<p class="hint">MyFitnessPal e gli altri diari non offrono un’API pubblica: si importa l’export CSV (MyFitnessPal → Impostazioni → Esporta dati) oppure si collega un’automazione con il token personale.</p>' +
-        '<div class="grid" style="gap:8px">' +
-          '<label class="field"><span>App di origine</span><select class="input" id="xImportSource" style="max-width:220px">' +
-            '<option value="mfp">MyFitnessPal</option><option value="cronometer">Cronometer</option>' +
-            '<option value="yazio">Yazio</option><option value="altro">Altro CSV</option></select></label>' +
-          '<label class="field"><span>File del diario</span><input type="file" id="xImportFile" accept=".csv,.txt" class="input"></label>' +
+      '<div class="diary-import-grid">' +
+        '<label class="field"><span>App di origine</span><select class="input" id="xImportSource">' +
+          '<option value="mfp">MyFitnessPal</option><option value="cronometer">Cronometer</option>' +
+          '<option value="yazio">Yazio</option><option value="altro">Altro CSV</option></select></label>' +
+        '<label class="field"><span>File del diario</span><input type="file" id="xImportFile" accept=".csv,.txt" class="input"></label>' +
+        '<div class="diary-actions">' +
           '<button class="btn" data-x-diary-import="1">Importa file</button>' +
           '<button class="btn ghost" data-x-ingest-token="1">Token per automazioni</button>' +
         '</div>' +
-        '<div id="xImportResult" class="hint" style="margin-top:8px"></div>' +
-        '<div class="chan-pills" style="margin-top:10px">' +
-          '<span class="chan-pill">Health Auto Export → token</span>' +
-          '<span class="chan-pill">Garmin/Strava → allenamenti</span>' +
-        '</div></div>' +
-      '<div class="card"><div class="card-head"><h2>Esporta il diario</h2>' +
+      '</div>' +
+      '<div id="xImportResult" class="hint" role="status"></div>' +
+      '<div class="chan-pills">' +
+        '<span class="chan-pill">Health Auto Export → token</span>' +
+        '<span class="chan-pill">Garmin/Strava → allenamenti</span>' +
+      '</div></section>';
+
+    var exportCard = '<section class="card diary-export"><div class="card-head"><h2>Esporta il diario</h2>' +
         '<span class="chip">CSV</span></div>' +
-        '<p class="hint">Il file porta le voci del mese scelto, una riga per voce: data, pasto, alimento, grammi, calorie, proteine, carboidrati e grassi. Solo le voci di questo diario; il diario non cambia.</p>' +
-        '<div class="row wrap" style="gap:8px;align-items:end">' +
-          '<label class="field"><span>Mese da esportare</span><input class="input" id="xExportMonth" type="month" value="' + esc(day.slice(0, 7)) + '" placeholder="AAAA-MM" maxlength="7" autocomplete="off"></label>' +
-          '<button class="btn" data-x-diary-export="1">Esporta CSV</button>' +
-        '</div></div>' +
-      '<div class="card"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
+      '<p class="hint">Il file porta le voci del mese scelto, una riga per voce: data, pasto, alimento, grammi, calorie, proteine, carboidrati e grassi. Solo le voci di questo diario; il diario non cambia.</p>' +
+      '<div class="diary-export-row">' +
+        '<label class="field"><span>Mese da esportare</span><input class="input" id="xExportMonth" type="month" value="' + esc(day.slice(0, 7)) + '" placeholder="AAAA-MM" maxlength="7" autocomplete="off"></label>' +
+        '<button class="btn" data-x-diary-export="1">Esporta CSV</button>' +
+      '</div></section>';
+
+    var calendarCard = '<section class="card diary-calendar"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
         '<span class="chip">si aggiorna da sé</span></div>' +
-        '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
-        '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></div>' +
+      '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
+      '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></section>';
+
+    return summary + todayCard + addCard + hydrationCard + importCard + exportCard + calendarCard +
       (window.FCAssistants ? window.FCAssistants.card(a) : '');
   }
 
@@ -985,47 +1029,71 @@
     var physio = window.FCPhysio;
     var activities = (a.activities || []).slice().sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
     var volume = physio ? physio.weeklyVolume(activities, 8) : [];
-    var chart = physio ? physio.barChart({ rows: volume, label: 'Volume settimanale per sport' }) : '';
+    var volumeChart = physio && volume.length
+      ? physio.barChart({ rows: volume, label: 'Volume settimanale per sport' })
+      : '<div class="chart-empty">Nessuna attività sincronizzata: quando ne arriva una, qui compare il volume delle ultime otto settimane.</div>';
     var fitness = physio ? physio.fitnessFatigue(a.wellness, activities, 56) : [];
-    var loadChart = fitness.length
+    var loadChart = physio && fitness.length
       ? physio.lineChart({
-        label: 'Fitness e fatica',
-        height: 170,
+        label: 'Forma e fatica delle ultime otto settimane',
+        height: 190,
         series: [
           { name: 'Fitness', color: 'var(--accent)', points: fitness.map(function (d) { return { x: d.x, y: d.ctl }; }), area: true },
-          { name: 'Fatica', color: 'var(--gold)', points: fitness.map(function (d) { return { x: d.x, y: d.atl }; }) }
+          { name: 'Fatica', color: 'var(--gold)', points: fitness.map(function (d) { return { x: d.x, y: d.atl }; }) },
+          { name: 'Forma', color: 'var(--navy)', points: fitness.map(function (d) { return { x: d.x, y: d.form }; }) }
         ]
       })
+      : '<div class="chart-empty">Servono attività o dati di recupero per disegnare forma e fatica.</div>';
+    var latest = fitness.length ? fitness[fitness.length - 1] : null;
+    var formSummary = latest
+      ? '<div class="chart-summary">' +
+          '<div class="kpi"><span>Fitness</span><b>' + FC.util.num1(latest.ctl) + '</b><em>media 42 giorni</em></div>' +
+          '<div class="kpi"><span>Fatica</span><b>' + FC.util.num1(latest.atl) + '</b><em>media 7 giorni</em></div>' +
+          '<div class="kpi"><span>Forma</span><b>' + FC.util.num1(latest.form) + '</b><em>fitness − fatica</em></div>' +
+        '</div>'
       : '';
 
-    return '<div class="card"><div class="card-head"><h2>Volume di allenamento</h2>' +
+    return '<section class="card chart-card"><div class="card-head"><div><h2>Volume di allenamento</h2>' +
+        '<div class="hint">Minuti per settimana, divisi per sport: le ultime otto settimane con attività.</div></div>' +
         '<span class="chip">' + (activities.length ? 'ultime 8 settimane' : 'nessun dato') + '</span></div>' +
-        chart +
-        '<div class="chart-legend"><span><i style="background:var(--accent)"></i>Ciclismo</span>' +
-        '<span><i style="background:var(--gold)"></i>Corsa</span><span><i style="background:var(--line-strong)"></i>Altro</span></div>' +
-      '</div>' +
-      (loadChart ? '<div class="card"><div class="card-head"><h2>Forma e fatica</h2><span class="hint" style="margin:0">calcolate dai carichi</span></div>' + loadChart + '</div>' : '') +
-      '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
+        '<div class="chart-body">' + volumeChart + '</div>' +
+        '<div class="chart-legend"><span><i class="legend-accent"></i>Ciclismo</span>' +
+        '<span><i class="legend-gold"></i>Corsa</span><span><i class="legend-line"></i>Altro</span></div>' +
+      '</section>' +
+      '<section class="card chart-card"><div class="card-head"><div><h2>Forma e fatica</h2>' +
+        '<div class="hint">Fitness (media dei carichi a 42 giorni), fatica (a 7 giorni) e forma: la differenza fra le due.</div></div>' +
+        '<span class="chip">calcolate dai carichi</span></div>' +
+        formSummary +
+        '<div class="chart-body">' + loadChart + '</div>' +
+        '<div class="chart-legend"><span><i class="legend-accent"></i>Fitness</span>' +
+        '<span><i class="legend-gold"></i>Fatica</span><span><i class="legend-navy"></i>Forma</span></div>' +
+      '</section>' +
+      '<section class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
         '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
         FC.render.integrations(a) +
-      '</div>' +
-      '<div class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="hint" style="margin:0">' + activities.length + '</span></div>' +
-        (activities.length ? activityTable(activities) : '<div class="empty">Nessuna attività sincronizzata.</div>') +
-      '</div>';
+      '</section>' +
+      '<section class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="chip">' + activities.length + '</span></div>' +
+        (activities.length ? activityRows(activities) : '<div class="empty-box">Nessuna attività sincronizzata: collegate Garmin, Strava o Intervals.icu per vederle qui.</div>') +
+      '</section>';
   }
 
-  function activityTable(list) {
-    return '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Sport</th><th>Durata</th><th>Distanza</th><th>FC</th><th>Decisione coach</th></tr></thead><tbody>' +
-      list.slice(0, 60).map(function (act) {
-        var review = act.review && act.review.decision === 'keep' ? 'piano confermato' : (act.review && act.review.decision === 'adapt' ? 'da adattare' : '—');
-        return '<tr><td>' + esc(act.date || '') + '</td><td>' + esc(act.name || '') + '</td>' +
-          '<td>' + esc(act.sport || act.type || '') + '</td>' +
-          '<td>' + (act.duration ? X.r0(act.duration) + ' min' : '—') + '</td>' +
-          '<td>' + (act.distance ? FC.util.num1(act.distance) + ' km' : '—') + '</td>' +
-          '<td>' + (act.avgHr ? act.avgHr : '—') + '</td>' +
-          '<td>' + esc(review) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+  /* Le attività sincronizzate in righe che vanno a capo: data, nome e sport
+     davanti, i numeri e la decisione del coach come pillole compatte. */
+  function activityRows(list) {
+    return '<div class="activity-list">' + list.slice(0, 60).map(function (act) {
+      var review = act.review && act.review.decision === 'keep' ? 'piano confermato' : (act.review && act.review.decision === 'adapt' ? 'da adattare' : '');
+      return '<div class="activity-row">' +
+        '<div class="activity-main"><b class="activity-name">' + esc(act.name || act.sport || act.type || 'Attività') + '</b>' +
+          '<span class="activity-meta">' + esc(X.dateLabel(act.date) || act.date || '') +
+            (act.sport || act.type ? ' · ' + esc(act.sport || act.type) : '') + '</span></div>' +
+        '<div class="activity-figures">' +
+          (act.duration ? '<span class="chip">' + X.r0(act.duration) + ' min</span>' : '') +
+          (act.distance ? '<span class="chip">' + FC.util.num1(act.distance) + ' km</span>' : '') +
+          (act.avgHr ? '<span class="chip">FC ' + esc(act.avgHr) + '</span>' : '') +
+          (review ? '<span class="chip' + (act.review.decision === 'adapt' ? ' warn' : ' ok') + '">' + esc(review) + '</span>' : '') +
+        '</div></div>';
+    }).join('') + '</div>';
   }
 
   /* ---- viste del coach: gli stessi dati dell'atleta, in sola lettura ----
@@ -1482,14 +1550,14 @@
        senza questa riga l'unità salvata non si sarebbe mai vista. */
     var saved = food && food.portion && Number(food.portion.grams) > 0 ? Math.round(Number(food.portion.grams)) : 0;
     if (!units.length && !saved) return '';
-    return '<select class="input" data-x-portion-unit="' + index + '" aria-label="Porzione a occhio" style="max-width:180px">' +
+    return '<select class="input portion-unit" data-x-portion-unit="' + index + '" aria-label="Porzione a occhio">' +
         '<option value="">grammi</option>' +
         (saved ? '<option value="salvata" selected>porzione salvata ≈ ' + saved + ' g</option>' : '') +
         units.map(function (unit) {
           return '<option value="' + esc(unit.id) + '">' + esc(unit.label) + '</option>';
         }).join('') +
       '</select>' +
-      '<input class="input num" type="number" min="0.5" max="20" step="0.5" value="1" data-x-portion-count="' + index + '" aria-label="Quante porzioni" style="max-width:64px">';
+      '<input class="input num portion-count" type="number" min="0.5" max="20" step="0.5" value="1" data-x-portion-count="' + index + '" aria-label="Quante porzioni">';
   }
 
   /* I piatti che l'atleta ha salvato una volta (ristorante, casa d'altri): sono
@@ -1525,31 +1593,31 @@
       var foods = personalFoods(query).concat(Array.isArray(data.foods) ? data.foods : []);
       var source = (document.getElementById('xFoodSource') || {}).value || 'all';
       foods = foods.filter(function(f) { var local=!!f.libraryId || !!f.dish || (state().foods || []).some(function(x){return x.id===f.id;}); return source==='all' || (source==='library'?local:!local); });
-      var notice = data.notice ? '<div class="notice" style="margin:0 0 10px">' + esc(data.notice) + '</div>' : '';
+      var notice = data.notice ? '<div class="notice">' + esc(data.notice) + '</div>' : '';
       if (!foods.length) {
-        host.innerHTML = notice + '<div class="empty">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
-          '<div class="row wrap" style="gap:8px;margin-top:8px">' +
-          '<input class="input" id="xManualName" placeholder="Nome alimento" style="max-width:200px">' +
-          '<input class="input num" id="xManualKcal" type="number" placeholder="kcal/100 g" style="max-width:120px">' +
-          '<input class="input num" id="xManualP" type="number" placeholder="P" style="max-width:80px">' +
-          '<input class="input num" id="xManualC" type="number" placeholder="C" style="max-width:80px">' +
-          '<input class="input num" id="xManualFat" type="number" placeholder="G" style="max-width:80px">' +
+        host.innerHTML = notice + '<div class="empty-box">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
+          '<div class="diary-manual">' +
+          '<label class="field"><span>Nome alimento</span><input class="input" id="xManualName" placeholder="Nome alimento"></label>' +
+          '<label class="field diary-grams"><span>kcal/100 g</span><input class="input num" id="xManualKcal" type="number" placeholder="kcal"></label>' +
+          '<label class="field diary-grams"><span>P</span><input class="input num" id="xManualP" type="number" placeholder="P"></label>' +
+          '<label class="field diary-grams"><span>C</span><input class="input num" id="xManualC" type="number" placeholder="C"></label>' +
+          '<label class="field diary-grams"><span>G</span><input class="input num" id="xManualFat" type="number" placeholder="G"></label>' +
           '<button class="btn primary sm" data-x-food-manual="1">Aggiungi al diario</button></div>';
         return;
       }
-      host.innerHTML = notice + foods.map(function (food, index) {
-        return '<div class="list-row" style="flex-wrap:wrap"><div class="grow"><b>' + esc(food.name) + '</b>' +
-          '<div class="hint" style="margin:0">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
+      host.innerHTML = notice + '<div class="diary-food-list">' + foods.map(function (food, index) {
+        return '<div class="diary-food-row"><div class="grow"><b>' + esc(food.name) + '</b>' +
+          '<div class="diary-entry-macros">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
           ' · ' + (food.kcal == null ? 'kcal n/d' : X.r0(food.kcal) + ' kcal/100 g') + ' · P ' + FC.util.num1(food.p) + ' · C ' + FC.util.num1(food.c) + ' · G ' + FC.util.num1(food.fat) +
           (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
-          '<div class="row wrap" style="gap:6px;align-items:center">' + portionControls(food, index) +
+          '<div class="diary-food-actions">' + portionControls(food, index) +
           '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button>' +
           (food.dish ? '<button class="btn ghost sm danger" data-x-dish-del="' + esc(food.dish) + '" aria-label="Elimina il piatto">×</button>' : '') +
           '</div></div>';
-      }).join('');
+      }).join('') + '</div>';
       X.lastFoodResults = foods;
     }).catch(function (error) {
-      host.innerHTML = '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(error.message || 'Ricerca non disponibile') + '</div>';
+      host.innerHTML = '<div class="notice notice-bad">' + esc(error.message || 'Ricerca non disponibile') + '</div>';
     });
   }
 

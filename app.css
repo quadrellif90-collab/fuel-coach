@@ -2062,6 +2062,120 @@ h1,h2,h3,h4,.brand,.page-head h1,.athlete-intro h1,.today-heading h1,
 /* Fuoco visibile anche sui riquadri che si aprono (codice di verifica, voci). */
 summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
+/* ===== Schede dell’atleta: Piano, Diario, Allenamenti ===== */
+/* Le tre schede si rifanno con la grafica sola: il piano con il mese e la
+   settimana in righe che vanno a capo, il diario con il modulo rapido e le
+   voci una per riga, gli allenamenti con i grafici e le attività senza
+   tabelle. Stessi colori, griglia e caratteri del foglio; fino a 320 px ogni
+   riga va a capo e i comandi restano da 44 px. */
+.plan-month-card,.plan-week-card,.diary-summary,.diary-today,.diary-add,
+.diary-import,.diary-export,.diary-calendar,.chart-card{min-width:0}
+.calendar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+.calendar-foot{justify-content:space-between;border-top:1px solid var(--line);margin-top:var(--s3);padding-top:var(--s3)}
+.calendar-foot .hint{margin:0;flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.plan-month-card .cal-day{
+  -webkit-appearance:none;appearance:none;min-width:0;min-height:78px;
+  font-family:var(--sans);font-size:var(--fs-body);color:var(--ink);text-align:left;cursor:pointer;
+}
+.plan-month-card .cal-day:hover{background:var(--hover)}
+.plan-month-card .cal-day[aria-current="date"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.cal-day-name{display:block;font-size:var(--fs-xs);font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.cal-day-meta{display:block;font-size:var(--fs-xs);line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.plan-week{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.plan-week-row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);width:100%;min-width:0;
+  min-height:44px;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-sm);
+  background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:var(--fs-body);
+  text-align:left;cursor:pointer;
+}
+.plan-week-row:hover{background:var(--hover);border-color:var(--line-strong)}
+.plan-week-row.on{border-color:var(--accent);background:var(--accent-soft)}
+.plan-week-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.plan-week-day{flex:0 0 44px;font-family:var(--mono);font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.plan-week-main{flex:1 1 160px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.plan-week-name{font-weight:650;overflow-wrap:anywhere}
+.plan-week-meals{font-size:var(--fs-label);line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.plan-week-total{flex:0 0 auto;margin-left:auto;font-family:var(--mono);font-size:var(--fs-label);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plan-day{min-width:0}
+.plan-day .day-head{flex-wrap:wrap}
+.plan-day .day-title{margin:0 0 var(--s1)}
+.plan-day .plan-meals{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.plan-day .plan-meals .meal{min-width:0}
+.plan-day .alt-btn.alt-off{pointer-events:none}
+.diary-summary .card-head,.diary-today .card-head,.diary-add .card-head,
+.diary-import .card-head,.diary-export .card-head,.diary-calendar .card-head{flex-wrap:wrap}
+.diary-search-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3);min-width:0}
+.diary-search-row .field{margin-bottom:0;flex:1 1 170px;min-width:0}
+.diary-search-row .diary-grams{flex:0 0 100px}
+.diary-search-row .btn{flex:0 0 auto;min-height:44px}
+.diary-barcode{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2);margin:var(--s2) 0;min-width:0}
+.diary-barcode .field{margin-bottom:0;flex:1 1 170px;min-width:0}
+.diary-barcode .btn{min-height:44px}
+.diary-actions{display:flex;flex-wrap:wrap;gap:var(--s2);min-width:0}
+.diary-actions .btn{flex:1 1 auto;min-height:44px}
+.diary-import-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--s2) var(--s3);align-items:end;min-width:0}
+.diary-import-grid .field{margin-bottom:0;min-width:0}
+.diary-export-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2);min-width:0}
+.diary-export-row .field{margin-bottom:0;flex:1 1 170px;min-width:0}
+.diary-export-row .btn{min-height:44px}
+.diary-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--line);min-width:0}
+.diary-entry>.grow{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.diary-entry-macros{font-size:var(--fs-label);line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.diary-entry-amount{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-width:0}
+.diary-entry-amount .input{width:82px;min-width:64px;flex:0 0 auto}
+.diary-entry-amount .btn.sm{padding:8px 10px}
+.diary-entry-amount .hint{margin:0}
+.diary-food-list{display:flex;flex-direction:column;min-width:0}
+.diary-food-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s3) 0;border-top:1px solid var(--line);min-width:0}
+.diary-food-row:first-of-type{border-top:0;padding-top:0}
+.diary-food-row>.grow{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+.diary-food-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-width:0}
+.diary-food-actions .portion-unit{flex:0 0 150px;width:auto;max-width:100%;min-width:0}
+.diary-food-actions .portion-count{flex:0 0 74px;width:auto;max-width:100%;min-width:0}
+.diary-manual{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2);margin-top:var(--s3);min-width:0}
+.diary-manual .field{margin-bottom:0;flex:1 1 140px;min-width:0}
+.diary-manual .diary-grams{flex:0 0 96px}
+.diary-manual .btn{min-height:44px}
+.notice.notice-bad{border-color:var(--danger);background:var(--danger-soft);color:var(--danger)}
+.quick-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:var(--s2) var(--s3);align-items:end;margin-bottom:var(--s3);min-width:0}
+.quick-form .field{margin-bottom:0;min-width:0}
+.quick-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+.quick-actions .btn{flex:1 1 auto;min-height:44px}
+.quick-chips-label{font-size:var(--fs-label);color:var(--muted);margin-bottom:var(--s1)}
+.quick-chips{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3);min-width:0}
+.quick-chips .btn{max-width:100%;white-space:normal;text-align:left}
+.quick-quality{min-width:0;overflow-wrap:anywhere}
+.chart-body{min-width:0;overflow-x:auto}
+.chart-body svg{max-width:100%;height:auto;display:block}
+.chart-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--s2);margin-bottom:var(--s3);min-width:0}
+.chart-summary .kpi{min-width:0}
+.chart-legend i.legend-accent{background:var(--accent)}
+.chart-legend i.legend-gold{background:var(--gold)}
+.chart-legend i.legend-line{background:var(--line-strong)}
+.chart-legend i.legend-navy{background:var(--navy)}
+.activity-list{display:flex;flex-direction:column;min-width:0}
+.activity-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s3) 0;border-top:1px solid var(--line);min-width:0}
+.activity-row:first-of-type{border-top:0;padding-top:0}
+.activity-main{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.activity-name{overflow-wrap:anywhere}
+.activity-meta{font-size:var(--fs-label);color:var(--muted);overflow-wrap:anywhere}
+.activity-figures{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-width:0}
+.activity-figures .chip{white-space:normal;text-align:left}
+@media (max-width:560px){
+  .plan-month-card .cal-day{min-height:68px;padding:4px}
+  .plan-week-row{padding:var(--s2)}
+  .diary-search-row .diary-grams,.diary-manual .diary-grams{flex:0 0 100%}
+  .diary-search-row .btn,.diary-barcode .btn,.diary-export-row .btn,
+  .diary-manual .btn,.calendar-foot .btn{flex:1 1 100%}
+}
+@media (max-width:380px){
+  .cal-day-name,.cal-day-meta{font-size:9px}
+  .plan-week-day{flex:0 0 100%}
+  .plan-week-total{margin-left:0}
+  .diary-entry-amount{width:100%}
+  .chart-summary{grid-template-columns:minmax(0,1fr)}
+}
+
 /* ===== Libreria dei comandi ===== */
 /* Una forma sola in tutto il sito: pulsanti, campi, schede, pillole, card,
    tabelle, finestre, avvisi e stati vuoti usano questi comandi. Le varianti

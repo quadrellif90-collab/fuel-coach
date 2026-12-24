@@ -65,7 +65,11 @@ anche sui riquadri che si aprono. Dal 5.148.0 il manifesto dell’app installata
 le icone portano la stessa tavolozza (sfondo e tema `#FDFBF7`, icone `#4C6427`
 su panna) e gli script del corpo della pagina sono differiti (`defer`), con
 `theme.js` lasciato nella testata perché la tavolozza si applichi prima del
-primo disegno.
+primo disegno. Dal 5.149.0 anche le schede Piano, Diario e Allenamenti seguono
+la grafica sola: calendario e piano della settimana in righe che vanno a capo,
+diario con il modulo rapido e le voci una per riga, allenamenti con i grafici
+del foglio (griglia, etichette e token: Fitness `--accent`, Fatica `--gold`,
+Forma `--navy`) e le attività in righe al posto delle tabelle.
 
 | Ruolo | Token | Uso |
 |---|---|---|

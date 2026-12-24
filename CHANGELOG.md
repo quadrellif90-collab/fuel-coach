@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.149.0
+
+- Le schede «Piano», «Diario» e «Allenamenti» dell’atleta si rifanno con la grafica sola. **Piano**: il calendario del mese diventa giorni selezionabili con nome della giornata-tipo e «N pasti · N kcal» (una sola data selezionata, `aria-current="date"`), sotto c’è «Piano della settimana» con sette righe (giorno, giornata, pasti e totale, pulsanti con `aria-pressed`) e poi il dettaglio del giorno condiviso (`FC.render.roDay`); il confronto con una settimana passata resta in sola lettura.
+- **Diario**: in cima il modulo rapido (`Registra velocemente`), poi «Diario di oggi» con barra e macro, «Pasti di oggi» con le voci una per riga (grammi, Salva, Salva nei miei piatti, Elimina), «Aggiungi un alimento» con ricerca, codice a barre e fonte, «Idratazione» con un solo chip dei litri, importazione, esportazione e feed del calendario. Il campo «Tipo pasto» resta etichettato e visibile.
+- **Allenamenti**: «Volume di allenamento» e «Forma e fatica» con i grafici del foglio (griglia, etichette e colori dai token: Fitness `--accent`, Fatica `--gold`, Forma `--navy`), tre riquadri numerici di sintesi, «Servizi di allenamento» e «Tutte le attività» in righe che vanno a capo (`activityRows`) al posto della tabella (`activityTable`).
+- `app.css`: nuovo blocco `Schede dell’atleta: Piano, Diario, Allenamenti` dopo `Grafica sola` e prima della libreria dei comandi, con soli token (nessun colore fisso né gradiente), comandi da 44 px, righe che vanno a capo e ripiego a una colonna sotto i 380 px. Prove in `test/schede-atleta.test.js` (statiche e con esecuzione delle tre viste in un documento minimo).
+
 ## 5.148.0
 
 - L’avvio sul telefono è più leggero: i 45 script del corpo della pagina sono differiti (`defer`) e il browser li scarica in parallelo invece di eseguirli in fila, mantenendo l’ordine; `theme.js` resta nella testata perché la tavolozza si applichi prima del primo disegno. Tutti gli indirizzi portano `?v=5.148.0` e il service worker li precarica.
