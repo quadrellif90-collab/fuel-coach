@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.146.0
+
+- La scheda «Oggi» dell’atleta si rifà con la grafica sola: striscia di oggi in cima con calorie, acqua, peso, check-in e messaggi, riepilogo nutrizionale con barra e macro, piano del giorno con «Prossimo pasto» (il primo pasto del piano non ancora registrato, con alimenti e kcal; quando sono tutti registrati lo dice) e poi i riquadri. Idratazione e peso escono dai riquadri perché sono già nella striscia; i comandi restano ≥ 44 px, le righe vanno a capo a 320 px e i numeri che cambiano si annunciano in una regione viva che si aggiorna solo quando cambiano. Prove in `test/oggi-tab.test.js` e nella prova browser del percorso atleta.
+
 ## 5.145.0
 
 - La pagina di accesso, il codice di verifica, la passkey e la prima password si rifanno con la grafica sola e a ogni larghezza: la card sta in una colonna sola da 320 px fino al computer, con spazi e misure che seguono la larghezza (`padding:clamp(20px,5.5vw,34px)`), il riquadro del codice di verifica della stessa forma delle altre superfici (bordo `--glass-line`, raggio `--r-sm`, titolo da 44 px), il pulsante e la nota della passkey visibili quando il browser la offre (`display:flex`/`block`, che vince sulla regola del foglio), e il modulo della prima password con lo stesso aspetto e la stessa misura. Titolo, modulo, errori e nomi accessibili restano quelli provati: il campo «Password» si chiama solo «Password», l’errore è `role="alert"` e il fuoco va al primo campo. Il riquadro dell’invito e del recupero si accende con `display:block`. Prova in `test/ui.test.js` e ispezione della preview senza login (430, 394, 390, 320 px e 1280 px: nessun errore di console, nessuno scorrimento orizzontale, «Mostra» e «Accedi» dentro il bordo, contrasto 15,5:1 e 5,6:1).

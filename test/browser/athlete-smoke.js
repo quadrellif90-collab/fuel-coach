@@ -25,6 +25,20 @@ module.exports = async function athleteSmoke(page) {
     await tab('oggi');
     const strip = page.getByRole('region', { name: 'Oggi in breve' });
     check(await strip.getByText('kcal assunte', { exact: false }).count() === 0, 'Oggi: calorie indicate una volta');
+    const stripText = await strip.innerText();
+    check(/Calorie/.test(stripText) && /Acqua/.test(stripText) && /Check-in/.test(stripText) && /Messaggi/.test(stripText), 'Oggi: striscia con calorie, acqua, check-in e messaggi');
+    check(await page.locator('#oggiLive').getAttribute('aria-live') === 'polite', 'Oggi: i numeri si annunciano');
+    const oggiTiles = await page.evaluate(() => Array.from(document.querySelectorAll('#view-mio .today-support .tile-label')).map(el => el.textContent));
+    check(oggiTiles.indexOf('Idratazione') < 0 && oggiTiles.indexOf('Peso') < 0, 'Oggi: idratazione e peso stanno nella striscia, non nei riquadri');
+    check(await page.locator('#view-mio .nutrition-summary').count() === 1, 'Oggi: riepilogo nutrizionale');
+    check(await page.locator('#view-mio .day-plan').evaluate(el => el.textContent.indexOf('Giornata senza piano') >= 0 || el.textContent.indexOf('Prossimo pasto') >= 0), 'Oggi: piano del giorno con il prossimo pasto');
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 720 });
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        Array.from(document.querySelectorAll('#view-mio .today-strip-meta > span')).every(el => el.getBoundingClientRect().right <= innerWidth + 1));
+      check(fits, 'Oggi: righe a capo e nessuno scorrimento a 320 px');
+      await page.setViewportSize({ width, height: 900 });
+    }
     const water = await strip.locator('.today-strip-meta span').first().locator('b').innerText();
     await tab('diario');
     const diaryWater = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Idratazione', exact: true }) });

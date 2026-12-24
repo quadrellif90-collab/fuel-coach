@@ -341,6 +341,7 @@
     var content = host.querySelector('.athlete-content');
     if (!content) {
       host.innerHTML = topbar(a) + '<div class="athlete-workspace">' + tabbar() + '<div class="athlete-content"></div></div>' +
+        '<span class="sr-only" id="oggiLive" role="status" aria-live="polite" aria-atomic="true"></span>' +
         '<input type="file" id="fitFile" accept=".fit,.tcx,.xml,.csv" style="display:none">';
       content = host.querySelector('.athlete-content');
     } else {
@@ -364,6 +365,7 @@
       }
     }
     content.innerHTML = intro + pushLostNotice(a) + body;
+    if (view.tab === 'oggi') syncOggiLive(a);
     if (view.tab === 'gara' && window.FCProductView) FCProductView.bindRacePage(host);
   }
 
@@ -460,22 +462,86 @@
       sections.nutrition + sections.week + sections.monitoring + sections.support + '</details></div>';
   }
 
-  function tabOggi(a) {
+  /* Numeri del giorno della scheda Oggi, calcolati una volta sola: li usano
+     la striscia, il riepilogo nutrizionale, il piano e la regione viva. */
+  function todayStats(a) {
     var index = todayIndex();
     var sc = dayScheme(a, index, X.today());
-    var approved = approvedNutrition(a, X.today());
     var plan = sc ? FC.model.computeDay(a, sc) : null;
     var target = plan ? plan.target : (a.base || 0);
-    var eaten = (a.foodLog || []).filter(function (l) { return l.date === X.today(); });
-    var kcalEaten = eaten.reduce(function (s, l) { return s + (Number(l.kcal) || 0); }, 0);
-    var p = eaten.reduce(function (s, l) { return s + (Number(l.p) || 0); }, 0);
-    var c = eaten.reduce(function (s, l) { return s + (Number(l.c) || 0); }, 0);
-    var fat = eaten.reduce(function (s, l) { return s + (Number(l.fat) || 0); }, 0);
-    var hydration = (a.hydration || []).filter(function (h) { return h.date === X.today(); })
+    var eaten = (a.foodLog || []).filter(function (l) { return l && l.date === X.today(); });
+    var sum = eaten.reduce(function (s, l) {
+      s.kcal += Number(l.kcal) || 0;
+      s.p += Number(l.p) || 0;
+      s.c += Number(l.c) || 0;
+      s.fat += Number(l.fat) || 0;
+      return s;
+    }, { kcal: 0, p: 0, c: 0, fat: 0 });
+    var hydration = (a.hydration || []).filter(function (h) { return h && h.date === X.today(); })
       .reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
-    var hydrationGoal = hydrationGoalFor(a, target);
+    return {
+      index: index,
+      sc: sc,
+      plan: plan,
+      target: target,
+      eaten: eaten,
+      kcalEaten: sum.kcal,
+      p: sum.p,
+      c: sum.c,
+      fat: sum.fat,
+      hydration: hydration,
+      hydrationGoal: hydrationGoalFor(a, target),
+      checkinDone: (a.log || []).some(function (l) { return l && l.date === X.today() && l.author === 'atleta'; }),
+      unread: unreadFor(a)
+    };
+  }
+
+  /* Il prossimo pasto del piano di oggi: il primo pasto non ancora registrato
+     nel diario. Senza schema o con tutti i pasti registrati torna null. */
+  function nextMealFor(plan, eaten) {
+    if (!plan || !Array.isArray(plan.meals)) return null;
+    return plan.meals.find(function (meal) {
+      var name = mealOf(meal.name);
+      if (!name) return true;
+      return !(eaten || []).some(function (entry) { return mealOf(entry.meal) === name; });
+    }) || null;
+  }
+
+  /* Un'unica regione viva per i numeri della scheda Oggi: si aggiorna solo
+     quando cambiano, così il lettore di schermo non ripete tutto a ogni giro. */
+  var oggiLiveSeen = null;
+  function syncOggiLive(a) {
+    var live = X.byId('oggiLive');
+    if (!live || !a) return;
+    var st = todayStats(a);
+    var text = 'Oggi: ' + X.r0(st.kcalEaten) + (st.target ? ' su ' + X.r0(st.target) : '') + ' kcal; acqua ' +
+      litres(st.hydration) + ' su ' + litres(st.hydrationGoal) + ' litri; check-in ' +
+      (st.checkinDone ? 'fatto' : 'non ancora') + '; ' +
+      (st.unread ? st.unread + (st.unread === 1 ? ' messaggio nuovo' : ' messaggi nuovi') : 'nessun messaggio nuovo') + '.';
+    if (oggiLiveSeen === null) { oggiLiveSeen = text; return; }
+    if (oggiLiveSeen !== text) {
+      oggiLiveSeen = text;
+      live.textContent = text;
+    }
+  }
+
+  function tabOggi(a) {
+    var st = todayStats(a);
+    var approved = approvedNutrition(a, X.today());
+    var index = st.index;
+    var sc = st.sc;
+    var plan = st.plan;
+    var target = st.target;
+    var eaten = st.eaten;
+    var kcalEaten = st.kcalEaten;
+    var p = st.p;
+    var c = st.c;
+    var fat = st.fat;
+    var hydration = st.hydration;
+    var hydrationGoal = st.hydrationGoal;
     var mt = FC.model.macroTargets(a, target);
-    var days = FC.DAYS_FULL;
+    var checkinDone = st.checkinDone;
+    var unread = st.unread;
 
     var macroCards = [
       { name: 'Carboidrati', value: c, target: mt.c, className: 'carbs' },
@@ -497,72 +563,68 @@
     var expenditureChip = expenditure && expenditure.ok
       ? '<span class="chip" title="Stima dai pasti e dal peso">dispendio ≈ ' + X.r0(expenditure.perDay) + ' kcal · confidenza ' + expenditure.confidence + '</span>'
       : '';
-    var hero = '<section class="card nutrition-summary"><div class="card-head"><h2>Nutrizione di oggi</h2>' +
-      '<span class="chip">' + eaten.length + ' registrazioni</span>' + expenditureChip + '</div>' +
+    var percent = target ? Math.round(kcalEaten / target * 100) : null;
+    var hero = '<section class="card nutrition-summary" aria-labelledby="oggiNutritionTitle">' +
+      '<div class="card-head"><h2 id="oggiNutritionTitle">Nutrizione di oggi</h2>' +
+      '<div class="chip-row"><span class="chip">' + eaten.length + ' registrazioni</span>' + expenditureChip + '</div></div>' +
       '<div class="energy-total"><strong>' + X.r0(kcalEaten) + '</strong><span>kcal assunte<br><b>' + (target ? 'su ' + X.r0(target) + ' previste' : 'obiettivo non impostato') + '</b></span></div>' +
-      '<div class="energy-progress">' + X.progressBar(kcalEaten, target || 1) + '</div>' +
-      '<div class="energy-caption"><span>' + (target ? Math.round(kcalEaten / target * 100) + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +
+      '<div class="energy-progress" aria-hidden="true">' + X.progressBar(kcalEaten, target || 1) + '</div>' +
+      '<div class="energy-caption"><span>' + (percent != null ? percent + '% dell’obiettivo' : 'Il coach può impostare il tuo fabbisogno') + '</span><b>' +
         (target ? (kcalEaten > target ? X.r0(kcalEaten - target) + ' kcal oltre l’obiettivo' : X.r0(target - kcalEaten) + ' kcal rimanenti') : '') + '</b></div>' +
       '<div class="macro-grid">' + macroCards + '</div></section>';
-    var checkinDone = (a.log || []).some(function (l) { return l && l.date === X.today() && l.author === 'atleta'; });
     var strip = '<section class="today-strip" aria-label="Oggi in breve">' +
       '<div class="today-strip-meta">' +
         '<span>Acqua <b>' + litres(hydration) + ' / ' + litres(hydrationGoal) + ' L</b></span>' +
+        '<span class="today-strip-energy">Calorie <b>' + (target ? X.r0(kcalEaten) + ' / ' + X.r0(target) + ' kcal' : X.r0(kcalEaten) + ' kcal') + '</b></span>' +
+        '<span class="today-strip-weight">Peso <b>' + (a.weight ? FC.util.num1(a.weight) + ' kg' : '—') + '</b></span>' +
         '<span class="today-strip-checkin">Check-in ' + (checkinDone ? '<b class="ok">fatto</b>' : '<b>non ancora</b>') + '</span>' +
-        '<span>Coach ' + (unreadFor(a) ? '<b class="bad">' + unreadFor(a) + ' nuovi</b>' : 'nessun messaggio') + '</span>' +
+        '<span class="today-strip-messages">Messaggi ' + (unread ? '<b class="bad">' + unread + (unread === 1 ? ' nuovo' : ' nuovi') + '</b>' : '<b>nessuno</b>') + '</span>' +
       '</div>' +
       '<div class="today-strip-actions">' +
         '<button class="btn primary" data-x-tab="diario">＋ Registra un pasto</button>' +
-        '<button class="btn" data-x-hydration="250">+250 ml</button>' +
+        '<button class="btn" data-x-hydration="250">Acqua +250 ml</button>' +
         '<button class="btn ghost" data-x-tab="salute">Check-in</button>' +
       '</div>' +
     '</section>';
-    var dayPlan = '<section class="card day-plan"><span class="eyebrow">Il piano di oggi</span><svg class="plan-icon icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>' +
-      '<h2>' + (sc ? esc(sc.name) : 'Giornata senza piano') + '</h2><p>' + (sc ? 'Alimentazione calibrata sul carico della giornata.' : 'Chiedi al coach di assegnare un piano per oggi.') + '</p>' +
+    var nextMeal = nextMealFor(plan, eaten);
+    var nextMealRow = '';
+    if (sc) {
+      nextMealRow = '<div class="day-next"><h3>Prossimo pasto</h3>' + (nextMeal
+        ? '<ol class="day-events"><li><button class="day-event" type="button" data-x-tab="piano"><strong>' + esc(nextMeal.name) + '</strong><small>' +
+          X.r0(nextMeal.kcal) + ' kcal' + (nextMeal.items && nextMeal.items.length ? ' · ' + nextMeal.items.map(function (item) {
+            return esc(item.food && item.food.name ? item.food.name : 'alimento');
+          }).join(', ') : '') + '</small></button></li></ol>'
+        : '<div class="empty">Hai registrato tutti i pasti di oggi.</div>') + '</div>';
+    }
+    var dayPlan = '<section class="card day-plan" aria-labelledby="oggiPlanTitle">' +
+      '<span class="eyebrow">Il piano di oggi</span>' +
+      '<svg class="plan-icon icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l3-7 4 14 3-7h2"/></svg>' +
+      '<h2 id="oggiPlanTitle">' + (sc ? esc(sc.name) : 'Giornata senza piano') + '</h2>' +
+      '<p>' + (sc ? 'Alimentazione calibrata sul carico della giornata.' : 'Chiedi al coach di assegnare un piano per oggi.') + '</p>' +
       (approved ? '<span class="chip ok">Piano approvato</span>' + (approved.note ? '<p>' + esc(approved.note) + '</p>' : '') : '') +
       (sc ? '<span class="chip">' + esc(FC.LOADS[sc.load].label) + ' · ' + X.r0(target) + ' kcal</span>' : '') +
+      nextMealRow +
       '<button class="btn" data-x-tab="piano">' + (sc ? 'Consulta i pasti' : 'Apri la settimana') + ' <span aria-hidden="true">→</span></button></section>';
-
-    var hydro = X.tile({
-      label: 'Idratazione',
-      chip: '<span class="chip' + (hydration >= hydrationGoal ? ' ok' : '') + '">' + Math.round(hydration / hydrationGoal * 100) + '%</span>',
-      body: '<div class="big">' + litres(hydration) + ' <small>/ ' + litres(hydrationGoal) + ' L</small></div>' +
-        X.progressBar(hydration, hydrationGoal, true),
-      footer: '<div class="row-tight">' +
-        '<button class="btn sm" data-x-hydration="250">+250 ml</button>' +
-        '<button class="btn sm" data-x-hydration="500">+500 ml</button>' +
-        '<button class="btn sm" data-x-hydration="750">+750</button></div>'
-    });
-
-    var weightLog = (a.log || []).filter(function (l) { return l && l.weight; }).slice(-12);
-    var weightTile = X.tile({
-      label: 'Peso',
-      chip: a.weightGoal ? '<span class="chip">obiettivo ' + a.weightGoal.target + ' kg</span>' : '',
-      body: '<div class="big">' + (a.weight ? a.weight : '—') + ' <small>kg</small></div>' +
-        (weightLog.length >= 2 ? FC.util.sparkline(weightLog.map(function (l) { return { v: Number(l.weight), d: l.date }; })).replace('class="spark"', 'class="spark" style="height:46px"') : ''),
-      footer: '<button class="btn sm ghost" data-x-tab="salute">Check-in e test</button>'
-    });
 
     var lastActivity = (a.activities || []).slice(0, 3);
     var trainingTile = X.tile({
       label: 'Ultimi allenamenti',
       chip: '<span class="chip">' + (a.activities || []).length + '</span>',
       body: lastActivity.length ? lastActivity.map(function (act) {
-        return '<div class="list-row" style="padding:5px 0"><span class="grow">' + esc(act.name || 'Attività') +
-          '<div class="hint" style="margin:0">' + X.dateLabel(act.date) + (act.distance ? ' · ' + FC.util.num1(act.distance) + ' km' : '') + '</div></span>' +
+        return '<div class="today-row"><span class="grow">' + esc(act.name || 'Attività') +
+          '<div class="hint">' + X.dateLabel(act.date) + (act.distance ? ' · ' + FC.util.num1(act.distance) + ' km' : '') + '</div></span>' +
           '<span class="kcal">' + (act.duration ? X.r0(act.duration) + '′' : '') + '</span></div>';
       }).join('') : '<div class="empty">Nessuna attività: collega Strava in Allenamenti.</div>',
       footer: '<button class="btn sm ghost" data-x-tab="allenamenti">Apri allenamenti</button>'
     });
 
-    var unread = unreadFor(a);
     var lastCoach = (a.notes || []).filter(function (n) { return n && n.author === 'coach' && !n._deleted; }).slice(-1)[0];
     var messageTile = X.tile({
       label: 'Dal coach',
       chip: unread ? '<span class="chip bad">' + unread + ' nuovi</span>' : '',
       body: lastCoach
-        ? '<div class="hint" style="margin:0">' + esc(lastCoach.text.slice(0, 140)) + (lastCoach.text.length > 140 ? '…' : '') +
-          '<div style="margin-top:4px">' + esc(X.when(lastCoach.at || lastCoach.date)) + '</div></div>'
+        ? '<div class="today-preview">' + esc(lastCoach.text.slice(0, 140)) + (lastCoach.text.length > 140 ? '…' : '') +
+          '<div class="hint">' + esc(X.when(lastCoach.at || lastCoach.date)) + '</div></div>'
         : '<div class="empty">Nessun messaggio: scrivi tu al coach.</div>',
       footer: '<button class="btn sm' + (unread ? ' primary' : '') + '" data-x-tab="messaggi">Apri i messaggi</button>'
     });
@@ -572,17 +634,16 @@
       label: 'Ricette',
       chip: '<span class="chip">' + (a.assignedRecipes || []).length + ' assegnate</span>',
       body: assigned
-        ? '<div class="big" style="font-size:16px">' + esc(assigned.name) + '</div><div class="hint" style="margin:4px 0 0">' +
+        ? '<div class="today-recipe">' + esc(assigned.name) + '</div><div class="hint">' +
           esc(assigned.meal || '') + ' · ' + (assigned.macros && assigned.macros.perServing ? assigned.macros.perServing.kcal : '—') + ' kcal</div>'
         : '<div class="empty">Il coach non ha ancora assegnato ricette.</div>',
       footer: '<button class="btn sm ghost" data-x-tab="ricette">Vedi le ricette</button>'
     });
 
     var freshness = wellnessTile(a);
-    var tiles = hydro + weightTile + messageTile;
-    if (freshness) tiles += freshness;
+    var tiles = messageTile + (freshness || '');
 
-    var week = '<section class="card today-week"><div class="card-head"><h2>La tua settimana</h2><span class="hint" style="margin:0">tocca un giorno</span></div>' +
+    var week = '<section class="card today-week"><div class="card-head"><h2>La tua settimana</h2><span class="hint">tocca un giorno</span></div>' +
         '<div class="week">' + FC.DAYS.map(function (d, i) {
           var s = dayScheme(a, i);
           return '<button class="day-btn' + (i === index ? ' on' : '') + (s ? '' : ' empty') + '" data-x-day="' + i + '">' +
@@ -633,8 +694,9 @@
     return X.tile({
       label: 'Recupero',
       chip: '<span class="chip">' + esc(X.dateLabel(latest.date)) + '</span>',
-      body: '<div class="hint" style="margin:0;font-size:13px">' + (parts.join(' · ') || 'Dati dal tuo dispositivo') + '</div>' +
-        (latest.ctl != null ? '<div class="hint" style="margin:6px 0 0">Fitness ' + FC.util.num1(latest.ctl) + ' · fatica ' + FC.util.num1(latest.atl) + '</div>' : '')
+      body: '<div class="today-preview">' + (parts.join(' · ') || 'Dati dal tuo dispositivo') +
+        (latest.ctl != null ? '<div class="hint">Fitness ' + FC.util.num1(latest.ctl) + ' · fatica ' + FC.util.num1(latest.atl) + '</div>' : '') +
+        '</div>'
     });
   }
 

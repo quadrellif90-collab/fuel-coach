@@ -1961,6 +1961,59 @@ body{
   .card,.tile,.ath-card,.day-plan,.workspace-metric,.admin-section,.today-strip,.nutrition-summary,.login-wrap,.pick-list,.thread .bubble,.table-wrap{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 }
 
+/* ===== Scheda Oggi ===== */
+/* La scheda dell'atleta si legge con il foglio unico: striscia del giorno,
+   riepilogo nutrizionale, piano con il prossimo pasto e riquadri in una
+   colonna che si restringe fino a 320 px; comandi da 44 px e righe che vanno
+   a capo. */
+.chip-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.today-strip{
+  display:flex;flex-direction:column;gap:var(--s3);
+  border-top:3px solid var(--accent);border-radius:var(--r);
+  padding:var(--s4);margin-bottom:var(--s4);min-width:0;
+}
+.today-strip-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;font-size:var(--fs-label);color:var(--muted);min-width:0}
+.today-strip-meta>span{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px;min-width:0;overflow-wrap:anywhere}
+.today-strip-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.today-strip-meta b.ok{color:var(--ok)}
+.today-strip-meta b.bad{color:var(--danger)}
+.today-strip-actions{display:flex;flex-wrap:wrap;gap:var(--s2);border-top:1px solid var(--line);padding-top:var(--s3)}
+.today-strip-actions .btn{flex:1 1 auto;min-height:44px}
+.nutrition-summary{min-width:0}
+.nutrition-summary .card-head{flex-wrap:wrap;gap:var(--s2)}
+.energy-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2) var(--s4);min-width:0}
+.energy-total>strong{font-size:clamp(46px,9vw,64px)}
+.energy-total>span{min-width:0;overflow-wrap:anywhere}
+.energy-caption{flex-wrap:wrap;gap:var(--s1) var(--s3);min-width:0}
+.macro-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));min-width:0}
+.macro-stat{min-width:0}
+.macro-stat>div:not(.bar){white-space:normal;overflow-wrap:anywhere}
+.day-plan{width:100%;min-width:0;align-items:stretch}
+.day-plan .btn{width:100%;min-height:44px}
+.day-next{display:grid;gap:var(--s2);width:100%;min-width:0;border-top:1px solid var(--line);padding-top:var(--s3)}
+.day-next h3{margin:0}
+.day-next .day-events{gap:var(--s2)}
+.day-next .day-event{min-height:56px}
+.day-event{overflow-wrap:anywhere}
+.day-event small{overflow-wrap:anywhere}
+.today-support{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.support-secondary{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.today-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--line);min-width:0}
+.today-row:first-of-type{border-top:0}
+.today-row>.grow{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.today-preview{font-size:var(--fs-label);line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.today-preview .hint{margin-top:var(--s1)}
+.today-recipe{font-size:var(--fs-md);font-weight:650;overflow-wrap:anywhere}
+@media (max-width:560px){
+  .today-strip{padding:var(--s3)}
+  .today-strip-actions .btn{flex:1 1 100%}
+}
+@media (max-width:380px){
+  .today-strip-meta{font-size:var(--fs-sm)}
+  .energy-total>strong{font-size:42px}
+  .macro-grid{grid-template-columns:minmax(0,1fr)}
+}
+
 /* ===== Libreria dei comandi ===== */
 /* Una forma sola in tutto il sito: pulsanti, campi, schede, pillole, card,
    tabelle, finestre, avvisi e stati vuoti usano questi comandi. Le varianti
