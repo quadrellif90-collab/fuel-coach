@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.148.0
+
+- L’avvio sul telefono è più leggero: i 45 script del corpo della pagina sono differiti (`defer`) e il browser li scarica in parallelo invece di eseguirli in fila, mantenendo l’ordine; `theme.js` resta nella testata perché la tavolozza si applichi prima del primo disegno. Tutti gli indirizzi portano `?v=5.148.0` e il service worker li precarica.
+- Il manifesto dell’app installata e le icone tornano nella tavolozza sola: sfondo e colore del tema `#FDFBF7` (lo stesso di `theme-color` nella pagina), icone verde `#4C6427` con la panna `#F2E8D5`, via il verde acqua e l’azzurro del tema sparito.
+- Il server tiene in memoria i file dell’interfaccia: `serveStatic` legge ogni file una volta sola (`readStaticFile`, `STATIC_CACHE`, al massimo 2 MB per file) invece di aprire e rileggere il disco a ogni richiesta; la cache del browser e il service worker restano quelli di prima.
+- Prova in `test/avvio-leggero.test.js`; aggiornate le due prove statiche che leggono i tag `<script>` di `index.html` (`test/docker-contract.test.js`, `test/service-worker.test.js`), così con `defer` continuano a controllare tutti gli script invece di saltarli.
+
 ## 5.147.0
 
 - Grafica sola e sobria in tutte le viste: una sola famiglia di caratteri per titoli e testi (via i residui serif in accesso, impostazioni e gara), numeri in mono tabulare, etichette di servizio con la stessa spaziatura, superfici e raggi coerenti (`--r` per le schede, `--r-sm` per riquadri e comandi) e fuoco visibile anche sui riquadri che si aprono (`summary`). `app.css` non scrive più colori fissi né gradienti su marchio, pulsanti, avatar, barre e tessere: restano solo i token della tavolozza sola; le barre di avanzamento sono piene (`--accent`, oltre l’obiettivo `--gold`), il punto attivo della gara è dell’accento, la stampa usa i token. `theme.js` ricava dalla tavolozza anche le ombre (`shadow`, `shadow-lg`) e smorza i derivati (velo dell’accento, avvisi neutri, bagliori di fondo); i token `--studio-rail*` seguono il pannello, quindi barra laterale, ricerca e menu cambiano con i tre colori di «Colori del sito». `app.js` usa i token per i puntini dei carichi e lo stato dell’archivio; il piano gara offline porta la tavolozza sola. Nuovo blocco `Grafica sola` in `app.css` dopo `Scheda Oggi` e prima della libreria; prova in `test/tema-sobrio.test.js`.

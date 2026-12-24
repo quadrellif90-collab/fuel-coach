@@ -61,7 +61,11 @@ CSS, senza gradienti su marchio, comandi, barre e tessere. Dal 5.147.0 una sola
 famiglia di caratteri per titoli e testi (`--sans`), numeri in `--mono`
 tabulare, etichette di servizio maiuscole con la stessa spaziatura, raggi
 coerenti (`--r` per le schede, `--r-sm` per riquadri e comandi) e fuoco visibile
-anche sui riquadri che si aprono.
+anche sui riquadri che si aprono. Dal 5.148.0 il manifesto dell’app installata e
+le icone portano la stessa tavolozza (sfondo e tema `#FDFBF7`, icone `#4C6427`
+su panna) e gli script del corpo della pagina sono differiti (`defer`), con
+`theme.js` lasciato nella testata perché la tavolozza si applichi prima del
+primo disegno.
 
 | Ruolo | Token | Uso |
 |---|---|---|

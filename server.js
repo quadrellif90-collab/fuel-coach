@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.147.0';
+let APP_VERSION = '5.148.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9658,6 +9658,24 @@ const STATIC = {
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 
+/* I file dell'interfaccia non cambiano dentro un rilascio: il loro indirizzo
+   porta `?v=<versione>` e la cache del browser li tiene per un anno. Rileggerli
+   dal disco a ogni richiesta apre, legge e alloca lo stesso contenuto ogni
+   volta; qui si legge una volta sola e resta in memoria. La chiave è il nome
+   del file, non il percorso chiesto: così un indirizzo sconosciuto (che ricade
+   su index.html) non aggiunge voci e la mappa resta quella dei file serviti. I
+   file oltre 2 MB non si tengono. */
+const STATIC_CACHE = new Map();
+function readStaticFile(file, done) {
+  const cached = STATIC_CACHE.get(file);
+  if (cached) return done(null, cached);
+  fs.readFile(path.join(__dirname, file), (err, buf) => {
+    if (err) return done(err);
+    if (buf.length <= 2 * 1024 * 1024) STATIC_CACHE.set(file, buf);
+    done(null, buf);
+  });
+}
+
 function serveStatic(req, res, pathname) {
   if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
   /* Il recapito per le segnalazioni (RFC 9116) si genera qui, non si legge da un
@@ -9679,7 +9697,7 @@ function serveStatic(req, res, pathname) {
     return res.end(text);
   }
   const entry = STATIC[pathname] || STATIC['/'];
-  fs.readFile(path.join(__dirname, entry[0]), (err, buf) => {
+  readStaticFile(entry[0], (err, buf) => {
     if (err) {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('File non disponibile');

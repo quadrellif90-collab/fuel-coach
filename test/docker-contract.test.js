@@ -15,7 +15,7 @@ test('ogni file del controllo sintassi entra nell’immagine Docker',()=>{
  const command=require('../package.json').scripts.check;
  const checked=command.slice(command.indexOf(' in ')+4,command.indexOf('; do')).split(/\s+/);
  for(const file of checked)assert.ok(covered(copy,file),file+' escluso dal Dockerfile');
- const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="([^?]+)\?/g)].map(x=>x[1]);
+ const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script[^>]*\ssrc="([^?]+)\?/g)].map(x=>x[1]);
  for(const file of scripts)assert.ok(covered(copy,file),file+' statico escluso dal Dockerfile');
 });
 test('ogni file richiesto all’avvio entra nell’immagine Docker',()=>{

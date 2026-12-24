@@ -69,7 +69,7 @@ test('tutti gli script HTML e precaricati usano la versione del rilascio', async
   await installed;
   const version = require('../package.json').version;
   const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+  const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(match => match[1]);
   for (const script of scripts) {
     assert.ok(script.endsWith('?v=' + version), script);
     assert.ok(w.precached().includes('/' + script), 'script non disponibile offline: ' + script);

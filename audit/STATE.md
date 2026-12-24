@@ -5,6 +5,8 @@ Per il lavoro successivo alla base 5.69.1, consultare il
 [backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
 riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 24/12/2026 — 5.148.0.** Avvio più leggero e manifesto nella tavolozza sola: `index.html` differisce i 45 script del corpo (`defer`, stesso ordine; `theme.js` resta nella testata per applicare la tavolozza prima del primo disegno) e porta `?v=5.148.0` su tutti gli indirizzi; `manifest.json` torna nei colori della tavolozza sola (sfondo e tema `#FDFBF7`, icone verde `#4C6427` e panna `#F2E8D5`, via il verde acqua e l’azzurro del tema sparito); `server.js` legge una volta sola i file dell’interfaccia e li tiene in memoria (`STATIC_CACHE` in `readStaticFile`, al massimo 2 MB per file). Prova in `test/avvio-leggero.test.js`; aggiornate `test/docker-contract.test.js` e `test/service-worker.test.js` perché leggono i tag `<script>` di `index.html` con `defer`. Verifica live da completare.
+
 **Giro del 23/12/2026 — 5.147.0.** Grafica sola e sobria in tutte le viste: `app.css` non scrive più colori fissi né gradienti su marchio, pulsanti, avatar, barre e tessere (barre piene `--accent`, oltre l’obiettivo `--gold`; punto attivo della gara dell’accento; stampa con i token), una sola famiglia di caratteri per titoli e testi (via i residui serif), etichette di servizio con la stessa spaziatura, raggi coerenti (`--r`, `--r-sm`) e fuoco visibile anche su `summary`, in un nuovo blocco `Grafica sola` dopo `Scheda Oggi` e prima della libreria; `theme.js` ricava dalla tavolozza anche le ombre (`shadow`, `shadow-lg`) e smorza i derivati (velo dell’accento, avvisi neutri, bagliori), i token `--studio-rail*` seguono il pannello; `app.js` usa i token nei puntini dei carichi e dello stato dell’archivio; il piano gara offline porta la tavolozza sola. Prova in `test/tema-sobrio.test.js`. **In produzione** la 5.147.0 (deploy `dep-dcmcgb97lnhs73cubb50` sul commit `54e92f3`, `/healthz` → `{"ok":true,"version":"5.147.0","ready":true}`, `/api/ping` → 5.147.0, `/opsz` → cron, backup, backupRecent e snapshot verdi); suite Node e build Docker verdi.
 
 **Giro del 23/12/2026 — 5.146.0.** Scheda «Oggi» dell’atleta rifatta con la grafica sola: `extras.js` (`todayStats`, `nextMealFor`, `syncOggiLive`, `tabOggi`) ha la striscia di oggi in cima con acqua, calorie, peso, check-in e messaggi, il riepilogo nutrizionale con barra e macro, il piano del giorno con «Prossimo pasto» (primo pasto del piano non ancora registrato, con alimenti e kcal, oppure «Hai registrato tutti i pasti di oggi.») e i riquadri senza Idratazione e Peso (ora nella striscia); `app.css` ha il blocco `Scheda Oggi` dopo il Vetro con solo token, comandi da 44 px, righe a capo a 320 px, `macro-grid` `auto-fit` e ripiego sotto i 380 px; `#oggiLive` (`role="status" aria-live="polite" aria-atomic="true"`) annuncia i numeri quando cambiano. Prove in `test/oggi-tab.test.js` (statiche e con esecuzione della vista in un documento minimo) e `test/browser/athlete-smoke.js` (striscia, regione viva, riquadri, 320 px). **In produzione** la 5.146.0 (deploy `dep-dcmbvuei0phs73dtj0cg` sul commit `c37401a`, `/healthz` → `{"ok":true,"version":"5.146.0","ready":true}`, `/api/ping` → 5.146.0, `/opsz` → cron, backup, backupRecent e snapshot verdi); suite Node e build Docker verdi (CI: test 20, 22, 24, coverage, secrets, roadmap, Supabase Preview e **browser verde in 3m 59s**, job 159252999163, Chromium e WebKit: 60 prove).
@@ -149,25 +151,27 @@ possono chiudere da un agente.
 ## Blocco di passaggio (§11.3 del piano)
 
 ```
-Prossimo passo esatto:  A9 · F-074: riprodurre con Docker sul PC la prova
-                        «percorso prodotto» (product-flow.js righe 11–13),
-                        accertare perché la coda cifrata non si attiva nella
-                        pagina di prova, correggere e chiudere F-074 con prova
-                        e rilascio.
-Fronte e passo:         A9 · onda 6 · difetti aperti (F-074); A1–A8 e A10–A14
-                        verificati come nella tabella dei fronti.
-Cosa ho verificato:    locale = origin/main = ee38dc3 = produzione 5.135.0
-                        (/healthz pronto); tre job Node, copertura, segreti,
-                        roadmap e Supabase Preview verdi sul commit; job
-                        browser rosso sulla stessa prova dal 5.109.0 (F-074).
-                        Registro coerente secondo scripts/audit-plan.js.
-Cosa NON ho verificato: la suite browser (serve Docker, non gira dal telefono);
-                        la causa di F-074; nessun iPhone o iPad fisico; i gate
-                        manuali di MASTER-ROADMAP (hosting sempre acceso,
-                        monitoraggio esterno, DPIA, pagamenti, pilota).
-Rischio lasciato:       F-074 aperto: l'interfaccia non è coperta da giorni,
-                        anche se la produzione è avanti. Hosting alternativo ed
-                        email-free restano piani scritti, non lavoro fatto.
+Prossimo passo esatto:  nessun fronte di audit aperto (A1–A14 verificati); il
+                        lavoro resta di prodotto: le tre schede da rifare con
+                        la grafica sola (Piano, Diario, Allenamenti; Salute,
+                        Ricette, Messaggi, Profilo; pannello dello staff) e la
+                        pulizia di ciò che non serve, in coda alla roadmap.
+Fronte e passo:         A9 verificato in 5.144.0 (job browser verde sul commit
+                        58b29e1, Chromium e WebKit: 60 prove; F-074 chiuso);
+                        A1–A8 e A10–A14 verificati come nella tabella dei fronti.
+Cosa ho verificato:    locale = origin/main = produzione 5.147.0 all’inizio del
+                        giro (/healthz pronto, /opsz con cron, backup,
+                        backupRecent e snapshot verdi); suite Node e build
+                        Docker verdi sul commit della 5.148.0; registro coerente
+                        secondo scripts/audit-plan.js.
+Cosa NON ho verificato: nessun iPhone o iPad fisico; la suite browser gira nella
+                        CI, non dal telefono; i gate manuali di MASTER-ROADMAP
+                        (hosting sempre acceso, monitoraggio esterno, DPIA,
+                        pagamenti, pilota).
+Rischio lasciato:       la memoria dell’istanza cresce fra un riavvio e l’altro
+                        (da profilare sul PC); SECURITY_CONTACT non è impostata
+                        su Render; integrazioni e notifiche fuori app restano da
+                        provare su account e telefoni reali.
 ```
 
 Nota sulla matrice: `/api/me/password` (la password personale di ogni staff, con
@@ -225,6 +229,8 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 | 7 | 5.117.0–5.135.0 | 22/12/2026 | quattro lavori sui messaggi ai gruppi e giro UI/UX (5.117–5.121), poi dodici funzioni di prodotto: giorno operativo e pasti rimanenti (5.122–5.123), promemoria ai non lettori (5.124), piano collettivo e spesa aggregata (5.125–5.126), coda staff su 200 atleti (5.127), carico automatico (5.128), pasti lampo (5.129), ricette performance (5.130), focus e medaglie (5.131), isolamento e metriche pilota (5.132), push di prova (5.133), piano fueling (5.134), codici carboidrati ed EA (5.135). **In produzione** la 5.135.0, suite Node verde a ogni tappa; **job browser rosso dal 5.109.0** (F-074, aperto) |
 | 8 | 5.136.0–5.143.0 | 23/12/2026 | F-075 chiuso con prova in 5.136.0 (nomi accessibili dei campi password, `test/ui.test.js` e `test/browser/ci/a11y.spec.js`), esportazione in CSV dei pesi nella scheda Salute in 5.137.0 (`health.js` `exportCsv`, `GET /api/weights-export`, riquadro «Esporta pesi», `test/weights-export.test.js`), confronto fra la settimana corrente e una passata nella scheda Piano in 5.138.0 (`coaching.js` `pastWeeks`/`weekCompare`, riquadro «Confronta con una settimana passata» in `extras.js`, `test/week-compare.test.js`), promemoria di idratazione la sera in 5.139.0 (`engagement.js` `hydrationReminder`, `operational-day.js` `hydrationGoal`, `GET`/`POST /api/me/hydration-reminder`, riquadro in Profilo, `test/hydration-reminder.test.js`), ricerca nelle ricette per nome e ingrediente in 5.140.0 (`recipes.js` `filterRecipes`/`recipeMatches`, campo `#xRecipeFilter` in `extras-recipes.js`, `test/recipe-search.test.js`), tavolozza sola in 5.141.0 (`theme.js` senza `data-theme` né temi, `access.js` `DEFAULT_THEME`, `test/theme.test.js`, contrasto ≥ 4,5:1), foglio di stile unico in 5.142.0 (`app.css` con token in cima e blocchi struttura, componenti, schede; `index.html` senza `<style>` né `style=` di struttura; `test/stylesheet.test.js`) e libreria dei comandi sola in 5.143.0 (`app.css` con `Libreria dei comandi`, varianti senza stili propri, 44 px, fuoco visibile, `test/command-library.test.js`). **In produzione** la 5.143.0 (deploy `dep-dclv7c0u01pc73ek346g`, `/healthz` → `{"ok":true,"version":"5.143.0","ready":true}`); **job browser rosso dal 5.109.0 al 5.143.0** (F-074, chiuso con prova in 5.144.0) |
 | 9 | 5.144.0 | 23/12/2026 | stile «Vetro» (`app.css` blocco Vetro, token in `theme.js`, `box-sizing:border-box`), F-074 chiuso con prova (job `browser` verde sul commit `58b29e1`, Chromium e WebKit: 60 prove), giro periodico ottimizzato (`WAKE_MIN_INTERVAL_MS` 65 s, guardia `workRun`); **In produzione** la 5.144.0 (deploy `dep-dcm0f567bikc73bod1fg`, `/healthz` → `{"ok":true,"version":"5.144.0","ready":true}`, `/opsz` → cron, backup e snapshot verdi) |
+| 10 | 5.145.0–5.147.0 | 23/12/2026 | accesso e prima volta rifatti senza versione desktop (5.145.0, `test/ui.test.js`), scheda «Oggi» rifatta con la grafica sola (5.146.0, `test/oggi-tab.test.js`, prova browser del percorso atleta), grafica sola e sobria in tutte le viste (5.147.0, `test/tema-sobrio.test.js`); **In produzione** la 5.147.0 (deploy `dep-dcmcgb97lnhs73cubb50`, `/healthz` → 5.147.0, `/opsz` verde) |
+| 11 | 5.148.0 | 24/12/2026 | avvio più leggero (script con `defer`, `theme.js` nella testata), manifesto e icone nella tavolozza sola, file dell’interfaccia tenuti in memoria dal server (`STATIC_CACHE`); prova in `test/avvio-leggero.test.js` |
 
 ## Come si aggiorna questo file
 
