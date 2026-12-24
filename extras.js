@@ -888,6 +888,14 @@
   }
 
   /* ---- scheda: diario ---- */
+  /* Il feed del calendario del telefono: un solo indirizzo privato, lo stesso
+     comando nel Diario e nel Profilo. */
+  function calendarFeedCard() {
+    return '<section class="card diary-calendar profile-calendar"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
+        '<span class="chip">si aggiorna da sé</span></div>' +
+      '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
+      '<div class="profile-actions"><button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></div></section>';
+  }
   /* Sei pasti canonici: non si salva una voce senza sceglierne uno. */
   var DIARY_MEALS = ['Colazione', 'Spuntino mattina', 'Pranzo', 'Spuntino pomeriggio', 'Cena', 'Spuntino sera'];
   var DIARY_LEGACY = {
@@ -1015,10 +1023,7 @@
         '<button class="btn" data-x-diary-export="1">Esporta CSV</button>' +
       '</div></section>';
 
-    var calendarCard = '<section class="card diary-calendar"><div class="card-head"><h2>Allenamenti nel calendario</h2>' +
-        '<span class="chip">si aggiorna da sé</span></div>' +
-      '<p class="hint">Un indirizzo privato da aggiungere una volta sola al calendario del telefono: allenamenti e gare compaiono lì, senza aprire l’app e senza dati di salute.</p>' +
-      '<button class="btn" data-x-ics-token="1">Apri il feed del calendario</button></section>';
+    var calendarCard = calendarFeedCard();
 
     return summary + todayCard + addCard + hydrationCard + importCard + exportCard + calendarCard +
       (window.FCAssistants ? window.FCAssistants.card(a) : '');
@@ -1268,7 +1273,7 @@
     /* Il pannello fisiologico dell'atleta è in extras-health.js (FCPhysiology);
        `FCPhysio` è la libreria dei grafici e non ha una vista atleta: chiamarla
        qui interrompeva tutta la scheda Salute. */
-    return safeSection('Parametri e visite', function () {
+    return '<div class="health-view">' + safeSection('Parametri e visite', function () {
         return window.FCClinic ? window.FCClinic.athletePane(a) : '';
       }) +
       safeSection('Check-in', function () { return checkinCard(a); }) +
@@ -1279,7 +1284,7 @@
       safeSection('Bioimpedenza e test', function () {
         return window.FCPhysiology ? window.FCPhysiology.athletePane(a) : '';
       }) +
-      safeSection('Traguardi', function () { return achievementsCard(a); });
+      safeSection('Traguardi', function () { return achievementsCard(a); }) + '</div>';
   }
 
   function checkinCard(a) {
@@ -1289,9 +1294,9 @@
     var me = FC.getMe ? FC.getMe() : null;
     if (me && me.healthConsent === false) return healthConsentCard(a);
     var last = (a.log || []).slice(-1)[0];
-    return '<div class="card" id="xCheckinCard"><div class="card-head"><h2>Check-in di oggi</h2>' +
-        (last ? '<span class="hint" style="margin:0">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
-      '<div class="grid g2">' +
+    return '<section class="card health-card" id="xCheckinCard"><div class="card-head"><h2>Check-in di oggi</h2>' +
+        (last ? '<span class="hint">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
+      '<div class="health-form-grid">' +
         '<label class="field"><span>Peso (kg)</span><input class="input num" id="mioWeight" type="number" min="30" max="150" step="0.1" value="' + (a.weight || '') + '"></label>' +
         '<label class="field"><span>Energia percepita</span><select class="input" id="mioEnergy"><option value="">Non indicata</option><option value="1">1 · Molto bassa</option><option value="2">2 · Bassa</option><option value="3">3 · Nella norma</option><option value="4">4 · Buona</option><option value="5">5 · Ottima</option></select></label>' +
         '<label class="field"><span>Sonno (ore)</span><input class="input num" id="mioSleep" type="number" min="0" max="24" step="0.5" placeholder="es. 8"></label>' +
@@ -1301,8 +1306,8 @@
         '<label class="field"><span>Dolori muscolari</span><select class="input" id="mioSoreness"><option value="">Non indicati</option><option value="1">1 · Nessuno</option><option value="2">2 · Lieve</option><option value="3">3 · Moderato</option><option value="4">4 · Forte</option><option value="5">5 · Molto forte</option></select></label>' +
         '<label class="field"><span>Note</span><input class="input" id="mioNote" placeholder="appetito, digestione…"></label>' +
       '</div>' +
-      '<button class="btn primary" data-act="sendCheckin">Invia check-in</button>' +
-    '</div>';
+      '<div class="health-actions-row"><button class="btn primary" data-act="sendCheckin">Invia check-in</button></div>' +
+    '</section>';
   }
 
   /* Esporta in CSV i check-in del periodo scelto: una riga per check-in con
@@ -1312,14 +1317,14 @@
   function weightsExportCard() {
     var day = X.today();
     var start = day.slice(0, 7) + '-01';
-    return '<div class="card" id="xWeightsExportCard"><div class="card-head"><h2>Esporta pesi</h2>' +
+    return '<section class="card health-card" id="xWeightsExportCard"><div class="card-head"><h2>Esporta pesi</h2>' +
         '<span class="chip">CSV</span></div>' +
       '<p class="hint">Il file porta i check-in del periodo scelto, una riga per check-in: data, peso, sonno, energia e FC a riposo. Solo i tuoi check-in; l’archivio non cambia.</p>' +
-      '<div class="row wrap" style="gap:8px;align-items:end">' +
+      '<div class="health-form-row">' +
         '<label class="field"><span>Dal</span><input class="input" id="xWeightsFrom" type="date" value="' + esc(start) + '" maxlength="10" autocomplete="off"></label>' +
         '<label class="field"><span>Al</span><input class="input" id="xWeightsTo" type="date" value="' + esc(day) + '" maxlength="10" autocomplete="off"></label>' +
         '<button class="btn" data-x-weights-export="1">Esporta pesi CSV</button>' +
-      '</div></div>';
+      '</div></section>';
   }
 
   function achievementsCard(a) {
@@ -1332,13 +1337,13 @@
       { id: 'activity', label: 'Prima attività importata', on: (a.activities || []).length > 0 },
       { id: 'recipe', label: 'Prima ricetta salvata', on: (a.recipes || []).length > 0 }
     ];
-    return '<div class="card"><div class="card-head"><h2>Traguardi</h2><span class="hint" style="margin:0">' +
+    return '<section class="card health-card"><div class="card-head"><h2>Traguardi</h2><span class="hint">' +
         list.filter(function (x) { return x.on; }).length + ' / ' + list.length + '</span></div>' +
       '<div class="chan-pills">' + list.map(function (x) {
         return '<span class="chan-pill' + (x.on ? ' on' : '') + '">' + (x.on ? '✓ ' : '') + esc(x.label) + '</span>';
       }).join('') + '</div>' +
-      (earned ? '<p class="hint" style="margin-top:8px">' + earned + ' traguardi dal coach.</p>' : '') +
-    '</div>';
+      (earned ? '<p class="hint health-note">' + earned + ' traguardi dal coach.</p>' : '') +
+    '</section>';
   }
 
   /* ---- scheda: ricette ---- */
@@ -1361,14 +1366,11 @@
     if (contact.pref && contact.pref.telegram) channels.push('Telegram');
     if (contact.pref && contact.pref.whatsapp) channels.push('WhatsApp ' + (contact.whatsapp || ''));
     var settings = FC.workspace() === 'settings';
-    var channelsAction = '<button class="btn" data-x-channels="1">Canali e notifiche</button>';
     var picker = (window.FCTheme && window.FCTheme.fontPicker ? window.FCTheme.fontPicker() : '');
-    var cards = settings ? '<section class="settings-section"><header><h2>Interfaccia</h2></header><div class="settings-action">' + picker +
-      '</div></section><section class="settings-section"><header><h2>Notifiche</h2></header><div class="settings-action">' + channelsAction +
-      '<button class="btn sm" data-x-notify-settings="1">Suono e avvisi</button></div></section>' +
-      '<section class="settings-section"><header><h2>Sicurezza accesso</h2></header><div class="settings-action">' +
+    var security = settings ? '<section class="settings-section"><header><h2>Sicurezza accesso</h2></header><div class="settings-action">' +
       '<span>Verifica in due passaggi</span><button class="btn" data-mfa="open">Configura</button></div></section>' : '';
-    return cards + '<div class="card"><div class="card-head"><h2>Il tuo profilo</h2>' +
+    var profile = '<section class="card profile-card"><div class="card-head"><div><h2>Il tuo profilo</h2>' +
+        '<div class="hint">Dati, preferenze e accesso al tuo spazio.</div></div>' +
         '<span class="avatar lg">' + esc(FC.util.initials(a.name)) + '</span></div>' +
       '<dl class="kv">' +
         '<dt>Sport</dt><dd>' + esc(a.primarySport === 'corsa' ? 'Corsa' : (a.primarySport === 'ciclismo' ? 'Ciclismo' : 'Ciclismo e corsa')) + '</dd>' +
@@ -1378,14 +1380,15 @@
         '<dt>Periodizzazione carboidrati</dt><dd>' + (cp.enabled ? 'attiva (' + cp.method + '), impostata dal coach' : 'non attiva') + '</dd>' +
         '<dt>Canali attivi</dt><dd>' + (channels.length ? esc(channels.join(' · ')) + ' · app sempre' : 'solo app (gli avvisi arrivano nell’app)') + '</dd>' +
       '</dl>' +
-      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
-        (settings ? '' : channelsAction) +
+      (picker ? '<div class="profile-pref">' + picker + '</div>' : '') +
+      '<div class="profile-actions">' +
         '<button class="btn ghost" data-x-week-sheet="1">Stampa la settimana</button>' +
-        (settings ? '' : picker) +
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
-      '</div></div>' +
-      telegramCard(a) +
+      '</div></section>';
+    return '<div class="profile-view">' + security + profile +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
+      telegramCard(a) +
+      calendarFeedCard() +
       healthConsentCard(a) +
       hydrationReminderCard(a) +
       installCard() +
@@ -1396,10 +1399,7 @@
       (window.FCCommsView ? window.FCCommsView.prefsCard(a) : '') +
       /* Il proprio assistente: la connessione e le proposte per sé. Sta nel
          profilo, non in un pannello dello staff. */
-      (window.FCAi ? window.FCAi.ownCard(a) : '') +
-      (settings ? '' : '<div class="card"><div class="card-head"><h2>Notifiche dei traguardi</h2></div>' +
-        '<p class="hint">Le notifiche compaiono qui nell’app; suono e avviso di sistema si scelgono in “Canali e notifiche”.</p>' +
-        '<button class="btn sm" data-x-notify-settings="1">Preferenze di suono e avvisi</button></div>');
+      (window.FCAi ? window.FCAi.ownCard(a) : '') + '</div>';
   }
 
   /* Avvisi su Telegram: il collegamento guidato sta nel profilo. Il codice
@@ -1409,15 +1409,15 @@
   function telegramCard(a) {
     var contact = (a && a.contact) || {};
     if (contact.telegramChatId) {
-      return '<div class="card" data-telegram-card="linked"><div class="card-head"><h2>Avvisi su Telegram</h2>' +
+      return '<section class="card profile-card telegram-card" data-telegram-card="linked"><div class="card-head"><h2>Avvisi su Telegram</h2>' +
           '<span class="badge ok">collegato</span></div>' +
-        '<p class="hint" style="margin:0 0 8px"><b>Telegram collegato</b>' +
+        '<p class="hint"><b>Telegram collegato</b>' +
           (contact.telegramName ? ' · ' + esc(contact.telegramName) : '') + '.</p>' +
-        '<button class="btn ghost danger" data-act="x-telegram-unlink">Scollega</button></div>';
+        '<div class="profile-actions"><button class="btn ghost danger" data-act="x-telegram-unlink">Scollega</button></div></section>';
     }
-    return '<div class="card" data-telegram-card="unlinked"><div class="card-head"><h2>Avvisi su Telegram</h2></div>' +
-      '<p class="hint" style="margin:0 0 8px">Apri il bot e premi Start: il collegamento arriva da solo. Il codice monouso scade dopo 15 minuti e si usa una volta sola.</p>' +
-      '<button class="btn primary" data-act="x-telegram-open">Apri Telegram</button></div>';
+    return '<section class="card profile-card telegram-card" data-telegram-card="unlinked"><div class="card-head"><h2>Avvisi su Telegram</h2></div>' +
+      '<p class="hint">Apri il bot e premi Start: il collegamento arriva da solo. Il codice monouso scade dopo 15 minuti e si usa una volta sola.</p>' +
+      '<div class="profile-actions"><button class="btn primary" data-act="x-telegram-open">Apri Telegram</button></div></section>';
   }
 
   /* Il consenso ai dati sanitari è separato da quello generale: qui si vede cosa
@@ -1426,16 +1426,16 @@
   function healthConsentCard(a) {
     var box = (a && a.healthConsent) || {};
     var granted = box.granted === true && box.version === '2026-11';
-    return '<div class="card"><div class="card-head"><h2>Consenso ai dati di salute</h2>' +
+    return '<section class="card profile-card consent-card"><div class="card-head"><h2>Consenso ai dati di salute</h2>' +
         (granted ? '<span class="badge ok">concesso</span>' : '<span class="badge warn">manca</span>') + '</div>' +
       '<p class="hint">Peso, sonno, bioimpedenza, esami del sangue, visite, infarti e referti sono dati dell’art. 9 del GDPR: servono un consenso <b>esplicito e separato</b> dalle condizioni generali. Puoi revocarlo quando vuoi: i dati già registrati restano e puoi cancellarli dal profilo.</p>' +
       '<p class="hint">' + (granted
         ? 'Concesso il ' + esc(X.when(box.at)) + ' · versione ' + esc(box.version || '') + '.'
         : (box.revokedAt ? 'Revocato il ' + esc(X.when(box.revokedAt)) + '. Finché non lo concedi di nuovo, il server non registra nuovi dati di salute.' : 'Nessun consenso registrato: il server rifiuta di registrare dati di salute.')) + '</p>' +
-      '<div class="row wrap" style="gap:8px">' +
+      '<div class="profile-actions">' +
         (granted ? '<button class="btn ghost danger" data-x-health-consent="revoke">Revoca</button>'
           : '<button class="btn primary" data-x-health-consent="grant">Concedi il consenso</button>') +
-      '</div></div>';
+      '</div></section>';
   }
 
   /* Promemoria di idratazione la sera: si sceglie l'ora nel Profilo e lo si
@@ -1445,14 +1445,14 @@
     var config = a && a.hydrationReminder && typeof a.hydrationReminder === 'object' ? a.hydrationReminder : {};
     var time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(config.time || '')) ? String(config.time) : '20:00';
     var enabled = config.enabled !== false;
-    return '<div class="card" id="xHydrationReminderCard"><div class="card-head"><h2>Promemoria di idratazione</h2>' +
+    return '<section class="card profile-card" id="xHydrationReminderCard"><div class="card-head"><h2>Promemoria di idratazione</h2>' +
         '<span class="chip' + (enabled ? ' ok' : '') + '">' + (enabled ? 'acceso' : 'spento') + '</span></div>' +
       '<p class="hint">All’ora scelta, se sei ancora sotto l’obiettivo di idratazione del giorno, ricevi un avviso nell’app (e sul telefono se hai attivato gli avvisi ad app chiusa). Una volta al giorno; non arriva se l’obiettivo è già raggiunto.</p>' +
-      '<div class="row wrap" style="gap:8px;align-items:end">' +
+      '<div class="profile-form-row">' +
         '<label class="field"><span>Ora dell’avviso</span><input class="input" id="xHydrationTime" type="time" value="' + esc(time) + '"></label>' +
-        '<label class="row" style="gap:8px;align-items:center;margin:0"><input type="checkbox" id="xHydrationEnabled"' + (enabled ? ' checked' : '') + '> <span>Avvisi di idratazione</span></label>' +
+        '<label class="profile-check"><input type="checkbox" id="xHydrationEnabled"' + (enabled ? ' checked' : '') + '> <span>Avvisi di idratazione</span></label>' +
         '<button class="btn" data-x-hydration-reminder="1">Salva promemoria</button>' +
-      '</div></div>';
+      '</div></section>';
   }
 
   function saveHydrationReminder() {
@@ -1516,27 +1516,27 @@
       now: Date.now()
     });
     if (!plan.show) return '';
-    return '<div class="card"><div class="card-head"><h2>' + esc(plan.title) + '</h2>' +
+    return '<section class="card profile-card"><div class="card-head"><h2>' + esc(plan.title) + '</h2>' +
         '<span class="chip">PWA</span></div>' +
-      '<p class="hint" style="margin:0 0 8px">' + esc(plan.note) + '</p>' +
+      '<p class="hint">' + esc(plan.note) + '</p>' +
       (plan.kind === 'pulsante'
-        ? '<button class="btn primary" data-x-install="1">' + esc(plan.label) + '</button>'
-        : '<ol class="hint" style="margin:0 0 8px;padding-left:18px">' + plan.steps.map(function (step) {
+        ? '<div class="profile-actions"><button class="btn primary" data-x-install="1">' + esc(plan.label) + '</button></div>'
+        : '<ol class="hint profile-steps">' + plan.steps.map(function (step) {
           return '<li>' + esc(step) + '</li>';
         }).join('') + '</ol>') +
-      '<button class="btn ghost sm" data-x-install-later="1" style="margin-top:8px">Non ora</button></div>';
+      '<div class="profile-actions"><button class="btn ghost sm" data-x-install-later="1">Non ora</button></div></section>';
   }
 
   function passwordCard(a) {
     void a;
     if (role() !== 'atleta') return '';
-    return '<div class="card"><div class="card-head"><h2>La tua password</h2></div>' +
-      '<p class="hint" style="margin:0 0 10px">Il coach resta l’unico a poterla reimpostare se la dimentichi.</p>' +
-      '<div class="grid" style="gap:8px">' +
-        '<input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password">' +
-        '<input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 8 caratteri)" autocomplete="new-password">' +
-        '<button class="btn primary" data-act="athleteChangePass">Cambia password</button>' +
-      '</div></div>';
+    return '<section class="card profile-card"><div class="card-head"><h2>La tua password</h2></div>' +
+      '<p class="hint">Il coach resta l’unico a poterla reimpostare se la dimentichi.</p>' +
+      '<div class="profile-form-row">' +
+        '<label class="field"><span>Password attuale</span><input class="input" id="athOldPass" type="password" placeholder="Password attuale" autocomplete="current-password"></label>' +
+        '<label class="field"><span>Nuova password</span><input class="input" id="athNewPass" type="password" placeholder="Nuova password (minimo 8 caratteri)" autocomplete="new-password"></label>' +
+      '</div>' +
+      '<div class="profile-actions"><button class="btn primary" data-act="athleteChangePass">Cambia password</button></div></section>';
   }
 
   /* ---------------- azioni dell'atleta ---------------- */

@@ -241,37 +241,39 @@
         ? '<option value="atleta"' + (view.compare === 'atleta' ? ' selected' : '') + '>Un altro atleta</option>'
         : '');
     var others = opts.canCompareAthletes
-      ? '<select class="input" id="radarOther" style="max-width:200px' + (view.compare === 'atleta' ? '' : ';display:none') + '">' +
+      ? '<label class="field radar-other" id="radarOtherRow"' + (view.compare === 'atleta' ? '' : ' hidden') + '><span>Altro atleta</span>' +
+        '<select class="input" id="radarOther">' +
         '<option value="">Scegli atleta…</option>' +
         availableOthers(athlete.id).map(function (a) {
           return '<option value="' + esc(a.id) + '"' + (view.otherId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>';
-        }).join('') + '</select>'
+        }).join('') + '</select></label>'
       : '';
 
     var reading = R.reading(current).map(function (line) {
-      return '<div class="hint" style="margin:0">' + esc(line) + '</div>';
+      return '<div class="health-meta">' + esc(line) + '</div>';
     }).join('');
 
     var missing = current.points.filter(function (p) { return p.score === null; });
     var sources = missing.length
-      ? '<p class="hint">Senza dati: ' + esc(missing.map(function (p) { return p.label; }).join(', ')) +
+      ? '<p class="hint health-note">Senza dati: ' + esc(missing.map(function (p) { return p.label; }).join(', ')) +
         '. ' + esc(hintFor(view.preset)) + '</p>'
       : '';
 
-    return '<div class="card"><div class="card-head"><div><h2>Profilo a radar</h2>' +
+    return '<section class="card health-card radar-card"><div class="card-head"><div><h2>Profilo a radar</h2>' +
         '<div class="hint">' + esc(R.PRESETS.filter(function (p) { return p.key === view.preset; }).map(function (p) { return p.hint; })[0] || '') +
         (comparisonLabel ? ' · ' + esc(comparisonLabel) : '') + '</div></div>' +
         '<span class="chip">' + (current.average === null ? 'dati parziali' : current.average + '/100') + '</span>' +
       '</div>' +
-      '<div class="tabs" style="margin-bottom:10px">' + presets + '</div>' +
-      '<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
-        '<select class="input" id="radarCompare" style="max-width:220px">' + compareOptions + '</select>' +
+      '<div class="tabs radar-tabs">' + presets + '</div>' +
+      '<div class="health-form-grid radar-tools">' +
+        '<label class="field"><span>Confronto</span>' +
+          '<select class="input" id="radarCompare">' + compareOptions + '</select></label>' +
         others +
       '</div>' +
-      R.radarChart({ series: series, label: 'Profilo di ' + athlete.name }) +
-      (reading ? '<div style="margin-top:8px">' + reading + '</div>' : '') +
+      '<div class="chart-body radar-wrap">' + R.radarChart({ series: series, label: 'Profilo di ' + athlete.name }) + '</div>' +
+      (reading ? '<div class="health-list radar-reading">' + reading + '</div>' : '') +
       sources +
-    '</div>';
+    '</section>';
   }
 
   function hintFor(preset) {

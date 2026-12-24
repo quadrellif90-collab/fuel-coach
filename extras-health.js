@@ -70,8 +70,8 @@
     var projected = trend && weight.length >= 2 ? Math.round(trend.at(weight[weight.length - 1].x + 30) * 10) / 10 : null;
     return P.lineChart({ series: list, height: 210, label: 'Andamento di peso e massa grassa' }) +
       '<div class="chart-legend">' +
-        '<span><i style="background:var(--accent)"></i>Peso (kg)</span>' +
-        (fat.length ? '<span><i style="background:var(--gold)"></i>Massa grassa (BIA, %)</span>' : '') +
+        '<span><i class="legend-accent"></i>Peso (kg)</span>' +
+        (fat.length ? '<span><i class="legend-gold"></i>Massa grassa (BIA, %)</span>' : '') +
         (trend ? '<span>linea tratteggiata: tendenza' + (projected != null ? ' (tra 30 giorni ≈ ' + String(projected).replace('.', ',') + ' kg)' : '') + '</span>' : '') +
       '</div>' +
       (now != null ? '' : '');
@@ -98,14 +98,14 @@
       var leanH = (row.lean / max) * (height - pad.t - pad.b);
       var fatH = (row.fat / max) * (height - pad.t - pad.b);
       var base = height - pad.b;
-      out.push('<rect x="' + x.toFixed(1) + '" y="' + (base - leanH).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + leanH.toFixed(1) + '" rx="3" style="fill:var(--accent)"></rect>');
-      out.push('<rect x="' + x.toFixed(1) + '" y="' + (base - leanH - fatH).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + fatH.toFixed(1) + '" rx="3" style="fill:var(--gold)"></rect>');
+      out.push('<rect x="' + x.toFixed(1) + '" y="' + (base - leanH).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + leanH.toFixed(1) + '" rx="3" class="chart-bar-lean"></rect>');
+      out.push('<rect x="' + x.toFixed(1) + '" y="' + (base - leanH - fatH).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + fatH.toFixed(1) + '" rx="3" class="chart-bar-fat"></rect>');
       out.push('<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (height - 7) + '" class="chart-label" text-anchor="middle">' + esc(String(row.date).slice(5).replace('-', '/')) + '</text>');
       out.push('<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (base - leanH - fatH - 4).toFixed(1) + '" class="chart-label" text-anchor="middle">' + String(Math.round(row.fat + row.lean)).replace('.', ',') + ' kg</text>');
     });
     out.push('</svg>');
-    return out.join('') + '<div class="chart-legend"><span><i style="background:var(--accent)"></i>Massa magra</span>' +
-      '<span><i style="background:var(--gold)"></i>Massa grassa</span></div>';
+    return out.join('') + '<div class="chart-legend"><span><i class="legend-accent"></i>Massa magra</span>' +
+      '<span><i class="legend-gold"></i>Massa grassa</span></div>';
   }
 
   function performanceChart(a) {
@@ -119,9 +119,9 @@
     if (mapSeries.length) list.push({ name: 'MAP', color: 'var(--muted)', points: mapSeries, dashed: true });
     if (!list.length) return '<div class="chart-empty">Nessun test di endurance con VO2max o soglia.</div>';
     return P.lineChart({ series: list, height: 190, label: 'Profilo fisiologico' }) +
-      '<div class="chart-legend">' + (vo2.length ? '<span><i style="background:var(--accent)"></i>VO2max (ml/kg/min)</span>' : '') +
-      (threshold.length ? '<span><i style="background:var(--gold)"></i>FTP (W)</span>' : '') +
-      (mapSeries.length ? '<span><i style="background:var(--muted)"></i>MAP (W)</span>' : '') + '</div>';
+      '<div class="chart-legend">' + (vo2.length ? '<span><i class="legend-accent"></i>VO2max (ml/kg/min)</span>' : '') +
+      (threshold.length ? '<span><i class="legend-gold"></i>FTP (W)</span>' : '') +
+      (mapSeries.length ? '<span><i class="legend-muted"></i>MAP (W)</span>' : '') + '</div>';
   }
 
   function wellnessChart(a) {
@@ -136,9 +136,9 @@
     if (!list.length) return '<div class="chart-empty">Nessun dato di recupero: i check-in con FC a riposo e HRV li alimentano.</div>';
     return P.lineChart({ series: list, height: 170, label: 'Recupero' }) +
       '<div class="chart-legend">' +
-      (rhr.length ? '<span><i style="background:var(--accent)"></i>FC a riposo (bpm)</span>' : '') +
-      (hrv.length ? '<span><i style="background:var(--ok)"></i>HRV (ms)</span>' : '') +
-      (!rhr.length && !hrv.length ? '<span><i style="background:var(--gold)"></i>Sonno (h)</span>' : '') + '</div>';
+      (rhr.length ? '<span><i class="legend-accent"></i>FC a riposo (bpm)</span>' : '') +
+      (hrv.length ? '<span><i class="legend-ok"></i>HRV (ms)</span>' : '') +
+      (!rhr.length && !hrv.length ? '<span><i class="legend-gold"></i>Sonno (h)</span>' : '') + '</div>';
   }
 
   /* ---------------- lettura dei risultati ---------------- */
@@ -269,49 +269,62 @@
   function tables(a) {
     var bia = P.bodyComposition(a).slice().reverse();
     var tests = P.enduranceTests(a).slice().reverse();
-    var biaRows = bia.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Peso</th><th>Grassa</th><th>Magra</th><th>Acqua</th><th>ECW/TBW</th><th>Angolo</th><th>MB</th></tr></thead><tbody>' +
-      bia.slice(0, 12).map(function (t) {
-        return '<tr><td>' + esc(t.date) + '</td><td>' + (t.weight || '—') + '</td><td>' + (t.fatPct || '—') + '</td>' +
-          '<td>' + (t.leanMass || '—') + '</td><td>' + (t.bodyWater ? t.bodyWater + '%' : '—') + '</td>' +
-          '<td>' + (t.ecwTbw || '—') + '</td><td>' + (t.phaseAngle ? t.phaseAngle + '°' : '—') + '</td><td>' + (t.basalMetabolicRate || '—') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="empty">Nessuna BIA registrata.</div>';
+    var biaRows = bia.length ? '<div class="health-list">' + bia.slice(0, 12).map(function (t) {
+      var values = [
+        t.weight ? 'peso ' + t.weight + ' kg' : '',
+        t.fatPct ? 'grassa ' + t.fatPct + '%' : '',
+        t.leanMass ? 'magra ' + t.leanMass + ' kg' : '',
+        t.bodyWater ? 'acqua ' + t.bodyWater + '%' : '',
+        t.ecwTbw ? 'ECW/TBW ' + t.ecwTbw : '',
+        t.phaseAngle ? 'angolo ' + t.phaseAngle + '°' : '',
+        t.basalMetabolicRate ? 'MB ' + t.basalMetabolicRate : ''
+      ].filter(Boolean).join(' · ');
+      return '<div class="health-row"><div class="health-main"><b>' + esc(t.date) + '</b>' +
+        '<div class="health-meta">' + esc(values || '—') + '</div></div></div>';
+    }).join('') + '</div>' : '<div class="empty-box">Nessuna BIA registrata.</div>';
 
-    var testRows = tests.length ? tests.slice(0, 10).map(function (t) {
+    var testRows = tests.length ? '<div class="health-list">' + tests.slice(0, 10).map(function (t) {
       var analysis = t.steps && t.steps.length >= 2 ? P.lactateAnalysis(t.steps) : null;
       var zones = analysis ? P.zones(analysis) : [];
-      return '<div class="activity-entry"><div class="row wrap between"><b>' + esc(t.protocol || 'test') + ' · ' + esc(t.sport) + '</b>' +
-          '<span class="chip">' + esc(t.date) + '</span></div>' +
-        '<div class="hint" style="margin:4px 0">' +
+      return '<div class="health-row"><div class="health-main"><b>' + esc(t.protocol || 'test') + ' · ' + esc(t.sport) + '</b>' +
+        '<div class="health-meta">' + esc(t.date) + '</div>' +
+        '<div class="health-meta">' +
           (t.vo2maxRel || t.vo2max ? 'VO2max ' + (t.vo2maxRel || t.vo2max) + ' ml/kg/min · ' : '') +
           (t.ftp ? 'FTP ' + t.ftp + ' W · ' : '') + (t.map ? 'MAP ' + t.map + ' W · ' : '') +
           (t.thresholdHr ? 'soglia ' + t.thresholdHr + ' bpm · ' : '') +
           (t.thresholdPace ? 'passo soglia ' + t.thresholdPace + ' · ' : '') +
           (t.vam ? 'VAM ' + t.vam + ' m/h · ' : '') + (t.note || '') + '</div>' +
-        (analysis && analysis.lt1 ? '<div class="hint" style="margin:0">LT1 ' + analysis.lt1.load + ' ' + (analysis.lt1.unit || '') +
+        (analysis && analysis.lt1 ? '<div class="health-meta">LT1 ' + analysis.lt1.load + ' ' + (analysis.lt1.unit || '') +
           ' · LT2 ' + (analysis.lt2 ? analysis.lt2.load + ' ' + (analysis.lt2.unit || '') : 'n/d') +
           (analysis.dmax ? ' · Dmax ' + analysis.dmax.load : '') + '</div>' : '') +
-        (zones.length ? '<div class="chan-pills" style="margin-top:6px">' + zones.map(function (z) {
+        (zones.length ? '<div class="chan-pills">' + zones.map(function (z) {
           return '<span class="chan-pill">Z' + z.zone + ' ' + esc(z.label) + (z.upTo ? ' ≤ ' + z.upTo + ' ' + esc(z.unit || '') : '') + '</span>';
         }).join('') + '</div>' : '') +
-        (analysis ? '<div style="margin-top:8px">' + P.lactateChart(analysis) + '</div>' : '') +
-      '</div>';
-    }).join('') : '<div class="empty">Nessun test di endurance registrato.</div>';
+        (analysis ? '<div class="chart-body health-test-chart">' + P.lactateChart(analysis) + '</div>' : '') +
+      '</div></div>';
+    }).join('') + '</div>' : '<div class="empty-box">Nessun test di endurance registrato.</div>';
 
-    return '<div class="card"><div class="card-head"><h2>Bioimpedenziometria</h2><span class="hint" style="margin:0">' + bia.length + ' misurazioni</span></div>' + biaRows + '</div>' +
-      '<div class="card"><div class="card-head"><h2>Test di endurance</h2><span class="hint" style="margin:0">' + tests.length + ' test</span></div>' + testRows + '</div>';
+    return '<section class="card health-card"><div class="card-head"><h2>Bioimpedenziometria</h2><span class="hint">' + bia.length + ' misurazioni</span></div>' + biaRows + '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Test di endurance</h2><span class="hint">' + tests.length + ' test</span></div>' + testRows + '</section>';
   }
 
   function checkinTable(a) {
     var logs = checkinsOf(a).slice().reverse().slice(0, 20);
-    if (!logs.length) return '<div class="empty">Nessun check-in registrato.</div>';
-    return '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Peso</th><th>Energia</th><th>Sonno</th><th>FC riposo</th><th>HRV</th><th>Aderenza</th><th>Note</th></tr></thead><tbody>' +
-      logs.map(function (l) {
-        return '<tr><td>' + esc(l.date) + (l.author === 'atleta' ? '' : ' <span class="tag">coach</span>') + '</td>' +
-          '<td>' + (l.weight || '—') + '</td><td>' + (l.energy ? l.energy + '/5' : '—') + '</td>' +
-          '<td>' + (l.sleepHours != null ? l.sleepHours + ' h' : '—') + '</td>' +
-          '<td>' + (l.restingHr || '—') + '</td><td>' + (l.hrv || '—') + '</td>' +
-          '<td>' + esc(l.adherence || '—') + '</td><td class="hint" style="max-width:220px">' + esc(l.note || '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+    if (!logs.length) return '<div class="empty-box">Nessun check-in registrato.</div>';
+    return '<div class="health-list">' + logs.map(function (l) {
+      var values = [
+        l.weight ? 'peso ' + l.weight + ' kg' : '',
+        l.energy ? 'energia ' + l.energy + '/5' : '',
+        l.sleepHours != null ? 'sonno ' + l.sleepHours + ' h' : '',
+        l.restingHr ? 'FC ' + l.restingHr : '',
+        l.hrv ? 'HRV ' + l.hrv : '',
+        l.adherence ? 'aderenza ' + l.adherence : '',
+        l.note || ''
+      ].filter(Boolean).join(' · ');
+      return '<div class="health-row"><div class="health-main"><b>' + esc(l.date) +
+        (l.author === 'atleta' ? '' : ' <span class="tag">coach</span>') + '</b>' +
+        '<div class="health-meta">' + esc(values || '—') + '</div></div></div>';
+    }).join('') + '</div>';
   }
 
   /* Vista comune: la usa il coach e la legge l'atleta. */
@@ -319,29 +332,29 @@
     var lastWeek = (a.activities || []).slice(0, 1)[0];
     var volume = P.weeklyVolume(a.activities, 4);
     return summaryKpis(a) +
-      '<div class="card"><div class="card-head"><h2>Peso e composizione</h2>' +
+      '<section class="card health-card"><div class="card-head"><h2>Peso e composizione</h2>' +
         (canEdit ? '<button class="btn sm" data-act="x-add-bia" data-id="' + esc(a.id) + '">+ BIA</button>' : '') + '</div>' +
-        weightChart(a) +
-        '<div style="margin-top:14px">' + compositionChart(a) + '</div>' +
-      '</div>' +
-      '<div class="card"><div class="card-head"><h2>Profilo fisiologico</h2>' +
-        (canEdit ? '<div class="row" style="gap:6px"><button class="btn sm" data-act="x-add-endurance" data-id="' + esc(a.id) + '">+ Test</button>' +
+        '<div class="chart-body">' + weightChart(a) + '</div>' +
+        '<div class="chart-body health-chart">' + compositionChart(a) + '</div>' +
+      '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Profilo fisiologico</h2>' +
+        (canEdit ? '<div class="health-actions"><button class="btn sm" data-act="x-add-endurance" data-id="' + esc(a.id) + '">+ Test</button>' +
           '<button class="btn sm ghost" data-act="x-export-tests" data-id="' + esc(a.id) + '">Esporta</button></div>' : '') + '</div>' +
-        performanceChart(a) +
-        '<div style="margin-top:14px">' + wellnessChart(a) + '</div>' +
-        (volume.length ? '<div class="hint" style="margin-top:10px">Volume ultima settimana: ' +
+        '<div class="chart-body">' + performanceChart(a) + '</div>' +
+        '<div class="chart-body health-chart">' + wellnessChart(a) + '</div>' +
+        (volume.length ? '<p class="hint health-note">Volume ultima settimana: ' +
           (volume[volume.length - 1].totalMinutes || 0) + ' minuti · ' + (volume[volume.length - 1].totalKm || 0) + ' km' +
-          (lastWeek ? ' · ultima attività ' + esc(String(lastWeek.date || '').slice(0, 10)) : '') + '</div>' : '') +
-      '</div>' +
-      '<div class="card"><div class="card-head"><h2>Lettura dei dati</h2><span class="chip">automatica</span></div>' +
-        '<ul class="hint" style="margin:0;padding-left:18px;line-height:1.7">' +
+          (lastWeek ? ' · ultima attività ' + esc(String(lastWeek.date || '').slice(0, 10)) : '') + '</p>' : '') +
+      '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Lettura dei dati</h2><span class="chip">automatica</span></div>' +
+        '<ul class="hint health-points">' +
           insights(a).map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') +
         '</ul>' +
-        '<p class="hint" style="margin-top:10px">Le interpolazioni (LT1, LT2, Dmax, tendenze) sono calcolate sui dati inseriti: vanno lette accanto al contesto e non sostituiscono la valutazione clinica.</p>' +
-      '</div>' +
+        '<p class="hint health-note">Le interpolazioni (LT1, LT2, Dmax, tendenze) sono calcolate sui dati inseriti: vanno lette accanto al contesto e non sostituiscono la valutazione clinica.</p>' +
+      '</section>' +
       (canEdit ? tables(a) : '') +
-      '<div class="card"><div class="card-head"><h2>Check-in</h2><span class="hint" style="margin:0">' + checkinsOf(a).length + '</span></div>' +
-        checkinTable(a) + '</div>';
+      (canEdit ? '<section class="card health-card"><div class="card-head"><h2>Check-in</h2><span class="hint">' + checkinsOf(a).length + '</span></div>' +
+        checkinTable(a) + '</section>' : '');
   }
 
   /* ---------------- controlli del coach ---------------- */

@@ -69,7 +69,11 @@ primo disegno. Dal 5.149.0 anche le schede Piano, Diario e Allenamenti seguono
 la grafica sola: calendario e piano della settimana in righe che vanno a capo,
 diario con il modulo rapido e le voci una per riga, allenamenti con i grafici
 del foglio (griglia, etichette e token: Fitness `--accent`, Fatica `--gold`,
-Forma `--navy`) e le attività in righe al posto delle tabelle.
+Forma `--navy`) e le attività in righe al posto delle tabelle. Dal 5.150.0 anche
+Salute, Ricette, Messaggi e Profilo seguono la stessa grafica: un solo elenco
+salute per misure, esami e visite, ricette con ricerca e ingredienti in righe,
+thread e avvisi a capo, profilo con canali, Telegram, calendario e consenso,
+senza comandi doppi né stili propri delle schede.
 
 | Ruolo | Token | Uso |
 |---|---|---|

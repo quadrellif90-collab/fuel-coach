@@ -5,6 +5,8 @@ Per il lavoro successivo alla base 5.69.1, consultare il
 [backlog operativo](../Docs/BACKLOG-COMPLETAMENTO.md). Il registro che segue
 riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 24/12/2026 — 5.150.0.** Le schede «Salute», «Ricette», «Messaggi» e «Profilo» dell’atleta rifatte con la grafica sola: `extras-clinic.js` ha «Elenco salute» con misure, esami, visite e infortuni in un elenco solo e righe `health-row` al posto delle tabelle; `extras-health.js` e `extras-radar.js` usano le stesse righe, gli stessi token e i grafici del foglio; `extras-recipes.js` ha ricerca, ingredienti in righe e azioni senza stili propri; `extras-channels.js` ha thread, compositore e avvisi in righe con un solo comando Canali; `extras.js` riordina il Profilo con canali, Telegram, calendario (lo stesso feed del Diario), consenso, promemoria e privacy, togliendo i comandi doppi; `extras-comms.js`, `extras-connections.js`, `extras-governance.js`, `extras-timeline.js`, `extras-ai.js` tolgono gli stili in linea delle schede. `app.css` ha il blocco `Schede dell’atleta: Salute, Ricette, Messaggi, Profilo` dopo quello di Piano, Diario e Allenamenti e prima della libreria, con soli token, comandi da 44 px, righe a capo e barra delle schede a 44 px. Prova in `test/schede-atleta-restanti.test.js`. Versione 5.150.0 in `package.json`, `sw.js`, `server.js`, `index.html` e `README.md`. Verifica live da completare.
+
 **Giro del 24/12/2026 — 5.149.0.** Le schede «Piano», «Diario» e «Allenamenti» dell’atleta rifatte con la grafica sola: `extras.js` ha il calendario del mese con pasti e totale per data (`planMonth`) e il piano della settimana in sette righe (`planWeek`), il diario riordinato con riepilogo, pasti di oggi, aggiunta alimento, idratazione, importazione, esportazione e calendario, e gli allenamenti con «Volume di allenamento», «Forma e fatica» (tre serie dai token: Fitness `--accent`, Fatica `--gold`, Forma `--navy`), «Servizi di allenamento» e «Tutte le attività» in righe (`activityRows` al posto di `activityTable`); il dettaglio del giorno resta il disegno condiviso `FC.render.roDay` e il modulo rapido è nel diario (`extras-product.js`). `app.css` ha il blocco `Schede dell’atleta: Piano, Diario, Allenamenti` dopo `Grafica sola` e prima della libreria dei comandi, con soli token, comandi da 44 px, righe a capo e ripiego sotto i 380 px. Prova in `test/schede-atleta.test.js` (statiche e con esecuzione delle tre viste in un documento minimo). Versione 5.149.0 in `package.json`, `sw.js`, `server.js`, `index.html` e `README.md`. **In produzione** la 5.149.0 (deploy `dep-dcmfa7bbc2fs73c00qng` sul commit `1f778cd`, `/healthz` → `{"ok":true,"version":"5.149.0","ready":true}`, `/api/ping` → 5.149.0, `/opsz` → cron, backup, backupRecent e snapshot verdi); suite Node e build Docker verdi (CI: 8 controlli, browser in 3m 59s, job 159374811078, Chromium e WebKit).
 
 **Giro del 24/12/2026 — 5.148.0.** Avvio più leggero e manifesto nella tavolozza sola: `index.html` differisce i 45 script del corpo (`defer`, stesso ordine; `theme.js` resta nella testata per applicare la tavolozza prima del primo disegno) e porta `?v=5.148.0` su tutti gli indirizzi; `manifest.json` torna nei colori della tavolozza sola (sfondo e tema `#FDFBF7`, icone verde `#4C6427` e panna `#F2E8D5`, via il verde acqua e l’azzurro del tema sparito); `server.js` legge una volta sola i file dell’interfaccia e li tiene in memoria (`STATIC_CACHE` in `readStaticFile`, al massimo 2 MB per file). Prova in `test/avvio-leggero.test.js`; aggiornate `test/docker-contract.test.js` e `test/service-worker.test.js` perché leggono i tag `<script>` di `index.html` con `defer`. Corretta l’anteprima per ruolo (la regola del nonce ora regge `<script defer src=`, prova in `test/avvio-leggero.test.js`). **In produzione** la 5.148.0 (deploy `dep-dcme1u97lnhs73d0c8ug` sul commit `62ef5fd`, `/healthz` → `{"ok":true,"version":"5.148.0","ready":true}`, `/api/ping` → 5.148.0, `/opsz` → cron, backup, backupRecent e snapshot verdi); suite Node e build Docker verdi.
@@ -154,17 +156,15 @@ possono chiudere da un agente.
 
 ```
 Prossimo passo esatto:  nessun fronte di audit aperto (A1–A14 verificati); il
-                        lavoro resta di prodotto: le schede da rifare con la
-                        grafica sola (Salute, Ricette, Messaggi, Profilo) e il
-                        pannello dello staff, poi la pulizia di ciò che non
-                        serve, in coda alla roadmap.
+                        lavoro resta di prodotto: il pannello dello staff e la
+                        pulizia di ciò che non serve, in coda alla roadmap.
 Fronte e passo:         A9 verificato in 5.144.0 (job browser verde sul commit
                         58b29e1, Chromium e WebKit: 60 prove; F-074 chiuso);
                         A1–A8 e A10–A14 verificati come nella tabella dei fronti.
-Cosa ho verificato:    locale = origin/main = produzione 5.149.0 (/healthz
-                        pronto, /opsz con cron, backup, backupRecent e snapshot
-                        verdi); suite Node e build Docker verdi sul commit
-                        1f778cd; registro coerente secondo scripts/audit-plan.js.
+Cosa ho verificato:    locale = origin/main (5.150.0), produzione 5.149.0 fino
+                        al deploy della 5.150.0; suite Node e build Docker da
+                        verificare sul commit della 5.150.0; registro coerente
+                        secondo scripts/audit-plan.js.
 Cosa NON ho verificato: nessun iPhone o iPad fisico; la suite browser gira nella
                         CI, non dal telefono; i gate manuali di MASTER-ROADMAP
                         (hosting sempre acceso, monitoraggio esterno, DPIA,
@@ -233,6 +233,7 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
 | 10 | 5.145.0–5.147.0 | 23/12/2026 | accesso e prima volta rifatti senza versione desktop (5.145.0, `test/ui.test.js`), scheda «Oggi» rifatta con la grafica sola (5.146.0, `test/oggi-tab.test.js`, prova browser del percorso atleta), grafica sola e sobria in tutte le viste (5.147.0, `test/tema-sobrio.test.js`); **In produzione** la 5.147.0 (deploy `dep-dcmcgb97lnhs73cubb50`, `/healthz` → 5.147.0, `/opsz` verde) |
 | 11 | 5.148.0 | 24/12/2026 | avvio più leggero (script con `defer`, `theme.js` nella testata), manifesto e icone nella tavolozza sola, file dell’interfaccia tenuti in memoria dal server (`STATIC_CACHE`); prova in `test/avvio-leggero.test.js`; **In produzione** la 5.148.0 (deploy `dep-dcme1u97lnhs73d0c8ug`, `/healthz` → 5.148.0, `/opsz` verde) |
 | 12 | 5.149.0 | 24/12/2026 | schede Piano, Diario e Allenamenti rifatte con la grafica sola (calendario del mese e piano settimanale, diario riordinato con modulo rapido, grafici del foglio e attività in righe senza tabelle); prova in `test/schede-atleta.test.js`; **In produzione** la 5.149.0 (deploy `dep-dcmfa7bbc2fs73c00qng`, `/healthz` → 5.149.0, `/opsz` verde) |
+| 13 | 5.150.0 | 24/12/2026 | schede Salute, Ricette, Messaggi e Profilo rifatte con la grafica sola (elenco salute unico, ricette con ricerca e ingredienti in righe, thread e avvisi a capo, profilo con canali, Telegram, calendario e consenso, senza comandi doppi né stili propri); prova in `test/schede-atleta-restanti.test.js`; verifica live da completare |
 
 ## Come si aggiorna questo file
 

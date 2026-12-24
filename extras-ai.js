@@ -91,18 +91,18 @@
       ['Peso', weight.last ? esc(weight.last) + ' kg' + (weight.delta === null || weight.delta === undefined ? '' : ' · ' + (weight.delta > 0 ? '+' : '') + esc(weight.delta) + ' kg') : 'nessuna misura'],
       ['Allenamento (7 giorni)', esc(brief.trainingMinutes7) + ' minuti']
     ].map(function (row) {
-      return '<div class="list-row"><div class="hint" style="margin:0">' + row[0] + '</div><div>' + row[1] + '</div></div>';
+      return '<div class="health-row"><div class="health-meta">' + row[0] + '</div><div class="health-main">' + row[1] + '</div></div>';
     }).join('');
     var missing = (brief.missing || []).length
-      ? '<div class="hint" style="margin-top:8px">Manca: ' + esc(brief.missing.join(' · ')) + '</div>'
-      : '<div class="hint" style="margin-top:8px">Nessun dato mancante per oggi.</div>';
+      ? '<p class="hint health-note">Manca: ' + esc(brief.missing.join(' · ')) + '</p>'
+      : '<p class="hint health-note">Nessun dato mancante per oggi.</p>';
     return rows + missing;
   }
 
   /* ---------------- proposte ---------------- */
   function proposalRow(row) {
     var title = row.payload && row.payload.title ? row.payload.title : 'Proposta';
-    var note = row.note ? '<div class="hint" style="margin:4px 0 0">' + esc(row.note) + '</div>' : '';
+    var note = row.note ? '<div class="health-meta">' + esc(row.note) + '</div>' : '';
     var unknown = row.unknown ? '<span class="chip">' + esc(row.unknown) + ' voci scartate</span>' : '';
     var day = row.payload && row.payload.assignDay !== null && row.payload.assignDay !== undefined
       ? '<span class="chip">' + esc(DAYS[row.payload.assignDay] || '') + '</span>' : '';
@@ -110,15 +110,14 @@
        sono proposti, non verificati: la scheda lo dice, non lo nasconde. */
     var newFoods = row.payload && Array.isArray(row.payload.foods) ? row.payload.foods : [];
     var foods = newFoods.length
-      ? '<div class="hint" style="margin:4px 0 0">Alimenti nuovi, in libreria solo se approvi: ' +
+      ? '<div class="health-meta">Alimenti nuovi, in libreria solo se approvi: ' +
         newFoods.map(function (food) {
           return esc(food.name) + ' (' + esc(food.kcal) + ' kcal · P ' + esc(food.p) + ' · C ' + esc(food.c) + ' · G ' + esc(food.fat) + ')';
         }).join(' · ') + '. Valori proposti: controllali.</div>'
       : '';
-    return '<div class="list-row" style="align-items:flex-start">' +
-        '<div class="grow"><b>' + esc(title) + '</b>' +
-          '<div class="hint" style="margin:0">' + esc(row.summary) + '</div>' + note + foods + '</div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end;flex:0 0 auto">' + day + unknown +
+    return '<div class="health-row"><div class="health-main"><b>' + esc(title) + '</b>' +
+        '<div class="health-meta">' + esc(row.summary) + '</div>' + note + foods + '</div>' +
+        '<div class="health-chips">' + day + unknown +
           '<button class="btn sm" data-ai="approve" data-id="' + esc(row.id) + '">Approva</button>' +
           '<button class="btn sm ghost" data-ai="reject" data-id="' + esc(row.id) + '">Rifiuta</button>' +
         '</div></div>';
@@ -135,18 +134,18 @@
   function keyBlock(status) {
     if (!status) return '';
     var masked = status.masked || '';
-    return '<div class="section-title" style="margin:0 0 6px">La tua chiave del fornitore</div>' +
-      '<p class="hint" style="margin:0 0 8px">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu, mascherata. Nessun altro la legge.' +
+    return '<div class="section-title ai-section">La tua chiave del fornitore</div>' +
+      '<p class="hint">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu, mascherata. Nessun altro la legge.' +
         (masked
           ? ' In uso ora: <b>' + esc(masked) + '</b>' + (status.model ? ' · ' + esc(status.model) : '') + '.'
           : ' Nessuna chiave salvata: senza, l’assistente resta spento.') + '</p>' +
-      '<div class="grid g2">' +
+      '<div class="health-form-grid">' +
         '<label class="field"><span>Chiave API</span><input class="input" type="password" autocomplete="off" spellcheck="false" data-ai-key placeholder="' +
           (masked ? 'lascia vuoto per non cambiarla' : 'incolla qui la chiave del fornitore') + '"></label>' +
         '<label class="field"><span>Modello</span><input class="input" data-ai-model placeholder="gpt-4o-mini" value="' + esc(status.model || '') + '"></label>' +
       '</div>' +
       '<label class="field"><span>Indirizzo del fornitore (facoltativo)</span><input class="input" data-ai-base placeholder="https://api.openai.com/v1"></label>' +
-      '<div class="row wrap" style="gap:8px">' +
+      '<div class="profile-actions">' +
         '<button class="btn sm" data-ai="save-key">' + (masked ? 'Sostituisci la chiave' : 'Salva la chiave') + '</button>' +
         (masked ? '<button class="btn sm ghost" data-ai="clear-key">Togli la mia chiave</button>' : '') +
       '</div>';
@@ -160,21 +159,21 @@
     if (!Array.isArray(status.domains) || !status.domains.length) return '';
     var connected = status.configured && status.method === 'login';
     var rows = status.login.map(function (row) {
-      return '<div class="list-row">' +
-        '<div class="grow"><b>' + esc(row.label) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(row.note || '') +
+      return '<div class="health-row">' +
+        '<div class="health-main"><b>' + esc(row.label) + '</b>' +
+        '<div class="health-meta">' + esc(row.note || '') +
         (row.cost ? ' · ' + esc(row.cost) : '') + '</div></div>' +
         (connected
           ? '<span class="chip">collegato' + (status.masked ? ' · ' + esc(status.masked) : '') + '</span>'
           : '<button class="btn sm primary" data-ai="connect" data-provider="' + esc(row.key) + '">Collega ' + esc(row.label) + '</button>') +
         '</div>';
     }).join('');
-    return '<div class="section-title" style="margin:0 0 6px">Collega il tuo account</div>' +
-      '<p class="hint" style="margin:0 0 8px">Entra nel tuo account ' + esc(status.login[0].label) +
+    return '<div class="section-title ai-section">Collega il tuo account</div>' +
+      '<p class="hint">Entra nel tuo account ' + esc(status.login[0].label) +
         ': la chiave la crea la piattaforma per questa app e non passa dal browser. ' +
         (connected ? 'Puoi scollegarla quando vuoi.' : 'Se preferisci, incolla la chiave qui sotto.') + '</p>' +
       rows +
-      (connected ? '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+      (connected ? '<div class="profile-actions">' +
         '<button class="btn sm ghost" data-ai="disconnect">Scollega l’account</button></div>' : '');
   }
 
@@ -185,10 +184,10 @@
       return '<div class="hint">Il tuo ruolo non propone piani: la nutrizione spetta al nutrizionista, l’allenamento al coach.</div>';
     }
     if (status.configured && status.endpointAllowed === false) {
-      return '<p class="hint" style="margin:0">L’indirizzo del fornitore salvato non è più ammesso dal server: cambialo nel riquadro «La tua chiave del fornitore» o togli la chiave. Finché non lo cambi, l’assistente non propone.</p>';
+      return '<p class="hint">L’indirizzo del fornitore salvato non è più ammesso dal server: cambialo nel riquadro «La tua chiave del fornitore» o togli la chiave. Finché non lo cambi, l’assistente non propone.</p>';
     }
     if (!status || !status.configured) {
-      return '<p class="hint" style="margin:0">Assistente spento: collega il tuo account qui sotto, oppure incolla la tua chiave del fornitore. I conti del giorno qui sotto funzionano lo stesso.</p>';
+      return '<p class="hint">Assistente spento: collega il tuo account qui sotto, oppure incolla la tua chiave del fornitore. I conti del giorno qui sotto funzionano lo stesso.</p>';
     }
     var kindOptions = domains.map(function (domain) {
       return '<option value="' + domain + '">' + (domain === 'nutrition' ? 'Nutrizione (schema)' : 'Allenamento (settimana)') + '</option>';
@@ -203,15 +202,15 @@
     var schemeOptions = '<option value="">— crea uno schema nuovo —</option>' + schemes.map(function (scheme) {
       return '<option value="' + esc(scheme.id) + '">' + esc(scheme.name || scheme.id) + (scheme.load ? ' · ' + esc(scheme.load) : '') + '</option>';
     }).join('');
-    return '<p class="hint" style="margin:0 0 8px">Scrivi cosa ti serve. L’assistente usa gli alimenti e i giorni che esistono e può <b>proporre alimenti nuovi</b> con i valori per 100 g: quelli entrano in libreria solo se approvi, segnati come non verificati. Quello che propone senza valori viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
-      '<div class="grid g2">' +
+    return '<p class="hint">Scrivi cosa ti serve. L’assistente usa gli alimenti e i giorni che esistono e può <b>proporre alimenti nuovi</b> con i valori per 100 g: quelli entrano in libreria solo se approvi, segnati come non verificati. Quello che propone senza valori viene scartato. <b>Niente entra nel piano finché non approvi</b>, e ad applicarlo sei tu.</p>' +
+      '<div class="health-form-grid">' +
         '<label class="field"><span>Ambito</span><select class="input" data-ai-kind>' + kindOptions + '</select></label>' +
         '<label class="field"><span>Giorno da assegnare</span><select class="input" data-ai-day>' + dayOptions + '</select></label>' +
       '</div>' +
       '<label class="field"><span>Piano da modificare (nutrizione)</span><select class="input" data-ai-scheme>' + schemeOptions + '</select></label>' +
       '<label class="field"><span>Cosa deve proporre</span><textarea class="input" rows="2" data-ai-brief placeholder="Esempio: una giornata di carico intenso con colazione, pranzo e cena, 60 g di carboidrati all’ora"></textarea></label>' +
-      '<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-ai-preset><span style="margin:0">Usa come predefinito del carico (solo nutrizione)</span></label>' +
-      '<button class="btn" data-ai="generate"' + (cache.busy ? ' disabled' : '') + '>' + (cache.busy ? 'L’assistente sta scrivendo…' : 'Genera proposta') + '</button>';
+      '<label class="profile-check"><input type="checkbox" data-ai-preset> <span>Usa come predefinito del carico (solo nutrizione)</span></label>' +
+      '<div class="profile-actions"><button class="btn" data-ai="generate"' + (cache.busy ? ' disabled' : '') + '>' + (cache.busy ? 'L’assistente sta scrivendo…' : 'Genera proposta') + '</button></div>';
   }
 
   /* La connessione è **della persona**: sta nel proprio profilo, e nessuno vede
@@ -219,17 +218,17 @@
      l'atleta nella scheda Profilo del suo spazio. */
   function connectionCard() {
     if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load('');
-    return '<div class="card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
+    return '<section class="card profile-card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
         '<span class="chip">' + (cache.status && cache.status.configured ? 'acceso' : 'spento') + '</span></div>' +
-      '<div id="aiSelfHost">' + selfBody() + '</div></div>';
+      '<div id="aiSelfHost">' + selfBody() + '</div></section>';
   }
 
   function selfBody() {
     var status = cache.status;
     if (!status) return '<div class="hint">Carico lo stato dell’assistente…</div>';
-    return '<p class="hint" style="margin:0 0 10px">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu. Nessuno legge quella degli altri, nemmeno l’amministratore, che vede soltanto se l’hai collegata.</p>' +
+    return '<p class="hint">La chiave è <b>tua</b>: resta sigillata sul tuo account e la vedi solo tu. Nessuno legge quella degli altri, nemmeno l’amministratore, che vede soltanto se l’hai collegata.</p>' +
       loginBlock(status) + keyBlock(status) +
-      (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '');
+      (cache.failedAt ? '<div class="profile-actions"><button class="btn sm ghost" data-ai="retry">Riprova</button></div>' : '');
   }
 
   /* Il riquadro del proprio profilo si ridisegna da solo dopo un'azione: in una
@@ -273,17 +272,17 @@
     var ambito = status && Array.isArray(status.domains) && status.domains.length
       ? status.domains.map(function (domain) { return domain === 'nutrition' ? 'nutrizione' : 'allenamento'; }).join(' e ')
       : 'nessun ambito';
-    return '<div class="card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
+    return '<section class="card profile-card ai-card"><div class="card-head"><h2>Il mio assistente AI</h2>' +
         '<span class="chip">' + esc(ambito) + (status && status.configured ? ' · acceso' : ' · spento') + '</span></div>' +
         '<div id="aiSelfHost">' + selfBody() + '</div>' +
       formBlock(status) +
-      '<div class="section-title" style="margin:14px 0 6px">Proposte in attesa</div>' +
+      '<div class="section-title ai-section">Proposte in attesa</div>' +
       proposalsBlock() +
-      '<div class="section-title" style="margin:14px 0 6px">Oggi, calcolato</div>' +
-      '<p class="hint" style="margin:0 0 6px">Conti del giorno senza AI: dallo schema assegnato e da quello che hai registrato. Se un dato manca, lo dice invece di stimarlo.</p>' +
+      '<div class="section-title ai-section">Oggi, calcolato</div>' +
+      '<p class="hint">Conti del giorno senza AI: dallo schema assegnato e da quello che hai registrato. Se un dato manca, lo dice invece di stimarlo.</p>' +
       briefBlock() +
-      (cache.failedAt ? '<button class="btn sm ghost" style="margin-top:8px" data-ai="retry">Riprova</button>' : '') +
-      '</div>';
+      (cache.failedAt ? '<div class="profile-actions"><button class="btn sm ghost" data-ai="retry">Riprova</button></div>' : '') +
+      '</section>';
   }
 
   /* Nome storico: la scheda dell'atleta non porta più le chiavi. */

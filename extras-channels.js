@@ -119,24 +119,26 @@
     var action = perspective === 'coach' ? 'x-send-message' : 'x-send-message';
     var rows = perspective === 'coach' ? [] : (counterpartCache.rows || []);
     var to = rows.length
-      ? '<label class="field" style="max-width:280px"><span>A chi scrivi</span><select class="input" id="xMsgTo">' +
+      ? '<label class="field msg-to"><span>A chi scrivi</span><select class="input" id="xMsgTo">' +
         rows.map(function (row, index) {
           return '<option value="' + esc(row.id) + '"' + (index === 0 ? ' selected' : '') + '>' +
             esc(row.name || 'Staff') + (row.role === 'nutrizionista' ? ' · nutrizionista' : (row.role === 'nutricoach' ? ' · nutricoach' : '')) + '</option>';
         }).join('') + '</select></label>'
       : '';
-    return '<div class="composer">' +
+    return '<div class="composer msg-composer">' +
         to +
-        '<textarea class="input" id="xMsgText" rows="2" placeholder="' + (perspective === 'coach' ? 'Scrivi all’atleta…' : 'Scrivi al coach o al nutrizionista…') + '"></textarea>' +
+        '<label class="field msg-text"><span>Messaggio</span>' +
+          '<textarea class="input" id="xMsgText" rows="2" placeholder="' + (perspective === 'coach' ? 'Scrivi all’atleta…' : 'Scrivi al coach o al nutrizionista…') + '"></textarea></label>' +
         '<button class="btn primary" data-act="' + action + '" data-id="' + esc(athleteId) + '">Invia</button>' +
       '</div>' +
-      '<div class="chan-pills" style="margin-top:8px">' +
+      '<div class="msg-channels">' +
+        '<span class="hint">Invia anche su</span>' +
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="email"> Email</label>' +
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="telegram"> Telegram</label>' +
         '<label class="chan-pill"><input type="checkbox" data-msg-channel="whatsapp"> WhatsApp</label>' +
         channelsButton('btn ghost sm') +
       '</div>' +
-      '<p class="hint" style="margin-top:6px">Il messaggio resta qui nell’app; i canali spuntati ricevono una copia, se attivi per il destinatario.</p>';
+      '<p class="hint msg-hint">Il messaggio resta qui nell’app; i canali spuntati ricevono una copia, se attivi per il destinatario.</p>';
   }
 
   /* ---- lato coach ---- */
@@ -173,16 +175,12 @@
       unread = 0;
     }
     var notifications = (state().notifications || []).filter(function (n) { return n.to === a.id; });
-    return '<div class="card" data-msg-card="1"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
-        '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div>' +
-        '<div class="row" style="gap:6px">' +
-          '<button class="btn sm ghost" data-act="x-notify-settings">Notifiche</button>' +
-          '<button class="btn sm ghost" data-act="x-channels">Canali</button>' +
-        '</div></div>' +
-      '<div class="thread">' + bubbles(a, 'atleta') + '</div>' +
+    return '<section class="card messages-card" data-msg-card="1"><div class="card-head"><div><h2>Messaggi con il coach e il nutrizionista</h2>' +
+        '<div class="hint">' + (unread ? unread + ' nuovi' : (messages.length === 1 ? '1 messaggio' : messages.length + ' messaggi')) + '</div></div></div>' +
+      '<div class="thread msg-thread" tabindex="-1">' + bubbles(a, 'atleta') + '</div>' +
       composer(a.id, 'atleta') +
       notesAboutNotifications(notifications) +
-    '</div>';
+    '</section>';
   }
 
   function notesAboutNotifications(list) {
@@ -205,37 +203,41 @@
         ? String(n.text || '')
         : String(n.text || '').slice(0, 120) + (String(n.text || '').length > 120 ? '…' : '');
       var body = '<b>' + esc(text) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(X.when(n.created)) + (n.read ? ' · letto' : ' · nuovo') + '</div>';
+        '<div class="health-meta">' + esc(X.when(n.created)) + (n.read ? ' · letto' : ' · nuovo') + '</div>';
       return '<div class="list-row"><div class="grow">' +
         (openable
-          ? '<button type="button" data-notif-open="' + esc(n.id) + '" style="all:unset;display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">' + body + '</button>'
+          ? '<button type="button" class="notif-open" data-notif-open="' + esc(n.id) + '">' + body + '</button>'
           : body) +
         '</div>' +
         (!n.read ? '<button class="btn ghost sm" data-notif-read="' + esc(n.id) + '">Letto</button>' : '') + '</div>';
-    }).join('') || '<div class="empty-box" style="margin-top:6px">Nessuna notifica da leggere</div>';
-    return '<div style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-      '<h3 style="margin:0">Avvisi</h3>' +
-      '<div class="row wrap" style="align-items:center;gap:8px">' +
-      '<label class="row" style="gap:6px;margin:0;font-size:13px;color:var(--muted)"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
+    }).join('') || '<div class="empty-box msg-notif-empty">Nessuna notifica da leggere</div>';
+    return '<div class="msg-notifs"><div class="msg-notifs-head">' +
+      '<h3>Avvisi</h3>' +
+      '<div class="msg-notifs-tools">' +
+      '<label class="msg-notifs-toggle"><input type="checkbox" data-notif-unread="1"' + (onlyUnread ? ' checked' : '') + '> Solo da leggere</label>' +
       '<button type="button" class="btn ghost sm" data-notif-remove-read="1">Elimina lette</button>' +
       '<button type="button" class="btn ghost sm" data-notif-read-all="1">Segna tutte come lette</button></div></div>' +
-      '<div class="hint" style="margin:0 0 6px">' + hint + '</div>' +
-      rows + '</div>';
+      '<div class="health-meta msg-notif-hint">' + hint + '</div>' +
+      '<div class="msg-notif-list">' + rows + '</div></div>';
   }
 
   /* ---- impostazioni dei canali nel profilo dell'atleta ---- */
   function settingsCard(a) {
     var contact = (a && a.contact) || {};
     var pref = contact.pref || {};
-    return '<div class="card"><div class="card-head"><h2>Come ricevi i messaggi</h2>' +
-      '<button class="btn sm" data-act="x-channels">Configura</button></div>' +
+    return '<section class="card profile-card channels-card"><div class="card-head"><h2>Canali e notifiche</h2>' +
+      '<span class="chip">app sempre</span></div>' +
       '<div class="chan-pills">' +
         '<span class="chan-pill on">App</span>' +
         '<span class="chan-pill' + (pref.email && contact.email ? ' on' : '') + '">Email' + (contact.email ? ' · ' + esc(contact.email) : '') + '</span>' +
         '<span class="chan-pill' + (pref.telegram && contact.telegramChatId ? ' on' : '') + '">Telegram</span>' +
         '<span class="chan-pill' + (pref.whatsapp && contact.whatsapp ? ' on' : '') + '">WhatsApp</span>' +
       '</div>' +
-      '<p class="hint" style="margin-top:8px">Gli avvisi arrivano nell’app (su Telegram se collegato). Gli altri canali ricevono una copia quando li attivi: l’email è facoltativa.</p></div>';
+      '<p class="hint">Gli avvisi arrivano nell’app (su Telegram se collegato). Gli altri canali ricevono una copia quando li attivi: l’email è facoltativa.</p>' +
+      '<div class="profile-actions">' +
+        '<button class="btn" data-act="x-channels">Configura</button>' +
+        '<button class="btn ghost" data-act="x-notify-settings">Suono e avvisi</button>' +
+      '</div></section>';
   }
 
   function loadStatus() {

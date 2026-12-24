@@ -217,8 +217,8 @@
      mossa. L'atleta vede le note ma non la libreria delle evidenze. */
   function annotationRows(list, athleteId) {
     var rows = Array.isArray(list) ? list.slice(-8).reverse() : [];
-    if (!rows.length) return '<p class="hint" style="margin:6px 0 0">Nessuna nota: il coach può spiegare qui cosa ha mosso la linea (taglio, gara, influenza).</p>';
-    return '<ul style="margin:6px 0 0;padding-left:16px">' + rows.map(function (row) {
+    if (!rows.length) return '<p class="hint profile-note">Nessuna nota: il coach può spiegare qui cosa ha mosso la linea (taglio, gara, influenza).</p>';
+    return '<ul class="profile-notes">' + rows.map(function (row) {
       var linked = '';
       if (athleteId && FC.evidence && FC.evidence.block && window.FCEvidence) {
         linked = FC.evidence.block(
@@ -228,7 +228,7 @@
           { details: true }
         );
       }
-      return '<li style="margin:4px 0"><b>' + esc(row.date) + '</b> — ' + esc(row.text) + linked + '</li>';
+      return '<li><b>' + esc(row.date) + '</b> — ' + esc(row.text) + linked + '</li>';
     }).join('') + '</ul>';
   }
 
@@ -324,38 +324,28 @@
 
   function athleteData(a) {
     if (!a || role() !== 'atleta') return '';
-    var consent = consentOf(a);
-    var label = consent.granted === null ? 'non ancora registrato'
-      : consent.granted ? 'concesso il ' + when(consent.at) : 'revocato il ' + when(consent.at);
-    return '<div class="card"><div class="card-head"><h2>I tuoi dati</h2></div>' +
-      '<dl class="kv"><dt>Consenso dati sanitari</dt><dd>' + esc(label) + '</dd></dl>' +
-      '<p class="hint" style="margin:8px 0">Peso, misurazioni e note di salute sono dati particolari: restano tuoi. Puoi scaricarli o chiedere che vengano eliminati.</p>' +
-      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
+    return '<section class="card profile-card"><div class="card-head"><h2>Dati, note e privacy</h2></div>' +
+      '<p class="hint">Peso, misurazioni e note di salute sono dati particolari: restano tuoi. Puoi scaricarli o chiedere che vengano eliminati.</p>' +
+      '<div class="profile-actions">' +
         '<a class="btn" href="/api/me/export" download>Scarica i miei dati</a>' +
         '<a class="btn" href="' + esc(reportHref(a.id)) + '">Report del mese (PDF)</a>' +
       '</div>' +
-      '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
-        /* Il consenso si concede dal riquadro «Consenso ai dati di salute»
-           (una sola azione per cosa). Qui resta solo la revoca, e solo quando
-           c'è qualcosa da revocare. */
-        (consent.granted === true ? '<button class="btn ghost" data-gov="consent-revoke">Revoca il consenso</button>' : '<span class="hint" style="margin:0">Il consenso si concede o si revoca dal riquadro «Consenso ai dati di salute».</span>') +
-      '</div>' +
-      '<details style="margin-bottom:8px"><summary class="hint">Cosa vede il coach</summary>' +
-        '<ul style="margin:8px 0;padding-left:16px" class="hint">' +
+      '<details class="profile-details"><summary>Cosa vede il coach</summary>' +
+        '<ul class="profile-notes hint">' +
           '<li>piano alimentare, diario dei pasti e attività sincronizzate;</li>' +
           '<li>check-in (peso, sonno, energia, FC a riposo) e misurazioni cliniche;</li>' +
           '<li>messaggi e note che scrivi tu; note private che scrive lui restano sue.</li>' +
         '</ul></details>' +
-      '<h3 style="margin:16px 0 0;font-size:15px">Note sull’andamento</h3>' +
+      '<h3 class="profile-subtitle">Note sull’andamento</h3>' +
       annotationRows(a.annotations) +
-      '<details><summary class="hint">Eliminare i miei dati</summary>' +
-        '<p class="hint" style="margin:8px 0">L’operazione rimuove check-in, diario, attività, misurazioni e messaggi. Non si può annullare.</p>' +
-        '<div class="grid g2">' +
+      '<details class="profile-details"><summary>Eliminare i miei dati</summary>' +
+        '<p class="hint">L’operazione rimuove check-in, diario, attività, misurazioni e messaggi. Non si può annullare.</p>' +
+        '<div class="profile-form-row">' +
           '<label class="field"><span>La tua password</span><input class="input" id="govDeletePass" type="password" autocomplete="current-password"></label>' +
           '<label class="field"><span>Scrivi ELIMINA</span><input class="input" id="govDeleteConfirm" placeholder="ELIMINA" autocapitalize="characters"></label>' +
         '</div>' +
-        '<button class="btn danger" data-gov="delete-self">Elimina i miei dati</button>' +
-      '</details></div>';
+        '<div class="profile-actions"><button class="btn danger" data-gov="delete-self">Elimina i miei dati</button></div>' +
+      '</details></section>';
   }
 
   /* ---------------- azioni ---------------- */

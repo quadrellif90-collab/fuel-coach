@@ -207,27 +207,27 @@
       ? M.NOTIFY_EVENTS
       : [{ key: 'calendar', label: 'Avvisi di allenamenti e gare' }, { key: 'recap', label: 'Recap periodico' }]
         .concat(M.TRIGGERS.map(function (t) { return { key: t.key, label: t.label }; }));
-    return '<div class="card"><div class="card-head"><h2>Preferenze di contatto</h2>' +
-        '<span class="hint" style="margin:0">canali e fasce di silenzio</span></div>' +
+    return '<section class="card profile-card prefs-card"><div class="card-head"><div><h2>Preferenze di contatto</h2>' +
+        '<div class="hint">canali e fasce di silenzio</div></div></div>' +
       '<div class="chan-pills">' + M.CHANNELS.filter(function (c) { return c !== 'slack'; }).map(function (c) {
         var on = (notify.channels || []).indexOf(c) >= 0;
         return '<label class="chan-pill' + (on ? ' on' : '') + '"><input type="checkbox" class="notifyChannel" value="' + c + '"' +
           (on || c === 'app' ? ' checked' : '') + (c === 'app' ? ' disabled' : '') + '> ' + esc(M.channelLabel(c)) + '</label>';
       }).join('') + '</div>' +
-      '<div class="grid g2" style="margin-top:10px">' +
+      '<div class="prefs-grid">' +
         '<label class="field"><span>Non disturbare dalle</span><input class="input" id="notifyQuietFrom" type="time" value="' + esc((notify.quiet && notify.quiet.from) || '') + '"></label>' +
         '<label class="field"><span>Alle</span><input class="input" id="notifyQuietTo" type="time" value="' + esc((notify.quiet && notify.quiet.to) || '') + '"></label>' +
       '</div>' +
       events.map(function (e) {
         var list = (notify.events && notify.events[e.key]) || [];
-        return '<div class="field" style="margin-top:8px"><span>' + esc(e.label) + '</span>' +
+        return '<div class="prefs-event"><span>' + esc(e.label) + '</span>' +
           '<div class="chan-pills">' + M.CHANNELS.filter(function (c) { return c !== 'slack'; }).map(function (c) {
             var on = list.indexOf(c) >= 0;
             return '<label class="chan-pill' + (on ? ' on' : '') + '"><input type="checkbox" class="notifyEvent" data-event="' + e.key + '" value="' + c + '"' + (on ? ' checked' : '') + '> ' + esc(M.channelLabel(c)) + '</label>';
           }).join('') + '</div></div>';
       }).join('') +
-      '<button class="btn primary" data-notify-save="1" data-athlete="' + esc(athlete.id) + '" style="margin-top:10px">Salva preferenze</button>' +
-    '</div>';
+      '<div class="profile-actions"><button class="btn primary" data-notify-save="1" data-athlete="' + esc(athlete.id) + '">Salva preferenze</button></div>' +
+    '</section>';
   }
 
   function collectPrefs() {

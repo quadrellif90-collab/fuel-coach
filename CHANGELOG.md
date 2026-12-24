@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.150.0
+
+- Le schede «Salute», «Ricette», «Messaggi» e «Profilo» dell’atleta si rifanno con la grafica sola. **Salute**: `extras-clinic.js` aggiunge «Elenco salute» con misure, esami, visite e infortuni in un elenco solo, in righe dalla più recente; esami, visite e infortuni usano righe `health-row` al posto delle tabelle, i moduli vanno in griglia `health-form-grid`, il grafico unisce ancora misure cliniche e check-in con i punti cavi e pieni; `extras-health.js` e `extras-radar.js` passano alle stesse righe, agli stessi token e agli stessi grafici del foglio, e il check-in non compare più due volte nella vista atleta.
+- **Ricette**: ricerca per nome o ingrediente nella stessa scheda (`#xRecipeFilter`), ingredienti e grammature in righe `recipe-ingredient`, porzioni e kcal per porzione in campi etichettati, azioni una volta sola e nessuno stile in linea.
+- **Messaggi**: thread con il coach e il nutrizionista, compositore con scelta del destinatario, canali per la copia e avvisi in righe che vanno a capo (`notif-open`), senza i due comandi doppi in testa e senza stili propri.
+- **Profilo**: una scheda per il profilo, una per «Canali e notifiche» (con un solo comando Canali e uno Suono e avvisi), «Avvisi su Telegram», «Allenamenti nel calendario» (lo stesso feed del Diario), «Consenso ai dati di salute», promemoria di idratazione, sicurezza, dati e privacy, connessioni, diario, preferenze di contatto e assistente rifatti con le classi del foglio e senza stili in linea; tolti i comandi doppi (canali/notifiche ripetuti e «Scarica i miei dati» ripetuto).
+- `app.css`: nuovo blocco `Schede dell’atleta: Salute, Ricette, Messaggi, Profilo` dopo quello di Piano, Diario e Allenamenti e prima della libreria dei comandi, con soli token (nessun colore fisso né gradiente), comandi da 44 px, righe che vanno a capo, ripiego a una colonna sotto i 380 px e barra delle schede dell’atleta a 44 px. Prova in `test/schede-atleta-restanti.test.js`.
+
 ## 5.149.0
 
 - Le schede «Piano», «Diario» e «Allenamenti» dell’atleta si rifanno con la grafica sola. **Piano**: il calendario del mese diventa giorni selezionabili con nome della giornata-tipo e «N pasti · N kcal» (una sola data selezionata, `aria-current="date"`), sotto c’è «Piano della settimana» con sette righe (giorno, giornata, pasti e totale, pulsanti con `aria-pressed`) e poi il dettaglio del giorno condiviso (`FC.render.roDay`); il confronto con una settimana passata resta in sola lettura.

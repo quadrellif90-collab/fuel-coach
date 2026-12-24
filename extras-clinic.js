@@ -70,17 +70,17 @@
   function nextVisitRow(data) {
     var next = H.upcomingVisits(data.visits || [], X.today())[0];
     if (!next) {
-      return '<p class="hint" style="margin:0">Nessun controllo medico programmato: si imposta dalla scheda Visite.</p>';
+      return '<p class="hint health-note">Nessun controllo medico programmato: si imposta dalla scheda Visite.</p>';
     }
     var v = next.visit || {};
     var days = Math.abs(next.days);
     var when = next.days > 0 ? 'tra ' + days + (days === 1 ? ' giorno' : ' giorni')
       : (next.days === 0 ? 'oggi' : 'scaduto da ' + days + (days === 1 ? ' giorno' : ' giorni'));
-    return '<div class="list-row"><div><b>Prossimo controllo: ' + esc(v.nextDue) + ' · ' + esc(v.type || 'visita medica') + '</b>' +
-      (v.doctor || v.place ? '<div class="hint" style="margin:0">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
-      '<div class="hint" style="margin:0">' + esc(when) + '</div></div>' +
-      '<span class="chan-pill ' + (next.days <= 30 ? 'flag-high' : 'on') + '">' +
-        (next.days < 0 ? 'da rinnovare' : 'programmato') + '</span></div>';
+    return '<div class="health-row"><div class="health-main"><b>Prossimo controllo: ' + esc(v.nextDue) + ' · ' + esc(v.type || 'visita medica') + '</b>' +
+      (v.doctor || v.place ? '<div class="health-meta">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
+      '<div class="health-meta">' + esc(when) + '</div></div>' +
+      '<div class="health-chips"><span class="chan-pill ' + (next.days <= 30 ? 'flag-high' : 'on') + '">' +
+        (next.days < 0 ? 'da rinnovare' : 'programmato') + '</span></div></div>';
   }
 
   function metricTile(key, row) {
@@ -145,19 +145,19 @@
     var average = H.movingAverage(points, 5);
     var series = [{ name: metric.label, color: 'var(--accent)', points: points, area: true, trend: true }];
     if (points.length >= 5) series.push({ name: 'Media 5', color: 'var(--gold)', points: average });
-    var filled = '<i style="background:var(--accent);border-radius:50%"></i>';
-    var ring = '<i style="background:var(--card);border:1.5px solid var(--accent);border-radius:50%"></i>';
+    var filled = '<i class="legend-accent"></i>';
+    var ring = '<i class="legend-ring"></i>';
     return P.lineChart({ series: series, height: 220, label: 'Andamento di ' + metric.label }) +
       '<div class="chart-legend">' +
         '<span>' + (fromCheckins ? ring : filled) + esc(metric.label) + ' (' + esc(metric.unit) + ')' +
           (source === 'misto' ? ' · misurazione + check-in' : (fromCheckins ? ' · check-in' : '')) + '</span>' +
         (source === 'misto' ? '<span>' + filled + 'misurazione clinica (' + clinicalCount + ')</span>' : '') +
         (source === 'misto' ? '<span>' + ring + 'check-in (' + checkinCount + ')</span>' : '') +
-        (points.length >= 5 ? '<span><i style="background:var(--gold)"></i>media mobile a 5 valori</span>' : '') +
+        (points.length >= 5 ? '<span><i class="legend-gold"></i>media mobile a 5 valori</span>' : '') +
         (metric.low !== null ? '<span>range ' + metric.low + '–' + metric.high + ' ' + esc(metric.unit) + '</span>' : '') +
       '</div>' +
-      (fromCheckins ? '<p class="hint" style="margin-top:6px">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '') +
-      (source === 'misto' ? '<p class="hint" style="margin-top:6px">Punti pieni: misurazioni del coach. Punti cavi: check-in dell’atleta. Dove la data coincide vale la misurazione clinica.</p>' : '');
+      (fromCheckins ? '<p class="hint health-note">Andamento dai check-in dell’atleta; una misurazione clinica lo sostituisce.</p>' : '') +
+      (source === 'misto' ? '<p class="hint health-note">Punti pieni: misurazioni del coach. Punti cavi: check-in dell’atleta. Dove la data coincide vale la misurazione clinica.</p>' : '');
   }
 
   function fieldRow(label, name, options) {
@@ -166,6 +166,63 @@
       '<input class="input' + (opts.num ? ' num' : '') + '" id="' + name + '" type="' + (opts.type || (opts.num ? 'number' : 'text')) + '"' +
       (opts.step ? ' step="' + opts.step + '"' : '') + (opts.value !== undefined ? ' value="' + esc(opts.value) + '"' : '') +
       (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '></label>';
+  }
+
+  /* Un elenco solo per misure, esami, visite e infortuni: una riga per voce,
+     dalla più recente, con la data, il tipo e il dato che conta. Le azioni
+     restano quelle di sempre (apri il referto, scarica l'allegato). */
+  function healthHistoryCard(a, data) {
+    var rows = [];
+    (data.metrics || []).forEach(function (m) {
+      var values = H.METRICS.map(function (metric) {
+        var value = m[metric.key];
+        if (value === undefined || value === null) return '';
+        return metric.label.split(' ')[0] + ' ' + String(value).replace('.', ',');
+      }).filter(Boolean).join(' · ');
+      rows.push({
+        date: m.date || '', kind: 'Misurazione', text: values || '—',
+        meta: m.source && m.source !== 'manuale' ? 'importato da ' + m.source : '',
+        action: '<button class="btn sm ghost danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>'
+      });
+    });
+    (data.panels || []).forEach(function (p) {
+      rows.push({
+        date: p.date || '', kind: 'Esami',
+        text: (p.values || []).length + (p.values && p.values.length === 1 ? ' esame' : ' esami') + (p.lab ? ' · ' + p.lab : ''),
+        meta: '', action: '<button class="btn sm ghost" data-clinic-panel="' + esc(p.id) + '">Apri</button>'
+      });
+    });
+    (data.visits || []).forEach(function (v) {
+      rows.push({
+        date: v.date || '', kind: 'Visita',
+        text: v.type || 'visita medica',
+        meta: [
+          [v.doctor, v.place].filter(Boolean).join(' · '),
+          v.nextDue ? 'prossimo controllo ' + v.nextDue : '',
+          v.outcome ? v.outcome.slice(0, 140) : ''
+        ].filter(Boolean).join(' · '),
+        action: v.attachmentId ? '<button class="btn sm ghost" data-clinic-attachment="' + esc(v.attachmentId) + '">Allegato</button>' : ''
+      });
+    });
+    (data.injuries || []).forEach(function (inj) {
+      rows.push({
+        date: inj.startDate || '', kind: 'Infortunio',
+        text: [inj.region, inj.diagnosis].filter(Boolean).join(' · ') || 'infortunio',
+        meta: [inj.returnDate ? 'ritorno ' + inj.returnDate : '', inj.treatment ? inj.treatment.slice(0, 140) : ''].filter(Boolean).join(' · '),
+        action: ''
+      });
+    });
+    rows.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
+    rows = rows.slice(0, 24);
+    var body = rows.length ? '<div class="health-list">' + rows.map(function (row) {
+      return '<div class="health-row"><div class="health-main"><b>' + esc(row.date) + ' · ' + esc(row.kind) + '</b>' +
+        '<div class="health-meta">' + esc(row.text) + '</div>' +
+        (row.meta ? '<div class="health-meta">' + esc(row.meta) + '</div>' : '') + '</div>' +
+        (row.action ? '<div class="health-chips">' + row.action + '</div>' : '') + '</div>';
+    }).join('') + '</div>' : '<div class="empty-box">Nessun dato di salute registrato: aggiungi una misurazione, un referto o una visita.</div>';
+    return '<section class="card health-history"><div class="card-head"><div><h2>Elenco salute</h2>' +
+      '<div class="hint">Misure, esami e visite in un elenco solo, dalla più recente.</div></div>' +
+      '<span class="chip">' + rows.length + '</span></div>' + body + '</section>';
   }
 
   function parametriSection(a, data, forStaff) {
@@ -185,16 +242,16 @@
         if (value === undefined || value === null) return '';
         return esc(metric.label.split(' ')[0]) + ' ' + String(value).replace('.', ',');
       }).filter(Boolean).join(' · ');
-      return '<div class="list-row"><div><b>' + esc(m.date) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(values || '—') + '</div>' +
-        (m.source && m.source !== 'manuale' ? '<div class="hint" style="margin:0">importato da ' + esc(m.source) + '</div>' : '') +
-        '</div><button class="btn ghost sm danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button></div>';
-    }).join('') || '<div class="empty">Nessuna misurazione registrata.</div>';
+      return '<div class="health-row"><div class="health-main"><b>' + esc(m.date) + '</b>' +
+        '<div class="health-meta">' + esc(values || '—') + '</div>' +
+        (m.source && m.source !== 'manuale' ? '<div class="health-meta">importato da ' + esc(m.source) + '</div>' : '') +
+        '</div><div class="health-chips"><button class="btn sm ghost danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button></div></div>';
+    }).join('') || '<div class="empty-box">Nessuna misurazione registrata.</div>';
 
-    return '<div class="card"><div class="card-head"><h2>Panoramica</h2>' +
+    return '<section class="card health-card"><div class="card-head"><h2>Panoramica</h2>' +
         ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
       '</div>' +
-      '<div class="tiles">' + H.METRICS.map(function (m) {
+      '<div class="health-kpis">' + H.METRICS.map(function (m) {
         if (latest[m.key]) return metricTile(m.key, latest[m.key]);
         /* Il check-in chiama la FC a riposo `restingHr`; le misurazioni `rhr`. */
         var fromCheckin = lastCheckin ? (lastCheckin[m.key] != null ? lastCheckin[m.key] : (m.key === 'rhr' ? lastCheckin.restingHr : null)) : null;
@@ -203,19 +260,22 @@
           esc(String(fromCheckin).replace('.', ',')) + ' <em>' + esc(m.unit) + '</em></b>' +
           '<em>check-in del ' + esc(lastCheckin.date) + '</em></div>';
       }).join('') + '</div>' +
-      (lastCheckin && !metrics.length ? '<p class="hint">Questi valori arrivano dai check-in dell’atleta. Una misurazione salvata qui li sostituisce nella panoramica e nell’andamento.</p>' : '') +
-      ((summary.alerts || []).length ? '<p class="hint">' + summary.alerts.map(function (x) {
+      (lastCheckin && !metrics.length ? '<p class="hint health-note">Questi valori arrivano dai check-in dell’atleta. Una misurazione salvata qui li sostituisce nella panoramica e nell’andamento.</p>' : '') +
+      ((summary.alerts || []).length ? '<p class="hint health-note">' + summary.alerts.map(function (x) {
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +
-      '<div style="margin-top:10px">' + nextVisitRow(data) + '</div>' +
-    '</div>' +
+      '<div class="health-next">' + nextVisitRow(data) + '</div>' +
+    '</section>' +
 
-    '<div class="card"><div class="card-head"><h2>Andamento</h2>' +
-      '<select class="input" id="clinicMetric" data-clinic-metric="1" style="max-width:220px">' + metricOptions + '</select>' +
-    '</div>' + metricChart(metrics, a) + '</div>' +
+    healthHistoryCard(a, data) +
 
-    '<div class="card"><div class="card-head"><h2>Nuova misurazione</h2></div>' +
-      '<div class="grid g2">' +
+    '<section class="card health-card"><div class="card-head"><div><h2>Andamento</h2>' +
+      '<div class="hint">Misure cliniche e check-in insieme, per data.</div></div>' +
+      '<select class="input health-select" id="clinicMetric" data-clinic-metric="1" aria-label="Valore da mostrare">' + metricOptions + '</select>' +
+    '</div>' + metricChart(metrics, a) + '</section>' +
+
+    '<section class="card health-card"><div class="card-head"><h2>Nuova misurazione</h2></div>' +
+      '<div class="health-form-grid">' +
         fieldRow('Data', 'clinicDate', { type: 'date', value: X.today() }) +
         fieldRow('Peso (kg)', 'clinicWeight', { num: true, step: '0.1', placeholder: 'es. 68,4' }) +
         fieldRow('FC a riposo (bpm)', 'clinicRhr', { num: true, placeholder: 'es. 48' }) +
@@ -225,17 +285,18 @@
         fieldRow('Pressione sistolica', 'clinicBpSys', { num: true, placeholder: 'es. 120' }) +
         fieldRow('Pressione diastolica', 'clinicBpDia', { num: true, placeholder: 'es. 80' }) +
       '</div>' +
-      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+      '<div class="health-actions-row">' +
         '<button class="btn primary" data-clinic-metric-save="1" data-athlete="' + esc(a.id) + '">Salva misurazione</button>' +
-        '<label class="btn ghost" style="cursor:pointer">Importa da Apple Health / Health Connect' +
-          '<input type="file" id="clinicImport" accept=".xml,.csv,.txt" style="display:none" data-clinic-import="' + esc(a.id) + '">' +
+        '<label class="btn ghost health-file">Importa da Apple Health / Health Connect' +
+          '<input type="file" id="clinicImport" class="sr-only" accept=".xml,.csv,.txt" data-clinic-import="' + esc(a.id) + '">' +
         '</label>' +
       '</div>' +
-      '<p class="hint">Apple Health: Salute → icona profilo → Esporta tutti i dati sanitari, poi scegli il file <code>export.xml</code>. Health Connect / Google Fit: esporta in CSV con colonne tipo, data, valore. La PWA non può leggere HealthKit direttamente: è iOS a non consentirlo.</p>' +
-      '<div id="clinicImportResult" class="hint"></div>' +
-    '</div>' +
+      '<p class="hint health-note">Apple Health: Salute → icona profilo → Esporta tutti i dati sanitari, poi scegli il file <code>export.xml</code>. Health Connect / Google Fit: esporta in CSV con colonne tipo, data, valore. La PWA non può leggere HealthKit direttamente: è iOS a non consentirlo.</p>' +
+      '<div id="clinicImportResult" class="hint" role="status"></div>' +
+    '</section>' +
 
-    '<div class="card"><div class="card-head"><h2>Ultime misurazioni</h2><span class="hint" style="margin:0">' + metrics.length + ' in archivio</span></div>' + rows + '</div>';
+    '<section class="card health-card"><div class="card-head"><h2>Ultime misurazioni</h2><span class="hint">' + metrics.length + ' in archivio</span></div>' +
+      (metrics.length ? '<div class="health-list">' + rows + '</div>' : rows) + '</section>';
   }
 
   /* ---------------- esami ---------------- */
@@ -244,47 +305,49 @@
     var latest = data.latestPanel;
     var selectedId = view.panelId || (latest && latest.id);
     var selected = panels.find(function (p) { return p.id === selectedId; }) || latest;
-    var table = '';
+    var valuesList = '';
     if (selected) {
       var evaluated = B.evaluate(selected, a.sex, a.age);
-      table = '<div class="table-wrap"><table class="table"><thead><tr><th>Esame</th><th>Valore</th><th>Intervallo</th><th>Esito</th></tr></thead><tbody>' +
+      valuesList = '<div class="health-list">' +
         evaluated.rows.map(function (row) {
-          return '<tr><td>' + esc(row.label) + '</td><td>' + esc(String(row.value).replace('.', ',')) + ' ' + esc(row.unit) + '</td>' +
-            '<td>' + (row.low !== null ? esc(row.low + ' – ' + row.high) : '—') + '</td>' +
-            '<td>' + flagChip(row.flag) + '</td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        (selected.attachmentId ? '<p class="hint">Referto allegato: <button class="btn sm ghost" data-clinic-attachment="' + esc(selected.attachmentId) + '">Apri il PDF</button></p>' : '');
+          return '<div class="health-row"><div class="health-main"><b>' + esc(row.label) + '</b>' +
+            '<div class="health-meta">' + esc(String(row.value).replace('.', ',')) + ' ' + esc(row.unit) +
+            (row.low !== null ? ' · intervallo ' + esc(row.low + ' – ' + row.high) : '') + '</div></div>' +
+            '<div class="health-chips">' + flagChip(row.flag) + '</div></div>';
+        }).join('') + '</div>' +
+        (selected.attachmentId ? '<div class="health-actions-row"><button class="btn sm ghost" data-clinic-attachment="' + esc(selected.attachmentId) + '">Apri il PDF</button></div>' : '');
     } else {
-      table = '<div class="empty">Nessun esame registrato: incolla i valori del referto qui sotto.</div>';
+      valuesList = '<div class="empty-box">Nessun esame registrato: incolla i valori del referto qui sotto.</div>';
     }
     var history = panels.slice(0, 12).map(function (p) {
-      return '<div class="list-row"><div><b>' + esc(p.date) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc((p.values || []).length + ' esami') + (p.lab ? ' · ' + esc(p.lab) : '') + '</div></div>' +
-        '<div class="row" style="gap:6px">' +
+      return '<div class="health-row"><div class="health-main"><b>' + esc(p.date) + '</b>' +
+        '<div class="health-meta">' + esc((p.values || []).length + ' esami') + (p.lab ? ' · ' + esc(p.lab) : '') + '</div></div>' +
+        '<div class="health-actions">' +
           '<button class="btn sm ghost" data-clinic-panel="' + esc(p.id) + '">Apri</button>' +
-          '<label class="btn sm ghost" style="cursor:pointer">PDF<input type="file" accept="application/pdf" style="display:none" data-clinic-upload="' + esc(p.id) + '" data-athlete="' + esc(a.id) + '"></label>' +
+          '<label class="btn sm ghost health-file">PDF<input type="file" accept="application/pdf" class="sr-only" data-clinic-upload="' + esc(p.id) + '" data-athlete="' + esc(a.id) + '"></label>' +
           '<button class="btn sm ghost danger" data-clinic-panel-del="' + esc(p.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
         '</div></div>';
-    }).join('') || '<div class="empty">Nessun referto.</div>';
+    }).join('') || '<div class="empty-box">Nessun referto.</div>';
 
-    return '<div class="card"><div class="card-head"><h2>Esami del sangue</h2>' +
+    return '<section class="card health-card"><div class="card-head"><h2>Esami del sangue</h2>' +
         (selected ? '<span class="chip">' + esc(selected.date) + '</span>' : '') + '</div>' +
-      table + '</div>' +
-      '<div class="card"><div class="card-head"><h2>Nuovo referto</h2></div>' +
-        '<div class="grid g2">' +
+      valuesList + '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Nuovo referto</h2></div>' +
+        '<div class="health-form-grid">' +
           fieldRow('Data del prelievo', 'clinicPanelDate', { type: 'date', value: X.today() }) +
           fieldRow('Laboratorio', 'clinicPanelLab', { placeholder: 'facoltativo' }) +
         '</div>' +
-        '<label class="field" style="margin-top:8px"><span>Incolla il referto (una riga per esame)</span>' +
+        '<label class="field health-field"><span>Incolla il referto (una riga per esame)</span>' +
           '<textarea class="input" id="clinicPanelText" rows="6" placeholder="Emoglobina 14,2 g/dL&#10;Ferritina 45 ng/mL"></textarea></label>' +
-        '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+        '<div class="health-actions-row">' +
           '<button class="btn" data-clinic-parse="1">Leggi e mostra</button>' +
           '<button class="btn primary" data-clinic-panel-save="1" data-athlete="' + esc(a.id) + '">Salva referto</button>' +
         '</div>' +
-        '<div id="clinicParsed" class="hint"></div>' +
-        '<p class="hint">Gli intervalli sono indicativi per un adulto che si allena; il referto del laboratorio resta il riferimento.</p>' +
-      '</div>' +
-      '<div class="card"><div class="card-head"><h2>Storico referti</h2></div>' + history + '</div>';
+        '<div id="clinicParsed" class="hint" role="status"></div>' +
+        '<p class="hint health-note">Gli intervalli sono indicativi per un adulto che si allena; il referto del laboratorio resta il riferimento.</p>' +
+      '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Storico referti</h2></div>' +
+        (panels.length ? '<div class="health-list">' + history + '</div>' : history) + '</section>';
   }
 
   /* ---------------- visite ---------------- */
@@ -293,30 +356,30 @@
     var upcoming = H.upcomingVisits(visits, X.today());
     var rows = visits.map(function (v) {
       var days = v.nextDue ? H.daysUntil(v.nextDue, X.today()) : null;
-      return '<div class="list-row"><div><b>' + esc(v.date) + ' · ' + esc(v.type) + '</b>' +
-        (v.doctor || v.place ? '<div class="hint" style="margin:0">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
-        (v.outcome ? '<div class="hint" style="margin:0">' + esc(v.outcome.slice(0, 200)) + '</div>' : '') +
-        (v.nextDue ? '<div class="hint" style="margin:0">controllo entro ' + esc(v.nextDue) +
+      return '<div class="health-row"><div class="health-main"><b>' + esc(v.date) + ' · ' + esc(v.type) + '</b>' +
+        (v.doctor || v.place ? '<div class="health-meta">' + esc([v.doctor, v.place].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (v.outcome ? '<div class="health-meta">' + esc(v.outcome.slice(0, 200)) + '</div>' : '') +
+        (v.nextDue ? '<div class="health-meta">controllo entro ' + esc(v.nextDue) +
           (days !== null ? ' (' + (days >= 0 ? 'tra ' + days + ' giorni' : 'scaduto da ' + Math.abs(days) + ' giorni') + ')' : '') + '</div>' : '') +
-        '</div><div class="row" style="gap:6px">' +
-          (v.attachmentId ? '<button class="btn sm ghost" data-clinic-attachment="' + esc(v.attachmentId) + '">Allegato</button>' : '<label class="btn sm ghost" style="cursor:pointer">Allega<input type="file" accept="application/pdf,image/*" style="display:none" data-clinic-upload="' + esc(v.id) + '" data-athlete="' + esc(a.id) + '"></label>') +
+        '</div><div class="health-actions">' +
+          (v.attachmentId ? '<button class="btn sm ghost" data-clinic-attachment="' + esc(v.attachmentId) + '">Allegato</button>' : '<label class="btn sm ghost health-file">Allega<input type="file" accept="application/pdf,image/*" class="sr-only" data-clinic-upload="' + esc(v.id) + '" data-athlete="' + esc(a.id) + '"></label>') +
           '<button class="btn sm ghost danger" data-clinic-visit-del="' + esc(v.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
         '</div></div>';
-    }).join('') || '<div class="empty">Nessuna visita registrata.</div>';
+    }).join('') || '<div class="empty-box">Nessuna visita registrata.</div>';
 
-    return '<div class="card"><div class="card-head"><h2>Visite mediche</h2>' +
+    return '<section class="card health-card"><div class="card-head"><h2>Visite mediche</h2>' +
         (upcoming.length ? '<span class="chan-pill ' + (upcoming[0].days <= 30 ? 'flag-high' : 'on') + '">prossimo controllo tra ' + upcoming[0].days + ' giorni</span>' : '') +
-      '</div>' + rows + '</div>' +
-      '<div class="card"><div class="card-head"><h2>Registra una visita</h2></div>' +
-        '<div class="grid g2">' +
+      '</div>' + (visits.length ? '<div class="health-list">' + rows + '</div>' : rows) + '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Registra una visita</h2></div>' +
+        '<div class="health-form-grid">' +
           fieldRow('Data', 'clinicVisitDate', { type: 'date', value: X.today() }) +
           fieldRow('Tipo di visita', 'clinicVisitType', { placeholder: 'es. Visita medico-sportiva' }) +
           fieldRow('Medico o struttura', 'clinicVisitDoctor', { placeholder: 'facoltativo' }) +
           fieldRow('Prossimo controllo', 'clinicVisitNext', { type: 'date' }) +
         '</div>' +
-        '<label class="field" style="margin-top:8px"><span>Esito</span><textarea class="input" id="clinicVisitOutcome" rows="3"></textarea></label>' +
-        '<button class="btn primary" data-clinic-visit-save="1" data-athlete="' + esc(a.id) + '">Salva visita</button>' +
-      '</div>';
+        '<label class="field health-field"><span>Esito</span><textarea class="input" id="clinicVisitOutcome" rows="3"></textarea></label>' +
+        '<div class="health-actions-row"><button class="btn primary" data-clinic-visit-save="1" data-athlete="' + esc(a.id) + '">Salva visita</button></div>' +
+      '</section>';
   }
 
   /* ---------------- infortuni ---------------- */
@@ -324,31 +387,32 @@
     var injuries = (data.injuries || []).slice().reverse();
     var rows = injuries.map(function (inj) {
       var days = H.injuryDays(inj, X.today());
-      return '<div class="list-row"><div><b>' + esc(inj.region) + ' · ' + esc(inj.diagnosis || 'infortunio') + '</b>' +
-        '<div class="hint" style="margin:0">dal ' + esc(inj.startDate) + (days !== null ? ' · ' + days + ' giorni' : '') +
+      return '<div class="health-row"><div class="health-main"><b>' + esc(inj.region) + ' · ' + esc(inj.diagnosis || 'infortunio') + '</b>' +
+        '<div class="health-meta">dal ' + esc(inj.startDate) + (days !== null ? ' · ' + days + ' giorni' : '') +
         (inj.returnDate ? ' · ritorno ' + esc(inj.returnDate) : '') + '</div>' +
-        (inj.treatment ? '<div class="hint" style="margin:0">' + esc(inj.treatment.slice(0, 200)) + '</div>' : '') +
-        '</div><div class="row" style="gap:6px">' +
-          '<select class="input" style="width:auto" data-clinic-injury-status="' + esc(inj.id) + '" data-athlete="' + esc(a.id) + '">' +
+        (inj.treatment ? '<div class="health-meta">' + esc(inj.treatment.slice(0, 200)) + '</div>' : '') +
+        '</div><div class="health-actions">' +
+          '<select class="input health-select" data-clinic-injury-status="' + esc(inj.id) + '" data-athlete="' + esc(a.id) + '" aria-label="Stato dell’infortunio">' +
             H.INJURY_STATUS.map(function (s) { return '<option value="' + s + '"' + (inj.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
           '</select>' +
           '<button class="btn sm ghost danger" data-clinic-injury-del="' + esc(inj.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
         '</div></div>';
-    }).join('') || '<div class="empty">Nessun infortunio registrato.</div>';
+    }).join('') || '<div class="empty-box">Nessun infortunio registrato.</div>';
 
-    return '<div class="card"><div class="card-head"><h2>Infortuni e riabilitazione</h2>' +
-        '<span class="chip">' + H.activeInjuries(injuries).length + ' attivi</span></div>' + rows + '</div>' +
-      '<div class="card"><div class="card-head"><h2>Segnala un infortunio</h2></div>' +
-        '<div class="grid g2">' +
+    return '<section class="card health-card"><div class="card-head"><h2>Infortuni e riabilitazione</h2>' +
+        '<span class="chip">' + H.activeInjuries(injuries).length + ' attivi</span></div>' +
+        (injuries.length ? '<div class="health-list">' + rows + '</div>' : rows) + '</section>' +
+      '<section class="card health-card"><div class="card-head"><h2>Segnala un infortunio</h2></div>' +
+        '<div class="health-form-grid">' +
           fieldRow('Data di insorgenza', 'clinicInjDate', { type: 'date', value: X.today() }) +
           '<label class="field"><span>Distretto</span><select class="input" id="clinicInjRegion">' +
             H.REGIONS.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
           fieldRow('Diagnosi', 'clinicInjDiagnosis', { placeholder: 'es. tendinopatia rotulea' }) +
           fieldRow('Ritorno all’attività', 'clinicInjReturn', { type: 'date' }) +
         '</div>' +
-        '<label class="field" style="margin-top:8px"><span>Trattamento</span><textarea class="input" id="clinicInjTreatment" rows="3"></textarea></label>' +
-        '<button class="btn primary" data-clinic-injury-save="1" data-athlete="' + esc(a.id) + '">Salva infortunio</button>' +
-      '</div>';
+        '<label class="field health-field"><span>Trattamento</span><textarea class="input" id="clinicInjTreatment" rows="3"></textarea></label>' +
+        '<div class="health-actions-row"><button class="btn primary" data-clinic-injury-save="1" data-athlete="' + esc(a.id) + '">Salva infortunio</button></div>' +
+      '</section>';
   }
 
   function pane(a, forStaff) {
@@ -359,8 +423,8 @@
     var warning = slot.error ? '<div class="notice" role="status">' + esc(slot.error) +
       ' <button class="btn sm" data-clinic-retry="' + (forStaff ? 'staff' : 'athlete') + '">Riprova</button></div>' : '';
     if (!data) {
-      return '<div class="card"><div class="card-head"><h2>Salute</h2></div><div class="empty">' +
-        (warning || 'Caricamento dei dati sanitari…') + '</div></div>';
+      return '<section class="card health-card"><div class="card-head"><h2>Salute</h2></div><div class="empty-box">' +
+        (warning || 'Caricamento dei dati sanitari…') + '</div></section>';
     }
     var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni']];
     var body = '';
@@ -368,8 +432,8 @@
     else if (view.tab === 'visite') body = visiteSection(a, data);
     else if (view.tab === 'infortuni') body = infortuniSection(a, data);
     else body = parametriSection(a, data, forStaff);
-    return warning + '<div class="tabs" style="margin-bottom:14px">' + tabs.map(function (t) {
-      return '<button data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    return warning + '<div class="tabs health-tabs" role="tablist" aria-label="Salute">' + tabs.map(function (t) {
+      return '<button type="button" role="tab" aria-selected="' + (view.tab === t[0] ? 'true' : 'false') + '" data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>' + body;
   }
 
@@ -494,10 +558,11 @@
       return;
     }
     host.innerHTML = '<div class="notice"><b>' + parsed.values.length + ' esami letti</b></div>' +
-      '<div class="table-wrap"><table class="table"><tbody>' +
+      '<div class="health-list">' +
       parsed.values.map(function (v) {
-        return '<tr><td>' + esc(v.label) + '</td><td>' + esc(String(v.value).replace('.', ',')) + ' ' + esc(v.unit) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
+        return '<div class="health-row"><div class="health-main"><b>' + esc(v.label) + '</b>' +
+          '<div class="health-meta">' + esc(String(v.value).replace('.', ',')) + ' ' + esc(v.unit) + '</div></div></div>';
+      }).join('') + '</div>' +
       (parsed.unknown.length ? '<p class="hint">Righe non riconosciute: ' + esc(parsed.unknown.slice(0, 6).join(' · ')) + '</p>' : '');
   }
 

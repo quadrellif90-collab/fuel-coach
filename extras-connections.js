@@ -117,19 +117,19 @@
     var operate = canOperate(athlete);
     var authorize = !!(FC.getRole && FC.getRole() === 'atleta');
     var canSync = operate && isTraining && provider.connected && !provider.needsReauth;
-    return '<div class="list-row"><div><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
+    return '<div class="health-row"><div class="health-main"><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
       (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
-      '<div class="hint" style="margin:0">' + esc(provider.note || '') + '</div>' +
-      (isStaff() && provider.cost ? '<div class="hint" style="margin:0">' + esc(provider.cost) + '</div>' : '') +
-      (provider.account ? '<div class="hint" style="margin:0">account ' + esc(provider.account) + '</div>' : '') +
-      (when ? '<div class="hint" style="margin:0">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
-      (provider.lastError ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
+      '<div class="health-meta">' + esc(provider.note || '') + '</div>' +
+      (isStaff() && provider.cost ? '<div class="health-meta">' + esc(provider.cost) + '</div>' : '') +
+      (provider.account ? '<div class="health-meta">account ' + esc(provider.account) + '</div>' : '') +
+      (when ? '<div class="health-meta">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
+      (provider.lastError ? '<div class="health-meta connection-error">' + esc(provider.lastError.slice(0, 160)) + '</div>' : '') +
       (provider.needsReauth
-        ? '<div class="hint" style="margin:0">L’autorizzazione è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>'
+        ? '<div class="health-meta">L’autorizzazione è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>'
         : '') +
       (isAdmin() && !provider.configured && provider.missing && provider.missing.length
-        ? '<div class="hint" style="margin:0">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
-      '</div><div class="row wrap" style="gap:6px">' +
+        ? '<div class="health-meta">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
+      '</div><div class="health-actions">' +
         (canSync ? '<button class="btn sm" data-conn-sync="' + esc(provider.key) + '">Sincronizza ora</button>' : '') +
         (provider.connected
           ? (provider.needsReauth && authorize
@@ -154,22 +154,22 @@
     var slot = (athlete.integrations && athlete.integrations.intervals) || null;
     if (slot && slot.connected) {
       var when = (slot.lastSync || slot.lastSyncedAt) ? new Date(slot.lastSync || slot.lastSyncedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
-      return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">collegato</span>' +
-        '<div class="hint" style="margin:0">Polar, COROS, Wahoo e Zwift arrivano qui' +
+      return '<div class="health-row"><div class="health-main"><b>Intervals.icu</b> <span class="chan-pill on">collegato</span>' +
+        '<div class="health-meta">Polar, COROS, Wahoo e Zwift arrivano qui' +
         (slot.athleteId ? ' · atleta ' + esc(slot.athleteId) : '') + ' · ultima ' + esc(when) + '</div>' +
-        '<div class="hint" style="margin:0">Le sedute pianificate partono dal calendario dell’app, e arrivano all’orologio Garmin se in Intervals.icu → Impostazioni spunti <b>Upload planned workouts</b>.</div>' +
-        '</div><div class="row wrap" style="gap:6px">' +
+        '<div class="health-meta">Le sedute pianificate partono dal calendario dell’app, e arrivano all’orologio Garmin se in Intervals.icu → Impostazioni spunti <b>Upload planned workouts</b>.</div>' +
+        '</div><div class="health-actions">' +
           '<button class="btn sm" data-act="syncActivities" data-provider="intervals">Sincronizza</button>' +
           '<button class="btn sm ghost danger" data-act="intervalsDisconnect">Scollega</button>' +
         '</div></div>';
     }
-    return '<div class="list-row"><div><b>Intervals.icu</b> <span class="chan-pill on">consigliato</span>' +
-      '<div class="hint" style="margin:0">Bastano un account gratuito e la <b>API key</b> che trovi in ' +
+    return '<div class="health-row"><div class="health-main"><b>Intervals.icu</b> <span class="chan-pill on">consigliato</span>' +
+      '<div class="health-meta">Bastano un account gratuito e la <b>API key</b> che trovi in ' +
         '<a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">Impostazioni → Developer Settings</a>. ' +
         'Raccoglie Polar, COROS, Wahoo e Zwift, riceve le <b>sedute pianificate</b> e le manda ' +
         'all’orologio Garmin se spunti <b>Upload planned workouts</b>. Strava no: ha il suo collegamento diretto.</div>' +
-      '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
-        '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu" style="flex:1 1 160px;min-width:0">' +
+      '</div><div class="health-actions connection-key">' +
+        '<input class="input" id="connIntervalsKey" type="password" autocomplete="off" placeholder="API key Intervals.icu">' +
         '<button class="btn sm primary" data-conn-intervals-save="1">Collega</button>' +
       '</div></div>';
   }
@@ -185,22 +185,22 @@
     var slot = (athlete.integrations && athlete.integrations.garmin) || null;
     if (slot && slot.connected) {
       var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
-      return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
-        '<div class="hint" style="margin:0">attività e dati di salute del tuo account · ultima ' + esc(when) + '</div>' +
-        '<div class="hint" style="margin:0">Le sedute pianificate non passano da qui: partono dal calendario su Intervals.icu.</div>' +
-        (slot.error ? '<div class="hint" style="margin:0;color:var(--gold)">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
-        '</div><div class="row wrap" style="gap:6px">' +
+      return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
+        '<div class="health-meta">attività e dati di salute del tuo account · ultima ' + esc(when) + '</div>' +
+        '<div class="health-meta">Le sedute pianificate non passano da qui: partono dal calendario su Intervals.icu.</div>' +
+        (slot.error ? '<div class="health-meta connection-error">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
+        '</div><div class="health-actions">' +
           '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>' +
           '<button class="btn sm ghost danger" data-conn-revoke="garmin">Scollega</button>' +
         '</div></div>';
     }
-    return '<div class="list-row"><div><b>Garmin Connect</b> <span class="chan-pill on">chiave personale</span>' +
-      '<div class="hint" style="margin:0">Crea la <b>chiave personale</b> in ' +
+    return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">chiave personale</span>' +
+      '<div class="health-meta">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
         '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
-      '<div class="hint" style="margin:0">Serve alle attività e alla salute del tuo account. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
-      '</div><div class="row wrap" style="gap:8px;flex:1 1 240px">' +
-        '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin" style="flex:1 1 160px;min-width:0">' +
+      '<div class="health-meta">Serve alle attività e alla salute del tuo account. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
+      '</div><div class="health-actions connection-key">' +
+        '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
       '</div></div>';
   }
@@ -210,9 +210,9 @@
     loadAthlete(athlete.id, X.render);
     var data = cache.athleteId === athlete.id ? cache.data : null;
     if (!data) {
-      return '<div class="card"><div class="card-head"><h2>Connessioni</h2></div>' +
-        '<div class="empty" role="status">' + esc(cache.error || 'Caricamento…') +
-        (cache.error ? ' <button class="btn sm" data-conn-retry>Riprova</button>' : '') + '</div></div>';
+      return '<section class="card profile-card"><div class="card-head"><h2>Connessioni</h2></div>' +
+        '<div class="empty-box" role="status">' + esc(cache.error || 'Caricamento…') +
+        (cache.error ? ' <button class="btn sm" data-conn-retry>Riprova</button>' : '') + '</div></section>';
     }
     var providers = data.providers || [];
     var training = providers.filter(function (p) { return p.kind === 'training'; });
@@ -225,40 +225,35 @@
       return p.key !== 'strava' || p.connected;
     });
     var canSyncAll = canOperate(athlete) && direct.some(function (p) { return p.connected && !p.needsReauth; });
-    return '<div class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
-        '<span class="hint" style="margin:0">un solo collegamento, nessuna app da registrare</span></div>' +
+    return '<section class="card profile-card connections-card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
+        '<span class="hint">un solo collegamento, nessuna app da registrare</span></div>' +
       (isAdmin() && !encryption.configured
         ? '<div class="notice">La cifratura dei token non è attiva (FC_SECRET_KEY): i collegamenti restano disabilitati finché l’amministratore non la configura.</div>'
         : (isAdmin() && encryption.configured && encryption.derived
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
           : '')) +
-      intervalsBlock(athlete) +
-      garminBlock(athlete) +
+      '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + '</div>' +
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu) e i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
-        ? '<details class="conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
-          '<p class="hint" style="margin:8px 0">Servono le credenziali dell’applicazione e, per COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Garmin ha la chiave personale qui sopra; senza credenziali, Intervals.icu basta.</p>' +
-          (canSyncAll ? '<div class="row" style="justify-content:flex-end"><button class="btn sm ghost" data-conn-sync="all">Sincronizza tutti</button></div>' : '') +
+        ? '<details class="profile-details conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
+          '<p class="hint">Servono le credenziali dell’applicazione e, per COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Garmin ha la chiave personale qui sopra; senza credenziali, Intervals.icu basta.</p>' +
+          (canSyncAll ? '<div class="profile-actions"><button class="btn sm ghost" data-conn-sync="all">Sincronizza tutti</button></div>' : '') +
           direct.map(function (p) { return providerRow(p, athlete); }).join('') +
           '</details>'
         : '') +
-    '</div>' +
-
-    '</div>' +
+    '</section>' +
 
     /* «Servizi nutrizionali» e «Messaggistica» sono dello staff: l'atleta non le
        vede, perché le chiavi le gestisce il coach o l'amministratore e il webhook
-       Slack è il canale del coach. Le vede l'atleta in «I tuoi dati». */
+       Slack è il canale del coach. Le vede l'atleta in «Dati, note e privacy». */
 
-    '<div class="card"><div class="card-head"><h2>I tuoi dati</h2></div>' +
-      '<p class="hint">Puoi scaricare tutto ciò che riguarda il tuo profilo oppure chiedere la cancellazione: vengono revocati i collegamenti, rimossi gli allegati e chiusa la sessione.</p>' +
-      '<div class="row wrap" style="gap:8px">' +
-        ((FC.getRole && (FC.getRole() === 'atleta' || FC.getRole() === 'admin'))
-          ? '<button class="btn" data-conn-export="1" data-athlete="' + esc(athlete.id) + '">Scarica i miei dati</button>' : '') +
-        ((FC.getRole && FC.getRole() === 'atleta')
+    '<section class="card profile-card"><div class="card-head"><h2>Il tuo account</h2></div>' +
+      '<p class="hint">Puoi chiedere la cancellazione del tuo account: vengono revocati i collegamenti, rimossi gli allegati e chiusa la sessione.</p>' +
+      '<div class="profile-actions">' +
+        ((FC.getRole && (FC.getRole() === 'atleta'))
           ? '<button class="btn ghost danger" data-conn-erasure="1">Cancella il mio account</button>' : '') +
       '</div>' +
-    '</div>';
+    '</section>';
   }
 
   /* ---------------- consenso e autorizzazione ---------------- */

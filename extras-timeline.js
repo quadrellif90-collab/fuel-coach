@@ -84,8 +84,8 @@
         return '<div class="timeline-row">' +
           '<span class="timeline-kind">' + esc(item.kindLabel) + '</span>' +
           '<div><b>' + esc(item.title) + '</b>' +
-            (item.detail ? '<div class="hint" style="margin:0">' + esc(item.detail) + '</div>' : '') +
-            (item.kcal ? '<div class="hint" style="margin:0">' + item.kcal + ' kcal</div>' : '') +
+            (item.detail ? '<div class="health-meta">' + esc(item.detail) + '</div>' : '') +
+            (item.kcal ? '<div class="health-meta">' + item.kcal + ' kcal</div>' : '') +
           '</div>' +
           (item.link ? '<a class="btn sm ghost" href="' + esc(FC.util.safeHref(item.link)) + '" target="_blank" rel="noopener noreferrer">Apri</a>' : '') +
         '</div>';
@@ -125,26 +125,28 @@
       if (item.kind === 'piano') acc.days += 1;
       return acc;
     }, { kcal: 0, days: 0 });
-    return '<p class="hint" style="margin:8px 0 0" id="tlCount">' + list.length + ' voci · ' + totals.days + ' giorni di piano · ' + totals.kcal + ' kcal dal diario alimentare' +
+    return '<p class="hint" id="tlCount">' + list.length + ' voci · ' + totals.days + ' giorni di piano · ' + totals.kcal + ' kcal dal diario alimentare' +
         (query ? ' · filtro: ' + esc(query) : '') + '</p>' +
       (groups.length
         ? '<div class="timeline" id="tlList">' + groups.map(dayBlock).join('') + '</div>'
-        : '<div class="timeline" id="tlList"><div class="empty">Nessuna voce nel periodo scelto.</div></div>');
+        : '<div class="timeline" id="tlList"><div class="empty-box">Nessuna voce nel periodo scelto.</div></div>');
   }
 
   /* Scheda visibile a tutti: il coach vede l'atleta scelto, l'atleta vede sé. */
   function card(athlete) {
     if (!athlete) return '';
     var bounds = range();
-    return '<div class="card"><div class="card-head"><h2>Diario di ' + esc(athlete.name || 'atleta') + '</h2>' +
-        '<span class="hint" style="margin:0">' + esc(bounds.from) + ' → ' + esc(bounds.to) + '</span></div>' +
-      '<div class="row wrap" style="gap:8px">' +
-        '<input class="input" id="tlQuery" placeholder="Cerca: pasto, attività, 27/11, 2026-11-27…" value="' + esc(query) + '" style="flex:1 1 240px">' +
-        '<input class="input" id="tlAnchor" type="date" value="' + esc(anchor || X.today()) + '" style="max-width:170px">' +
+    return '<section class="card profile-card timeline-card"><div class="card-head"><div><h2>Diario di ' + esc(athlete.name || 'atleta') + '</h2>' +
+        '<div class="hint">' + esc(bounds.from) + ' → ' + esc(bounds.to) + '</div></div></div>' +
+      '<div class="profile-form-row">' +
+        '<label class="field"><span>Cerca nel diario</span>' +
+          '<input class="input" id="tlQuery" placeholder="Cerca: pasto, attività, 27/11, 2026-11-27…" value="' + esc(query) + '"></label>' +
+        '<label class="field"><span>Giorno di riferimento</span>' +
+          '<input class="input" id="tlAnchor" type="date" value="' + esc(anchor || X.today()) + '"></label>' +
         '<button class="btn" data-tl-copy="1">Copia il diario</button>' +
       '</div>' +
       listHtml(athlete) +
-    '</div>';
+    '</section>';
   }
 
   /* La ricerca ridisegna solo l'elenco: il campo resta a fuoco mentre si

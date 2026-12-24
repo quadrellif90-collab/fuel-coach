@@ -70,16 +70,17 @@
     var per = macros.perServing;
     var value = scaleFor(recipe);
     var ingredients = scaled.ingredients.map(function (ing) {
-      var f=foods().find(function(f){return f.id===ing.foodId;});
-      var info=window.FCProductView&&f?'<details><summary>Fonte e allergeni</summary>'+FCProductView.quality(f,(FC.getState().athletes.find(function(a){return a.id===FC.getMe().athleteId;}))||{})+'</details>':'';
-      return info + '<div class="ing-line"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
+      var f = foods().find(function (x) { return x.id === ing.foodId; });
+      var info = window.FCProductView && f ? '<details class="recipe-source"><summary>Fonte e allergeni</summary>' +
+        FCProductView.quality(f, (FC.getState().athletes.find(function (a) { return a.id === FC.getMe().athleteId; })) || {}) + '</details>' : '';
+      return info + '<div class="recipe-ingredient"><span>' + esc(ingredientName(ing)) + '</span><b>' + ing.grams + ' g</b></div>';
     }).join('');
     var actions = o.athlete
-      ? '<div class="row wrap" style="gap:6px">' +
+      ? '<div class="recipe-actions">' +
           '<button class="btn sm primary" data-act="x-recipe-log" data-id="' + esc(recipe.id) + '" data-kind="' + (o.assigned ? 'assigned' : 'catalog') + '">Aggiungi al diario</button>' +
           (o.assigned ? '<button class="btn sm ghost" data-act="x-assign-remove" data-id="' + esc(recipe.id) + '">Togli</button>' : '') +
         '</div>'
-      : '<div class="row wrap" style="gap:6px">' +
+      : '<div class="recipe-actions">' +
           (canAssignRecipes() ? '<button class="btn sm primary" data-act="x-assign" data-id="' + esc(recipe.id) + '">Assegna</button>' : '') +
           (canWriteRecipes() ? '<button class="btn sm ghost" data-act="x-recipe-edit" data-id="' + esc(recipe.id) + '">Modifica</button>' +
           '<button class="btn sm ghost danger" data-act="x-recipe-del" data-id="' + esc(recipe.id) + '">Elimina</button>' : '') +
@@ -89,20 +90,20 @@
         '<div class="hint">' + esc(recipe.meal || '') + ' · ' + esc(recipe.description || '') +
         (recipe.source && recipe.source.label ? ' · ' + esc(recipe.source.label) : '') + '</div></div>' +
         '<span class="chip">' + per.kcal + ' kcal/porzione</span></div>' +
-      '<div class="scale-row">' +
-        '<span class="hint" style="margin:0">Porzioni</span>' +
-        '<input class="input num" type="number" min="1" max="8" step="0.5" value="' + esc(value.servings) + '" data-recipe-servings="' + esc(recipe.id) + '" aria-label="porzioni">' +
-        '<span class="hint" style="margin:0">oppure kcal per porzione</span>' +
-        '<input class="input num" type="number" min="100" max="1500" step="10" value="' + esc(value.target) + '" placeholder="auto" data-recipe-target="' + esc(recipe.id) + '" aria-label="kcal per porzione">' +
+      '<div class="recipe-scale">' +
+        '<label class="field"><span>Porzioni</span>' +
+          '<input class="input num" type="number" min="1" max="8" step="0.5" value="' + esc(value.servings) + '" data-recipe-servings="' + esc(recipe.id) + '" aria-label="porzioni"></label>' +
+        '<label class="field"><span>Kcal per porzione</span>' +
+          '<input class="input num" type="number" min="100" max="1500" step="10" value="' + esc(value.target) + '" placeholder="auto" data-recipe-target="' + esc(recipe.id) + '" aria-label="kcal per porzione"></label>' +
       '</div>' +
-      '<div class="hint" style="margin:0 0 4px"><b>' + per.kcal + ' kcal</b> · P ' + FC.util.num1(per.p) + ' · C ' + FC.util.num1(per.c) + ' · G ' + FC.util.num1(per.fat) +
+      '<div class="recipe-meta"><b>' + per.kcal + ' kcal</b> · P ' + FC.util.num1(per.p) + ' · C ' + FC.util.num1(per.c) + ' · G ' + FC.util.num1(per.fat) +
         (factor !== 1 ? ' · grammature ×' + String(Math.round(factor * 100) / 100).replace('.', ',') : '') + '</div>' +
-      '<div class="ing-list">' + ingredients + '</div>' +
-      (recipe.instructions ? '<details><summary class="hint" style="cursor:pointer">Procedimento</summary><p class="steps">' + esc(recipe.instructions) + '</p></details>' : '') +
+      '<div class="recipe-ingredients">' + ingredients + '</div>' +
+      (recipe.instructions ? '<details><summary class="recipe-summary">Procedimento</summary><p class="recipe-steps">' + esc(recipe.instructions) + '</p></details>' : '') +
       (!o.athlete && FC.evidence && FC.evidence.block
         ? FC.evidence.block('recipes', recipe.id, 'Le evidenze collegate si ritrovano qui, accanto alla ricetta.', { flat: true })
         : '') +
-      '<div style="margin-top:10px">' + actions + '</div>' +
+      actions +
     '</article>';
   }
 
@@ -146,20 +147,23 @@
     var allCatalog = ((state() || {}).recipes || []).filter(function (r) { return r.visibility !== 'private'; });
     var tab = ui.tab;
 
-    var header = '<div class="notice">'+(a.restrictions?'Le tue restrizioni: '+esc(a.restrictions)+'. ':'')+'Verifica ingredienti, allergeni e contaminazioni sull’etichetta; dati non dichiarati non significano assenza di allergeni.</div><div class="card"><div class="card-head"><div><h2>Ricette</h2>' +
+    var header = '<div class="recipe-pane">' +
+      '<div class="notice">' + (a.restrictions ? 'Le tue restrizioni: ' + esc(a.restrictions) + '. ' : '') +
+        'Verifica ingredienti, allergeni e contaminazioni sull’etichetta; dati non dichiarati non significano assenza di allergeni.</div>' +
+      '<section class="card recipe-head"><div class="card-head"><div><h2>Ricette</h2>' +
         '<div class="hint">Il coach ne assegna alcune adattate ai tuoi fabbisogni; puoi anche crearne una dai tuoi pasti.</div></div>' +
-        '<button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div>' +
-      '<div class="tabs">' +
+        '<div class="recipe-actions"><button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div></div>' +
+      '<div class="tabs recipe-tabs">' +
         ['assegnate', 'catalogo', 'mie'].map(function (id) {
           var labels = { assegnate: 'Assegnate (' + allAssigned.length + ')', catalogo: 'Catalogo (' + allCatalog.length + ')', mie: 'Mie (' + allPersonal.length + ')' };
           return '<button data-act="x-recipes-tab" data-tab="' + id + '" class="' + (tab === id ? 'on' : '') + '">' + labels[id] + '</button>';
         }).join('') +
       '</div>' +
-      '<label class="field" style="margin-top:10px"><span>Cerca per nome o ingrediente</span>' +
+      '<label class="field recipe-search"><span>Cerca per nome o ingrediente</span>' +
         '<input class="input" id="xRecipeFilter" type="search" placeholder="Scrivi per cercare…" value="' + esc(ui.filter) + '" autocomplete="off"></label>' +
-      '</div>';
+      '</section>';
 
-    return header + '<div id="xRecipeList">' + recipeListHtml(a) + '</div>';
+    return header + '<div id="xRecipeList" class="recipe-list">' + recipeListHtml(a) + '</div></div>';
   }
 
   function logRecipe(recipeId, kind) {
