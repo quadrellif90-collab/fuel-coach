@@ -6,6 +6,7 @@
 - Il manifesto dell’app installata e le icone tornano nella tavolozza sola: sfondo e colore del tema `#FDFBF7` (lo stesso di `theme-color` nella pagina), icone verde `#4C6427` con la panna `#F2E8D5`, via il verde acqua e l’azzurro del tema sparito.
 - Il server tiene in memoria i file dell’interfaccia: `serveStatic` legge ogni file una volta sola (`readStaticFile`, `STATIC_CACHE`, al massimo 2 MB per file) invece di aprire e rileggere il disco a ogni richiesta; la cache del browser e il service worker restano quelli di prima.
 - Prova in `test/avvio-leggero.test.js`; aggiornate le due prove statiche che leggono i tag `<script>` di `index.html` (`test/docker-contract.test.js`, `test/service-worker.test.js`), così con `defer` continuano a controllare tutti gli script invece di saltarli.
+- Corretta l’anteprima per ruolo: la regola che aggiunge il nonce agli script cercava `<script src=` esatto e, con `defer`, non trovava più nessuno script (l’anteprima restava muta); ora la regola regge gli attributi (`<script([^>]*)\ssrc=`), con prova in `test/avvio-leggero.test.js`.
 
 ## 5.147.0
 

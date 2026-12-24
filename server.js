@@ -8577,7 +8577,7 @@ async function api(req, res, pathname, searchParams) {
     const shell = index
       .replace(/\b(src|href)="([a-z][^":]*)"/gi, '$1="/$2"')
       .replace(/<link rel="stylesheet" href="\/app\.css[^"]*">/, () => '<style>' + style + '</style>')
-      .replace(/<script src=/g, '<script nonce="' + nonce + '" src=')
+      .replace(/<script([^>]*)\ssrc=/g, '<script$1 nonce="' + nonce + '" src=')
       .replace('<body data-role="none">', () => '<body data-role="none" data-role-preview>' +
         '<script id="rolePreviewConfig" type="application/json">' + preview + '</script>');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');

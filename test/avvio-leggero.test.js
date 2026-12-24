@@ -47,6 +47,21 @@ test('il manifesto e le icone dell’app installata usano la tavolozza sola', fu
   assert.doesNotMatch(icons, /00675F|E8F0F6/, 'le icone portano ancora i colori del tema sparito');
 });
 
+test('l’anteprima per ruolo mette il nonce anche sugli script differiti', function () {
+  /* La finestra «Anteprima per ruolo» rifà la pagina con una CSP a nonce: se la
+     regola che aggiunge il nonce cerca solo `<script src=` (senza attributi in
+     mezzo), con `defer` nessuno script dell’anteprima parte e il corpo resta
+     `data-role="none"`. La prova usa la stessa forma di regola del server. */
+  const server = read('server.js');
+  assert.match(server, /\.replace\(\/<script\(\[\^>\]\*\)\\ssrc=\/g, '<script\$1 nonce="/,
+    'l’anteprima per ruolo non aggiunge il nonce con una regola che regge gli attributi');
+  const html = read('index.html');
+  const out = html.replace(/<script([^>]*)\ssrc=/g, '<script$1 nonce="N" src=');
+  const tags = [...out.matchAll(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(tags.length >= 40, 'script trovati nell’anteprima: ' + tags.length);
+  for (const tag of tags) assert.ok(tag.includes('nonce="N"'), 'script senza nonce nell’anteprima: ' + tag);
+});
+
 test('il server tiene i file dell’interfaccia in memoria invece di rileggerli', function () {
   const server = read('server.js');
   assert.match(server, /const STATIC_CACHE = new Map\(\);/, 'manca la copia in memoria dei file statici');
