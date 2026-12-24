@@ -623,23 +623,23 @@
     panel: function (theme, defaults) {
       var current = theme || (defaults || { cream: '#F2E8D5', red: '#4C6427', charcoal: '#13253A' });
       var rows = [['cream', 'Panna (sfondo)'], ['red', 'Verde (accento)'], ['charcoal', 'Blu notte (testo e pannello)']];
-      return '<div class="card" style="margin-top:18px"><div class="card-head"><div><h2>Colori del sito</h2>' +
+      return '<div class="card staff-subcard"><div class="card-head"><div><h2>Colori del sito</h2>' +
           '<div class="hint">Tre colori di base: tutte le altre tinte (sfondi, bordi, testi secondari, oro, avvisi) si ricavano da questi.</div></div>' +
           '<button class="btn sm ghost" data-act="x-theme-reset">Ripristina</button></div>' +
         '<div class="grid g3">' + rows.map(function (row) {
-          return '<label class="field"><span>' + esc(row[1]) + '</span>' +
-            '<input class="input" type="color" data-palette-key="' + row[0] + '" value="' + esc(current[row[0]] || '#000000') + '" style="height:46px;padding:4px">' +
-            '<input class="input" data-palette-hex="' + row[0] + '" value="' + esc(current[row[0]] || '') + '" style="margin-top:6px;font-family:ui-monospace,Menlo,monospace">' +
+          return '<label class="field theme-field"><span>' + esc(row[1]) + '</span>' +
+            '<input class="input" type="color" data-palette-key="' + row[0] + '" value="' + esc(current[row[0]] || '#000000') + '">' +
+            '<input class="input" data-palette-hex="' + row[0] + '" value="' + esc(current[row[0]] || '') + '">' +
             '</label>';
         }).join('') + '</div>' +
         '<div class="swatches" id="themePreview">' +
-          '<span class="swatch" style="background:var(--bg)">sfondo</span>' +
-          '<span class="swatch" style="background:var(--card)">carta</span>' +
-          '<span class="swatch" style="background:var(--accent);color:var(--accent-ink)">accento</span>' +
-          '<span class="swatch" style="background:var(--panel);color:var(--panel-ink)">menu</span>' +
+          '<span class="swatch theme-swatch-bg">sfondo</span>' +
+          '<span class="swatch theme-swatch-card">carta</span>' +
+          '<span class="swatch theme-swatch-accent">accento</span>' +
+          '<span class="swatch theme-swatch-panel">menu</span>' +
         '</div>' +
-        '<div id="themeWarnings" class="hint" style="margin-top:8px"></div>' +
-        '<div class="row wrap" style="gap:8px;margin-top:12px">' +
+        '<div id="themeWarnings" class="hint theme-warnings"></div>' +
+        '<div class="theme-actions">' +
           '<button class="btn primary" data-act="x-theme-save">Salva i colori</button>' +
           '<button class="btn ghost" data-act="x-theme-preview">Anteprima</button>' +
         '</div></div>';

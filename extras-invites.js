@@ -28,25 +28,25 @@
     var canInvite = role === 'admin' || !owner || (!!staffId && owner === staffId);
     if (!canInvite) {
       FC.util.openModal(
-        '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
+        '<div class="modal-head"><div><span class="chip">Atleta</span><h2>Invito per ' + esc(a.name) + '</h2></div>' +
         '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
         '<p class="hint">Questo atleta è seguito da un altro coach: il link di accesso lo genera il coach proprietario o l’amministratore.</p>' +
-        '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>'
+        '<div class="modal-actions"><button class="btn" data-close>Chiudi</button></div>'
       );
       return;
     }
     FC.util.openModal(
-      '<div class="row between"><div><span class="chip">Atleta</span><h2 style="margin-top:8px">Invito per ' + esc(a.name) + '</h2></div>' +
+      '<div class="modal-head"><div><span class="chip">Atleta</span><h2>Invito per ' + esc(a.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       '<p class="hint">Crea un link monouso, valido 72 ore: chi lo apre sceglie la propria password. Se l’atleta non ha ancora un accesso, il link lo crea. La password è personale e non sarà leggibile: in <b>Utenti</b> puoi soltanto reimpostarla. Gli avvisi arrivano nell’app (su Telegram se collegato): l’email resta facoltativa.</p>' +
       (window.FCCoaching ? window.FCCoaching.inviteCheck(a) : '') +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteWhatsapp"> Invia su WhatsApp</label>' +
-      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteEmail"><span>Invia per email</span></label>' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteTelegram"><span>Invia su Telegram</span></label>' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteWhatsapp"><span>Invia su WhatsApp</span></label>' +
+      '<div class="modal-actions">' +
         '<button class="btn primary" data-act="x-invite-create" data-id="' + esc(a.id) + '">Genera il link</button>' +
       '</div>' +
-      '<div id="xInviteResult" style="margin-top:10px"></div>' +
+      '<div id="xInviteResult" class="invite-result"></div>' +
       '<div class="section-title">Inviti di questo atleta</div>' +
       '<div id="xInvites"><p class="hint">Caricamento…</p></div>'
     );
@@ -57,18 +57,18 @@
      completa il profilo e sceglie la password. Lo può fare tutto lo staff. */
   function openNew() {
     FC.util.openModal(
-      '<div class="row between"><div><span class="chip">Nuovo atleta</span><h2 style="margin-top:8px">Invita atleta</h2></div>' +
+      '<div class="modal-head"><div><span class="chip">Nuovo atleta</span><h2>Invita atleta</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       '<p class="hint">Il link crea l’atleta <b>e</b> il suo accesso: chi lo riceve scrive il proprio nome e sceglie la password. Lo può mandare chiunque faccia parte dello staff. Gli avvisi arrivano nell’app (su Telegram se collegato): l’email resta facoltativa.</p>' +
       '<label class="field"><span>Nome dell’atleta</span><input class="input" id="xInviteName" placeholder="es. Giulia Rossi"></label>' +
       '<label class="field"><span>Nome utente (facoltativo)</span><input class="input" id="xInviteUser" placeholder="lo ricava il server dal nome"></label>' +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteEmail"> Invia per email</label>' +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteTelegram"> Invia su Telegram</label>' +
-      '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="xInviteWhatsapp"> Invia su WhatsApp</label>' +
-      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteEmail"><span>Invia per email</span></label>' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteTelegram"><span>Invia su Telegram</span></label>' +
+      '<label class="admin-check"><input type="checkbox" id="xInviteWhatsapp"><span>Invia su WhatsApp</span></label>' +
+      '<div class="modal-actions">' +
         '<button class="btn primary" data-act="x-invite-new-create">Genera il link</button>' +
       '</div>' +
-      '<div id="xInviteNewResult" style="margin-top:10px"></div>'
+      '<div id="xInviteNewResult" class="invite-result"></div>'
     );
   }
 
@@ -112,7 +112,7 @@
       }
       if (payload.athleteId) loadList(payload.athleteId);
     }).catch(function (error) {
-      if (host) host.innerHTML = '<p class="hint" style="color:var(--danger)">' + esc((error && error.message) || 'Invito non creato') + '</p>';
+      if (host) host.innerHTML = '<p class="hint err">' + esc((error && error.message) || 'Invito non creato') + '</p>';
     });
   }
 
@@ -126,14 +126,14 @@
           (r.user ? ' · nome utente <b>' + esc(r.user) + '</b>' : '') +
           (r.newProfile ? ' · completerà il profilo' : '') + '</span>'
         : '') +
-      '<br><code style="word-break:break-all">' + esc(r.url) + '</code><br>' +
+      '<br><code class="invite-link">' + esc(r.url) + '</code><br>' +
       '<span class="hint">Scade il ' + esc(X.when(r.expiresAt)) + '.</span></div>' +
-      '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+      '<div class="staff-actions">' +
         '<button class="btn" id="xInviteCopy" type="button">Copia il link</button>' +
         '<a class="btn ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Aprilo</a>' +
       '</div>' +
       (sent.length ? '<p class="hint">Inviato su ' + esc(sent.join(', ')) + '.</p>' : '') +
-      (failed.length ? '<p class="hint" style="color:var(--gold)">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito, canale non configurato o email non verificata.</p>' : '');
+      (failed.length ? '<p class="hint admin-error">Non inviato su ' + esc(failed.join(', ')) + ': nessun recapito, canale non configurato o email non verificata.</p>' : '');
   }
 
   function loadList(athleteId) {
@@ -149,7 +149,7 @@
             : invite.status === 'expired' ? 'scaduto' : 'revocato';
         var badge = invite.status === 'valid' ? 'ok' : (invite.status === 'used' ? 'warn' : 'bad');
         return '<div class="list-row"><div class="grow"><b><span class="badge ' + badge + '">' + esc(label) + '</span></b>' +
-          '<div class="hint" style="margin:0">Creato ' + esc(X.when(invite.createdAt)) + (invite.attempts ? ' · ' + invite.attempts + ' tentativi' : '') + '</div></div>' +
+          '<div class="hint inbox-meta">Creato ' + esc(X.when(invite.createdAt)) + (invite.attempts ? ' · ' + invite.attempts + ' tentativi' : '') + '</div></div>' +
           (invite.status === 'valid' ? '<button class="btn ghost sm" data-act="x-invite-revoke" data-id="' + esc(invite.id) + '" data-athlete="' + esc(athleteId) + '">Revoca</button>' : '') +
           '</div>';
       }).join('');

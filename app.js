@@ -435,15 +435,17 @@
   }
 
   function storageChip() {
+    /* Lo stato sceglie il colore nel foglio (var(--ok), var(--gold),
+       var(--danger)): qui non si scrivono colori. */
     var label = 'archivio…';
-    var color = 'var(--line-strong)';
+    var state = 'pending';
     if (HEALTH) {
-      if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; color = 'var(--ok)'; }
-      else if (HEALTH.storage === 'file') { label = 'archivio su file'; color = 'var(--gold)'; }
-      else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; color = 'var(--danger)'; }
-      else { label = 'archivio non disponibile'; color = 'var(--danger)'; }
+      if (HEALTH.storage === 'supabase') { label = 'archivio Supabase'; state = 'ok'; }
+      else if (HEALTH.storage === 'file') { label = 'archivio su file'; state = 'warn'; }
+      else if (HEALTH.storage === 'offline') { label = 'archivio Supabase non pronto'; state = 'bad'; }
+      else { label = 'archivio non disponibile'; state = 'bad'; }
     }
-    return '<button class="chip" data-act="storageInfo"><i class="dot" style="background:' + color + '"></i>' + label + '</button>';
+    return '<button class="chip" data-act="storageInfo" data-storage="' + state + '"><i class="dot"></i>' + label + '</button>';
   }
 
   /* ===================== modello ===================== */
@@ -1327,11 +1329,8 @@
         '<section class="desk-reason"><h4>Motivazione</h4><p>' + esc(reason) + '</p></section>' : '';
       var diary = (person.foodLog || []).filter(function (row) { return row.date === today; });
       var logged = diary.reduce(function (sum, line) { return sum + (Number(line.kcal) || 0); }, 0);
-      var ratio = nutrition ? Math.min(1, Math.max(0, logged / Math.max(nutrition.target, 1))) : 0;
       var intake = id === 'athlete' && nutrition ? '<div class="workspace-intake">' +
-        (inlineDetail ? '<div class="workspace-energy-ring" aria-hidden="true" style="--intake:' + ratio +
-          'turn"><strong>' + r0(logged) + '</strong><small>kcal</small></div>' :
-          '<progress aria-label="Calorie registrate sul piano" max="' + Math.max(nutrition.target, 1) + '" value="' + logged + '"></progress>') +
+        '<progress aria-label="Calorie registrate sul piano" max="' + Math.max(nutrition.target, 1) + '" value="' + logged + '"></progress>' +
         '<p><b>' + r0(logged) + ' kcal</b> registrate · ' + r0(Math.max(0, nutrition.target - logged)) + ' kcal rimanenti</p></div>' : '';
       var quickLoad = inlineDetail && window.FCNutrition ? window.FCNutrition.quickLoad(person, day) : '';
       var athleteLink = ' data-athlete="' + esc(person.id) + '" data-plan-day="' + day + '"';
@@ -1443,7 +1442,7 @@
           '</div>' +
         '</div>' +
         '<div class="row between">' +
-          '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : 'var(--line-strong)') + '"></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
+          '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot"' + (sc ? ' data-load="' + esc(sc.load) + '"' : '') + '></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
           '<span class="kcal">' + (sc ? r0(dayTarget(a, sc)) : '—') + ' <small>kcal</small></span>' +
         '</div>' +
         '<div class="foot">' +
@@ -1717,7 +1716,7 @@
       var reply = needsReply(entry);
       return '<article class="card inbox-item' + (reply ? ' unread' : '') + '">' +
         '<div class="card-head"><div class="row"><span class="avatar">' + esc(initials(entry.athlete.name)) + '</span>' +
-          '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint" style="margin:0">' + esc(entry.kind) + ' · ' + esc(item.date || '') + (isRequest && item.takenBy ? ' · presa in carico da ' + esc(item.takenBy) : '') + '</div></div></div>' +
+          '<div><b>' + esc(entry.athlete.name) + '</b><div class="hint inbox-meta">' + esc(entry.kind) + ' · ' + esc(item.date || '') + (isRequest && item.takenBy ? ' · presa in carico da ' + esc(item.takenBy) : '') + '</div></div></div>' +
           '<button class="btn sm" data-inbox-open="' + esc(openKey) + '">' + (isRequest ? 'Apri richiesta' : 'Apri scheda') + '</button></div>' +
         (text ? '<p class="inbox-text">' + esc(isRequest && text.length > 180 ? text.slice(0, 180) + '…' : text) + '</p>' : '') +
         (details ? '<div class="chip">' + esc(details) + '</div>' : '') +
@@ -4636,7 +4635,7 @@
            sa a cosa si riferisca. */
         var checkLabel = el.getAttribute('data-label') || (checkName ? 'copia ' + checkName : 'copia ' + checkId);
         var checkHead = '<h2>Controllo della copia</h2>' +
-          '<p class="chip" style="margin-bottom:10px">' + esc(checkLabel) + '</p>';
+          '<p class="chip modal-chip">' + esc(checkLabel) + '</p>';
         openModal(checkHead + '<p class="hint">Leggo la copia e la migro in memoria. L’archivio in uso non viene toccato.</p>');
         api('POST', '/api/admin/snapshot-check', checkName ? { offsite: checkName } : { id: checkId }).then(function (r) {
           var rows = [
@@ -4649,16 +4648,16 @@
             return '<div class="list-row"><b>' + esc(row[0]) + '</b> <span class="chip">' + esc(row[1]) + '</span></div>';
           }).join('');
           var notes = (r.notes && r.notes.length)
-            ? r.notes.map(function (n) { return '<div class="notice" style="margin-top:8px">' + esc(n) + '</div>'; }).join('')
-            : '<p class="hint" style="margin-top:10px">Nessun avviso: la copia si può ripristinare.</p>';
+            ? r.notes.map(function (n) { return '<div class="notice">' + esc(n) + '</div>'; }).join('')
+            : '<p class="hint">Nessun avviso: la copia si può ripristinare.</p>';
           openModal(checkHead + rows + notes +
-            '<p class="hint" style="margin-top:12px">Per ripristinare serve la conferma dalla riga della copia: questo controllo non ha sostituito niente.</p>' +
-            '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+            '<p class="hint">Per ripristinare serve la conferma dalla riga della copia: questo controllo non ha sostituito niente.</p>' +
+            '<div class="modal-actions"><button class="btn" data-close>Chiudi</button></div>');
         }).catch(function (e) {
           openModal(checkHead +
             '<p class="err" role="alert">' + esc((e && e.message) || 'Copia non leggibile') + '</p>' +
             '<p class="hint">Una copia che non si legge non si ripristina: scegline un’altra o usa <b>Scarica archivio completo</b> in Backup.</p>' +
-            '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+            '<div class="modal-actions"><button class="btn" data-close>Chiudi</button></div>');
         });
         break;
       }
@@ -4702,7 +4701,7 @@
           '<h2>Nuova password del coach</h2>' +
           '<p class="hint">Da questo momento il coach entra solo con questa password.</p>' +
           '<label class="field"><span>Nuova password (almeno 6 caratteri)</span><input class="input" id="adminNewCoachPass" type="password" autocomplete="new-password"></label>' +
-          '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminCoachPassSave">Salva</button></div>'
+          '<div class="modal-actions"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminCoachPassSave">Salva</button></div>'
         );
         break;
       }
@@ -4723,7 +4722,7 @@
           '<h2>Cambia la password di amministratore</h2>' +
           '<label class="field"><span>Password attuale</span><input class="input" id="adminOldPass" type="password" autocomplete="current-password"></label>' +
           '<label class="field"><span>Nuova password (almeno 10 caratteri)</span><input class="input" id="adminNewPass" type="password" autocomplete="new-password"></label>' +
-          '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminAdminPassSave">Salva</button></div>'
+          '<div class="modal-actions"><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="adminAdminPassSave">Salva</button></div>'
         );
         break;
       }
@@ -4811,13 +4810,13 @@
            sicurezza. L'amministratore vede solo **se** gli altri l'hanno
            collegato, dal pannello. */
         openModal(
-          '<div class="row between"><div><span class="chip">' + esc(roleLabel()) + '</span><h2 style="margin-top:8px">Il mio profilo</h2></div>' +
+          '<div class="modal-head"><div><span class="chip">' + esc(roleLabel()) + '</span><h2>Il mio profilo</h2></div>' +
           '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
           '<p class="hint">L’assistente è <b>tuo</b>: la chiave o l’account collegato restano sul tuo profilo e nessuno li vede — l’amministratore vede soltanto se l’hai collegato.</p>' +
           (window.FCAi ? window.FCAi.personalCard() : '') +
-          '<div class="card"><div class="card-head"><h2>Le mie impostazioni</h2></div>' +
-            '<p class="hint" style="margin:0 0 10px">Qui gestisci la sicurezza del tuo account.</p>' +
-            '<div class="row wrap" style="gap:8px">' +
+          '<div class="card staff-subcard"><div class="card-head"><h2>Le mie impostazioni</h2></div>' +
+            '<p class="hint">Qui gestisci la sicurezza del tuo account.</p>' +
+            '<div class="staff-actions">' +
               '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'Cambia la mia password') + '</button>' +
               '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '</div>' +
@@ -5750,7 +5749,7 @@
      progetto, non in `fuel_state_history`; la scrive il servizio quando il
      lavoro periodico gira, quindi non c'è un job esterno da controllare. */
   function backupAgeHtml(st) {
-    if (!st) return '<b>Copia giornaliera fuori dal database</b><p class="hint" style="margin:6px 0 0">Stato non disponibile in questo momento.</p>';
+    if (!st) return '<b>Copia giornaliera fuori dal database</b><p class="hint">Stato non disponibile in questo momento.</p>';
     var warn = Number(st.warnHours) || 36;
     var stop = Number(st.stopHours) || 72;
     var badge, body;
@@ -5766,7 +5765,7 @@
         (st.name ? ' · ' + esc(st.name) + (Number(st.bytes) ? ' (' + esc(Math.max(1, Math.round(Number(st.bytes) / 1024))) + ' KB compressi)' : '') : '') + '.';
     }
     return '<b>Copia giornaliera fuori dal database</b> ' + badge +
-      '<p class="hint" style="margin:6px 0 0">' + body +
+      '<p class="hint">' + body +
       ' Sta nello Storage del progetto, compressa, trenta giorni: è separata dal database, quindi un errore sull’archivio non la porta via con sé.' +
       ' Avviso oltre ' + esc(warn) + ' ore, allarme oltre ' + esc(stop) + ' (sonda <code>/opsz</code>).</p>';
   }
@@ -5776,12 +5775,12 @@
     if (!isStaff() || !S) return;
     openModal(
       '<h2>Backup dei dati</h2>' +
-      '<div class="notice" id="bkOffsite" style="margin-bottom:10px">' + backupAgeHtml(null) + '</div>' +
+      '<div class="notice" id="bkOffsite">' + backupAgeHtml(null) + '</div>' +
       '<p class="hint">Esporta periodicamente una copia di sicurezza o incolla qui un backup valido e premi Applica. Include atleti, piani, alimenti e riferimenti salvati; le credenziali non sono incluse. Conserva il file in un luogo sicuro.</p>' +
-      '<label class="field"><span>Contenuto del backup</span><textarea class="input" id="bkText" rows="10" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;min-height:220px"></textarea></label>' +
-      '<div class="row" style="justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+      '<label class="field"><span>Contenuto del backup</span><textarea class="input backup-text" id="bkText" rows="10"></textarea></label>' +
+      '<div class="modal-actions modal-actions-between">' +
         '<button class="btn" id="bkCopy">Copia</button>' +
-        '<div class="row" style="gap:8px">' +
+        '<div class="staff-actions">' +
           '<button class="btn" data-close>Chiudi</button>' +
           '<button class="btn primary" id="bkApply">Applica</button>' +
         '</div>' +
@@ -6035,7 +6034,7 @@
 
   function adminBody() {
     if (ADMIN_DATA.loading) return '<div class="empty">Caricamento…</div>';
-    if (ADMIN_DATA.error) return '<div class="notice" style="border-color:var(--danger);color:var(--danger)">' + esc(ADMIN_DATA.error) + '</div>';
+    if (ADMIN_DATA.error) return '<div class="notice notice-bad">' + esc(ADMIN_DATA.error) + '</div>';
     if (ADMIN_TAB === 'panoramica') {
       if (FC.workspace() !== 'settings') return adminOverview();
       return '<section class="settings-section"><header><h2>Accesso e sessioni</h2></header><div class="settings-action">' +
@@ -6099,7 +6098,7 @@
       ['Ultima modifica', esc(when(d.updatedAt))],
       ['Manutenzione', d.settings && d.settings.maintenance ? '<span class="badge bad">attiva: solo tu puoi entrare</span>' : '<span class="badge ok">spenta</span>'],
       ['Password amministratore', d.adminPasswordFromEnv ? 'inizializzata da ambiente (modificabile qui)' : 'salvata nell\'archivio (modificabile qui)'],
-      ['Errori archivio', d.storageError || d.lastRemoteError ? '<span style="color:var(--danger)">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno'],
+      ['Errori archivio', d.storageError || d.lastRemoteError ? '<span class="admin-error">' + esc(d.storageError || d.lastRemoteError) + '</span>' : 'nessuno'],
       /* Gli errori JavaScript degli utenti, contati per firma: la lista completa
          resta nel registro, qui basta sapere se stanno crescendo. */
       ['Errori del client', (function () {
@@ -6108,7 +6107,7 @@
         if (!total) return '<span class="badge ok">nessuno</span>';
         var top = (c.top || [])[0];
         return '<span class="badge ' + (total > 20 ? 'bad' : 'warn') + '">' + esc(total) + ' in ' + esc(c.signatures || 0) + ' firme</span>' +
-          (top ? ' <span class="hint" style="margin:0">più frequente: ' + esc(top.signature) + ' (' + esc(top.count) + ')</span>' : '');
+          (top ? ' <span class="hint admin-hint">più frequente: ' + esc(top.signature) + ' (' + esc(top.count) + ')</span>' : '');
       })()]
     ]);
   }
@@ -6136,17 +6135,17 @@
         ? 'protetta con hash'
         : (u.passwordManagedByEnv ? 'password da variabile d’ambiente'
           : 'password impostata (' + esc(setByLabel[u.passwordSetBy] || u.passwordSetBy || 'assente') + ')');
-      return '<div class="list-row"><div style="flex:1 1 200px">' + badge + ' <b>' + esc(u.name || '') + '</b>' +
+      return '<div class="list-row admin-row"><div class="grow">' + badge + ' <b>' + esc(u.name || '') + '</b>' +
         '<div class="hint"><code>' + esc(u.user || '—') + '</code> · ' + pass + '</div>' +
         '<div class="hint">Ultimo accesso ' + esc(when(u.lastLogin)) + ' · ' + esc(u.sessions || 0) + ' ' +
         plur(u.sessions || 0, 'sessione attiva', 'sessioni attive') + '</div></div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
-          (u.role === 'atleta' ? '<button class="btn sm ghost" data-act="adminAthletePass" data-id="' + esc(u.id) + '">Nuova password</button> ' : '') +
+        '<div class="admin-row-actions">' +
+          (u.role === 'atleta' ? '<button class="btn sm ghost" data-act="adminAthletePass" data-id="' + esc(u.id) + '">Nuova password</button>' : '') +
           (u.role === 'atleta' ? '<button class="btn sm ghost danger" data-act="adminRevokeAthlete" data-id="' + esc(u.id) + '">Esci</button>' : '') +
         '</div></div>';
     }).join('');
     return rows +
-      '<p class="hint" style="margin-top:10px">Le password degli atleti sono conservate come <b>hash</b>: non si possono leggere, nemmeno da qui. Per consegnarne una usa <b>Nuova password</b>: viene mostrata una sola volta, con il comando registrato. Chi non deve gestire gli accessi non deve avere accesso a questa pagina.</p>';
+      '<p class="hint">Le password degli atleti sono conservate come <b>hash</b>: non si possono leggere, nemmeno da qui. Per consegnarne una usa <b>Nuova password</b>: viene mostrata una sola volta, con il comando registrato. Chi non deve gestire gli accessi non deve avere accesso a questa pagina.</p>';
   }
 
   function adminSessions() {
@@ -6159,14 +6158,14 @@
         : s.role === 'coach' ? '<span class="badge ok">coach</span>'
         : s.role === 'nutrizionista' ? '<span class="badge ok">nutrizionista</span>'
         : s.role === 'nutricoach' ? '<span class="badge ok">nutricoach</span>' : '<span class="badge">atleta</span>';
-      return '<div class="list-row"><div style="flex:1 1 200px">' + badge + ' <b>' + esc(s.name) + '</b>' +
+      return '<div class="list-row admin-row"><div class="grow">' + badge + ' <b>' + esc(s.name) + '</b>' +
         '<div class="hint">' + esc(s.ip || '—') + ' · inizio ' + esc(when(s.created)) + '</div>' +
         '<div class="hint">Ultima attività ' + esc(when(s.seen)) + (s.agent ? ' · ' + esc(s.agent) : '') + '</div></div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+        '<div class="admin-row-actions">' +
           (s.id ? '<button class="btn sm ghost" data-act="adminRevokeDevice" data-id="' + esc(s.id) + '">Disconnetti</button>' : '') +
         '</div></div>';
     }).join('') : '<div class="empty">Nessuna sessione attiva.</div>';
-    return '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
+    return '<div class="admin-toolbar">' +
       '<div class="hint">' + esc(d.total) + ' ' + plur(d.total, 'sessione attiva', 'sessioni attive') + '. Il token non è mai mostrato.</div>' +
       '<button class="btn sm danger" data-act="adminRevokeAll">Chiudi tutte le altre sessioni</button></div>' +
       body;
@@ -6175,29 +6174,29 @@
   function adminBackups() {
     var d = ADMIN_DATA.backups;
     if (!d) return '';
-    var offsite = '<div class="notice" style="margin-bottom:10px">' + backupAgeHtml(ADMIN_DATA.backupStatus) + '</div>';
+    var offsite = '<div class="notice">' + backupAgeHtml(ADMIN_DATA.backupStatus) + '</div>';
     /* Copie giornaliere fuori dal database: elenco e ripristino dalla stessa
        tabella. Si mostrano anche quando lo storico nel database non risponde,
        perché è proprio lì che servono di più. */
     var dailyCopies = (d.offsite && d.offsite.copies) || [];
     var daily = dailyCopies.length
-      ? '<div class="notice" style="margin-bottom:10px"><b>Elenco delle copie giornaliere</b>' +
-        '<p class="hint" style="margin:6px 0 8px">Nello Storage del progetto, compresse, una al giorno per trenta giorni. Le scrive il servizio: non c\'è niente da avviare.</p>' +
+      ? '<div class="notice"><b>Elenco delle copie giornaliere</b>' +
+        '<p class="hint">Nello Storage del progetto, compresse, una al giorno per trenta giorni. Le scrive il servizio: non c\'è niente da avviare.</p>' +
         /* Una riga per copia invece di una tabella: su un telefono le tre
            colonne stringevano la data spezzandola e tagliavano «Ripristina». */
         dailyCopies.map(function (c) {
           var size = Number(c.bytes) || 0;
           var day = String(c.name || '').replace(/^fuel-/, '').replace(/\.json\.gz$/, '');
-          return '<div class="list-row"><div style="flex:1 1 120px"><b>' + esc(day) + '</b> ' +
+          return '<div class="list-row admin-row"><div class="grow"><b>' + esc(day) + '</b> ' +
             '<span class="chip">' + (size ? esc(Math.max(1, Math.round(size / 1024))) + ' KB' : '—') + '</span></div>' +
-            '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+            '<div class="admin-row-actions">' +
             '<button class="btn sm" data-act="adminCheckCopy" data-name="' + esc(c.name) + '" data-label="copia del ' + esc(day) + '">Controlla</button>' +
             '<button class="btn sm ghost" data-act="adminRestore" data-name="' + esc(c.name) + '">Ripristina</button></div></div>';
         }).join('') + '</div>'
       : '';
     if (!d.available) {
       return offsite + daily + '<div class="notice">' + esc(d.reason || 'Storico non disponibile.') + '</div>' +
-        '<p class="hint" style="margin-top:10px">Usa <b>Scarica archivio completo</b> per esportare i dati, oppure apri il backup manuale dalla barra laterale.</p>' +
+        '<p class="hint">Usa <b>Scarica archivio completo</b> per esportare i dati, oppure apri il backup manuale dalla barra laterale.</p>' +
         /* La prova di ripristino riguarda la copia fuori sede: si mostra anche
            quando lo storico interno non è disponibile. */
         (window.FCGovernance ? FCGovernance.drillCard() : '');
@@ -6208,9 +6207,9 @@
       var kind = b.label === 'manuale' ? '<span class="badge">manuale</span>'
         : (b.label === 'pre-ripristino' ? '<span class="badge warn">pre-ripristino</span>'
           : '<span class="hint">automatica</span>');
-      return '<div class="list-row"><div style="flex:1 1 150px"><b>' + esc(when(new Date(b.created_at).getTime())) + '</b> ' +
+      return '<div class="list-row admin-row"><div class="grow"><b>' + esc(when(new Date(b.created_at).getTime())) + '</b> ' +
         kind + ' <span class="hint">schema v' + esc(b.schema_version) + '</span></div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+        '<div class="admin-row-actions">' +
           '<button class="btn sm" data-act="adminCheckCopy" data-id="' + esc(b.id) + '" data-label="copia del ' + esc(when(new Date(b.created_at).getTime())) + '">Controlla</button>' +
           '<button class="btn sm ghost" data-act="adminRestore" data-id="' + esc(b.id) + '">Ripristina</button>' +
         '</div></div>';
@@ -6218,30 +6217,31 @@
     /* Archivi creati prima della colonna label: le copie si mostrano senza
        tipo, con la riga di SQL che lo riattiva. */
     var labelHint = d.labelsAvailable === false
-      ? '<div class="notice" style="margin-bottom:10px"><b>Tipo di copia non disponibile</b>' +
-        '<p class="hint" style="margin:6px 0 0">Il database non ha la colonna dell\'etichetta, quindi ogni copia appare «automatica». Per attivarla, esegui nel SQL Editor di Supabase: <code>alter table fuel_state_history add column if not exists label text;</code></p></div>'
+      ? '<div class="notice"><b>Tipo di copia non disponibile</b>' +
+        '<p class="hint">Il database non ha la colonna dell\'etichetta, quindi ogni copia appare «automatica». Per attivarla, esegui nel SQL Editor di Supabase: <code>alter table fuel_state_history add column if not exists label text;</code></p></div>'
       : '';
-    return offsite + daily +
-      '<div class="row between wrap" style="gap:8px;margin-bottom:10px">' +
+    return '<div class="admin-stack">' + offsite + daily +
+      '<div class="admin-toolbar">' +
       '<div><b>Storico nel database</b>' +
       '<div class="hint">Una copia ogni ' + esc(d.settings ? d.settings.intervalMinutes : 60) + ' minuti, conservate ' + esc(d.settings ? d.settings.retentionDays : 14) + ' giorni.</div></div>' +
       '<button class="btn sm primary" data-act="adminSnapshot">Crea copia adesso</button></div>' +
-      labelHint + rows +
+      labelHint +
+      '<div class="staff-list">' + rows + '</div>' + '</div>' +
       (window.FCGovernance ? FCGovernance.drillCard() : '');
   }
 
   function adminMaintenance() {
     var o = ADMIN_DATA.overview || {};
     var settingsNow = (ADMIN_DATA.settings && ADMIN_DATA.settings.settings) || o.settings || {};
-    return '<div class="grid" style="gap:12px">' +
-      '<div class="notice"><b>Manutenzione</b><p class="hint" style="margin:6px 0 10px">Con la manutenzione attiva solo l\'amministratore può usare il gestionale: coach e atleti ricevono un avviso di servizio chiuso.</p>' +
+    return '<div class="admin-stack">' +
+      '<div class="notice"><b>Manutenzione</b><p class="hint">Con la manutenzione attiva solo l\'amministratore può usare il gestionale: coach e atleti ricevono un avviso di servizio chiuso.</p>' +
         '<button class="btn ' + (settingsNow.maintenance ? 'danger' : 'primary') + ' sm" data-act="adminToggleMaintenance">' + (settingsNow.maintenance ? 'Disattiva manutenzione' : 'Attiva manutenzione') + '</button></div>' +
-      '<div class="notice"><b>Pulizia</b><p class="hint" style="margin:6px 0 10px">Chiude le sessioni scadute, limita le notifiche accumulate e azzera il conteggio degli errori del client (il registro ne tiene la traccia).</p>' +
+      '<div class="notice"><b>Pulizia</b><p class="hint">Chiude le sessioni scadute, limita le notifiche accumulate e azzera il conteggio degli errori del client (il registro ne tiene la traccia).</p>' +
         '<button class="btn sm" data-act="adminCleanup">Esegui pulizia</button></div>' +
-      '<div class="notice" style="border-color:var(--danger)"><b>Ripristino dati dimostrativi</b><p class="hint" style="margin:6px 0 10px">Cancella piani, atleti e messaggi reali e ricrea i dati di esempio. Password di amministratore, impostazioni e registro restano.</p>' +
+      '<div class="notice notice-bad"><b>Ripristino dati dimostrativi</b><p class="hint">Cancella piani, atleti e messaggi reali e ricrea i dati di esempio. Password di amministratore, impostazioni e registro restano.</p>' +
         '<button class="btn danger sm" data-act="adminResetDemo">Ripristina dati dimostrativi</button></div>' +
-      '<div class="notice"><b>Password</b><p class="hint" style="margin:6px 0 10px">Reimposta la password del coach o la tua.</p>' +
-        '<div class="row wrap" style="gap:8px"><button class="btn sm" data-act="adminCoachPass">Nuova password coach</button>' +
+      '<div class="notice"><b>Password</b><p class="hint">Reimposta la password del coach o la tua.</p>' +
+        '<div class="staff-actions"><button class="btn sm" data-act="adminCoachPass">Nuova password coach</button>' +
         '<button class="btn sm" data-act="adminAdminPass">Cambia la mia password</button></div></div>' +
     '</div>';
   }
@@ -6255,24 +6255,24 @@
         '<input class="input" id="' + id + '" type="number" min="' + min + '" max="' + max + '" value="' + esc(value) + '">' +
         (hint ? '<small class="hint">' + esc(hint) + '</small>' : '') + '</label>';
     };
-    return '<div class="grid" style="gap:12px;max-width:520px">' +
+    return '<div class="admin-form">' +
       field('setLoginMax', 'Tentativi di accesso prima del blocco', s.loginMaxFailures, d.bounds.loginMaxFailures[0], d.bounds.loginMaxFailures[1], 'per indirizzo IP, finestra di 10 minuti') +
       field('setRateLimit', 'Richieste API al minuto', s.rateLimitMax, d.bounds.rateLimitMax[0], d.bounds.rateLimitMax[1]) +
       field('setSnapshotInterval', 'Copia di sicurezza ogni (minuti)', s.snapshotIntervalMinutes, d.bounds.snapshotIntervalMinutes[0], d.bounds.snapshotIntervalMinutes[1]) +
       field('setSnapshotRetention', 'Conservazione copie (giorni)', s.snapshotRetentionDays, d.bounds.snapshotRetentionDays[0], d.bounds.snapshotRetentionDays[1]) +
       field('setSessionTtl', 'Durata sessione (giorni)', s.sessionTtlDays, d.bounds.sessionTtlDays[0], d.bounds.sessionTtlDays[1]) +
       (window.FCGovernance ? FCGovernance.remindersFields(s) : '') +
-      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span style="margin:0">L\'atleta può cambiare la propria password</span></label>' +
+      '<label class="admin-check"><input type="checkbox" id="setAthletePass"' + (s.allowAthleteSelfPassword ? ' checked' : '') + '><span>L\'atleta può cambiare la propria password</span></label>' +
       /* Obbligo di secondo fattore: chi non lo ha attivato entra ma può solo
          attivarlo, così nessuno resta chiuso fuori. */
-      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setMfaRequired"' + (s.mfaRequiredForStaff ? ' checked' : '') + '><span style="margin:0">Richiedi la verifica a due fattori per coach e amministratore</span></label>' +
-      '<p class="hint" style="margin:-6px 0 10px">Chi non l\'ha attivata continua a entrare, ma vede solo «Sicurezza accesso» finché non la configura. Le sessioni già aperte non vengono chiuse.</p>' +
+      '<label class="admin-check"><input type="checkbox" id="setMfaRequired"' + (s.mfaRequiredForStaff ? ' checked' : '') + '><span>Richiedi la verifica a due fattori per coach e amministratore</span></label>' +
+      '<p class="hint">Chi non l\'ha attivata continua a entrare, ma vede solo «Sicurezza accesso» finché non la configura. Le sessioni già aperte non vengono chiuse.</p>' +
       /* Separazione dei compiti: era una promessa dei documenti senza un comando
          a schermo, e un\'installazione con una persona sola non poteva
          spegnerla. Accesa di default. */
-      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setSeparation"' + (s.separationOfDuties ? ' checked' : '') + '><span style="margin:0">Separazione dei compiti: il coach non scrive la nutrizione, il nutrizionista non scrive l\'allenamento</span></label>' +
-      '<p class="hint" style="margin:-6px 0 10px">Tutti leggono tutto; cambia chi può <b>modificare</b>. Spegnila quando una sola persona copre entrambi i ruoli.</p>' +
-      '<button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button>' +
+      '<label class="admin-check"><input type="checkbox" id="setSeparation"' + (s.separationOfDuties ? ' checked' : '') + '><span>Separazione dei compiti: il coach non scrive la nutrizione, il nutrizionista non scrive l\'allenamento</span></label>' +
+      '<p class="hint">Tutti leggono tutto; cambia chi può <b>modificare</b>. Spegnila quando una sola persona copre entrambi i ruoli.</p>' +
+      '<div class="admin-actions"><button class="btn primary" data-act="adminSaveSettings">Salva impostazioni</button></div>' +
     '</div>' +
     (window.FCThemeAdmin ? window.FCThemeAdmin.panel(s.theme, d.themeDefaults) : '');
   }
@@ -6289,14 +6289,14 @@
        Indirizzo non si potevano raggiungere, e la data andava a capo. */
     var rows = (d.entries || []).map(function (e) {
       var badge = e.ok ? '<span class="badge ok">ok</span>' : '<span class="badge bad">rifiutato</span>';
-      return '<div class="list-row"><div style="flex:1 1 200px"><b>' + esc(when(e.at)) + '</b> ' + badge +
+      return '<div class="list-row admin-row"><div class="grow"><b>' + esc(when(e.at)) + '</b> ' + badge +
         ' <span class="chip">' + esc(e.action) + '</span>' +
         '<div class="hint">' + esc(e.role) + (e.user ? ' · ' + esc(label(e.user)) : '') +
         ' · oggetto ' + esc(label(e.target) || '—') + '</div>' +
         '<div class="hint">Indirizzo ' + esc(e.ip || '—') + '</div></div></div>';
     }).join('') || '<div class="empty">Ancora nessuna operazione registrata.</div>';
-    return '<div class="hint" style="margin-bottom:8px">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +
-      rows;
+    return '<div class="hint">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +
+      '<div class="staff-list">' + rows + '</div>';
   }
 
   function adminIntegrity() {
@@ -6305,12 +6305,12 @@
     var s = d.summary || {};
     /* «0 errori» in rosso si leggeva come un allarme: il colore arriva solo se
        il conteggio è sopra zero. */
-    var head = '<div class="row wrap" style="gap:8px;margin-bottom:10px">' +
+    var head = '<div class="admin-toolbar"><div class="row wrap">' +
       (Number(s.error) > 0 ? '<span class="badge bad">' + esc(s.error) + ' ' + plur(s.error, 'errore', 'errori') + '</span>'
         : '<span class="badge">0 errori</span>') +
       (Number(s.warn) > 0 ? '<span class="badge warn">' + esc(s.warn) + ' ' + plur(s.warn, 'avviso', 'avvisi') + '</span>'
         : '<span class="badge">0 avvisi</span>') +
-      '<span class="badge">' + esc(s.info || 0) + ' note</span>' +
+      '<span class="badge">' + esc(s.info || 0) + ' note</span></div>' +
       '<button class="btn sm ghost" data-act="adminRefresh">Ricontrolla</button></div>';
     if (!d.issues || !d.issues.length) {
       return head + '<div class="notice">Nessun problema rilevato su ' + esc(d.checked.athletes) + ' atleti, ' + esc(d.checked.schemes) + ' schemi e ' + esc(d.checked.foods) + ' alimenti.</div>';

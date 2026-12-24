@@ -65,7 +65,7 @@
   function planChip(date) {
     var plan = planOf(date);
     if (!plan || !plan.title) return '';
-    return '<span class="cal-chip" style="border-left-color:var(--accent)"><b>' + esc(plan.title) + '</b>' +
+    return '<span class="cal-chip"><b>' + esc(plan.title) + '</b>' +
       '<small>allenamento</small></span>';
   }
 
@@ -91,8 +91,8 @@
       '<button class="btn sm" aria-label="Periodo precedente" data-cal-shift="-1">‹</button>' +
       '<button class="btn sm" data-cal-today="1">Oggi</button>' +
       '<button class="btn sm" aria-label="Periodo successivo" data-cal-shift="1">›</button></div>';
-    var filtersHtml = '<select class="input" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select>' +
-      '<select class="input" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select>';
+    var filtersHtml = '<label class="field"><span>Atleta</span><select class="input" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select></label>' +
+      '<label class="field"><span>Tipo di evento</span><select class="input" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select></label>';
     var addEvent = '<button class="btn primary" data-cal-new="1">Nuovo evento</button>';
     if (integrated) {
       var selected = (X.state().nutritionReviews || []).find(function (entry) {
@@ -104,23 +104,13 @@
         '</p></div><div class="calendar-heading-actions">' + steps + chooseMode + action + '</div></div>' +
         '<div class="calendar-filters">' + filtersHtml + (selected ? addEvent : '') + '</div>';
     }
-    return '<div class="card calendar-toolbar"><div class="card-head">' +
-        (integrated ? chooseMode : '<div class="tabs" style="margin:0">' + modes.map(function (m) {
-          return '<button data-cal-mode="' + m[0] + '" class="' + (view.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>';
-        }).join('') + '</div>') +
-        '<div class="row wrap" style="gap:6px">' +
-          '<button class="btn sm ghost" aria-label="Periodo precedente" data-cal-shift="-1">‹</button>' +
-          '<button class="btn sm ghost" data-cal-today="1">Oggi</button>' +
-          '<button class="btn sm ghost" aria-label="Periodo successivo" data-cal-shift="1">›</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="row wrap" style="gap:8px">' +
-        '<select class="input" style="max-width:220px" data-cal-filter="athlete" aria-label="Atleta">' + athleteOptions + '</select>' +
-        '<select class="input" style="max-width:200px" data-cal-filter="type" aria-label="Tipo di evento">' + typeOptions + '</select>' +
-        '<button class="btn primary" data-cal-new="1" style="margin-left:auto">Nuovo evento</button>' +
-      '</div>' +
-      '<p class="hint" style="margin:8px 0 0">Periodo in vista: ' + esc(range().from) + ' → ' + esc(range().to) + '</p>' +
-    '</div>';
+    return '<div class="calendar-toolbar">' +
+        '<div class="calendar-toolbar-head"><div class="tabs">' + modes.map(function (m) {
+          return '<button type="button" data-cal-mode="' + m[0] + '" class="' + (view.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>';
+        }).join('') + '</div>' + steps + '</div>' +
+        '<div class="calendar-filters">' + filtersHtml + addEvent + '</div>' +
+        '<p class="hint">Periodo in vista: ' + esc(range().from) + ' → ' + esc(range().to) + '</p>' +
+      '</div>';
   }
 
   /* Cosa manca a una seduta, o cosa è cambiato: è la stessa lettura della
@@ -160,11 +150,9 @@
   }
 
   function chip(occ) {
-    var color = C.typeColor(occ.type);
     var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
     var flags = flagsOf(occ);
-    return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true" ' +
-      'style="border-left-color:' + color + '">' +
+    return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true">' +
       '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
       (occ.skipped ? '<small>saltata</small>' : '') +
       (occ.minutes > 0 ? '<small class="cal-dur">' + esc(durText(occ.minutes)) + '</small>' : '') +
@@ -228,14 +216,14 @@
     });
     var totals = monthTotals(weeks, byDate);
     return '<div class="card"><div class="card-head"><h2>' + esc(C.monthName(view.anchor)) + '</h2>' +
-        '<span class="hint" style="margin:0">' + totals.events + (totals.events === 1 ? ' evento' : ' eventi') +
+        '<span class="calendar-totals">' + totals.events + (totals.events === 1 ? ' evento' : ' eventi') +
           ' · ' + totals.races + (totals.races === 1 ? ' gara' : ' gare') +
           (totals.trainingDays
             ? ' · ' + totals.trainingDays + ' giorni di allenamento · ' + totals.kcal + ' kcal'
             : (view.athleteId ? ' · nessun piano in questa settimana' : ' · scegli un atleta per il piano')) +
         '</span></div>' +
       (view.athleteId
-        ? '<p class="hint" style="margin:0 0 8px">Le schede compaiono nella settimana corrente: la programmazione dell’atleta copre sette giorni, non tutto il mese.</p>'
+        ? '<p class="hint">Le schede compaiono nella settimana corrente: la programmazione dell’atleta copre sette giorni, non tutto il mese.</p>'
         : '') +
       '<div class="cal-grid cal-head"><span>sett.</span>' +
         C.WEEKDAYS.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
@@ -243,12 +231,11 @@
         return '<div class="cal-grid cal-week"><span class="cal-weeknum">' + esc(String(C.isoWeek(week[0]))) + '</span>' +
           week.map(function (date) { return cell(date, byDate); }).join('') + '</div>';
       }).join('') +
-      '<div class="row wrap" style="gap:10px;margin-top:10px;font-size:11px;color:var(--muted)">' +
+      '<div class="calendar-legend">' +
         C.TYPES.map(function (t) {
-          return '<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:' +
-            t.color + '"></i>' + esc(t.label) + '</span>';
+          return '<span class="chip">' + esc(t.label) + '</span>';
         }).join('') +
-        '<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:var(--accent)"></i>piano dell’atleta</span>' +
+        '<span class="chip">piano dell’atleta</span>' +
       '</div>' +
     '</div>';
   }
@@ -278,18 +265,18 @@
       return '<div class="card"><div class="card-head"><h2>' + esc(X.dateLabel ? X.dateLabel(date) : date) + '</h2>' +
           '<span class="chip">' + grouped[date].length + '</span></div>' +
         (plan && plan.title
-          ? '<div class="list-row"><div><b>Allenamento: ' + esc(plan.title) + '</b>' +
-            '<div class="hint" style="margin:0">dal piano dell’atleta</div></div></div>'
+          ? '<div class="list-row calendar-event"><div class="calendar-event-main"><b>Allenamento: ' + esc(plan.title) + '</b>' +
+            '<div class="hint calendar-meta">dal piano dell’atleta</div></div></div>'
           : '') +
         grouped[date].map(function (occ) {
           var flags = flagsOf(occ);
-          return '<div class="list-row"><div><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
-            '<div class="hint" style="margin:0">' + esc(C.typeLabel(occ.type)) +
+          return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
+            '<div class="hint calendar-meta">' + esc(C.typeLabel(occ.type)) +
             (occ.athleteIds.length ? ' · ' + esc(occ.athleteIds.map(nameOf).filter(Boolean).join(', ')) : ' · tutti') +
             (occ.place ? ' · ' + esc(occ.place) : '') +
             (occ.skipped ? ' · saltata' : '') +
             (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
-            '<div class="row" style="gap:6px">' +
+            '<div class="calendar-actions">' +
               /* La seduta pronta per Zwift e per il rullo, senza passare dalla
                  finestra evento. */
               (occ.type === 'allenamento' && occ.minutes && occ.load
@@ -334,30 +321,31 @@
     if (!blockRows) return '';
     if (blockRows.error) return '<p class="hint">' + esc(blockRows.error) + '</p>';
     return blockRows.rows.map(function (row) {
-      return '<div class="list-row"><div class="grow"><b>Settimana ' + esc(row.week) + '</b>' +
-        '<div class="hint" style="margin:0">dal ' + esc(row.startDate) + '</div></div>' +
+      return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>Settimana ' + esc(row.week) + '</b>' +
+        '<div class="hint calendar-meta">dal ' + esc(row.startDate) + '</div></div>' +
         '<span class="chip">' + esc(row.role) + '</span></div>';
     }).join('');
   }
 
   function toolsCard() {
     var rows = libraryOf().map(function (session) {
-      return '<div class="list-row"><div class="grow"><b>' + esc(session.title) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(C.typeLabel(session.type)) +
+      return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(session.title) + '</b>' +
+        '<div class="hint calendar-meta">' + esc(C.typeLabel(session.type)) +
         (session.sport ? ' · ' + esc(session.sport) : '') +
         (session.minutes ? ' · ' + esc(session.minutes) + ' min' : '') +
         (session.load ? ' · ' + esc(session.load) : '') + '</div></div>' +
         '<button class="btn sm" data-cal-copy="' + esc(session.id) + '">Metti in calendario</button></div>';
     }).join('') || '<p class="hint">Nessuna seduta in calendario da riusare: crea un evento e tornerà qui come seduta salvata.</p>';
-    return '<div class="card"><div class="card-head"><h2>Libreria e blocchi</h2></div>' +
-      '<p class="hint" style="margin:0 0 8px">«Metti in calendario» copia una seduta già fatta sull’atleta scelto e nella data in alto: la copia è una seduta nuova, modificarla non cambia l’originale.</p>' +
-      '<div class="grid g2">' +
+    return '<div class="card calendar-tools"><div class="card-head"><h2>Libreria e blocchi</h2></div>' +
+      '<p class="hint">«Metti in calendario» copia una seduta già fatta sull’atleta scelto e nella data in alto: la copia è una seduta nuova, modificarla non cambia l’originale.</p>' +
+      '<div class="cal-form-grid">' +
         '<label class="field"><span>Inizio blocco (lunedì)</span><input class="input" type="date" id="calBlockStart" value="' + esc(view.anchor) + '"></label>' +
         '<label class="field"><span>Settimane del blocco</span><input class="input" type="number" id="calBlockWeeks" value="4" min="1" max="52"></label>' +
       '</div>' +
-      '<button class="btn sm" data-cal-block="1">Leggi il blocco</button>' +
-      (blockRows ? '<div style="margin-top:10px">' + blockPreview() + '</div>' : '') +
-      '<div class="section-title" style="margin:14px 0 6px">Sedute in calendario</div>' + rows +
+      '<div class="staff-actions"><button class="btn sm" data-cal-block="1">Leggi il blocco</button></div>' +
+      (blockRows ? '<div class="calendar-tools-preview">' + blockPreview() + '</div>' : '') +
+      '<div class="section-title">Sedute in calendario</div>' +
+      '<div class="staff-list">' + rows + '</div>' +
       '</div>';
   }
 
@@ -467,24 +455,25 @@
       return '<label class="chan-pill"><input type="checkbox" id="calDay' + index + '"' +
         (occ && occ.recurrence && (occ.recurrence.days || []).indexOf(index) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
     }).join('');
-    return '<div class="row between"><div><span class="chip">' + (occ ? 'Modifica' : 'Nuovo') + ' evento</span>' +
-        '<h2 style="margin-top:8px">' + esc(occ ? occ.title : 'Evento in calendario') + '</h2></div>' +
+    return '<div class="cal-form">' +
+      '<div class="modal-head"><div><span class="chip">' + (occ ? 'Modifica' : 'Nuovo') + ' evento</span>' +
+        '<h2 class="cal-form-title">' + esc(occ ? occ.title : 'Evento in calendario') + '</h2></div>' +
         '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       /* Cosa manca alla seduta: si legge qui, prima di salvarla. */
-      (flags.length ? '<p class="hint" style="margin:8px 0 0">' + flags.map(function (flag) {
-        return '<span class="badge ' + (flag.level === 'bad' ? 'bad' : flag.level === 'warn' ? 'warn' : '') + '" style="margin-right:6px">' + esc(flag.label) + '</span>';
-      }).join('') + '</p>' : '') +
+      (flags.length ? '<div class="cal-form-flags">' + flags.map(function (flag) {
+        return '<span class="badge ' + (flag.level === 'bad' ? 'bad' : flag.level === 'warn' ? 'warn' : '') + '">' + esc(flag.label) + '</span>';
+      }).join('') + '</div>' : '') +
       /* Una seduta passata si chiude qui: senza questo pulsante la segnalazione
          «da rivedere» resterebbe per sempre. */
       (occ && flags.some(function (flag) { return flag.code === 'to-review'; })
-        ? '<button class="btn sm ghost" data-cal-reviewed="' + esc(occ.id) + '" style="margin-top:8px">Segna come rivista</button>'
+        ? '<div><button class="btn sm ghost" data-cal-reviewed="' + esc(occ.id) + '">Segna come rivista</button></div>'
         : '') +
       /* Dove è già arrivata: in Intervals.icu, e da lì all'orologio se l'atleta
          ha collegato il suo Garmin. */
       (occ && occ.intervals && occ.intervals.pushedAt
-        ? '<p class="hint" style="margin:8px 0 0">In Intervals.icu dal ' + esc(X.when(occ.intervals.pushedAt)) + '.</p>'
+        ? '<p class="cal-form-hint">In Intervals.icu dal ' + esc(X.when(occ.intervals.pushedAt)) + '.</p>'
         : '') +
-      '<div class="grid g2" style="margin-top:12px">' +
+      '<div class="cal-form-grid">' +
         '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
         '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
           return '<option value="' + t.key + '"' + (occ && occ.type === t.key ? ' selected' : '') + '>' + esc(t.label) + '</option>';
@@ -503,15 +492,15 @@
           return '<option value="' + f + '"' + (occ && occ.recurrence && occ.recurrence.freq === f ? ' selected' : '') + '>' + f + '</option>';
         }).join('') + '</select></label>' +
       '</div>' +
-      '<div class="section-title">Atleti</div>' +
-      '<div class="chan-pills">' + athletes().map(function (a) {
-        return '<label class="chan-pill"><input type="checkbox" class="calAthlete" value="' + esc(a.id) + '"' +
-          (selected.indexOf(a.id) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label>';
-      }).join('') + '</div>' +
-      '<div class="section-title">Giorni della ricorrenza settimanale</div>' +
-      '<div class="chan-pills">' + days + '</div>' +
-      '<label class="field" style="margin-top:10px"><span>Note</span><textarea class="input" id="calNotes" rows="3">' + esc(occ ? occ.notes || '' : '') + '</textarea></label>' +
-      '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:12px">' +
+      '<div class="cal-form-section"><span>Atleti</span>' +
+        '<div class="chan-pills">' + athletes().map(function (a) {
+          return '<label class="chan-pill"><input type="checkbox" class="calAthlete" value="' + esc(a.id) + '"' +
+            (selected.indexOf(a.id) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label>';
+        }).join('') + '</div></div>' +
+      '<div class="cal-form-section"><span>Giorni della ricorrenza settimanale</span>' +
+        '<div class="chan-pills">' + days + '</div></div>' +
+      '<label class="field"><span>Note</span><textarea class="input" id="calNotes" rows="3">' + esc(occ ? occ.notes || '' : '') + '</textarea></label>' +
+      '<div class="cal-form-actions">' +
         /* Il file da caricare sui servizi dell'atleta: Zwift e i rulli leggono ZWO. */
         (occ && occ.type === 'allenamento' && occ.minutes && occ.load
           ? '<a class="btn" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>Scarica .zwo</a>'
@@ -524,7 +513,8 @@
           : '') +
         (occ ? '<button class="btn ghost danger" data-cal-delete="' + esc(occ.id) + '">Elimina</button>' : '') +
         '<button class="btn primary" data-cal-save="' + (occ ? esc(occ.id) : '') + '">' + (occ ? 'Salva' : 'Crea evento') + '</button>' +
-      '</div>';
+      '</div>' +
+    '</div>';
   }
 
   function openEvent(id) {
@@ -581,10 +571,12 @@
     var id = element.getAttribute('data-cal-move') || element.getAttribute('data-cal-open');
     var date = element.getAttribute('data-cal-date');
     FC.util.openModal(
-      '<div class="row between"><h2>Sposta evento</h2><button class="btn ghost" data-close>×</button></div>' +
-      '<label class="field" style="margin-top:12px"><span>Nuova data</span><input class="input" id="calMoveDate" type="date" value="' + esc(date || X.today()) + '"></label>' +
+      '<div class="modal-head"><h2>Sposta evento</h2><button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="cal-form">' +
+      '<label class="field"><span>Nuova data</span><input class="input" id="calMoveDate" type="date" value="' + esc(date || X.today()) + '"></label>' +
       '<label class="field"><span>Ora</span><input class="input" id="calMoveTime" type="time" value=""></label>' +
-      '<div class="row" style="justify-content:flex-end"><button class="btn primary" data-cal-move-save="' + esc(id) + '">Sposta</button></div>'
+      '<div class="cal-form-actions"><button class="btn primary" data-cal-move-save="' + esc(id) + '">Sposta</button></div>' +
+      '</div>'
     );
   }
 
@@ -824,16 +816,17 @@
     }).slice(0, 6);
     if (!occurrences.length) return '';
     return '<div class="card"><div class="card-head"><h2>Prossimi impegni</h2>' +
-        '<span class="hint" style="margin:0">prossimi 14 giorni</span></div>' +
+        '<span class="calendar-totals">prossimi 14 giorni</span></div>' +
+      '<div class="staff-list">' +
       occurrences.map(function (occ) {
         var flags = flagsOf(occ);
         var followUp = C.needsFollowUp && C.needsFollowUp(occ);
-        return '<div class="list-row"><div><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
+        return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
           (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
-          '<div class="hint" style="margin:0">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
+          '<div class="hint calendar-meta">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
           (occ.skipped ? ' · saltata' : '') +
           (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
-          '<div class="row" style="gap:6px">' +
+          '<div class="calendar-actions">' +
             (occ.type === 'allenamento' && occ.minutes && occ.load
               ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
               : '') +
@@ -849,6 +842,7 @@
           '</div>' +
         '</div>';
       }).join('') +
+      '</div>' +
     '</div>';
   }
 

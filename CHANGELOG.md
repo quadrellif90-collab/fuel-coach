@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.151.0
+
+- Il pannello dello staff si rifà con la grafica sola: banco di lavoro, revisione, calendario condiviso, impostazioni e amministrazione (staff e utenti) usano gli stessi riquadri, elenchi, tabelle, riepiloghi, moduli e finestre del resto del sito. La barra laterale è scura (`--panel`, `--panel-ink`, `--panel-muted`, `--panel-line`, `--panel-2`) con le voci del ruolo raggruppate come prima (Priorità, Libreria, Altre sezioni), comandi da 44 px e voce attiva dell’accento del pannello.
+- `app.js`: riepilogo atleta senza cerchio proprio (barra condivisa), carichi dell’elenco senza colori in linea (`data-load`), Inbox e revisione con classi comuni; amministrazione (Panoramica, Utenti, Sessioni, Backup, Manutenzione, Impostazioni, Registro, Integrità) senza stili in linea, con righe `admin-row`, barre `admin-toolbar`, gruppi `admin-stack`, moduli `admin-form`, caselle `admin-check` e avvisi `notice notice-bad`; finestre di invito, profilo, backup e controllo copia con `modal-head`, `modal-actions`, `invite-result`. Ruoli, filtri e comandi restano quelli provati.
+- `extras-calendar.js`: barra, mese, elenco, libreria, finestra evento e sposta con le classi del foglio (`calendar-toolbar`, `calendar-filters`, `calendar-legend`, `calendar-event`, `cal-form-grid`, `cal-form-actions`), chip senza colore per tipo (`typeColor` tolto), stessi testi, stesse chiavi `data-cal-*` e stessa griglia integrata.
+- `extras-governance.js`: accessi personali e ruoli in righe `staff-row`, prova di ripristino e promemoria in `staff-fieldset`, nessuno stile in linea; `extras-admin.js` (Sistema) e inviti del coach con le stesse righe e finestre; `extras-health.js`: pannello «Colori del sito» senza stili in linea; `extras-product.js`: coda delle priorità senza riquadri propri.
+- `app.css`: nuovo blocco `Pannello dello staff` dopo le schede dell’atleta e prima della libreria dei comandi, con soli token (nessun colore fisso né gradiente), barra laterale scura, comandi da 44 px, righe che vanno a capo e ripiego sotto i 380 px. Prova in `test/pannello-staff.test.js`.
+
 ## 5.150.0
 
 - Le schede «Salute», «Ricette», «Messaggi» e «Profilo» dell’atleta si rifanno con la grafica sola. **Salute**: `extras-clinic.js` aggiunge «Elenco salute» con misure, esami, visite e infortuni in un elenco solo, in righe dalla più recente; esami, visite e infortuni usano righe `health-row` al posto delle tabelle, i moduli vanno in griglia `health-form-grid`, il grafico unisce ancora misure cliniche e check-in con i punti cavi e pieni; `extras-health.js` e `extras-radar.js` passano alle stesse righe, agli stessi token e agli stessi grafici del foglio, e il check-in non compare più due volte nella vista atleta.

@@ -60,12 +60,12 @@
     /* Una riga per voce invece di tre colonne: sul telefono la colonna «Stato» e
        il valore finivano fuori dalla scheda. */
     var rows = list(d.rows).map(function (row) {
-      return '<div class="list-row"><div style="flex:1 1 200px"><b>' + esc(row.label) + '</b>' +
-        (row.hint ? '<div class="hint" style="margin:2px 0 0">' + esc(row.hint) + '</div>' : '') + '</div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' + badge(row.state) +
+      return '<div class="list-row admin-row"><div class="grow"><b>' + esc(row.label) + '</b>' +
+        (row.hint ? '<div class="hint">' + esc(row.hint) + '</div>' : '') + '</div>' +
+        '<div class="admin-row-actions">' + badge(row.state) +
         '<span class="chip">' + esc(row.value) + '</span></div></div>';
     }).join('');
-    return card('Stato del sistema', rows,
+    return card('Stato del sistema', '<div class="staff-list">' + rows + '</div>',
       'Ogni riga ha la sua soglia dichiarata. «Spento» è un servizio facoltativo non configurato, non un guasto; «guasto» è qualcosa che non funziona.');
   }
 
@@ -73,14 +73,14 @@
     var d = data.quotas;
     if (!d) return card('Quote', failure('quotas') || '<p class="hint">Lettura in corso…</p>');
     var rows = list(d.rows).map(function (row) {
-      return '<div class="list-row"><div style="flex:1 1 200px"><b>' + esc(row.label) + '</b>' +
+      return '<div class="list-row admin-row"><div class="grow"><b>' + esc(row.label) + '</b>' +
         '<div class="hint">' + esc(row.used) + ' di ' + esc(row.max) + '</div></div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-end">' +
+        '<div class="admin-row-actions">' +
         '<span class="chip">' + esc(row.percent) + '%</span>' + badge(row.state) + '</div></div>';
     }).join('');
-    return card('Quote', rows +
-      '<div class="row wrap" style="gap:8px;margin-top:10px;align-items:flex-end">' +
-        '<label class="field" style="flex:1 1 180px;max-width:none"><span>Anteprima con un altro tetto per gli atleti</span>' +
+    return card('Quote', '<div class="staff-list">' + rows + '</div>' +
+      '<div class="admin-inline-form">' +
+        '<label class="field"><span>Anteprima con un altro tetto per gli atleti</span>' +
         '<input class="input" id="quotaAthletes" type="number" min="1" max="10000" value="' + esc(data.limit || '') + '"></label>' +
         '<button class="btn sm" data-admin-system="quota-preview">Vedi con questo tetto</button>' +
         '<button class="btn sm ghost" data-admin-system="reset">Torna ai tetti dichiarati</button>' +
@@ -95,13 +95,13 @@
     if (!findings.length) return card('Riparazioni guidate', '<p>Nessun problema trovato: non c’è niente da riparare.</p>');
     var rows = findings.map(function (f) {
       var id = String(f.id);
-      return '<label class="list-row" style="gap:8px;align-items:flex-start">' +
+      return '<label class="list-row admin-check admin-check-row">' +
         '<input type="checkbox" data-admin-repair="' + esc(id) + '"' + (data.chosen[id] ? ' checked' : '') + '>' +
         '<div class="grow"><b>' + esc(f.label) + '</b> <span class="chip">' + esc(f.count) + '</span>' +
         '<div class="hint">' + esc(f.hint) + '</div></div></label>';
     }).join('');
-    return card('Riparazioni guidate', rows +
-      '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+    return card('Riparazioni guidate', '<div class="staff-list">' + rows + '</div>' +
+      '<div class="staff-actions">' +
         '<button class="btn sm primary" data-admin-system="repair">Ripara quello che ho scelto</button>' +
         '<button class="btn sm ghost" data-admin-system="reload">Aggiorna l’anteprima</button>' +
       '</div>',

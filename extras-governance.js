@@ -34,8 +34,7 @@
     /* Righe che vanno a capo invece di una tabella larga: sul telefono i
        pulsanti devono restare visibili senza scorrere in orizzontale. */
     var rows = (d.staff || []).map(function (s) {
-      return '<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)">' +
-        '<div style="min-width:0;flex:1 1 200px">' +
+      return '<div class="list-row staff-row"><div class="grow">' +
           '<b>' + esc(s.name) + '</b> ' +
           (s.role === 'admin' ? badge(true, 'amministratore')
             : s.role === 'nutrizionista' ? '<span class="badge">nutrizionista</span>'
@@ -44,10 +43,10 @@
           (s.disabled ? badge(false, 'disattivato') : badge(true, 'attivo')) +
           '<div class="hint">' + esc(s.user) + ' · ultimo accesso ' + esc(when(s.lastLoginAt)) + '</div>' +
         '</div>' +
-        '<div class="row wrap" style="gap:6px;justify-content:flex-start;flex:1 1 100%">' +
+        '<div class="staff-row-actions">' +
           /* Il ruolo si cambia da qui: l'amministratore può trasformare un
              coach in nutrizionista (e viceversa) senza ricreare l'account. */
-          '<select class="input" style="min-width:110px" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
+          '<select class="input" data-gov="staff-role" data-id="' + esc(s.id) + '" aria-label="Ruolo di ' + esc(s.name) + '">' +
             [['coach', 'Coach'], ['nutrizionista', 'Nutrizionista'], ['nutricoach', 'Nutricoach'], ['admin', 'Amministratore']].map(function (pair) {
               return '<option value="' + pair[0] + '"' + (s.role === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
             }).join('') +
@@ -56,14 +55,14 @@
           '<button class="btn sm ghost" data-gov="staff-reset" data-id="' + esc(s.id) + '">Nuova password</button>' +
           '<button class="btn sm ghost danger" data-gov="staff-remove" data-id="' + esc(s.id) + '" data-name="' + esc(s.name) + '">Elimina</button>' +
         '</div></div>';
-    }).join('') || '<p class="empty" style="padding:10px 0;border-top:1px solid var(--line)">' +
+    }).join('') || '<p class="empty">' +
       (d.legacy && d.legacy.coachActive
         ? 'Nessun account personale: c’è solo l’accesso storico del coach.'
         : 'Nessun account personale: crea il primo accesso qui sopra.') + '</p>';
     var created = DATA.created
-      ? '<div class="notice" style="background:var(--ok-soft);border-color:var(--ok)"><b style="color:var(--ok)">Password di ' + esc(DATA.created.user) + '</b>' +
-        '<p class="hint" style="margin:6px 0">Mostrala una volta sola: non è più recuperabile.</p>' +
-        '<code style="color:var(--ok);font-weight:700;font-size:14px">' + esc(DATA.created.password) + '</code></div>'
+      ? '<div class="notice notice-ok"><b>Password di ' + esc(DATA.created.user) + '</b>' +
+        '<p class="hint">Mostrala una volta sola: non è più recuperabile.</p>' +
+        '<code class="staff-password">' + esc(DATA.created.password) + '</code></div>'
       : '';
     /* L'accesso storico si nomina solo finché esiste: dopo averlo eliminato,
        dire «resta valido» sarebbe falso. */
@@ -71,23 +70,23 @@
       ? ' L’accesso storico del coach (' + esc(d.legacy.coach) + ') resta valido.'
       : ' Sono gli unici accessi dello staff: se ne serve un altro, crealo qui.';
     return created +
-      '<div class="hint" style="margin-bottom:8px">' + esc(d.staff.length) + ' di ' + esc(d.max) +
+      '<div class="hint">' + esc(d.staff.length) + ' di ' + esc(d.max) +
       ' account personali.' + legacyNote + '</div>' +
-      '<div>' + rows + '</div>';
+      '<div class="staff-list">' + rows + '</div>';
   }
 
   function staffPane() {
     return '<div class="card"><div class="card-head"><h2>Accessi personali</h2>' +
         '<button class="btn sm ghost" data-gov="staff-reload">Aggiorna</button></div>' +
-      '<p class="hint" style="margin:0 0 10px">Ogni persona entra con il proprio nome utente: nel registro si legge chi ha scritto o modificato. Disattivare un accesso chiude subito le sue sessioni.</p>' +
+      '<p class="hint">Ogni persona entra con il proprio nome utente: nel registro si legge chi ha scritto o modificato. Disattivare un accesso chiude subito le sue sessioni.</p>' +
       '<div class="grid g2">' +
         '<label class="field"><span>Nome e cognome</span><input class="input" id="govStaffName" maxlength="80" placeholder="es. Giulia Rossi"></label>' +
         '<label class="field"><span>Nome utente</span><input class="input" id="govStaffUser" maxlength="40" placeholder="es. giulia.rossi" autocapitalize="none"></label>' +
         '<label class="field"><span>Ruolo</span><select class="input" id="govStaffRole"><option value="coach">Coach</option><option value="nutrizionista">Nutrizionista</option><option value="nutricoach">Nutricoach</option><option value="admin">Amministratore</option></select></label>' +
       '</div>' +
-      '<button class="btn primary" data-gov="staff-create">Crea accesso</button>' +
+      '<div class="staff-actions"><button class="btn primary" data-gov="staff-create">Crea accesso</button></div>' +
       '<p class="err" id="govStaffErr"></p>' +
-      '<div id="govStaffHost" style="margin-top:12px">' + staffHostHtml() + '</div>' +
+      '<div id="govStaffHost" class="staff-host">' + staffHostHtml() + '</div>' +
     '</div>' + aiConnectionsCard();
   }
 
@@ -100,7 +99,7 @@
     if (!rows.length) return '<div class="hint">Nessuna persona.</div>';
     return rows.map(function (row) {
       return '<div class="list-row"><div class="grow"><b>' + esc(row.name) + '</b>' +
-        '<div class="hint" style="margin:0">' + esc(row.role) +
+        '<div class="hint inbox-meta">' + esc(row.role) +
           (row.connected && row.provider ? ' · ' + esc(row.provider) : '') + '</div></div>' +
         (row.connected
           ? '<span class="badge ok">collegato' + (row.since ? ' · ' + esc(when(row.since)) : '') + '</span>'
@@ -125,7 +124,7 @@
       });
     }
     return '<div class="card"><div class="card-head"><h2>Assistente AI delle persone</h2></div>' +
-      '<p class="hint" style="margin:0 0 10px">Qui si vede soltanto <b>se</b> una persona ha collegato il proprio assistente, e da quando. La chiave — anche mascherata — e il modello non si vedono: sono della persona.</p>' +
+      '<p class="hint">Qui si vede soltanto <b>se</b> una persona ha collegato il proprio assistente, e da quando. La chiave — anche mascherata — e il modello non si vedono: sono della persona.</p>' +
       '<div id="govAiHost">' + (aiCache.rows ? aiRowsHtml() : '<div class="hint">Caricamento…</div>') + '</div></div>';
   }
 
@@ -148,36 +147,36 @@
     if (!d) return '<div class="hint">Caricamento…</div>';
     var drill = d.drill;
     if (!drill) {
-      return '<p class="hint" style="margin:0 0 10px">Nessuna prova registrata: la prima parte da sola entro una settimana, oppure avviala adesso.</p>' +
-        '<button class="btn sm primary" data-gov="drill-run">Esegui la prova adesso</button>';
+      return '<p class="hint">Nessuna prova registrata: la prima parte da sola entro una settimana, oppure avviala adesso.</p>' +
+        '<div class="staff-actions"><button class="btn sm primary" data-gov="drill-run">Esegui la prova adesso</button></div>';
     }
     var checks = (drill.checks || []).map(function (c) {
       /* Un controllo non bloccante che non passa è un **avviso** (⚠), non un
          errore: la copia si ripristina lo stesso. Con la ✕ su tutto, una copia
          «ripristinabile» sembrava rotta. */
       var mark = c.ok ? '✔' : (c.blocking ? '✕' : '⚠');
-      return '<li style="margin:4px 0">' + mark + ' <b>' + esc(c.label) + '</b>' +
+      return '<li>' + mark + ' <b>' + esc(c.label) + '</b>' +
         (c.detail ? ' <span class="hint">— ' + esc(c.detail) + '</span>' : '') + '</li>';
     }).join('');
     var counts = drill.counts || {};
     var ageHours = drill.at ? Math.round((Date.now() - Number(drill.at)) / 3600000) : null;
-    return '<div class="row between wrap" style="gap:8px;margin-bottom:8px">' +
+    return '<div class="admin-toolbar">' +
         '<div>' + badge(drill.ok, drill.ok ? 'copia ripristinabile' : 'da controllare') +
         ' <span class="hint">' + esc(when(drill.at)) + ' · ' + esc(drill.source || '') + '</span></div>' +
         '<button class="btn sm ghost" data-gov="drill-run">Ripeti la prova</button></div>' +
       (ageHours != null && ageHours > 24
-        ? '<p class="hint" style="margin:0 0 8px">La prova è di ' + esc(ageHours) + ' ore fa: ripetila per sapere se la copia di adesso si apre.</p>'
+        ? '<p class="hint">La prova è di ' + esc(ageHours) + ' ore fa: ripetila per sapere se la copia di adesso si apre.</p>'
         : '') +
-      '<p class="hint" style="margin:0 0 8px">' + esc(counts.athletes || 0) + ' atleti, ' + esc(counts.foods || 0) + ' alimenti, ' +
+      '<p class="hint">' + esc(counts.athletes || 0) + ' atleti, ' + esc(counts.foods || 0) + ' alimenti, ' +
       esc(counts.activities || 0) + ' attività, ultima registrazione ' + esc(drill.latestDay || '—') + '. Tempo di apertura ' + esc(drill.ms || 0) + ' ms.</p>' +
-      '<ul style="margin:0;padding-left:16px">' + checks + '</ul>' +
-      (d.failedAt ? '<p class="hint" style="margin-top:8px">Ultimo tentativo automatico non riuscito: ' + esc(d.failedAt.message) + ' (' + esc(when(d.failedAt.at)) + ')</p>' : '');
+      '<ul class="drill-checks">' + checks + '</ul>' +
+      (d.failedAt ? '<p class="hint">Ultimo tentativo automatico non riuscito: ' + esc(d.failedAt.message) + ' (' + esc(when(d.failedAt.at)) + ')</p>' : '');
   }
 
   function drillCard() {
     if (role() !== 'admin') return '';
-    return '<div class="card" style="margin-top:12px"><div class="card-head"><h2>Prova di ripristino</h2></div>' +
-      '<p class="hint" style="margin:0 0 10px">Apre l’ultima copia e verifica che si carichi davvero: un backup mai provato è una promessa, non una garanzia.</p>' +
+    return '<div class="card staff-subcard"><div class="card-head"><h2>Prova di ripristino</h2></div>' +
+      '<p class="hint">Apre l’ultima copia e verifica che si carichi davvero: un backup mai provato è una promessa, non una garanzia.</p>' +
       '<div id="govDrillHost">' + drillHostHtml() + '</div></div>';
   }
 
@@ -197,13 +196,11 @@
   /* ---------------- promemoria nelle impostazioni ---------------- */
   function remindersFields(settings) {
     var r = (settings && settings.reminders) || { enabled: true, checkinHour: 20, weeklyWeight: true };
-    return '<div class="card" style="margin-top:12px"><div class="card-head"><h2>Promemoria di adesione</h2></div>' +
-      '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setReminderEnabled"' + (r.enabled ? ' checked' : '') + '><span style="margin:0">Invia i promemoria (app, email, Telegram)</span></label>' +
-      '<div class="grid g2">' +
-        '<label class="field"><span>Ora del check-in</span><input class="input" id="setReminderHour" type="number" min="6" max="23" value="' + esc(r.checkinHour) + '"></label>' +
-        '<label class="field row" style="gap:8px;align-items:center"><input type="checkbox" id="setReminderWeight"' + (r.weeklyWeight ? ' checked' : '') + '><span style="margin:0">Peso il lunedì mattina</span></label>' +
-      '</div>' +
-      '<p class="hint" style="margin:0">Nessun promemoria a chi non registra da più di tre settimane: lì serve un messaggio del coach.</p></div>';
+    return '<fieldset class="staff-fieldset"><legend>Promemoria di adesione</legend>' +
+      '<label class="admin-check"><input type="checkbox" id="setReminderEnabled"' + (r.enabled ? ' checked' : '') + '><span>Invia i promemoria (app, email, Telegram)</span></label>' +
+      '<label class="field"><span>Ora del check-in</span><input class="input" id="setReminderHour" type="number" min="6" max="23" value="' + esc(r.checkinHour) + '"></label>' +
+      '<label class="admin-check"><input type="checkbox" id="setReminderWeight"' + (r.weeklyWeight ? ' checked' : '') + '><span>Peso il lunedì mattina</span></label>' +
+      '<p class="hint">Nessun promemoria a chi non registra da più di tre settimane: lì serve un messaggio del coach.</p></fieldset>';
   }
 
   /* ---------------- report e adattamento ---------------- */
@@ -238,11 +235,11 @@
       return '<div class="notice">' + esc(data.reason || 'Dati insufficienti per una stima.') + '</div>';
     }
     var sign = data.delta > 0 ? '+' : '';
-    return '<div class="row between wrap" style="gap:8px">' +
+    return '<div class="admin-toolbar">' +
         '<div><b>' + esc(data.proposedBase) + ' kcal</b> <span class="hint">stimati (ora ' + esc(data.trend.last ? data.trend.last.y : '') + ' kg, introito ' + esc(data.intake.meanKcal) + ' kcal su ' + esc(data.intake.days) + ' giorni)</span></div>' +
         '<span class="badge ' + (data.delta ? 'warn' : 'ok') + '">' + esc(sign + data.delta) + ' kcal</span></div>' +
-      '<p class="hint" style="margin:6px 0">Peso: ' + esc(data.trend.slopePerWeek) + ' kg/settimana su ' + esc(data.trend.points) + ' pesate · confidenza ' + esc(data.confidence) + '.' + (data.capped ? ' Variazione limitata a 300 kcal: applicane una parte e ricontrolla tra due settimane.' : '') + '</p>' +
-      '<button class="btn sm primary" data-gov="adapt-apply" data-ath="' + esc(data.athleteId || '') + '" data-base="' + esc(data.proposedBase) + '">Applica al fabbisogno</button>';
+      '<p class="hint">Peso: ' + esc(data.trend.slopePerWeek) + ' kg/settimana su ' + esc(data.trend.points) + ' pesate · confidenza ' + esc(data.confidence) + '.' + (data.capped ? ' Variazione limitata a 300 kcal: applicane una parte e ricontrolla tra due settimane.' : '') + '</p>' +
+      '<div class="staff-actions"><button class="btn sm primary" data-gov="adapt-apply" data-ath="' + esc(data.athleteId || '') + '" data-base="' + esc(data.proposedBase) + '">Applica al fabbisogno</button></div>';
   }
 
   function loadAdaptation(athleteId) {
@@ -262,11 +259,11 @@
     if (!a || (role() !== 'coach' && role() !== 'admin')) return '';
     return '<div class="card"><div class="card-head"><h2>Note sull’andamento</h2></div>' +
         annotationRows(a.annotations, a.id) +
-        '<div class="grid g2" style="margin-top:8px">' +
+        '<div class="grid g2 staff-subcard">' +
           '<label class="field"><span>Data</span><input class="input" id="govAnnDate" type="date" value="' + esc(FC.util.today() || '') + '"></label>' +
           '<label class="field"><span>Nota visibile all’atleta</span><input class="input" id="govAnnText" maxlength="300" placeholder="es. inizio taglio, settimana di gara…"></label>' +
         '</div>' +
-        '<button class="btn sm" data-gov="annot-save" data-ath="' + esc(a.id) + '">Aggiungi nota</button></div>';
+        '<div class="staff-actions"><button class="btn sm" data-gov="annot-save" data-ath="' + esc(a.id) + '">Aggiungi nota</button></div></div>';
   }
 
   /* Stima del fabbisogno e modelli di settimana: stanno nella scheda Piano,
@@ -280,25 +277,26 @@
     var nutrition = canWriteDiet();
     return (nutrition ? '<div class="card"><div class="card-head"><h2>Fabbisogno dai dati reali</h2></div>' +
         '<div id="govAdaptHost"><div class="hint">Calcolo…</div></div>' +
-        '<p class="hint" style="margin:8px 0 0">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' : '') +
+        '<p class="hint">Stima indicativa: peso e diario dipendono da come vengono registrati. Decidi tu se e quanto applicare.</p></div>' : '') +
       '<div class="card"><div class="card-head"><h2>Modelli di settimana</h2></div>' +
-        '<p class="hint" style="margin:0 0 8px">Salva la settimana di questo atleta e riapplicala a un altro senza ricostruirla.</p>' +
-        '<div class="row wrap" style="gap:8px">' +
-          '<input class="input grow" id="govTplName" maxlength="80" placeholder="Nome del modello (es. settimana di carico)">' +
+        '<p class="hint">Salva la settimana di questo atleta e riapplicala a un altro senza ricostruirla.</p>' +
+        '<div class="admin-inline-form">' +
+          '<input class="input" id="govTplName" maxlength="80" placeholder="Nome del modello (es. settimana di carico)">' +
           '<button class="btn sm" data-gov="tpl-save" data-ath="' + esc(a.id) + '">Salva la settimana</button></div>' +
-        '<div id="govTplHost" style="margin-top:10px"><div class="hint">Caricamento…</div></div></div>';
+        '<div id="govTplHost" class="staff-subcard"><div class="hint">Caricamento…</div></div></div>';
   }
 
   function templatesHtml(rows, athleteId) {
-    if (!rows || !rows.length) return '<p class="hint" style="margin:0">Nessun modello salvato.</p>';
+    if (!rows || !rows.length) return '<p class="hint">Nessun modello salvato.</p>';
     var writable = canWriteDiet();
     return rows.map(function (row) {
       return '<div class="list-row" data-ath="' + esc(athleteId) + '"><div class="grow"><b>' + esc(row.name) + '</b>' +
         '<div class="hint">' + esc(row.days) + ' giorni · ' + esc(when(row.createdAt)) + '</div></div>' +
+        '<div class="admin-row-actions">' +
         (writable
-          ? '<button class="btn sm" data-gov="tpl-apply" data-id="' + esc(row.id) + '" data-ath="' + esc(athleteId) + '">Applica</button> '
-          : '<span class="hint" style="margin:0">La dieta la assegna il nutrizionista</span> ') +
-        '<button class="btn sm ghost danger" data-gov="tpl-delete" data-id="' + esc(row.id) + '">Elimina</button></div>';
+          ? '<button class="btn sm" data-gov="tpl-apply" data-id="' + esc(row.id) + '" data-ath="' + esc(athleteId) + '">Applica</button>'
+          : '<span class="hint">La dieta la assegna il nutrizionista</span>') +
+        '<button class="btn sm ghost danger" data-gov="tpl-delete" data-id="' + esc(row.id) + '">Elimina</button></div></div>';
     }).join('');
   }
 
@@ -454,7 +452,7 @@
         /* Il motivo resta scritto nella card: un avviso che sparisce lascia
            solo un pulsante che sembra non fare nulla. */
         if (node) node.innerHTML = '<div class="notice">' + esc(msg) + '</div>' +
-          '<button class="btn sm ghost" style="margin-top:8px" data-gov="drill-run">Riprova</button>';
+          '<div class="staff-actions"><button class="btn sm ghost" data-gov="drill-run">Riprova</button></div>';
         notice(msg, true);
       }).then(function () { el.disabled = false; });
       return;

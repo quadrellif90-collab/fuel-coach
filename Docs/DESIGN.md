@@ -73,7 +73,11 @@ Forma `--navy`) e le attività in righe al posto delle tabelle. Dal 5.150.0 anch
 Salute, Ricette, Messaggi e Profilo seguono la stessa grafica: un solo elenco
 salute per misure, esami e visite, ricette con ricerca e ingredienti in righe,
 thread e avvisi a capo, profilo con canali, Telegram, calendario e consenso,
-senza comandi doppi né stili propri delle schede.
+senza comandi doppi né stili propri delle schede. Dal 5.151.0 anche il pannello
+dello staff (banco di lavoro, revisione, calendario condiviso, impostazioni e
+amministrazione) usa la stessa grafica: barra laterale scura con le voci del
+ruolo, riepiloghi, elenchi, tabelle, moduli e finestre della stessa forma,
+senza riquadri, colori o stili in linea propri delle viste.
 
 | Ruolo | Token | Uso |
 |---|---|---|
