@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.157.0
+
+- **Elenco atleti in CSV**: nell’elenco Atleti del coach e dell’amministrazione compare il pulsante «Esporta CSV» (`app.js`), che scarica `fuel-coach-atleti.csv` da `GET /api/athletes-export` (solo coach e amministrazione, altrimenti `403`; senza sessione `401`; senza atleti `404` «nessun atleta: niente da esportare»). `access.js` aggiunge `ROSTER_CSV_HEADERS` e `athletesCsv(state, { today })`: una riga per atleta con utente, nome, gruppo, peso, ultimo check-in e aderenza degli ultimi sette giorni (alta 3, media 2, bassa 1 sui check-in dell’atleta), niente note né dati di salute, celle quotate con formule protette e nessuna modifica all’archivio; senza atleti il pulsante dice «Non c’è niente da esportare: nessun atleta.».
+- Prove: nuova `test/athletes-export.test.js` (CSV puro con gruppi, finestra di sette giorni, check-in del coach e attività esclusi, formule protette, stato intatto, pulsante e rotta, ruoli e archivio invariato via HTTP); `audit/MATRIX.md` con la riga di `/api/athletes-export`; `README.md` con la rotta.
+
 ## 5.156.0
 
 - **Riepilogo settimanale al coach**: ogni lunedì (all’ora scelta, predefinita 07:00) `runCoachWeekly` in `server.js` manda al coach la notifica `digest-weekly` della settimana appena conclusa (i sette giorni fino a ieri) e, se attivato, il Web Push; i canali esterni restano quelli accesi. `comms.js` `weeklyDigest` ora riporta atleti senza check-in da sette giorni, aderenza media al piano (alta 3, media 2, bassa 1 sui check-in della finestra), richieste del piano ancora aperte e visite in scadenza nei prossimi 30 giorni; senza dati da segnalare dice «La settimana è in ordine». Una volta al giorno per coach (`profile.weeklyDigest.lastDate`), solo il lunedì (`WEEKLY_DIGEST_WEEKDAY = 1`). Il tocco sul Web Push (`?push=digest-weekly`) apre il banco di lavoro del coach (`UI.view = 'atleti'` in `app.js`).

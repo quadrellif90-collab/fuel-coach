@@ -589,10 +589,67 @@ function quotas(state, options) {
   };
 }
 
+/* Elenco atleti esportabile (coach e amministrazione): una riga per atleta con
+   utente, nome, gruppo, peso, ultimo check-in e aderenza degli ultimi sette
+   giorni. Niente note né dati di salute, e nessuna modifica all'archivio. */
+const ROSTER_CSV_HEADERS = ['utente', 'nome', 'gruppo', 'peso', 'ultimo_checkin', 'aderenza_7gg'];
+
+function rosterDateMinus(date, days) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return d.toISOString().slice(0, 10);
+}
+
+function athletesCsv(state, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.today || '')) ? String(opts.today) : '';
+  const from = today ? rosterDateMinus(today, -6) : '';
+  const s = state && typeof state === 'object' ? state : {};
+  const list = (Array.isArray(s.athletes) ? s.athletes : []).filter(function (a) { return a && a.id; });
+  if (!list.length) return { count: 0, csv: '' };
+  const groups = Array.isArray(s.groups) ? s.groups : [];
+  const auth = s.auth && typeof s.auth === 'object' ? s.auth : {};
+  function cell(value) {
+    const text = String(value === undefined || value === null ? '' : value);
+    const guarded = /^[=+\-@]/.test(text) ? "'" + text : text;
+    return '"' + guarded.replace(/"/g, '""') + '"';
+  }
+  const lines = [ROSTER_CSV_HEADERS.join(',')];
+  list.forEach(function (a) {
+    const checkins = (Array.isArray(a.log) ? a.log : []).filter(function (row) {
+      return row && /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) &&
+        (!row.author || row.author === 'atleta');
+    });
+    let last = '';
+    checkins.forEach(function (row) { if (row.date > last) last = row.date; });
+    let score = 0;
+    let count = 0;
+    if (today) {
+      checkins.forEach(function (row) {
+        if (row.date < from || row.date > today) return;
+        if (row.adherence === 'high') { score += 3; count += 1; }
+        else if (row.adherence === 'medium') { score += 2; count += 1; }
+        else if (row.adherence === 'low') { score += 1; count += 1; }
+      });
+    }
+    const adherence = count ? Math.round(score / (count * 3) * 100) + '%' : '';
+    const names = groups.filter(function (g) {
+      return g && Array.isArray(g.ids) && g.ids.indexOf(a.id) >= 0;
+    }).map(function (g) { return String(g.name || ''); }).filter(Boolean);
+    const user = auth[a.id] && auth[a.id].user ? String(auth[a.id].user) : '';
+    const weight = a.weight === undefined || a.weight === null ? '' : a.weight;
+    lines.push([cell(user), cell(a.name || ''), cell(names.join('; ')), cell(weight), cell(last), cell(adherence)].join(','));
+  });
+  return { count: list.length, csv: lines.join('\n') + '\n' };
+}
+
 module.exports = {
   QUOTA_DEFAULTS,
   quotas,
   auditCsv,
+  ROSTER_CSV_HEADERS,
+  athletesCsv,
   ROLES,
   PERMISSIONS,
   ADMIN_ONLY,

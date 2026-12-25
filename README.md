@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.156.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.157.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -404,6 +404,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/food-log` — diario alimentare
 - `GET /api/diary-export?month=AAAA-MM` — esporta il diario del mese in CSV (atleta)
 - `GET /api/weights-export?from=AAAA-MM-GG&to=AAAA-MM-GG` — esporta i check-in del periodo in CSV (atleta)
+- `GET /api/athletes-export` — esporta l’elenco atleti in CSV (coach e amministrazione): utente, nome, gruppo, peso, ultimo check-in e aderenza degli ultimi sette giorni; senza atleti `404` («niente da esportare»)
 - `POST /api/hydration` — registra idratazione
 
 ### Condivisione (bozze da verificare)

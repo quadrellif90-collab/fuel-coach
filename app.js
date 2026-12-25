@@ -226,6 +226,41 @@
     });
   }
 
+  /* Esporta l'elenco atleti in CSV (coach e amministrazione): il file arriva dal
+     server con solo gli atleti visibili a quel ruolo; senza atleti lo dice. */
+  function exportAthletesCsv() {
+    if (ROLE !== 'coach' && ROLE !== 'admin') return;
+    if (!Array.isArray(S.athletes) || !S.athletes.length) {
+      toast('Non c’è niente da esportare: nessun atleta.');
+      return;
+    }
+    var headers = {};
+    var tk = token();
+    if (tk) headers.Authorization = 'Bearer ' + tk;
+    fetch('/api/athletes-export', { credentials: 'same-origin', headers: headers })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          if (!r.ok) {
+            var message = null;
+            try { message = JSON.parse(text).error; } catch (e) { message = null; }
+            toast(message || 'Esportazione non riuscita.', true);
+            return;
+          }
+          var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'fuel-coach-atleti.csv';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          toast('Elenco atleti esportato in CSV.');
+        });
+      })
+      .catch(function () { toast('Esportazione non riuscita.', true); });
+  }
+
   function setSync(v) {
     var el = document.getElementById('syncDot');
     if (!el) return;
@@ -1317,6 +1352,8 @@
         '<div><h1>Atleti</h1></div>' +
         '<div class="head-tools">' +
           storageChip() +
+          ((ROLE === 'coach' || ROLE === 'admin')
+            ? '<button class="btn" data-act="exportAthletes">Esporta CSV</button>' : '') +
           /* Lo staff invita: il link crea l'atleta e il suo accesso, così
              nessuno consegna una password a voce. */
           '<button class="btn primary" data-act="x-invite-new">Invita atleta</button>' +
@@ -4897,6 +4934,10 @@
         }).catch(function (error) { toast((error && error.message) || 'Errore', true); });
         break;
       }
+
+      case 'exportAthletes':
+        exportAthletesCsv();
+        break;
 
       case 'newAthlete': {
         if (!can('athletes:write')) return;

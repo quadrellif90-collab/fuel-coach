@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.156.0';
+let APP_VERSION = '5.157.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6727,6 +6727,27 @@ async function api(req, res, pathname, searchParams) {
     });
     res.end(out.csv);
     audit(auditFrom(req, sess, 'weights-export', athlete.id, { from: from, to: to, rows: out.count }));
+    return true;
+  }
+
+  /* Elenco atleti in CSV per il coach e l'amministrazione: solo gli atleti che
+     il ruolo vede (tutti quelli del suo archivio), una riga per atleta con
+     utente, nome, gruppo, peso, ultimo check-in e aderenza degli ultimi sette
+     giorni. Nessuna modifica all'archivio; senza atleti lo dice. */
+  if (pathname === '/api/athletes-export' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'accesso richiesto' });
+    if (sess.role !== 'coach' && sess.role !== 'admin') return sendJson(res, 403, { error: 'riservato al coach e all’amministrazione' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const out = access.athletesCsv(state, { today: today() });
+    if (!out.count) return sendJson(res, 404, { error: 'nessun atleta: niente da esportare' });
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-atleti.csv"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(out.csv)
+    });
+    res.end(out.csv);
+    audit(auditFrom(req, sess, 'athletes-export', 'state', { rows: out.count }));
     return true;
   }
 
