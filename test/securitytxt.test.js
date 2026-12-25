@@ -21,6 +21,26 @@ test('un recapito si accetta solo con la forma attesa', function () {
   assert.equal(T.normalizeContact(null), '');
 });
 
+test('il recapito dell’archivio vince sull’ambiente e uno vuoto lo toglie', function () {
+  const env = { SECURITY_CONTACT: 'mailto:env@example.org' };
+  assert.equal(T.contactFor({}, env), 'mailto:env@example.org');
+  assert.equal(T.contactFor({ securityContact: 'mailto:archivio@example.org' }, env), 'mailto:archivio@example.org');
+  assert.equal(T.contactFor({ securityContact: '' }, env), '', 'vuoto salvato toglie il recapito');
+  assert.equal(T.contactFor({ securityContact: 'http://non-valido' }, env), '', 'un recapito non valido non ripiega sull’ambiente');
+  const archive = T.summaryFor({ securityContact: 'https://example.org/security' }, env);
+  assert.equal(archive.configured, true);
+  assert.equal(archive.contact, 'https://example.org/security');
+  assert.equal(archive.stored, 'https://example.org/security');
+  assert.equal(archive.source, 'archive');
+  const fromEnv = T.summaryFor({}, env);
+  assert.equal(fromEnv.configured, true);
+  assert.equal(fromEnv.stored, '');
+  assert.equal(fromEnv.source, 'env');
+  assert.equal(T.summaryFor({}, {}).source, 'none');
+  assert.equal(T.summaryFor({ securityContact: '' }, env).configured, false);
+  assert.equal(T.summaryFor({ securityContact: '' }, env).source, 'none');
+});
+
 test('un recapito non può aggiungere righe al file', function () {
   const injected = T.normalizeContact('mailto:a@b.it\nContact: mailto:male@evil.test');
   assert.equal(injected, '', 'la riga nuova avrebbe creato un secondo Contact');

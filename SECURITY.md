@@ -5,12 +5,14 @@ energia, aderenza al piano). Vanno protetti come dati particolari.
 
 ## Segnalare un difetto di sicurezza
 
-Il recapito si dichiara con `SECURITY_CONTACT` fra le variabili del servizio —
-`mailto:qualcuno@dominio.it` oppure un indirizzo `https://` — e il server lo
-pubblica in `/.well-known/security.txt`, nel formato di RFC 9116: chi trova un
-difetto sa a chi scrivere senza doverlo cercare. Finché la variabile è vuota il
-file **non inventa** un indirizzo: al posto di `Contact` mette un commento, e la
-scheda **Sistema** dice «Contatto di sicurezza: non configurato». La scadenza
+Il recapito si sceglie dal pannello **Sistema → Contatto di sicurezza** — lo
+salva solo l'amministratore, nell'archivio — oppure con `SECURITY_CONTACT` fra
+le variabili del servizio (la variabile resta il ripiego quando nell'archivio
+non c'è): `mailto:qualcuno@dominio.it` oppure un indirizzo `https://`. Il server
+lo pubblica in `/.well-known/security.txt`, nel formato di RFC 9116: chi trova
+un difetto sa a chi scrivere senza doverlo cercare. Finché non c'è un recapito
+il file **non inventa** un indirizzo: al posto di `Contact` mette un commento, e
+la scheda **Sistema** dice «Contatto di sicurezza: non configurato». La scadenza
 (`Expires`) si sposta da sola di un anno a ogni richiesta, quindi non va
 aggiornata a mano.
 

@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.154.0';
+let APP_VERSION = '5.155.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5623,7 +5623,7 @@ async function api(req, res, pathname, searchParams) {
         recipes: (state.recipes || []).length,
         groups: (state.groups || []).length,
         notifications: (state.notifications || []).length,
-        securityContact: securityTxt.summarize(process.env)
+        securityContact: securityTxt.summaryFor(state, process.env)
       }
     }));
   }
@@ -8840,11 +8840,12 @@ async function api(req, res, pathname, searchParams) {
       },
       /* Recapito per le segnalazioni: se manca, la scheda Sistema lo dice
          invece di lasciar credere che il file di segnalazione sia a posto. */
-      securityContact: securityTxt.summarize(env)
+      securityContact: securityTxt.summaryFor(state, env)
     };
     metrics.memory = memoryInfo(process.memoryUsage());
     const summary = statusBook.build(metrics, { now: Date.now() });
     summary.memory = metrics.memory;
+    summary.securityContact = metrics.securityContact;
     summary.providers = await statusBook.providers({
       env, mail, storage: metrics.storage, version: APP_VERSION,
       verify: !(process.env.NODE_ENV === 'test' || process.env.FC_DISABLE_JOBS === '1') && searchParams.get('verifyProviders') === '1'
@@ -8883,6 +8884,30 @@ async function api(req, res, pathname, searchParams) {
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
     audit(auditFrom(req, sess, 'settings', 'state', { changed: Object.keys(patch || {}) }));
     return sendJson(res, 200, { ok: true, settings: state.settings });
+  }
+
+  /* Recapito per le segnalazioni di sicurezza: lo sceglie l'amministratore dal
+     pannello Sistema e resta nell'archivio; /.well-known/security.txt lo
+     pubblica. Vuoto toglie il recapito salvato; uno non valido non entra. */
+  if (pathname === '/api/admin/security-contact' && req.method === 'POST') {
+    if (sess.role !== 'admin') return sendJson(res, 403, { error: 'solo l’amministratore' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    if (typeof body.contact !== 'string') return sendJson(res, 400, { error: 'manca il recapito' });
+    const raw = body.contact.trim();
+    const normalized = securityTxt.normalizeContact(raw);
+    if (raw && !normalized) return sendJson(res, 400, { error: 'recapito non valido: usa mailto:... oppure https://...' });
+    const had = Object.prototype.hasOwnProperty.call(state, 'securityContact');
+    const previous = had ? state.securityContact : undefined;
+    state.securityContact = normalized;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      if (had) state.securityContact = previous;
+      else delete state.securityContact;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'security-contact', 'state', { contact: normalized }));
+    return sendJson(res, 200, { ok: true, securityContact: securityTxt.summaryFor(state, process.env) });
   }
 
   /* Solo l'amministratore vede **se** una persona ha collegato il proprio
@@ -9678,13 +9703,14 @@ function readStaticFile(file, done) {
 function serveStatic(req, res, pathname) {
   if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
   /* Il recapito per le segnalazioni (RFC 9116) si genera qui, non si legge da un
-     file: il contatto è una variabile d'ambiente e una copia su disco andrebbe
+     file: il contatto sta nell'archivio (lo sceglie l'amministratore in
+     Sistema) o, in mancanza, in SECURITY_CONTACT, e una copia su disco andrebbe
      fuori sincrono senza che nessuno se ne accorga. L'origine viene dalla
      richiesta, così lo stesso codice serve il dominio, l'anteprima e una prova
-     locale. Senza SECURITY_CONTACT il file non inventa un indirizzo: lo dice. */
+     locale. Senza recapito il file non inventa un indirizzo: lo dice. */
   if (pathname === '/.well-known/security.txt') {
     const text = securityTxt.body({
-      contact: securityTxt.contactFrom(process.env),
+      contact: securityTxt.contactFor(state, process.env),
       origin: securityTxt.originOf(publicBaseUrl() || String(req.headers['x-forwarded-host'] || req.headers.host || '')),
       now: Date.now()
     });

@@ -69,6 +69,30 @@
       'Ogni riga ha la sua soglia dichiarata. «Spento» è un servizio facoltativo non configurato, non un guasto; «guasto» è qualcosa che non funziona.');
   }
 
+  /* Il recapito per le segnalazioni di sicurezza si sceglie qui: lo salva solo
+     l'amministratore e finisce nell'archivio, da dove /.well-known/security.txt
+     lo pubblica. Senza recapito il file continua a dire che non è configurato. */
+  function contactCard() {
+    var system = data.system;
+    if (!system) return '';
+    var contact = system.securityContact && typeof system.securityContact === 'object' ? system.securityContact : {};
+    var source = String(contact.source || 'none');
+    var value = source === 'archive' || source === 'env' ? String(contact.contact || '') : '';
+    var stateText = source === 'archive'
+      ? 'Salvato nell’archivio: è il recapito pubblicato in /.well-known/security.txt.'
+      : (source === 'env'
+        ? 'Viene da SECURITY_CONTACT del servizio: salvandolo qui passa all’archivio.'
+        : 'Nessun recapito configurato: /.well-known/security.txt dice che non lo è.');
+    return card('Contatto di sicurezza',
+      '<p class="hint">' + esc(stateText) + '</p>' +
+      '<div class="admin-inline-form">' +
+        '<label class="field"><span>Recapito per le segnalazioni (mailto: o https://)</span>' +
+        '<input class="input" id="securityContactInput" type="text" maxlength="300" autocomplete="off" placeholder="mailto:sicurezza@esempio.it" value="' + esc(value) + '"></label>' +
+        '<button class="btn sm" data-admin-system="security-contact-save">Salva il recapito</button>' +
+      '</div>',
+      esc('Lo salva solo l’amministratore; un recapito non valido non entra. Lascia vuoto e salva per togliere il recapito.'));
+  }
+
   function quotasCard() {
     var d = data.quotas;
     if (!d) return card('Quote', failure('quotas') || '<p class="hint">Lettura in corso…</p>');
@@ -119,7 +143,7 @@
     }).join('') + '</div><button type="button" class="btn" data-admin-system="verify-providers">Verifica GitHub e dominio Resend</button>');
   }
 
-  function pane() { return providersCard() + statusCard() + quotasCard() + repairsCard(); }
+  function pane() { return providersCard() + statusCard() + contactCard() + quotasCard() + repairsCard(); }
 
   /* Il documento arriva in markdown: si legge come un documento, non con i
      marcatori a vista. Prima si sfugge tutto il testo — il documento non può
@@ -204,6 +228,19 @@
     if (action === 'reload' || action === 'reset') {
       el.disabled = true;
       load(action === 'reset' ? 0 : data.limit).then(function () { X.render(); });
+      return;
+    }
+    if (action === 'security-contact-save') {
+      var contactInput = document.getElementById('securityContactInput');
+      var contactValue = contactInput ? contactInput.value : '';
+      el.disabled = true;
+      api('POST', '/api/admin/security-contact', { contact: contactValue }).then(function () {
+        X.toast(contactValue.trim() ? 'Recapito di sicurezza salvato' : 'Recapito di sicurezza tolto');
+        return load(data.limit).then(function () { X.render(); });
+      }).catch(function (error) {
+        el.disabled = false;
+        X.toast((error && (error.message || error.error)) || 'Recapito non salvato', true);
+      });
       return;
     }
     if (action === 'quota-preview') {

@@ -16,7 +16,7 @@ test('security.txt è servito dal server, generato e non da un file', () => {
   const src = read('server.js');
   assert.ok(src.includes("'/.well-known/security.txt'"), 'security.txt non è servito');
   assert.match(src, /securityTxt\.body\(/, 'la rotta non genera il testo');
-  assert.match(src, /securityTxt\.contactFrom\(process\.env\)/, 'il recapito non viene dall’ambiente');
+  assert.match(src, /securityTxt\.contactFor\(state, process\.env\)/, 'il recapito non viene dall’archivio o dall’ambiente');
   /* Prima del ripiego su index.html: chi cerca un contatto non deve ricevere HTML. */
   assert.ok(
     src.indexOf("pathname === '/.well-known/security.txt'") < src.indexOf("STATIC[pathname] || STATIC['/']"),
@@ -43,6 +43,6 @@ test('la policy entra nell’immagine Docker', () => {
 
 test('il recapito mancante si vede nella scheda Sistema', () => {
   const src = read('server.js');
-  assert.match(src, /securityContact: securityTxt\.summarize\(/, 'lo stato del sistema non riporta il recapito');
+  assert.match(src, /securityContact: securityTxt\.summaryFor\(state/, 'lo stato del sistema non riporta il recapito');
   assert.match(read('status.js'), /Contatto di sicurezza/, 'lo stato del sistema non ha la riga');
 });

@@ -112,7 +112,7 @@ function build(metrics, options) {
     contact.configured ? String(contact.contact || 'configurato') : 'non configurato',
     contact.configured
       ? 'È il recapito pubblicato in /.well-known/security.txt.'
-      : 'Senza SECURITY_CONTACT il file di segnalazione non offre un recapito; si imposta fra le variabili del servizio.'));
+      : 'Senza recapito il file di segnalazione non offre un contatto; si imposta nel pannello Sistema o con SECURITY_CONTACT.'));
 
   const issues = rows.filter(function (item) { return item.state === 'attenzione' || item.state === 'guasto'; });
   const state = rows.some(function (item) { return item.state === 'guasto'; }) ? 'guasto'

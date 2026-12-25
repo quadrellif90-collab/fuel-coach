@@ -70,7 +70,7 @@ quando il codice fa altro.
 | /api/state | GET, PUT | 401 | 200 | 200 | 200 | 200 | 200 | ? | ? | lettura e salvataggio; `week` è della nutrizione, `dayLoad` dell'allenamento | test/duties-http.test.js · «il coach non scrive la dieta» |
 | /api/pulse | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | novità e avvisi di chi è dentro | — |
 | /api/backup-status | GET | 401 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | stato delle copie | — |
-| /api/admin/* | — | 401 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | pannello: staff, copie, ripristino, integrità, quote | — |
+| /api/admin/* | — | 401 | 200 | 200 | 403 | 403 | 403 | 403 | 403 | pannello: staff, copie, ripristino, integrità, quote e contatto di sicurezza (lo salva solo l'amministratore; un recapito non valido non entra) | test/security-contact.test.js · «HTTP: il contatto si salva nell’archivio, lo cambia solo l’amministratore, uno sbagliato non entra» |
 | /api/reset | POST | ? | ? | ? | ? | ? | ? | ? | ? | azzeramento dei dati dimostrativi | — |
 
 ## A3 — Archivio, migrazioni e ripristino (nessuna rotta propria: si vede su `/api/state` e `/api/admin/*`)

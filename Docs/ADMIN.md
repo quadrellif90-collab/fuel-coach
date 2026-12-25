@@ -165,7 +165,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
-| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
+| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
 ### Inviti per gli atleti
@@ -247,11 +247,18 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | `WHATSAPP_APP_SECRET` | segreto dell'app Meta per convalidare la firma HMAC-SHA256 dei POST | necessario per il webhook in ingresso |
 | `USDA_API_KEY` | chiave gratuita FoodData Central | no (`DEMO_KEY`) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava | no |
-| `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`), pubblicato in `/.well-known/security.txt`; senza, il file non dichiara un contatto e la scheda Sistema lo segnala | no |
+| `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`), ripiego quando nell’archivio non ne è stato scelto uno dal pannello Sistema; il recapito salvato nel pannello prevale. Senza, il file non dichiara un contatto e la scheda Sistema lo segnala | no |
 
 Stato al momento del controllo in produzione: **email, Telegram e WhatsApp non
 configurati** (il pannello Canali lo segnala in ambra). La messaggistica
 funziona comunque dentro l'app.
+
+Il recapito per le segnalazioni di sicurezza si sceglie in **Sistema →
+Contatto di sicurezza**: lo salva solo l'amministratore, resta nell'archivio e
+`/.well-known/security.txt` lo pubblica come `Contact` con la scadenza; un
+recapito non valido non entra e lasciando il campo vuoto si toglie. La
+variabile `SECURITY_CONTACT` resta il ripiego per chi non lo imposta dal
+pannello.
 
 ---
 

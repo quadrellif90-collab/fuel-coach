@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.155.0
+
+- **Contatto di sicurezza dal pannello**: nel pannello Sistema l’amministratore scrive il recapito per le segnalazioni (`mailto:...` o `https://...`) e lo salva nell’archivio con `POST /api/admin/security-contact` (solo amministratore, `403` agli altri ruoli; uno non valido risponde `400` e non entra; vuoto toglie il recapito salvato). `securitytxt.js` aggiunge `storedContact`, `contactFor` e `summaryFor`: `/.well-known/security.txt` pubblica il recapito dell’archivio (se manca, ripiega su `SECURITY_CONTACT`; la variabile resta supportata) come `Contact` con la scadenza `Expires`, e senza recapito continua a dire `# Contact non configurato`. La scheda Sistema (`status.js`, `extras-admin.js`) ha il riquadro «Contatto di sicurezza» con campo e salvataggio e la riga dice se il recapito c’è, da dove viene e se manca.
+- Prove: nuova `test/security-contact.test.js` (solo amministratore, recapiti sbagliati rifiutati, salvataggio nell’archivio su disco, riavvio, prevalenza sull’ambiente e rimozione), aggiornate `test/securitytxt.test.js` e `test/security-txt.test.js`; documenti (`Docs/ADMIN.md`, `README.md`, `SECURITY.md`, `ops/Passaggio-Fuel-Coach.md`, `.env.example`, `audit/MATRIX.md`) allineati.
+
 ## 5.154.0
 
 - **Memoria dell’istanza visibile**: `readiness.js` aggiunge la soglia dichiarata `MEMORY_THRESHOLD_MB = 256` e `memoryInfo(usage)` con `rssMb`, `heapUsedMb`, `thresholdMb`, `over` e `warning` (RSS e heap usato in MB, arrotondati a 0,1). `GET /opsz` porta `memory`; `/api/admin/system` lo espone in `metrics.memory` e `summary.memory`; il pannello Sistema (`status.js`) ha la riga «Memoria dell’istanza» con RSS e heap in MB, stato «attenzione» e l’avviso quando la soglia di 256 MB viene superata (la riga non cambia l’esito di `/opsz`).
