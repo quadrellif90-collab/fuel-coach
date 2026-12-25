@@ -59,7 +59,10 @@ test('200 atleti e molti giri di /api/state: la memoria non cresce oltre il 5%',
     }
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  child = spawn(process.execPath, ['--expose-gc', '--require', path.join(__dirname, 'gc-hook.js'), 'server.js'], {
+  /* Il server di prova parte senza JIT e con --expose-gc: il codice compilato
+     al volo e i rifiuti delle risposte non sono memoria trattenuta dal
+     servizio, e la misura deve dire proprio se il server cresce. */
+  child = spawn(process.execPath, ['--jitless', '--expose-gc', '--require', path.join(__dirname, 'gc-hook.js'), 'server.js'], {
     cwd: root,
     env: {
       PATH: process.env.PATH, DATA_DIR: dir, PORT: String(port), NODE_ENV: 'test',
