@@ -74,6 +74,12 @@ test('il layout segue quello di Pedale: barra nera, intestazioni condensate, sch
   assert.match(block, /body \.workspace-metric b\{[\s\S]*?font-family:var\(--display\)/, 'i numeri di riepilogo non sono condensati');
   assert.match(block, /body \.input,body select,body textarea\{[\s\S]*?border-radius:12px/, 'i campi non hanno gli angoli morbidi');
   assert.match(block, /body \.input:focus[\s\S]*?border-color:var\(--navy\)/, 'il fuoco dei campi non è blu cyano');
+  /* Sul telefono la barra laterale è nascosta: il tema deve riportare la
+     griglia a una colonna sola, altrimenti lo staff resta dentro i 252 px
+     della barra e il banco di lavoro non si adatta allo schermo. */
+  const mobile = block.slice(block.indexOf('@media (max-width:920px)'));
+  assert.match(mobile, /body \.app,\.app\{grid-template-columns:minmax\(0,1fr\)\}/, 'sul telefono la griglia dello staff non torna a una colonna sola');
+  assert.match(mobile, /body \.main,body\[data-role="atleta"\] \.main\{max-width:none\}/, 'sul telefono il contenuto resta con una larghezza massima da scrivania');
 });
 
 test('nessuna regola del tema Pedale nomina classi che non esistono nel sito', function () {

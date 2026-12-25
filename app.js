@@ -6675,7 +6675,8 @@
     }
     if (kind === 'message' || kind === 'coaching') UI.view = 'inbox';
     else if (kind === 'calendar') UI.view = 'calendario';
-    else if (kind === 'plan') UI.view = 'atleti';
+    /* Il riepilogo settimanale del coach apre il suo banco di lavoro. */
+    else if (kind === 'plan' || kind === 'digest-weekly') UI.view = 'atleti';
   }
 
   /* La rete manca o il servizio non risponde: l'ultima copia cifrata del

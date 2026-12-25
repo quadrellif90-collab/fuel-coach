@@ -237,10 +237,12 @@ resta chiuso fuori e le sessioni già aperte non cadono.
   workflow `backup.yml` (Actions → Run workflow). Non parte più da solo.
 - **Prima di ogni ripristino** il sistema salva una copia «pre-ripristino».
 - **Riepilogo settimanale**: ogni **lunedì** alle 07:00 (o all'ora scelta) il
-  servizio compone il riepilogo — chi non ha dato niente negli ultimi sette
-  giorni, chi ha solo il check-in, chi aspetta una risposta — e lo manda
-  nell'app e per email se l'hai accesa. Non serve fare niente: il riepilogo
-  arriva da solo, una volta a settimana.
+  servizio compone il riepilogo della settimana appena conclusa — atleti senza
+  check-in da sette giorni, aderenza media al piano, richieste del piano ancora
+  aperte e visite in scadenza — e lo manda nell'app (e Web Push se lo hai
+  attivato), con una copia per email se l'hai accesa. Non serve fare niente: il
+  riepilogo arriva da solo, una volta a settimana, e il tocco apre il banco di
+  lavoro del coach.
 - **Una cancellazione non torna indietro**: se un atleta ha chiesto la
   cancellazione, anche ripristinando una copia vecchia non riappare.
 
@@ -368,9 +370,10 @@ promesso.
   e senza nota la registrazione viene rifiutata.
 
 ### Riepilogo settimanale del coach
-- Chi non ha dato niente negli ultimi sette giorni, chi ha solo il check-in, chi
-  ha una richiesta di adattamento aperta. Sono **nomi e conteggi**, non una
-  pagella: nessuna valutazione dell'atleta.
+- Atleti senza check-in da sette giorni, aderenza media al piano, richieste del
+  piano ancora aperte e visite in scadenza nei prossimi trenta giorni. Sono
+  **nomi e conteggi**, non una pagella: nessuna valutazione dell'atleta. Senza
+  dati da segnalare dice che la settimana è in ordine.
 
 ### Inbox → «Da dove cominciare»
 - Una riga per atleta con i motivi raggruppati e il più urgente davanti; sotto

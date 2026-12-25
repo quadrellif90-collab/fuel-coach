@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.155.0';
+let APP_VERSION = '5.156.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3310,10 +3310,12 @@ function runCoachDigest(now) {
 
 /* ---------------- riepilogo settimanale al coach ---------------- */
 /* Una volta a settimana (lunedì all'ora scelta) il servizio manda al coach il
-   riepilogo che sa già comporre: chi non ha compilato, chi ha solo il check-in,
-   le richieste aperte. La notifica nell'app c'è sempre; i canali esterni solo
-   se il coach li ha accesi. Senza la posta configurata resta l'app, e nessuno
-   resta senza: `profile.weeklyDigest.lastDate` impedisce il doppio invio. */
+   riepilogo della settimana appena conclusa: atleti senza check-in da sette
+   giorni, aderenza media al piano, richieste del piano ancora aperte e visite
+   in scadenza. La notifica nell'app c'è sempre (e il Web Push se il coach lo
+   ha attivato); i canali esterni solo se il coach li ha accesi. Senza la posta
+   configurata resta l'app, e nessuno resta senza: `profile.weeklyDigest.lastDate`
+   impedisce il doppio invio nello stesso giorno. */
 const WEEKLY_DIGEST_WEEKDAY = 1; /* 1 = lunedì, 0 = domenica */
 
 function runCoachWeekly(now) {
@@ -3331,8 +3333,9 @@ function runCoachWeekly(now) {
   profile.weeklyDigest = profile.weeklyDigest && typeof profile.weeklyDigest === 'object' ? profile.weeklyDigest : {};
   if (profile.weeklyDigest.lastDate === date) return 0;
   profile.weeklyDigest.lastDate = date;
-  const text = commsBook.weeklyDigest(state, { today: date }).text;
-  pushNotificationTo('digest-weekly', 'coach', text, { date: date });
+  const digest = commsBook.weeklyDigest(state, { today: date });
+  const text = digest.text;
+  pushNotificationTo('digest-weekly', 'coach', text, { date: date, from: digest.from, to: digest.to, ok: digest.ok });
   const resolved = commsBook.resolveChannels({ email: true, telegram: true, whatsapp: true }, staffExternalReach(profile), channelsAvailable());
   const external = resolved.filter(function (c) { return c !== 'app'; });
   if (external.length) {

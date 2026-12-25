@@ -389,32 +389,79 @@
     return lines.join('\n');
   }
 
-  /* Riepilogo settimanale per il coach: chi non ha compilato niente, chi ha
-     solo il check-in, chi ha una richiesta di adattamento aperta. È un elenco
-     di nomi e conteggi, non una pagella: nessuna valutazione dell'atleta. */
+  /* Riepilogo settimanale per il coach: la settimana appena conclusa (gli
+     ultimi sette giorni fino a ieri), con chi non ha fatto il check-in da
+     sette giorni, l'aderenza media al piano, le richieste ancora aperte e le
+     visite in scadenza nei prossimi trenta giorni. È un elenco di nomi e
+     conteggi, non una pagella: nessuna valutazione dell'atleta. Senza niente
+     da segnalare dica che la settimana è in ordine. */
+  var WEEKLY_VISIT_DAYS = 30;
+  function nameList(names, none) {
+    if (!names.length) return none;
+    if (names.length <= 12) return names.join(', ');
+    return names.slice(0, 12).join(', ') + ' e altri ' + (names.length - 12);
+  }
   function weeklyDigest(state, options) {
     var opts = options || {};
-    var to = isDate(opts.today) ? String(opts.today) : todayStamp(opts.now);
+    var today = isDate(opts.today) ? String(opts.today) : todayStamp(opts.now);
+    var to = addDays(today, -1);
     var from = addDays(to, -6);
     var athletes = Array.isArray(state && state.athletes) ? state.athletes : [];
     var missing = [];
     var quiet = [];
+    var noCheckin = [];
     var open = [];
+    var visitsDue = [];
+    var adherence = { high: 0, medium: 0, low: 0, count: 0, average: null };
+    var adherenceSum = 0;
     athletes.forEach(function (a) {
       if (!a || !a.id) return;
       var name = String(a.name || a.id);
       var diary = (a.foodLog || []).filter(function (r) { return r && r.date >= from && r.date <= to; }).length;
-      var checkin = (a.log || []).filter(function (r) { return r && r.date >= from && r.date <= to; }).length;
+      var checkins = (a.log || []).filter(function (r) { return r && r.date >= from && r.date <= to; });
+      var checkin = checkins.length;
       if (!diary && !checkin) missing.push(name);
       else if (!diary) quiet.push(name);
+      if (!checkin) noCheckin.push(name);
+      checkins.forEach(function (row) {
+        var level = row && row.adherence;
+        if (level === 'high' || level === 'medium' || level === 'low') {
+          adherence[level] += 1;
+          adherence.count += 1;
+          adherenceSum += level === 'high' ? 3 : (level === 'medium' ? 2 : 1);
+        }
+      });
       (a.planRequests || []).forEach(function (r) { if (r && r.status === 'open' && open.indexOf(name) < 0) open.push(name); });
+      (a.visits || []).forEach(function (v) {
+        if (!v || !isDate(v.nextDue)) return;
+        var days = dayNumber(v.nextDue) - dayNumber(today);
+        if (days === null || days < 0 || days > WEEKLY_VISIT_DAYS) return;
+        visitsDue.push({ athlete: name, type: String(v.type || 'Visita medica'), date: v.nextDue, days: days });
+      });
     });
+    adherence.average = adherence.count ? Math.round(adherenceSum / (adherence.count * 3) * 100) : null;
+    visitsDue.sort(function (x, y) { return x.days - y.days; });
+    var visitsText = visitsDue.map(function (row) {
+      return row.athlete + ' · ' + row.type + ' · ' + row.date +
+        (row.days === 0 ? ' (oggi)' : ' (tra ' + row.days + (row.days === 1 ? ' giorno)' : ' giorni)'));
+    }).join('; ');
+    var ok = !noCheckin.length && !open.length && !visitsDue.length;
     var lines = ['Riepilogo settimanale · ' + from + ' → ' + to, ''];
     lines.push('Atleti seguiti: ' + athletes.length);
-    lines.push('Nessun dato negli ultimi sette giorni: ' + (missing.length ? missing.join(', ') : 'nessuno'));
-    lines.push('Solo check-in, nessun pasto: ' + (quiet.length ? quiet.join(', ') : 'nessuno'));
-    lines.push('Richieste di adattamento aperte: ' + (open.length ? open.join(', ') : 'nessuna'));
-    return { from: from, to: to, total: athletes.length, missing: missing, quiet: quiet, openRequests: open, text: lines.join('\n') };
+    lines.push('Nessun dato negli ultimi sette giorni: ' + nameList(missing, 'nessuno'));
+    lines.push('Solo check-in, nessun pasto: ' + nameList(quiet, 'nessuno'));
+    lines.push('Atleti senza check-in da sette giorni: ' + nameList(noCheckin, 'nessuno'));
+    lines.push('Aderenza media al piano: ' + (adherence.average === null
+      ? 'nessun check-in con aderenza'
+      : adherence.average + '% (alta ' + adherence.high + ', media ' + adherence.medium + ', bassa ' + adherence.low + ')'));
+    lines.push('Richieste del piano ancora aperte: ' + nameList(open, 'nessuna'));
+    lines.push('Visite in scadenza nei prossimi ' + WEEKLY_VISIT_DAYS + ' giorni: ' + (visitsDue.length ? visitsText : 'nessuna'));
+    if (ok) lines.push('La settimana è in ordine: nessun atleta senza check-in, nessuna richiesta aperta, nessuna visita in scadenza.');
+    return {
+      from: from, to: to, today: today, total: athletes.length, missing: missing, quiet: quiet,
+      noCheckins: noCheckin, adherence: adherence, adherenceAverage: adherence.average,
+      openRequests: open, visitsDue: visitsDue, ok: ok, text: lines.join('\n')
+    };
   }
 
   function statusLabel(status) {

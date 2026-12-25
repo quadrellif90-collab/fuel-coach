@@ -2877,6 +2877,11 @@ body .theme-swatch-bg{background:var(--bg)}
 body .theme-swatch-card{background:var(--card)}
 
 @media (max-width:920px){
+  /* Sul telefono la barra laterale è nascosta: la griglia deve restare una
+     colonna sola anche per lo staff, altrimenti il banco di lavoro resta
+     dentro i 252 px della barra e il resto dello schermo è vuoto. */
+  body .app,.app{grid-template-columns:minmax(0,1fr)}
+  body .main,body[data-role="atleta"] .main{max-width:none}
   body .main{padding:18px 15px 112px}
   body .side{display:none}
   body .topbar{top:4px;padding:10px 14px}
