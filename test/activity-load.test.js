@@ -38,7 +38,10 @@ test('HTTP: attività sincronizzata di oggi alza il carico e attiva la proposta'
   async function login(user) { const r = await req('POST', '/api/login', '', { user, pass }); assert.equal(r.status, 200); return r.body.token; }
   const coach = await login('coach');
   const state = (await req('GET', '/api/state', coach)).body;
-  const a = state.athletes[0];
+  /* Un atleta senza settimana assegnata parte da «riposo» in qualunque giorno:
+     il primo atleta, di venerdì e sabato, ha già «molto» e non alzerebbe il
+     carico (F-076). */
+  const a = state.athletes.find(x => Array.isArray(x.week) && x.week.length === 0) || state.athletes[0];
   await req('POST', '/api/code', coach, { id: a.id, code: pass });
   const athlete = await login(state.auth[a.id].user);
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
