@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.162.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.163.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -284,7 +284,7 @@ Il ruolo `admin` non è un super-coach: è il titolare dell'installazione. Entra
 - Le variabili aggiornano solo credenziali ancora iniziali o da ambiente; non sovrascrivono password scelte dall’app.
 - La password non viene mai restituita da nessuna API e non compare in nessuna pagina.
 
-Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, **colori del sito**, registro delle operazioni e controllo di integrità dei dati.
+Il pannello **Amministrazione** contiene: panoramica dell'archivio, utenti e password degli atleti, sessioni attive con revoca, copie di sicurezza con ripristino, manutenzione (servizio chiuso ai non amministratori, pulizia, ripristino dati dimostrativi), impostazioni operative, **colori del sito**, registro delle operazioni (con filtri per azione e per utente solo a schermo, «Azzera filtri» per toglierli) e controllo di integrità dei dati.
 
 I colori del sito sono tre (panna, verde e blu notte) e si cambiano in **Impostazioni**: da quei tre si ricava una tavolozza sola — il fondo panna, il pannello blu notte, l'accento e l'oro del banco di lavoro — con sfondi, bordi e testi secondari e i contrasti corretti automaticamente. L'anteprima segnala le combinazioni poco leggibili; la tavolozza vale anche per la pagina di accesso e per tutte le schermate, senza scelta chiaro/scuro né tema di ogni scheda.
 

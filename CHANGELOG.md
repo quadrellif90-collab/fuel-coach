@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.163.0
+
+- **Filtri nel Registro**: in Amministrazione → Registro (`app.js`: `adminAudit`, `auditMatches`, `auditValues`, stato in memoria `UI.adminAuditAction` e `UI.adminAuditUser`) compaiono due tendine, una per azione e una per utente, con le azioni e gli utenti presenti nelle voci caricate (gli atleti con il loro nome, più «Senza utente» per le operazioni senza utente) e il comando «Azzera filtri» (`data-act="adminAuditReset"`). I filtri restringono solo le righe mostrate, si combinano tra loro e mostrano quante voci corrispondono; vivono solo a schermo (nessun salvataggio, nessuna chiamata al server), non cancellano voci e non cambiano l'archivio. Senza risultati compare «Nessuna operazione con questi filtri»; senza filtri resta «Ancora nessuna operazione registrata.». `app.css` aggiunge `admin-audit-filters` per la barra dei filtri (soli token, comandi da 44 px).
+- Prove: nuova `test/registro-filtri.test.js` (filtro per azione, per utente, combinato, operazioni senza utente, azzeramento, testo esatto senza risultati, archivio intatto, filtro solo in memoria); `Docs/ADMIN.md` e `README.md` aggiornati.
+
 ## 5.162.0
 
 - **Nota settimanale del coach**: `coaching.js` aggiunge `weekStart(date)` e `cleanWeekNote(body, today)` (settimana normalizzata al lunedì, testo ripulito dagli spazi ai bordi, massimo 500 caratteri, nota vuota = tolta); `routes/coaching.js` aggiunge `POST /api/coaching/week-note` (solo coach, nutricoach o amministratore; l'atleta la legge in sola lettura dalla propria schermata Settimana e lo staff non coach la legge senza modificarla), la conserva sull'atleta in `weeklyCoachNotes` (`{ week, text, by, at }`, una per settimana) e la restituisce in `publicSummary`; `server.js` la preserva nei salvataggi dello stato (`preserveAthlete`) e la inizializza per gli atleti nuovi. Visibile solo all'atleta a cui è rivolta e al suo staff; non modifica piano, diario o check-in.

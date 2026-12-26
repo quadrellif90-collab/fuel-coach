@@ -87,7 +87,11 @@
     notifUnreadOnly: false,
     /* Anche il filtro per gruppo delle «Notifiche recenti» vive solo a
        schermo: vuoto vuol dire tutti i gruppi, ricaricando si azzera. */
-    notifGroupFilter: ''
+    notifGroupFilter: '',
+    /* Filtri del Registro in amministrazione: vivono solo a schermo, non si
+       salvano nell'archivio e si azzerano ricaricando l'app. */
+    adminAuditAction: '',
+    adminAuditUser: ''
   };
 
   /* ===================== utilità ===================== */
@@ -4328,6 +4332,15 @@
         adminLoad(ADMIN_TAB);
         break;
 
+      case 'adminAuditReset': {
+        UI.adminAuditAction = '';
+        UI.adminAuditUser = '';
+        renderAdmin();
+        var resetFilter = $('[data-admin-audit-action]');
+        if (resetFilter) resetFilter.focus();
+        break;
+      }
+
       case 'adminExport':
         downloadExport();
         break;
@@ -5312,6 +5325,22 @@
       if (notifGroupSelect) notifGroupSelect.focus();
       return;
     }
+    /* I filtri del Registro vivono solo a schermo: non salvano niente e non
+       cancellano nessuna voce. */
+    if (t.hasAttribute && t.hasAttribute('data-admin-audit-action')) {
+      UI.adminAuditAction = String(t.value || '');
+      renderAdmin();
+      var auditActionSelect = $('[data-admin-audit-action]');
+      if (auditActionSelect) auditActionSelect.focus();
+      return;
+    }
+    if (t.hasAttribute && t.hasAttribute('data-admin-audit-user')) {
+      UI.adminAuditUser = String(t.value || '');
+      renderAdmin();
+      var auditUserSelect = $('[data-admin-audit-user]');
+      if (auditUserSelect) auditUserSelect.focus();
+      return;
+    }
     /* Il menù di un contesto (schema, alimento, ricetta, protocollo gara,
        nota) collega l'evidenza scelta e ridisegna il riquadro. */
     if (t.hasAttribute && t.hasAttribute('data-evidence-pick')) {
@@ -6038,6 +6067,29 @@
     (window.FCThemeAdmin ? window.FCThemeAdmin.panel(s.theme, d.themeDefaults) : '');
   }
 
+  /* Il filtro del Registro lavora solo sulle voci già lette, non cancella
+     niente e non chiama il server. `__none__` indica le operazioni senza
+     utente. */
+  function auditMatches(entry, action, user) {
+    if (!entry) return false;
+    if (action && String(entry.action || '') !== action) return false;
+    if (user === '__none__') return !String(entry.user || '');
+    if (user && String(entry.user || '') !== user) return false;
+    return true;
+  }
+
+  function auditValues(entries, field) {
+    var seen = {}, out = [];
+    (Array.isArray(entries) ? entries : []).forEach(function (entry) {
+      if (!entry) return;
+      var value = String(entry[field] || '');
+      if (!value || seen[value]) return;
+      seen[value] = true;
+      out.push(value);
+    });
+    return out;
+  }
+
   function adminAudit() {
     var d = ADMIN_DATA.audit;
     if (!d) return '';
@@ -6046,17 +6098,57 @@
     var names = {};
     ((S && S.athletes) || []).forEach(function (a) { if (a && a.id) names[a.id] = a.name || a.id; });
     var label = function (value) { return names[value] || value; };
+    var entries = Array.isArray(d.entries) ? d.entries : [];
+    var filterAction = String(UI.adminAuditAction || '');
+    var filterUser = String(UI.adminAuditUser || '');
+    var actions = auditValues(entries, 'action');
+    if (filterAction && actions.indexOf(filterAction) < 0) actions.push(filterAction);
+    actions.sort(function (a, b) { return a.localeCompare(b, 'it'); });
+    var users = auditValues(entries, 'user');
+    if (filterUser && filterUser !== '__none__' && users.indexOf(filterUser) < 0) users.push(filterUser);
+    users.sort(function (a, b) { return String(label(a)).localeCompare(String(label(b)), 'it'); });
+    var hasNoUser = entries.some(function (entry) { return entry && !String(entry.user || ''); });
+    var actionOptions = '<option value=""' + (filterAction ? '' : ' selected') + '>Tutte le azioni</option>' +
+      actions.map(function (action) {
+        return '<option value="' + esc(action) + '"' + (filterAction === action ? ' selected' : '') + '>' +
+          esc(action) + '</option>';
+      }).join('');
+    var userOptions = '<option value=""' + (filterUser ? '' : ' selected') + '>Tutti gli utenti</option>' +
+      users.map(function (user) {
+        return '<option value="' + esc(user) + '"' + (filterUser === user ? ' selected' : '') + '>' +
+          esc(label(user)) + '</option>';
+      }).join('') +
+      (hasNoUser || filterUser === '__none__'
+        ? '<option value="__none__"' + (filterUser === '__none__' ? ' selected' : '') + '>Senza utente</option>'
+        : '');
+    var filtered = entries.filter(function (entry) { return auditMatches(entry, filterAction, filterUser); });
+    var filterOn = !!(filterAction || filterUser);
     /* Una riga per operazione invece di sei colonne: su un telefono Oggetto e
        Indirizzo non si potevano raggiungere, e la data andava a capo. */
-    var rows = (d.entries || []).map(function (e) {
+    var rows = filtered.map(function (e) {
       var badge = e.ok ? '<span class="badge ok">ok</span>' : '<span class="badge bad">rifiutato</span>';
       return '<div class="list-row admin-row"><div class="grow"><b>' + esc(when(e.at)) + '</b> ' + badge +
         ' <span class="chip">' + esc(e.action) + '</span>' +
         '<div class="hint">' + esc(e.role) + (e.user ? ' · ' + esc(label(e.user)) : '') +
         ' · oggetto ' + esc(label(e.target) || '—') + '</div>' +
         '<div class="hint">Indirizzo ' + esc(e.ip || '—') + '</div></div></div>';
-    }).join('') || '<div class="empty">Ancora nessuna operazione registrata.</div>';
-    return '<div class="hint">Ultime ' + esc((d.entries || []).length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').</div>' +
+    }).join('') || (filterOn
+      ? '<div class="empty">Nessuna operazione con questi filtri</div>'
+      : '<div class="empty">Ancora nessuna operazione registrata.</div>');
+    var filters = '<div class="admin-inline-form admin-audit-filters">' +
+      '<label class="field"><span>Azione</span>' +
+      '<select class="input" data-admin-audit-action="1" aria-label="Filtra il registro per azione">' +
+      actionOptions + '</select></label>' +
+      '<label class="field"><span>Utente</span>' +
+      '<select class="input" data-admin-audit-user="1" aria-label="Filtra il registro per utente">' +
+      userOptions + '</select></label>' +
+      '<button type="button" class="btn sm ghost" data-act="adminAuditReset">Azzera filtri</button>' +
+      '</div>';
+    return filters +
+      '<div class="hint" role="status" aria-live="polite">' +
+        (filterOn ? 'Mostrate ' + esc(filtered.length) + ' di ' + esc(entries.length) + ' operazioni caricate. ' : '') +
+        'Ultime ' + esc(entries.length) + ' di ' + esc(d.total) + ' operazioni (massimo ' + esc(d.cap) + ').' +
+      '</div>' +
       '<div class="staff-list">' + rows + '</div>';
   }
 
