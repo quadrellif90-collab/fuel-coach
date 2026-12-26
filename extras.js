@@ -1783,6 +1783,43 @@
     });
   }
 
+  /* Il risultato del barcode mostra tracce, additivi, ingredienti e punteggi
+     solo quando la fonte li dichiara; fonte e link al prodotto restano
+     visibili e i valori mancanti restano vuoti. */
+  function barcodeSourceUrl(food) {
+    return String((food && (food.sourceUrl || (food.source && food.source.url))) || '');
+  }
+
+  function barcodeProductFacts(food) {
+    var f = food && typeof food === 'object' ? food : {};
+    var lines = [];
+    var traces = String(f.traces || '').trim();
+    var additives = String(f.additives || '').trim();
+    var ingredients = String(f.ingredients || '').trim();
+    if (traces) lines.push('<p class="hint"><b>Tracce:</b> ' + esc(traces) + '</p>');
+    if (additives) lines.push('<p class="hint"><b>Additivi:</b> ' + esc(additives) + '</p>');
+    if (ingredients) lines.push('<p class="hint"><b>Ingredienti:</b> ' + esc(ingredients) + '</p>');
+    var scores = [];
+    var nutri = String(f.nutriScore || '').trim();
+    var nova = f.nova == null ? '' : String(f.nova).trim();
+    var green = String(f.greenScore || '').trim();
+    if (nutri) scores.push('<b>Nutri-Score:</b> ' + esc(nutri));
+    if (nova) scores.push('<b>NOVA:</b> ' + esc(nova));
+    if (green) scores.push('<b>Green-Score:</b> ' + esc(green));
+    if (scores.length) lines.push('<p class="hint">' + scores.join(' · ') + '</p>');
+    var sourceLabel = f.source && typeof f.source === 'object' ? String(f.source.label || f.source.type || '') : '';
+    var sourceName = sourceLabel || (String(f.source || '') === 'off' ? 'Open Food Facts' : String(f.source || ''));
+    var url = barcodeSourceUrl(f);
+    if (url) {
+      var href = FC.util.safeHref ? FC.util.safeHref(url) : esc(url);
+      lines.push('<p class="hint">Fonte: <a href="' + href + '" target="_blank" rel="noopener noreferrer">' +
+        esc(sourceName || 'Open Food Facts') + ' · scheda del prodotto</a></p>');
+    } else if (sourceName) {
+      lines.push('<p class="hint">Fonte: ' + esc(sourceName) + '</p>');
+    }
+    return lines.join('');
+  }
+
   function lookupDiaryBarcode(form) {
     var codeInput = X.byId('xBarcodeCode');
     var code = codeInput.value.trim();
@@ -1814,10 +1851,12 @@
         (verified ? 'Verificato' : 'Non verificato') +
         '<p class="hint">' + (food.allergens ? 'Allergeni dichiarati dalla fonte: ' + esc(food.allergens) :
           'Allergeni non dichiarati dalla fonte. Controlla l’etichetta.') + '</p>' +
-        (complete ? '<p class="hint">' + esc(food.kcal) + ' kcal per 100 g · P ' + esc(food.p) +
-          ' · C ' + esc(food.c) + ' · G ' + esc(food.fat) + '</p>' +
-          '<button type="button" class="btn primary" data-barcode-add>Aggiungi al diario</button>'
+        (complete
+          ? '<p class="hint">' + esc(food.kcal) + ' kcal per 100 g · P ' + esc(food.p) +
+            ' · C ' + esc(food.c) + ' · G ' + esc(food.fat) + '</p>'
           : '<p class="hint">Valori nutrizionali incompleti. Cerca per nome o inserisci i valori dell’etichetta a mano.</p>') +
+        barcodeProductFacts(food) +
+        (complete ? '<button type="button" class="btn primary" data-barcode-add>Aggiungi al diario</button>' : '') +
         '</div>';
       var add = result.querySelector('[data-barcode-add]');
       if (!add) return;

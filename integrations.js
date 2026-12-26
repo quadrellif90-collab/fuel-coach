@@ -98,6 +98,62 @@ function allergensLabel(tags) {
   return list.length ? list.join(', ') : '';
 }
 
+/* Tracce, additivi, ingredienti e punteggi di Open Food Facts: se la fonte
+   non li dichiara restano vuoti (o null per NOVA), senza valori inventati. */
+function offTagList(tags, format) {
+  var list = (Array.isArray(tags) ? tags : []).slice(0, 20).map(function (tag) {
+    var key = String(tag || '').replace(/^[a-z]{2}:/i, '').trim();
+    return key ? format(key) : '';
+  }).filter(Boolean);
+  return list.join(', ');
+}
+
+function offTracesLabel(product) {
+  var tags = offTagList(product && product.traces_tags, function (key) {
+    return ALLERGENS_IT[key.toLowerCase()] || key.toLowerCase();
+  });
+  if (tags) return tags.slice(0, 350);
+  var direct = String((product && product.traces) || '').trim();
+  if (!direct) return '';
+  var mapped = direct.split(/[,;]+/).map(function (part) {
+    var raw = part.trim();
+    var key = raw.replace(/^[a-z]{2}:/i, '').trim().toLowerCase();
+    return key && ALLERGENS_IT[key] ? ALLERGENS_IT[key] : raw;
+  }).filter(Boolean).join(', ');
+  return mapped.slice(0, 350);
+}
+
+function offAdditivesLabel(product) {
+  var tags = offTagList(product && product.additives_tags, function (key) {
+    var lower = key.toLowerCase();
+    return /^e\d+[a-z]?$/.test(lower) ? lower.toUpperCase() : key.replace(/-/g, ' ');
+  });
+  if (tags) return tags.slice(0, 300);
+  return String((product && product.additives) || '').trim().slice(0, 300);
+}
+
+function offGrade(value, allowF) {
+  var grade = String(value || '').trim().toLowerCase();
+  return (allowF ? /^[a-f]$/ : /^[a-e]$/).test(grade) ? grade.toUpperCase() : '';
+}
+
+function offNova(value) {
+  var number = Number(value);
+  return Number.isInteger(number) && number >= 1 && number <= 4 ? number : null;
+}
+
+function offExtras(product) {
+  var p = product && typeof product === 'object' ? product : {};
+  return {
+    traces: offTracesLabel(p),
+    additives: offAdditivesLabel(p),
+    ingredients: String(p.ingredients_text_it || p.ingredients_text || '').trim().slice(0, 2000),
+    nutriScore: offGrade(p.nutriscore_grade || p.nutrition_grades),
+    nova: offNova(p.nova_group),
+    greenScore: offGrade(p.ecoscore_grade || p.environmental_score_grade, true)
+  };
+}
+
 /* Voce alimento uniforme per il client, qualunque sia la fonte. */
 function offProductToFood(product) {
   var n = (product && product.nutriments) || {};
@@ -108,6 +164,7 @@ function offProductToFood(product) {
   var sodiumG = numOrNull(n['sodium_100g']);
   var kcal = numOrNull(n['energy-kcal_100g']);
   if (kcal == null && numOrNull(n['energy_100g']) != null) kcal = Math.round(Number(n['energy_100g']) / 4.184);
+  var extras = offExtras(product);
   return {
     id: code,
     source: 'off',
@@ -122,6 +179,12 @@ function offProductToFood(product) {
     sugar: numOrNull(n['sugars_100g']),
     sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
     allergens: allergensLabel(product && product.allergens_tags),
+    traces: extras.traces,
+    additives: extras.additives,
+    ingredients: extras.ingredients,
+    nutriScore: extras.nutriScore,
+    nova: extras.nova,
+    greenScore: extras.greenScore,
     sourceUrl: code ? 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code) : ''
   };
 }
@@ -144,7 +207,7 @@ async function openFoodFactsSearchOnce(query, extraParams) {
     url.searchParams.set('langs', 'it,en');
     url.searchParams.set('page_size', '15');
   }
-  url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags');
+  url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags,traces_tags,traces,additives_tags,additives,ingredients_text,ingredients_text_it,nutriscore_grade,nova_group,ecoscore_grade,environmental_score_grade');
   const data = await requestJson(url.toString(), { headers: { 'User-Agent': appAgent(), 'Accept': 'application/json' } });
   const rows = Array.isArray(data && data.products) ? data.products : (Array.isArray(data && data.hits) ? data.hits : []);
   return rows.map(offProductToFood).filter(function (food) {
@@ -326,7 +389,7 @@ async function searchOpenFoodFacts(query) {
     url.searchParams.set('json', '1');
     url.searchParams.set('page_size', '12');
     url.searchParams.set('lc', 'it');
-    url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags');
+    url.searchParams.set('fields', 'code,product_name,product_name_it,generic_name,brands,categories,nutriments,allergens_tags,traces_tags,traces,additives_tags,additives,ingredients_text,ingredients_text_it,nutriscore_grade,nova_group,ecoscore_grade,environmental_score_grade');
     const data = await requestJson(url.toString(), { headers: { 'User-Agent': appAgent(), 'Accept': 'application/json' } });
     const products = Array.isArray(data && data.products) ? data.products : [];
     return products.map((product) => {
@@ -335,6 +398,7 @@ async function searchOpenFoodFacts(query) {
       const code = String(product.code || product._id || product.id || '').trim();
       const name = String(product.product_name_it || product.product_name || product.generic_name || 'Alimento senza nome').trim();
       const sodiumG = numOrNull(n['sodium_100g']);
+      const extras = offExtras(product);
       return {
         id: code || name,
         source: 'off',
@@ -348,6 +412,12 @@ async function searchOpenFoodFacts(query) {
         fiber: numOrNull(n['fiber_100g']),
         sugar: numOrNull(n['sugars_100g']),
         sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
+        traces: extras.traces,
+        additives: extras.additives,
+        ingredients: extras.ingredients,
+        nutriScore: extras.nutriScore,
+        nova: extras.nova,
+        greenScore: extras.greenScore,
         sourceUrl: code ? 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code) : ''
       };
     });
@@ -1054,6 +1124,7 @@ async function searchOpenFoodFactsByBarcode(barcode) {
     const n = (p && p.nutriments) || {};
     const numOrNull = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
     const sodiumG = numOrNull(n['sodium_100g']);
+    const extras = offExtras(p);
     return {
       id: String(p.code || code),
       source: 'off',
@@ -1068,6 +1139,12 @@ async function searchOpenFoodFactsByBarcode(barcode) {
       sugar: numOrNull(n['sugars_100g']),
       sodium: sodiumG == null ? null : Math.round(sodiumG * 1000),
       allergens: String(p.allergens || '').trim().slice(0, 350),
+      traces: extras.traces,
+      additives: extras.additives,
+      ingredients: extras.ingredients,
+      nutriScore: extras.nutriScore,
+      nova: extras.nova,
+      greenScore: extras.greenScore,
       sourceUrl: 'https://world.openfoodfacts.org/product/' + encodeURIComponent(code),
       barcode: code
     };

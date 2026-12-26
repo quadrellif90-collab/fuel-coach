@@ -2319,6 +2319,20 @@
   }
 
   /* ===================== vista: alimenti ===================== */
+  function foodFactsHtml(food) {
+    var f = food && typeof food === 'object' ? food : {};
+    var lines = [];
+    if (f.traces) lines.push('<b>Tracce:</b> ' + esc(f.traces));
+    if (f.additives) lines.push('<b>Additivi:</b> ' + esc(f.additives));
+    if (f.ingredients) lines.push('<b>Ingredienti:</b> ' + esc(f.ingredients));
+    var scores = [];
+    if (f.nutriScore) scores.push('<b>Nutri-Score:</b> ' + esc(f.nutriScore));
+    if (f.nova != null && f.nova !== '') scores.push('<b>NOVA:</b> ' + esc(f.nova));
+    if (f.greenScore) scores.push('<b>Green-Score:</b> ' + esc(f.greenScore));
+    if (scores.length) lines.push(scores.join(' · '));
+    return lines.length ? lines.map(function (line) { return '<div class="hint">' + line + '</div>'; }).join('') : '';
+  }
+
   function renderAlimenti() {
     var host = $('#view-alimenti');
     var q = (UI.foodQ || '').toLowerCase().trim();
@@ -2357,8 +2371,9 @@
           return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || food.source || '') + ' · ' + esc(food.dataType || '') + '</div>' +
             '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
             (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') +
-            (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
-            '<div class="row wrap"><a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte</a>' +
+            (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div>' +
+            foodFactsHtml(food) + '</div>' +
+            '<div class="row wrap"><a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Scheda prodotto</a>' +
             (imported ? '<span class="chip">Già importato</span>' : (complete ? '<button class="btn primary sm" data-food-import="' + index + '">Importa</button>' : '<span class="chip warn">Macro incompleti</span>')) + '</div></article>';
         }).join(''));
 
@@ -2387,13 +2402,15 @@
     var food = foodById(id);
     if (!food) return;
     var src = food.source || {};
+    var srcUrl = src.url || food.sourceUrl || '';
     openModal('<div class="row between"><div><span class="chip">Profilo alimento</span><h2 style="margin-top:8px">' + esc(food.name) + '</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
       '<p class="hint">Valori per 100 g, salvo diversa indicazione della fonte.</p>' +
       '<div class="source-panel"><b>Provenienza</b><div>' + esc(src.label || 'Inserito manualmente — fonte non dichiarata') + '</div>' +
       (src.type === 'USDA' ? '<div class="hint">Tipo dataset: ' + esc(src.dataType || 'n/d') + ' · ID: ' + esc(src.id || '') + '</div>' : '') +
-      (src.url ? '<a href="' + safeHref(src.url) + '" target="_blank" rel="noopener noreferrer">Apri fonte originale</a>' : '') +
+      (srcUrl ? '<a href="' + safeHref(srcUrl) + '" target="_blank" rel="noopener noreferrer">Apri scheda del prodotto</a>' : '') +
       '<div class="hint">' + (src.verified ? 'Verificato dal coach' : 'Non verificato: controlla alimento, preparazione e unità prima di usarlo') + '</div></div>' +
+      foodFactsHtml(food) +
       '<div class="grid g3">' +
       field('Fibre (g)', '<input class="input num" id="foodFiber" type="number" min="0" step="0.1" value="' + (food.fiber == null ? '' : esc(food.fiber)) + '" placeholder="n/d">') +
       field('Zuccheri (g)', '<input class="input num" id="foodSugar" type="number" min="0" step="0.1" value="' + (food.sugar == null ? '' : esc(food.sugar)) + '" placeholder="n/d">') +
@@ -2477,6 +2494,13 @@
       fiber: data.fiber,
       sugar: data.sugar,
       sodium: data.sodium,
+      traces: data.traces || '',
+      additives: data.additives || '',
+      ingredients: data.ingredients || '',
+      nutriScore: data.nutriScore || '',
+      nova: data.nova == null ? null : data.nova,
+      greenScore: data.greenScore || '',
+      barcode: data.barcode || (isOff ? String(remoteId) : ''),
       scale: true,
       source: {
         type: isOff ? 'OpenFoodFacts' : 'USDA',
@@ -4710,7 +4734,19 @@
             // Add to foods if not already present
             var existing = S.foods.find(function (f) { return f.id === p.id || (f.barcode && f.barcode === p.barcode); });
             if (!existing) {
-              S.foods.push(Object.assign({}, p, { scale: true, source: { type: 'openfoodfacts', label: 'Open Food Facts (barcode)', verified: false } }));
+              S.foods.push(Object.assign({}, p, {
+                barcode: p.barcode || code,
+                scale: true,
+                source: {
+                  type: 'openfoodfacts',
+                  label: 'Open Food Facts',
+                  id: p.barcode || p.id,
+                  dataType: p.dataType,
+                  url: p.sourceUrl,
+                  basis: 'per 100 g',
+                  verified: false
+                }
+              }));
               save();
             }
             // Auto-fill search
