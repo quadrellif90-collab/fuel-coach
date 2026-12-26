@@ -165,7 +165,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio |
-| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
+| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riepilogo in testo scaricabile con «Scarica riepilogo» (versione, data, righe dello stato con etichetta, esito, valore e soglia, quote e contatto di sicurezza; senza dati personali né segreti e senza toccare l’archivio), riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
 ### Inviti per gli atleti

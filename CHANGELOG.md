@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.159.0
+
+- **Riepilogo del Sistema in testo**: nella scheda Sistema dell’amministrazione compare il pulsante «Scarica riepilogo» (`extras-admin.js`: `summaryCard()`, `summaryText(system, quotas, now)`, comando `data-admin-system="summary-download"`), che compone al clic un file `fuel-coach-riepilogo-sistema.txt` con versione, data, righe dello stato (etichetta, esito, valore, soglia), sezione Quote (usato, tetto, percentuale, esito) e sezione Contatto di sicurezza (configurato/non configurato, origine, recapito). Legge solo i dati già letti dal pannello, senza dati personali né segreti, senza chiamare il server e senza modificare l’archivio; se lo stato non è ancora stato letto, il pulsante lo dice («Stato del sistema non ancora letto: riprova tra poco»). Nessuna rotta nuova.
+- Prove: nuova `test/system-summary.test.js` (testo completo e stato non letto, pulsante e messaggio, scaricamento del file, nessuna chiamata al server, archivio intatto); `Docs/ADMIN.md` e `README.md` aggiornati.
+
 ## 5.158.0
 
 - **Settimana dell’atleta**: nella barra dell’atleta compare la scheda «Settimana» (`extras.js`: `X.athleteTabs`, `tabSettimana(a)`, `view.weekOffset` e il comando `data-x-week`), una schermata in sola lettura che si apre dalla navigazione dell’atleta. In cima la settimana scelta dal lunedì alla domenica con le frecce «Settimana precedente» e «Settimana successiva» e tre riquadri con peso medio, sonno medio e aderenza al piano dai check-in dell’atleta (alta 3, media 2, bassa 1 su 3 → percentuale; fuori i check-in del coach e delle altre settimane); sotto il grafico a barre dei pasti registrati giorno per giorno, l’elenco delle attività sincronizzate della settimana e in fondo l’idratazione media giornaliera sui sette giorni. Legge solo l’archivio dell’atleta collegato senza modificarlo e senza chiamare il server; stati vuoti con «nessun dato» e nessuno scorrimento orizzontale da 320 px. `app.css`: regole `week-*` nel blocco delle schede dell’atleta, comandi da 44 px, soli token del tema Pedale.

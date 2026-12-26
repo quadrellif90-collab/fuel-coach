@@ -143,7 +143,76 @@
     }).join('') + '</div><button type="button" class="btn" data-admin-system="verify-providers">Verifica GitHub e dominio Resend</button>');
   }
 
-  function pane() { return providersCard() + statusCard() + contactCard() + quotasCard() + repairsCard(); }
+  /* Riepilogo del Sistema in testo: solo stato, quote e contatto di sicurezza,
+     senza dati personali né segreti. Si compone al clic dal contenuto già letto
+     dal pannello e non tocca l'archivio. */
+  function summaryText(system, quotas, now) {
+    var s = system && typeof system === 'object' ? system : {};
+    var q = quotas && typeof quotas === 'object' ? quotas : {};
+    var rows = list(s.rows);
+    var quotaRows = list(q.rows);
+    var versionRow = rows.filter(function (row) { return row && row.key === 'versione'; })[0];
+    var version = String(s.version || (versionRow && versionRow.value) || 'non dichiarata');
+    var stamp = new Date(Number(now) || Date.now()).toISOString();
+    function field(value) {
+      return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    }
+    var lines = [
+      'Fuel Coach — Riepilogo del Sistema',
+      'Versione: ' + field(version),
+      'Data: ' + stamp,
+      '',
+      'Stato del sistema'
+    ];
+    if (rows.length) {
+      rows.forEach(function (row) {
+        if (!row) return;
+        lines.push('- Etichetta: ' + field(row.label || row.key || 'Voce') +
+          ' · Esito: ' + field(row.state || 'non dichiarato') +
+          ' · Valore: ' + field(row.value) +
+          ' · Soglia: ' + field(row.hint || '—'));
+      });
+    } else {
+      lines.push('- Stato del sistema non letto');
+    }
+    lines.push('', 'Quote');
+    if (quotaRows.length) {
+      quotaRows.forEach(function (row) {
+        if (!row) return;
+        lines.push('- ' + field(row.label || row.key || 'Quota') + ': ' +
+          field(row.used == null ? 0 : row.used) + ' di ' + field(row.max == null ? '—' : row.max) +
+          ' (' + field(row.percent == null ? 0 : row.percent) + '%)' +
+          ' · Esito: ' + field(row.state || 'non dichiarato'));
+      });
+    } else {
+      lines.push('- Quote non lette');
+    }
+    lines.push('', 'Contatto di sicurezza');
+    var contact = s.securityContact && typeof s.securityContact === 'object' ? s.securityContact : {};
+    var source = field(contact.source || 'none');
+    var sourceLabel = source === 'archive' ? 'archivio' : (source === 'env' ? 'ambiente' : 'nessuno');
+    if (contact.configured) {
+      lines.push('Stato: configurato');
+      lines.push('Origine: ' + sourceLabel);
+      lines.push('Recapito: ' + field(contact.contact || ''));
+    } else {
+      lines.push('Stato: non configurato');
+      lines.push('Origine: ' + sourceLabel);
+      lines.push('Recapito: —');
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  function summaryCard() {
+    var ready = !!data.system;
+    return card('Riepilogo del Sistema',
+      '<p class="hint" id="systemSummaryHint">' + (ready
+        ? 'Scarica un file di testo con versione, data, righe dello stato (etichetta, esito, valore, soglia), quote e contatto di sicurezza. Nessun dato personale né segreto.'
+        : 'Stato del sistema non ancora letto: riprova appena la lettura è pronta.') + '</p>' +
+      '<div class="staff-actions"><button type="button" class="btn sm" data-admin-system="summary-download" aria-describedby="systemSummaryHint">Scarica riepilogo</button></div>');
+  }
+
+  function pane() { return providersCard() + statusCard() + summaryCard() + contactCard() + quotasCard() + repairsCard(); }
 
   /* Il documento arriva in markdown: si legge come un documento, non con i
      marcatori a vista. Prima si sfugge tutto il testo — il documento non può
@@ -243,6 +312,24 @@
       });
       return;
     }
+    if (action === 'summary-download') {
+      if (!data.system) {
+        X.toast('Stato del sistema non ancora letto: riprova tra poco', true);
+        return;
+      }
+      var text = summaryText(data.system, data.quotas);
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'fuel-coach-riepilogo-sistema.txt';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      X.toast('Riepilogo del Sistema scaricato');
+      return;
+    }
     if (action === 'quota-preview') {
       var input = document.getElementById('quotaAthletes');
       var wanted = Number(input && input.value);
@@ -278,6 +365,7 @@
     load: load,
     handoffPane: handoffPane,
     loadHandoff: loadHandoff,
+    summaryText: summaryText,
     /* Si riparte da zero quando si apre di nuovo il pannello: una casella
        spuntata in una visita precedente non deve restare spuntata. */
     reset: function () { data = { system: null, quotas: null, repairs: null, handoff: null, errors: {}, chosen: {}, limit: 0 }; }
