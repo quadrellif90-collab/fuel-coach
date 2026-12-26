@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.161.0';
+let APP_VERSION = '5.162.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3756,7 +3756,7 @@ const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'grou
 /* Le stesse regole del salvataggio intero: ciò che nasce dagli endpoint
    dedicati (note, check-in, salute, token) resta quello del server. */
 function preserveAthlete(a, p, sess) {
-  ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'diaryOps', 'fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
+  ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'weeklyCoachNotes', 'diaryOps', 'fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
   a.coachingIntro = p.coachingIntro || '';
   a.planRevision = Number(p.planRevision) || 0;
   a.notes = mergeList(a.notes, p.notes);
@@ -3814,7 +3814,7 @@ function sanitizeNewAthlete(a, sess) {
   delete a.oauth1;
   /* SEC-04/05/06: un atleta nuovo via stato non nasce con gara approvata,
      decisione, salute, test o storico server-owned già scritti. */
-  ['raceStrategies','weeklyReviews','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
+  ['raceStrategies','weeklyReviews','weeklyCoachNotes','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
   delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {

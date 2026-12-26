@@ -5,6 +5,7 @@ const D = require('../diary.js');
 const nutritionBook = require('../nutrition.js');
 const sweatBook = require('../sweat.js');
 const commsBook = require('../comms.js');
+const access = require('../access');
 const id = prefix => prefix + '_' + crypto.randomBytes(8).toString('hex');
 const list = value => Array.isArray(value) ? value : [];
 
@@ -24,7 +25,7 @@ function publicSummary(ctx, a) {
   const currentPlan = C.planSnapshot(ctx.state, a);
   const history = list(a.planHistory);
   const last = history[history.length - 1];
-  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sweatTests: list(a.sweatTests), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
+  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sweatTests: list(a.sweatTests), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', weeklyCoachNotes: list(a.weeklyCoachNotes), confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
 }
 async function handle(ctx) {
   if (!/^\/api\/coaching(?:\/|$)/.test(ctx.pathname)) return false;
@@ -117,6 +118,20 @@ async function handle(ctx) {
   } else if (ctx.pathname === '/api/coaching/intro' && method === 'POST') {
     if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo il coach modifica le istruzioni' });
     changes = { coachingIntro: String(body.text || '').trim().slice(0, 1000) }; action = 'coaching.intro';
+  } else if (ctx.pathname === '/api/coaching/week-note' && method === 'POST') {
+    /* Nota settimanale del coach: una per settimana (lunedì–domenica), in sola
+       lettura per l'atleta nella schermata Settimana. Vuota toglie la nota e
+       non tocca piano, diario o check-in. */
+    if (!access.canWeeklyDecision(ctx.role)) return ctx.json(ctx.res, 403, { error: 'la nota settimanale spetta al coach', code: 'weekly-note-coach-required' });
+    const cleaned = C.cleanWeekNote(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const others = list(a.weeklyCoachNotes).filter(row => row && row.week !== cleaned.value.week);
+    changes = {
+      weeklyCoachNotes: cleaned.value.text
+        ? others.concat({ week: cleaned.value.week, text: cleaned.value.text, by: ctx.identity, at: Date.now() }).sort((x, y) => String(x.week).localeCompare(String(y.week)))
+        : others
+    };
+    action = cleaned.value.text ? 'coaching.week-note' : 'coaching.week-note.delete';
   } else if (ctx.pathname === '/api/coaching/review' && method === 'POST') {
     /* Come è andata la seduta: lo registra l'atleta, perché è il suo sforzo
        percepito; il coach lo legge accanto ai file caricati. */

@@ -51,6 +51,33 @@ test('HTTP: cinque esperimenti, isolamento, salvataggio coach e riavvio', { time
   assert.equal((await request('POST', '/api/coaching/intro', athlete, { text: 'forged' })).status, 403);
   const before = await request('GET', '/api/state', coach);
   assert.equal((await request('POST', '/api/coaching/intro', coach, { athleteId: a.id, text: 'Benvenuto: scrivimi nei Messaggi.' })).status, 200);
+  /* Nota settimanale del coach: una per settimana, la scrive solo il coach,
+     resta sul solo atleta e non tocca piano, diario o check-in. */
+  const noteBefore = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === a.id);
+  let wr = await request('POST', '/api/coaching/week-note', coach, { athleteId: a.id, week: '2026-12-23', text: '  Tieni alta l’idratazione questa settimana.  ' });
+  assert.equal(wr.status, 200);
+  assert.equal(wr.body.weeklyCoachNotes.length, 1);
+  assert.equal(wr.body.weeklyCoachNotes[0].week, '2026-12-21');
+  assert.equal(wr.body.weeklyCoachNotes[0].text, 'Tieni alta l’idratazione questa settimana.');
+  assert.equal((await request('POST', '/api/coaching/week-note', athlete, { athleteId: a.id, week: '2026-12-21', text: 'forged' })).status, 403);
+  assert.equal((await request('POST', '/api/coaching/week-note', coach, { athleteId: a.id, week: 'non-valida', text: 'x' })).status, 400);
+  assert.equal((await request('POST', '/api/coaching/week-note', coach, { athleteId: a.id, week: '2026-12-21', text: 'x'.repeat(501) })).status, 400);
+  wr = await request('POST', '/api/coaching/week-note', coach, { athleteId: a.id, week: '2026-12-21', text: 'Nota aggiornata' });
+  assert.equal(wr.status, 200);
+  assert.equal(wr.body.weeklyCoachNotes.length, 1);
+  assert.equal(wr.body.weeklyCoachNotes[0].text, 'Nota aggiornata');
+  const noteAfter = (await request('GET', '/api/state', coach)).body.athletes.find(row => row.id === a.id);
+  assert.deepEqual(noteAfter.week, noteBefore.week);
+  assert.deepEqual(noteAfter.foodLog, noteBefore.foodLog);
+  assert.deepEqual(noteAfter.log, noteBefore.log);
+  assert.equal(noteAfter.weeklyCoachNotes.length, 1);
+  const ownAthlete = await request('GET', '/api/state', athlete);
+  assert.equal(ownAthlete.status, 200);
+  assert.equal(ownAthlete.body.athletes[0].weeklyCoachNotes[0].text, 'Nota aggiornata');
+  const otherAthlete = await request('GET', '/api/state', second);
+  assert.equal(otherAthlete.status, 200);
+  assert.equal((otherAthlete.body.athletes[0].weeklyCoachNotes || []).length, 0);
+  assert.equal((await request('GET', '/api/coaching?athleteId=' + a.id, second)).status, 403);
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: env.TZ || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   let r = await request('POST', '/api/coaching/fuel', athlete, { date, sport: 'ciclismo', duration: 90, carbsPerHour: 60, symptoms: 0, products: 'Prova demo' });
   assert.equal(r.status, 200); assert.equal(r.body.fuelTrials.length, 1);
@@ -75,10 +102,13 @@ test('HTTP: cinque esperimenti, isolamento, salvataggio coach e riavvio', { time
   assert.equal(r.body.planHistory.length, 1);
   assert.equal(r.body.planRequests[0].status, 'resolved');
   assert.equal(r.body.fuelTrials.length, 1);
+  assert.equal(r.body.weeklyCoachNotes[0].text, 'Nota aggiornata');
   assert.ok(r.body.readiness.every(row => row.ok));
   await stop(); await start();
   r = await request('GET', '/api/coaching', await login(local.auth[a.id].user, firstPass));
   assert.equal(r.body.planHistory[0].reason, 'Prima settimana concordata');
   assert.equal(r.body.fuelTrials[0].symptoms, 0);
   assert.equal(r.body.planRequests[0].reply, 'Concordiamo l’alternativa nei Messaggi.');
+  assert.equal(r.body.weeklyCoachNotes[0].text, 'Nota aggiornata');
+  assert.equal(r.body.weeklyCoachNotes.length, 1);
 });

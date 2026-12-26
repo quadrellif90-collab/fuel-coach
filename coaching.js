@@ -35,6 +35,25 @@
     if (reason === 'altro' && !note) return { error: 'descrivi la difficoltà' };
     return { value: { date: date, reason: reason, note: note } };
   }
+  /* Lunedì della settimana della data (AAAA-MM-GG), in UTC come il piano e le
+     altre settimane del prodotto. Accetta anche una data qualsiasi della
+     settimana e la riporta al lunedì. */
+  function weekStart(date) {
+    var value = String(date == null ? '' : date).slice(0, 10);
+    if (!isDate(value)) return '';
+    var d = new Date(value + 'T12:00:00Z');
+    return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+  }
+  /* Nota settimanale del coach: una per settimana, massimo 500 caratteri.
+     Vuota toglie la nota; il testo viene ripulito dagli spazi ai bordi. */
+  function cleanWeekNote(body, today) {
+    body = body || {};
+    var week = weekStart(body.week || today);
+    if (!week) return { error: 'scegli la settimana della nota' };
+    var note = String(body.text == null ? '' : body.text).trim();
+    if (note.length > 500) return { error: 'la nota settimanale può avere al massimo 500 caratteri' };
+    return { value: { week: week, text: note } };
+  }
   function planSnapshot(state, a) {
     var used = {};
     Object.keys(a.overrides || {}).forEach(function (k) { var item = a.overrides[k]; if (item) used[item.foodId] = true; });
@@ -392,5 +411,5 @@
     return { days: days, count: count, same: count === 0 };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence, pastWeeks: pastWeeks, weekCompare: weekCompare };
+  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, weekStart: weekStart, cleanWeekNote: cleanWeekNote, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence, pastWeeks: pastWeeks, weekCompare: weekCompare };
 });

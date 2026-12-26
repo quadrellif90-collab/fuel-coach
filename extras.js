@@ -1153,6 +1153,15 @@
       return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
     }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
 
+    var coachNotes = Array.isArray(a.weeklyCoachNotes) ? a.weeklyCoachNotes : [];
+    var coachNote = '';
+    for (var n = 0; n < coachNotes.length; n += 1) {
+      if (coachNotes[n] && String(coachNotes[n].week || '') === monday && String(coachNotes[n].text || '').trim()) {
+        coachNote = String(coachNotes[n].text).trim();
+        break;
+      }
+    }
+
     var mondayLabel = X.dateLabel(monday) || monday;
     var sundayLabel = X.dateLabel(sunday) || sunday;
     var yearText = monday.slice(0, 4) === sunday.slice(0, 4)
@@ -1246,7 +1255,15 @@
         '<div class="week-hydration-values"><b class="week-hydration-value">' + (stats.hydrationTotal > 0 ? esc(litres(stats.hydrationTotal / 7)) + ' L / giorno' : 'nessun dato') + '</b>' + hydrationDelta + '</div>' +
       '</div></section>';
 
-    return summary + mealsCard + activitiesCard + hydrationCard;
+    var coachNoteCard = '<section class="card week-coach-note-card" aria-labelledby="weekCoachNoteTitle">' +
+      '<div class="card-head"><div><h2 id="weekCoachNoteTitle">Nota settimanale del coach</h2>' +
+        '<div class="hint">Per la settimana scelta, in sola lettura.</div></div></div>' +
+      (coachNote
+        ? '<p class="week-coach-note-text">' + esc(coachNote) + '</p>'
+        : '<p class="hint">Nessuna nota del coach per questa settimana.</p>') +
+      '</section>';
+
+    return summary + coachNoteCard + mealsCard + activitiesCard + hydrationCard;
   }
 
   /* ---- viste del coach: gli stessi dati dell'atleta, in sola lettura ----

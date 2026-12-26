@@ -33,10 +33,12 @@ test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lett
   assert.match(extras, /data-x-week-export="1"/);
   assert.match(tabSettimana, /Esporta settimana CSV/);
   assert.match(extras, /closest\('\[data-x-week-export\]'\)/);
+  assert.match(tabSettimana, /Nota settimanale del coach/);
+  assert.match(tabSettimana, /weeklyCoachNotes/);
   assert.doesNotMatch(tabSettimana, /\sstyle="/, 'la scheda scrive stili a mano');
   assert.doesNotMatch(tabSettimana, /\bapi\(/, 'la scheda non deve chiamare il server');
   assert.doesNotMatch(tabSettimana, /\bstate\(\)/, 'la scheda legge solo l’atleta collegato');
-  assert.doesNotMatch(tabSettimana, /data-act=|<input|<select|<form/, 'la scheda è in sola lettura');
+  assert.doesNotMatch(tabSettimana, /data-act=|<input|<select|<form|<textarea/, 'la scheda è in sola lettura');
   assert.doesNotMatch(tabSettimana, /<table\b/i);
   const statsAt = extras.indexOf('  function weekStats(a, monday) {');
   const statsTo = extras.indexOf('  function tabSettimana(a) {');
@@ -49,6 +51,8 @@ test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lett
 
 test('la scheda ha il vetro del tema, comandi da 44 px e nessuno scorrimento orizzontale', function () {
   assert.match(css, /\.week-card,\.week-hydration-card\{min-width:0\}/);
+  assert.match(css, /\.week-coach-note-card\{min-width:0\}/);
+  assert.match(css, /\.week-coach-note-text\{[^}]*white-space:pre-wrap[^}]*overflow-wrap:anywhere/);
   assert.match(css, /\.week-arrow\{[^}]*width:44px[^}]*min-height:44px/);
   assert.match(css, /\.week-summary\{margin-bottom:0\}/);
   assert.match(css, /\.week-chart-bar\{fill:var\(--accent\)\}/);
@@ -101,6 +105,10 @@ function createUi() {
       { id: 'act2', date: '2026-12-28', name: 'Allenamento segreto', sport: 'corsa', duration: 30 }
     ],
     notes: [],
+    weeklyCoachNotes: [
+      { week: '2026-12-21', text: 'Nota di questa settimana' },
+      { week: '2026-12-14', text: 'Nota della settimana passata' }
+    ],
     wellness: [],
     integrations: { strava: { connected: false } }
   };
@@ -110,7 +118,8 @@ function createUi() {
     foodLog: [{ id: 'x1', date: '2026-12-21', meal: 'Pasto segreto', kcal: 900 }],
     hydration: [{ date: '2026-12-21', amount: 9000 }],
     activities: [{ id: 'x2', date: '2026-12-22', name: 'Attività segreta', sport: 'corsa', duration: 30 }],
-    notes: [], wellness: []
+    notes: [], wellness: [],
+    weeklyCoachNotes: [{ week: '2026-12-21', text: 'Nota riservata dell’altro' }]
   };
   const state = { athletes: [athlete, other], notifications: [], nutritionReviews: [], foods: [] };
   const listeners = {};
@@ -390,6 +399,32 @@ test('Settimana: esporta in CSV i sette giorni con i valori e lascia vuoti i man
   assert.doesNotMatch(nextCsv, /2026-12-21/);
   assert.equal(ui.apiCalls(), 0);
   assert.equal(JSON.stringify(ui.athlete), before);
+});
+
+test('Settimana: mostra la nota settimanale del coach della settimana scelta in sola lettura', function () {
+  const ui = createUi();
+  const before = JSON.stringify(ui.athlete);
+  const html = ui.render('settimana');
+
+  assert.match(html, /Nota settimanale del coach/);
+  assert.match(html, /class="week-coach-note-text">Nota di questa settimana<\/p>/);
+  assert.doesNotMatch(html, /Nota della settimana passata/);
+  assert.doesNotMatch(html, /Nota riservata dell’altro/);
+  assert.doesNotMatch(html, /<textarea[^>]*coachingWeekNote/);
+
+  ui.clickWeek(-1);
+  const previous = ui.render('settimana');
+  assert.match(previous, /data-week-start="2026-12-14" data-week-end="2026-12-20"/);
+  assert.match(previous, /class="week-coach-note-text">Nota della settimana passata<\/p>/);
+  assert.doesNotMatch(previous, /Nota di questa settimana/);
+
+  ui.clickWeek(2);
+  const future = ui.render('settimana');
+  assert.match(future, /Nessuna nota del coach per questa settimana\./);
+  assert.doesNotMatch(future, /Nota di questa settimana|Nota della settimana passata/);
+
+  assert.equal(ui.apiCalls(), 0);
+  assert.equal(JSON.stringify(ui.athlete), before, 'l’archivio dell’atleta non cambia');
 });
 
 test('Settimana: senza dati scarica comunque l’intestazione e lo dice', function () {

@@ -5,6 +5,12 @@
   if (!FC || !X || !C) return;
   var esc = X.esc, api = FC.util.api;
   var list = function (v) { return Array.isArray(v) ? v : []; };
+  var noteWeekOffset = Object.create(null);
+  function shiftIso(date, days) {
+    var parts = String(date || '').split('-').map(Number);
+    var d = new Date(Date.UTC(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + (Number(days) || 0)));
+    return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+  }
   function button(action, label, a, extra) { return '<button class="btn sm" data-coaching="' + action + '" data-coaching-athlete="' + esc(a.id) + '"' + (extra || '') + '>' + esc(label) + '</button>'; }
   function card(title, body) { return '<section class="card"><div class="card-head"><h2>' + title + '</h2></div>' + body + '</section>'; }
   function field(label, id, type, value, more) { return '<label class="field"><span>' + label + '</span><input class="input" id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value == null ? '' : value) + '"' + (more || '') + '></label>'; }
@@ -167,7 +173,40 @@
       '<p class="hint">' + esc(state.done) + ' di ' + esc(state.total) + ' completati.</p>');
   }
   function staffPanel(a) {
-    return (window.FCProductView ? FCProductView.weekly(a, true) + FCProductView.races(a, true) : '') + requestCard(a, true) + versionsCard(a, true) + reviewCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
+    var product = window.FCProductView ? FCProductView.weekly(a, true) : '';
+    var races = window.FCProductView ? FCProductView.races(a, true) : '';
+    return product + weekNoteCard(a) + races + requestCard(a, true) + versionsCard(a, true) + reviewCard(a, true) + '<details class="card"><summary>Primo accesso e prove dell’atleta</summary><p class="hint">Completa il benvenuto, poi verifica la settimana prima di creare l’invito.</p>' + button('intro-edit', 'Istruzioni di benvenuto', a) + ' ' + button('preview', 'Verifica primo accesso', a) + fuelCard(a, true) + confidenceCard(a) + '</details>';
+  }
+  /* Nota settimanale del coach: si scrive o si modifica dalla scheda
+     dell'atleta scegliendo la settimana; l'atleta la legge in sola lettura
+     nella schermata Settimana. Non tocca piano, diario o check-in. */
+  function weekNoteCard(a) {
+    var base = C.weekStart(X.today());
+    var offset = Number(noteWeekOffset[a.id]) || 0;
+    var monday = shiftIso(base, offset * 7);
+    var sunday = shiftIso(monday, 6);
+    var row = list(a.weeklyCoachNotes).filter(function (n) { return n && n.week === monday; })[0] || null;
+    var text = row && row.text ? String(row.text) : '';
+    var label = 'Settimana ' + (X.dateLabel(monday) || monday) + ' – ' + (X.dateLabel(sunday) || sunday);
+    var state = offset === 0 ? 'questa settimana' : (offset < 0 ? 'settimana passata' : 'settimana futura');
+    var canWrite = ['coach', 'nutricoach', 'admin'].indexOf(FC.getRole ? FC.getRole() : '') >= 0;
+    var nav = '<div class="week-nav" role="group" aria-label="Scegli la settimana della nota">' +
+      '<button type="button" class="btn sm ghost week-arrow" data-coaching="week-note-prev" data-coaching-athlete="' + esc(a.id) + '" aria-label="Settimana precedente">‹</button>' +
+      '<button type="button" class="btn sm ghost week-arrow" data-coaching="week-note-next" data-coaching-athlete="' + esc(a.id) + '" aria-label="Settimana successiva">›</button>' +
+    '</div>';
+    var body = '<div class="row wrap between"><div><b>' + esc(label) + '</b>' +
+      '<div class="hint">' + esc(state) + ' · ' + (text ? 'nota presente' : 'nessuna nota') + '</div></div>' + nav + '</div>';
+    if (!canWrite) {
+      body += text ? '<p class="week-coach-note-text">' + esc(text) + '</p>' : '<p class="hint">Nessuna nota del coach per questa settimana.</p>';
+      return card('Nota settimanale del coach', body);
+    }
+    body += '<p class="hint">La nota compare nella schermata Settimana dell’atleta per la settimana scelta, in sola lettura. Non modifica piano, diario o check-in.</p>' +
+      '<label class="field"><span>Nota per l’atleta (massimo 500 caratteri)</span>' +
+        '<textarea class="input" id="coachingWeekNote" rows="3" maxlength="500">' + esc(text) + '</textarea></label>' +
+      button('week-note-save', text ? 'Aggiorna la nota' : 'Salva la nota', a, ' data-week-note-week="' + esc(monday) + '"') +
+      '<p class="hint">Lascia il campo vuoto e salva per togliere la nota.</p>' +
+      '<p id="coachingError" role="alert" class="err"></p>';
+    return card('Nota settimanale del coach', body);
   }
   document.addEventListener('click', function (event) {
     var el = event.target.closest && event.target.closest('[data-coaching]');
@@ -177,6 +216,11 @@
     if (!a) return;
     var action = el.getAttribute('data-coaching');
     if (action === 'preview') { preview(a); return; }
+    if (action === 'week-note-prev' || action === 'week-note-next') {
+      noteWeekOffset[a.id] = (Number(noteWeekOffset[a.id]) || 0) + (action === 'week-note-prev' ? -1 : 1);
+      X.render();
+      return;
+    }
     if (action === 'request-new') open('Chiedi un adattamento al coach', field('Giorno del piano', 'coachingDate', 'date', X.today()) + '<label class="field"><span>Qual è la difficoltà?</span><select class="input" id="coachingReason">' + Object.keys(C.REASONS).map(function (key) { return '<option value="' + key + '">' + C.REASONS[key] + '</option>'; }).join('') + '</select></label>' + textarea('Spiega cosa ti aiuterebbe', 'coachingNote') + '<p class="hint">La richiesta non cambia automaticamente il piano.</p>', 'request-save', a);
     else if (action === 'request-save') save('POST', 'requests', { athleteId: a.id, date: value('coachingDate'), reason: value('coachingReason'), note: value('coachingNote') }, el);
     else if (action === 'request-reply') {
@@ -224,8 +268,9 @@
     else if (action === 'review-save') save('POST', 'review', { athleteId: a.id, date: value('coachingReviewDate'), rpe: value('coachingReviewRpe'), feeling: value('coachingReviewFeeling'), note: value('coachingReviewNote') }, el);
     else if (action === 'plan-new') open('Registra la versione del piano', textarea('Cosa cambia e perché?', 'coachingPlanReason') + '<p class="hint">Prima salva le modifiche del piano. La versione fotografa la settimana salvata sul server e resta consultabile dall’atleta.</p>', 'plan-save', a);
     else if (action === 'plan-save') save('POST', 'plan-versions', { athleteId: a.id, reason: value('coachingPlanReason'), plan: C.planSnapshot(FC.getState(), a) }, el);
+    else if (action === 'week-note-save') save('POST', 'week-note', { athleteId: a.id, week: el.getAttribute('data-week-note-week'), text: value('coachingWeekNote') }, el);
   });
-  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, fuelingPlanCard: fuelingPlanCard, reviewCard: reviewCard, sweatCard: sweatCard, versionsCard: versionsCard, staffPanel: staffPanel, welcome: welcome, onboardingCard: onboardingCard,
+  window.FCCoaching = { confidenceCard: confidenceCard, requestCard: requestCard, fuelCard: fuelCard, fuelingPlanCard: fuelingPlanCard, reviewCard: reviewCard, sweatCard: sweatCard, versionsCard: versionsCard, staffPanel: staffPanel, weekNoteCard: weekNoteCard, welcome: welcome, onboardingCard: onboardingCard,
     inviteCheck: function (a) { var checks = C.readiness(FC.getState(), a); var missing = checks.filter(function (r) { return !r.ok; }); return '<div class="notice">' + (missing.length ? 'Prima dell’invito: ' + missing.map(function (r) { return esc(r.label); }).join(' · ') : 'I controlli del primo accesso sono completi.') + '<div style="margin-top:8px">' + button('preview', 'Verifica primo accesso', a) + '</div></div>'; }
   };
 })();

@@ -430,7 +430,7 @@
       if (Array.isArray(da.activities)) a.activities = da.activities;
       if (da.weightGoal !== undefined) a.weightGoal = da.weightGoal;
       if (da.carbPeriodization) a.carbPeriodization = da.carbPeriodization;
-      ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (da[key] !== undefined) a[key] = da[key]; });
+      ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'].forEach(function (key) { if (da[key] !== undefined) a[key] = da[key]; });
     });
   }
 
@@ -534,6 +534,7 @@
       if (!Array.isArray(a.wellness)) a.wellness = [];
       if (!Array.isArray(a.assignedRecipes)) a.assignedRecipes = [];
       if (!Array.isArray(a.recipes)) a.recipes = [];
+      if (!Array.isArray(a.weeklyCoachNotes)) a.weeklyCoachNotes = [];
       if (!a.contact || typeof a.contact !== 'object') {
         a.contact = { email: '', whatsapp: '', telegramChatId: '', telegramName: '', pref: { email: false, telegram: false, whatsapp: false, app: true } };
       }
@@ -709,7 +710,7 @@
   FC.acceptCoaching = function (result) {
     var a = athleteById(result.athleteId);
     if (!a) return;
-    var fields = ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'];
+    var fields = ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'];
     var baseline = LOADED && LOADED.athletes && LOADED.athletes[a.id] ? JSON.parse(LOADED.athletes[a.id]) : null;
     fields.forEach(function (key) {
       if (result[key] === undefined) return;
@@ -6346,7 +6347,7 @@
             if (mine.streak) cur.streak = mine.streak;
             if (mine.weightGoal !== undefined) cur.weightGoal = mine.weightGoal;
             if (mine.carbPeriodization) cur.carbPeriodization = mine.carbPeriodization;
-            ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
+            ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

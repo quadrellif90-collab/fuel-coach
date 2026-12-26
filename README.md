@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.161.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.162.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -110,6 +110,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Zone, blocchi e sedute**: `physio.trainingZones` trasforma FTP e soglia cardiaca in watt e battiti per zona (senza test: «dato mancante», non numeri inventati); `calendar.periodizationBlocks` legge un blocco 3:1 settimana per settimana, con lo scarico ogni terza e la gara al posto dell'ultimo scarico; `calendar.sessionLibrary` salva una seduta una volta e la copia su un altro atleta con identificativo e data nuovi, senza toccare l'originale
 - **Chi ha bisogno di me**: nell'Inbox `product.attentionQueue` mette una riga per atleta con gli stessi motivi di `product.attention` (richieste aperte, messaggi da leggere, check-in fermi, peso in calo, FC a riposo, diario incompleto, controlli medici), il più urgente davanti, con i tab da aprire; sotto resta l'elenco completo
 - **Commento sul pasto**: `diary.attachCoachNote` e `POST /api/coaching/meal-note` legano il commento del coach a quel singolo pasto (nota vuota = toglierlo)
+- **Nota settimanale del coach**: `coaching.cleanWeekNote` e `POST /api/coaching/week-note` conservano una nota per atleta e settimana (lunedì–domenica, massimo 500 caratteri; vuota = tolta), scrivibile solo dal coach, nutricoach o amministratore e leggibile dal solo atleta e dallo staff; non modifica piano, diario o check-in. Nella scheda dell'atleta il riquadro «Nota settimanale del coach» sceglie la settimana con frecce precedente/successiva e mostra il testo della settimana scelta
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
 - **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
@@ -122,7 +123,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 ### Viste atleta
 - **Oggi**: box per calorie, idratazione, peso, recupero, allenamenti, messaggi e ricette
 - **Piano**: settimana e giornata con grammature calcolate
-- **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati)
+- **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi

@@ -19,6 +19,19 @@ test('richieste: motivo chiuso e data limitata, altro richiede una spiegazione',
   assert.ok(C.cleanRequest({ reason: 'lavoro', date: '2027-02-01' }, today).error);
   assert.equal(C.cleanRequest({ reason: 'viaggio' }, today).value.date, today);
 });
+test('nota settimanale: settimana al lunedì, massimo 500 caratteri e vuoto per toglierla', () => {
+  assert.equal(C.weekStart('2026-12-23'), '2026-12-21');
+  assert.equal(C.weekStart('2026-12-21'), '2026-12-21');
+  assert.equal(C.weekStart('2027-01-03'), '2026-12-28');
+  assert.equal(C.weekStart('2026-02-30'), '');
+  assert.equal(C.cleanWeekNote({ week: '2026-12-23', text: '  Nota  ' }, today).value.week, '2026-12-21');
+  assert.equal(C.cleanWeekNote({ week: '2026-12-23', text: '  Nota  ' }, today).value.text, 'Nota');
+  assert.equal(C.cleanWeekNote({ week: '2026-12-21', text: '   ' }, today).value.text, '');
+  assert.equal(C.cleanWeekNote({ week: '2026-12-21', text: 'x'.repeat(500) }, today).value.text.length, 500);
+  assert.ok(C.cleanWeekNote({ week: '2026-12-21', text: 'x'.repeat(501) }, today).error);
+  assert.ok(C.cleanWeekNote({ week: 'non-valida', text: 'x' }, today).error);
+  assert.ok(C.cleanWeekNote({ text: 'x' }, today).value.week, 'senza settimana si usa oggi');
+});
 test('la completezza non confonde assenza di dati, dati vecchi e fastidio zero', () => {
   const a = { foodLog: [{ date: today }, { date: today }], activities: [{ date: '2020-01-01' }], metrics: [], fuelTrials: [{ date: today, duration: 90, symptoms: null }] };
   const result = C.confidence(a, today);
@@ -70,6 +83,61 @@ test('permessi: atleta isolato e nessuna versione/risposta/intro scrivibile da a
   const foreign = context('atleta', '/api/coaching', 'GET');
   foreign.params.set('athleteId', foreign.state.athletes[1].id);
   await handle(foreign); assert.equal(foreign.response.status, 403);
+});
+test('nota settimanale: la scrive il coach, resta per atleta e non tocca piano, diario o check-in', async () => {
+  const coach = context('coach', '/api/coaching/week-note', 'POST');
+  coach.identity = 'coach';
+  const a = coach.state.athletes[0];
+  const before = { week: JSON.stringify(a.week), foodLog: JSON.stringify(a.foodLog), log: JSON.stringify(a.log) };
+  coach.body = async () => ({ athleteId: a.id, week: '2026-12-23', text: '  Tieni alta l’idratazione  ' });
+  await handle(coach);
+  assert.equal(coach.response.status, 200);
+  assert.equal(a.weeklyCoachNotes.length, 1);
+  assert.equal(a.weeklyCoachNotes[0].week, '2026-12-21');
+  assert.equal(a.weeklyCoachNotes[0].text, 'Tieni alta l’idratazione');
+  assert.equal(a.weeklyCoachNotes[0].by, 'coach');
+  assert.equal(JSON.stringify(a.week), before.week);
+  assert.equal(JSON.stringify(a.foodLog), before.foodLog);
+  assert.equal(JSON.stringify(a.log), before.log);
+
+  coach.body = async () => ({ athleteId: a.id, week: '2026-12-21', text: 'Aggiornata' });
+  await handle(coach);
+  assert.equal(coach.response.status, 200);
+  assert.equal(a.weeklyCoachNotes.length, 1, 'la stessa settimana si modifica, non si duplica');
+  assert.equal(a.weeklyCoachNotes[0].text, 'Aggiornata');
+
+  coach.body = async () => ({ athleteId: a.id, week: '2026-12-21', text: '   ' });
+  await handle(coach);
+  assert.equal(coach.response.status, 200);
+  assert.equal(a.weeklyCoachNotes.length, 0, 'nota vuota = tolta');
+
+  coach.body = async () => ({ athleteId: a.id, week: '2026-12-21', text: 'x'.repeat(501) });
+  await handle(coach);
+  assert.equal(coach.response.status, 400);
+  assert.equal(a.weeklyCoachNotes.length, 0);
+
+  const athlete = context('atleta', '/api/coaching/week-note', 'POST', { athleteId: a.id, week: '2026-12-21', text: 'forged' });
+  await handle(athlete);
+  assert.equal(athlete.response.status, 403);
+  const nutri = context('nutrizionista', '/api/coaching/week-note', 'POST', { athleteId: a.id, week: '2026-12-21', text: 'forged' });
+  nutri.isStaff = true;
+  await handle(nutri);
+  assert.equal(nutri.response.status, 403);
+  const nutricoach = context('nutricoach', '/api/coaching/week-note', 'POST', { athleteId: a.id, week: '2026-12-21', text: 'Nota nutricoach' });
+  nutricoach.isStaff = true;
+  await handle(nutricoach);
+  assert.equal(nutricoach.response.status, 200);
+
+  a.weeklyCoachNotes = [{ week: '2026-12-21', text: 'Solo per Rita' }];
+  const own = context('atleta', '/api/coaching', 'GET');
+  own.state.athletes[0].weeklyCoachNotes = [{ week: '2026-12-21', text: 'Solo per Rita' }];
+  await handle(own);
+  assert.equal(own.response.status, 200);
+  assert.equal(own.response.data.weeklyCoachNotes[0].text, 'Solo per Rita');
+  const foreign = context('atleta', '/api/coaching', 'GET');
+  foreign.params.set('athleteId', foreign.state.athletes[1].id);
+  await handle(foreign);
+  assert.equal(foreign.response.status, 403);
 });
 test('versioni richiedono piano corrispondente, motivazione, sequenza e copie indipendenti', async () => {
   const ctx = context('coach', '/api/coaching/plan-versions', 'POST');
