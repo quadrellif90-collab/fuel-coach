@@ -1,0 +1,262 @@
+'use strict';
+
+/* La scheda Settimana dell'atleta: in sola lettura, nella barra dell'atleta,
+   con la settimana scelta dalle frecce, peso medio, sonno medio e aderenza al
+   piano dai check-in, grafico a barre dei pasti registrati giorno per giorno,
+   attività della settimana e idratazione media in fondo. Legge solo
+   l'archivio dell'atleta collegato, non lo modifica e non chiama il server. */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const root = path.join(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const extras = read('extras.js');
+const css = read('app.css');
+
+const tabAt = extras.indexOf('  function tabSettimana(a) {');
+const tabTo = extras.indexOf('  /* ---- viste del coach');
+const tabSettimana = extras.slice(tabAt, tabTo);
+
+test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lettura', function () {
+  assert.ok(tabAt > 0 && tabTo > tabAt, 'manca la funzione tabSettimana');
+  assert.match(extras, /id: 'settimana', label: 'Settimana'/);
+  assert.match(extras, /view\.tab === 'settimana'\) body = tabSettimana\(a\)/);
+  assert.match(extras, /settimana: \['La tua settimana'/);
+  assert.match(extras, /closest\('\[data-x-week\]'\)/);
+  assert.doesNotMatch(tabSettimana, /\sstyle="/, 'la scheda scrive stili a mano');
+  assert.doesNotMatch(tabSettimana, /\bapi\(/, 'la scheda non deve chiamare il server');
+  assert.doesNotMatch(tabSettimana, /\bstate\(\)/, 'la scheda legge solo l’atleta collegato');
+  assert.doesNotMatch(tabSettimana, /data-act=|<input|<select|<form/, 'la scheda è in sola lettura');
+  assert.doesNotMatch(tabSettimana, /<table\b/i);
+});
+
+test('la scheda ha il vetro del tema, comandi da 44 px e nessuno scorrimento orizzontale', function () {
+  assert.match(css, /\.week-card,\.week-hydration-card\{min-width:0\}/);
+  assert.match(css, /\.week-arrow\{[^}]*width:44px[^}]*min-height:44px/);
+  assert.match(css, /\.week-summary\{margin-bottom:0\}/);
+  assert.match(css, /\.week-chart-bar\{fill:var\(--accent\)\}/);
+  assert.match(css, /\.week-hydration-line\{[^}]*flex-wrap:wrap[^}]*min-width:0/);
+  assert.doesNotMatch(tabSettimana, /<table\b/i);
+});
+
+function createUi() {
+  const TODAY = '2026-12-23'; /* mercoledì: lunedì 21, domenica 27 */
+  const contentEl = { innerHTML: '' };
+  const host = {
+    innerHTML: '',
+    calls: 0,
+    querySelector: function (sel) {
+      if (sel !== '.athlete-content') return null;
+      this.calls += 1;
+      return this.calls % 2 === 0 ? contentEl : null;
+    }
+  };
+  const athlete = {
+    id: 'a1', name: 'Rita', base: 2900, weight: 70,
+    log: [
+      { date: '2026-12-21', author: 'atleta', weight: 70, sleepHours: 7, adherence: 'high' },
+      { date: '2026-12-23', author: 'atleta', weight: 69, sleepHours: 8, adherence: 'medium' },
+      { date: '2026-12-24', weight: 69.5, sleepHours: 8 },
+      { date: '2026-12-22', author: 'coach', weight: 55, sleepHours: 3, adherence: 'low' },
+      { date: '2026-12-20', author: 'atleta', weight: 80, sleepHours: 4, adherence: 'low' }
+    ],
+    foodLog: [
+      { id: 'f1', date: '2026-12-21', meal: 'Colazione', kcal: 400 },
+      { id: 'f2', date: '2026-12-21', meal: 'Pranzo', kcal: 600 },
+      { id: 'f3', date: '2026-12-23', meal: 'Cena', kcal: 700 },
+      { id: 'f4', date: '2026-12-28', meal: 'Pranzo', kcal: 500 }
+    ],
+    hydration: [
+      { date: '2026-12-21', amount: 1500 },
+      { date: '2026-12-22', amount: 2000 },
+      { date: '2026-12-28', amount: 2500 }
+    ],
+    activities: [
+      { id: 'act0', date: '2026-12-16', name: 'Ripetute sul passo', sport: 'corsa', duration: 40 },
+      { id: 'act1', date: '2026-12-22', name: 'Uscita lunga', sport: 'ciclismo', duration: 90, distance: 42.5, avgHr: 142, review: { decision: 'keep' } },
+      { id: 'act2', date: '2026-12-28', name: 'Allenamento segreto', sport: 'corsa', duration: 30 }
+    ],
+    notes: [],
+    wellness: [],
+    integrations: { strava: { connected: false } }
+  };
+  const other = {
+    id: 'a2', name: 'Altro atleta', weight: 100,
+    log: [{ date: '2026-12-21', author: 'atleta', weight: 120, sleepHours: 2, adherence: 'low' }],
+    foodLog: [{ id: 'x1', date: '2026-12-21', meal: 'Pasto segreto', kcal: 900 }],
+    hydration: [{ date: '2026-12-21', amount: 9000 }],
+    activities: [{ id: 'x2', date: '2026-12-22', name: 'Attività segreta', sport: 'corsa', duration: 30 }],
+    notes: [], wellness: []
+  };
+  const state = { athletes: [athlete, other], notifications: [], nutritionReviews: [], foods: [] };
+  const listeners = {};
+  let apiCalls = 0;
+  const FC = {
+    util: {
+      esc: function (value) { return String(value == null ? '' : value); },
+      api: function () { apiCalls += 1; return Promise.resolve({}); },
+      toast: function () {},
+      num: function (value) { return Number(value) || 0; },
+      num1: function (value) { return String(Math.round((Number(value) || 0) * 10) / 10); },
+      r0: function (value) { return String(Math.round(Number(value) || 0)); },
+      today: function () { return TODAY; },
+      save: function () {},
+      render: function () {},
+      uid: function (prefix) { return String(prefix || '') + '1'; }
+    },
+    model: {
+      athleteById: function (id) { return state.athletes.find(function (a) { return a.id === id; }) || null; },
+      foodById: function () { return null; },
+      schemeById: function () { return null; },
+      computeDay: function () { return null; },
+      macroTargets: function () { return { p: 0, c: 0, f: 0 }; },
+      dayTarget: function () { return 0; }
+    },
+    render: {
+      roDay: function () { return ''; },
+      integrations: function () { return ''; }
+    },
+    getState: function () { return state; },
+    getRole: function () { return 'atleta'; },
+    getMe: function () { return { athleteId: 'a1' }; },
+    getDay: function () { return 2; },
+    DAYS: ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'],
+    DAYS_FULL: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
+    LOADS: {},
+    GOALS: {}
+  };
+  const document = {
+    addEventListener: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+    getElementById: function (id) {
+      if (id === 'view-mio') return host;
+      return null;
+    },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    createElement: function () { return { innerHTML: '', content: {} }; },
+    documentElement: { style: {} },
+    activeElement: null,
+    visibilityState: 'visible'
+  };
+  const window = {
+    FC: FC,
+    addEventListener: function () {},
+    document: document,
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }
+  };
+  const context = {
+    window: window,
+    document: document,
+    localStorage: window.localStorage,
+    navigator: { vibrate: function () {}, userAgent: '' },
+    location: { origin: 'https://fuel-coach.example', search: '' },
+    Promise: Promise,
+    Date: Date,
+    JSON: JSON,
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: setInterval,
+    clearInterval: clearInterval
+  };
+  vm.runInNewContext(extras, context);
+  function render(tab) {
+    window.FCAthlete.setThemeTab(tab || 'settimana');
+    window.FCAthlete.render({}, state);
+    return contentEl.innerHTML;
+  }
+  function clickWeek(step) {
+    const button = {
+      getAttribute: function (name) { return name === 'data-x-week' ? String(step) : null; }
+    };
+    const target = {
+      closest: function (sel) { return sel === '[data-x-week]' ? button : null; }
+    };
+    (listeners.click || []).forEach(function (fn) { fn({ target: target }); });
+  }
+  return {
+    render: render,
+    clickWeek: clickWeek,
+    athlete: athlete,
+    state: state,
+    apiCalls: function () { return apiCalls; }
+  };
+}
+
+test('Settimana: riepilogo dai check-in, pasti, attività e idratazione della settimana scelta', function () {
+  const ui = createUi();
+  const before = JSON.stringify(ui.athlete);
+  const html = ui.render('settimana');
+
+  assert.match(html, /La tua settimana/);
+  assert.match(html, /data-week-start="2026-12-21" data-week-end="2026-12-27"/);
+  assert.match(html, /Settimana [^<]*21[^<]*27/);
+  assert.match(html, /questa settimana/);
+  assert.match(html, /aria-label="Settimana precedente"/);
+  assert.match(html, /aria-label="Settimana successiva"/);
+  assert.match(html, /data-x-week="-1"/);
+  assert.match(html, /data-x-week="1"/);
+
+  assert.match(html, /<div class="kpi"><span>Peso medio<\/span><b>69.5 kg<\/b><em>3 check-in<\/em><\/div>/);
+  assert.match(html, /<div class="kpi"><span>Sonno medio<\/span><b>7.7 h<\/b><em>3 check-in<\/em><\/div>/);
+  assert.match(html, /<div class="kpi"><span>Aderenza al piano<\/span><b>83%<\/b><em>su 2 check-in<\/em><\/div>/);
+
+  assert.match(html, /Pasti registrati/);
+  assert.match(html, /role="img" aria-label="Pasti registrati giorno per giorno: Lun 2, Mar 0, Mer 1, Gio 0, Ven 0, Sab 0, Dom 0"/);
+  assert.match(html, /class="chart-body"><svg class="chart" viewBox="0 0 640 200"/);
+  assert.equal((html.match(/class="week-chart-bar"/g) || []).length, 2, 'due giorni con pasti');
+
+  assert.match(html, /Attività della settimana/);
+  assert.match(html, /class="activity-name">Uscita lunga<\/b>/);
+  assert.doesNotMatch(html, /Ripetute sul passo/, 'le attività delle altre settimane restano fuori');
+  assert.doesNotMatch(html, /Allenamento segreto/, 'le attività fuori settimana restano fuori');
+  assert.doesNotMatch(html, /Altro atleta|Pasto segreto|Attività segreta/, 'niente dati di altri atleti');
+
+  assert.match(html, /Idratazione media/);
+  assert.match(html, /<b class="week-hydration-value">0,5 L \/ giorno<\/b>/);
+
+  assert.equal(ui.apiCalls(), 0, 'la scheda non chiama il server');
+  assert.equal(JSON.stringify(ui.athlete), before, 'l’archivio dell’atleta non cambia');
+});
+
+test('Settimana: le frecce cambiano settimana restando in sola lettura', function () {
+  const ui = createUi();
+  const before = JSON.stringify(ui.state);
+
+  ui.render('settimana');
+  ui.clickWeek(1);
+  const next = ui.render('settimana');
+  assert.match(next, /data-week-start="2026-12-28" data-week-end="2027-01-03"/);
+  assert.match(next, /settimana futura/);
+  assert.match(next, /nessun dato/);
+
+  ui.clickWeek(-1);
+  ui.clickWeek(-1);
+  const previous = ui.render('settimana');
+  assert.match(previous, /data-week-start="2026-12-14" data-week-end="2026-12-20"/);
+  assert.match(previous, /settimana passata/);
+  assert.match(previous, /Ripetute sul passo/, 'l’attività del 16 dicembre cade nella settimana passata');
+  assert.doesNotMatch(previous, /Uscita lunga/);
+
+  assert.equal(ui.apiCalls(), 0);
+  assert.equal(JSON.stringify(ui.state), before, 'l’archivio non cambia');
+});
+
+test('Settimana: senza dati mostra gli stati vuoti', function () {
+  const ui = createUi();
+  ui.athlete.log = [];
+  ui.athlete.foodLog = [];
+  ui.athlete.hydration = [];
+  ui.athlete.activities = [];
+  const html = ui.render('settimana');
+  assert.match(html, /<span>Peso medio<\/span><b>—<\/b><em>nessun dato<\/em>/);
+  assert.match(html, /<span>Sonno medio<\/span><b>—<\/b><em>nessun dato<\/em>/);
+  assert.match(html, /<span>Aderenza al piano<\/span><b>—<\/b><em>nessun dato<\/em>/);
+  assert.match(html, /Nessun pasto registrato in questa settimana\./);
+  assert.match(html, /Nessuna attività in questa settimana\./);
+  assert.match(html, /<b class="week-hydration-value">nessun dato<\/b>/);
+});

@@ -1978,6 +1978,15 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .activity-meta{font-size:var(--fs-label);color:var(--muted);overflow-wrap:anywhere}
 .activity-figures{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-width:0}
 .activity-figures .chip{white-space:normal;text-align:left}
+.week-card,.week-hydration-card{min-width:0}
+.week-head{flex-wrap:wrap;gap:var(--s2)}
+.week-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+.week-arrow{width:44px;min-width:44px;min-height:44px;padding:0;font-size:20px;line-height:1;justify-content:center}
+.week-summary{margin-bottom:0}
+.week-chart-bar{fill:var(--accent)}
+.week-hydration-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3);min-width:0}
+.week-hydration-line>div{flex:1 1 200px;min-width:0}
+.week-hydration-value{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:560px){
   .plan-month-card .cal-day{min-height:68px;padding:4px}
   .plan-week-row{padding:var(--s2)}

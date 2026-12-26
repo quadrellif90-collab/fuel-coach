@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.158.0
+
+- **Settimana dell’atleta**: nella barra dell’atleta compare la scheda «Settimana» (`extras.js`: `X.athleteTabs`, `tabSettimana(a)`, `view.weekOffset` e il comando `data-x-week`), una schermata in sola lettura che si apre dalla navigazione dell’atleta. In cima la settimana scelta dal lunedì alla domenica con le frecce «Settimana precedente» e «Settimana successiva» e tre riquadri con peso medio, sonno medio e aderenza al piano dai check-in dell’atleta (alta 3, media 2, bassa 1 su 3 → percentuale; fuori i check-in del coach e delle altre settimane); sotto il grafico a barre dei pasti registrati giorno per giorno, l’elenco delle attività sincronizzate della settimana e in fondo l’idratazione media giornaliera sui sette giorni. Legge solo l’archivio dell’atleta collegato senza modificarlo e senza chiamare il server; stati vuoti con «nessun dato» e nessuno scorrimento orizzontale da 320 px. `app.css`: regole `week-*` nel blocco delle schede dell’atleta, comandi da 44 px, soli token del tema Pedale.
+- Prove: nuova `test/settimana.test.js` (scheda nella barra e nel disegno, riepilogo, grafico, attività, idratazione, frecce, settimana passata e futura, stati vuoti, nessuna chiamata al server, archivio intatto, dati di altri atleti esclusi, regole del foglio); `README.md` aggiornato.
+
 ## 5.157.0
 
 - **Elenco atleti in CSV**: nell’elenco Atleti del coach e dell’amministrazione compare il pulsante «Esporta CSV» (`app.js`), che scarica `fuel-coach-atleti.csv` da `GET /api/athletes-export` (solo coach e amministrazione, altrimenti `403`; senza sessione `401`; senza atleti `404` «nessun atleta: niente da esportare»). `access.js` aggiunge `ROSTER_CSV_HEADERS` e `athletesCsv(state, { today })`: una riga per atleta con utente, nome, gruppo, peso, ultimo check-in e aderenza degli ultimi sette giorni (alta 3, media 2, bassa 1 sui check-in dell’atleta), niente note né dati di salute, celle quotate con formule protette e nessuna modifica all’archivio; senza atleti il pulsante dice «Non c’è niente da esportare: nessun atleta.».

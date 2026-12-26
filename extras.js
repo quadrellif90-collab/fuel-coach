@@ -180,6 +180,7 @@
     { id: 'diario', label: 'Diario', icon: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>' },
     { id: 'allenamenti', label: 'Allenamenti', icon: '<path d="M4 12h4l3-7 4 14 3-7h2"/>' },
     { id: 'salute', label: 'Salute', icon: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>' },
+    { id: 'settimana', label: 'Settimana', icon: '<path d="M4 20V12M10 20V6M16 20v-9M22 20H2"/>' },
     { id: 'ricette', label: 'Ricette', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
     { id: 'messaggi', label: 'Messaggi', icon: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>' },
     { id: 'profilo', label: 'Profilo', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' }
@@ -188,7 +189,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '' };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0 };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -282,6 +283,7 @@
     if (view.tab === 'piano') body = tabPiano(a);
     else if (view.tab === 'gara') body = window.FCProductView ? window.FCProductView.race(a, false) : '<div class="empty-box">Piano gara non disponibile.</div>';
     else if (view.tab === 'diario') body = tabDiario(a);
+    else if (view.tab === 'settimana') body = tabSettimana(a);
     else if (view.tab === 'allenamenti') body = tabAllenamenti(a);
     else if (view.tab === 'salute') body = tabSalute(a);
     else if (view.tab === 'ricette') body = tabRicette(a);
@@ -318,6 +320,7 @@
       piano: ['Il tuo piano', 'Pasti e quantità per accompagnare la tua settimana di allenamento.'],
       gara: ['La mia gara', 'Il giorno per cui ti alleni: il piano di rifornimento e l’approvazione del coach.'],
       diario: ['Diario alimentare', 'Registra pasti e idratazione e confrontali con il tuo obiettivo.'],
+      settimana: ['La tua settimana', 'Peso, sonno, aderenza, pasti, attività e idratazione della settimana scelta.'],
       allenamenti: ['Allenamenti', 'Attività, carico e servizi collegati in un unico posto.'],
       salute: ['La tua salute', 'Misurazioni, esami e controlli: segui i dati nel tempo.'],
       ricette: ['Le tue ricette', 'Idee e porzioni per mettere in pratica il piano.'],
@@ -991,6 +994,144 @@
           (review ? '<span class="chip' + (act.review.decision === 'adapt' ? ' warn' : ' ok') + '">' + esc(review) + '</span>' : '') +
         '</div></div>';
     }).join('') + '</div>';
+  }
+
+  /* ---- scheda: settimana ---- */
+  /* La settimana dell'atleta in sola lettura: peso, sonno e aderenza dai
+     check-in, i pasti registrati giorno per giorno, le attività e
+     l'idratazione media. Legge solo l'archivio dell'atleta collegato e non
+     lo modifica. */
+  function tabSettimana(a) {
+    a = a || {};
+    var today = X.today();
+    var offset = Number(view.weekOffset) || 0;
+    var monday = addDaysIso(today, -weekdayOf(today) + 7 * offset);
+    var sunday = addDaysIso(monday, 6);
+    var thisMonday = addDaysIso(today, -weekdayOf(today));
+    var days = [];
+    var i;
+    for (i = 0; i < 7; i += 1) days.push(addDaysIso(monday, i));
+
+    var checkins = (a.log || []).filter(function (row) {
+      var date = row && row.date != null ? String(row.date) : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday &&
+        (!row.author || row.author === 'atleta');
+    });
+    var weights = [];
+    var sleeps = [];
+    var adherenceScore = 0;
+    var adherenceCount = 0;
+    checkins.forEach(function (row) {
+      var weight = Number(row.weight);
+      if (row.weight != null && row.weight !== '' && isFinite(weight) && weight > 0) weights.push(weight);
+      var sleep = Number(row.sleepHours);
+      if (row.sleepHours != null && row.sleepHours !== '' && isFinite(sleep) && sleep >= 0) sleeps.push(sleep);
+      if (row.adherence === 'high') { adherenceScore += 3; adherenceCount += 1; }
+      else if (row.adherence === 'medium') { adherenceScore += 2; adherenceCount += 1; }
+      else if (row.adherence === 'low') { adherenceScore += 1; adherenceCount += 1; }
+    });
+    var avgWeight = weights.length ? weights.reduce(function (s, v) { return s + v; }, 0) / weights.length : null;
+    var avgSleep = sleeps.length ? sleeps.reduce(function (s, v) { return s + v; }, 0) / sleeps.length : null;
+    var adherencePct = adherenceCount ? Math.round(adherenceScore / (adherenceCount * 3) * 100) : null;
+
+    var mealCounts = days.map(function (date) {
+      return (a.foodLog || []).filter(function (entry) {
+        return entry && String(entry.date || '') === date;
+      }).length;
+    });
+    var mealTotal = mealCounts.reduce(function (s, count) { return s + count; }, 0);
+
+    var activities = (a.activities || []).filter(function (act) {
+      var date = act && act.date != null ? String(act.date) : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
+    }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
+
+    var hydrationTotal = (a.hydration || []).filter(function (h) {
+      var date = h && h.date != null ? String(h.date) : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
+    }).reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
+
+    var mondayLabel = X.dateLabel(monday) || monday;
+    var sundayLabel = X.dateLabel(sunday) || sunday;
+    var yearText = monday.slice(0, 4) === sunday.slice(0, 4)
+      ? monday.slice(0, 4)
+      : monday.slice(0, 4) + '–' + sunday.slice(0, 4);
+    var weekState = monday === thisMonday ? 'questa settimana' : (offset < 0 ? 'settimana passata' : 'settimana futura');
+    var title = 'Settimana ' + mondayLabel + ' – ' + sundayLabel;
+
+    var summary = '<section class="card week-card" aria-labelledby="weekTitle" data-week-start="' + esc(monday) + '" data-week-end="' + esc(sunday) + '">' +
+      '<div class="card-head week-head">' +
+        '<div><h2 id="weekTitle">' + esc(title) + '</h2>' +
+          '<div class="hint">' + esc(yearText) + ' · ' + esc(weekState) + ' · sola lettura</div></div>' +
+        '<div class="week-nav" role="group" aria-label="Cambia settimana">' +
+          '<button type="button" class="btn sm ghost week-arrow" data-x-week="-1" aria-label="Settimana precedente">‹</button>' +
+          '<button type="button" class="btn sm ghost week-arrow" data-x-week="1" aria-label="Settimana successiva">›</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="chart-summary week-summary">' +
+        '<div class="kpi"><span>Peso medio</span><b>' + (avgWeight == null ? '—' : esc(FC.util.num1(avgWeight)) + ' kg') + '</b>' +
+          '<em>' + (weights.length ? weights.length + ' check-in' : 'nessun dato') + '</em></div>' +
+        '<div class="kpi"><span>Sonno medio</span><b>' + (avgSleep == null ? '—' : esc(FC.util.num1(avgSleep)) + ' h') + '</b>' +
+          '<em>' + (sleeps.length ? sleeps.length + ' check-in' : 'nessun dato') + '</em></div>' +
+        '<div class="kpi"><span>Aderenza al piano</span><b>' + (adherencePct == null ? '—' : adherencePct + '%') + '</b>' +
+          '<em>' + (adherenceCount ? 'su ' + adherenceCount + ' check-in' : 'nessun dato') + '</em></div>' +
+      '</div></section>';
+
+    var mealsChart;
+    if (mealTotal) {
+      var width = 640;
+      var height = 200;
+      var pad = { l: 28, r: 12, t: 22, b: 28 };
+      var maxMeals = Math.max.apply(null, mealCounts) || 1;
+      var plotH = height - pad.t - pad.b;
+      var slot = (width - pad.l - pad.r) / 7;
+      var barW = Math.max(8, Math.min(38, slot * 0.56));
+      var mealLabels = [];
+      var bars = [];
+      for (i = 0; i < 7; i += 1) {
+        var count = mealCounts[i];
+        var x = pad.l + slot * i + (slot - barW) / 2;
+        var barH = count ? Math.max(2, (count / maxMeals) * plotH) : 0;
+        var barY = height - pad.b - barH;
+        if (count) {
+          bars.push('<rect class="week-chart-bar" x="' + x.toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' +
+            barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="3"></rect>');
+        }
+        bars.push('<text class="chart-label" x="' + (x + barW / 2).toFixed(1) + '" y="' + (barY - 5).toFixed(1) +
+          '" text-anchor="middle">' + count + '</text>');
+        bars.push('<text class="chart-label" x="' + (x + barW / 2).toFixed(1) + '" y="' + (height - 8) +
+          '" text-anchor="middle">' + esc(FC.DAYS[i]) + '</text>');
+        mealLabels.push(FC.DAYS[i] + ' ' + count);
+      }
+      mealsChart = '<div class="chart-body"><svg class="chart" viewBox="0 0 ' + width + ' ' + height +
+        '" role="img" aria-label="' + esc('Pasti registrati giorno per giorno: ' + mealLabels.join(', ')) +
+        '" preserveAspectRatio="xMidYMid meet">' +
+        '<line x1="' + pad.l + '" y1="' + (height - pad.b) + '" x2="' + (width - pad.r) + '" y2="' + (height - pad.b) +
+        '" class="chart-grid"></line>' + bars.join('') + '</svg></div>';
+    } else {
+      mealsChart = '<div class="chart-empty">Nessun pasto registrato in questa settimana.</div>';
+    }
+    var mealsCard = '<section class="card chart-card" aria-labelledby="weekMealsTitle">' +
+      '<div class="card-head"><div><h2 id="weekMealsTitle">Pasti registrati</h2>' +
+        '<div class="hint">Voci del diario alimentare giorno per giorno, da lunedì a domenica.</div></div>' +
+        '<span class="chip">' + mealTotal + (mealTotal === 1 ? ' pasto' : ' pasti') + '</span></div>' +
+      mealsChart + '</section>';
+
+    var activitiesCard = '<section class="card" aria-labelledby="weekActivitiesTitle">' +
+      '<div class="card-head"><div><h2 id="weekActivitiesTitle">Attività della settimana</h2>' +
+        '<div class="hint">Le attività sincronizzate nei giorni della settimana scelta.</div></div>' +
+        '<span class="chip">' + activities.length + '</span></div>' +
+      (activities.length ? activityRows(activities) : '<div class="empty-box">Nessuna attività in questa settimana.</div>') +
+      '</section>';
+
+    var hydrationCard = '<section class="card week-hydration-card" aria-label="Idratazione media della settimana">' +
+      '<div class="week-hydration-line">' +
+        '<div><h2>Idratazione media</h2>' +
+          '<div class="hint">Acqua registrata nella settimana, media giornaliera sui sette giorni.</div></div>' +
+        '<b class="week-hydration-value">' + (hydrationTotal > 0 ? esc(litres(hydrationTotal / 7)) + ' L / giorno' : 'nessun dato') + '</b>' +
+      '</div></section>';
+
+    return summary + mealsCard + activitiesCard + hydrationCard;
   }
 
   /* ---- viste del coach: gli stessi dati dell'atleta, in sola lettura ----
@@ -1675,6 +1816,13 @@
         var shiftMonth = shifted.getMonth() + 1;
         view.calMonth = shifted.getFullYear() + '-' + (shiftMonth < 10 ? '0' + shiftMonth : shiftMonth);
       }
+      X.render();
+      return;
+    }
+
+    var weekNav = t.closest('[data-x-week]');
+    if (weekNav) {
+      view.weekOffset = (Number(view.weekOffset) || 0) + (Number(weekNav.getAttribute('data-x-week')) || 0);
       X.render();
       return;
     }
