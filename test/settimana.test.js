@@ -30,6 +30,9 @@ test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lett
   assert.match(extras, /closest\('\[data-x-week-compare\]'\)/);
   assert.match(extras, /data-x-week-compare="1"/);
   assert.match(tabSettimana, /Confronta con la settimana prima/);
+  assert.match(extras, /data-x-week-export="1"/);
+  assert.match(tabSettimana, /Esporta settimana CSV/);
+  assert.match(extras, /closest\('\[data-x-week-export\]'\)/);
   assert.doesNotMatch(tabSettimana, /\sstyle="/, 'la scheda scrive stili a mano');
   assert.doesNotMatch(tabSettimana, /\bapi\(/, 'la scheda non deve chiamare il server');
   assert.doesNotMatch(tabSettimana, /\bstate\(\)/, 'la scheda legge solo l’atleta collegato');
@@ -39,6 +42,7 @@ test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lett
   const statsTo = extras.indexOf('  function tabSettimana(a) {');
   assert.ok(statsAt > 0 && statsTo > statsAt, 'mancano i conti della settimana e del confronto');
   const statsCode = extras.slice(statsAt, statsTo);
+  assert.match(statsCode, /function weekCsv\(a, monday\)/);
   assert.match(statsCode, /function weekDelta\(current, previous, format\)/);
   assert.doesNotMatch(statsCode, /\bapi\(|\bstate\(\)|\sstyle="/, 'il confronto legge solo l’atleta e non scrive stili');
 });
@@ -51,6 +55,7 @@ test('la scheda ha il vetro del tema, comandi da 44 px e nessuno scorrimento ori
   assert.match(css, /\.week-hydration-line\{[^}]*flex-wrap:wrap[^}]*min-width:0/);
   assert.match(css, /\.week-compare\{[^}]*flex-wrap:wrap[^}]*min-width:0/);
   assert.match(css, /\.week-compare-btn\{[^}]*min-height:44px/);
+  assert.match(css, /\.week-export-btn\{[^}]*min-height:44px/);
   assert.match(css, /\.week-delta\{[^}]*font-variant-numeric:tabular-nums/);
   assert.match(css, /\.week-delta-missing\{[^}]*color:var\(--muted\)/);
   assert.doesNotMatch(tabSettimana, /<table\b/i);
@@ -110,11 +115,14 @@ function createUi() {
   const state = { athletes: [athlete, other], notifications: [], nutritionReviews: [], foods: [] };
   const listeners = {};
   let apiCalls = 0;
+  const toasts = [];
+  const downloads = [];
+  const blobs = [];
   const FC = {
     util: {
       esc: function (value) { return String(value == null ? '' : value); },
       api: function () { apiCalls += 1; return Promise.resolve({}); },
-      toast: function () {},
+      toast: function (message) { toasts.push(String(message)); },
       num: function (value) { return Number(value) || 0; },
       num1: function (value) { return String(Math.round((Number(value) || 0) * 10) / 10); },
       r0: function (value) { return String(Math.round(Number(value) || 0)); },
@@ -152,7 +160,14 @@ function createUi() {
     },
     querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
-    createElement: function () { return { innerHTML: '', content: {} }; },
+    createElement: function () {
+      return {
+        innerHTML: '', content: {}, href: '', download: '',
+        click: function () { downloads.push(this); },
+        remove: function () {}
+      };
+    },
+    body: { appendChild: function () {} },
     documentElement: { style: {} },
     activeElement: null,
     visibilityState: 'visible'
@@ -163,9 +178,16 @@ function createUi() {
     document: document,
     localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }
   };
+  function MockBlob(parts, options) {
+    this.parts = parts;
+    this.type = options && options.type;
+    blobs.push(this);
+  }
   const context = {
     window: window,
     document: document,
+    Blob: MockBlob,
+    URL: { createObjectURL: function () { return 'blob:settimana'; }, revokeObjectURL: function () {} },
     localStorage: window.localStorage,
     navigator: { vibrate: function () {}, userAgent: '' },
     location: { origin: 'https://fuel-coach.example', search: '' },
@@ -173,8 +195,8 @@ function createUi() {
     Date: Date,
     JSON: JSON,
     console: console,
-    setTimeout: setTimeout,
-    clearTimeout: clearTimeout,
+    setTimeout: function () { return 1; },
+    clearTimeout: function () {},
     setInterval: setInterval,
     clearInterval: clearInterval
   };
@@ -200,12 +222,23 @@ function createUi() {
     };
     (listeners.click || []).forEach(function (fn) { fn({ target: target }); });
   }
+  function clickExport() {
+    const button = {};
+    const target = {
+      closest: function (sel) { return sel === '[data-x-week-export]' ? button : null; }
+    };
+    (listeners.click || []).forEach(function (fn) { fn({ target: target }); });
+  }
   return {
     render: render,
     clickWeek: clickWeek,
     clickCompare: clickCompare,
+    clickExport: clickExport,
     athlete: athlete,
     state: state,
+    toasts: toasts,
+    downloads: downloads,
+    blobs: blobs,
     apiCalls: function () { return apiCalls; }
   };
 }
@@ -320,5 +353,59 @@ test('Settimana: il confronto nota quando in una delle due settimane mancano dat
   assert.match(html, /class="hint week-compare-note" role="status">Mancano dati in una delle due settimane/);
   assert.match(html, /class="week-delta week-delta-missing">manca in una delle due settimane<\/div>/);
   assert.doesNotMatch(html, /class="week-delta">[+-]/);
+  assert.equal(ui.apiCalls(), 0);
+});
+
+test('Settimana: esporta in CSV i sette giorni con i valori e lascia vuoti i mancanti', function () {
+  const ui = createUi();
+  const before = JSON.stringify(ui.athlete);
+  ui.clickExport();
+  assert.equal(ui.downloads.length, 1);
+  assert.equal(ui.downloads[0].download, 'fuel-coach-settimana-2026-12-21_2026-12-27.csv');
+  assert.equal(ui.blobs.length, 1);
+  assert.equal(ui.blobs[0].type, 'text/csv;charset=utf-8');
+  const csv = ui.blobs[0].parts.join('');
+  const lines = csv.replace(/\n$/, '').split('\n');
+  assert.equal(lines.length, 8, 'intestazione e una riga per ciascuno dei sette giorni');
+  assert.equal(lines[0], 'data,pasti_registrati,peso,sonno,aderenza,idratazione');
+  assert.equal(lines[1], '"2026-12-21",2,70,7,"high",1500');
+  assert.equal(lines[2], '"2026-12-22",0,,,,2000');
+  assert.equal(lines[3], '"2026-12-23",1,69,8,"medium",');
+  assert.equal(lines[4], '"2026-12-24",0,69.5,8,,');
+  assert.equal(lines[5], '"2026-12-25",0,,,,');
+  assert.equal(lines[6], '"2026-12-26",0,,,,');
+  assert.equal(lines[7], '"2026-12-27",0,,,,');
+  assert.ok(csv.endsWith('\n'), 'il file finisce con a capo');
+  assert.doesNotMatch(csv, /2026-12-28|2026-12-15|Altro atleta|Pasto segreto|Ripetute/);
+  assert.equal(ui.apiCalls(), 0, 'l’esportazione non chiama il server');
+  assert.equal(JSON.stringify(ui.athlete), before, 'l’archivio dell’atleta non cambia');
+  assert.match(ui.toasts[ui.toasts.length - 1], /Settimana esportata/);
+
+  ui.clickWeek(1);
+  ui.clickExport();
+  assert.equal(ui.downloads.length, 2);
+  assert.equal(ui.downloads[1].download, 'fuel-coach-settimana-2026-12-28_2027-01-03.csv');
+  const nextCsv = ui.blobs[1].parts.join('');
+  assert.match(nextCsv, /^data,pasti_registrati,peso,sonno,aderenza,idratazione\n"2026-12-28",1,,,,2500/);
+  assert.doesNotMatch(nextCsv, /2026-12-21/);
+  assert.equal(ui.apiCalls(), 0);
+  assert.equal(JSON.stringify(ui.athlete), before);
+});
+
+test('Settimana: senza dati scarica comunque l’intestazione e lo dice', function () {
+  const ui = createUi();
+  ui.athlete.log = [];
+  ui.athlete.foodLog = [];
+  ui.athlete.hydration = [];
+  ui.clickExport();
+  assert.equal(ui.downloads.length, 1);
+  assert.equal(ui.downloads[0].download, 'fuel-coach-settimana-2026-12-21_2026-12-27.csv');
+  const csv = ui.blobs[0].parts.join('');
+  const lines = csv.replace(/\n$/, '').split('\n');
+  assert.equal(lines.length, 8, 'intestazione e i sette giorni vuoti');
+  assert.equal(lines[0], 'data,pasti_registrati,peso,sonno,aderenza,idratazione');
+  assert.equal(lines[1], '"2026-12-21",0,,,,');
+  assert.match(ui.toasts[ui.toasts.length - 1], /Nessun dato/);
+  assert.match(ui.toasts[ui.toasts.length - 1], /intestazione/);
   assert.equal(ui.apiCalls(), 0);
 });

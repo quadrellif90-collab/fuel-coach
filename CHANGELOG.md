@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.161.0
+
+- **Esporta la settimana in CSV**: nella schermata Settimana compare il pulsante «Esporta settimana CSV» (`extras.js`: `weekCsv(a, monday)`, `exportWeekCsv`, comando `data-x-week-export`), che scarica `fuel-coach-settimana-<lunedì>_<domenica>.csv` con intestazione `data,pasti_registrati,peso,sonno,aderenza,idratazione` e una riga per ciascuno dei sette giorni della settimana scelta: pasti registrati nel giorno, peso, sonno e aderenza dai check-in dell’atleta (le voci del coach restano fuori), idratazione del giorno; i valori mancanti restano vuoti. Legge solo l’archivio dell’atleta collegato, non lo modifica e non chiama il server; senza dati scarica comunque il file con l’intestazione e lo dice. `app.css`: `week-export-btn` da 44 px.
+- Prove: `test/settimana.test.js` aggiornato (sette righe, valori e celle vuote, settimana scelta dalle frecce, nessun dato con intestazione e avviso, archivio intatto, nessuna chiamata al server, comando e regola del foglio); `README.md` aggiornato.
+
 ## 5.160.0
 
 - **Confronto con la settimana prima nella schermata Settimana**: `extras.js` aggiunge `weekStats(a, monday)` (numeri di una settimana lunedì–domenica già usati dalla scheda) e `weekDelta(current, previous, format)`, lo stato `view.weekCompareOn` e il comando «Confronta con la settimana prima» (`data-x-week-compare`, `aria-pressed`): accanto a peso medio, sonno medio, aderenza al piano, pasti registrati e idratazione media compaiono la differenza rispetto ai sette giorni prima (segno, unità e percentuale) e la nota «manca in una delle due settimane» quando uno dei due valori non c’è, con in testa il richiamo «Mancano dati in una delle due settimane»; premendo di nuovo il comando il confronto si toglie. Sola lettura, legge solo l’archivio dell’atleta collegato e non chiama il server. `app.css`: regole `week-compare*`, `week-delta*` e `week-hydration-values` con i soli token del foglio, comando da 44 px.

@@ -1047,6 +1047,59 @@
     };
   }
 
+  /* CSV della settimana: una riga per ciascuno dei sette giorni con data,
+     pasti registrati, peso, sonno, aderenza e idratazione; i valori mancanti
+     restano vuoti. Legge solo l'atleta collegato e non modifica l'archivio. */
+  function weekCsv(a, monday) {
+    var days = [];
+    var byDay = {};
+    var i;
+    for (i = 0; i < 7; i += 1) {
+      var date = addDaysIso(monday, i);
+      days.push(date);
+      byDay[date] = { meals: 0, weight: null, sleep: null, adherence: '', hydration: 0, hydrationSeen: false };
+    }
+    (a.log || []).forEach(function (row) {
+      if (!row) return;
+      var day = byDay[row.date != null ? String(row.date) : ''];
+      if (!day || (row.author && row.author !== 'atleta')) return;
+      var weight = Number(row.weight);
+      if (row.weight != null && row.weight !== '' && isFinite(weight) && weight > 0) day.weight = weight;
+      var sleep = Number(row.sleepHours);
+      if (row.sleepHours != null && row.sleepHours !== '' && isFinite(sleep) && sleep >= 0) day.sleep = sleep;
+      if (row.adherence === 'high' || row.adherence === 'medium' || row.adherence === 'low') day.adherence = row.adherence;
+    });
+    (a.foodLog || []).forEach(function (entry) {
+      var day = entry && byDay[String(entry.date || '')];
+      if (day) day.meals += 1;
+    });
+    (a.hydration || []).forEach(function (h) {
+      var day = h && byDay[String(h.date || '')];
+      if (!day) return;
+      var amount = Number(h.amount);
+      if (isFinite(amount)) {
+        day.hydration += amount;
+        day.hydrationSeen = true;
+      }
+    });
+    var hasData = false;
+    var lines = ['data,pasti_registrati,peso,sonno,aderenza,idratazione'];
+    days.forEach(function (date) {
+      var day = byDay[date];
+      var hydration = day.hydrationSeen && day.hydration > 0 ? String(Math.round(day.hydration)) : '';
+      if (day.meals > 0 || day.weight != null || day.sleep != null || day.adherence || hydration) hasData = true;
+      lines.push([
+        '"' + date + '"',
+        String(day.meals),
+        day.weight == null ? '' : FC.util.num1(day.weight),
+        day.sleep == null ? '' : FC.util.num1(day.sleep),
+        day.adherence ? '"' + day.adherence + '"' : '',
+        hydration
+      ].join(','));
+    });
+    return { csv: lines.join('\n') + '\n', hasData: hasData, rows: 7, start: days[0], end: days[6] };
+  }
+
   /* Differenza rispetto alla settimana prima: se in una delle due manca il
      dato, al posto del numero c'è la nota; non modifica niente. */
   function weekDelta(current, previous, format) {
@@ -1110,6 +1163,7 @@
 
     var compareBar = '<div class="week-compare">' +
       '<button type="button" class="btn sm ghost week-compare-btn" data-x-week-compare="1" aria-pressed="' + (compareOn ? 'true' : 'false') + '">Confronta con la settimana prima</button>' +
+      '<button type="button" class="btn sm ghost week-export-btn" data-x-week-export="1">Esporta settimana CSV</button>' +
       (compareOn
         ? '<div class="hint week-compare-label">Confronto con la settimana ' +
             esc((X.dateLabel(prevMonday) || prevMonday) + ' – ' + (X.dateLabel(prevSunday) || prevSunday)) + '</div>'
@@ -1895,6 +1949,9 @@
       return;
     }
 
+    var weekExport = t.closest('[data-x-week-export]');
+    if (weekExport) { exportWeekCsv(); return; }
+
     var hydration = t.closest('[data-x-hydration]');
     if (hydration) { addHydration(Number(hydration.getAttribute('data-x-hydration')) || 250); return; }
 
@@ -2093,6 +2150,29 @@
     if (profile) { openProfileMenu(profile); return; }
 
     if (!t.closest('#profileMenu')) closePopover();
+  }
+
+  /* Esporta in CSV la settimana scelta: una riga per ciascuno dei sette
+     giorni, solo l'archivio dell'atleta collegato e senza modificarlo. Senza
+     dati scarica comunque il file con l'intestazione e lo dice. */
+  function exportWeekCsv() {
+    var a = currentAthlete();
+    if (!a) { X.toast('Profilo non collegato: niente da esportare', true); return; }
+    var today = X.today();
+    var offset = Number(view.weekOffset) || 0;
+    var monday = addDaysIso(today, -weekdayOf(today) + 7 * offset);
+    var sunday = addDaysIso(monday, 6);
+    var out = weekCsv(a, monday);
+    var url = URL.createObjectURL(new Blob([out.csv], { type: 'text/csv;charset=utf-8' }));
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'fuel-coach-settimana-' + monday + '_' + sunday + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    if (out.hasData) X.toast('Settimana esportata · 7 giorni');
+    else X.toast('Nessun dato in questa settimana: esportato il file con l\'intestazione e i giorni vuoti');
   }
 
   /* Esporta in CSV le voci del mese scelto: una riga per voce, solo quelle
