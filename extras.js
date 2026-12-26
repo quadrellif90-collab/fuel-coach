@@ -189,7 +189,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0 };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -997,21 +997,13 @@
   }
 
   /* ---- scheda: settimana ---- */
-  /* La settimana dell'atleta in sola lettura: peso, sonno e aderenza dai
-     check-in, i pasti registrati giorno per giorno, le attività e
-     l'idratazione media. Legge solo l'archivio dell'atleta collegato e non
-     lo modifica. */
-  function tabSettimana(a) {
-    a = a || {};
-    var today = X.today();
-    var offset = Number(view.weekOffset) || 0;
-    var monday = addDaysIso(today, -weekdayOf(today) + 7 * offset);
+  /* Numeri di una settimana (lunedì–domenica) dall'archivio dell'atleta:
+     solo letture filtrate, nessuna modifica. */
+  function weekStats(a, monday) {
     var sunday = addDaysIso(monday, 6);
-    var thisMonday = addDaysIso(today, -weekdayOf(today));
     var days = [];
     var i;
     for (i = 0; i < 7; i += 1) days.push(addDaysIso(monday, i));
-
     var checkins = (a.log || []).filter(function (row) {
       var date = row && row.date != null ? String(row.date) : '';
       return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday &&
@@ -1030,26 +1022,83 @@
       else if (row.adherence === 'medium') { adherenceScore += 2; adherenceCount += 1; }
       else if (row.adherence === 'low') { adherenceScore += 1; adherenceCount += 1; }
     });
-    var avgWeight = weights.length ? weights.reduce(function (s, v) { return s + v; }, 0) / weights.length : null;
-    var avgSleep = sleeps.length ? sleeps.reduce(function (s, v) { return s + v; }, 0) / sleeps.length : null;
-    var adherencePct = adherenceCount ? Math.round(adherenceScore / (adherenceCount * 3) * 100) : null;
-
     var mealCounts = days.map(function (date) {
       return (a.foodLog || []).filter(function (entry) {
         return entry && String(entry.date || '') === date;
       }).length;
     });
-    var mealTotal = mealCounts.reduce(function (s, count) { return s + count; }, 0);
+    var hydrationTotal = (a.hydration || []).filter(function (h) {
+      var date = h && h.date != null ? String(h.date) : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
+    }).reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
+    return {
+      monday: monday,
+      sunday: sunday,
+      days: days,
+      weights: weights,
+      sleeps: sleeps,
+      adherenceCount: adherenceCount,
+      avgWeight: weights.length ? weights.reduce(function (s, v) { return s + v; }, 0) / weights.length : null,
+      avgSleep: sleeps.length ? sleeps.reduce(function (s, v) { return s + v; }, 0) / sleeps.length : null,
+      adherencePct: adherenceCount ? Math.round(adherenceScore / (adherenceCount * 3) * 100) : null,
+      mealCounts: mealCounts,
+      mealTotal: mealCounts.reduce(function (s, count) { return s + count; }, 0),
+      hydrationTotal: hydrationTotal
+    };
+  }
+
+  /* Differenza rispetto alla settimana prima: se in una delle due manca il
+     dato, al posto del numero c'è la nota; non modifica niente. */
+  function weekDelta(current, previous, format) {
+    if (current == null || previous == null) {
+      return '<div class="week-delta week-delta-missing">' +
+        (current == null && previous == null ? 'mancano dati in entrambe le settimane' : 'manca in una delle due settimane') + '</div>';
+    }
+    var diff = current - previous;
+    var sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
+    return '<div class="week-delta">' + sign + esc(format(Math.abs(diff))) + '</div>';
+  }
+
+  /* La settimana dell'atleta in sola lettura: peso, sonno e aderenza dai
+     check-in, i pasti registrati giorno per giorno, le attività e
+     l'idratazione media. Legge solo l'archivio dell'atleta collegato e non
+     lo modifica. */
+  function tabSettimana(a) {
+    a = a || {};
+    var today = X.today();
+    var offset = Number(view.weekOffset) || 0;
+    var monday = addDaysIso(today, -weekdayOf(today) + 7 * offset);
+    var thisMonday = addDaysIso(today, -weekdayOf(today));
+    var stats = weekStats(a, monday);
+    var days = stats.days;
+    var sunday = stats.sunday;
+    var i;
+    var compareOn = !!view.weekCompareOn;
+    var prevMonday = addDaysIso(monday, -7);
+    var prevSunday = addDaysIso(prevMonday, 6);
+    var prevStats = compareOn ? weekStats(a, prevMonday) : null;
+    var currentHydration = stats.hydrationTotal > 0 ? stats.hydrationTotal / 7 : null;
+    var previousHydration = prevStats && prevStats.hydrationTotal > 0 ? prevStats.hydrationTotal / 7 : null;
+    var currentMeals = stats.mealTotal > 0 ? stats.mealTotal : null;
+    var previousMeals = prevStats && prevStats.mealTotal > 0 ? prevStats.mealTotal : null;
+
+    var weightDelta = compareOn ? weekDelta(stats.avgWeight, prevStats.avgWeight, function (v) { return FC.util.num1(v) + ' kg'; }) : '';
+    var sleepDelta = compareOn ? weekDelta(stats.avgSleep, prevStats.avgSleep, function (v) { return FC.util.num1(v) + ' h'; }) : '';
+    var adherenceDelta = compareOn ? weekDelta(stats.adherencePct, prevStats.adherencePct, function (v) { return Math.round(v) + '%'; }) : '';
+    var mealsDelta = compareOn ? weekDelta(currentMeals, previousMeals, function (v) { return v + (v === 1 ? ' pasto' : ' pasti'); }) : '';
+    var hydrationDelta = compareOn ? weekDelta(currentHydration, previousHydration, function (v) { return litres(v) + ' L / giorno'; }) : '';
+    var anyMissing = compareOn && (
+      stats.avgWeight == null || prevStats.avgWeight == null ||
+      stats.avgSleep == null || prevStats.avgSleep == null ||
+      stats.adherencePct == null || prevStats.adherencePct == null ||
+      currentMeals == null || previousMeals == null ||
+      currentHydration == null || previousHydration == null
+    );
 
     var activities = (a.activities || []).filter(function (act) {
       var date = act && act.date != null ? String(act.date) : '';
       return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
     }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
-
-    var hydrationTotal = (a.hydration || []).filter(function (h) {
-      var date = h && h.date != null ? String(h.date) : '';
-      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monday && date <= sunday;
-    }).reduce(function (s, h) { return s + (Number(h.amount) || 0); }, 0);
 
     var mondayLabel = X.dateLabel(monday) || monday;
     var sundayLabel = X.dateLabel(sunday) || sunday;
@@ -1058,6 +1107,17 @@
       : monday.slice(0, 4) + '–' + sunday.slice(0, 4);
     var weekState = monday === thisMonday ? 'questa settimana' : (offset < 0 ? 'settimana passata' : 'settimana futura');
     var title = 'Settimana ' + mondayLabel + ' – ' + sundayLabel;
+
+    var compareBar = '<div class="week-compare">' +
+      '<button type="button" class="btn sm ghost week-compare-btn" data-x-week-compare="1" aria-pressed="' + (compareOn ? 'true' : 'false') + '">Confronta con la settimana prima</button>' +
+      (compareOn
+        ? '<div class="hint week-compare-label">Confronto con la settimana ' +
+            esc((X.dateLabel(prevMonday) || prevMonday) + ' – ' + (X.dateLabel(prevSunday) || prevSunday)) + '</div>'
+        : '') +
+      (anyMissing
+        ? '<p class="hint week-compare-note" role="status">Mancano dati in una delle due settimane: la differenza compare solo dove ci sono valori in entrambe.</p>'
+        : '') +
+    '</div>';
 
     var summary = '<section class="card week-card" aria-labelledby="weekTitle" data-week-start="' + esc(monday) + '" data-week-end="' + esc(sunday) + '">' +
       '<div class="card-head week-head">' +
@@ -1068,28 +1128,29 @@
           '<button type="button" class="btn sm ghost week-arrow" data-x-week="1" aria-label="Settimana successiva">›</button>' +
         '</div>' +
       '</div>' +
+      compareBar +
       '<div class="chart-summary week-summary">' +
-        '<div class="kpi"><span>Peso medio</span><b>' + (avgWeight == null ? '—' : esc(FC.util.num1(avgWeight)) + ' kg') + '</b>' +
-          '<em>' + (weights.length ? weights.length + ' check-in' : 'nessun dato') + '</em></div>' +
-        '<div class="kpi"><span>Sonno medio</span><b>' + (avgSleep == null ? '—' : esc(FC.util.num1(avgSleep)) + ' h') + '</b>' +
-          '<em>' + (sleeps.length ? sleeps.length + ' check-in' : 'nessun dato') + '</em></div>' +
-        '<div class="kpi"><span>Aderenza al piano</span><b>' + (adherencePct == null ? '—' : adherencePct + '%') + '</b>' +
-          '<em>' + (adherenceCount ? 'su ' + adherenceCount + ' check-in' : 'nessun dato') + '</em></div>' +
+        '<div class="kpi"><span>Peso medio</span><b>' + (stats.avgWeight == null ? '—' : esc(FC.util.num1(stats.avgWeight)) + ' kg') + '</b>' +
+          '<em>' + (stats.weights.length ? stats.weights.length + ' check-in' : 'nessun dato') + '</em>' + weightDelta + '</div>' +
+        '<div class="kpi"><span>Sonno medio</span><b>' + (stats.avgSleep == null ? '—' : esc(FC.util.num1(stats.avgSleep)) + ' h') + '</b>' +
+          '<em>' + (stats.sleeps.length ? stats.sleeps.length + ' check-in' : 'nessun dato') + '</em>' + sleepDelta + '</div>' +
+        '<div class="kpi"><span>Aderenza al piano</span><b>' + (stats.adherencePct == null ? '—' : stats.adherencePct + '%') + '</b>' +
+          '<em>' + (stats.adherenceCount ? 'su ' + stats.adherenceCount + ' check-in' : 'nessun dato') + '</em>' + adherenceDelta + '</div>' +
       '</div></section>';
 
     var mealsChart;
-    if (mealTotal) {
+    if (stats.mealTotal) {
       var width = 640;
       var height = 200;
       var pad = { l: 28, r: 12, t: 22, b: 28 };
-      var maxMeals = Math.max.apply(null, mealCounts) || 1;
+      var maxMeals = Math.max.apply(null, stats.mealCounts) || 1;
       var plotH = height - pad.t - pad.b;
       var slot = (width - pad.l - pad.r) / 7;
       var barW = Math.max(8, Math.min(38, slot * 0.56));
       var mealLabels = [];
       var bars = [];
       for (i = 0; i < 7; i += 1) {
-        var count = mealCounts[i];
+        var count = stats.mealCounts[i];
         var x = pad.l + slot * i + (slot - barW) / 2;
         var barH = count ? Math.max(2, (count / maxMeals) * plotH) : 0;
         var barY = height - pad.b - barH;
@@ -1114,7 +1175,7 @@
     var mealsCard = '<section class="card chart-card" aria-labelledby="weekMealsTitle">' +
       '<div class="card-head"><div><h2 id="weekMealsTitle">Pasti registrati</h2>' +
         '<div class="hint">Voci del diario alimentare giorno per giorno, da lunedì a domenica.</div></div>' +
-        '<span class="chip">' + mealTotal + (mealTotal === 1 ? ' pasto' : ' pasti') + '</span></div>' +
+        '<span class="chip">' + stats.mealTotal + (stats.mealTotal === 1 ? ' pasto' : ' pasti') + '</span>' + mealsDelta + '</div>' +
       mealsChart + '</section>';
 
     var activitiesCard = '<section class="card" aria-labelledby="weekActivitiesTitle">' +
@@ -1128,7 +1189,7 @@
       '<div class="week-hydration-line">' +
         '<div><h2>Idratazione media</h2>' +
           '<div class="hint">Acqua registrata nella settimana, media giornaliera sui sette giorni.</div></div>' +
-        '<b class="week-hydration-value">' + (hydrationTotal > 0 ? esc(litres(hydrationTotal / 7)) + ' L / giorno' : 'nessun dato') + '</b>' +
+        '<div class="week-hydration-values"><b class="week-hydration-value">' + (stats.hydrationTotal > 0 ? esc(litres(stats.hydrationTotal / 7)) + ' L / giorno' : 'nessun dato') + '</b>' + hydrationDelta + '</div>' +
       '</div></section>';
 
     return summary + mealsCard + activitiesCard + hydrationCard;
@@ -1823,6 +1884,13 @@
     var weekNav = t.closest('[data-x-week]');
     if (weekNav) {
       view.weekOffset = (Number(view.weekOffset) || 0) + (Number(weekNav.getAttribute('data-x-week')) || 0);
+      X.render();
+      return;
+    }
+
+    var weekCompare = t.closest('[data-x-week-compare]');
+    if (weekCompare) {
+      view.weekCompareOn = !view.weekCompareOn;
       X.render();
       return;
     }

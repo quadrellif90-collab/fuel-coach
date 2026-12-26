@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.160.0
+
+- **Confronto con la settimana prima nella schermata Settimana**: `extras.js` aggiunge `weekStats(a, monday)` (numeri di una settimana lunedì–domenica già usati dalla scheda) e `weekDelta(current, previous, format)`, lo stato `view.weekCompareOn` e il comando «Confronta con la settimana prima» (`data-x-week-compare`, `aria-pressed`): accanto a peso medio, sonno medio, aderenza al piano, pasti registrati e idratazione media compaiono la differenza rispetto ai sette giorni prima (segno, unità e percentuale) e la nota «manca in una delle due settimane» quando uno dei due valori non c’è, con in testa il richiamo «Mancano dati in una delle due settimane»; premendo di nuovo il comando il confronto si toglie. Sola lettura, legge solo l’archivio dell’atleta collegato e non chiama il server. `app.css`: regole `week-compare*`, `week-delta*` e `week-hydration-values` con i soli token del foglio, comando da 44 px.
+- Prove: `test/settimana.test.js` aggiornato (differenze di peso, sonno, aderenza, pasti e idratazione, confronto attivo e tolto, nota con dati mancanti, archivio intatto, nessuna chiamata al server, regole del foglio); `README.md` aggiornato.
+
 ## 5.159.0
 
 - **Riepilogo del Sistema in testo**: nella scheda Sistema dell’amministrazione compare il pulsante «Scarica riepilogo» (`extras-admin.js`: `summaryCard()`, `summaryText(system, quotas, now)`, comando `data-admin-system="summary-download"`), che compone al clic un file `fuel-coach-riepilogo-sistema.txt` con versione, data, righe dello stato (etichetta, esito, valore, soglia), sezione Quote (usato, tetto, percentuale, esito) e sezione Contatto di sicurezza (configurato/non configurato, origine, recapito). Legge solo i dati già letti dal pannello, senza dati personali né segreti, senza chiamare il server e senza modificare l’archivio; se lo stato non è ancora stato letto, il pulsante lo dice («Stato del sistema non ancora letto: riprova tra poco»). Nessuna rotta nuova.

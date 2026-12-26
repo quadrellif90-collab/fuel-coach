@@ -1985,8 +1985,17 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .week-summary{margin-bottom:0}
 .week-chart-bar{fill:var(--accent)}
 .week-hydration-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3);min-width:0}
-.week-hydration-line>div{flex:1 1 200px;min-width:0}
+.week-hydration-line>div:first-child{flex:1 1 200px;min-width:0}
+.week-hydration-values{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1);min-width:0;max-width:100%}
+.week-hydration-values .week-delta{margin-top:0;text-align:right}
 .week-hydration-value{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.week-compare{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3);min-width:0}
+.week-compare-btn{min-height:44px;max-width:100%;white-space:normal;text-align:left}
+.week-compare-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.week-compare-label{margin:0;flex:1 1 180px;min-width:0}
+.week-compare-note{margin:0;flex:1 1 100%;min-width:0}
+.week-delta{display:block;margin-top:var(--s1);font-size:var(--fs-label);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.week-delta-missing{font-weight:550;color:var(--muted)}
 @media (max-width:560px){
   .plan-month-card .cal-day{min-height:68px;padding:4px}
   .plan-week-row{padding:var(--s2)}

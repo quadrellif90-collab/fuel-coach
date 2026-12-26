@@ -27,11 +27,20 @@ test('la scheda Settimana è nella barra dell’atleta, disegnata e in sola lett
   assert.match(extras, /view\.tab === 'settimana'\) body = tabSettimana\(a\)/);
   assert.match(extras, /settimana: \['La tua settimana'/);
   assert.match(extras, /closest\('\[data-x-week\]'\)/);
+  assert.match(extras, /closest\('\[data-x-week-compare\]'\)/);
+  assert.match(extras, /data-x-week-compare="1"/);
+  assert.match(tabSettimana, /Confronta con la settimana prima/);
   assert.doesNotMatch(tabSettimana, /\sstyle="/, 'la scheda scrive stili a mano');
   assert.doesNotMatch(tabSettimana, /\bapi\(/, 'la scheda non deve chiamare il server');
   assert.doesNotMatch(tabSettimana, /\bstate\(\)/, 'la scheda legge solo l’atleta collegato');
   assert.doesNotMatch(tabSettimana, /data-act=|<input|<select|<form/, 'la scheda è in sola lettura');
   assert.doesNotMatch(tabSettimana, /<table\b/i);
+  const statsAt = extras.indexOf('  function weekStats(a, monday) {');
+  const statsTo = extras.indexOf('  function tabSettimana(a) {');
+  assert.ok(statsAt > 0 && statsTo > statsAt, 'mancano i conti della settimana e del confronto');
+  const statsCode = extras.slice(statsAt, statsTo);
+  assert.match(statsCode, /function weekDelta\(current, previous, format\)/);
+  assert.doesNotMatch(statsCode, /\bapi\(|\bstate\(\)|\sstyle="/, 'il confronto legge solo l’atleta e non scrive stili');
 });
 
 test('la scheda ha il vetro del tema, comandi da 44 px e nessuno scorrimento orizzontale', function () {
@@ -40,6 +49,10 @@ test('la scheda ha il vetro del tema, comandi da 44 px e nessuno scorrimento ori
   assert.match(css, /\.week-summary\{margin-bottom:0\}/);
   assert.match(css, /\.week-chart-bar\{fill:var\(--accent\)\}/);
   assert.match(css, /\.week-hydration-line\{[^}]*flex-wrap:wrap[^}]*min-width:0/);
+  assert.match(css, /\.week-compare\{[^}]*flex-wrap:wrap[^}]*min-width:0/);
+  assert.match(css, /\.week-compare-btn\{[^}]*min-height:44px/);
+  assert.match(css, /\.week-delta\{[^}]*font-variant-numeric:tabular-nums/);
+  assert.match(css, /\.week-delta-missing\{[^}]*color:var\(--muted\)/);
   assert.doesNotMatch(tabSettimana, /<table\b/i);
 });
 
@@ -65,12 +78,14 @@ function createUi() {
       { date: '2026-12-20', author: 'atleta', weight: 80, sleepHours: 4, adherence: 'low' }
     ],
     foodLog: [
+      { id: 'f0', date: '2026-12-15', meal: 'Pranzo', kcal: 500 },
       { id: 'f1', date: '2026-12-21', meal: 'Colazione', kcal: 400 },
       { id: 'f2', date: '2026-12-21', meal: 'Pranzo', kcal: 600 },
       { id: 'f3', date: '2026-12-23', meal: 'Cena', kcal: 700 },
       { id: 'f4', date: '2026-12-28', meal: 'Pranzo', kcal: 500 }
     ],
     hydration: [
+      { date: '2026-12-16', amount: 1000 },
       { date: '2026-12-21', amount: 1500 },
       { date: '2026-12-22', amount: 2000 },
       { date: '2026-12-28', amount: 2500 }
@@ -178,9 +193,17 @@ function createUi() {
     };
     (listeners.click || []).forEach(function (fn) { fn({ target: target }); });
   }
+  function clickCompare() {
+    const button = {};
+    const target = {
+      closest: function (sel) { return sel === '[data-x-week-compare]' ? button : null; }
+    };
+    (listeners.click || []).forEach(function (fn) { fn({ target: target }); });
+  }
   return {
     render: render,
     clickWeek: clickWeek,
+    clickCompare: clickCompare,
     athlete: athlete,
     state: state,
     apiCalls: function () { return apiCalls; }
@@ -259,4 +282,43 @@ test('Settimana: senza dati mostra gli stati vuoti', function () {
   assert.match(html, /Nessun pasto registrato in questa settimana\./);
   assert.match(html, /Nessuna attività in questa settimana\./);
   assert.match(html, /<b class="week-hydration-value">nessun dato<\/b>/);
+});
+
+test('Settimana: confronta con la settimana prima mostra le differenze e si toglie', function () {
+  const ui = createUi();
+  const before = JSON.stringify(ui.athlete);
+  ui.clickCompare();
+  const html = ui.render('settimana');
+  assert.match(html, /data-x-week-compare="1" aria-pressed="true"/);
+  assert.match(html, /Confronta con la settimana prima/);
+  assert.match(html, /Confronto con la settimana /);
+  assert.match(html, /<div class="week-delta">-10\.5 kg<\/div>/);
+  assert.match(html, /<div class="week-delta">\+3\.7 h<\/div>/);
+  assert.match(html, /<div class="week-delta">\+50%<\/div>/);
+  assert.match(html, /<span class="chip">3 pasti<\/span><div class="week-delta">\+2 pasti<\/div>/);
+  assert.match(html, /<b class="week-hydration-value">0,5 L \/ giorno<\/b><div class="week-delta">\+0,4 L \/ giorno<\/div>/);
+  assert.doesNotMatch(html, /week-compare-note|week-delta-missing/, 'con i dati in entrambe le settimane non serve la nota');
+  assert.equal(ui.apiCalls(), 0);
+  assert.equal(JSON.stringify(ui.athlete), before, 'l’archivio dell’atleta non cambia');
+
+  ui.clickCompare();
+  const off = ui.render('settimana');
+  assert.match(off, /data-x-week-compare="1" aria-pressed="false"/);
+  assert.doesNotMatch(off, /week-delta|week-compare-label|week-compare-note/);
+  assert.equal(ui.apiCalls(), 0);
+  assert.equal(JSON.stringify(ui.athlete), before);
+});
+
+test('Settimana: il confronto nota quando in una delle due settimane mancano dati', function () {
+  const ui = createUi();
+  ui.athlete.log = ui.athlete.log.filter(function (row) { return row.date !== '2026-12-20'; });
+  ui.athlete.foodLog = ui.athlete.foodLog.filter(function (row) { return row.date !== '2026-12-15'; });
+  ui.athlete.hydration = ui.athlete.hydration.filter(function (row) { return row.date !== '2026-12-16'; });
+  ui.clickCompare();
+  const html = ui.render('settimana');
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /class="hint week-compare-note" role="status">Mancano dati in una delle due settimane/);
+  assert.match(html, /class="week-delta week-delta-missing">manca in una delle due settimane<\/div>/);
+  assert.doesNotMatch(html, /class="week-delta">[+-]/);
+  assert.equal(ui.apiCalls(), 0);
 });
