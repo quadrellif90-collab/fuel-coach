@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.164.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.165.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -378,7 +378,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 
 ## Ricerca alimenti e studi
 
-- La ricerca alimentare usa **Open Food Facts (Italia)**, disponibile senza chiave. I risultati importati conservano identificativo e collegamento alla fonte.
+- La ricerca alimentare usa **Open Food Facts (Italia)**, disponibile senza chiave. I risultati importati conservano identificativo e collegamento alla fonte. Nel diario e nella libreria si possono escludere allergeni o tracce e filtrare calorie, proteine, carboidrati e grassi per 100 g; da due o più risultati selezionati si apre un confronto affiancato di calorie, macro, allergeni e punteggi. Ricerca e confronto non modificano l’archivio.
 - La ricerca bibliografica usa **PubMed/NCBI E-utilities** e mostra citazioni identificabili (PMID, rivista, anno, DOI quando disponibile). I riferimenti possono essere salvati nella libreria interna.
 - **CREA AlimentiNUTrizione** resta la fonte italiana di riferimento da consultare; i dati non vengono copiati in blocco perché le condizioni di riproduzione richiedono chiara attribuzione.
 - I risultati importati e gli alimenti manuali sono marcati come da verificare. I dati dimostrativi non sono certificati né attribuiti a CREA/BDA. Verificare sempre forma cruda/cotta, unità, parte edibile e fonte prima di comporre un piano.

@@ -72,6 +72,7 @@
     foodRemoteResults: [],
     foodRemoteLoading: false,
     foodRemoteError: '',
+    foodFilter: null,
     researchQuery: '',
     researchResults: [],
     researchLoading: false,
@@ -2318,6 +2319,108 @@
         '<button class="alt-btn" data-add-alt="' + m.id + '|' + it.id + '">+ alternativa</button></div>';
   }
 
+  function foodFilterTerms() {
+    var P = window.FCProductBook;
+    return P && Array.isArray(P.FOOD_ALLERGENS)
+      ? P.FOOD_ALLERGENS.slice()
+      : ['glutine', 'lattosio', 'uova', 'pesce', 'crostacei', 'frutta a guscio', 'soia', 'sedano', 'senape', 'sesamo'];
+  }
+
+  function appFoodFilterState() {
+    if (!UI.foodFilter || typeof UI.foodFilter !== 'object') UI.foodFilter = { exclude: [], min: {}, max: {} };
+    if (!Array.isArray(UI.foodFilter.exclude)) UI.foodFilter.exclude = [];
+    if (!UI.foodFilter.min || typeof UI.foodFilter.min !== 'object') UI.foodFilter.min = {};
+    if (!UI.foodFilter.max || typeof UI.foodFilter.max !== 'object') UI.foodFilter.max = {};
+    return UI.foodFilter;
+  }
+
+  function appFoodFilterQuery() {
+    var f = appFoodFilterState();
+    return {
+      exclude: f.exclude.slice(),
+      min: { kcal: f.min.kcal, p: f.min.p, c: f.min.c, fat: f.min.fat },
+      max: { kcal: f.max.kcal, p: f.max.p, c: f.max.c, fat: f.max.fat }
+    };
+  }
+
+  function appFoodFilterActive(filters) {
+    var f = filters || appFoodFilterQuery();
+    return f.exclude.length > 0 || ['kcal', 'p', 'c', 'fat'].some(function (key) {
+      return (f.min[key] != null && f.min[key] !== '') || (f.max[key] != null && f.max[key] !== '');
+    });
+  }
+
+  function foodFilterHtml() {
+    var f = appFoodFilterState();
+    var boxes = foodFilterTerms().map(function (name) {
+      return '<label class="food-check"><input type="checkbox" data-food-exclude="' + esc(name) + '"' +
+        (f.exclude.indexOf(name) >= 0 ? ' checked' : '') + '><span>' + esc(name) + '</span></label>';
+    }).join('');
+    function range(key, label) {
+      var min = f.min[key] == null ? '' : f.min[key];
+      var max = f.max[key] == null ? '' : f.max[key];
+      return '<div class="field"><span>' + esc(label) + ' per 100 g</span><div class="food-range">' +
+        '<input class="input num" type="number" min="0" step="0.1" inputmode="decimal" data-food-min="' + key + '" value="' + esc(min) +
+        '" placeholder="min" aria-label="' + esc(label) + ' minimo per 100 g">' +
+        '<em aria-hidden="true">–</em>' +
+        '<input class="input num" type="number" min="0" step="0.1" inputmode="decimal" data-food-max="' + key + '" value="' + esc(max) +
+        '" placeholder="max" aria-label="' + esc(label) + ' massimo per 100 g">' +
+        '</div></div>';
+    }
+    return '<div class="food-filters" role="group" aria-label="Filtri della ricerca alimenti">' +
+      '<div class="food-filters-head"><b>Escludi allergeni o tracce</b>' +
+      '<button type="button" class="btn ghost sm" data-food-filter-reset>Azzera filtri</button></div>' +
+      '<div class="food-exclude-list">' + boxes + '</div>' +
+      '<div class="food-filter-grid">' + range('kcal', 'Calorie') + range('p', 'Proteine') + range('c', 'Carboidrati') + range('fat', 'Grassi') + '</div>' +
+      '<p class="hint">Gli alimenti che non dichiarano allergeni o tracce restano visibili: controlla l’etichetta. I limiti sono per 100 g; ricerca e confronto non modificano l’archivio.</p>' +
+      '</div>';
+  }
+
+  function syncFoodFilterControl(t) {
+    if (!t || !t.hasAttribute) return false;
+    var f = appFoodFilterState();
+    if (t.hasAttribute('data-food-exclude')) {
+      var term = String(t.getAttribute('data-food-exclude') || '');
+      if (t.checked) { if (term && f.exclude.indexOf(term) < 0) f.exclude.push(term); }
+      else f.exclude = f.exclude.filter(function (name) { return name !== term; });
+      render();
+      var found = Array.prototype.filter.call(document.querySelectorAll('[data-food-exclude]'), function (box) {
+        return box.getAttribute('data-food-exclude') === term;
+      })[0];
+      if (found) found.focus();
+      return true;
+    }
+    var isMax = t.hasAttribute('data-food-max');
+    var key = t.getAttribute(isMax ? 'data-food-max' : 'data-food-min');
+    if (!key || ['kcal', 'p', 'c', 'fat'].indexOf(key) < 0) return false;
+    var bucket = isMax ? f.max : f.min;
+    bucket[key] = String(t.value == null ? '' : t.value);
+    var start = t.selectionStart, end = t.selectionEnd;
+    render();
+    var selector = isMax ? '[data-food-max="' + key + '"]' : '[data-food-min="' + key + '"]';
+    var el = document.querySelector(selector);
+    if (el) {
+      el.focus();
+      try { if (start != null) el.setSelectionRange(start, end == null ? start : end); } catch (e) { /* niente */ }
+    }
+    return true;
+  }
+
+  function openFoodCompare() {
+    var picked = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-food-pick]'), function (box) {
+      if (!box.checked) return;
+      var index = Number(box.getAttribute('data-food-pick'));
+      if (isFinite(index) && UI.foodRemoteResults && UI.foodRemoteResults[index]) picked.push(UI.foodRemoteResults[index]);
+    });
+    if (picked.length < 2) { toast('Scegli almeno due prodotti da confrontare', true); return; }
+    var P = window.FCProductBook;
+    var table = P && P.foodComparisonHtml ? P.foodComparisonHtml(picked, esc) : '<p class="hint">Confronto non disponibile.</p>';
+    openModal('<h2>Confronto alimenti</h2>' +
+      '<p class="hint">Calorie, macro, allergeni e punteggi per 100 g · sola lettura, l’archivio non cambia.</p>' +
+      table + '<div class="modal-actions"><button class="btn" data-close>Chiudi</button></div>');
+  }
+
   /* ===================== vista: alimenti ===================== */
   function foodFactsHtml(food) {
     var f = food && typeof food === 'object' ? food : {};
@@ -2336,11 +2439,14 @@
   function renderAlimenti() {
     var host = $('#view-alimenti');
     var q = (UI.foodQ || '').toLowerCase().trim();
+    var P = window.FCProductBook;
+    var filters = appFoodFilterQuery();
     var list = S.foods.filter(function (f) {
       var source = f.source || {};
       var hay = [f.name, f.cat, source.label, source.type, source.id, f.kcal, f.p, f.c, f.fat].join(' ').toLowerCase();
       return (!q || hay.indexOf(q) >= 0) && (!UI.foodCategory || f.cat === UI.foodCategory);
     });
+    if (P && P.filterFoodResults) list = P.filterFoodResults(list, filters);
 
     var rows = list.map(function (f) {
       var source = f.source || { label: 'Fonte non registrata' };
@@ -2362,28 +2468,45 @@
       '</div>';
     }).join('') || '<div class="empty">Nessun alimento trovato. Prova a cambiare filtro o aggiungi un alimento.</div>';
 
+    var remoteAll = Array.isArray(UI.foodRemoteResults) ? UI.foodRemoteResults : [];
+    var remoteFiltered = P && P.filterFoodResults ? P.filterFoodResults(remoteAll, filters) : remoteAll;
+    var remoteRows = remoteAll.map(function (food, index) { return { food: food, index: index }; })
+      .filter(function (row) { return remoteFiltered.indexOf(row.food) >= 0; });
     var remoteResults = UI.foodRemoteLoading ? '<div class="empty">Ricerca ' + (UI.foodRemoteSource === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts') + ' in corso…</div>' :
       (UI.foodRemoteError ? '<div class="empty" style="color:var(--danger)">' + esc(UI.foodRemoteError) + '</div>' :
-        UI.foodRemoteResults.map(function (food, index) {
-          var remoteId = food.id || food.fdcId;
-          var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); }) || !!food.libraryId;
-          var complete = food.kcal != null && food.p != null && food.c != null && food.fat != null;
-          return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || food.source || '') + ' · ' + esc(food.dataType || '') + '</div>' +
-            '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
-            (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') +
-            (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div>' +
-            foodFactsHtml(food) + '</div>' +
-            '<div class="row wrap"><a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Scheda prodotto</a>' +
-            (imported ? '<span class="chip">Già importato</span>' : (complete ? '<button class="btn primary sm" data-food-import="' + index + '">Importa</button>' : '<span class="chip warn">Macro incompleti</span>')) + '</div></article>';
-        }).join(''));
+        (!remoteAll.length ? '' : (!remoteRows.length
+          ? '<div class="empty-box">Nessun risultato con questi filtri: allarga i valori per 100 g o togli un allergene escluso.</div>'
+          : remoteRows.map(function (row) {
+            var food = row.food;
+            var index = row.index;
+            var remoteId = food.id || food.fdcId;
+            var imported = S.foods.some(function (f) { return f.source && String(f.source.id) === String(remoteId); }) || !!food.libraryId;
+            var complete = food.kcal != null && food.p != null && food.c != null && food.fat != null;
+            return '<article class="remote-food"><div class="grow"><b>' + esc(food.name) + '</b><div class="hint">' + esc(food.category || food.dataType || food.source || '') + ' · ' + esc(food.dataType || '') + '</div>' +
+              '<div class="food-macros">' + nutritionValue(food.kcal) + ' kcal · P ' + nutritionValue(food.p) + ' g · C ' + nutritionValue(food.c) + ' g · G ' + nutritionValue(food.fat) + ' g' +
+              (food.fiber != null ? ' · fibre ' + nutritionValue(food.fiber) + ' g' : '') +
+              (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') +
+              (food.traces ? ' · tracce: ' + esc(food.traces) : '') + '</div>' +
+              foodFactsHtml(food) + '</div>' +
+              '<div class="row wrap">' +
+              '<label class="food-compare-pick"><input type="checkbox" data-food-pick="' + index + '" aria-label="Scegli ' + esc(food.name) + ' per il confronto"><span>Confronta</span></label>' +
+              '<a class="btn ghost sm" href="' + safeHref(food.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Scheda prodotto</a>' +
+              (imported ? '<span class="chip">Già importato</span>' : (complete ? '<button class="btn primary sm" data-food-import="' + index + '">Importa</button>' : '<span class="chip warn">Macro incompleti</span>')) + '</div></article>';
+          }).join(''))));
+    var compareHtml = remoteRows.length >= 2 ? '<div class="food-compare-actions">' +
+      '<button type="button" class="btn sm" data-food-compare-open>Confronta selezionati</button>' +
+      '<span class="hint">Spunta due o più prodotti e confronta calorie, macro, allergeni e punteggi.</span></div>' : '';
 
     host.innerHTML = '<div class="page-head"><div><h1>Alimenti</h1><div class="sub">Ricerca ampia, valori tracciabili e modifica della tua libreria nutrizionale.</div></div>' +
       (can('foods:write') ? '<button class="btn primary" data-act="newFood">+ Inserisci alimento</button>' : '') + '</div>' +
+      '<div class="card"><div class="card-head"><div><h2>Filtri di ricerca</h2><div class="hint">Escludi allergeni o tracce e limita i valori per 100 g: valgono per i risultati Open Food Facts e per la libreria. Non modificano l’archivio.</div></div></div>' +
+      foodFilterHtml() + '</div>' +
       '<div class="card"><div class="card-head"><div><h2>Ricerca in Open Food Facts (Italia)</h2><div class="hint">Database collaborativo di prodotti alimentari italiani · dati per 100 g · l’importazione mantiene l’attribuzione originale.</div></div>' +
       '<span class="chip ok">Disponibile senza chiave</span></div>' +
       '<form id="foodRemoteForm"><div class="row wrap"><input class="input grow" id="foodRemoteQuery" value="' + esc(UI.foodRemoteQuery) + '" placeholder="Cerca: pasta, riso, banana, olio…" autocomplete="off">' +
       '<button class="btn primary" type="submit">Cerca database</button></div></form>' +
-      '<div class="remote-list">' + remoteResults + '</div>' +
+      (appFoodFilterActive(filters) && remoteAll.length ? '<p class="hint">Mostrati ' + remoteRows.length + ' di ' + remoteAll.length + ' risultati.</p>' : '') +
+      '<div class="remote-list">' + remoteResults + '</div>' + compareHtml +
       '<p class="hint">Fonte: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, dati collaborativi (ODbL). I dati importati sono bozze: verifica alimento, forma cruda/cotta e unità prima di usarli in un piano.</p></div>' +
       '<div class="card"><div class="card-head"><div><h2>Libreria alimenti</h2><div class="hint">' + list.length + ' di ' + S.foods.length + ' alimenti · macro per 100 g</div></div>' +
       '<div class="row wrap"><input class="input" id="foodSearch" placeholder="Cerca nome, categoria o fonte…" value="' + esc(UI.foodQ) + '" style="max-width:280px">' +
@@ -3918,6 +4041,15 @@
       return;
     }
 
+    var foodCompareOpen = t.closest('[data-food-compare-open]');
+    if (foodCompareOpen) { openFoodCompare(); return; }
+    var foodFilterReset = t.closest('[data-food-filter-reset]');
+    if (foodFilterReset) {
+      UI.foodFilter = { exclude: [], min: {}, max: {} };
+      render();
+      return;
+    }
+
     var foodDetails = t.closest('[data-food-details]');
     if (foodDetails) { showFoodDetails(foodDetails.getAttribute('data-food-details')); return; }
 
@@ -5342,6 +5474,10 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (!S) return;
+    if (t.hasAttribute && t.hasAttribute('data-food-exclude')) {
+      syncFoodFilterControl(t);
+      return;
+    }
     /* «Solo da leggere»: il filtro vive solo a schermo e si azzera ricaricando
        l'app; non salva niente e non cancella nessuna notifica. */
     if (t.hasAttribute && t.hasAttribute('data-notif-unread')) {
@@ -5548,6 +5684,10 @@
   function onInput(e) {
     var t = e.target;
     if (!t) return;
+    if (t.hasAttribute && (t.hasAttribute('data-food-min') || t.hasAttribute('data-food-max'))) {
+      syncFoodFilterControl(t);
+      return;
+    }
     if (!t.id) return;
     if (t.id === 'athSearch') {
       UI.search = t.value;

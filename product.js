@@ -280,5 +280,73 @@
    {key:'adattamento',label:'Giorni adattati',value:adapted,unit:'giorni',tier:tier(adapted,1,10,30),next:[1,10,30]}
   ];
  }
- return {FOCUS:FOCUS,focusProgress:focusProgress,medals:medals,mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap};
+ var FOOD_ALLERGENS=['glutine','lattosio','uova','pesce','crostacei','frutta a guscio','soia','sedano','senape','sesamo'];
+ var FOOD_NUTRIENT_KEYS=['kcal','p','c','fat'];
+ var ALLERGEN_ALIASES={
+  'glutine':['glutine','gluten'],'lattosio':['lattosio','latte','milk','dairy'],'latte':['latte','lattosio','milk','dairy'],
+  'uova':['uova','uovo','eggs','egg'],'pesce':['pesce','fish'],'crostacei':['crostacei','crustaceans'],
+  'frutta a guscio':['frutta a guscio','frutta secca','nuts','arachidi','mandorle','nocciole'],
+  'arachidi':['arachidi','peanuts','frutta a guscio'],'soia':['soia','soy','soybeans'],'sedano':['sedano','celery'],
+  'senape':['senape','mustard'],'sesamo':['sesamo','sesame'],'molluschi':['molluschi','molluscs'],
+  'solfiti':['solfiti','sulphites','sulfites'],'lupini':['lupini','lupin']
+ };
+ function foodSearchText(value){return String(value==null?'':value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
+ function foodHasAllergen(food,allergen){
+  var wanted=foodSearchText(allergen);if(!wanted||!food)return false;
+  var hay=foodSearchText([food.allergens,food.traces].filter(Boolean).join(' '));if(!hay)return false;
+  var aliases=ALLERGEN_ALIASES[wanted]||[wanted];
+  return aliases.some(function(alias){var term=foodSearchText(alias);return term&&hay.indexOf(term)>=0;});
+ }
+ function foodBoundValue(value){if(value==null||value==='')return null;var number=Number(String(value).replace(',','.'));return Number.isFinite(number)?number:null;}
+ /* Filtra i risultati della ricerca senza modificare alimenti né archivio:
+    esclude gli allergeni/tracce scelti e applica i limiti per 100 g. Se un
+    alimento non dichiara il valore su cui si filtra resta fuori. */
+ function filterFoodResults(foods,filters){
+  var opts=filters&&typeof filters==='object'?filters:{};
+  var exclude=(Array.isArray(opts.exclude)?opts.exclude:[]).map(foodSearchText).filter(Boolean);
+  var min=opts.min&&typeof opts.min==='object'?opts.min:{};
+  var max=opts.max&&typeof opts.max==='object'?opts.max:{};
+  var active=FOOD_NUTRIENT_KEYS.filter(function(key){return foodBoundValue(min[key])!=null||foodBoundValue(max[key])!=null;});
+  return list(foods).filter(function(food){
+   if(!food)return false;
+   if(exclude.length&&exclude.some(function(term){return foodHasAllergen(food,term);}))return false;
+   for(var i=0;i<active.length;i+=1){
+    var key=active[i],low=foodBoundValue(min[key]),high=foodBoundValue(max[key]);
+    var raw=food[key],value=raw==null||raw===''?null:Number(raw);
+    if(value==null||!Number.isFinite(value))return false;
+    if(low!=null&&value<low)return false;
+    if(high!=null&&value>high)return false;
+   }
+   return true;
+  });
+ }
+ function foodComparisonRows(foods){
+  return list(foods).filter(Boolean).map(function(food){
+   var source=typeof food.source==='object'&&food.source?String(food.source.label||food.source.type||''):String(food.source||'');
+   function numeric(key){var raw=food[key];if(raw==null||raw==='')return null;var value=Number(raw);return Number.isFinite(value)?value:null;}
+   return {name:String(food.name||'Alimento'),source:source,kcal:numeric('kcal'),p:numeric('p'),c:numeric('c'),fat:numeric('fat'),
+    allergens:String(food.allergens||'').trim(),traces:String(food.traces||'').trim(),
+    nutriScore:String(food.nutriScore||'').trim(),nova:numeric('nova'),greenScore:String(food.greenScore||'').trim()};
+  });
+ }
+ function foodComparisonHtml(foods,escape){
+  var esc=typeof escape==='function'?escape:function(value){return String(value==null?'':value);};
+  var rows=foodComparisonRows(foods);
+  if(rows.length<2)return '<p class="hint">Scegli almeno due alimenti da confrontare.</p>';
+  var head='<tr><th scope="col">Voce</th>'+rows.map(function(row){return '<th scope="col">'+esc(row.name)+'</th>';}).join('')+'</tr>';
+  function line(label,cells){return '<tr><th scope="row">'+esc(label)+'</th>'+cells.join('')+'</tr>';}
+  function numberCell(value,decimal){return '<td>'+(value==null?'—':esc(decimal?String(Math.round(value*10)/10):String(Math.round(value))))+'</td>';}
+  return '<div class="table-wrap"><table class="table food-compare-table"><thead>'+head+'</thead><tbody>'+
+   line('Calorie (kcal/100 g)',rows.map(function(row){return numberCell(row.kcal,false);}))+
+   line('Proteine (g/100 g)',rows.map(function(row){return numberCell(row.p,true);}))+
+   line('Carboidrati (g/100 g)',rows.map(function(row){return numberCell(row.c,true);}))+
+   line('Grassi (g/100 g)',rows.map(function(row){return numberCell(row.fat,true);}))+
+   line('Allergeni',rows.map(function(row){return '<td>'+(row.allergens?esc(row.allergens):'non dichiarati')+'</td>';}))+
+   line('Tracce',rows.map(function(row){return '<td>'+(row.traces?esc(row.traces):'non dichiarate')+'</td>';}))+
+   line('Nutri-Score',rows.map(function(row){return '<td>'+(row.nutriScore?esc(row.nutriScore):'—')+'</td>';}))+
+   line('NOVA',rows.map(function(row){return '<td>'+(row.nova==null?'—':esc(row.nova))+'</td>';}))+
+   line('Green-Score',rows.map(function(row){return '<td>'+(row.greenScore?esc(row.greenScore):'—')+'</td>';}))+
+   '</tbody></table></div>';
+ }
+ return {FOCUS:FOCUS,focusProgress:focusProgress,medals:medals,mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap,FOOD_ALLERGENS:FOOD_ALLERGENS,foodHasAllergen:foodHasAllergen,filterFoodResults:filterFoodResults,foodComparisonRows:foodComparisonRows,foodComparisonHtml:foodComparisonHtml};
 });

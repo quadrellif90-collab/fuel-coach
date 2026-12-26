@@ -189,7 +189,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false, foodFilter: null };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -873,6 +873,7 @@
         '<button class="btn primary" data-x-food-search="1">Cerca</button>' +
       '</div>' +
       '<label class="field"><span>Fonte della ricerca</span><select class="input" id="xFoodSource"><option value="all">Tutte le fonti</option><option value="library">Libreria coach</option><option value="external">Database esterni</option></select></label>' +
+      foodFilterHtml() +
       '<form id="xBarcodeForm" class="diary-barcode">' +
         '<label class="field"><span>Codice a barre</span><input class="input" id="xBarcodeCode" inputmode="numeric" maxlength="14" autocomplete="off" aria-describedby="xBarcodeStatus"></label>' +
         '<button class="btn" type="submit">Cerca codice</button>' +
@@ -1744,6 +1745,171 @@
     });
   }
 
+  function defaultFoodExclude() {
+    var a = currentAthlete();
+    return a && Array.isArray(a.allergens)
+      ? a.allergens.map(function (name) { return String(name || '').trim().toLowerCase(); }).filter(Boolean)
+      : [];
+  }
+
+  function foodFilterState() {
+    if (!view.foodFilter || typeof view.foodFilter !== 'object') {
+      view.foodFilter = { exclude: defaultFoodExclude(), min: {}, max: {} };
+    }
+    if (!Array.isArray(view.foodFilter.exclude)) view.foodFilter.exclude = [];
+    if (!view.foodFilter.min || typeof view.foodFilter.min !== 'object') view.foodFilter.min = {};
+    if (!view.foodFilter.max || typeof view.foodFilter.max !== 'object') view.foodFilter.max = {};
+    return view.foodFilter;
+  }
+
+  function foodFilterTerms() {
+    var P = window.FCProductBook;
+    var base = P && Array.isArray(P.FOOD_ALLERGENS)
+      ? P.FOOD_ALLERGENS.slice()
+      : ['glutine', 'lattosio', 'uova', 'pesce', 'crostacei', 'frutta a guscio', 'soia', 'sedano', 'senape', 'sesamo'];
+    var a = currentAthlete();
+    ((a && a.allergens) || []).forEach(function (name) {
+      var term = String(name || '').trim().toLowerCase();
+      if (term && base.indexOf(term) < 0) base.push(term);
+    });
+    return base;
+  }
+
+  function foodFilterHtml() {
+    var f = foodFilterState();
+    var boxes = foodFilterTerms().map(function (name) {
+      return '<label class="food-check"><input type="checkbox" data-x-food-exclude="' + esc(name) + '"' +
+        (f.exclude.indexOf(name) >= 0 ? ' checked' : '') + '><span>' + esc(name) + '</span></label>';
+    }).join('');
+    function range(key, label) {
+      var min = f.min[key] == null ? '' : f.min[key];
+      var max = f.max[key] == null ? '' : f.max[key];
+      return '<div class="field"><span>' + esc(label) + ' per 100 g</span><div class="food-range">' +
+        '<input class="input num" type="number" min="0" step="0.1" inputmode="decimal" data-x-food-min="' + key + '" value="' + esc(min) +
+        '" placeholder="min" aria-label="' + esc(label) + ' minimo per 100 g">' +
+        '<em aria-hidden="true">–</em>' +
+        '<input class="input num" type="number" min="0" step="0.1" inputmode="decimal" data-x-food-max="' + key + '" value="' + esc(max) +
+        '" placeholder="max" aria-label="' + esc(label) + ' massimo per 100 g">' +
+        '</div></div>';
+    }
+    return '<div class="food-filters" role="group" aria-label="Filtri della ricerca alimenti">' +
+      '<div class="food-filters-head"><b>Escludi allergeni o tracce</b>' +
+      '<button type="button" class="btn ghost sm" data-x-food-filter-reset>Azzera filtri</button></div>' +
+      '<div class="food-exclude-list">' + boxes + '</div>' +
+      '<div class="food-filter-grid">' + range('kcal', 'Calorie') + range('p', 'Proteine') + range('c', 'Carboidrati') + range('fat', 'Grassi') + '</div>' +
+      '<p class="hint">Gli alimenti che non dichiarano allergeni o tracce restano visibili: controlla l’etichetta. I limiti sono per 100 g; ricerca e confronto non modificano l’archivio.</p>' +
+      '</div>';
+  }
+
+  function foodFilterQuery() {
+    var f = foodFilterState();
+    return {
+      exclude: f.exclude.slice(),
+      min: { kcal: f.min.kcal, p: f.min.p, c: f.min.c, fat: f.min.fat },
+      max: { kcal: f.max.kcal, p: f.max.p, c: f.max.c, fat: f.max.fat }
+    };
+  }
+
+  function foodFilterActive(filters) {
+    var f = filters || foodFilterQuery();
+    return f.exclude.length > 0 || ['kcal', 'p', 'c', 'fat'].some(function (key) {
+      return (f.min[key] != null && f.min[key] !== '') || (f.max[key] != null && f.max[key] !== '');
+    });
+  }
+
+  function syncFoodFilterControl(t) {
+    if (!t || !t.hasAttribute) return false;
+    var f = foodFilterState();
+    if (t.hasAttribute('data-x-food-exclude')) {
+      var term = String(t.getAttribute('data-x-food-exclude') || '');
+      if (t.checked) { if (term && f.exclude.indexOf(term) < 0) f.exclude.push(term); }
+      else f.exclude = f.exclude.filter(function (name) { return name !== term; });
+      renderFoodResults();
+      return true;
+    }
+    var isMax = t.hasAttribute('data-x-food-max');
+    var key = t.getAttribute(isMax ? 'data-x-food-max' : 'data-x-food-min');
+    if (!key || ['kcal', 'p', 'c', 'fat'].indexOf(key) < 0) return false;
+    var bucket = isMax ? f.max : f.min;
+    bucket[key] = String(t.value == null ? '' : t.value);
+    renderFoodResults();
+    return true;
+  }
+
+  function resetFoodFilters() {
+    var f = foodFilterState();
+    f.exclude = [];
+    ['kcal', 'p', 'c', 'fat'].forEach(function (key) { f.min[key] = ''; f.max[key] = ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-food-exclude]'), function (box) { box.checked = false; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-food-min],[data-x-food-max]'), function (input) { input.value = ''; });
+    renderFoodResults();
+  }
+
+  function openFoodCompare() {
+    var picked = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-food-pick]'), function (box) {
+      if (!box.checked) return;
+      var index = Number(box.getAttribute('data-x-food-pick'));
+      if (isFinite(index)) picked.push(index);
+    });
+    var foods = picked.map(function (index) { return (X.lastFoodResults || [])[index]; }).filter(Boolean);
+    if (foods.length < 2) { X.toast('Scegli almeno due alimenti da confrontare', true); return; }
+    var P = window.FCProductBook;
+    var table = P && P.foodComparisonHtml
+      ? P.foodComparisonHtml(foods, esc)
+      : '<p class="hint">Confronto non disponibile.</p>';
+    FC.util.openModal('<h2>Confronto alimenti</h2>' +
+      '<p class="hint">Calorie, macro, allergeni e punteggi per 100 g · sola lettura, l’archivio non cambia.</p>' +
+      table + '<div class="modal-actions"><button class="btn" data-close>Chiudi</button></div>');
+  }
+
+  function renderFoodResults() {
+    var host = X.byId('xFoodResults');
+    if (!host) return;
+    var cached = X.lastFoodSearch;
+    if (!cached) return;
+    var all = Array.isArray(cached.foods) ? cached.foods : [];
+    var notice = cached.notice ? '<div class="notice">' + esc(cached.notice) + '</div>' : '';
+    if (!all.length) {
+      X.lastFoodResults = [];
+      host.innerHTML = notice + '<div class="empty-box">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
+        '<div class="diary-manual">' +
+        '<label class="field"><span>Nome alimento</span><input class="input" id="xManualName" placeholder="Nome alimento"></label>' +
+        '<label class="field diary-grams"><span>kcal/100 g</span><input class="input num" id="xManualKcal" type="number" placeholder="kcal"></label>' +
+        '<label class="field diary-grams"><span>P</span><input class="input num" id="xManualP" type="number" placeholder="P"></label>' +
+        '<label class="field diary-grams"><span>C</span><input class="input num" id="xManualC" type="number" placeholder="C"></label>' +
+        '<label class="field diary-grams"><span>G</span><input class="input num" id="xManualFat" type="number" placeholder="G"></label>' +
+        '<button class="btn primary sm" data-x-food-manual="1">Aggiungi al diario</button></div>';
+      return;
+    }
+    var filters = foodFilterQuery();
+    var P = window.FCProductBook;
+    var foods = P && P.filterFoodResults ? P.filterFoodResults(all, filters) : all;
+    X.lastFoodResults = foods;
+    if (!foods.length) {
+      host.innerHTML = notice + '<div class="empty-box">Nessun risultato con questi filtri: allarga i valori per 100 g o togli un allergene escluso.</div>';
+      return;
+    }
+    var compare = foods.length >= 2 ? '<div class="food-compare-actions">' +
+      '<button type="button" class="btn sm" data-x-food-compare-open>Confronta selezionati</button>' +
+      '<span class="hint">Spunta due o più alimenti e confronta calorie, macro, allergeni e punteggi.</span></div>' : '';
+    host.innerHTML = notice +
+      (foodFilterActive(filters) ? '<p class="hint">Mostrati ' + foods.length + ' di ' + all.length + ' risultati.</p>' : '') +
+      '<div class="diary-food-list">' + foods.map(function (food, index) {
+        return '<div class="diary-food-row"><div class="grow"><b>' + esc(food.name) + '</b>' +
+          '<div class="diary-entry-macros">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
+          ' · ' + (food.kcal == null ? 'kcal n/d' : X.r0(food.kcal) + ' kcal/100 g') + ' · P ' + FC.util.num1(food.p) + ' · C ' + FC.util.num1(food.c) + ' · G ' + FC.util.num1(food.fat) +
+          (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') +
+          (food.traces ? ' · tracce: ' + esc(food.traces) : '') + '</div></div>' +
+          '<div class="diary-food-actions">' +
+          '<label class="food-compare-pick"><input type="checkbox" data-x-food-pick="' + index + '" aria-label="Scegli ' + esc(food.name) + ' per il confronto"><span>Confronta</span></label>' +
+          portionControls(food, index) +
+          '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button>' +
+          (food.dish ? '<button class="btn ghost sm danger" data-x-dish-del="' + esc(food.dish) + '" aria-label="Elimina il piatto">×</button>' : '') +
+          '</div></div>';
+      }).join('') + '</div>' + compare;
+  }
+
   function searchFoods() {
     var input = X.byId('xFoodQuery');
     var host = X.byId('xFoodResults');
@@ -1755,30 +1921,10 @@
       var foods = personalFoods(query).concat(Array.isArray(data.foods) ? data.foods : []);
       var source = (document.getElementById('xFoodSource') || {}).value || 'all';
       foods = foods.filter(function(f) { var local=!!f.libraryId || !!f.dish || (state().foods || []).some(function(x){return x.id===f.id;}); return source==='all' || (source==='library'?local:!local); });
-      var notice = data.notice ? '<div class="notice">' + esc(data.notice) + '</div>' : '';
-      if (!foods.length) {
-        host.innerHTML = notice + '<div class="empty-box">Nessun risultato: prova un nome più semplice o inserisci i valori a mano.</div>' +
-          '<div class="diary-manual">' +
-          '<label class="field"><span>Nome alimento</span><input class="input" id="xManualName" placeholder="Nome alimento"></label>' +
-          '<label class="field diary-grams"><span>kcal/100 g</span><input class="input num" id="xManualKcal" type="number" placeholder="kcal"></label>' +
-          '<label class="field diary-grams"><span>P</span><input class="input num" id="xManualP" type="number" placeholder="P"></label>' +
-          '<label class="field diary-grams"><span>C</span><input class="input num" id="xManualC" type="number" placeholder="C"></label>' +
-          '<label class="field diary-grams"><span>G</span><input class="input num" id="xManualFat" type="number" placeholder="G"></label>' +
-          '<button class="btn primary sm" data-x-food-manual="1">Aggiungi al diario</button></div>';
-        return;
-      }
-      host.innerHTML = notice + '<div class="diary-food-list">' + foods.map(function (food, index) {
-        return '<div class="diary-food-row"><div class="grow"><b>' + esc(food.name) + '</b>' +
-          '<div class="diary-entry-macros">' + esc(food.source || '') + (food.category ? ' · ' + esc(food.category) : '') +
-          ' · ' + (food.kcal == null ? 'kcal n/d' : X.r0(food.kcal) + ' kcal/100 g') + ' · P ' + FC.util.num1(food.p) + ' · C ' + FC.util.num1(food.c) + ' · G ' + FC.util.num1(food.fat) +
-          (food.allergens ? ' · allergeni: ' + esc(food.allergens) : '') + '</div></div>' +
-          '<div class="diary-food-actions">' + portionControls(food, index) +
-          '<button class="btn primary sm" data-x-food-add="' + index + '">Aggiungi</button>' +
-          (food.dish ? '<button class="btn ghost sm danger" data-x-dish-del="' + esc(food.dish) + '" aria-label="Elimina il piatto">×</button>' : '') +
-          '</div></div>';
-      }).join('') + '</div>';
-      X.lastFoodResults = foods;
+      X.lastFoodSearch = { foods: foods, notice: data.notice || '' };
+      renderFoodResults();
     }).catch(function (error) {
+      X.lastFoodSearch = null;
       host.innerHTML = '<div class="notice notice-bad">' + esc(error.message || 'Ricerca non disponibile') + '</div>';
     });
   }
@@ -2010,6 +2156,12 @@
 
     var hydration = t.closest('[data-x-hydration]');
     if (hydration) { addHydration(Number(hydration.getAttribute('data-x-hydration')) || 250); return; }
+
+    var compareBtn = t.closest('[data-x-food-compare-open]');
+    if (compareBtn) { openFoodCompare(); return; }
+
+    var filterReset = t.closest('[data-x-food-filter-reset]');
+    if (filterReset) { resetFoodFilters(); return; }
 
     var searchBtn = t.closest('[data-x-food-search]');
     if (searchBtn) { searchFoods(); return; }
@@ -2374,7 +2526,12 @@
 
   function onInput(e) {
     var t = e.target;
-    if (!t || !t.id) return;
+    if (!t) return;
+    if (t.hasAttribute && (t.hasAttribute('data-x-food-min') || t.hasAttribute('data-x-food-max'))) {
+      syncFoodFilterControl(t);
+      return;
+    }
+    if (!t.id) return;
     if (t.id === 'xFoodQuery' && t.value.trim().length >= 3) searchFoods();
     if (t.id === 'xBarcodeCode') {
       X.byId('xBarcodeResult').replaceChildren();
@@ -2386,7 +2543,12 @@
      risultato, così il fuoco resta sulla tendina. Sola lettura. */
   function onCompareChange(e) {
     var t = e.target;
-    if (!t || t.id !== 'xCompareWeek') return;
+    if (!t) return;
+    if (t.hasAttribute && t.hasAttribute('data-x-food-exclude')) {
+      syncFoodFilterControl(t);
+      return;
+    }
+    if (t.id !== 'xCompareWeek') return;
     var value = String(t.value || '');
     view.compareWeek = value;
     var a = currentAthlete();
