@@ -688,6 +688,19 @@ dell'occorrenza, non tutta la ricorrenza. L'avviso in app nasce sempre prima dei
 canali esterni: se uno di quelli non riesce, la copia resta. Per una gara l'avviso
 cita il piano gara approvato della stessa data (titolo e versione), mai una bozza.
 
+Lo staff può segnare una **giornata speciale** (malattia, infortunio, ferie,
+viaggio, riposo o nota) per uno, più atleti o tutti (`POST
+/api/calendar/special-days`): le sedute di allenamento coperte e ancora da fare
+si spostano della durata del periodo dopo il periodo o si sospendono come
+saltate, secondo la scelta; gare, sedute già fatte o saltate e atleti fuori
+restano come sono, e pasti e piano non cambiano. `POST
+/api/calendar/special-days/undo` annulla l’operazione rimettendo le sedute
+com’erano; se nel frattempo il calendario è cambiato risponde `409
+calendar-special-changed` senza toccare niente. L’atleta vede le giornate in
+sola lettura in **Oggi** e **Piano**; chi non scrive gli allenamenti
+(nutrizionista con la separazione dei compiti) riceve `403
+training-role-required`.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,
