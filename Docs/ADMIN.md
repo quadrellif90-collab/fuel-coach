@@ -787,12 +787,12 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    dati di salute. Recupero, HRV, FC a riposo, sonno, strain e allenamenti
    entrano nelle Misure salute con fonte `WHOOP` e data dell'ultima
    sincronizzazione, senza sovrascrivere i valori manuali.
-5. **Open Health Sync** — l’atleta collega la propria istanza con indirizzo,
+6. **Open Health Sync** — l’atleta collega la propria istanza con indirizzo,
    chiave API dell’istanza (`ohs_sk_…`) e utente OHS (`external_ref` o id), e
    può registrare il webhook firmato (serve il permesso `webhooks:write`) o
    incollare il segreto `whsec_…`. Non servono credenziali dell’applicazione né
    variabili d’ambiente.
-5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
+7. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al
    giorno, dati USA, richiede l'approvazione del caso d'uso), mentre **Edamam**
