@@ -435,7 +435,7 @@
       if (Array.isArray(da.activities)) a.activities = da.activities;
       if (da.weightGoal !== undefined) a.weightGoal = da.weightGoal;
       if (da.carbPeriodization) a.carbPeriodization = da.carbPeriodization;
-      ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'].forEach(function (key) { if (da[key] !== undefined) a[key] = da[key]; });
+      ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes', 'coachMemory'].forEach(function (key) { if (da[key] !== undefined) a[key] = da[key]; });
     });
   }
 
@@ -715,7 +715,7 @@
   FC.acceptCoaching = function (result) {
     var a = athleteById(result.athleteId);
     if (!a) return;
-    var fields = ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'];
+    var fields = ['fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes', 'coachMemory'];
     var baseline = LOADED && LOADED.athletes && LOADED.athletes[a.id] ? JSON.parse(LOADED.athletes[a.id]) : null;
     fields.forEach(function (key) {
       if (result[key] === undefined) return;
@@ -1802,7 +1802,9 @@
     if (window.FCNutrition && UI.tab === 'piano') body += window.FCNutrition.staffCard(a);
     /* Assistente AI: propone, la persona approva. Le chiavi e l'account
        collegato stanno **nel profilo della persona** (menu Altro → Il mio
-       profilo); qui si propone per questo atleta. */
+       profilo); qui si propone per questo atleta. La memoria del coach sta
+       accanto all'assistente, perché serve solo alle sue proposte. */
+    if (window.FCAi && UI.tab === 'piano') body += window.FCAi.memoryCard(a);
     if (window.FCAi && UI.tab === 'piano') body += window.FCAi.proposalCard(a);
     if (window.FCCoaching && UI.tab === 'progressi') body += window.FCCoaching.confidenceCard(a);
     var tools = '<button class="btn" data-act="x-invite" data-id="' + esc(a.id) + '">Invito</button>' +
@@ -6615,7 +6617,7 @@
             if (mine.streak) cur.streak = mine.streak;
             if (mine.weightGoal !== undefined) cur.weightGoal = mine.weightGoal;
             if (mine.carbPeriodization) cur.carbPeriodization = mine.carbPeriodization;
-            ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
+            ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'fuelTrials', 'planRequests', 'planHistory', 'planRevision', 'coachingIntro', 'weeklyCoachNotes', 'coachMemory'].forEach(function (key) { if (mine[key] !== undefined) cur[key] = mine[key]; });
             cur.week = mine.week || cur.week;
             cur.overrides = mine.overrides || cur.overrides;
             cur.base = mine.base;

@@ -34,8 +34,8 @@ test('nota settimanale: il coach la scrive dalla scheda atleta e il server la co
   assert.match(coaching, /C\.weekStart\(X\.today\(\)\)/);
 
   assert.match(app, /if \(!Array\.isArray\(a\.weeklyCoachNotes\)\) a\.weeklyCoachNotes = \[\];/);
-  assert.match(app, /'coachingIntro', 'weeklyCoachNotes'\]/);
-  assert.match(app, /'planRevision', 'coachingIntro', 'weeklyCoachNotes'\]/);
+  assert.match(app, /'coachingIntro', 'weeklyCoachNotes', 'coachMemory'\]/);
+  assert.match(app, /'planRevision', 'coachingIntro', 'weeklyCoachNotes', 'coachMemory'\]/);
 
   assert.match(server, /'weeklyReviews', 'weeklyCoachNotes'/);
   assert.match(server, /'weeklyReviews','weeklyCoachNotes'/);

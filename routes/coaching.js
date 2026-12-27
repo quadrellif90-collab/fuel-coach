@@ -25,7 +25,7 @@ function publicSummary(ctx, a) {
   const currentPlan = C.planSnapshot(ctx.state, a);
   const history = list(a.planHistory);
   const last = history[history.length - 1];
-  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sweatTests: list(a.sweatTests), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', weeklyCoachNotes: list(a.weeklyCoachNotes), confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
+  return { athleteId: a.id, fuelTrials: list(a.fuelTrials), sweatTests: list(a.sweatTests), sessionReviews: list(a.sessionReviews), planRequests: list(a.planRequests), planHistory: history, planRevision: Number(a.planRevision) || 0, coachingIntro: a.coachingIntro || '', weeklyCoachNotes: list(a.weeklyCoachNotes), coachMemory: C.memoryOf(a), confidence: C.confidence(a, ctx.today), readiness: C.readiness(ctx.state, a), currentPlan, hasUnrecordedChanges: !last || C.canonical(last.plan) !== C.canonical(currentPlan) };
 }
 async function handle(ctx) {
   if (!/^\/api\/coaching(?:\/|$)/.test(ctx.pathname)) return false;
@@ -216,6 +216,21 @@ async function handle(ctx) {
     if (!ctx.canWriteNutrition) return ctx.json(ctx.res, 403, { error: 'gli allergeni li decide il nutrizionista', code: 'nutrition-role-required' });
     changes = { allergens: nutritionBook.normalizeAllergens(body.allergens) };
     action = 'coaching.allergens';
+  } else if (ctx.pathname === '/api/coaching/coach-memory' && method === 'POST') {
+    /* Memoria del coach per atleta: preferenze, vincoli, alimenti da evitare,
+       infortuni e decisioni passate. La scrive solo lo staff; l'atleta non la
+       modifica. Serve solo alle proposte AI e non tocca piano, diario o
+       check-in. Testi vuoti = memoria cancellata. */
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'la memoria del coach la modifica lo staff', code: 'coach-memory-staff-only' });
+    const cleaned = C.cleanCoachMemory(body);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const hasAny = C.MEMORY_FIELDS.some(function (field) { return !!cleaned.value[field.key]; });
+    changes = { coachMemory: Object.assign({}, cleaned.value, { updatedAt: Date.now(), updatedBy: ctx.identity }) };
+    action = hasAny ? 'coaching.coach-memory' : 'coaching.coach-memory.delete';
+  } else if (ctx.pathname === '/api/coaching/coach-memory' && method === 'DELETE') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'la memoria del coach la modifica lo staff', code: 'coach-memory-staff-only' });
+    changes = { coachMemory: Object.assign({}, C.cleanCoachMemory({}).value, { updatedAt: Date.now(), updatedBy: ctx.identity }) };
+    action = 'coaching.coach-memory.delete';
   } else if (ctx.pathname === '/api/coaching/equivalents' && method === 'POST') {
     /* Baratto alimentare: la stessa energia con un altro alimento. Sta nel
        server perché la regola è una sola, provata da `test/equivalents.test.js`. */

@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.170.0';
+let APP_VERSION = '5.171.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3758,6 +3758,10 @@ const PATCH_COLLECTIONS = ['athletes', 'schemes', 'foods', 'savedStudies', 'grou
 function preserveAthlete(a, p, sess) {
   ['userFeedback', 'foodFavorites', 'raceStrategies', 'weeklyReviews', 'weeklyCoachNotes', 'diaryOps', 'fuelTrials', 'planRequests', 'planHistory'].forEach(function (key) { a[key] = Array.isArray(p[key]) ? p[key] : []; });
   a.coachingIntro = p.coachingIntro || '';
+  /* La memoria del coach nasce dalla rotta dedicata dello staff: un
+     salvataggio stato la conserva com'è e non la inventa. */
+  if (p.coachMemory && typeof p.coachMemory === 'object') a.coachMemory = JSON.parse(JSON.stringify(p.coachMemory));
+  else delete a.coachMemory;
   a.planRevision = Number(p.planRevision) || 0;
   a.notes = mergeList(a.notes, p.notes);
   a.log = mergeList(a.log, p.log);
@@ -3815,7 +3819,7 @@ function sanitizeNewAthlete(a, sess) {
   /* SEC-04/05/06: un atleta nuovo via stato non nasce con gara approvata,
      decisione, salute, test o storico server-owned già scritti. */
   ['raceStrategies','weeklyReviews','weeklyCoachNotes','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
-  delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder;
+  delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder; delete a.coachMemory;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
     ['week','restrictions','supplements','assignedRecipes','recipes'].forEach(function(k){ a[k]=[]; });

@@ -14,6 +14,7 @@
 
 const diary = require('./diary.js');
 const nutrition = require('./nutrition.js');
+const coachingBook = require('./coaching.js');
 
 const PROMPT_VERSION = 'ai-1';
 const DOMAINS = ['nutrition', 'training'];
@@ -84,6 +85,9 @@ function buildContext(state, athlete, domain) {
     /* Allergeni dichiarati dall'atleta: l'assistente non deve proporre un
        alimento che li contiene, e quelli che li contengono si scartano. */
     allergens: nutrition.normalizeAllergens(athlete && athlete.allergens),
+    /* Memoria del coach per questo atleta: entra solo nel contesto delle
+       proposte AI, non cambia piano, diario o check-in. */
+    coachMemory: coachingBook.memoryLines(athlete),
     sports: SPORTS.slice(),
     meals: diary.MEALS.slice(),
     athlete: athlete && athlete.id ? {
@@ -268,6 +272,12 @@ function buildMessages(input) {
     lines.push('Atleta: ' + ctx.athlete.name +
       (ctx.athlete.weight ? ' · ' + ctx.athlete.weight + ' kg' : '') +
       (ctx.athlete.goal ? ' · obiettivo ' + ctx.athlete.goal : ''));
+  }
+  if (Array.isArray(ctx.coachMemory) && ctx.coachMemory.length) {
+    lines.push('Memoria del coach per questo atleta (tienine conto nella proposta):');
+    ctx.coachMemory.forEach(function (row) {
+      lines.push('- ' + row.label + ': ' + row.text);
+    });
   }
   lines.push('Richiesta: ' + (String(data.brief || '').trim().slice(0, 600) || 'proponi una settimana equilibrata'));
   lines.push('Giorni: 0 = lunedì, 6 = domenica.');

@@ -160,6 +160,11 @@ sincronizzazione.
   il consenso per sorgente e categoria configurato nell’istanza; i dati
   importati restano con fonte `Open Health Sync`, data e data di
   sincronizzazione e non sovrascrivono i valori inseriti a mano.
+- **Memoria del coach per atleta**: preferenze, vincoli, alimenti da evitare,
+  infortuni e decisioni passate sono note dello staff salvate nel record
+  dell'atleta; le legge e le modifica solo lo staff autorizzato (l'atleta non le
+  modifica), si usano solo come contesto delle proposte AI e si cancellano con
+  «Cancella memoria» o con l'eliminazione dell'account.
 - **Pasto da foto o voce**: la foto scelta nel Diario si riduce nel browser e
   si invia al fornitore AI configurato dall'atleta solo per la stima; il server
   non la conserva e il registro tiene solo conteggi, senza testo né immagine.

@@ -293,6 +293,84 @@
     return proposalCard(a);
   }
 
+  /* ---------------- memoria del coach per atleta ---------------- */
+  var MEMORY_FIELDS = [
+    { key: 'preferences', label: 'Preferenze', placeholder: 'es. preferisce la colazione salata, cena presto' },
+    { key: 'constraints', label: 'Vincoli', placeholder: 'es. lavoro a turni, poco tempo per cucinare' },
+    { key: 'avoidFoods', label: 'Alimenti da evitare', placeholder: 'es. latticini, cibi fritti' },
+    { key: 'injuries', label: 'Infortuni', placeholder: 'es. tendinopatia rotulea in recupero' },
+    { key: 'decisions', label: 'Decisioni passate', placeholder: 'es. carico ridotto nella settimana di scarico' }
+  ];
+
+  function memoryCard(a) {
+    if (!a || role() === 'atleta') return '';
+    var mem = a.coachMemory && typeof a.coachMemory === 'object' ? a.coachMemory : {};
+    var hasAny = MEMORY_FIELDS.some(function (field) { return String(mem[field.key] || '').trim(); });
+    var fields = MEMORY_FIELDS.map(function (field) {
+      return '<label class="field"><span>' + esc(field.label) + '</span>' +
+        '<textarea class="input" rows="2" maxlength="1000" data-memory-field="' + esc(field.key) + '" placeholder="' + esc(field.placeholder) + '">' +
+        esc(mem[field.key] || '') + '</textarea></label>';
+    }).join('');
+    var updated = Number(mem.updatedAt) > 0
+      ? 'Ultimo aggiornamento: ' + new Date(Number(mem.updatedAt)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })
+      : '';
+    return '<section class="card" id="aiCoachMemoryCard"><div class="card-head"><div><h2>Memoria del coach per atleta</h2>' +
+        '<div class="hint">Preferenze, vincoli, alimenti da evitare, infortuni e decisioni passate: li legge solo l’assistente AI quando propone per questo atleta. Modificabile e cancellabile; non cambia piano, diario o check-in e l’atleta non la modifica.</div></div>' +
+        '<span class="chip">' + (hasAny ? 'compilata' : 'vuota') + '</span></div>' +
+      '<div class="health-form-grid">' + fields + '</div>' +
+      '<div class="health-actions-row">' +
+        '<button type="button" class="btn primary" data-ai="memory-save" data-id="' + esc(a.id) + '">Salva memoria</button>' +
+        '<button type="button" class="btn ghost danger" data-ai="memory-clear" data-id="' + esc(a.id) + '">Cancella memoria</button>' +
+      '</div>' +
+      '<div id="aiMemoryStatus" class="hint" role="status">' + esc(updated) + '</div>' +
+    '</section>';
+  }
+
+  function memoryValues() {
+    var out = {};
+    MEMORY_FIELDS.forEach(function (field) {
+      out[field.key] = String(valueOf('[data-memory-field="' + field.key + '"]') || '').trim();
+    });
+    return out;
+  }
+
+  function rememberMemory(res, athleteId) {
+    if (res && res.athleteId && FC.acceptCoaching) { FC.acceptCoaching(res); return; }
+    if (!res || !res.coachMemory) return;
+    var st = FC.getState ? FC.getState() : null;
+    var found = st && Array.isArray(st.athletes)
+      ? st.athletes.find(function (x) { return x && x.id === athleteId; }) : null;
+    if (found) found.coachMemory = res.coachMemory;
+  }
+
+  function memorySave(athleteId) {
+    var payload = Object.assign({ athleteId: athleteId }, memoryValues());
+    api('POST', '/api/coaching/coach-memory', payload).then(function (res) {
+      rememberMemory(res, athleteId);
+      toast('Memoria salvata');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) {
+      toast((error && (error.message || error.error)) || 'Memoria non salvata', true);
+    });
+  }
+
+  function memoryClear(athleteId) {
+    var go = function () {
+      api('DELETE', '/api/coaching/coach-memory', { athleteId: athleteId }).then(function (res) {
+        rememberMemory(res, athleteId);
+        toast('Memoria cancellata');
+        if (FC.util.render) FC.util.render();
+      }).catch(function (error) {
+        toast((error && (error.message || error.error)) || 'Memoria non cancellata', true);
+      });
+    };
+    if (FC.util.confirmDialog) {
+      FC.util.confirmDialog('Cancellare la memoria', 'La memoria del coach per questo atleta viene svuotata: l’assistente non la userà più nelle proposte. Piano, diario e check-in non cambiano.', 'Cancella', go);
+    } else {
+      go();
+    }
+  }
+
   /* ---------------- pasto da foto, etichetta o voce ---------------- */
   var MEAL_NAMES = ['Colazione', 'Spuntino mattina', 'Pranzo', 'Spuntino pomeriggio', 'Cena', 'Spuntino sera'];
 
@@ -856,6 +934,8 @@
       return;
     }
     if (action === 'meal-estimate') { event.preventDefault(); mealEstimate(); return; }
+    if (action === 'memory-save') { event.preventDefault(); memorySave(el.getAttribute('data-id')); return; }
+    if (action === 'memory-clear') { event.preventDefault(); memoryClear(el.getAttribute('data-id')); return; }
     if (action === 'meal-confirm') { event.preventDefault(); mealConfirm(); return; }
     if (action === 'meal-cancel') { event.preventDefault(); mealCancel(); return; }
     if (action === 'meal-remove') { event.preventDefault(); mealRemove(Number(el.getAttribute('data-meal-index'))); return; }
@@ -895,6 +975,8 @@
     ownCard: ownCard,
     /* Il pasto da foto, etichetta o voce nel Diario dell'atleta. */
     mealCard: mealCard,
+    /* La memoria del coach per atleta, nella scheda dell'atleta. */
+    memoryCard: memoryCard,
     reset: reset,
     LOADS: LOADS
   };

@@ -54,6 +54,47 @@
     if (note.length > 500) return { error: 'la nota settimanale può avere al massimo 500 caratteri' };
     return { value: { week: week, text: note } };
   }
+  /* Memoria del coach per atleta: preferenze, vincoli, alimenti da evitare,
+     infortuni e decisioni passate. È dello staff e serve solo alle proposte
+     AI; l'atleta la legge ma non la modifica. */
+  var MEMORY_FIELDS = [
+    { key: 'preferences', label: 'Preferenze' },
+    { key: 'constraints', label: 'Vincoli' },
+    { key: 'avoidFoods', label: 'Alimenti da evitare' },
+    { key: 'injuries', label: 'Infortuni' },
+    { key: 'decisions', label: 'Decisioni passate' }
+  ];
+  var MEMORY_MAX = 1000;
+  function cleanCoachMemory(body) {
+    body = body && typeof body === 'object' ? body : {};
+    var value = {};
+    var tooLong = '';
+    MEMORY_FIELDS.forEach(function (field) {
+      var raw = String(body[field.key] == null ? '' : body[field.key]).trim();
+      if (raw.length > MEMORY_MAX && !tooLong) tooLong = field.label;
+      value[field.key] = raw.slice(0, MEMORY_MAX);
+    });
+    if (tooLong) return { error: 'la voce «' + tooLong + '» può avere al massimo ' + MEMORY_MAX + ' caratteri' };
+    return { value: value };
+  }
+  function memoryOf(a) {
+    var raw = a && a.coachMemory && typeof a.coachMemory === 'object' ? a.coachMemory : {};
+    var out = {};
+    MEMORY_FIELDS.forEach(function (field) {
+      out[field.key] = String(raw[field.key] == null ? '' : raw[field.key]).trim().slice(0, MEMORY_MAX);
+    });
+    out.updatedAt = Number(raw.updatedAt) || 0;
+    out.updatedBy = String(raw.updatedBy || '');
+    return out;
+  }
+  function memoryLines(a) {
+    var mem = memoryOf(a);
+    var lines = [];
+    MEMORY_FIELDS.forEach(function (field) {
+      if (mem[field.key]) lines.push({ key: field.key, label: field.label, text: mem[field.key] });
+    });
+    return lines;
+  }
   function planSnapshot(state, a) {
     var used = {};
     Object.keys(a.overrides || {}).forEach(function (k) { var item = a.overrides[k]; if (item) used[item.foodId] = true; });
@@ -411,5 +452,5 @@
     return { days: days, count: count, same: count === 0 };
   }
 
-  return { REASONS: REASONS, FEELINGS: FEELINGS, isDate: isDate, weekStart: weekStart, cleanWeekNote: cleanWeekNote, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence, pastWeeks: pastWeeks, weekCompare: weekCompare };
+  return { REASONS: REASONS, FEELINGS: FEELINGS, MEMORY_FIELDS: MEMORY_FIELDS, MEMORY_MAX: MEMORY_MAX, isDate: isDate, weekStart: weekStart, cleanWeekNote: cleanWeekNote, cleanCoachMemory: cleanCoachMemory, memoryOf: memoryOf, memoryLines: memoryLines, cleanFuel: cleanFuel, cleanRequest: cleanRequest, perceivedEffort: perceivedEffort, cleanReview: cleanReview, onboardingSteps: onboardingSteps, inboxQueue: inboxQueue, takeRequest: takeRequest, bulkScale: bulkScale, planSnapshot: planSnapshot, canonical: canonical, readiness: readiness, confidence: confidence, pastWeeks: pastWeeks, weekCompare: weekCompare };
 });

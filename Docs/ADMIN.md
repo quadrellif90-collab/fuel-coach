@@ -117,6 +117,14 @@ produzione.
   (`GET /api/admin/ai-connections`, senza chiave, senza maschera e senza modello).
   Le variabili `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal
   server; senza `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Memoria del coach per atleta**: nella scheda dell'atleta (scheda Piano)
+  lo staff (coach, nutrizionista, nutricoach, amministratore) annota preferenze,
+  vincoli, alimenti da evitare, infortuni e decisioni passate
+  (`POST`/`DELETE /api/coaching/coach-memory`). Resta nel record dell'atleta
+  (`coachMemory`, con `updatedAt` e `updatedBy`), si modifica e si cancella,
+  l'atleta non la modifica (`403 coach-memory-staff-only`) e serve solo come
+  contesto delle proposte AI: piano, diario e check-in non cambiano. Un
+  salvataggio dello stato del client non la sovrascrive (`preserveAthlete`).
 - **Pasto da foto, etichetta o voce**: dal Diario l'atleta chiede la stima con
   la **propria** chiave o il proprio account (`POST /api/ai/meal`, tetto di 40
   stime l'ora, solo atleta): il testo e l'eventuale foto (ridotta nel browser,
