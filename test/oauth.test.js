@@ -280,7 +280,7 @@ test('l’elenco dei provider copre allenamento, nutrizione e messaggistica', fu
   ['strava', 'garmin', 'polar', 'coros', 'fatsecret', 'edamam', 'nutritionix', 'slack'].forEach(function (key) {
     assert.ok(keys.indexOf(key) >= 0, 'manca ' + key);
   });
-  assert.deepStrictEqual(oauth.TRAINING, ['strava', 'garmin', 'polar', 'coros', 'whoop']);
+  assert.deepStrictEqual(oauth.TRAINING, ['strava', 'garmin', 'polar', 'coros', 'whoop', 'openhealthsync']);
   assert.ok(oauth.randomState().length === 32);
 });
 

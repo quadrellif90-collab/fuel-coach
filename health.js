@@ -20,7 +20,10 @@
     { key: 'bpDia', label: 'Pressione diastolica', unit: 'mmHg', min: 30, max: 160, digits: 0, low: 55, high: 90 },
     { key: 'sleep', label: 'Sonno', unit: 'h', min: 0, max: 24, digits: 1, low: null, high: null },
     { key: 'recovery', label: 'Recupero', unit: '%', min: 0, max: 100, digits: 0, low: null, high: null },
-    { key: 'strain', label: 'Strain', unit: '', min: 0, max: 30, digits: 1, low: null, high: null }
+    { key: 'strain', label: 'Strain', unit: '', min: 0, max: 30, digits: 1, low: null, high: null },
+    { key: 'bodyFat', label: 'Grasso corporeo', unit: '%', min: 2, max: 70, digits: 1, low: null, high: null },
+    { key: 'leanMass', label: 'Massa magra', unit: 'kg', min: 10, max: 150, digits: 1, low: null, high: null },
+    { key: 'glucose', label: 'Glicemia', unit: 'mg/dL', min: 20, max: 600, digits: 0, low: null, high: null }
   ];
 
   var BY_KEY = {};
@@ -241,7 +244,7 @@
   /* ---------------- import da Apple Health / Health Connect ---------------- */
   /* Accetta righe già normalizzate ({date, weight|rhr|hrv|spo2|temp}) e le
      fonde nelle misure esistenti senza duplicare la stessa data. */
-  var IMPORT_KEYS = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'sleep', 'recovery', 'strain'];
+  var IMPORT_KEYS = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'sleep', 'recovery', 'strain', 'bodyFat', 'leanMass', 'glucose'];
 
   function importRows(metrics, rows, source, options) {
     var opts = options && typeof options === 'object' ? options : {};

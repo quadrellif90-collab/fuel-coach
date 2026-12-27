@@ -83,13 +83,15 @@
     api('POST', '/api/connections/sync?athleteId=' + encodeURIComponent(athleteId), body).then(function (r) {
       var rows = (r && r.results) || [];
       var added = rows.reduce(function (sum, row) { return sum + (Number(row.added) || 0); }, 0);
+      var metrics = rows.reduce(function (sum, row) { return sum + (Number(row.metrics) || 0); }, 0);
       var failed = rows.filter(function (row) { return !row.ok; });
       var parts = [];
       if (added) parts.push('Nuove attività: ' + added);
+      if (metrics) parts.push('Giornate salute: ' + metrics);
       failed.forEach(function (row) {
         parts.push(row.provider + ': ' + (row.error || 'non riuscito'));
       });
-      if (!parts.length) parts.push('Nessuna nuova attività');
+      if (!parts.length) parts.push('Nessun nuovo dato');
       X.toast(parts.join(' · ').slice(0, 220), failed.length > 0);
       cache.at = 0;
       X.render();
@@ -258,6 +260,56 @@
       '</div><div class="health-actions">' + actions + instructions + '</div></div>';
   }
 
+  /* Open Health Sync: l'atleta collega la propria istanza con URL e chiave API
+     dell'istanza (e, se vuole, un webhook firmato). Sonno, HRV, FC a riposo,
+     peso, composizione corporea, glicemia e allenamenti entrano con fonte
+     Open Health Sync e data; i valori inseriti a mano restano e il consenso
+     per sorgente di OHS viene rispettato. */
+  function openHealthSyncBlock(athlete, provider) {
+    if (!athlete) return '';
+    if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
+    var p = provider || { key: 'openhealthsync', label: 'Open Health Sync', kind: 'training', connected: false };
+    var slot = (athlete.integrations && athlete.integrations.openhealthsync) || null;
+    var connected = !!(p.connected || (slot && slot.connected));
+    var me = FC.getMe ? FC.getMe() : null;
+    var consentMissing = !!(me && me.healthConsent === false);
+    var lastSync = Number(p.lastSync || (slot && slot.lastSync)) || 0;
+    var when = lastSync ? new Date(lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    var error = String(p.lastError || (slot && slot.error) || '');
+    var canOp = canOperate(athlete);
+    if (!connected) {
+      return '<div class="health-row"><div class="health-main"><b>Open Health Sync</b> ' + statusPill({ connected: false, configured: true }) +
+        '<div class="health-meta">Collega la tua istanza Open Health Sync con l’indirizzo e una chiave API dell’istanza (ohs_sk_…): importa sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti con fonte e data. I valori inseriti a mano restano; serve il consenso ai dati di salute e il consenso per sorgente di Open Health Sync viene rispettato.</div>' +
+        '</div><div class="health-actions connection-key">' +
+          '<input class="input" id="connOhsUrl" type="url" autocomplete="off" placeholder="https://open-health-sync.example">' +
+          '<input class="input" id="connOhsKey" type="password" autocomplete="off" placeholder="chiave API ohs_sk_…">' +
+          '<input class="input" id="connOhsUser" autocomplete="off" placeholder="utente OHS: id o external_ref (facoltativo)">' +
+          '<button class="btn sm primary" data-ohs-connect="1">Collega</button>' +
+        '</div></div>';
+    }
+    var webhookUrl = window.location.origin + '/api/connections/openhealthsync/hook?athlete=' + encodeURIComponent(athlete.id);
+    var webhookActive = !!(slot && slot.webhookEnabled);
+    var account = String(p.account || (slot && (slot.externalRef || slot.userId)) || '');
+    var actions = '';
+    if (canOp && !consentMissing) actions += '<button class="btn sm" data-conn-sync="openhealthsync">Sincronizza ora</button>';
+    if (canOp) actions += '<button class="btn sm ghost danger" data-conn-revoke="openhealthsync">Scollega</button>';
+    if (consentMissing) actions += '<button class="btn sm" data-conn-health-grant="1">Concedi consenso salute</button>';
+    if (canOp && !webhookActive) actions += '<button class="btn sm" data-ohs-webhook-register="1">Registra webhook su OHS</button>';
+    return '<div class="health-row"><div class="health-main"><b>Open Health Sync</b> ' + statusPill({ connected: true, configured: true }) +
+      '<div class="health-meta">Sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti con fonte Open Health Sync e data; i valori inseriti a mano restano.</div>' +
+      (slot && slot.baseUrl ? '<div class="health-meta">istanza ' + esc(String(slot.baseUrl)) + '</div>' : '') +
+      (account ? '<div class="health-meta">utente OHS ' + esc(account) + '</div>' : '') +
+      (when ? '<div class="health-meta">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
+      (error ? '<div class="health-meta connection-error">' + esc(error.slice(0, 160)) + '</div>' : '') +
+      (consentMissing ? '<div class="health-meta">Serve il consenso ai dati di salute: senza, Open Health Sync non importa nuovi dati. I dati già importati restano.</div>' : '') +
+      '<div class="health-meta">Webhook firmato: <code>' + esc(webhookUrl) + '</code></div>' +
+      (webhookActive
+        ? '<div class="health-meta">Webhook attivo: gli eventi di Open Health Sync avviano subito una sincronizzazione.</div>'
+        : '<div class="health-meta">Per gli aggiornamenti immediati registra il webhook in Open Health Sync e incolla qui il segreto <code>whsec_…</code>.</div>' +
+          '<div class="health-actions connection-key"><input class="input" id="connOhsWebhookSecret" type="password" autocomplete="off" placeholder="segreto webhook whsec_…"><button class="btn sm" data-ohs-webhook-save="1">Salva segreto</button></div>') +
+      '</div><div class="health-actions">' + actions + '</div></div>';
+  }
+
   function athleteCard(athlete) {
     if (!athlete) return '';
     loadAthlete(athlete.id, X.render);
@@ -270,6 +322,7 @@
     var providers = data.providers || [];
     var training = providers.filter(function (p) { return p.kind === 'training'; });
     var whoop = training.filter(function (p) { return p.key === 'whoop'; })[0] || null;
+    var ohs = training.filter(function (p) { return p.key === 'openhealthsync'; })[0] || null;
     var encryption = data.encryption || {};
     /* Il collegamento diretto a Strava vive nella scheda «Attività e
        integrazioni»: qui si mostra solo se è stato aperto da questo pannello,
@@ -277,6 +330,7 @@
     var direct = training.filter(function (p) {
       if (p.key === 'garmin') return false; /* ha il suo riquadro con la chiave */
       if (p.key === 'whoop') return false; /* ha il suo riquadro con il consenso salute */
+      if (p.key === 'openhealthsync') return false; /* ha il suo riquadro con URL e chiave */
       return p.key !== 'strava' || p.connected;
     });
     var canSyncAll = canOperate(athlete) && direct.some(function (p) { return p.connected && !p.needsReauth; });
@@ -287,7 +341,7 @@
         : (isAdmin() && encryption.configured && encryption.derived
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
           : '')) +
-      '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + whoopBlock(athlete, whoop) + '</div>' +
+      '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + whoopBlock(athlete, whoop) + openHealthSyncBlock(athlete, ohs) + '</div>' +
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu) e i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="profile-details conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
@@ -359,6 +413,70 @@
     });
   }
 
+  function connectOpenHealthSync() {
+    var urlField = X.byId('connOhsUrl');
+    var keyField = X.byId('connOhsKey');
+    var userField = X.byId('connOhsUser');
+    var baseUrl = urlField ? String(urlField.value || '').trim() : '';
+    var apiKey = keyField ? String(keyField.value || '').trim() : '';
+    var userRef = userField ? String(userField.value || '').trim() : '';
+    if (!baseUrl) { X.toast('Incolla l’indirizzo della tua istanza Open Health Sync', true); return; }
+    if (!apiKey) { X.toast('Incolla la chiave API di Open Health Sync (ohs_sk_…)', true); return; }
+    var me = FC.getMe ? FC.getMe() : null;
+    var grant = Promise.resolve();
+    if (me && me.healthConsent === false) {
+      grant = api('POST', '/api/me/health-consent', { accept: true }).then(function (r) {
+        if (me) me.healthConsent = !!(r && r.consent && r.consent.granted);
+      });
+    }
+    grant.then(function () {
+      return api('POST', '/api/connections/authorize', {
+        provider: 'openhealthsync', consent: true, athleteId: cache.athleteId,
+        baseUrl: baseUrl, apiKey: apiKey, user: userRef
+      });
+    }).then(function () {
+      cache.at = 0;
+      X.render();
+      X.toast('Open Health Sync collegato: prima sincronizzazione in corso…');
+      return api('POST', '/api/connections/sync?athleteId=' + encodeURIComponent(cache.athleteId), {
+        provider: 'openhealthsync', athleteId: cache.athleteId
+      });
+    }).then(function (r) {
+      var row = ((r && r.results) || [])[0] || {};
+      if (row.ok) X.toast('Open Health Sync: ' + (Number(row.metrics) || 0) + ' giornate salute, ' + (Number(row.added) || 0) + ' allenamenti');
+      else X.toast('Open Health Sync collegato · ' + (row.error || 'sincronizzazione da riprovare'), true);
+      cache.at = 0;
+      X.render();
+    }).catch(function (error) {
+      X.toast((error && error.message) || 'Collegamento non riuscito', true);
+      cache.at = 0;
+      X.render();
+    });
+  }
+
+  function saveOhsWebhookSecret() {
+    var field = X.byId('connOhsWebhookSecret');
+    var secret = field ? String(field.value || '').trim() : '';
+    if (!secret) { X.toast('Incolla il segreto del webhook (whsec_…)', true); return; }
+    api('POST', '/api/connections/openhealthsync/webhook', { athleteId: cache.athleteId, mode: 'secret', secret: secret })
+      .then(function () {
+        X.toast('Webhook firmato salvato');
+        cache.at = 0;
+        X.render();
+      })
+      .catch(function (error) { X.toast((error && error.message) || 'Segreto non salvato', true); });
+  }
+
+  function registerOhsWebhook() {
+    api('POST', '/api/connections/openhealthsync/webhook', { athleteId: cache.athleteId, mode: 'register' })
+      .then(function () {
+        X.toast('Webhook registrato su Open Health Sync');
+        cache.at = 0;
+        X.render();
+      })
+      .catch(function (error) { X.toast((error && error.message) || 'Registrazione non riuscita', true); });
+  }
+
   function exportData(athleteId) {
     api('GET', '/api/me/export?athleteId=' + encodeURIComponent(athleteId)).then(function (payload) {
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -404,7 +522,7 @@
       }).join('') + '</tbody></table></div>' +
       '<div class="grid g2" style="margin-top:10px">' +
         '<label class="field"><span>Servizio</span><select class="input" id="adminProvider">' +
-          (data.providers || []).filter(function (p) { return p.flow !== 'webhook'; }).map(function (p) {
+          (data.providers || []).filter(function (p) { return p.flow !== 'webhook' && p.key !== 'openhealthsync'; }).map(function (p) {
             return '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>';
           }).join('') + '</select></label>' +
         '<label class="field"><span>Client id / consumer key</span><input class="input" id="adminProviderId" autocomplete="off"></label>' +
@@ -542,6 +660,15 @@
       });
       return;
     }
+
+    var ohsConnect = t.closest('[data-ohs-connect]');
+    if (ohsConnect) { connectOpenHealthSync(); return; }
+
+    var ohsWebhookSave = t.closest('[data-ohs-webhook-save]');
+    if (ohsWebhookSave) { saveOhsWebhookSecret(); return; }
+
+    var ohsWebhookRegister = t.closest('[data-ohs-webhook-register]');
+    if (ohsWebhookRegister) { registerOhsWebhook(); return; }
 
     var exportBtn = t.closest('[data-conn-export]');
     if (exportBtn) { exportData(exportBtn.getAttribute('data-athlete')); return; }

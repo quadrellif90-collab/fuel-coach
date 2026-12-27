@@ -29,7 +29,7 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 ## Dove non finiscono i dati
 
 - I dati degli atleti non vengono inviati a servizi terzi dall'app, salvo:
-  Strava, WHOOP e Intervals.icu (solo se l'atleta collega l'account), PubMed, Open Food
+  Strava, WHOOP, Intervals.icu e Open Health Sync (solo se l'atleta collega l'account o l'istanza), PubMed, Open Food
   Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
   dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
   WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
@@ -131,7 +131,7 @@ sincronizzazione.
 
 | Servizio | Dati inviati | Dati ricevuti |
 |---|---|---|
-| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno, recupero e strain |
+| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
@@ -153,6 +153,10 @@ sincronizzazione.
   collegamento: senza, non si collega e la sincronizzazione si ferma; i dati
   importati restano con fonte `WHOOP` e data dell'ultima sincronizzazione e non
   sovrascrivono i valori inseriti a mano.
+- **Open Health Sync** richiede lo stesso consenso ai dati di salute e rispetta
+  il consenso per sorgente e categoria configurato nell’istanza; i dati
+  importati restano con fonte `Open Health Sync`, data e data di
+  sincronizzazione e non sovrascrivono i valori inseriti a mano.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

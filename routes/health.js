@@ -83,7 +83,10 @@ function summaryFor(athlete, today) {
     injuries: injuries,
     panels: panels,
     attachments: publicAttachments(athlete),
-    sources: { whoop: sourceStatus(athlete, 'whoop') },
+    sources: {
+      whoop: sourceStatus(athlete, 'whoop'),
+      openhealthsync: sourceStatus(athlete, 'openhealthsync')
+    },
     summary: healthBook.summary(metrics, injuries, visits, today),
     latestPanel: lastPanel ? { id: lastPanel.id, date: lastPanel.date, lab: lastPanel.lab, rows: evaluated.rows, alerts: evaluated.alerts } : null,
     ranges: healthBook.METRICS.map(function (m) {

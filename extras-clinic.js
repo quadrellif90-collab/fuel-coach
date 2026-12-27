@@ -269,6 +269,14 @@
         (whoop.needsReauth ? ' · da riautorizzare' : '') +
         (whoop.error ? ' · ' + esc(whoop.error) : '') + '</p>';
     }
+    var ohs = (data.sources && data.sources.openhealthsync) || null;
+    var ohsLine = '';
+    if (ohs) {
+      var ohsWhen = ohs.lastSync ? new Date(ohs.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      ohsLine = '<p class="hint health-note">Open Health Sync · ' + (ohs.connected ? 'collegato' : 'non collegato') +
+        (ohsWhen ? ' · ultima sincronizzazione ' + esc(ohsWhen) : '') +
+        (ohs.error ? ' · ' + esc(ohs.error) : '') + '</p>';
+    }
 
     return '<section class="card health-card"><div class="card-head"><h2>Panoramica</h2>' +
         ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
@@ -287,6 +295,7 @@
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +
       whoopLine +
+      ohsLine +
       '<div class="health-next">' + nextVisitRow(data) + '</div>' +
     '</section>' +
 
@@ -310,6 +319,9 @@
         fieldRow('Sonno (ore)', 'clinicSleep', { num: true, step: '0.1', placeholder: 'es. 7,5' }) +
         fieldRow('Recupero (%)', 'clinicRecovery', { num: true, placeholder: 'es. 65' }) +
         fieldRow('Strain', 'clinicStrain', { num: true, step: '0.1', placeholder: 'es. 12,4' }) +
+        fieldRow('Grasso corporeo (%)', 'clinicBodyFat', { num: true, step: '0.1', placeholder: 'es. 18,5' }) +
+        fieldRow('Massa magra (kg)', 'clinicLeanMass', { num: true, step: '0.1', placeholder: 'es. 55,0' }) +
+        fieldRow('Glicemia (mg/dL)', 'clinicGlucose', { num: true, placeholder: 'es. 92' }) +
       '</div>' +
       '<div class="health-actions-row">' +
         '<button class="btn primary" data-clinic-metric-save="1" data-athlete="' + esc(a.id) + '">Salva misurazione</button>' +
@@ -565,9 +577,12 @@
       bpDia: readNumber('clinicBpDia'),
       sleep: readNumber('clinicSleep'),
       recovery: readNumber('clinicRecovery'),
-      strain: readNumber('clinicStrain')
+      strain: readNumber('clinicStrain'),
+      bodyFat: readNumber('clinicBodyFat'),
+      leanMass: readNumber('clinicLeanMass'),
+      glucose: readNumber('clinicGlucose')
     };
-    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia', 'sleep', 'recovery', 'strain'].some(function (key) { return body[key] !== null; });
+    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia', 'sleep', 'recovery', 'strain', 'bodyFat', 'leanMass', 'glucose'].some(function (key) { return body[key] !== null; });
     if (!filled) { X.toast('Inserisci almeno un valore', true); return; }
     api('POST', '/api/health/metrics', body).then(function () {
       X.toast('Misurazione salvata');

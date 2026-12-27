@@ -13,6 +13,7 @@ const attachments = require('../attachments.js');
 const outbound = require('../outbound.js');
 const healthBook = require('../health.js');
 const privacyBook = require('../privacy.js');
+const openHealthSync = require('../openhealthsync.js');
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 /* Nessuna richiesta verso un fornitore deve poter bloccare il ciclo periodico
@@ -31,6 +32,7 @@ const CONSENT_TEXT = {
 };
 
 const WHOOP_HEALTH_TEXT = 'WHOOP importa dati di salute (recupero, HRV, FC a riposo, sonno, strain e allenamenti): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti e la revoca ferma la sincronizzazione.';
+const OPENHEALTHSYNC_HEALTH_TEXT = 'Open Health Sync importa dati di salute (sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti, il consenso per sorgente di Open Health Sync viene rispettato e la revoca ferma la sincronizzazione.';
 
 function healthConsentGranted(athlete) {
   if (!athlete) return false;
@@ -137,9 +139,14 @@ function statusOf(ctx, athlete, provider) {
     account: String(slot.accountName || slot.athleteName || ''),
     consent: consent ? { at: consent.at, version: consent.version } : null
   };
-  if (provider === 'whoop') {
+  if (provider === 'whoop' || provider === 'openhealthsync') {
     status.healthConsentRequired = true;
     status.healthConsent = healthConsentGranted(athlete);
+  }
+  if (provider === 'openhealthsync') {
+    status.webhookEnabled = !!slot.webhookEnabled;
+    status.baseUrl = String(slot.baseUrl || '');
+    status.userId = String(slot.userId || '');
   }
   return status;
 }
@@ -158,9 +165,65 @@ async function postForm(url, headers, body, method) {
   return { ok: response.ok, status: response.status, text: text };
 }
 
+/* ---------------- webhook firmato Open Health Sync ---------------- */
+/* OHS chiama questo indirizzo per dire che qualcosa è cambiato; il corpo è
+   firmato (Standard Webhooks) con il segreto salvato dall'atleta. Si risponde
+   subito e la sincronizzazione parte dopo, così OHS non aspetta. */
+async function handleOpenHealthSyncWebhook(ctx) {
+  if (ctx.req.method !== 'POST') {
+    ctx.json(ctx.res, 405, { error: 'metodo non consentito' });
+    return true;
+  }
+  const athleteId = String(ctx.params.get('athlete') || ctx.params.get('athleteId') || '').slice(0, 120);
+  const athlete = ctx.athlete(athleteId);
+  const slot = athlete && integrationOf(athlete, 'openhealthsync');
+  if (!slot || !slot.connected || !slot.sealedWebhookSecret) {
+    ctx.json(ctx.res, 404, { error: 'webhook non configurato' });
+    return true;
+  }
+  const secret = secrets.open(slot.sealedWebhookSecret, process.env);
+  if (!secret) {
+    ctx.json(ctx.res, 503, { error: 'segreto del webhook non leggibile' });
+    return true;
+  }
+  let payload = null;
+  try { payload = await ctx.body(ctx.req); } catch (e) { payload = null; }
+  const raw = ctx.req.fcRawBody !== undefined ? Buffer.from(ctx.req.fcRawBody).toString('utf8') : '';
+  const verified = openHealthSync.verifyWebhook(secret, ctx.req.headers || {}, raw, Math.floor(Date.now() / 1000));
+  if (!verified.ok) {
+    ctx.audit('connections.webhook-rejected', athlete.id, { provider: 'openhealthsync', reason: verified.error });
+    return ctx.json(ctx.res, 401, { error: verified.error });
+  }
+  const type = payload && typeof payload === 'object' ? String(payload.type || '') : '';
+  const data = payload && typeof payload === 'object' && payload.data && typeof payload.data === 'object' ? payload.data : {};
+  if (slot.userId && data.user_id && String(data.user_id) !== String(slot.userId)) {
+    return ctx.json(ctx.res, 200, { ok: true, ignored: true });
+  }
+  const seen = Array.isArray(slot.webhookSeen) ? slot.webhookSeen.map(String) : [];
+  if (seen.indexOf(verified.id) >= 0) return ctx.json(ctx.res, 200, { ok: true, duplicate: true });
+  slot.webhookSeen = seen.concat([verified.id]).slice(-100);
+  const saved = await ctx.save();
+  if (saved === false) {
+    slot.webhookSeen = seen;
+    return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+  }
+  ctx.audit('connections.webhook', athlete.id, { provider: 'openhealthsync', event: type });
+  if (openHealthSync.webhookSyncDue(type)) {
+    ctx.json(ctx.res, 200, { ok: true });
+    setImmediate(function () {
+      syncProvider(ctx, athlete, 'openhealthsync').catch(function (e) {
+        console.error('Open Health Sync webhook: ' + ((e && e.message) || e));
+      });
+    });
+    return true;
+  }
+  return ctx.json(ctx.res, 200, { ok: true });
+}
+
 /* ---------------- callback pubblico ---------------- */
 async function publicHandle(ctx) {
   const path = ctx.pathname;
+  if (path === '/api/connections/openhealthsync/hook') return handleOpenHealthSyncWebhook(ctx);
   if (path !== '/api/connections/callback' || ctx.req.method !== 'GET') return false;
 
   const provider = String(ctx.params.get('provider') || '').slice(0, 20);
@@ -457,6 +520,194 @@ async function syncWhoop(ctx, athlete, slot, accessToken, since) {
   }
 }
 
+/* ---------------- sincronizzazione Open Health Sync ---------------- */
+async function ohsFetchJson(url, apiKey) {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: openHealthSync.authHeaders(apiKey),
+    redirect: 'error',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  const text = await response.text().catch(function () { return ''; });
+  let payload = {};
+  if (text) {
+    try { payload = JSON.parse(text); } catch (e) { payload = {}; }
+  }
+  return { ok: response.ok, status: response.status, payload: payload };
+}
+
+function openHealthSyncErrorMessage(status) {
+  if (status === 401 || status === 403) return 'HTTP ' + status + ': chiave API di Open Health Sync rifiutata o senza permessi sufficienti';
+  if (status === 404) return 'HTTP 404: utente Open Health Sync non trovato';
+  if (status === 429) return 'HTTP 429: troppe richieste a Open Health Sync, riprova tra qualche minuto';
+  if (status === 400) return 'HTTP 400: richiesta non valida per Open Health Sync';
+  return 'HTTP ' + status + ': Open Health Sync non risponde correttamente';
+}
+
+async function ohsCollection(baseUrl, apiKey, path, params) {
+  const records = [];
+  let cursor = '';
+  for (let page = 0; page < 8; page += 1) {
+    const query = Object.assign({}, params || {});
+    if (cursor) query.cursor = cursor;
+    const response = await ohsFetchJson(openHealthSync.apiUrl(baseUrl, path, query), apiKey);
+    if (!response.ok) return { ok: false, status: response.status, error: openHealthSyncErrorMessage(response.status) };
+    const list = response.payload && Array.isArray(response.payload.data) ? response.payload.data : [];
+    list.forEach(function (record) { records.push(record); });
+    cursor = response.payload && response.payload.next_cursor ? String(response.payload.next_cursor) : '';
+    if (!cursor || !list.length) break;
+  }
+  return { ok: true, records: records };
+}
+
+async function resolveOpenHealthSyncUser(baseUrl, apiKey, userRef, athleteId) {
+  const wanted = String(userRef || '').trim();
+  async function listByRef(externalRef) {
+    const response = await ohsFetchJson(openHealthSync.apiUrl(baseUrl, '/v1/users', { external_ref: externalRef, limit: 1 }), apiKey);
+    if (!response.ok) return { ok: false, status: response.status, error: openHealthSyncErrorMessage(response.status) };
+    const first = response.payload && Array.isArray(response.payload.data) ? response.payload.data[0] : null;
+    return { ok: true, user: first || null };
+  }
+  async function getUser(id) {
+    const response = await ohsFetchJson(openHealthSync.apiUrl(baseUrl, '/v1/users/' + encodeURIComponent(id), {}), apiKey);
+    if (response.ok && response.payload && typeof response.payload === 'object' && response.payload.id) return { ok: true, user: response.payload };
+    if (response.status === 404) return { ok: true, user: null };
+    return { ok: false, status: response.status, error: openHealthSyncErrorMessage(response.status) };
+  }
+  try {
+    if (wanted) {
+      const byRef = await listByRef(wanted);
+      if (!byRef.ok) return byRef;
+      if (byRef.user) return { ok: true, user: byRef.user };
+      if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(wanted)) {
+        const byId = await getUser(wanted);
+        if (!byId.ok) return byId;
+        if (byId.user) return { ok: true, user: byId.user };
+      }
+      return { ok: false, status: 404, error: 'utente Open Health Sync non trovato: controlla l’id o l’external_ref' };
+    }
+    const mine = await listByRef(athleteId);
+    if (!mine.ok) return mine;
+    if (mine.user) return { ok: true, user: mine.user };
+    const list = await ohsFetchJson(openHealthSync.apiUrl(baseUrl, '/v1/users', { limit: 2 }), apiKey);
+    if (!list.ok) return { ok: false, status: list.status, error: openHealthSyncErrorMessage(list.status) };
+    const rows = list.payload && Array.isArray(list.payload.data) ? list.payload.data : [];
+    if (rows.length === 1) return { ok: true, user: rows[0] };
+    if (!rows.length) return { ok: false, status: 404, error: 'nessun utente in Open Health Sync: creane uno o indica id o external_ref' };
+    return { ok: false, status: 400, error: 'ci sono più utenti in Open Health Sync: indica id o external_ref' };
+  } catch (e) {
+    return { ok: false, status: 502, error: 'Open Health Sync non raggiungibile: ' + ((e && e.message) || 'errore di rete') };
+  }
+}
+
+async function syncOpenHealthSync(ctx, athlete, slot, apiKey, since) {
+  const now = Date.now();
+  try {
+    if (!slot.baseUrl || !slot.userId) {
+      slot.error = 'collegamento Open Health Sync incompleto: ricollega il servizio';
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: slot.error };
+    }
+    const base = String(slot.baseUrl);
+    const userId = String(slot.userId);
+    const userResponse = await ohsFetchJson(openHealthSync.apiUrl(base, '/v1/users/' + encodeURIComponent(userId), {}), apiKey);
+    if (!userResponse.ok) {
+      slot.error = openHealthSyncErrorMessage(userResponse.status);
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: slot.error, rateLimited: userResponse.status === 429 };
+    }
+    const user = userResponse.payload && typeof userResponse.payload === 'object' ? userResponse.payload : {};
+    if (typeof user.timezone === 'string') slot.timezone = user.timezone;
+    const consentsResponse = await ohsFetchJson(openHealthSync.apiUrl(base, '/v1/users/' + encodeURIComponent(userId) + '/consents', {}), apiKey);
+    let consents = null;
+    if (consentsResponse.ok) {
+      consents = consentsResponse.payload;
+    } else if (consentsResponse.status !== 403 && consentsResponse.status !== 404) {
+      slot.error = openHealthSyncErrorMessage(consentsResponse.status);
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: slot.error, rateLimited: consentsResponse.status === 429 };
+    }
+    const sinceMs = Math.max(0, Number(since) || (now - 30 * 86400000));
+    const startIso = new Date(sinceMs).toISOString();
+    const endIso = new Date(now).toISOString();
+    const dailyStart = startIso.slice(0, 10);
+    const dailyEnd = new Date(now + 86400000).toISOString().slice(0, 10);
+    const userPath = '/v1/users/' + encodeURIComponent(userId);
+    const daily = await ohsCollection(base, apiKey, userPath + '/daily', { start: dailyStart, end: dailyEnd, view: 'merged', order: 'asc', limit: 1000 });
+    if (!daily.ok) {
+      slot.error = daily.error;
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: daily.error, rateLimited: daily.status === 429 };
+    }
+    const sleep = await ohsCollection(base, apiKey, userPath + '/sleep', { start: startIso, end: endIso, view: 'merged', order: 'asc', limit: 1000 });
+    if (!sleep.ok) {
+      slot.error = sleep.error;
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: sleep.error, rateLimited: sleep.status === 429 };
+    }
+    const workouts = await ohsCollection(base, apiKey, userPath + '/workouts', { start: startIso, end: endIso, view: 'merged', order: 'asc', limit: 1000 });
+    if (!workouts.ok) {
+      slot.error = workouts.error;
+      await ctx.save();
+      return { provider: 'openhealthsync', ok: false, error: workouts.error, rateLimited: workouts.status === 429 };
+    }
+    const samples = {};
+    for (let i = 0; i < openHealthSync.SAMPLE_TYPES.length; i += 1) {
+      const def = openHealthSync.SAMPLE_TYPES[i];
+      const result = await ohsCollection(base, apiKey, userPath + '/samples', {
+        type: def.type, start: startIso, end: endIso, view: 'merged', order: 'asc', limit: 1000
+      });
+      if (!result.ok && result.status !== 400) {
+        slot.error = result.error;
+        await ctx.save();
+        return { provider: 'openhealthsync', ok: false, error: result.error, rateLimited: result.status === 429 };
+      }
+      samples[def.type] = result.ok ? result.records : [];
+    }
+    const normalized = openHealthSync.normalizeData({
+      user: user,
+      consents: consents,
+      daily: daily.records,
+      sleep: sleep.records,
+      workouts: workouts.records,
+      samples: samples
+    });
+    if (!Array.isArray(athlete.metrics)) athlete.metrics = [];
+    const merged = normalized.rows.length
+      ? healthBook.importRows(athlete.metrics, normalized.rows, openHealthSync.SOURCE_LABEL, { syncedAt: now })
+      : { metrics: athlete.metrics, report: { imported: 0, merged: 0, skipped: 0, days: 0 } };
+    const cleaned = [];
+    merged.metrics.forEach(function (metric) {
+      if (!metric || typeof metric !== 'object') return;
+      if (!metric.id) metric.id = id('hm');
+      if (metric.syncedAt && !metric.at) metric.at = now;
+      cleaned.push(metric);
+    });
+    athlete.metrics = cleaned.length > HEALTH_METRICS_CAP ? cleaned.slice(-HEALTH_METRICS_CAP) : cleaned;
+    const saved = normalized.workouts.length
+      ? await ctx.saveActivities(athlete, 'oauth-openhealthsync', normalized.workouts)
+      : { added: 0, total: (athlete.activities || []).length };
+    slot.lastSync = now;
+    slot.error = '';
+    slot.needsReauth = false;
+    await ctx.save();
+    ctx.audit('connections.sync', athlete.id, { provider: 'openhealthsync', added: saved.added || 0, metrics: merged.report.imported || 0 });
+    return {
+      provider: 'openhealthsync',
+      ok: true,
+      added: saved.added || 0,
+      total: saved.total || 0,
+      received: normalized.workouts.length,
+      metrics: merged.report.imported || 0,
+      days: merged.report.days || 0
+    };
+  } catch (e) {
+    slot.error = 'Open Health Sync non raggiungibile: ' + ((e && e.message) || 'errore di rete');
+    await ctx.save();
+    return { provider: 'openhealthsync', ok: false, error: slot.error };
+  }
+}
+
 /* Scarica le nuove attività di un servizio e le unisce allo storico. Non lancia:
    ogni esito è descritto nel risultato, così il pannello può dire cosa è andato
    storto canale per canale. */
@@ -465,10 +716,21 @@ async function syncProvider(ctx, athlete, provider) {
   const slot = integrationOf(athlete, provider);
   if (!info) return { provider: provider, ok: false, error: 'servizio sconosciuto' };
   if (!slot || !slot.connected) return { provider: provider, ok: false, error: 'servizio non collegato' };
-  if (provider === 'whoop' && !healthConsentGranted(athlete)) {
-    slot.error = 'serve il consenso ai dati di salute per importare i dati WHOOP';
+  if ((provider === 'whoop' || provider === 'openhealthsync') && !healthConsentGranted(athlete)) {
+    const label = provider === 'whoop' ? 'WHOOP' : 'Open Health Sync';
+    slot.error = 'serve il consenso ai dati di salute per importare i dati ' + label;
     await ctx.save();
-    return { provider: 'whoop', ok: false, error: slot.error, code: 'health-consent', needsReauth: false };
+    return { provider: provider, ok: false, error: slot.error, code: 'health-consent', needsReauth: false };
+  }
+  if (provider === 'openhealthsync') {
+    const apiKey = secrets.open(slot.sealedKey || '', process.env);
+    if (!apiKey) {
+      slot.error = 'chiave Open Health Sync non leggibile: ricollega il servizio';
+      await ctx.save();
+      return { provider: provider, ok: false, error: slot.error };
+    }
+    const since = Number(slot.lastSync) ? Number(slot.lastSync) - 86400000 : (Date.now() - 30 * 86400000);
+    return syncOpenHealthSync(ctx, athlete, slot, apiKey, since);
   }
   const credentials = appCredentials(ctx.state, provider);
   let accessToken = '';
@@ -596,6 +858,7 @@ async function handle(ctx) {
     const provider = String(ctx.params.get('provider') || '');
     const info = oauthBook.PROVIDERS[provider];
     if (!info) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
+    const needsHealth = provider === 'whoop' || provider === 'openhealthsync';
     return ctx.json(ctx.res, 200, {
       provider: provider,
       label: info.label,
@@ -603,8 +866,8 @@ async function handle(ctx) {
       scope: info.scope || '',
       text: CONSENT_TEXT[info.kind] || '',
       version: CONSENT_VERSION,
-      healthConsent: provider === 'whoop',
-      healthConsentText: provider === 'whoop' ? WHOOP_HEALTH_TEXT : ''
+      healthConsent: needsHealth,
+      healthConsentText: provider === 'whoop' ? WHOOP_HEALTH_TEXT : (provider === 'openhealthsync' ? OPENHEALTHSYNC_HEALTH_TEXT : '')
     });
   }
 
@@ -621,9 +884,9 @@ async function handle(ctx) {
     if (body.consent !== true) {
       return ctx.json(ctx.res, 400, { error: 'serve il consenso esplicito prima di collegare il servizio', consentText: CONSENT_TEXT[info.kind] || '' });
     }
-    if (provider === 'whoop' && !healthConsentGranted(athlete)) {
+    if ((provider === 'whoop' || provider === 'openhealthsync') && !healthConsentGranted(athlete)) {
       return ctx.json(ctx.res, 409, {
-        error: 'serve il consenso ai dati di salute prima di collegare WHOOP',
+        error: 'serve il consenso ai dati di salute prima di collegare ' + (provider === 'whoop' ? 'WHOOP' : 'Open Health Sync'),
         code: 'health-consent'
       });
     }
@@ -638,6 +901,58 @@ async function handle(ctx) {
         console: info.console
       });
     }
+
+    /* Open Health Sync: l'atleta indica l'indirizzo della propria istanza, la
+       chiave API e (facoltativamente) l'utente OHS; si verifica subito che
+       l'utente esista, poi si conservano chiave e segreto del webhook cifrati. */
+    if (provider === 'openhealthsync') {
+      const config = openHealthSync.cleanConfig({
+        baseUrl: body.baseUrl !== undefined ? body.baseUrl : body.url,
+        apiKey: body.apiKey,
+        user: body.user !== undefined ? body.user : (body.userRef !== undefined ? body.userRef : body.externalRef),
+        webhookSecret: body.webhookSecret
+      });
+      if (!config.ok) return ctx.json(ctx.res, 400, { error: config.error });
+      const found = await resolveOpenHealthSyncUser(config.baseUrl, config.apiKey, config.userRef, athlete.id);
+      if (!found.ok) return ctx.json(ctx.res, found.status || 502, { error: found.error });
+      const user = found.user && typeof found.user === 'object' ? found.user : {};
+      const previous = integrationOf(athlete, 'openhealthsync') || {};
+      const previousBase = String(previous.baseUrl || '');
+      const slot = ensureIntegration(athlete, 'openhealthsync');
+      slot.connected = true;
+      slot.connectedAt = Date.now();
+      slot.baseUrl = config.baseUrl;
+      slot.sealedKey = secrets.seal(config.apiKey, process.env);
+      slot.userId = String(user.id || '');
+      slot.externalRef = String(user.external_ref || '');
+      slot.accountName = String(slot.externalRef || slot.userId || '').slice(0, 120);
+      slot.timezone = typeof user.timezone === 'string' ? user.timezone : '';
+      slot.lastSync = previousBase === config.baseUrl ? Number(previous.lastSync) || 0 : 0;
+      slot.error = '';
+      slot.needsReauth = false;
+      if (previousBase && previousBase !== config.baseUrl) {
+        delete slot.sealedWebhookSecret;
+        slot.webhookEnabled = false;
+        delete slot.webhookId;
+        delete slot.webhookSeen;
+      }
+      if (config.webhookSecret) {
+        slot.sealedWebhookSecret = secrets.seal(config.webhookSecret, process.env);
+        slot.webhookEnabled = true;
+      }
+      (athlete.consents = athlete.consents || []).push(consentRow(ctx, athlete, provider));
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('connections.connected', athlete.id, { provider: provider });
+      return ctx.json(ctx.res, 200, {
+        ok: true,
+        connected: true,
+        account: slot.accountName,
+        userId: slot.userId,
+        webhookUrl: openHealthSync.webhookUrl(ctx.origin, athlete.id)
+      });
+    }
+
     const redirectBase = (ctx.origin || '') + '/api/connections/callback';
     pending.forEach(function (row, key) {
       if (Date.now() - row.createdAt > STATE_TTL_MS) pending.delete(key);
@@ -739,6 +1054,69 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 400, { error: 'flusso non previsto' });
   }
 
+  /* Webhook firmato di Open Health Sync: si registra l'endpoint sull'istanza
+     dell'atleta (quando la chiave ha il permesso webhooks:write) oppure si
+     salva il segreto whsec_… che l'atleta ha copiato dalla propria istanza. */
+  if (path === '/api/connections/openhealthsync/webhook' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const target = athlete || athleteOf(ctx, body.athleteId);
+    if (!target) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!canOperateConnection(ctx, target)) return ctx.json(ctx.res, 403, { error: 'configurazione del webhook non consentita per questo atleta', code: 'connection-owner-required' });
+    const slot = integrationOf(target, 'openhealthsync');
+    if (!slot || !slot.connected) return ctx.json(ctx.res, 404, { error: 'Open Health Sync non collegato' });
+    const webhookUrl = openHealthSync.webhookUrl(ctx.origin, target.id);
+    const mode = String(body.mode || (body.secret ? 'secret' : 'register'));
+    if (mode === 'secret') {
+      const parsed = openHealthSync.normalizeWebhookSecret(body.secret);
+      if (!parsed.ok) return ctx.json(ctx.res, 400, { error: parsed.error });
+      slot.sealedWebhookSecret = secrets.seal(parsed.secret, process.env);
+      slot.webhookEnabled = true;
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('connections.webhook', target.id, { provider: 'openhealthsync', mode: 'secret' });
+      return ctx.json(ctx.res, 200, { ok: true, webhookUrl: webhookUrl, registered: false });
+    }
+    if (mode === 'register') {
+      const apiKey = secrets.open(slot.sealedKey || '', process.env);
+      if (!apiKey) return ctx.json(ctx.res, 409, { error: 'chiave Open Health Sync non leggibile: ricollega il servizio' });
+      if (!/^https?:\/\//.test(String(ctx.origin || ''))) return ctx.json(ctx.res, 400, { error: 'indirizzo pubblico non disponibile per registrare il webhook' });
+      let response;
+      try {
+        response = await fetch(openHealthSync.apiUrl(slot.baseUrl, '/v1/webhooks', {}), {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, openHealthSync.authHeaders(apiKey)),
+          body: JSON.stringify({ url: webhookUrl, event_types: openHealthSync.WEBHOOK_EVENT_TYPES, description: 'Fuel Coach' }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        });
+      } catch (e) {
+        return ctx.json(ctx.res, 502, { error: 'Open Health Sync non raggiungibile: ' + ((e && e.message) || 'errore di rete') });
+      }
+      const text = await response.text().catch(function () { return ''; });
+      let payload = {};
+      if (text) {
+        try { payload = JSON.parse(text); } catch (e) { payload = {}; }
+      }
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          return ctx.json(ctx.res, response.status, { error: 'Open Health Sync ha rifiutato la chiave o manca il permesso webhooks:write: puoi incollare il segreto whsec_… a mano' });
+        }
+        return ctx.json(ctx.res, 502, { error: 'registrazione del webhook non riuscita (HTTP ' + response.status + ')' });
+      }
+      const secret = openHealthSync.normalizeWebhookSecret(payload.secret);
+      if (!secret.ok) return ctx.json(ctx.res, 502, { error: 'Open Health Sync non ha restituito il segreto del webhook' });
+      slot.sealedWebhookSecret = secrets.seal(secret.secret, process.env);
+      slot.webhookEnabled = true;
+      slot.webhookId = String(payload.id || '');
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('connections.webhook', target.id, { provider: 'openhealthsync', mode: 'register' });
+      return ctx.json(ctx.res, 200, { ok: true, webhookUrl: webhookUrl, registered: true, id: slot.webhookId });
+    }
+    return ctx.json(ctx.res, 400, { error: 'modalità del webhook non valida' });
+  }
+
   if (path === '/api/connections/sync' && ctx.req.method === 'POST') {
     if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await ctx.body(ctx.req)) || {};
@@ -803,6 +1181,19 @@ async function handle(ctx) {
       });
       if (revoke.ok && revoke.url) {
         if (provider === 'strava' || provider === 'whoop') await postForm(revoke.url, revoke.headers, revoke.body, revoke.method);
+      }
+      if (provider === 'openhealthsync' && slot.webhookId && slot.baseUrl) {
+        const ohsKey = secrets.open(slot.sealedKey || '', process.env);
+        if (ohsKey) {
+          try {
+            await fetch(openHealthSync.apiUrl(slot.baseUrl, '/v1/webhooks/' + encodeURIComponent(slot.webhookId), {}), {
+              method: 'DELETE',
+              headers: openHealthSync.authHeaders(ohsKey),
+              redirect: 'error',
+              signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+            });
+          } catch (e) { /* la rimozione del webhook su OHS è un di più */ }
+        }
       }
     } catch (e) { /* la revoca lato fornitore è un di più: il token si cancella comunque */ }
     delete target.integrations[provider];

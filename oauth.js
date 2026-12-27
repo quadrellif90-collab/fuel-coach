@@ -8,7 +8,7 @@
 
 const crypto = require('crypto');
 
-const TRAINING = ['strava', 'garmin', 'polar', 'coros', 'whoop'];
+const TRAINING = ['strava', 'garmin', 'polar', 'coros', 'whoop', 'openhealthsync'];
 const NUTRITION = ['fatsecret', 'edamam', 'nutritionix'];
 const MESSAGING = ['slack'];
 
@@ -83,6 +83,18 @@ const PROVIDERS = {
     console: 'https://developer-dashboard.whoop.com/',
     cost: 'gratuito per app di sviluppo (fino a 10 atleti senza approvazione)',
     note: 'Richiede il consenso ai dati di salute. Crea un’app sul WHOOP Developer Dashboard e registra come redirect https://<tuo-dominio>/api/connections/callback?provider=whoop.'
+  },
+  openhealthsync: {
+    key: 'openhealthsync',
+    kind: 'training',
+    label: 'Open Health Sync',
+    flow: 'key',
+    /* Istanza scelta dall'atleta: URL, chiave API dell'istanza e, dove
+       presente, un utente OHS. Nessuna credenziale dell'applicazione. */
+    envKeys: [],
+    console: 'https://github.com/soma-intelligence/open-health-sync',
+    cost: 'gratuito (istanza propria)',
+    note: 'Il tuo server Open Health Sync: sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti. Richiede il consenso ai dati di salute.'
   },
   fatsecret: {
     key: 'fatsecret',

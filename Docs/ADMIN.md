@@ -632,7 +632,12 @@ Connect con colonne tipo, data, valore. I valori importati si fondono per data e
 non sovrascrivono quelli già inseriti a mano. Con **WHOOP** collegato (OAuth e
 consenso ai dati di salute) arrivano recupero, HRV, FC a riposo, sonno, strain e
 allenamenti con fonte `WHOOP` e data dell'ultima sincronizzazione; la revoca
-ferma l'importazione.
+ferma l'importazione. Con **Open Health Sync** collegato (indirizzo dell’istanza,
+chiave API `ohs_sk_…` e, se serve, utente OHS) arrivano sonno, HRV, FC a riposo,
+peso, composizione corporea, glicemia e allenamenti con fonte `Open Health
+Sync`, data e data di sincronizzazione, rispettando il consenso per sorgente di
+OHS e senza sovrascrivere i valori manuali; il webhook firmato è facoltativo e
+non servono variabili d’ambiente.
 
 ### 14.2 Calendario
 
@@ -745,6 +750,7 @@ Impostare `FC_SECRET_KEY` esplicita resta la scelta consigliata.
 |---|---|---|
 | Credenziali dell'applicazione (client id e secret) | amministratore | Integrazioni, oppure variabili d'ambiente |
 | Autorizzazione del proprio account | atleta | Profilo → Connessioni |
+| Istanza Open Health Sync (URL, chiave API, utente e webhook) | atleta | Profilo → Connessioni |
 | Chiavi personali Edamam / Nutritionix | atleta | Profilo → Connessioni |
 | Webhook Slack | atleta | Profilo → Connessioni |
 
@@ -781,6 +787,11 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    dati di salute. Recupero, HRV, FC a riposo, sonno, strain e allenamenti
    entrano nelle Misure salute con fonte `WHOOP` e data dell'ultima
    sincronizzazione, senza sovrascrivere i valori manuali.
+5. **Open Health Sync** — l’atleta collega la propria istanza con indirizzo,
+   chiave API dell’istanza (`ohs_sk_…`) e utente OHS (`external_ref` o id), e
+   può registrare il webhook firmato (serve il permesso `webhooks:write`) o
+   incollare il segreto `whsec_…`. Non servono credenziali dell’applicazione né
+   variabili d’ambiente.
 5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al

@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.166.0';
+let APP_VERSION = '5.167.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4733,6 +4733,13 @@ async function api(req, res, pathname, searchParams) {
     if (callbackBlock) return sendJson(res, callbackBlock.code, { error: callbackBlock.error });
     const handledByConnections = await connectionRoutes.publicHandle(routeContext(req, res, sess, pathname, searchParams));
     if (handledByConnections) return true;
+  }
+
+  /* Webhook firmato di Open Health Sync: arriva dal server dell'istanza
+     dell'atleta, senza sessione; la firma Standard Webhooks lo autentica. */
+  if (pathname === '/api/connections/openhealthsync/hook') {
+    const handledByOhs = await connectionRoutes.publicHandle(routeContext(req, res, null, pathname, searchParams));
+    if (handledByOhs) return true;
   }
 
   /* Ritorno dall'accesso al fornitore AI: arriva dal browser con un rimando,
