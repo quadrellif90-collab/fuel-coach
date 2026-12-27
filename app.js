@@ -220,6 +220,7 @@
              esempio il consenso ai dati di salute mancante) invece di mostrare
              solo il testo. */
           if (d && d.code) e.code = String(d.code);
+          if (d && Array.isArray(d.conflicts)) e.conflicts = d.conflicts;
           throw e;
         }
         /* L'etag viaggia con i dati, non serve memorizzarlo altrove. */

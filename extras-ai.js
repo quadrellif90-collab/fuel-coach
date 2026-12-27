@@ -20,7 +20,7 @@
   var api = FC.util.api;
 
   var RETRY_MS = 30000;
-  var cache = { key: '', status: null, proposals: [], brief: null, loaded: false, loading: false, failedAt: 0, busy: false };
+  var cache = { key: '', status: null, proposals: [], brief: null, loaded: false, loading: false, failedAt: 0, busy: false, approvedConflicts: null };
   /* La stima del pasto vive nella scheda Diario: la proposta, la foto scelta e
      la dettatura restano qui finché l'atleta corregge e conferma (o annulla). */
   var meal = { items: null, note: '', error: '', busy: false, photo: '', photoName: '', text: '', mealName: '', speaking: false, rec: null };
@@ -39,6 +39,7 @@
     cache.brief = null;
     cache.loaded = false;
     cache.failedAt = 0;
+    cache.approvedConflicts = null;
   }
 
   /* Con un atleta si leggono proposte e conti; senza atleta (il proprio profilo)
@@ -103,10 +104,33 @@
   }
 
   /* ---------------- proposte ---------------- */
+  /* Conflitti di una proposta: si mostrano nel riquadro, con quello che la
+     proposta cambia, senza applicare niente da soli. */
+  function conflictListHtml(conflicts) {
+    return '<ul>' + (Array.isArray(conflicts) ? conflicts : []).map(function (item) {
+      return '<li><b>' + esc(item.title || item.type || 'Conflitto') + ':</b> ' + esc(item.detail || '') + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function conflictText(conflicts) {
+    return (Array.isArray(conflicts) ? conflicts : []).map(function (item) {
+      return (item.title || item.type || 'Conflitto') + ': ' + (item.detail || '');
+    }).join(' · ');
+  }
+
+  function conflictNotice(conflicts) {
+    if (!Array.isArray(conflicts) || !conflicts.length) return '';
+    return '<div class="notice notice-bad" role="status"><b>Conflitti da guardare</b>' +
+      conflictListHtml(conflicts) +
+      '<div class="hint">L’approvazione resta manuale: la proposta non entra senza il tuo «Approva».</div></div>';
+  }
+
   function proposalRow(row) {
     var title = row.payload && row.payload.title ? row.payload.title : 'Proposta';
     var note = row.note ? '<div class="health-meta">' + esc(row.note) + '</div>' : '';
     var unknown = row.unknown ? '<span class="chip">' + esc(row.unknown) + ' voci scartate</span>' : '';
+    var conflicts = Array.isArray(row.conflicts) ? row.conflicts : [];
+    var conflictChip = conflicts.length ? '<span class="chan-pill flag-high">' + conflicts.length + (conflicts.length === 1 ? ' conflitto' : ' conflitti') + '</span>' : '';
     var day = row.payload && row.payload.assignDay !== null && row.payload.assignDay !== undefined
       ? '<span class="chip">' + esc(DAYS[row.payload.assignDay] || '') + '</span>' : '';
     /* Alimenti nuovi: restano nella proposta finché non si approva. I valori
@@ -119,16 +143,26 @@
         }).join(' · ') + '. Valori proposti: controllali.</div>'
       : '';
     return '<div class="health-row"><div class="health-main"><b>' + esc(title) + '</b>' +
-        '<div class="health-meta">' + esc(row.summary) + '</div>' + note + foods + '</div>' +
-        '<div class="health-chips">' + day + unknown +
+        '<div class="health-meta">' + esc(row.summary) + '</div>' + note + foods +
+        conflictNotice(conflicts) + '</div>' +
+        '<div class="health-chips">' + conflictChip + day + unknown +
           '<button class="btn sm" data-ai="approve" data-id="' + esc(row.id) + '">Approva</button>' +
           '<button class="btn sm ghost" data-ai="reject" data-id="' + esc(row.id) + '">Rifiuta</button>' +
         '</div></div>';
   }
 
+  function approvedConflictsBlock() {
+    var info = cache.approvedConflicts;
+    if (!info || !Array.isArray(info.conflicts) || !info.conflicts.length) return '';
+    return '<div class="notice notice-bad" role="status"><b>Approvata con conflitti: «' + esc(info.title || 'Proposta') + '»</b>' +
+      conflictListHtml(info.conflicts) +
+      '<div class="hint">L’approvazione è stata manuale: la proposta è entrata nel piano solo dopo la tua conferma.</div></div>';
+  }
+
   function proposalsBlock() {
-    if (!cache.proposals.length) return '<div class="hint">Nessuna proposta in attesa: quello che l’assistente scrive resta qui finché non lo approvi.</div>';
-    return cache.proposals.map(proposalRow).join('');
+    var approved = approvedConflictsBlock();
+    if (!cache.proposals.length) return approved + '<div class="hint">Nessuna proposta in attesa: quello che l’assistente scrive resta qui finché non lo approvi.</div>';
+    return approved + cache.proposals.map(proposalRow).join('');
   }
 
   /* La chiave del fornitore è della persona, non del servizio: ognuno mette la
@@ -793,10 +827,12 @@
     api('POST', '/api/ai/proposal', payload).then(function (res) {
       cache.busy = false;
       cache.loaded = false;
+      cache.approvedConflicts = null;
       if (res && res.proposal) {
         cache.proposals = [res.proposal].concat(cache.proposals || []);
       }
-      toast('Proposta pronta: leggila e decide tu');
+      var count = res && res.proposal && Array.isArray(res.proposal.conflicts) ? res.proposal.conflicts.length : 0;
+      toast(count ? 'Proposta pronta con ' + count + (count === 1 ? ' conflitto' : ' conflitti') + ': leggili e decide tu' : 'Proposta pronta: leggila e decide tu');
       if (FC.util.render) FC.util.render();
     }).catch(function (error) {
       cache.busy = false;
@@ -805,24 +841,53 @@
     });
   }
 
-  function decide(kind, proposalId) {
+  function decide(kind, proposalId, extraConflicts) {
     var row = (cache.proposals || []).filter(function (item) { return item.id === proposalId; })[0] || null;
+    var conflicts = Array.isArray(extraConflicts) && extraConflicts.length
+      ? extraConflicts
+      : (row && Array.isArray(row.conflicts) ? row.conflicts : []);
     var fresh = row && row.payload && Array.isArray(row.payload.foods) ? row.payload.foods.length : 0;
     var ask = kind === 'approve'
-      ? 'Approvare la proposta? Da questo momento entra nel piano dell’atleta.' +
+      ? (conflicts.length
+          ? 'La proposta ha conflitti da guardare — ' + conflictText(conflicts) + '. Approvare comunque? Da questo momento entra nel piano dell’atleta; l’approvazione resta manuale.'
+          : 'Approvare la proposta? Da questo momento entra nel piano dell’atleta.') +
         (fresh ? ' Verranno aggiunti ' + fresh + ' alimenti alla libreria, con i valori proposti: controllali.' : '')
       : 'Rifiutare la proposta? Nessun piano e nessun alimento cambia.';
-    var go = function () {
-      api('POST', '/api/ai/proposal/' + kind, { id: proposalId }).then(function () {
+    var go = function (confirmed) {
+      var payload = kind === 'approve' && (confirmed || conflicts.length) ? { id: proposalId, confirm: true } : { id: proposalId };
+      api('POST', '/api/ai/proposal/' + kind, payload).then(function (res) {
         cache.proposals = (cache.proposals || []).filter(function (row) { return row.id !== proposalId; });
-        toast(kind === 'approve' ? 'Approvata: il piano è aggiornato' : 'Rifiutata: niente è cambiato');
+        if (kind === 'approve') {
+          var latest = res && Array.isArray(res.conflicts) ? res.conflicts : conflicts;
+          cache.approvedConflicts = latest.length
+            ? { title: row && row.payload && row.payload.title ? row.payload.title : 'Proposta', conflicts: latest }
+            : null;
+        } else {
+          cache.approvedConflicts = null;
+        }
+        var latestCount = kind === 'approve' && cache.approvedConflicts ? cache.approvedConflicts.conflicts.length : 0;
+        toast(kind === 'approve'
+          ? (latestCount ? 'Approvata nonostante ' + latestCount + (latestCount === 1 ? ' conflitto' : ' conflitti') + ': il piano è aggiornato' : 'Approvata: il piano è aggiornato')
+          : 'Rifiutata: niente è cambiato');
         cache.loaded = false;
         if (FC.util.render) FC.util.render();
       }).catch(function (error) {
+        if (kind === 'approve' && error && error.code === 'ai-conflicts-confirm') {
+          var latestConflicts = Array.isArray(error.conflicts) && error.conflicts.length ? error.conflicts : conflicts;
+          if (latestConflicts.length && FC.util.confirmDialog) {
+            decide('approve', proposalId, latestConflicts);
+            return;
+          }
+        }
         toast((error && (error.message || error.error)) || 'Decisione non salvata', true);
       });
     };
-    if (FC.util.confirmDialog) FC.util.confirmDialog(kind === 'approve' ? 'Approvare la proposta' : 'Rifiutare la proposta', ask, kind === 'approve' ? 'Approva' : 'Rifiuta', go);
+    if (FC.util.confirmDialog) FC.util.confirmDialog(
+      kind === 'approve' ? (conflicts.length ? 'Approvare nonostante i conflitti' : 'Approvare la proposta') : 'Rifiutare la proposta',
+      ask,
+      kind === 'approve' ? (conflicts.length ? 'Approva comunque' : 'Approva') : 'Rifiuta',
+      function () { go(false); }
+    );
   }
 
   function saveKey() {

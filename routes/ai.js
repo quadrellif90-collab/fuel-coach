@@ -481,6 +481,7 @@ async function handle(ctx) {
     }
     const parsed = A.parseProposal(answer.content, { domain: domain, context: context });
     if (parsed.error) return ctx.json(ctx.res, 422, { error: parsed.error, code: 'ai-invalid-proposal' });
+    const conflicts = A.proposalConflicts(parsed.value, ctx.state, athlete, { today: ctx.today, excludedAllergens: parsed.allergens });
 
     const row = {
       id: id('ai'),
@@ -493,6 +494,8 @@ async function handle(ctx) {
       brief: String(body.brief || '').trim().slice(0, 600),
       replaceSchemeId: replaceSchemeId || '',
       payload: parsed.value,
+      conflicts: conflicts,
+      excludedAllergens: parsed.allergens,
       summary: A.summary(parsed.value),
       unknown: parsed.unknown.length
     };
@@ -502,7 +505,7 @@ async function handle(ctx) {
       ctx.state.aiProposals = list(ctx.state.aiProposals).filter(item => item && item.id !== row.id);
       return ctx.json(ctx.res, 503, { error: 'proposta non salvata: riprova', code: 'ai-save' });
     }
-    ctx.audit('ai.proposal', row.id, { kind: domain, athleteId: athlete.id, unknown: row.unknown });
+    ctx.audit('ai.proposal', row.id, { kind: domain, athleteId: athlete.id, unknown: row.unknown, conflicts: conflicts.length });
     return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), status: statusFor(role, config, mine) });
   }
 
@@ -520,6 +523,20 @@ async function handle(ctx) {
     }
     if (role === 'atleta' && !athleteCreatedProposal(row, ctx.identity)) {
       return ctx.json(ctx.res, 403, { error: 'questa proposta non appartiene al tuo assistente', code: 'ai-proposal-owner' });
+    }
+    const athlete = list(ctx.state.athletes).find(function (item) { return item && item.id === row.athleteId; }) || null;
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    /* I conflitti si ricalcolano al momento dell'approvazione: tra la
+       generazione e adesso memoria, allergeni, gara, malattia o infortunio e
+       giornate speciali possono essere cambiati. Una proposta in conflitto non
+       entra senza una conferma esplicita; l'approvazione resta manuale. */
+    const conflicts = A.proposalConflicts(row.payload, ctx.state, athlete, { today: ctx.today, excludedAllergens: row.excludedAllergens });
+    if (conflicts.length && body.confirm !== true) {
+      return ctx.json(ctx.res, 409, {
+        error: 'conflitti nella proposta: ' + conflicts.map(function (item) { return item.title; }).join(', ') + '. Conferma per approvarla.',
+        code: 'ai-conflicts-confirm',
+        conflicts: conflicts
+      });
     }
     /* Alimenti nuovi: entrano in libreria solo con l'approvazione, quindi il
        tetto si controlla qui, prima di toccare l'archivio. */
@@ -548,6 +565,7 @@ async function handle(ctx) {
     row.decidedAt = Date.now();
     row.decidedBy = ctx.identity;
     row.applied = applied;
+    row.conflicts = conflicts;
     const text = row.kind === 'nutrition'
       ? 'Il nutrizionista ha approvato il piano «' + String(row.payload.title || '').slice(0, 80) + '»'
       : 'Il coach ha approvato la settimana «' + String(row.payload.title || '').slice(0, 80) + '»';
@@ -566,8 +584,8 @@ async function handle(ctx) {
       delete row.decidedAt; delete row.decidedBy; delete row.applied;
       return ctx.json(ctx.res, 503, { error: 'approvazione non salvata: nessuna modifica applicata', code: 'ai-save' });
     }
-    ctx.audit('ai.approve', row.id, { kind: row.kind, athleteId: row.athleteId, newFoods: Array.isArray(applied.foods) ? applied.foods.length : 0 });
-    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), applied: applied });
+    ctx.audit('ai.approve', row.id, { kind: row.kind, athleteId: row.athleteId, newFoods: Array.isArray(applied.foods) ? applied.foods.length : 0, conflicts: conflicts.length });
+    return ctx.json(ctx.res, 200, { ok: true, proposal: A.publicRow(row), applied: applied, conflicts: conflicts });
   }
 
   if (path === '/api/ai/proposal/reject' && method === 'POST') {

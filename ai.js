@@ -561,6 +561,286 @@ function parseProposal(value, options) {
   };
 }
 
+/* ---------------- conflitti di una proposta ---------------- */
+/* Una proposta può scontrarsi con ciò che si sa già dell'atleta: memoria del
+   coach, allergeni dichiarati, una gara con piano approvato, malattia o
+   infortunio, una giornata speciale. Ogni conflitto dice che cosa cambia; non
+   applica e non blocca niente da solo: l'approvazione resta manuale e chiede
+   una conferma esplicita. */
+const CONFLICT_LIMIT = 12;
+const SPECIAL_DAY_TYPES = {
+  malattia: 'Malattia', infortunio: 'Infortunio', ferie: 'Ferie', viaggio: 'Viaggio',
+  riposo: 'Riposo', nota: 'Nota', speciale: 'Giornata speciale'
+};
+const CONFLICT_TITLES = {
+  allergens: 'Allergeni',
+  'coach-memory': 'Memoria del coach',
+  race: 'Gara approvata',
+  'illness-injury': 'Malattia o infortunio',
+  'special-day': 'Giornata speciale'
+};
+const WEEKDAY_NAMES = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+const MEMORY_STOPWORDS = ['della', 'delle', 'degli', 'dello', 'dopo', 'prima', 'ogni', 'giorno', 'giorni',
+  'settimana', 'colazione', 'pranzo', 'cena', 'spuntino', 'pasto', 'pasti', 'alimento', 'alimenti',
+  'evitare', 'preferisce', 'niente', 'poco', 'molto', 'senza', 'cotto', 'cotta', 'crudo', 'cruda',
+  'fresco', 'fresca', 'altro', 'altra', 'anche', 'come', 'sono', 'essere', 'avere', 'fare', 'bene'];
+
+function isoDateOnly(value) {
+  const raw = String(value || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+}
+
+function conflictWords(value) {
+  return diary.normalizeName(value).filter(function (word) {
+    return word.length >= 4 && MEMORY_STOPWORDS.indexOf(word) < 0;
+  });
+}
+
+function textWithWords(textValue, words) {
+  if (!words.length) return '';
+  const present = diary.normalizeName(textValue);
+  for (let i = 0; i < words.length; i += 1) {
+    if (present.indexOf(words[i]) >= 0) return words[i];
+  }
+  return '';
+}
+
+function raceLabelOf(race) {
+  const version = Math.round(Number(race && race.version) || 0);
+  return version > 0 ? ' (piano v' + version + ')' : '';
+}
+
+function describeTrainingSessions(sessions, today) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const labels = list.slice(0, 3).map(function (session) {
+    const date = today ? dateForDay(today, session.day) : '';
+    const when = date || WEEKDAY_NAMES[session.day] || ('giorno ' + (Number(session.day) + 1));
+    return '«' + text(session.title, 60) + '» ' + when + ' ' + session.minutes + ' min (' + (session.load || 'moderato') + ')';
+  });
+  return list.length + (list.length === 1 ? ' seduta' : ' sedute') + ': ' + labels.join('; ') + (list.length > 3 ? '; …' : '');
+}
+
+/* Giornate speciali e periodi segnati per l'atleta: si leggono da
+   `athlete.specialDays` o da `state.specialDays`, e dagli eventi del
+   calendario segnati come speciali o con un tipo speciale. */
+function specialPeriodsOf(athlete, state) {
+  const out = [];
+  const athleteId = String(athlete && athlete.id || '');
+  const add = function (row) {
+    if (!row || typeof row !== 'object') return;
+    const start = isoDateOnly(row.from || row.startDate || row.date);
+    if (!start) return;
+    const endRaw = isoDateOnly(row.to || row.endDate);
+    const end = endRaw && endRaw >= start ? endRaw : start;
+    const rawType = String(row.type || row.kind || '').toLowerCase();
+    const known = SPECIAL_DAY_TYPES[rawType] ? rawType : 'speciale';
+    const label = SPECIAL_DAY_TYPES[rawType] || text(row.label || row.title || '', 60) || 'Giornata speciale';
+    const note = text(row.note || row.notes || row.label || row.title || '', 160);
+    out.push({ type: known, label: label, start: start, end: end, note: note });
+  };
+  (Array.isArray(athlete && athlete.specialDays) ? athlete.specialDays : []).forEach(add);
+  (Array.isArray(state && state.specialDays) ? state.specialDays : []).forEach(function (row) {
+    if (!row || typeof row !== 'object') return;
+    const ids = Array.isArray(row.athleteIds) ? row.athleteIds : (row.athleteId ? [row.athleteId] : []);
+    if (ids.length && ids.indexOf(athleteId) < 0) return;
+    add(row);
+  });
+  const events = state && state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
+  events.forEach(function (event) {
+    if (!event || event.cancelled) return;
+    const type = String(event.type || '').toLowerCase();
+    const special = event.special === true || !!SPECIAL_DAY_TYPES[type] || /speciale/i.test(type);
+    if (!special) return;
+    const ids = Array.isArray(event.athleteIds) ? event.athleteIds : [];
+    if (ids.length && ids.indexOf(athleteId) < 0) return;
+    add({ type: type, startDate: event.startDate, endDate: event.endDate, note: event.title || event.notes || '' });
+  });
+  return out;
+}
+
+function proposalFoodRows(proposal, state) {
+  const foodsById = {};
+  (Array.isArray(state && state.foods) ? state.foods : []).forEach(function (food) {
+    if (food && food.id) foodsById[String(food.id)] = food;
+  });
+  const newFoods = {};
+  (Array.isArray(proposal && proposal.foods) ? proposal.foods : []).forEach(function (food) {
+    if (food && food.key) newFoods[String(food.key)] = food;
+  });
+  const rows = [];
+  (Array.isArray(proposal && proposal.meals) ? proposal.meals : []).forEach(function (meal) {
+    (Array.isArray(meal && meal.items) ? meal.items : []).forEach(function (item) {
+      const id = String(item && item.foodId || '');
+      let food = null;
+      if (id.indexOf('new:') === 0) {
+        const fresh = newFoods[id.slice(4)];
+        if (fresh) food = { name: String(fresh.name || ''), category: String(fresh.category || ''), allergens: '' };
+      } else if (foodsById[id]) {
+        const library = foodsById[id];
+        food = { name: String(library.name || ''), category: String(library.category || ''), allergens: String(library.allergens || '') };
+      }
+      if (!food || !food.name) return;
+      rows.push({ meal: String(meal.name || ''), grams: item.grams, food: food });
+    });
+  });
+  return rows;
+}
+
+function proposalConflicts(proposal, state, athlete, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const today = isoDateOnly(opts.today);
+  const out = [];
+  const seen = {};
+  const add = function (type, detail) {
+    if (out.length >= CONFLICT_LIMIT) return;
+    const title = CONFLICT_TITLES[type] || 'Conflitto';
+    const body = text(detail, 400);
+    if (!body) return;
+    const key = type + '|' + body;
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push({ type: type, title: title, detail: body });
+  };
+  if (!proposal || typeof proposal !== 'object' || !athlete) return out;
+  const kind = String(proposal.kind || '');
+  const sessions = Array.isArray(proposal.sessions) ? proposal.sessions : [];
+  const foods = kind === 'nutrition' ? proposalFoodRows(proposal, state) : [];
+
+  /* 1. Allergeni dichiarati: un alimento della proposta che li contiene, e
+        quelli che l'assistente aveva proposto ma sono stati tolti perché
+        contengono un allergene dichiarato. */
+  if (kind === 'nutrition') {
+    const allergens = nutrition.normalizeAllergens(athlete.allergens);
+    if (allergens.length) {
+      foods.forEach(function (row) {
+        const clash = conflictOf({ allergens: row.food.allergens }, allergens);
+        if (!clash) return;
+        add('allergens', '«' + row.food.name + '» contiene ' + clash + ', tra gli allergeni dichiarati dall’atleta: la proposta lo mette in ' + row.meal + ' (' + row.grams + ' g).');
+      });
+    }
+    (Array.isArray(opts.excludedAllergens) ? opts.excludedAllergens : []).forEach(function (entry) {
+      add('allergens', 'L’assistente aveva proposto «' + text(entry, 120) + '»: contiene un allergene dichiarato dall’atleta ed è stato tolto dalla proposta.');
+    });
+  }
+
+  /* 2. Memoria del coach: alimenti da evitare, preferenze, vincoli, decisioni
+        e infortuni annotati dallo staff. */
+  const memory = coachingBook.memoryOf(athlete);
+  if (kind === 'nutrition' && foods.length) {
+    foods.forEach(function (row) {
+      const words = conflictWords([row.food.name, row.food.category, row.food.allergens].filter(Boolean).join(' '));
+      if (!words.length) return;
+      coachingBook.MEMORY_FIELDS.forEach(function (field) {
+        const value = memory[field.key];
+        if (!value) return;
+        const hit = textWithWords(value, words);
+        if (!hit) return;
+        add('coach-memory', '«' + row.food.name + '» (' + row.meal + ', ' + row.grams + ' g) tocca la memoria del coach — ' + field.label + ': «' + text(value, 140) + '».');
+      });
+    });
+  } else if (kind === 'training' && sessions.length) {
+    const sessionWords = conflictWords(sessions.map(function (session) {
+      return String(session.title || '') + ' ' + String(session.sport || '');
+    }).join(' '));
+    coachingBook.MEMORY_FIELDS.forEach(function (field) {
+      const value = memory[field.key];
+      if (!value) return;
+      if (field.key === 'injuries') {
+        add('coach-memory', 'La memoria del coach segnala un infortunio: «' + text(value, 140) + '». La proposta aggiunge ' + describeTrainingSessions(sessions, today) + '.');
+        return;
+      }
+      const hit = textWithWords(value, sessionWords);
+      if (!hit) return;
+      add('coach-memory', 'La memoria del coach — ' + field.label + ': «' + text(value, 140) + '» cita «' + hit + '», presente nelle sedute proposte (' + describeTrainingSessions(sessions, today) + ').');
+    });
+  }
+
+  /* 3. Gara con piano approvato: seduta nello stesso giorno, oppure carico
+        diverso da «gara» nel giorno della gara. */
+  const races = (Array.isArray(athlete.raceStrategies) ? athlete.raceStrategies : [])
+    .filter(function (race) { return race && race.status === 'approved' && isoDateOnly(race.date); });
+  if (races.length && today) {
+    if (kind === 'training') {
+      sessions.forEach(function (session) {
+        const date = dateForDay(today, session.day);
+        if (!date) return;
+        const race = races.find(function (row) { return isoDateOnly(row.date) === date; });
+        if (!race) return;
+        add('race', 'Il ' + date + ' è il giorno della gara approvata «' + text(race.title, 80) + '»' + raceLabelOf(race) +
+          ': la proposta aggiunge la seduta «' + text(session.title, 60) + '» (' + session.minutes + ' min, carico ' + (session.load || 'moderato') + ') nello stesso giorno.');
+      });
+    } else if (proposal.assignDay !== null && proposal.assignDay !== undefined) {
+      const date = dateForDay(today, proposal.assignDay);
+      const race = date ? races.find(function (row) { return isoDateOnly(row.date) === date; }) : null;
+      if (race && String(proposal.load || '') !== 'gara') {
+        add('race', 'Il ' + date + ' è il giorno della gara approvata «' + text(race.title, 80) + '»' + raceLabelOf(race) +
+          ': la proposta assegna il carico «' + (proposal.load || 'moderato') + '» invece del giorno gara.');
+      }
+    }
+  }
+
+  /* 4. Malattia o infortunio: infortuni attivi dell'atleta e periodi segnati
+        come malattia o infortunio che coprono un giorno della proposta. */
+  const injuries = (Array.isArray(athlete.injuries) ? athlete.injuries : []).filter(function (injury) {
+    return injury && String(injury.status || 'attivo') !== 'risolto' && isoDateOnly(injury.startDate);
+  });
+  const injuryName = function (injury) {
+    return text([injury.region, injury.diagnosis].filter(Boolean).join(' – ') || 'infortunio', 100);
+  };
+  if (kind === 'training' && injuries.length) {
+    injuries.slice(0, 3).forEach(function (injury) {
+      const start = isoDateOnly(injury.startDate);
+      const end = isoDateOnly(injury.returnDate);
+      add('illness-injury', 'Infortunio attivo: ' + injuryName(injury) + ' (dal ' + start + (end ? ' al ' + end : '') +
+        '). La proposta aggiunge ' + describeTrainingSessions(sessions, today) + '.');
+    });
+  } else if (kind === 'nutrition' && injuries.length && proposal.assignDay !== null && proposal.assignDay !== undefined) {
+    const date = today ? dateForDay(today, proposal.assignDay) : '';
+    if (date) injuries.slice(0, 3).forEach(function (injury) {
+      const start = isoDateOnly(injury.startDate);
+      const end = isoDateOnly(injury.returnDate);
+      if (date < start || (end && date > end)) return;
+      add('illness-injury', 'Il ' + date + ' cade nel periodo dell’infortunio «' + injuryName(injury) + '» (dal ' + start +
+        '): la proposta assegna il carico «' + (proposal.load || 'moderato') + '».');
+    });
+  }
+
+  /* 5. Giornate speciali (viaggio, ferie, riposo, nota, malattia o
+        infortunio segnati): se coprono un giorno toccato dalla proposta. */
+  const periods = specialPeriodsOf(athlete, state);
+  if (periods.length) {
+    const hits = [];
+    if (kind === 'training') {
+      sessions.forEach(function (session) {
+        const date = today ? dateForDay(today, session.day) : '';
+        if (!date) return;
+        periods.forEach(function (period) {
+          if (date < period.start || date > period.end) return;
+          hits.push({ period: period, date: date, what: 'la seduta «' + text(session.title, 60) + '» (' + session.minutes + ' min)' });
+        });
+      });
+    } else if (proposal.assignDay !== null && proposal.assignDay !== undefined) {
+      const date = today ? dateForDay(today, proposal.assignDay) : '';
+      if (date) periods.forEach(function (period) {
+        if (date < period.start || date > period.end) return;
+        hits.push({ period: period, date: date, what: 'il carico «' + (proposal.load || 'moderato') + '» (schema «' + text(proposal.title, 60) + '»)' });
+      });
+    }
+    hits.forEach(function (hit) {
+      const ill = hit.period.type === 'malattia' || hit.period.type === 'infortunio';
+      const label = hit.period.label;
+      const note = hit.period.note && hit.period.note.toLowerCase() !== label.toLowerCase()
+        ? ' («' + hit.period.note + '»)' : '';
+      if (ill) {
+        add('illness-injury', 'Il ' + hit.date + ' è segnato come ' + label.toLowerCase() + note + ': la proposta vi mette ' + hit.what + '.');
+      } else {
+        add('special-day', 'Il ' + hit.date + ' è una giornata speciale — ' + label + note + ': la proposta vi mette ' + hit.what + '.');
+      }
+    });
+  }
+  return out;
+}
+
 /* Riga leggibile per la scheda: dice cosa contiene la proposta, non la loda. */
 function summary(proposal) {
   if (!proposal || DOMAINS.indexOf(proposal.kind) < 0) return '';
@@ -758,6 +1038,7 @@ function publicRow(row) {
     brief: row.brief || '',
     note: row.payload && row.payload.note ? row.payload.note : '',
     payload: row.payload || null,
+    conflicts: Array.isArray(row.conflicts) ? row.conflicts.slice(0, 12) : [],
     source: row.source || null
   };
 }
@@ -782,6 +1063,8 @@ module.exports = {
   buildMealMessages: buildMealMessages,
   parseProposal: parseProposal,
   parseMealEstimate: parseMealEstimate,
+  proposalConflicts: proposalConflicts,
+  CONFLICT_LIMIT: CONFLICT_LIMIT,
   summary: summary,
   weekStart: weekStart,
   dateForDay: dateForDay,

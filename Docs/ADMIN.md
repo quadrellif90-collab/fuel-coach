@@ -117,6 +117,13 @@ produzione.
   (`GET /api/admin/ai-connections`, senza chiave, senza maschera e senza modello).
   Le variabili `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal
   server; senza `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Conflitti nelle proposte AI**: alla generazione e all'approvazione
+  `proposalConflicts` (`ai.js`) cerca e spiega i conflitti con memoria del coach,
+  allergeni dichiarati, gara con piano approvato, malattia o infortunio (anche in
+  `athlete.specialDays`/`state.specialDays` o eventi del calendario) e giornate
+  speciali. I conflitti stanno sulla proposta (`aiProposals[].conflicts`) e si
+  vedono nel riquadro; l'approvazione resta manuale e in conflitto risponde
+  `409 ai-conflicts-confirm` senza `confirm: true`, senza applicare niente.
 - **Memoria del coach per atleta**: nella scheda dell'atleta (scheda Piano)
   lo staff (coach, nutrizionista, nutricoach, amministratore) annota preferenze,
   vincoli, alimenti da evitare, infortuni e decisioni passate
