@@ -11,6 +11,7 @@ const commsBook = require('../comms.js');
 
 const CAPS = {
   events: 5000,
+  specialDays: 500,
   templates: 100,
   items: 500,
   queue: 2000,
@@ -28,6 +29,7 @@ function trim(list, cap) {
 function ensureState(state) {
   if (!state.calendar || typeof state.calendar !== 'object') state.calendar = { events: [] };
   if (!Array.isArray(state.calendar.events)) state.calendar.events = [];
+  if (!Array.isArray(state.specialDays)) state.specialDays = [];
   if (!state.comms || typeof state.comms !== 'object') state.comms = {};
   ['templates', 'items', 'queue', 'log'].forEach(function (key) {
     if (!Array.isArray(state.comms[key])) state.comms[key] = [];
@@ -107,11 +109,17 @@ async function handle(ctx) {
       return visibleTo(state, event, ctx.role === 'atleta' ? ctx.selfId : '');
     });
     const occurrences = calendarBook.occurrencesIn(events, from, to, filters);
+    const specialFilter = ctx.role === 'atleta' ? ctx.selfId : String(ctx.params.get('athleteId') || '');
+    const specialDays = calendarBook.specialDaysFor(state.specialDays, specialFilter).filter(function (row) {
+      return row.from <= to && row.to >= from;
+    });
     return ctx.json(ctx.res, 200, {
       from: from,
       to: to,
       types: calendarBook.TYPES,
       occurrences: occurrences,
+      specialDays: specialDays,
+      specialTypes: calendarBook.SPECIAL_TYPES,
       events: events.length
     });
   }
@@ -166,7 +174,7 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 403, { error: 'evento di un altro atleta' });
     }
     const date = calendarBook.isDate(body.date) ? String(body.date) : event.startDate;
-    if (!calendarBook.occursOn(event, date)) {
+    if (!calendarBook.hasOccurrence(event, date)) {
       return ctx.json(ctx.res, 400, { error: 'data non in calendario per questo evento' });
     }
     const done = body.done !== false;
@@ -211,7 +219,7 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 403, { error: 'evento di un altro atleta' });
     }
     const date = calendarBook.isDate(body.date) ? String(body.date) : event.startDate;
-    if (!calendarBook.occursOn(event, date)) {
+    if (!calendarBook.hasOccurrence(event, date)) {
       return ctx.json(ctx.res, 400, { error: 'data non in calendario per questo evento' });
     }
     const skipped = body.skipped !== false;
@@ -240,6 +248,94 @@ async function handle(ctx) {
     }
     ctx.audit('calendar.skip', event.id, { date: date, skipped: skipped });
     return ctx.json(ctx.res, 200, { ok: true, event: event, date: date, skipped: skipped });
+  }
+
+  /* Giornate speciali: lo staff segna un periodo (malattia, infortunio, ferie,
+     viaggio, riposo o nota). Le sedute coperte si spostano dopo il periodo o
+     si sospendono come saltate, secondo la scelta; l'operazione registra prima
+     e dopo e si può annullare. Pasti e piano non cambiano. */
+  if (path === '/api/calendar/special-days' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo lo staff segna le giornate speciali' });
+    if (ctx.canWriteTraining === false) {
+      return ctx.json(ctx.res, 403, {
+        error: 'le giornate speciali spostano le sedute: il piano di allenamento è del coach',
+        code: 'training-role-required'
+      });
+    }
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const cleaned = calendarBook.cleanSpecialDay(body);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    const beforeEvents = state.calendar.events;
+    const beforeSpecialDays = state.specialDays;
+    const applied = calendarBook.applySpecialDay(beforeEvents, cleaned.specialDay);
+    const specialDay = Object.assign({
+      id: id('sd'),
+      createdAt: Date.now(),
+      createdBy: ctx.role
+    }, cleaned.specialDay, {
+      changes: applied.changes,
+      moved: applied.moved,
+      suspended: applied.suspended
+    });
+    state.calendar.events = applied.events;
+    state.specialDays = trim(beforeSpecialDays.concat([specialDay]), CAPS.specialDays);
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      state.calendar.events = beforeEvents;
+      state.specialDays = beforeSpecialDays;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    }
+    ctx.audit('calendar.special-day', specialDay.id, {
+      type: specialDay.type, from: specialDay.from, to: specialDay.to,
+      choice: specialDay.action, moved: applied.moved, suspended: applied.suspended
+    });
+    const touched = {};
+    applied.changes.forEach(function (row) { touched[row.eventId] = true; });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      specialDay: specialDay,
+      events: state.calendar.events.filter(function (e) { return e && touched[e.id]; }),
+      moved: applied.moved,
+      suspended: applied.suspended
+    });
+  }
+
+  /* Annulla una giornata speciale: rimette le sedute com'erano e toglie la
+     giornata. Se il calendario è cambiato dopo, non tocca niente e lo dice. */
+  if (path === '/api/calendar/special-days/undo' && ctx.req.method === 'POST') {
+    if (!ctx.isStaff) return ctx.json(ctx.res, 403, { error: 'solo lo staff annulla le giornate speciali' });
+    if (ctx.canWriteTraining === false) {
+      return ctx.json(ctx.res, 403, {
+        error: 'le giornate speciali spostano le sedute: il piano di allenamento è del coach',
+        code: 'training-role-required'
+      });
+    }
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const specialDay = state.specialDays.find(function (row) { return row && row.id === String(body.id || ''); });
+    if (!specialDay) return ctx.json(ctx.res, 404, { error: 'giornata speciale non trovata' });
+    const undone = calendarBook.undoSpecialDay(state.calendar.events, specialDay);
+    if (undone.error) return ctx.json(ctx.res, 409, { error: undone.error, code: undone.code });
+    const beforeEvents = state.calendar.events;
+    const beforeSpecialDays = state.specialDays;
+    state.calendar.events = undone.events;
+    state.specialDays = beforeSpecialDays.filter(function (row) { return row && row.id !== specialDay.id; });
+    state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      state.calendar.events = beforeEvents;
+      state.specialDays = beforeSpecialDays;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    }
+    ctx.audit('calendar.special-day.undo', specialDay.id, { restored: undone.restored });
+    const touched = {};
+    (specialDay.changes || []).forEach(function (row) { if (row && row.eventId) touched[row.eventId] = true; });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      id: specialDay.id,
+      events: state.calendar.events.filter(function (e) { return e && touched[e.id]; }),
+      restored: undone.restored
+    });
   }
 
   if (path === '/api/calendar/events/move' && ctx.req.method === 'POST') {

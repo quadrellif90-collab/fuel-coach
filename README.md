@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.172.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.173.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -527,7 +527,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | Area | Cosa c'è |
 |---|---|
 | **Salute** | parametri biometrici con grafici e intervalli, prontezza sulla baseline personale (HRV, FC a riposo, sonno e check-in sugli ultimi 30 giorni, componenti e dati mancanti dichiarati), esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
-| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
+| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa; **giornate speciali** (malattia, infortunio, ferie, viaggio, riposo o nota) che spostano dopo il periodo o sospendono le sedute coperte, con annullamento dell’operazione: l’atleta le vede in sola lettura e pasti e piano non cambiano |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
 | **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); segreti cifrati AES-256-GCM |
 
@@ -571,6 +571,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
 | `POST /api/calendar/events/done` | segna come fatta una occorrenza della seduta (l'atleta per le proprie, lo staff per conto dell'atleta) |
+| `POST /api/calendar/events/skip` | salta o toglie «saltata» una sola occorrenza (l'atleta per le proprie, lo staff per conto dell'atleta) |
+| `POST /api/calendar/special-days` · `POST /api/calendar/special-days/undo` | giornate speciali dello staff (malattia, infortunio, ferie, viaggio, riposo, nota): le sedute coperte si spostano dopo il periodo o si sospendono come saltate secondo la scelta, e l'operazione si annulla rimettendo le sedute com'erano; l'atleta le vede in sola lettura |
 | `GET /api/calendar/workout.zwo?id=` | file ZWO della seduta, per Zwift e il rullo |
 | `POST /api/calendar/intervals` | la seduta sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarla la aggiorna), e da lì all'orologio quando l'atleta collega il Garmin |
 | `GET /api/coach/news` | novità degli atleti per il coach |

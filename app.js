@@ -508,6 +508,9 @@
       }).filter(Boolean);
     }
     if (!Array.isArray(S.groups)) S.groups = [];
+    if (!Array.isArray(S.specialDays)) S.specialDays = [];
+    if (!S.calendar || typeof S.calendar !== 'object') S.calendar = { events: [] };
+    if (!Array.isArray(S.calendar.events)) S.calendar.events = [];
     if (!Array.isArray(S.notifications)) S.notifications = [];
     if (!Array.isArray(S.scheduledNotifs)) S.scheduledNotifs = [];
     if (!Array.isArray(S.recipes)) S.recipes = [];
@@ -6601,11 +6604,17 @@
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
         if (Array.isArray(st.scheduledNotifs)) S.scheduledNotifs = st.scheduledNotifs;
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
+        /* Il calendario e le giornate speciali arrivano con la copia dello
+           staff: un evento o una giornata segnata da un altro account compare
+           anche qui senza ricaricare. */
+        if (st.calendar && Array.isArray(st.calendar.events)) S.calendar = { events: st.calendar.events };
+        if (Array.isArray(st.specialDays)) S.specialDays = st.specialDays;
       } else {
         if (Array.isArray(st.foods)) S.foods = st.foods;
         if (Array.isArray(st.schemes)) S.schemes = st.schemes;
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
+        if (Array.isArray(st.specialDays)) S.specialDays = st.specialDays;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);

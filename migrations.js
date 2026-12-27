@@ -223,6 +223,9 @@ function migrateState(input) {
   if (!Array.isArray(state.notifications)) state.notifications = [];
   /* Messaggi di gruppo programmati: un archivio che non li ha li riceve vuoti. */
   if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
+  /* Giornate speciali del calendario (malattia, ferie, viaggio…): additive,
+     un archivio che non le ha le riceve vuote. */
+  if (!Array.isArray(state.specialDays)) state.specialDays = [];
   if (!Array.isArray(state.recipes)) state.recipes = [];
   if (!Array.isArray(state.racePlans)) state.racePlans = [];
   /* Inviti agli atleti (link monouso per scegliere la password). */

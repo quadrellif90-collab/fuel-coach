@@ -21,6 +21,49 @@
     return s && s.calendar && Array.isArray(s.calendar.events) ? s.calendar.events : [];
   }
 
+  /* Le giornate speciali dello staff (malattia, infortunio, ferie, viaggio,
+     riposo o nota): si leggono dallo stato come gli eventi. */
+  function specialDays() {
+    var s = X.state();
+    return s && Array.isArray(s.specialDays)
+      ? s.specialDays.filter(function (row) { return row && !row.undone; })
+      : [];
+  }
+
+  function specialLabel(row) {
+    return (row && (row.label || C.specialTypeLabel(row.type))) || 'Giornata speciale';
+  }
+
+  function specialNames(row) {
+    var ids = row && Array.isArray(row.athleteIds) ? row.athleteIds : [];
+    if (!ids.length) return 'tutti gli atleti';
+    return ids.map(nameOf).filter(Boolean).join(', ');
+  }
+
+  function specialRangeText(row) {
+    return row.from === row.to ? row.from : 'dal ' + row.from + ' al ' + row.to;
+  }
+
+  function specialsOnDate(date) {
+    return C.specialDaysOn(specialDays(), date, view.athleteId);
+  }
+
+  /* Aggiorna lo stato locale con gli eventi toccati e la giornata segnata. */
+  function applySpecialResult(result) {
+    var s = X.state();
+    if (!s || !result) return;
+    if (Array.isArray(result.events) && s.calendar) {
+      var byId = {};
+      result.events.forEach(function (row) { if (row && row.id) byId[row.id] = row; });
+      s.calendar.events = (s.calendar.events || []).map(function (row) { return byId[row.id] || row; });
+    }
+    if (result.specialDay) {
+      s.specialDays = (s.specialDays || [])
+        .filter(function (row) { return row && row.id !== result.specialDay.id; })
+        .concat([result.specialDay]);
+    }
+  }
+
   function athletes() {
     var s = X.state();
     return s && Array.isArray(s.athletes) ? s.athletes : [];
@@ -184,6 +227,9 @@
     var list = byDate[date] || [];
     return '<div class="cal-day' + (inMonth ? '' : ' off') + (isToday ? ' today' : '') + '" data-cal-drop="' + esc(date) + '">' +
       '<span class="cal-num">' + Number(date.slice(8, 10)) + '</span>' +
+      specialsOnDate(date).slice(0, 2).map(function (row) {
+        return '<span class="cal-chip"><b>' + esc(specialLabel(row)) + '</b></span>';
+      }).join('') +
       planChip(date) +
       list.slice(0, 4).map(chip).join('') +
       (list.length > 4 ? '<small class="hint">+' + (list.length - 4) + '</small>' : '') +
@@ -228,6 +274,9 @@
   function listView() {
     var bounds = range();
     var occurrences = C.occurrencesIn(events(), bounds.from, bounds.to, filters()).filter(visible);
+    var specials = C.specialDaysFor(specialDays(), view.athleteId).filter(function (row) {
+      return row.from <= bounds.to && row.to >= bounds.from;
+    });
     /* Un giorno con il solo allenamento in programma deve comparire lo stesso. */
     var planDates = [];
     if (view.athleteId) {
@@ -239,16 +288,27 @@
         if (plan && plan.title) planDates.push(date);
       }
     }
-    if (!occurrences.length && !planDates.length) return '<div class="card"><div class="empty">Nessun evento nel periodo scelto.</div></div>';
+    if (!occurrences.length && !planDates.length && !specials.length) return '<div class="card"><div class="empty">Nessun evento nel periodo scelto.</div></div>';
     var grouped = {};
     planDates.forEach(function (date) { grouped[date] = grouped[date] || []; });
     occurrences.forEach(function (occ) {
       (grouped[occ.occurrenceDate] = grouped[occ.occurrenceDate] || []).push(occ);
     });
+    specials.forEach(function (row) {
+      for (var day = C.dayNumber(row.from); day !== null && day <= C.dayNumber(row.to); day += 1) {
+        var specialDate = C.dateFromDay(day);
+        if (specialDate >= bounds.from && specialDate <= bounds.to) grouped[specialDate] = grouped[specialDate] || [];
+      }
+    });
     return Object.keys(grouped).sort().map(function (date) {
       var plan = planOf(date);
       return '<div class="card"><div class="card-head"><h2>' + esc(X.dateLabel ? X.dateLabel(date) : date) + '</h2>' +
           '<span class="chip">' + grouped[date].length + '</span></div>' +
+        specialsOnDate(date).map(function (row) {
+          return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(specialLabel(row)) + '</b>' +
+            '<div class="hint calendar-meta">giornata speciale' + (row.note ? ' · ' + esc(row.note) : '') +
+            ' · ' + (row.action === 'sospendi' ? 'sedute sospese' : 'sedute spostate') + '</div></div></div>';
+        }).join('') +
         (plan && plan.title
           ? '<div class="list-row calendar-event"><div class="calendar-event-main"><b>Allenamento: ' + esc(plan.title) + '</b>' +
             '<div class="hint calendar-meta">dal piano dell’atleta</div></div></div>'
@@ -334,6 +394,44 @@
       '</div>';
   }
 
+  /* Giornate speciali: lo staff segna malattia, infortunio, ferie, viaggio,
+     riposo o una nota. Le sedute coperte si spostano o si sospendono secondo
+     la scelta e ogni giornata si può annullare; pasti e piano non cambiano. */
+  function specialCard() {
+    var types = C.SPECIAL_TYPES.map(function (t) {
+      return '<option value="' + esc(t.key) + '">' + esc(t.label) + '</option>';
+    }).join('');
+    var actions = C.SPECIAL_ACTIONS.map(function (a) {
+      return '<option value="' + esc(a.key) + '">' + esc(a.label) + '</option>';
+    }).join('');
+    var athletesHtml = athletes().map(function (a) {
+      return '<label class="chan-pill"><input type="checkbox" class="calSpecialAthlete" value="' + esc(a.id) + '"' +
+        (view.athleteId === a.id ? ' checked' : '') + '> ' + esc(a.name) + '</label>';
+    }).join('');
+    var rows = specialDays().slice().sort(function (a, b) { return a.from < b.from ? 1 : -1; }).map(function (row) {
+      var count = row.action === 'sospendi' ? (Number(row.suspended) || 0) : (Number(row.moved) || 0);
+      return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(specialLabel(row)) + ' · ' + esc(specialRangeText(row)) + '</b>' +
+        '<div class="hint calendar-meta">' + esc(specialNames(row)) + ' · ' +
+        (row.action === 'sospendi' ? 'sedute sospese' : 'sedute spostate') +
+        (count ? ' (' + count + ')' : '') + (row.note ? ' · ' + esc(row.note) : '') + '</div></div>' +
+        '<div class="calendar-actions"><button class="btn sm ghost" data-cal-special-undo="' + esc(row.id) + '">Annulla</button></div></div>';
+    }).join('') || '<p class="hint">Nessuna giornata speciale segnata.</p>';
+    return '<div class="card calendar-special"><div class="card-head"><h2>Giornate speciali</h2></div>' +
+      '<p class="hint">Segna un periodo di malattia, infortunio, ferie, viaggio, riposo o nota: le sedute coperte si spostano dopo il periodo o si sospendono come vuoi, e l’operazione si può annullare. Pasti e piano non cambiano.</p>' +
+      '<div class="cal-form-grid">' +
+        '<label class="field"><span>Tipo</span><select class="input" id="calSpecialType">' + types + '</select></label>' +
+        '<label class="field"><span>Dal</span><input class="input" id="calSpecialFrom" type="date" value="' + esc(view.anchor || X.today()) + '"></label>' +
+        '<label class="field"><span>Al</span><input class="input" id="calSpecialTo" type="date" value="' + esc(view.anchor || X.today()) + '"></label>' +
+        '<label class="field"><span>Sedute coperte</span><select class="input" id="calSpecialAction">' + actions + '</select></label>' +
+      '</div>' +
+      '<div class="cal-form-section"><span>Atleti (nessuno = tutti)</span><div class="chan-pills">' + athletesHtml + '</div></div>' +
+      '<label class="field"><span>Nota</span><input class="input" id="calSpecialNote" maxlength="500" placeholder="es. influenza, trasferta di lavoro"></label>' +
+      '<div class="staff-actions"><button class="btn primary" data-cal-special-save="1">Segna giornata speciale</button></div>' +
+      '<div class="section-title">Giornate segnate</div>' +
+      '<div class="staff-list">' + rows + '</div>' +
+    '</div>';
+  }
+
   function render(host) {
     if (!host) return;
     host.innerHTML =
@@ -341,7 +439,7 @@
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
       '</div></div>' +
       toolbar() +
-      (view.mode === 'mese' ? monthView() : listView()) + toolsCard();
+      (view.mode === 'mese' ? monthView() : listView()) + specialCard() + toolsCard();
   }
 
   /* ---------------- finestra evento ---------------- */
@@ -596,6 +694,43 @@
       }).catch(function (error) { X.toast((error && error.message) || 'Non riuscita', true); });
       return;
     }
+    /* Segna una giornata speciale: sposta o sospende le sedute coperte. */
+    var specialSave = t.closest('[data-cal-special-save]');
+    if (specialSave) {
+      var specialAthletes = [];
+      document.querySelectorAll('.calSpecialAthlete').forEach(function (input) {
+        if (input.checked) specialAthletes.push(input.value);
+      });
+      var specialPayload = {
+        type: (X.byId('calSpecialType') || {}).value || 'malattia',
+        from: (X.byId('calSpecialFrom') || {}).value || view.anchor,
+        to: (X.byId('calSpecialTo') || {}).value || '',
+        action: (X.byId('calSpecialAction') || {}).value || 'sposta',
+        note: (X.byId('calSpecialNote') || {}).value || '',
+        athleteIds: specialAthletes
+      };
+      api('POST', '/api/calendar/special-days', specialPayload).then(function (result) {
+        applySpecialResult(result);
+        var n = Number(result && (result.moved || result.suspended)) || 0;
+        var what = specialPayload.action === 'sospendi' ? 'sospese' : 'spostate';
+        X.toast(n ? 'Giornata speciale segnata · ' + n + ' sedute ' + what : 'Giornata speciale segnata · nessuna seduta coperta');
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non segnata', true); });
+      return;
+    }
+    /* Annulla la giornata speciale: le sedute tornano com'erano. */
+    var specialUndo = t.closest('[data-cal-special-undo]');
+    if (specialUndo) {
+      var undoId = specialUndo.getAttribute('data-cal-special-undo');
+      api('POST', '/api/calendar/special-days/undo', { id: undoId }).then(function (result) {
+        applySpecialResult(result);
+        var s = X.state();
+        if (s) s.specialDays = (s.specialDays || []).filter(function (row) { return row && row.id !== undoId; });
+        X.toast('Operazione annullata');
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non annullata', true); });
+      return;
+    }
     /* L'atleta segna la propria seduta come fatta: il sollecito dopo la fine
        non parte più. La data individua l'occorrenza, non tutta la ricorrenza. */
     var doneBtn = t.closest('[data-cal-done]');
@@ -692,6 +827,28 @@
       .catch(function (error) { X.toast((error && error.message) || 'Non spostato', true); });
   });
 
+  /* Giornate speciali dell'atleta: sola lettura, senza comandi, le proprie e
+     quelle segnate per tutti. Pasti e piano restano quelli che ha. */
+  function athleteSpecialDays(athlete) {
+    if (!athlete) return '';
+    var today = X.today();
+    var rows = C.specialDaysFor(specialDays(), athlete.id).filter(function (row) {
+      return row.to >= today;
+    }).sort(function (a, b) { return a.from < b.from ? -1 : (a.from > b.from ? 1 : 0); }).slice(0, 10);
+    if (!rows.length) return '';
+    return '<div class="card"><div class="card-head"><h2>Giornate speciali</h2>' +
+        '<span class="calendar-totals">sola lettura</span></div>' +
+      '<p class="hint">Giorni segnati dal coach: pasti e piano restano quelli che hai.</p>' +
+      '<div class="staff-list">' +
+      rows.map(function (row) {
+        return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(specialLabel(row)) + ' · ' + esc(specialRangeText(row)) + '</b>' +
+          '<div class="hint calendar-meta">' + (row.from === row.to ? 'giorno segnato' : 'dal ' + esc(row.from) + ' al ' + esc(row.to)) +
+          (row.note ? ' · ' + esc(row.note) : '') + '</div></div>' +
+          '<span class="chip">' + esc(specialLabel(row)) + '</span></div>';
+      }).join('') +
+      '</div></div>';
+  }
+
   /* Prossimi impegni per l'atleta: la stessa vista, in sola lettura. */
   function athleteUpcoming(athlete) {
     if (!athlete) return '';
@@ -700,8 +857,10 @@
     var occurrences = C.occurrencesIn(events(), from, to).filter(function (occ) {
       return !occ.athleteIds.length || occ.athleteIds.indexOf(athlete.id) >= 0;
     }).slice(0, 6);
-    if (!occurrences.length) return '';
-    return '<div class="card"><div class="card-head"><h2>Prossimi impegni</h2>' +
+    var specials = athleteSpecialDays(athlete);
+    if (!occurrences.length) return specials;
+    return specials +
+      '<div class="card"><div class="card-head"><h2>Prossimi impegni</h2>' +
         '<span class="calendar-totals">prossimi 14 giorni</span></div>' +
       '<div class="staff-list">' +
       occurrences.map(function (occ) {

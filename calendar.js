@@ -159,6 +159,19 @@
       });
     }
     doneDates = doneDates.filter(function (day) { return skippedDates.indexOf(day) < 0; });
+    /* Le occorrenze spostate altrove: la seduta resta una sola, ma in quella
+       data non c'è più e compare nella data nuova. */
+    var movedDates = [];
+    if (Array.isArray(raw.movedDates)) {
+      raw.movedDates.forEach(function (value) {
+        if (!value || typeof value !== 'object') return;
+        var from = String(value.from || '');
+        var to = String(value.to || '');
+        if (!isDate(from) || !isDate(to) || from === to) return;
+        if (movedDates.some(function (move) { return move.from === from; })) return;
+        movedDates.push({ from: from, to: to });
+      });
+    }
     return {
       event: {
         title: String(raw.title || 'Evento').slice(0, 120),
@@ -181,6 +194,7 @@
         reminder: raw.reminder === false ? false : true,
         doneDates: doneDates.slice(-400),
         skippedDates: skippedDates.slice(-400),
+        movedDates: movedDates.slice(-400),
         recurrence: {
           freq: freq,
           days: days,
@@ -211,8 +225,32 @@
     return false;
   }
 
+  /* Le occorrenze spostate altrove: `from` è la data che si svuota, `to` la
+     data in cui la seduta compare. */
+  function movesOf(event) {
+    var from = {};
+    var to = {};
+    var list = event && Array.isArray(event.movedDates) ? event.movedDates : [];
+    list.forEach(function (move) {
+      if (!move || !isDate(move.from) || !isDate(move.to) || move.from === move.to) return;
+      from[move.from] = move.to;
+      to[move.to] = move.from;
+    });
+    return { from: from, to: to };
+  }
+
+  /* C'è un'occorrenza in questa data? Conta anche una seduta spostata qui. */
+  function hasOccurrence(event, date) {
+    if (!event || !isDate(date)) return false;
+    var moves = movesOf(event);
+    if (moves.to[date]) return true;
+    if (moves.from[date]) return false;
+    return occursOn(event, date);
+  }
+
   /* Occorrenze in una finestra [from, to]: ogni voce porta la data effettiva,
-     così il calendario disegna anche le ricorrenze. */
+     così il calendario disegna anche le ricorrenze. Una seduta spostata in
+     un'altra data compare lì e non nella data d'origine. */
   function occurrencesIn(events, from, to, filters) {
     var opts = filters || {};
     var list = Array.isArray(events) ? events : [];
@@ -220,6 +258,7 @@
     var end = dayNumber(to);
     if (start === null || end === null || end < start) return [];
     if (end - start > 400) end = start + 400;
+    var moves = list.map(function (event) { return movesOf(event); });
     var out = [];
     for (var day = start; day <= end && out.length < OCCURRENCE_CAP; day += 1) {
       var date = dateFromDay(day);
@@ -233,12 +272,18 @@
           var shared = event.groupIds.some(function (g) { return opts.groupIds.indexOf(g) >= 0; });
           if (!shared) continue;
         }
-        if (!occursOn(event, date)) continue;
+        var move = moves[i];
+        var movedFrom = move.to[date] || '';
+        if (!movedFrom) {
+          if (move.from[date]) continue;
+          if (!occursOn(event, date)) continue;
+        }
         /* Una seduta saltata resta visibile, ma non si segna come fatta. */
         var skipped = Array.isArray(event.skippedDates) && event.skippedDates.indexOf(date) >= 0;
         out.push({
           id: event.id,
           occurrenceDate: date,
+          movedFrom: movedFrom,
           title: event.title,
           type: event.type,
           time: event.time,
@@ -450,6 +495,222 @@
     return BY_TYPE[key] ? BY_TYPE[key].color : 'var(--muted)';
   }
 
+  /* ---------------- giornate speciali ---------------- */
+  /* Un periodo segnato dallo staff (malattia, infortunio, ferie, viaggio,
+     riposo o nota): le sedute coperte si spostano dopo il periodo o si
+     sospendono come «saltate», secondo la scelta, e l'operazione si può
+     annullare. Pasti e piano non cambiano. */
+  var SPECIAL_TYPES = [
+    { key: 'malattia', label: 'Malattia' },
+    { key: 'infortunio', label: 'Infortunio' },
+    { key: 'ferie', label: 'Ferie' },
+    { key: 'viaggio', label: 'Viaggio' },
+    { key: 'riposo', label: 'Riposo' },
+    { key: 'nota', label: 'Nota' }
+  ];
+  var SPECIAL_BY_TYPE = {};
+  SPECIAL_TYPES.forEach(function (t) { SPECIAL_BY_TYPE[t.key] = t; });
+  var SPECIAL_ACTIONS = [
+    { key: 'sposta', label: 'Sposta le sedute dopo il periodo' },
+    { key: 'sospendi', label: 'Sospendi le sedute coperte' }
+  ];
+  var SPECIAL_CHANGE_CAP = 400;
+
+  function specialTypeLabel(key) {
+    return SPECIAL_BY_TYPE[key] ? SPECIAL_BY_TYPE[key].label : 'Giornata speciale';
+  }
+
+  function cleanSpecialDay(input) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var type = String(raw.type || '').toLowerCase();
+    if (!SPECIAL_BY_TYPE[type]) {
+      return { error: 'tipo di giornata speciale non valido: malattia, infortunio, ferie, viaggio, riposo o nota' };
+    }
+    var from = isDate(raw.from) ? String(raw.from) : (isDate(raw.startDate) ? String(raw.startDate) : '');
+    if (!from) return { error: 'data di inizio non valida' };
+    var to = isDate(raw.to) ? String(raw.to) : (isDate(raw.endDate) ? String(raw.endDate) : from);
+    if (to < from) return { error: 'la data di fine è prima di quella di inizio' };
+    var action = String(raw.action || 'sposta').toLowerCase();
+    if (action !== 'sposta' && action !== 'sospendi') return { error: 'azione non valida: sposta o sospendi' };
+    var athleteIds = Array.isArray(raw.athleteIds)
+      ? raw.athleteIds.map(function (id) { return String(id).slice(0, 40); }).filter(Boolean).slice(0, 200)
+      : (raw.athleteId ? [String(raw.athleteId).slice(0, 40)] : []);
+    return {
+      specialDay: {
+        type: type,
+        label: specialTypeLabel(type),
+        from: from,
+        to: to,
+        action: action,
+        note: String(raw.note || raw.notes || '').slice(0, 500),
+        athleteIds: athleteIds
+      }
+    };
+  }
+
+  /* La giornata vale per gli atleti indicati, o per tutti se non ne ha. Senza
+     filtro (vista dello staff) restano tutte visibili. */
+  function specialDayCovers(row, athleteId) {
+    if (!row) return false;
+    var ids = Array.isArray(row.athleteIds) ? row.athleteIds : [];
+    if (!ids.length) return true;
+    if (!athleteId) return true;
+    return ids.indexOf(String(athleteId)) >= 0;
+  }
+
+  function specialDaysFor(specialDays, athleteId) {
+    return (Array.isArray(specialDays) ? specialDays : []).filter(function (row) {
+      return row && !row.undone && specialDayCovers(row, athleteId);
+    });
+  }
+
+  function specialDaysOn(specialDays, date, athleteId) {
+    if (!isDate(date)) return [];
+    return specialDaysFor(specialDays, athleteId).filter(function (row) {
+      return row.from <= date && date <= row.to;
+    });
+  }
+
+  /* Le sedute di allenamento coperte dalla giornata speciale: quelle del
+     periodo ancora da fare (non fatte e non già sospese), per gli atleti
+     della giornata. */
+  function specialDaySessions(events, specialDay) {
+    var list = Array.isArray(events) ? events : [];
+    var ids = Array.isArray(specialDay && specialDay.athleteIds) ? specialDay.athleteIds : [];
+    var out = [];
+    list.forEach(function (event) {
+      if (!event || event.cancelled || !event.id) return;
+      if (event.type !== 'allenamento') return;
+      var mine = Array.isArray(event.athleteIds) ? event.athleteIds : [];
+      if (ids.length && mine.length && !mine.some(function (id) { return ids.indexOf(id) >= 0; })) return;
+      occurrencesIn([event], specialDay.from, specialDay.to).forEach(function (occ) {
+        if (occ.done || occ.skipped) return;
+        out.push({ event: event, occurrence: occ });
+      });
+    });
+    return out;
+  }
+
+  function copyMoves(list) {
+    return (Array.isArray(list) ? list : []).map(function (move) {
+      return { from: String(move && move.from || ''), to: String(move && move.to || '') };
+    });
+  }
+
+  function sameList(a, b) {
+    var left = Array.isArray(a) ? a : [];
+    var right = Array.isArray(b) ? b : [];
+    if (left.length !== right.length) return false;
+    for (var i = 0; i < left.length; i += 1) {
+      if (JSON.stringify(left[i]) !== JSON.stringify(right[i])) return false;
+    }
+    return true;
+  }
+
+  /* Applica la giornata alle sedute coperte: ognuna si sposta della durata del
+     periodo (la prima data dopo il periodo, le altre a seguire) oppure si
+     sospende come saltata. Registra prima e dopo di ogni seduta toccata, per
+     poter annullare. */
+  function applySpecialDay(events, specialDay) {
+    var list = Array.isArray(events) ? events : [];
+    var length = specialDay && isDate(specialDay.from) && isDate(specialDay.to)
+      ? dayNumber(specialDay.to) - dayNumber(specialDay.from) + 1
+      : 0;
+    var covered = length > 0 ? specialDaySessions(list, specialDay) : [];
+    var byEvent = {};
+    covered.forEach(function (row) {
+      var id = row.event.id;
+      if (!byEvent[id]) byEvent[id] = [];
+      byEvent[id].push(row.occurrence);
+    });
+    var changes = [];
+    var moved = 0;
+    var suspended = 0;
+    var next = list.map(function (event) {
+      var occurrences = event && event.id ? byEvent[event.id] : null;
+      if (!occurrences) return event;
+      var before = {
+        movedDates: Array.isArray(event.movedDates) ? copyMoves(event.movedDates) : null,
+        skippedDates: Array.isArray(event.skippedDates) ? event.skippedDates.slice() : null
+      };
+      var movedDates = before.movedDates ? before.movedDates.slice() : [];
+      var skippedDates = before.skippedDates ? before.skippedDates.slice() : [];
+      occurrences.forEach(function (occ) {
+        if (specialDay.action === 'sospendi') {
+          if (skippedDates.indexOf(occ.occurrenceDate) < 0) {
+            skippedDates.push(occ.occurrenceDate);
+            suspended += 1;
+          }
+          return;
+        }
+        var target = addDays(occ.occurrenceDate, length);
+        if (!target) return;
+        /* Una seduta già spostata qui si sposta ancora: il suo spostamento si
+           allunga invece di crearne un secondo. */
+        if (occ.movedFrom) {
+          var composed = false;
+          movedDates.forEach(function (move) {
+            if (!composed && move.from === occ.movedFrom && move.to === occ.occurrenceDate) {
+              move.to = target;
+              composed = true;
+              moved += 1;
+            }
+          });
+          if (composed) return;
+        }
+        if (movedDates.some(function (move) { return move.from === occ.occurrenceDate; })) return;
+        movedDates.push({ from: occ.occurrenceDate, to: target });
+        moved += 1;
+      });
+      movedDates.sort(function (a, b) { return a.from < b.from ? -1 : (a.from > b.from ? 1 : 0); });
+      skippedDates.sort();
+      movedDates = movedDates.slice(-SPECIAL_CHANGE_CAP);
+      skippedDates = skippedDates.slice(-SPECIAL_CHANGE_CAP);
+      changes.push({
+        eventId: event.id,
+        before: before,
+        after: { movedDates: copyMoves(movedDates), skippedDates: skippedDates.slice() }
+      });
+      return Object.assign({}, event, { movedDates: movedDates, skippedDates: skippedDates });
+    });
+    return { events: next, changes: changes, moved: moved, suspended: suspended, sessions: covered.length };
+  }
+
+  /* Annulla la giornata: rimette le sedute com'erano. Se nel frattempo il
+     calendario è cambiato (spostamenti o salti successivi sulle stesse
+     sedute) si ferma e lo dice, senza toccare niente. */
+  function undoSpecialDay(events, specialDay) {
+    var list = Array.isArray(events) ? events : [];
+    var changes = Array.isArray(specialDay && specialDay.changes) ? specialDay.changes : [];
+    var byId = {};
+    list.forEach(function (event) { if (event && event.id) byId[event.id] = event; });
+    for (var i = 0; i < changes.length; i += 1) {
+      var change = changes[i] || {};
+      var current = byId[change.eventId];
+      if (!current) continue;
+      var after = change.after || {};
+      if (!sameList(current.movedDates, after.movedDates) || !sameList(current.skippedDates, after.skippedDates)) {
+        return {
+          error: 'il calendario è cambiato dopo la giornata speciale: annulla prima le modifiche successive',
+          code: 'calendar-special-changed'
+        };
+      }
+    }
+    var next = list.map(function (event) {
+      if (!event || !event.id) return event;
+      var change = changes.filter(function (row) { return row && row.eventId === event.id; })[0];
+      if (!change) return event;
+      var updated = Object.assign({}, event);
+      var before = change.before || {};
+      if (Array.isArray(before.movedDates)) updated.movedDates = copyMoves(before.movedDates);
+      else delete updated.movedDates;
+      if (Array.isArray(before.skippedDates)) updated.skippedDates = before.skippedDates.slice();
+      else delete updated.skippedDates;
+      return updated;
+    });
+    return { events: next, restored: changes.length };
+  }
+
   /* Blocchi di periodizzazione: si dichiara il lunedì di partenza, quante
      settimane di carico e quante in tutto; il risultato è l'elenco delle
      settimane con il loro ruolo, così un blocco si legge prima di applicarlo.
@@ -536,6 +797,8 @@
 
   return {
     TYPES: TYPES,
+    SPECIAL_TYPES: SPECIAL_TYPES,
+    SPECIAL_ACTIONS: SPECIAL_ACTIONS,
     sessionLibrary: sessionLibrary,
     periodizationBlocks: periodizationBlocks,
     BY_TYPE: BY_TYPE,
@@ -562,7 +825,16 @@
     stamp: stamp,
     cleanEvent: cleanEvent,
     occursOn: occursOn,
+    hasOccurrence: hasOccurrence,
     occurrencesIn: occurrencesIn,
+    specialTypeLabel: specialTypeLabel,
+    cleanSpecialDay: cleanSpecialDay,
+    specialDayCovers: specialDayCovers,
+    specialDaysFor: specialDaysFor,
+    specialDaysOn: specialDaysOn,
+    specialDaySessions: specialDaySessions,
+    applySpecialDay: applySpecialDay,
+    undoSpecialDay: undoSpecialDay,
     durationOf: durationOf,
     isLongSession: isLongSession,
     needsFollowUp: needsFollowUp,

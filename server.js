@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.172.0';
+let APP_VERSION = '5.173.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1890,6 +1890,23 @@ function athleteState(athleteId) {
       .map(row => ({ athleteId: row.athleteId, date: row.date, schemeId: row.schemeId, note: row.note, updatedAt: row.approvedAt, status: 'approved' })),
     recipes: shared,
     calendar: { events: myEvents },
+    /* Le giornate speciali del calendario: in sola lettura, le proprie e
+       quelle segnate per tutti; il resto (prima/dopo per annullare) resta
+       allo staff. */
+    specialDays: (state.specialDays || []).filter(function (row) {
+      if (!row || row.undone || !calendarBook.isDate(row.from)) return false;
+      var ids = Array.isArray(row.athleteIds) ? row.athleteIds : [];
+      return !ids.length || ids.indexOf(a.id) >= 0;
+    }).map(function (row) {
+      return {
+        id: row.id,
+        type: row.type,
+        label: row.label || calendarBook.specialTypeLabel(row.type),
+        from: row.from,
+        to: row.to || row.from,
+        note: row.note || ''
+      };
+    }),
     /* Le bozze da condivisione dell'atleta: le sue, da verificare o confermate. */
     shareDrafts: shareBook.visibleDrafts(state.shareDrafts || [], { role: 'atleta', athleteId: a.id, staffId: '' }),
     settings: { theme: access.normalizeTheme(settings().theme) },
@@ -5651,6 +5668,11 @@ async function api(req, res, pathname, searchParams) {
         groups: state.groups || [], notifications: state.notifications || [],
         scheduledNotifs: state.scheduledNotifs || [],
         recipes: state.recipes || [], racePlans: state.racePlans || [],
+        /* Il calendario dello staff legge gli eventi e le giornate speciali
+           dalla copia dell'archivio: senza, la scheda Calendario restava
+           vuota. Gli invii di promemoria (`calendar.sent`) restano al server. */
+        calendar: { events: (state.calendar && Array.isArray(state.calendar.events)) ? state.calendar.events : [] },
+        specialDays: Array.isArray(state.specialDays) ? state.specialDays : [],
         nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
         /* Il tema serve al pannello e alla barra laterale; il resto delle
            impostazioni si legge solo da /api/admin/settings. */
