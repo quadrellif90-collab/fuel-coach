@@ -56,6 +56,17 @@ function publicAttachments(athlete) {
   }).filter(Boolean);
 }
 
+function sourceStatus(athlete, provider) {
+  const slot = athlete && athlete.integrations && athlete.integrations[provider];
+  if (!slot) return null;
+  return {
+    connected: !!slot.connected,
+    lastSync: Number(slot.lastSync || slot.lastSyncedAt) || 0,
+    error: String(slot.error || ''),
+    needsReauth: !!slot.needsReauth
+  };
+}
+
 function summaryFor(athlete, today) {
   const metrics = healthBook.sorted(athlete.metrics);
   const visits = athlete.visits || [];
@@ -72,6 +83,7 @@ function summaryFor(athlete, today) {
     injuries: injuries,
     panels: panels,
     attachments: publicAttachments(athlete),
+    sources: { whoop: sourceStatus(athlete, 'whoop') },
     summary: healthBook.summary(metrics, injuries, visits, today),
     latestPanel: lastPanel ? { id: lastPanel.id, date: lastPanel.date, lab: lastPanel.lab, rows: evaluated.rows, alerts: evaluated.alerts } : null,
     ranges: healthBook.METRICS.map(function (m) {

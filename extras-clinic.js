@@ -83,6 +83,17 @@
         (next.days < 0 ? 'da rinnovare' : 'programmato') + '</span></div></div>';
   }
 
+  function sourceMeta(metric) {
+    if (!metric || !metric.source || metric.source === 'manuale') return '';
+    var text = 'importato da ' + metric.source;
+    var at = Number(metric.syncedAt) || 0;
+    if (at > 0) {
+      var when = new Date(at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+      text += ' · sincronizzato il ' + when;
+    }
+    return text;
+  }
+
   function metricTile(key, row) {
     var metric = H.BY_KEY[key];
     if (!metric) return '';
@@ -90,7 +101,7 @@
       return '<div class="kpi"><span>' + esc(metric.label) + '</span><b>—</b><em>nessun dato</em></div>';
     }
     return '<div class="kpi"><span>' + esc(metric.label) + '</span><b>' +
-      esc(String(row.value).replace('.', ',')) + ' <em>' + esc(metric.unit) + '</em></b>' +
+      esc(String(row.value).replace('.', ',')) + (metric.unit ? ' <em>' + esc(metric.unit) + '</em>' : '') + '</b>' +
       '<em>' + esc(row.date) + (row.flag !== 'ok' ? ' · ' + esc(row.flag === 'critical' ? 'da controllare' : (row.flag === 'high' ? 'sopra il range' : 'sotto il range')) : '') + '</em></div>';
   }
 
@@ -181,7 +192,7 @@
       }).filter(Boolean).join(' · ');
       rows.push({
         date: m.date || '', kind: 'Misurazione', text: values || '—',
-        meta: m.source && m.source !== 'manuale' ? 'importato da ' + m.source : '',
+        meta: sourceMeta(m),
         action: '<button class="btn sm ghost danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>'
       });
     });
@@ -242,11 +253,22 @@
         if (value === undefined || value === null) return '';
         return esc(metric.label.split(' ')[0]) + ' ' + String(value).replace('.', ',');
       }).filter(Boolean).join(' · ');
+      var sourceLine = sourceMeta(m);
       return '<div class="health-row"><div class="health-main"><b>' + esc(m.date) + '</b>' +
         '<div class="health-meta">' + esc(values || '—') + '</div>' +
-        (m.source && m.source !== 'manuale' ? '<div class="health-meta">importato da ' + esc(m.source) + '</div>' : '') +
+        (sourceLine ? '<div class="health-meta">' + esc(sourceLine) + '</div>' : '') +
         '</div><div class="health-chips"><button class="btn sm ghost danger" data-clinic-metric-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button></div></div>';
     }).join('') || '<div class="empty-box">Nessuna misurazione registrata.</div>';
+
+    var whoop = (data.sources && data.sources.whoop) || null;
+    var whoopLine = '';
+    if (whoop) {
+      var whoopWhen = whoop.lastSync ? new Date(whoop.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      whoopLine = '<p class="hint health-note">WHOOP · ' + (whoop.connected ? 'collegato' : 'non collegato') +
+        (whoopWhen ? ' · ultima sincronizzazione ' + esc(whoopWhen) : '') +
+        (whoop.needsReauth ? ' · da riautorizzare' : '') +
+        (whoop.error ? ' · ' + esc(whoop.error) : '') + '</p>';
+    }
 
     return '<section class="card health-card"><div class="card-head"><h2>Panoramica</h2>' +
         ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
@@ -264,6 +286,7 @@
       ((summary.alerts || []).length ? '<p class="hint health-note">' + summary.alerts.map(function (x) {
         return esc(x.label) + ': ' + esc(String(x.value).replace('.', ',')) + ' (' + esc(x.date) + ')';
       }).join(' · ') + '</p>' : '') +
+      whoopLine +
       '<div class="health-next">' + nextVisitRow(data) + '</div>' +
     '</section>' +
 
@@ -284,6 +307,9 @@
         fieldRow('Temperatura (°C)', 'clinicTemp', { num: true, step: '0.1', placeholder: 'es. 36,4' }) +
         fieldRow('Pressione sistolica', 'clinicBpSys', { num: true, placeholder: 'es. 120' }) +
         fieldRow('Pressione diastolica', 'clinicBpDia', { num: true, placeholder: 'es. 80' }) +
+        fieldRow('Sonno (ore)', 'clinicSleep', { num: true, step: '0.1', placeholder: 'es. 7,5' }) +
+        fieldRow('Recupero (%)', 'clinicRecovery', { num: true, placeholder: 'es. 65' }) +
+        fieldRow('Strain', 'clinicStrain', { num: true, step: '0.1', placeholder: 'es. 12,4' }) +
       '</div>' +
       '<div class="health-actions-row">' +
         '<button class="btn primary" data-clinic-metric-save="1" data-athlete="' + esc(a.id) + '">Salva misurazione</button>' +
@@ -536,9 +562,12 @@
       spo2: readNumber('clinicSpo2'),
       temp: readNumber('clinicTemp'),
       bpSys: readNumber('clinicBpSys'),
-      bpDia: readNumber('clinicBpDia')
+      bpDia: readNumber('clinicBpDia'),
+      sleep: readNumber('clinicSleep'),
+      recovery: readNumber('clinicRecovery'),
+      strain: readNumber('clinicStrain')
     };
-    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia'].some(function (key) { return body[key] !== null; });
+    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia', 'sleep', 'recovery', 'strain'].some(function (key) { return body[key] !== null; });
     if (!filled) { X.toast('Inserisci almeno un valore', true); return; }
     api('POST', '/api/health/metrics', body).then(function () {
       X.toast('Misurazione salvata');

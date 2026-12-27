@@ -8,7 +8,7 @@
 
 const crypto = require('crypto');
 
-const TRAINING = ['strava', 'garmin', 'polar', 'coros'];
+const TRAINING = ['strava', 'garmin', 'polar', 'coros', 'whoop'];
 const NUTRITION = ['fatsecret', 'edamam', 'nutritionix'];
 const MESSAGING = ['slack'];
 
@@ -68,6 +68,21 @@ const PROVIDERS = {
     envKeys: ['COROS_CLIENT_ID', 'COROS_CLIENT_SECRET'],
     console: 'https://open.coros.com/',
     note: 'Accesso riservato ai partner COROS: il flusso è pronto, si attiva con le credenziali.'
+  },
+  whoop: {
+    key: 'whoop',
+    kind: 'training',
+    label: 'WHOOP',
+    flow: 'oauth2',
+    authorizeUrl: 'https://api.prod.whoop.com/oauth/oauth2/auth',
+    tokenUrl: 'https://api.prod.whoop.com/oauth/oauth2/token',
+    revokeUrl: 'https://api.prod.whoop.com/developer/v2/user/access',
+    apiBase: 'https://api.prod.whoop.com/developer/v2',
+    scope: 'read:recovery read:cycles read:sleep read:workout read:profile offline',
+    envKeys: ['WHOOP_CLIENT_ID', 'WHOOP_CLIENT_SECRET'],
+    console: 'https://developer-dashboard.whoop.com/',
+    cost: 'gratuito per app di sviluppo (fino a 10 atleti senza approvazione)',
+    note: 'Richiede il consenso ai dati di salute. Crea un’app sul WHOOP Developer Dashboard e registra come redirect https://<tuo-dominio>/api/connections/callback?provider=whoop.'
   },
   fatsecret: {
     key: 'fatsecret',
@@ -281,6 +296,7 @@ function refreshRequest(providerKey, options) {
   const form = new URLSearchParams();
   form.set('grant_type', 'refresh_token');
   form.set('refresh_token', opts.refreshToken);
+  if (providerKey === 'whoop') form.set('scope', 'offline');
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
   if (provider.basicAuth) {
     headers.Authorization = 'Basic ' + Buffer.from(opts.clientId + ':' + opts.clientSecret).toString('base64');
@@ -299,6 +315,16 @@ function revokeRequest(providerKey, options) {
     const form = new URLSearchParams();
     form.set('access_token', String(opts.accessToken || ''));
     return { ok: true, url: provider.revokeUrl, method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() };
+  }
+  if (providerKey === 'whoop') {
+    if (!opts.accessToken) return { ok: false, error: 'token assente' };
+    return {
+      ok: true,
+      url: provider.revokeUrl,
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + String(opts.accessToken || ''), Accept: 'application/json' },
+      body: ''
+    };
   }
   if (provider.flow === 'oauth1') {
     const signed = signOAuth1({
@@ -417,6 +443,26 @@ function sportOf(raw) {
   return 'altro';
 }
 
+/* Data locale di un istante WHOOP: `timezone_offset` è il fuso dell'utente
+   (es. "-05:00") e serve a leggere il giorno giusto invece del giorno UTC. */
+function whoopDate(iso, offset) {
+  const ms = Date.parse(String(iso || ''));
+  if (!isFinite(ms)) return '';
+  const match = /^([+-])(\d{2}):?(\d{2})$/.exec(String(offset || ''));
+  let local = ms;
+  if (match) {
+    const minutes = Number(match[2]) * 60 + Number(match[3]);
+    local = ms + (match[1] === '-' ? -minutes : minutes) * 60000;
+  }
+  return new Date(local).toISOString().slice(0, 10);
+}
+
+function whoopNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 /* Modello unico di attività: data, durata, distanza, sport, FC, potenza,
    dislivello e note. */
 function normalizeActivity(providerKey, raw) {
@@ -491,6 +537,36 @@ function normalizeActivity(providerKey, raw) {
       notes: ''
     };
   }
+  if (providerKey === 'whoop') {
+    /* WHOOP v2: `start`/`end` in UTC, `timezone_offset` per il giorno locale,
+       `score` con strain, FC, distanza in metri e dislivello in metri. */
+    var wStart = String(item.start || '');
+    var wEnd = String(item.end || '');
+    var wScore = item.score && typeof item.score === 'object' ? item.score : {};
+    var wStartMs = Date.parse(wStart);
+    var wEndMs = Date.parse(wEnd);
+    var wMinutes = isFinite(wStartMs) && isFinite(wEndMs) ? Math.round((wEndMs - wStartMs) / 60000) : 0;
+    if (!isFinite(wMinutes) || wMinutes < 0) wMinutes = 0;
+    var wSport = String(item.sport_name || '');
+    var wName = wSport ? wSport.charAt(0).toUpperCase() + wSport.slice(1) : 'Allenamento WHOOP';
+    var wDistance = whoopNumber(wScore.distance_meter);
+    var wElevation = whoopNumber(wScore.altitude_gain_meter);
+    var wStrain = whoopNumber(wScore.strain);
+    return {
+      id: 'whoop_' + id,
+      source: 'whoop',
+      date: whoopDate(wStart, item.timezone_offset) || wStart.slice(0, 10),
+      name: wName.slice(0, 120),
+      sport: sportOf(wSport),
+      duration: wMinutes,
+      distance: wDistance === null ? 0 : Math.round(wDistance / 100) / 10,
+      avgHr: wScore.average_heart_rate ? Math.round(Number(wScore.average_heart_rate)) : null,
+      maxHr: wScore.max_heart_rate ? Math.round(Number(wScore.max_heart_rate)) : null,
+      avgPower: null,
+      elevation: wElevation === null ? null : Math.round(wElevation),
+      notes: wStrain === null ? '' : 'Strain ' + String(Math.round(wStrain * 10) / 10).replace('.', ',')
+    };
+  }
   return null;
 }
 
@@ -541,6 +617,108 @@ function activityRequest(providerKey, options) {
     };
   }
   return { ok: false, error: 'attività non previste per questo servizio' };
+}
+
+/* ---------------- WHOOP ---------------- */
+function whoopProfileRequest(accessToken) {
+  if (!accessToken) return { ok: false, error: 'token assente' };
+  return {
+    ok: true,
+    url: PROVIDERS.whoop.apiBase + '/user/profile/basic',
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' }
+  };
+}
+
+const WHOOP_COLLECTIONS = {
+  recovery: '/recovery',
+  sleep: '/activity/sleep',
+  cycle: '/cycle',
+  workout: '/activity/workout'
+};
+
+function whoopCollectionRequest(kind, accessToken, options) {
+  if (!accessToken) return { ok: false, error: 'token assente' };
+  const path = WHOOP_COLLECTIONS[kind];
+  if (!path) return { ok: false, error: 'dati WHOOP sconosciuti' };
+  const opts = options || {};
+  const url = new URL(PROVIDERS.whoop.apiBase + path);
+  if (opts.start) url.searchParams.set('start', String(opts.start));
+  if (opts.end) url.searchParams.set('end', String(opts.end));
+  url.searchParams.set('limit', String(Math.min(25, Math.max(1, Number(opts.limit) || 25))));
+  if (opts.nextToken) url.searchParams.set('nextToken', String(opts.nextToken));
+  return {
+    ok: true,
+    url: url.toString(),
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' }
+  };
+}
+
+/* Recupero, sonno, strain e allenamenti WHOOP diventano misure salute
+   giornaliere e attività del modello unico. Si leggono solo i record con
+   punteggio calcolato: niente valori inventati per i giorni non misurati. */
+function normalizeWhoopData(payloads) {
+  const data = payloads && typeof payloads === 'object' ? payloads : {};
+  const byDate = {};
+  function rowFor(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
+    if (!byDate[date]) byDate[date] = { date: date };
+    return byDate[date];
+  }
+  (Array.isArray(data.recovery) ? data.recovery : []).forEach(function (record) {
+    if (!record || record.score_state !== 'SCORED') return;
+    const score = record.score && typeof record.score === 'object' ? record.score : {};
+    const date = String(record.created_at || '').slice(0, 10);
+    const row = rowFor(date);
+    if (!row) return;
+    const recovery = whoopNumber(score.recovery_score);
+    const hrv = whoopNumber(score.hrv_rmssd_milli);
+    const rhr = whoopNumber(score.resting_heart_rate);
+    if (recovery !== null && row.recovery === undefined) row.recovery = recovery;
+    if (hrv !== null && row.hrv === undefined) row.hrv = hrv;
+    if (rhr !== null && row.rhr === undefined) row.rhr = rhr;
+  });
+  (Array.isArray(data.sleep) ? data.sleep : []).forEach(function (record) {
+    if (!record || record.nap === true || record.score_state !== 'SCORED') return;
+    const score = record.score && typeof record.score === 'object' ? record.score : {};
+    const stage = score.stage_summary && typeof score.stage_summary === 'object' ? score.stage_summary : {};
+    const date = whoopDate(record.end, record.timezone_offset) || String(record.end || '').slice(0, 10);
+    const row = rowFor(date);
+    if (!row || row.sleep !== undefined) return;
+    const stages = [stage.total_light_sleep_time_milli, stage.total_slow_wave_sleep_time_milli, stage.total_rem_sleep_time_milli].map(whoopNumber);
+    let ms = null;
+    if (stages.every(function (value) { return value !== null; })) {
+      ms = stages[0] + stages[1] + stages[2];
+    } else {
+      const inBed = whoopNumber(stage.total_in_bed_time_milli);
+      const awake = whoopNumber(stage.total_awake_time_milli);
+      if (inBed !== null && awake !== null) ms = inBed - awake;
+    }
+    if (ms !== null && ms > 0) row.sleep = Math.round((ms / 3600000) * 10) / 10;
+  });
+  (Array.isArray(data.cycle) ? data.cycle : []).forEach(function (record) {
+    if (!record || record.score_state !== 'SCORED') return;
+    const score = record.score && typeof record.score === 'object' ? record.score : {};
+    const strain = whoopNumber(score.strain);
+    if (strain === null) return;
+    const date = whoopDate(record.start, record.timezone_offset) || String(record.start || '').slice(0, 10);
+    const row = rowFor(date);
+    if (!row || row.strain !== undefined) return;
+    row.strain = strain;
+  });
+  const rows = Object.keys(byDate).sort().map(function (date) {
+    const row = byDate[date];
+    if (row.recovery === undefined && row.hrv === undefined && row.rhr === undefined && row.sleep === undefined && row.strain === undefined) return null;
+    return row;
+  }).filter(Boolean);
+  const workouts = [];
+  (Array.isArray(data.workout) ? data.workout : []).forEach(function (record) {
+    if (!record || record.score_state !== 'SCORED') return;
+    const activity = normalizeActivity('whoop', record);
+    if (activity && activity.date) workouts.push(activity);
+  });
+  return { rows: rows, workouts: workouts };
 }
 
 /* Garmin Connect Personal API: la chiave personale si scambia con un token
@@ -682,8 +860,9 @@ function normalizeFoods(providerKey, payload) {
   return out;
 }
 
-function randomState() {
-  return crypto.randomBytes(16).toString('hex');
+function randomState(chars) {
+  const wanted = Number(chars) > 0 ? Math.max(8, Math.min(64, Math.round(Number(chars)))) : 32;
+  return crypto.randomBytes(Math.ceil(wanted / 2)).toString('hex').slice(0, wanted);
 }
 
 /* ---------------- accesso al fornitore AI con PKCE ----------------
@@ -761,6 +940,9 @@ module.exports = {
   parseIsoDuration,
   normalizeActivity,
   activityRequest,
+  whoopProfileRequest,
+  whoopCollectionRequest,
+  normalizeWhoopData,
   garminTokenRequest,
   garminTokenExpiry,
   nutritionSearch,

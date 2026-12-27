@@ -247,6 +247,7 @@ file `.env` in locale. Mai nel repository: `.env` è in `.gitignore`.
 | `WHATSAPP_APP_SECRET` | segreto dell'app Meta per convalidare la firma HMAC-SHA256 dei POST | necessario per il webhook in ingresso |
 | `USDA_API_KEY` | chiave gratuita FoodData Central | no (`DEMO_KEY`) |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` | collegamento Strava | no |
+| `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | collegamento WHOOP (redirect `https://<dominio>/api/connections/callback?provider=whoop`) | no |
 | `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`), ripiego quando nell’archivio non ne è stato scelto uno dal pannello Sistema; il recapito salvato nel pannello prevale. Senza, il file non dichiara un contatto e la scheda Sistema lo segnala | no |
 
 Stato al momento del controllo in produzione: **email, Telegram e WhatsApp non
@@ -628,7 +629,10 @@ nell'esportazione dei dati: di loro si conservano solo i metadati.
 **Import**: da Apple Health si esporta il file (Salute → profilo → *Esporta tutti
 i dati sanitari*) e si sceglie `export.xml`; da Android si usa un CSV di Health
 Connect con colonne tipo, data, valore. I valori importati si fondono per data e
-non sovrascrivono quelli già inseriti a mano.
+non sovrascrivono quelli già inseriti a mano. Con **WHOOP** collegato (OAuth e
+consenso ai dati di salute) arrivano recupero, HRV, FC a riposo, sonno, strain e
+allenamenti con fonte `WHOOP` e data dell'ultima sincronizzazione; la revoca
+ferma l'importazione.
 
 ### 14.2 Calendario
 
@@ -770,6 +774,13 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    validata subito e resta cifrata; legge solo i dati di quell'account e scade
    dopo 30–365 giorni. **COROS** resta un programma partner con approvazione: il
    flusso è pronto nel codice e si attiva con le credenziali.
+5. **WHOOP** — app di sviluppo gratuita sul WHOOP Developer Dashboard (fino a 10
+   atleti senza approvazione), redirect registrato su
+   `https://<dominio>/api/connections/callback?provider=whoop`; l'atleta collega
+   il proprio account da Profilo → Connessioni e concede anche il consenso ai
+   dati di salute. Recupero, HRV, FC a riposo, sonno, strain e allenamenti
+   entrano nelle Misure salute con fonte `WHOOP` e data dell'ultima
+   sincronizzazione, senza sovrascrivere i valori manuali.
 5. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al

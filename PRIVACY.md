@@ -29,7 +29,7 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 ## Dove non finiscono i dati
 
 - I dati degli atleti non vengono inviati a servizi terzi dall'app, salvo:
-  Strava e Intervals.icu (solo se l'atleta collega l'account), PubMed, Open Food
+  Strava, WHOOP e Intervals.icu (solo se l'atleta collega l'account), PubMed, Open Food
   Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
   dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
   WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
@@ -131,7 +131,7 @@ sincronizzazione.
 
 | Servizio | Dati inviati | Dati ricevuti |
 |---|---|---|
-| Strava / Garmin (chiave personale) / Polar / COROS | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno |
+| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP | solo la richiesta di autorizzazione | attività e, dove previsto, HRV, FC a riposo, sonno, recupero e strain |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
@@ -149,6 +149,10 @@ sincronizzazione.
   `health-consent`. La lettura resta possibile, così si può vedere cosa c'è prima
   di decidere. Revocarlo non cancella i dati già registrati: per quelli c'è
   l'esportazione e la cancellazione dal Profilo.
+- **WHOOP** richiede il consenso ai dati di salute oltre a quello del
+  collegamento: senza, non si collega e la sincronizzazione si ferma; i dati
+  importati restano con fonte `WHOOP` e data dell'ultima sincronizzazione e non
+  sovrascrivono i valori inseriti a mano.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

@@ -116,7 +116,8 @@
     var isTraining = provider.kind === 'training';
     var operate = canOperate(athlete);
     var authorize = !!(FC.getRole && FC.getRole() === 'atleta');
-    var canSync = operate && isTraining && provider.connected && !provider.needsReauth;
+    var canSync = operate && isTraining && provider.connected && !provider.needsReauth &&
+      !(provider.key === 'whoop' && provider.healthConsent === false);
     return '<div class="health-row"><div class="health-main"><b>' + esc(provider.label) + '</b> ' + statusPill(provider) +
       (provider.needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
       '<div class="health-meta">' + esc(provider.note || '') + '</div>' +
@@ -127,6 +128,8 @@
       (provider.needsReauth
         ? '<div class="health-meta">L’autorizzazione è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>'
         : '') +
+      (provider.key === 'whoop' && provider.healthConsent === false
+        ? '<div class="health-meta">Consenso ai dati di salute mancante o revocato: WHOOP non importa nuovi dati.</div>' : '') +
       (isAdmin() && !provider.configured && provider.missing && provider.missing.length
         ? '<div class="health-meta">mancano: ' + esc(provider.missing.join(', ')) + '</div>' : '') +
       '</div><div class="health-actions">' +
@@ -205,6 +208,56 @@
       '</div></div>';
   }
 
+  /* WHOOP: recupero, HRV, FC a riposo, sonno, strain e allenamenti entrano
+     nelle Misure salute con fonte WHOOP e data dell'ultima sincronizzazione.
+     Richiede il consenso ai dati di salute e non sovrascrive i valori manuali. */
+  function whoopBlock(athlete, provider) {
+    if (!athlete) return '';
+    var p = provider || { key: 'whoop', label: 'WHOOP', kind: 'training', connected: false };
+    var role = FC.getRole ? FC.getRole() : '';
+    var isAthlete = role === 'atleta';
+    var me = FC.getMe ? FC.getMe() : null;
+    var consentMissing = !!(isAthlete && me && me.healthConsent === false);
+    var slot = (athlete.integrations && athlete.integrations.whoop) || null;
+    var connected = !!(p.connected || (slot && slot.connected));
+    var configured = p.configured !== false;
+    var needsReauth = !!p.needsReauth;
+    var account = String(p.account || (slot && slot.accountName) || '');
+    var lastSync = Number(p.lastSync || (slot && slot.lastSync)) || 0;
+    var when = lastSync ? new Date(lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    var error = String(p.lastError || (slot && slot.error) || '');
+    var actions = '';
+    if (!connected) {
+      if (isAthlete) {
+        actions += '<button class="btn sm primary" data-conn-authorize="whoop"' + (configured ? '' : ' disabled') + '>Collega WHOOP</button>';
+      }
+    } else {
+      if (canOperate(athlete) && !needsReauth && !consentMissing) {
+        actions += '<button class="btn sm" data-conn-sync="whoop">Sincronizza ora</button>';
+      }
+      if (needsReauth && isAthlete) {
+        actions += '<button class="btn sm" data-conn-authorize="whoop">Riautorizza</button>';
+      }
+      if (canOperate(athlete)) {
+        actions += '<button class="btn sm ghost danger" data-conn-revoke="whoop">Scollega</button>';
+      }
+    }
+    if (consentMissing) actions += '<button class="btn sm" data-conn-health-grant="1">Concedi consenso salute</button>';
+    var instructions = p.console ? '<a class="btn sm ghost" href="' + esc(p.console) + '" target="_blank" rel="noopener noreferrer">Istruzioni</a>' : '';
+    return '<div class="health-row"><div class="health-main"><b>WHOOP</b> ' +
+      statusPill({ connected: connected, configured: configured }) +
+      (needsReauth ? ' <span class="chan-pill flag-high">da riautorizzare</span>' : '') +
+      '<div class="health-meta">Recupero, HRV, FC a riposo, sonno, strain e allenamenti entrano nelle Misure salute con fonte WHOOP; i valori inseriti a mano restano.</div>' +
+      (account ? '<div class="health-meta">account ' + esc(account) + '</div>' : '') +
+      (when ? '<div class="health-meta">ultima sincronizzazione ' + esc(when) + '</div>' : '') +
+      (error ? '<div class="health-meta connection-error">' + esc(error.slice(0, 160)) + '</div>' : '') +
+      (needsReauth ? '<div class="health-meta">L’autorizzazione WHOOP è scaduta o è stata revocata: premi Riautorizza per rinnovarla.</div>' : '') +
+      (consentMissing ? '<div class="health-meta">Serve il consenso ai dati di salute: senza, WHOOP non importa nuovi dati. I dati già importati restano.</div>' : '') +
+      (isAdmin() && !configured && p.missing && p.missing.length
+        ? '<div class="health-meta">mancano: ' + esc(p.missing.join(', ')) + '</div>' : '') +
+      '</div><div class="health-actions">' + actions + instructions + '</div></div>';
+  }
+
   function athleteCard(athlete) {
     if (!athlete) return '';
     loadAthlete(athlete.id, X.render);
@@ -216,12 +269,14 @@
     }
     var providers = data.providers || [];
     var training = providers.filter(function (p) { return p.kind === 'training'; });
+    var whoop = training.filter(function (p) { return p.key === 'whoop'; })[0] || null;
     var encryption = data.encryption || {};
     /* Il collegamento diretto a Strava vive nella scheda «Attività e
        integrazioni»: qui si mostra solo se è stato aperto da questo pannello,
        per poterlo revocare. */
     var direct = training.filter(function (p) {
       if (p.key === 'garmin') return false; /* ha il suo riquadro con la chiave */
+      if (p.key === 'whoop') return false; /* ha il suo riquadro con il consenso salute */
       return p.key !== 'strava' || p.connected;
     });
     var canSyncAll = canOperate(athlete) && direct.some(function (p) { return p.connected && !p.needsReauth; });
@@ -232,7 +287,7 @@
         : (isAdmin() && encryption.configured && encryption.derived
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
           : '')) +
-      '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + '</div>' +
+      '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + whoopBlock(athlete, whoop) + '</div>' +
       '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu) e i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="profile-details conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
@@ -259,22 +314,38 @@
   /* ---------------- consenso e autorizzazione ---------------- */
   function consentModal(provider, athleteId) {
     api('GET', '/api/connections/consent?provider=' + encodeURIComponent(provider)).then(function (info) {
+      var me = FC.getMe ? FC.getMe() : null;
+      var needsHealth = !!(info.healthConsent && me && me.healthConsent === false);
+      var healthNote = needsHealth
+        ? '<div class="notice">' + esc(info.healthConsentText || 'WHOOP importa dati di salute: serve anche il consenso esplicito ai dati di salute.') + '</div>'
+        : '';
       FC.util.openModal(
         '<div class="row between"><div><span class="chip">Consenso</span><h2 style="margin-top:8px">Collega ' + esc(info.label) + '</h2></div>' +
         '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
         '<p class="hint">Dati condivisi: ' + esc(info.scope || 'attività e dati di allenamento') + '.</p>' +
         '<p>' + esc(info.text) + '</p>' +
+        healthNote +
         '<p class="hint">Versione dell’informativa: ' + esc(info.version) + '</p>' +
         '<div class="row wrap" style="justify-content:flex-end;gap:8px">' +
           '<button class="btn ghost" data-close>Annulla</button>' +
-          '<button class="btn primary" data-conn-consent="' + esc(provider) + '" data-athlete="' + esc(athleteId) + '">Acconsento e continuo</button>' +
+          '<button class="btn primary" data-conn-consent="' + esc(provider) + '" data-athlete="' + esc(athleteId) + '">' +
+            (needsHealth ? 'Acconsento a entrambi e continuo' : 'Acconsento e continuo') + '</button>' +
         '</div>'
       );
     }).catch(function (error) { X.toast((error && error.message) || 'Informativa non disponibile', true); });
   }
 
   function authorize(provider, athleteId) {
-    api('POST', '/api/connections/authorize', { provider: provider, athleteId: athleteId, consent: true }).then(function (r) {
+    var me = FC.getMe ? FC.getMe() : null;
+    var grant = Promise.resolve();
+    if (provider === 'whoop' && me && me.healthConsent === false) {
+      grant = api('POST', '/api/me/health-consent', { accept: true }).then(function (r) {
+        if (me) me.healthConsent = !!(r && r.consent && r.consent.granted);
+      });
+    }
+    grant.then(function () {
+      return api('POST', '/api/connections/authorize', { provider: provider, athleteId: athleteId, consent: true });
+    }).then(function (r) {
       if (r && r.url) {
         X.toast('Ti porto al servizio per autorizzare l’accesso…');
         window.location.href = r.url;
@@ -382,6 +453,22 @@
 
     var authorizeBtn = t.closest('[data-conn-authorize]');
     if (authorizeBtn) { consentModal(authorizeBtn.getAttribute('data-conn-authorize'), cache.athleteId); return; }
+
+    var healthGrant = t.closest('[data-conn-health-grant]');
+    if (healthGrant) {
+      api('POST', '/api/me/health-consent', { accept: true }).then(function (r) {
+        var me = FC.getMe ? FC.getMe() : null;
+        if (me) me.healthConsent = !!(r && r.consent && r.consent.granted);
+        var mine = me && me.athleteId && X.athleteById ? X.athleteById(me.athleteId) : null;
+        if (mine && r && r.consent) mine.healthConsent = r.consent;
+        X.toast('Consenso ai dati di salute registrato');
+        cache.at = 0;
+        X.render();
+      }).catch(function (error) {
+        X.toast((error && error.message) || 'Consenso non registrato', true);
+      });
+      return;
+    }
 
     var consent = t.closest('[data-conn-consent]');
     if (consent) { authorize(consent.getAttribute('data-conn-consent'), consent.getAttribute('data-athlete')); return; }

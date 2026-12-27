@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.165.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.166.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -453,7 +453,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/activities/review` — decisione del coach su un'attività (`keep` o `adapt`)
 - `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
-- `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS)
+- `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS, WHOOP)
 - `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
@@ -524,7 +524,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | **Salute** | parametri biometrici con grafici e intervalli, esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
 | **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
-| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, FatSecret; chiavi per Edamam e Nutritionix; Slack; segreti cifrati AES-256-GCM |
+| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; segreti cifrati AES-256-GCM |
 
 ### File nuovi
 
@@ -583,7 +583,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 `STRAVA_CLIENT_ID` e `STRAVA_CLIENT_SECRET` (già presenti), `GARMIN_API_KEY`
 (solo per una prova da amministratore: gli atleti usano la propria chiave),
 `POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
-`COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
+`COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `WHOOP_CLIENT_ID`,
+`WHOOP_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
 `FATSECRET_CONSUMER_SECRET`, `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`,
 `NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `Docs/ADMIN.md`.
 
@@ -630,6 +631,13 @@ a fallire non venga ritentato a ogni minuto). Sono inclusi tutti i servizi
 collegati, **Garmin compreso**: la sua chiave personale scade, e quando il
 fornitore la rifiuta il pannello chiede di ricrearla invece di ritentare.
 `/api/cron/tick?sync=1` fa lo stesso lavoro per chi non può contare sul timer.
+
+WHOOP (OAuth 2.0, scope `read:recovery read:cycles read:sleep read:workout read:profile offline`)
+richiede anche il **consenso ai dati di salute**: recupero, HRV, FC a riposo,
+sonno, strain e allenamenti entrano nelle Misure salute con fonte `WHOOP` e la
+data dell'ultima sincronizzazione, senza sovrascrivere i valori inseriti a mano;
+la revoca del collegamento o del consenso ferma l'importazione e il pannello
+mostra errori e stato.
 
 
 ## Licenza

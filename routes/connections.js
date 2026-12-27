@@ -11,11 +11,15 @@ const oauthBook = require('../oauth.js');
 const secrets = require('../secrets.js');
 const attachments = require('../attachments.js');
 const outbound = require('../outbound.js');
+const healthBook = require('../health.js');
+const privacyBook = require('../privacy.js');
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 /* Nessuna richiesta verso un fornitore deve poter bloccare il ciclo periodico
    o una risposta HTTP: oltre questo tempo si considera irraggiungibile. */
 const REQUEST_TIMEOUT_MS = 20 * 1000;
+const WHOOP_MAX_PAGES = 8;
+const HEALTH_METRICS_CAP = 3000;
 const pending = new Map(); /* state -> { provider, athleteId, createdAt } */
 
 const CONSENT_VERSION = '2026-05';
@@ -25,6 +29,14 @@ const CONSENT_TEXT = {
   nutrition: 'Collegando questo servizio Fuel Coach userà le tue chiavi personali per cercare alimenti e valori nutrizionali. Le chiavi sono cifrate sul server e non vengono mai inviate al browser; la ricerca invia al servizio solo il testo che digiti.',
   messaging: 'Collegando questo servizio Fuel Coach invierà i promemoria e i messaggi del coach all’indirizzo che indichi. Puoi revocare il collegamento quando vuoi.'
 };
+
+const WHOOP_HEALTH_TEXT = 'WHOOP importa dati di salute (recupero, HRV, FC a riposo, sonno, strain e allenamenti): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti e la revoca ferma la sincronizzazione.';
+
+function healthConsentGranted(athlete) {
+  if (!athlete) return false;
+  const active = privacyBook.activeConsent({}, athlete);
+  return active.granted === true && active.version === privacyBook.HEALTH_CONSENT_VERSION;
+}
 
 function id(prefix) {
   return prefix + '_' + crypto.randomBytes(6).toString('hex');
@@ -106,7 +118,7 @@ function statusOf(ctx, athlete, provider) {
   const credentials = appCredentials(ctx.state, provider);
   const slot = integrationOf(athlete, provider) || {};
   const consent = (athlete.consents || []).find(function (c) { return c && c.provider === provider; });
-  return {
+  const status = {
     key: provider,
     label: providerInfo.label,
     kind: providerInfo.kind,
@@ -125,6 +137,11 @@ function statusOf(ctx, athlete, provider) {
     account: String(slot.accountName || slot.athleteName || ''),
     consent: consent ? { at: consent.at, version: consent.version } : null
   };
+  if (provider === 'whoop') {
+    status.healthConsentRequired = true;
+    status.healthConsent = healthConsentGranted(athlete);
+  }
+  return status;
 }
 
 function listFor(ctx, athlete) {
@@ -135,8 +152,8 @@ function listFor(ctx, athlete) {
   return rows;
 }
 
-async function postForm(url, headers, body) {
-  const response = await fetch(url, { method: 'POST', headers: headers, body: body });
+async function postForm(url, headers, body, method) {
+  const response = await fetch(url, { method: method || 'POST', headers: headers, body: body || undefined });
   const text = await response.text().catch(function () { return ''; });
   return { ok: response.ok, status: response.status, text: text };
 }
@@ -322,6 +339,124 @@ async function garminAccessToken(ctx, slot) {
   }
 }
 
+/* ---------------- sincronizzazione WHOOP ---------------- */
+async function whoopFetchJson(request) {
+  const response = await fetch(request.url, {
+    method: request.method || 'GET',
+    headers: request.headers || {},
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  const text = await response.text().catch(function () { return ''; });
+  let payload = {};
+  if (text) {
+    try { payload = JSON.parse(text); } catch (e) { payload = {}; }
+  }
+  return { ok: response.ok, status: response.status, payload: payload };
+}
+
+function whoopErrorMessage(status) {
+  if (status === 401 || status === 403) return 'HTTP ' + status + ': autorizzazione WHOOP scaduta o revocata';
+  if (status === 429) return 'HTTP 429: troppe richieste a WHOOP, riprova tra qualche minuto';
+  return 'HTTP ' + status + ': lettura WHOOP non riuscita';
+}
+
+async function whoopCollectionPages(accessToken, kind, startIso, endIso) {
+  const records = [];
+  let nextToken = '';
+  for (let page = 0; page < WHOOP_MAX_PAGES; page += 1) {
+    const request = oauthBook.whoopCollectionRequest(kind, accessToken, {
+      start: startIso,
+      end: endIso,
+      limit: 25,
+      nextToken: nextToken
+    });
+    if (!request.ok) return { ok: false, error: request.error };
+    const response = await whoopFetchJson(request);
+    if (!response.ok) return { ok: false, status: response.status };
+    const list = response.payload && Array.isArray(response.payload.records) ? response.payload.records : [];
+    list.forEach(function (record) { records.push(record); });
+    nextToken = response.payload && response.payload.next_token ? String(response.payload.next_token) : '';
+    if (!nextToken || !list.length) break;
+  }
+  return { ok: true, records: records };
+}
+
+async function syncWhoop(ctx, athlete, slot, accessToken, since) {
+  const now = Date.now();
+  const startIso = new Date(Number(since) || now - 30 * 86400000).toISOString();
+  const endIso = new Date(now).toISOString();
+  try {
+    if (!slot.accountName) {
+      try {
+        const profileRequest = oauthBook.whoopProfileRequest(accessToken);
+        if (profileRequest.ok) {
+          const profile = await whoopFetchJson(profileRequest);
+          if (profile.ok && profile.payload) {
+            const name = [profile.payload.first_name, profile.payload.last_name].filter(Boolean).join(' ').trim();
+            if (name) slot.accountName = name.slice(0, 120);
+            if (profile.payload.user_id !== undefined && profile.payload.user_id !== null) slot.userId = String(profile.payload.user_id);
+          }
+        }
+      } catch (e) { /* il profilo è un di più: i dati si scaricano lo stesso */ }
+    }
+    const kinds = ['recovery', 'sleep', 'cycle', 'workout'];
+    const payloads = { recovery: [], sleep: [], cycle: [], workout: [] };
+    for (let i = 0; i < kinds.length; i += 1) {
+      const kind = kinds[i];
+      const result = await whoopCollectionPages(accessToken, kind, startIso, endIso);
+      if (!result.ok) {
+        if (result.error) {
+          slot.error = result.error;
+          slot.needsReauth = /token/i.test(String(result.error));
+          await ctx.save();
+          return { provider: 'whoop', ok: false, error: result.error, needsReauth: slot.needsReauth };
+        }
+        const expired = result.status === 401 || result.status === 403;
+        const limited = result.status === 429;
+        slot.needsReauth = expired;
+        slot.error = whoopErrorMessage(result.status);
+        await ctx.save();
+        return { provider: 'whoop', ok: false, error: slot.error, needsReauth: expired, rateLimited: limited };
+      }
+      payloads[kind] = result.records;
+    }
+    const normalized = oauthBook.normalizeWhoopData(payloads);
+    if (!Array.isArray(athlete.metrics)) athlete.metrics = [];
+    const merged = normalized.rows.length
+      ? healthBook.importRows(athlete.metrics, normalized.rows, 'WHOOP', { syncedAt: now })
+      : { metrics: athlete.metrics, report: { imported: 0, merged: 0, skipped: 0, days: 0 } };
+    const cleaned = [];
+    merged.metrics.forEach(function (metric) {
+      if (!metric || typeof metric !== 'object') return;
+      if (!metric.id) metric.id = id('hm');
+      if (metric.syncedAt && !metric.at) metric.at = now;
+      cleaned.push(metric);
+    });
+    athlete.metrics = cleaned.length > HEALTH_METRICS_CAP ? cleaned.slice(-HEALTH_METRICS_CAP) : cleaned;
+    const saved = normalized.workouts.length
+      ? await ctx.saveActivities(athlete, 'oauth-whoop', normalized.workouts)
+      : { added: 0, total: (athlete.activities || []).length };
+    slot.lastSync = now;
+    slot.error = '';
+    slot.needsReauth = false;
+    await ctx.save();
+    ctx.audit('connections.sync', athlete.id, { provider: 'whoop', added: saved.added || 0, metrics: merged.report.imported || 0 });
+    return {
+      provider: 'whoop',
+      ok: true,
+      added: saved.added || 0,
+      total: saved.total || 0,
+      received: normalized.workouts.length,
+      metrics: merged.report.imported || 0,
+      days: merged.report.days || 0
+    };
+  } catch (e) {
+    slot.error = (e && e.message) || 'WHOOP non raggiungibile';
+    await ctx.save();
+    return { provider: 'whoop', ok: false, error: slot.error };
+  }
+}
+
 /* Scarica le nuove attività di un servizio e le unisce allo storico. Non lancia:
    ogni esito è descritto nel risultato, così il pannello può dire cosa è andato
    storto canale per canale. */
@@ -330,6 +465,11 @@ async function syncProvider(ctx, athlete, provider) {
   const slot = integrationOf(athlete, provider);
   if (!info) return { provider: provider, ok: false, error: 'servizio sconosciuto' };
   if (!slot || !slot.connected) return { provider: provider, ok: false, error: 'servizio non collegato' };
+  if (provider === 'whoop' && !healthConsentGranted(athlete)) {
+    slot.error = 'serve il consenso ai dati di salute per importare i dati WHOOP';
+    await ctx.save();
+    return { provider: 'whoop', ok: false, error: slot.error, code: 'health-consent', needsReauth: false };
+  }
   const credentials = appCredentials(ctx.state, provider);
   let accessToken = '';
   if (provider === 'garmin') {
@@ -365,6 +505,7 @@ async function syncProvider(ctx, athlete, provider) {
   /* Si riprendono gli ultimi 30 giorni la prima volta, poi dall'ultima
      sincronizzazione meno un giorno di margine per i fusi. */
   const since = Number(slot.lastSync) ? Number(slot.lastSync) - 86400000 : (Date.now() - 30 * 86400000);
+  if (provider === 'whoop') return syncWhoop(ctx, athlete, slot, accessToken, since);
   const request = oauthBook.activityRequest(provider, {
     accessToken: accessToken,
     since: since,
@@ -461,7 +602,9 @@ async function handle(ctx) {
       kind: info.kind,
       scope: info.scope || '',
       text: CONSENT_TEXT[info.kind] || '',
-      version: CONSENT_VERSION
+      version: CONSENT_VERSION,
+      healthConsent: provider === 'whoop',
+      healthConsentText: provider === 'whoop' ? WHOOP_HEALTH_TEXT : ''
     });
   }
 
@@ -477,6 +620,12 @@ async function handle(ctx) {
     if (!info) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
     if (body.consent !== true) {
       return ctx.json(ctx.res, 400, { error: 'serve il consenso esplicito prima di collegare il servizio', consentText: CONSENT_TEXT[info.kind] || '' });
+    }
+    if (provider === 'whoop' && !healthConsentGranted(athlete)) {
+      return ctx.json(ctx.res, 409, {
+        error: 'serve il consenso ai dati di salute prima di collegare WHOOP',
+        code: 'health-consent'
+      });
     }
     if (!secrets.available()) {
       return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: senza chiave i token non si possono salvare in modo sicuro. Chiedi all’amministratore di configurarla.' });
@@ -494,7 +643,7 @@ async function handle(ctx) {
       if (Date.now() - row.createdAt > STATE_TTL_MS) pending.delete(key);
     });
     if (pending.size > 500) pending.clear();
-    const oauthState = oauthBook.randomState();
+    const oauthState = oauthBook.randomState(provider === 'whoop' ? 8 : 32);
     pending.set(oauthState, { provider: provider, athleteId: athlete.id, createdAt: Date.now() });
 
     /* Garmin Connect Personal: la chiave la crea l'atleta nel proprio account
@@ -653,7 +802,7 @@ async function handle(ctx) {
         tokenSecret: secrets.open(slot.sealedSecret || '', process.env)
       });
       if (revoke.ok && revoke.url) {
-        if (provider === 'strava') await postForm(revoke.url, revoke.headers, revoke.body);
+        if (provider === 'strava' || provider === 'whoop') await postForm(revoke.url, revoke.headers, revoke.body, revoke.method);
       }
     } catch (e) { /* la revoca lato fornitore è un di più: il token si cancella comunque */ }
     delete target.integrations[provider];
@@ -827,7 +976,7 @@ async function handle(ctx) {
           const revoke = oauthBook.revokeRequest(provider, {
             accessToken: secrets.open(slot.sealedAccess, process.env)
           });
-          if (revoke.ok && revoke.url) void postForm(revoke.url, revoke.headers, revoke.body).catch(function () {});
+          if (revoke.ok && revoke.url) void postForm(revoke.url, revoke.headers, revoke.body, revoke.method).catch(function () {});
         } catch (e) { /* niente da fare: si cancella comunque */ }
       }
     });

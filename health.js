@@ -17,7 +17,10 @@
     { key: 'spo2', label: 'Saturazione', unit: '%', min: 70, max: 100, digits: 0, low: 95, high: 100 },
     { key: 'temp', label: 'Temperatura basale', unit: '°C', min: 34, max: 42, digits: 1, low: 35.5, high: 37.5 },
     { key: 'bpSys', label: 'Pressione sistolica', unit: 'mmHg', min: 60, max: 260, digits: 0, low: 90, high: 140 },
-    { key: 'bpDia', label: 'Pressione diastolica', unit: 'mmHg', min: 30, max: 160, digits: 0, low: 55, high: 90 }
+    { key: 'bpDia', label: 'Pressione diastolica', unit: 'mmHg', min: 30, max: 160, digits: 0, low: 55, high: 90 },
+    { key: 'sleep', label: 'Sonno', unit: 'h', min: 0, max: 24, digits: 1, low: null, high: null },
+    { key: 'recovery', label: 'Recupero', unit: '%', min: 0, max: 100, digits: 0, low: null, high: null },
+    { key: 'strain', label: 'Strain', unit: '', min: 0, max: 30, digits: 1, low: null, high: null }
   ];
 
   var BY_KEY = {};
@@ -113,7 +116,7 @@
       out[m.key] = round(value, m.digits);
       filled += 1;
     });
-    if (!filled) return { error: 'indica almeno un valore (peso, FC a riposo, pressione, HRV, saturazione o temperatura)' };
+    if (!filled) return { error: 'indica almeno un valore (peso, FC a riposo, pressione, HRV, saturazione, temperatura, sonno, recupero o strain)' };
     return { metric: out };
   }
 
@@ -238,9 +241,11 @@
   /* ---------------- import da Apple Health / Health Connect ---------------- */
   /* Accetta righe già normalizzate ({date, weight|rhr|hrv|spo2|temp}) e le
      fonde nelle misure esistenti senza duplicare la stessa data. */
-  var IMPORT_KEYS = ['weight', 'rhr', 'hrv', 'spo2', 'temp'];
+  var IMPORT_KEYS = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'sleep', 'recovery', 'strain'];
 
-  function importRows(metrics, rows, source) {
+  function importRows(metrics, rows, source, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var syncedAt = Number(opts.syncedAt) || 0;
     var existing = sorted(metrics).slice();
     var byDate = {};
     existing.forEach(function (m) { byDate[m.date] = m; });
@@ -269,6 +274,7 @@
       if (!target) { report.skipped += 1; return; }
       if (touched) {
         target.source = target.source && target.source !== 'manuale' ? target.source : label;
+        if (syncedAt) target.syncedAt = syncedAt;
         report.imported += 1;
       } else {
         report.merged += 1;

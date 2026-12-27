@@ -178,7 +178,7 @@
         spo2: metric('spo2'),
         rhr: metric('rhr'),
         hrv: metric('hrv'),
-        sleep: wellnessAverage(athlete, 'sleepHours', 14) || wellnessAverage(athlete, 'sleep', 14),
+        sleep: metric('sleep') || wellnessAverage(athlete, 'sleepHours', 14) || wellnessAverage(athlete, 'sleep', 14),
         ferritin: bloodValue(athlete, 'ferritin'),
         vitaminD: bloodValue(athlete, 'vitaminD')
       };
