@@ -359,6 +359,7 @@ nella schermata Home (iOS 16.4+).
 |---|---|---|---|
 | Snapshot in `fuel_state_history` | Supabase | ogni ora, tenuti 14 giorni (tetto 200 copie) | **Backup** nel pannello → *Ripristina* |
 | Copia giornaliera fuori dal database | Storage del progetto, bucket privato `fuel-backups` | una al giorno, tenuta 30 giorni | **Backup** → *Ripristina* sulla riga del giorno |
+| Artefatto cifrato indipendente | GitHub Actions, artefatto del run `Backup dati` | ogni giorno alle 02:17 UTC, tenuto 30 giorni; cifrato AES-256-GCM | scaricare l'artefatto, verificare l'impronta, decifrare e usare `scripts/verify-backup-restore.js` o un'installazione QA isolata |
 | Export JSON | il tuo computer | quando vuoi | **Amministrazione → Esporta** |
 
 L'export non porta le credenziali degli atleti: ripristinarlo rigenera la
@@ -369,14 +370,23 @@ senza toccare nessuno la esporta con `?credentials=1`, oppure usa lo storico o l
 copia giornaliera, che le credenziali le portano dentro sigillate.
 
 La copia giornaliera la scrive il servizio e non richiede secret. Il workflow
-GitHub resta facoltativo: se lo si usa serve il secret
-**`SUPABASE_BACKUP_PASSPHRASE`**, e senza quello il workflow si ferma prima di
-scaricare dati in chiaro (comportamento voluto).
-Per decifrare:
+**Backup dati** parte da solo ogni giorno e resta avviabile a mano; richiede i
+secret **`BACKUP_TOKEN`** e **`SUPABASE_BACKUP_PASSPHRASE`**, e senza quello si
+ferma prima di scaricare dati in chiaro (comportamento voluto). Cifra lo
+snapshot con `scripts/backup-artifact.js` (AES-256-GCM, chiave derivata con
+scrypt), verifica l'impronta, decifra in un runner GitHub, esegue il ripristino
+isolato e registra la ricevuta solo se tutto passa; l'artefatto cifrato e il
+suo `.sha256` restano in GitHub Actions per 30 giorni. Per decifrare a mano:
 
 ```bash
-gpg --decrypt --output stato.json backup.json.gpg
+node scripts/backup-artifact.js decrypt backup.json.enc stato.json
 ```
+
+La passphrase si conserva in un gestore sicuro; ruotarla significa aggiornare
+il segreto GitHub, far partire un nuovo backup e tenere la vecchia fino alla
+scadenza dei vecchi artefatti. La strategia, i limiti (30 giorni e nessuna
+destinazione esterna già autorizzata), RPO/RTO e la procedura QA sono in
+[Docs/CONSOLIDAMENTO-FASE-1.md](CONSOLIDAMENTO-FASE-1.md).
 
 Le copie contengono anche le impronte delle sessioni attive (dalla 3.5.3): non
 sono token e non permettono di entrare, ma se preferisci non conservarle,
@@ -888,6 +898,11 @@ corsa rifiutata per la fatturazione mandava un'email): si avviano a mano da
 Actions → Run workflow. Per una sveglia garantita serve uno scheduler esterno
 gratuito (cron-job.org, UptimeRobot) su `/api/ping` ogni cinque minuti.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
+Dal consolidamento Fase 1 il workflow **Monitoraggio esterno** controlla ogni
+15 minuti `/healthz`, `/readyz`, `/opsz` (cron, backup, backupRecent, memoria) e
+la versione live rispetto a `package.json`, senza segreti obbligatori e senza
+dati personali; le sonde UptimeRobot restano un presidio esterno separato.
+Dettagli e limiti in [Docs/CONSOLIDAMENTO-FASE-1.md](CONSOLIDAMENTO-FASE-1.md).
 
 Nel browser persistono interfaccia, preferenze e, per l'atleta, l'ultima copia
 cifrata dello stato con la coda offline cifrata. Le API non vanno in Cache

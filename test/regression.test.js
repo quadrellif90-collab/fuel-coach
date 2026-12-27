@@ -67,12 +67,17 @@ test('la cache del service worker è versionata come package.json', function () 
 
 test('il backup GitHub cifra lo stato prima di caricarlo come artefatto', function () {
   const workflow = read('.github/workflows/backup.yml');
+  const artifact = read('scripts/backup-artifact.js');
   assert.doesNotMatch(workflow, /git push/, 'il backup non deve committare lo stato su un branch');
   assert.doesNotMatch(workflow, /git commit/, 'il backup non deve committare lo stato');
-  assert.match(workflow, /--cipher-algo AES256/, 'lo stato deve essere cifrato con AES-256');
+  assert.match(artifact, /aes-256-gcm/, 'lo stato deve essere cifrato con AES-256-GCM');
   assert.match(workflow, /SUPABASE_BACKUP_PASSPHRASE/, 'serve una chiave di cifratura dedicata');
-  assert.match(workflow, /backup\.json\.gpg/, 'solo il file cifrato può essere conservato');
-  assert.match(workflow, /retention-days: 7/, 'la conservazione deve essere breve');
+  assert.match(workflow, /backup-artifact\.js encrypt/, 'la cifratura passa dallo script verificato');
+  assert.match(workflow, /backup-artifact\.js decrypt/, 'la decifratura verifica l’artefatto');
+  assert.match(workflow, /sha256sum -c/, 'l’artefatto scaricato deve essere verificato');
+  assert.match(workflow, /backup\.json\.enc/, 'solo il file cifrato può essere conservato');
+  assert.match(workflow, /retention-days: 30/, 'la conservazione è di trenta giorni');
+  assert.match(workflow, /schedule:/, 'il backup cifrato parte da solo ogni giorno');
 });
 
 test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {
@@ -419,7 +424,10 @@ test('i workflow si accendono solo dove deciso: CI su main e rami agent', functi
   /* Il 16 dicembre 2026 il proprietario ha reso pubblico il repository e
      riacciinto i trigger: la CI gira a ogni push su `main` e sui rami
      `agent/**`. Prima i rifiuti di fatturazione mandavano un'email a ogni
-     corsa (fino a dodici a push) e i file restavano solo avviabili a mano. */
+     corsa (fino a dodici a push) e i file restavano solo avviabili a mano.
+     Dal consolidamento Fase 1 solo backup e monitoraggio esterno hanno un
+     orario: gli altri restano manuali. */
+  const scheduled = ['backup.yml', 'monitor-external.yml'];
   const workflowDir = path.join(root, '.github/workflows');
   const workflows = fs.readdirSync(workflowDir).filter(function (name) { return /\.ya?ml$/.test(name); });
   assert.ok(workflows.length >= 5, 'i workflow restano nel repository');
@@ -434,7 +442,11 @@ test('i workflow si accendono solo dove deciso: CI su main e rami agent', functi
       assert.doesNotMatch(triggers, /^\s+schedule:/m, 'ci.yml: niente orari programmati');
     } else {
       assert.doesNotMatch(triggers, /^\s+push:/m, name + ': fuori dalla CI non parte a ogni push');
-      assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': non parte a un orario');
+      if (scheduled.indexOf(name) >= 0) {
+        assert.match(triggers, /^\s+schedule:/m, name + ': parte a un orario deciso');
+      } else {
+        assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': non parte a un orario');
+      }
       assert.doesNotMatch(triggers, /^\s+pull_request:/m, name + ': non parte a ogni richiesta');
     }
   });

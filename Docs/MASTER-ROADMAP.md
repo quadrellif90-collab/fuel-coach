@@ -91,6 +91,8 @@ Debiti e rischi concreti:
 
 ## Fase 3 — Registro esecuzione
 
+- **Consolidamento Fase 1** (2026-12-27, ramo `agent/fase-1-affidabilita`, PR non rilasciata): backup indipendente cifrato e verificabile (`.github/workflows/backup.yml` giornaliero, 30 giorni, `scripts/backup-artifact.js`), monitoraggio esterno schedulato (`.github/workflows/monitor-external.yml`, `scripts/monitor-external.js`), prova di memoria deterministica con diagnostica RSS/heap/esterna/buffer; evidenze e decisioni in `Docs/CONSOLIDAMENTO-FASE-1.md`. La produzione resta la 5.166.0.
+
 - **5.117.0–5.121.0** (2026-12-22): quattro lavori messaggi ai gruppi +
   giro UI/UX, pubblicati e verificati live uno alla volta.
 - **5.122.0** (2026-12-22): giorno operativo + pasti rimanenti adattivi

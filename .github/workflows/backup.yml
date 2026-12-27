@@ -1,11 +1,15 @@
 name: Backup dati
-# Non parte da solo: le Actions sono spente per la fatturazione e ogni corsa
-# rifiutata mandava un'email. La copia di sicurezza la scrive il servizio: una
-# al giorno nello Storage del progetto (`fuel-backups`, 30 giorni) e una all'ora in
-# `fuel_state_history`. Questo workflow resta per una copia cifrata da un altro
-# fornitore, da avviare a mano (Actions → Backup dati → Run workflow).
+# Ogni giorno: una copia cifrata (AES-256-GCM) in un artefatto GitHub, presso
+# un fornitore distinto da Render e Supabase, tenuta 30 giorni. Il workflow
+# verifica l'impronta, decifra con la passphrase autorizzata, ripristina in
+# isolamento e solo allora registra la ricevuta. Resta avviabile a mano.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+concurrency:
+  group: backup-dati
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -27,32 +31,36 @@ jobs:
           set -euo pipefail
           umask 077
           test -n "$BACKUP_TOKEN" && test -n "$SUPABASE_BACKUP_PASSPHRASE" || { echo '::error::Configura BACKUP_TOKEN e SUPABASE_BACKUP_PASSPHRASE'; exit 1; }
-          trap 'rm -f backup.json' EXIT
+          trap 'rm -f backup.json backup.json.enc backup.json.enc.sha256' EXIT
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
           curl -fsS --retry 4 --retry-all-errors --retry-delay 5 --max-time 120 -H "x-backup-token: $BACKUP_TOKEN" "$site/api/ops/backup" -o backup.json
           node -e 'const s=JSON.parse(require("fs").readFileSync("backup.json"));if(!s.schemaVersion||!s.athletes?.length)process.exit(1)'
-          gpg --quiet --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 --output backup.json.gpg backup.json 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
+          node scripts/backup-artifact.js encrypt backup.json backup.json.enc
+          sha256sum backup.json.enc | awk '{print $1"  backup.json.enc"}' > backup.json.enc.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: fuel-state-${{ github.run_id }}
-          path: backup.json.gpg
-          retention-days: 7
+          path: |
+            backup.json.enc
+            backup.json.enc.sha256
+          retention-days: 30
           if-no-files-found: error
       - uses: actions/download-artifact@v8
         with:
           name: fuel-state-${{ github.run_id }}
           path: restore-check
-      - name: Decifra, ripristina isolatamente e registra esito
+      - name: Verifica integrità, decifra, ripristina isolatamente e registra esito
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           trap 'rm -rf restore-check' EXIT
-          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --output restore-check/state.json --decrypt restore-check/backup.json.gpg 3<<<"$SUPABASE_BACKUP_PASSPHRASE"
+          (cd restore-check && sha256sum -c backup.json.enc.sha256)
+          node scripts/backup-artifact.js decrypt restore-check/backup.json.enc restore-check/state.json
           node scripts/verify-backup-restore.js restore-check/state.json
           site="${SITE_URL:-https://fuel-coach.onrender.com}"
           curl -fsS --max-time 90 -X POST -H "x-backup-token: $BACKUP_TOKEN" "$site/api/ops/backup-receipt"
-          echo 'Backup cifrato caricato, riscaricato e ripristinato in isolamento.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Backup cifrato caricato, verificato e ripristinato in isolamento.' >> "$GITHUB_STEP_SUMMARY"
       - name: Pulisci file temporanei
         if: always()
-        run: rm -rf backup.json backup.json.gpg restore-check
+        run: rm -rf backup.json backup.json.enc backup.json.enc.sha256 restore-check
