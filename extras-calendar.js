@@ -445,6 +445,34 @@
     '</div>';
   }
 
+  /* Periodo del confronto fra pianificato e svolto: il giorno, la settimana o
+     il mese mostrato (per il mese, dal primo all'ultimo giorno). */
+  function compareRange() {
+    if (view.mode === 'giorno') return { from: view.anchor, to: view.anchor };
+    if (view.mode === 'settimana') {
+      var start = C.startOfWeek(view.anchor);
+      return { from: start, to: C.addDays(start, 6) };
+    }
+    var first = view.anchor.slice(0, 8) + '01';
+    var lastDay = new Date(Date.UTC(Number(view.anchor.slice(0, 4)), Number(view.anchor.slice(5, 7)), 0)).getUTCDate();
+    return { from: first, to: first.slice(0, 8) + ('0' + lastDay).slice(-2) };
+  }
+
+  /* Pianificato e svolto nel periodo in vista: sedute di allenamento e carico
+     stimato, segnate come fatte o saltate, con le sedute ancora da segnare.
+     Lettura soltanto: il piano non cambia. */
+  function balanceCard() {
+    var bounds = compareRange();
+    var cmp = C.trainingComparison(events(), bounds.from, bounds.to, { athleteId: view.athleteId, today: X.today() });
+    if (!cmp) return '';
+    var who = view.athleteId ? (nameOf(view.athleteId) || 'atleta scelto') : 'tutti gli atleti';
+    return '<div class="card calendar-balance"><div class="card-head"><h2>Pianificato e svolto</h2>' +
+        '<span class="calendar-totals">' + esc(bounds.from) + ' → ' + esc(bounds.to) + '</span></div>' +
+      '<p class="hint">Sedute di allenamento di ' + esc(who) + ' nel periodo in vista, con il carico stimato (minuti × intensità): svolte quelle segnate come fatte, saltate quelle saltate. Il confronto non cambia il piano.</p>' +
+      C.comparisonHtml(cmp) +
+    '</div>';
+  }
+
   function render(host) {
     if (!host) return;
     host.innerHTML =
@@ -452,7 +480,7 @@
         '<div class="sub">Allenamenti, gare, visite, scadenze e riabilitazione: gli eventi assegnati agli atleti compaiono anche nella loro area, con il promemoria un’ora prima.</div>' +
       '</div></div>' +
       toolbar() +
-      (view.mode === 'mese' ? monthView() : listView()) + specialCard() + toolsCard();
+      (view.mode === 'mese' ? monthView() : listView()) + balanceCard() + specialCard() + toolsCard();
   }
 
   /* ---------------- finestra evento ---------------- */

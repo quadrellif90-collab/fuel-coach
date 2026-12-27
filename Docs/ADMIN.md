@@ -708,6 +708,15 @@ dell’atleta e riepiloghi del coach (giornaliero e settimanale) mettono in
 evidenza le gare A con ★ e distinguono quelle di contorno, senza cambiare il
 piano di allenamento né la dieta.
 
+Nel **calendario dello staff** il riquadro «Pianificato e svolto» confronta, per
+il periodo in vista (giorno, settimana o mese) e per l’atleta scelto o per
+tutti, le sedute di allenamento e il carico stimato (minuti × intensità del
+carico, come nella fatica) pianificati con quelli segnati come fatti, saltati e
+ancora da segnare, con lo scostamento rispetto alle sedute attese finora; lo
+stesso confronto compare in sola lettura nella scheda «Settimana» dell’atleta e
+nel riepilogo settimanale del coach (righe «Pianificato e svolto» e
+«Scostamento»). Leggere il confronto non cambia il piano.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

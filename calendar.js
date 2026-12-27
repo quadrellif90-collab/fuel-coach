@@ -532,6 +532,134 @@
     return lines.join('\n');
   }
 
+  /* ---------------- pianificato e svolto ---------------- */
+  /* Carico stimato di una seduta: minuti per l'intensità del carico, con gli
+     stessi pesi della stima usata per fatica e forma (physio.dailyLoad). */
+  var COMPARE_INTENSITY = { riposo: 0.5, leggero: 0.65, moderato: 0.8, intenso: 0.95, molto: 1.05, gara: 1.2 };
+
+  function loadEstimate(occ) {
+    var minutes = Number(occ && occ.minutes) || 0;
+    if (!(minutes > 0)) return 0;
+    var factor = COMPARE_INTENSITY[String(occ && occ.load || '')] || COMPARE_INTENSITY.moderato;
+    return Math.round(minutes * factor);
+  }
+
+  /* Confronto fra pianificato e svolto/saltato delle sedute di allenamento in
+     un periodo: sedute e carico stimato in programma, quelli dovuti finora,
+     quelli segnati come fatti, quelli saltati e quelli ancora da segnare. Lo
+     scostamento è la differenza fra svolto e dovuto. Legge e non modifica. */
+  function trainingComparison(events, from, to, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    if (!isDate(from) || !isDate(to) || to < from) return null;
+    var today = isDate(opts.today) ? String(opts.today) : '';
+    var list = occurrencesIn(events, from, to, { athleteId: opts.athleteId || '', type: 'allenamento' });
+    var bucket = function () { return { sessions: 0, load: 0, minutes: 0 }; };
+    var out = {
+      from: from, to: to, today: today,
+      planned: bucket(), due: bucket(), done: bucket(), skipped: bucket(),
+      missed: bucket(), upcoming: bucket(),
+      missedSessions: [], skippedSessions: []
+    };
+    list.forEach(function (occ) {
+      var minutes = Number(occ.minutes) || 0;
+      var load = loadEstimate(occ);
+      out.planned.sessions += 1; out.planned.load += load; out.planned.minutes += minutes;
+      var done = !!occ.done;
+      var skipped = !done && !!occ.skipped;
+      var isDue = done || !today || occ.occurrenceDate <= today;
+      if (isDue) { out.due.sessions += 1; out.due.load += load; out.due.minutes += minutes; }
+      if (done) {
+        out.done.sessions += 1; out.done.load += load; out.done.minutes += minutes;
+        return;
+      }
+      if (skipped) {
+        out.skipped.sessions += 1; out.skipped.load += load; out.skipped.minutes += minutes;
+        if (out.skippedSessions.length < 12) {
+          out.skippedSessions.push({ id: occ.id, date: occ.occurrenceDate, title: occ.title, load: load });
+        }
+        return;
+      }
+      if (isDue) {
+        out.missed.sessions += 1; out.missed.load += load; out.missed.minutes += minutes;
+        if (out.missedSessions.length < 12) {
+          out.missedSessions.push({ id: occ.id, date: occ.occurrenceDate, title: occ.title, load: load });
+        }
+        return;
+      }
+      out.upcoming.sessions += 1; out.upcoming.load += load; out.upcoming.minutes += minutes;
+    });
+    out.deviation = {
+      sessions: out.done.sessions - out.due.sessions,
+      load: out.done.load - out.due.load,
+      pct: out.due.sessions ? Math.round(out.done.sessions / out.due.sessions * 100) : null
+    };
+    return out;
+  }
+
+  function escHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function signedNumber(value) {
+    var n = Math.round(Number(value) || 0);
+    return (n > 0 ? '+' : (n < 0 ? '-' : '')) + Math.abs(n);
+  }
+
+  function sessionWord(n) {
+    var count = Number(n) || 0;
+    return count === 1 ? '1 seduta' : count + ' sedute';
+  }
+
+  function sessionListHtml(rows, limit) {
+    var list = Array.isArray(rows) ? rows.slice(0, limit) : [];
+    return list.map(function (row) {
+      return escHtml(row.date) + ' ' + escHtml(row.title);
+    }).join(' · ');
+  }
+
+  /* Il confronto da leggere a schermo: i quattro numeri, lo scostamento
+     rispetto alle sedute attese finora e le sedute da segnare o saltate. È
+     solo lettura: nessun comando e nessuna modifica al piano. */
+  function comparisonHtml(cmp) {
+    if (!cmp || typeof cmp !== 'object' || !cmp.planned) return '';
+    var planned = cmp.planned, done = cmp.done, skipped = cmp.skipped, missed = cmp.missed, due = cmp.due, upcoming = cmp.upcoming;
+    var html = '<div class="chart-summary">' +
+      '<div class="kpi"><span>Pianificate</span><b>' + sessionWord(planned.sessions) + '</b><em>carico ' + planned.load + '</em></div>' +
+      '<div class="kpi"><span>Svolte</span><b>' + sessionWord(done.sessions) + '</b><em>carico ' + done.load + '</em></div>' +
+      '<div class="kpi"><span>Saltate</span><b>' + sessionWord(skipped.sessions) + '</b><em>carico ' + skipped.load + '</em></div>' +
+      '<div class="kpi"><span>Da segnare</span><b>' + sessionWord(missed.sessions) + '</b><em>carico ' + missed.load + '</em></div>' +
+    '</div>';
+    if (!planned.sessions) {
+      return html + '<p class="hint">Nessuna seduta di allenamento in programma nel periodo.</p>';
+    }
+    if (!due.sessions) {
+      return html + '<p class="hint">Nessuna seduta attesa finora: ' + sessionWord(planned.sessions) + ' in programma, carico ' + planned.load + '.</p>';
+    }
+    var diffLoad = done.load - due.load;
+    if (done.sessions === due.sessions && !skipped.sessions && !missed.sessions) {
+      html += '<p class="notice notice-ok">In linea: ' + done.sessions + ' su ' + due.sessions +
+        ' sedute svolte, carico ' + done.load + ' su ' + due.load + '.</p>';
+    } else {
+      var pct = cmp.deviation && cmp.deviation.pct !== null && cmp.deviation.pct !== undefined ? ' (' + cmp.deviation.pct + '%)' : '';
+      html += '<p class="notice notice-bad">Scostamento: ' + done.sessions + ' su ' + due.sessions +
+        ' sedute svolte finora' + pct + ', carico ' + done.load + ' su ' + due.load +
+        (diffLoad ? ' (' + signedNumber(diffLoad) + ')' : '') +
+        ' · saltate ' + skipped.sessions + ' · da segnare ' + missed.sessions + '.</p>';
+    }
+    if (missed.sessions) {
+      html += '<p class="hint">Da segnare: ' + sessionListHtml(cmp.missedSessions, 3) + '</p>';
+    }
+    if (skipped.sessions) {
+      html += '<p class="hint">Saltate: ' + sessionListHtml(cmp.skippedSessions, 3) + '</p>';
+    }
+    if (upcoming.sessions) {
+      html += '<p class="hint">In programma dopo oggi: ' + sessionWord(upcoming.sessions) + ', carico ' + upcoming.load + '.</p>';
+    }
+    return html;
+  }
+
   function typeLabel(key) {
     return BY_TYPE[key] ? BY_TYPE[key].label : 'Evento';
   }
@@ -896,6 +1024,8 @@
     remindersBetween: remindersBetween,
     reminderText: reminderText,
     coachDigest: coachDigest,
+    trainingComparison: trainingComparison,
+    comparisonHtml: comparisonHtml,
     typeLabel: typeLabel,
     typeColor: typeColor
   };

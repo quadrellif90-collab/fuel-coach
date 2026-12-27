@@ -1294,7 +1294,26 @@
         : '<p class="hint">Nessuna nota del coach per questa settimana.</p>') +
       '</section>';
 
-    return summary + coachNoteCard + mealsCard + activitiesCard + hydrationCard;
+    /* Pianificato e svolto della settimana: lo stesso confronto del calendario
+       dello staff, in sola lettura. Le sedute sono quelle del calendario
+       dell'atleta; il carico è stimato da minuti × intensità. */
+    var planCard = '';
+    var calendarBook = window.FCCalendar;
+    if (calendarBook && typeof calendarBook.trainingComparison === 'function') {
+      var calendarState = FC.getState ? FC.getState() : null;
+      var calendarEvents = calendarState && calendarState.calendar && Array.isArray(calendarState.calendar.events)
+        ? calendarState.calendar.events : [];
+      var comparison = calendarBook.trainingComparison(calendarEvents, monday, sunday, { athleteId: a.id, today: today });
+      if (comparison) {
+        planCard = '<section class="card week-plan-compare" aria-labelledby="weekPlanCompareTitle">' +
+          '<div class="card-head"><div><h2 id="weekPlanCompareTitle">Pianificato e svolto</h2>' +
+            '<div class="hint">Sedute in calendario e carico stimato della settimana scelta: pianificate, svolte (segnate come fatte) e saltate. Sola lettura.</div></div></div>' +
+          calendarBook.comparisonHtml(comparison) +
+          '</section>';
+      }
+    }
+
+    return summary + planCard + coachNoteCard + mealsCard + activitiesCard + hydrationCard;
   }
 
   /* ---- viste del coach: gli stessi dati dell'atleta, in sola lettura ----

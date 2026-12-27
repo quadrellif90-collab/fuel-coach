@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const calendar = require('../calendar.js');
 const extras = read('extras.js');
 const css = read('app.css');
 
@@ -183,6 +184,7 @@ function createUi() {
   };
   const window = {
     FC: FC,
+    FCCalendar: calendar,
     addEventListener: function () {},
     document: document,
     localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }
@@ -444,3 +446,51 @@ test('Settimana: senza dati scarica comunque l’intestazione e lo dice', functi
   assert.match(ui.toasts[ui.toasts.length - 1], /intestazione/);
   assert.equal(ui.apiCalls(), 0);
 });
+
+test('Settimana: pianificato e svolto in sola lettura, con lo scostamento e senza sedute di altri', function () {
+  const ui = createUi();
+  function plan(extra) {
+    return Object.assign({
+      id: 'ev_x', title: 'Seduta', type: 'allenamento',
+      startDate: '2026-12-21', endDate: '2026-12-21', time: '09:00',
+      minutes: 60, load: 'moderato', athleteIds: ['a1'],
+      doneDates: [], skippedDates: [],
+      recurrence: { freq: 'nessuna', days: [], dayOfMonth: 21, until: '' }
+    }, extra || {});
+  }
+  ui.state.calendar = {
+    events: [
+      plan({ id: 'ev_done', minutes: 90, load: 'moderato', doneDates: ['2026-12-21'] }),
+      plan({ id: 'ev_skip', startDate: '2026-12-22', endDate: '2026-12-22', minutes: 60, load: 'intenso', skippedDates: ['2026-12-22'] }),
+      plan({ id: 'ev_miss', title: 'Soglia', startDate: '2026-12-23', endDate: '2026-12-23', minutes: 120, load: 'leggero' }),
+      plan({ id: 'ev_next', title: 'Lungo', startDate: '2026-12-26', endDate: '2026-12-26', minutes: 180, load: 'molto' }),
+      plan({ id: 'ev_other', title: 'Seduta segreta', athleteIds: ['a2'], startDate: '2026-12-22', endDate: '2026-12-22', minutes: 100, load: 'moderato' })
+    ]
+  };
+  const before = JSON.stringify(ui.state);
+  const html = ui.render('settimana');
+  assert.match(html, /Pianificato e svolto/);
+  assert.match(html, /Sedute in calendario e carico stimato della settimana scelta/);
+  assert.match(html, /<span>Pianificate<\/span><b>4 sedute<\/b><em>carico 396<\/em>/);
+  assert.match(html, /<span>Svolte<\/span><b>1 seduta<\/b><em>carico 72<\/em>/);
+  assert.match(html, /<span>Saltate<\/span><b>1 seduta<\/b><em>carico 57<\/em>/);
+  assert.match(html, /<span>Da segnare<\/span><b>1 seduta<\/b><em>carico 78<\/em>/);
+  assert.match(html, /class="notice notice-bad">Scostamento: 1 su 3 sedute svolte finora \(33%\), carico 72 su 207 \(-135\) · saltate 1 · da segnare 1\./);
+  assert.match(html, /Da segnare: 2026-12-23 Soglia/);
+  assert.match(html, /Saltate: 2026-12-22 Seduta/);
+  assert.match(html, /In programma dopo oggi: 1 seduta, carico 189\./);
+  assert.doesNotMatch(html, /Seduta segreta/, 'la seduta di un altro atleta resta fuori');
+  const cardAt = html.indexOf('week-plan-compare');
+  const cardTo = html.indexOf('Nota settimanale del coach');
+  assert.ok(cardAt > 0 && cardTo > cardAt, 'il confronto sta nella scheda Settimana');
+  const card = html.slice(cardAt, cardTo);
+  assert.doesNotMatch(card, /<button|<input|<select|<form|data-act|data-x-/, 'il confronto è in sola lettura');
+  assert.equal(JSON.stringify(ui.state), before, 'l’archivio non cambia');
+  assert.equal(ui.apiCalls(), 0);
+
+  ui.clickWeek(1);
+  const next = ui.render('settimana');
+  assert.match(next, /Pianificato e svolto/);
+  assert.match(next, /Nessuna seduta di allenamento in programma nel periodo\./);
+});
+

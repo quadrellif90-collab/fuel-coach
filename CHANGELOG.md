@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.175.0
+
+- **Confronta pianificato e svolto nel calendario**: `calendar.js` aggiunge `trainingComparison(events, from, to, { athleteId, today })` e `comparisonHtml(cmp)`: prendono le occorrenze delle sedute di allenamento del periodo e ne dicono sedute e carico stimato (minuti × intensità del carico, gli stessi pesi della fatica) pianificati, dovuti finora, segnati come fatti, saltati, ancora da segnare e in programma dopo oggi, con lo scostamento rispetto alle sedute attese e l’elenco delle sedute da segnare o saltate; leggono e non modificano niente.
+- Viste: nel calendario dello staff il riquadro «Pianificato e svolto» (`extras-calendar.js`: `compareRange`, `balanceCard`) confronta giorno, settimana o mese mostrato, per l’atleta scelto o per tutti, con i numeri, lo scostamento in evidenza e le sedute da segnare; nella scheda «Settimana» dell’atleta (`extras.js`) lo stesso confronto compare in sola lettura per la settimana scelta, con le sole sedute dell’atleta. `comms.js` riceve `calendar.js` e il riepilogo settimanale del coach aggiunge «Pianificato e svolto» e «Scostamento» (anche «in linea»), senza cambiare l’esito «in ordine»; nessun piano viene toccato.
+- Prove: nuova `test/training-compare.test.js` (numeri e scostamenti puri, testo del confronto, righe del riepilogo settimanale, interfaccia statica) e prova della scheda Settimana in `test/settimana.test.js` (confronto in sola lettura, nessuna seduta di altri atleti).
+
 ## 5.174.0
 
 - **Assegna priorità alle gare**: `calendar.js` aggiunge `RACE_PRIORITIES`, `racePriority`, `racePriorityLabel` e `racePriorityText`; l’evento di tipo gara accetta e conserva `priority` (**A** obiettivo, **B** allenamento, **C** partecipazione; senza scelta vale B; per gli altri eventi resta vuota) e l’occorrenza la porta con sé. `product.js` fa lo stesso per il piano gara (`cleanRace` salva `priority`, `raceText` la scrive, il confronto fra versioni la mostra come campo «Priorità» normalizzando le versioni vecchie a B). `routes/assistant.js` conserva la priorità quando l’assistente chiede di modificare un piano gara approvato.

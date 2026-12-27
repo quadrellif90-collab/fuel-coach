@@ -2,9 +2,9 @@
    retry, scelta dei canali e riepiloghi. Logica pura e condivisa fra server e
    browser: il server esegue, l'interfaccia mostra lo stesso stato. */
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
-  else root.FCComms = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./calendar.js'));
+  else root.FCComms = factory(root.FCCalendar);
+})(typeof self !== 'undefined' ? self : this, function (calendarBook) {
   'use strict';
 
   var KINDS = [
@@ -465,6 +465,12 @@
       });
     });
     racesA.sort(function (x, y) { return x.days - y.days; });
+    /* Pianificato e svolto della settimana: sedute di allenamento del
+       calendario con il carico stimato, quelle segnate come fatte, quelle
+       saltate e quelle rimaste da segnare. Nessun piano viene toccato. */
+    var training = calendarBook && typeof calendarBook.trainingComparison === 'function'
+      ? calendarBook.trainingComparison(raceEvents, from, to, { today: today })
+      : null;
     var visitsText = visitsDue.map(function (row) {
       return row.athlete + ' · ' + row.type + ' · ' + row.date +
         (row.days === 0 ? ' (oggi)' : ' (tra ' + row.days + (row.days === 1 ? ' giorno)' : ' giorni)'));
@@ -487,11 +493,28 @@
     lines.push('Visite in scadenza nei prossimi ' + WEEKLY_VISIT_DAYS + ' giorni: ' + (visitsDue.length ? visitsText : 'nessuna'));
     lines.push('Gare priorità A in arrivo nei prossimi ' + WEEKLY_VISIT_DAYS + ' giorni: ' + (racesA.length ? racesText : 'nessuna'));
     lines.push('Gare di contorno (priorità B o C) in arrivo: ' + (racesOther ? racesOther + (racesOther === 1 ? ' gara' : ' gare') : 'nessuna'));
+    if (training && training.planned.sessions) {
+      lines.push('Pianificato e svolto: ' + training.planned.sessions + (training.planned.sessions === 1 ? ' seduta' : ' sedute') +
+        ' pianificate (carico ' + training.planned.load + ') · ' + training.done.sessions + ' svolte (carico ' + training.done.load + ') · ' +
+        training.skipped.sessions + ' saltate (carico ' + training.skipped.load + ') · ' + training.missed.sessions + ' da segnare');
+      if (training.done.sessions === training.due.sessions && !training.skipped.sessions && !training.missed.sessions) {
+        lines.push('Scostamento: in linea, ' + training.done.sessions + ' su ' + training.due.sessions +
+          ' sedute svolte, carico ' + training.done.load + ' su ' + training.due.load + '.');
+      } else {
+        var gapLoad = training.done.load - training.due.load;
+        lines.push('Scostamento: ' + training.done.sessions + ' su ' + training.due.sessions + ' sedute svolte' +
+          (training.deviation.pct !== null ? ' (' + training.deviation.pct + '%)' : '') +
+          ', carico ' + training.done.load + ' su ' + training.due.load +
+          (gapLoad ? ' (' + (gapLoad > 0 ? '+' : '-') + Math.abs(gapLoad) + ')' : '') +
+          ' · saltate ' + training.skipped.sessions + ' · da segnare ' + training.missed.sessions + '.');
+      }
+    }
     if (ok) lines.push('La settimana è in ordine: nessun atleta senza check-in, nessuna richiesta aperta, nessuna visita in scadenza.');
     return {
       from: from, to: to, today: today, total: athletes.length, missing: missing, quiet: quiet,
       noCheckins: noCheckin, adherence: adherence, adherenceAverage: adherence.average,
       openRequests: open, visitsDue: visitsDue, racesA: racesA, racesOther: racesOther,
+      training: training,
       ok: ok, text: lines.join('\n')
     };
   }
