@@ -52,16 +52,14 @@ Quindi:
 - **push** → build (controlli e prove, ~2 minuti) → deploy → `/healthz`;
 - se un controllo cade, la produzione resta sulla versione precedente (nessun
   disservizio) e il log della build dice quale;
-- **i workflow in `.github/workflows/` non partono più da soli**: i trigger
-  automatici (push, schedule, pull_request) sono stati tolti, perché ogni corsa
-  rifiutata per la fatturazione mandava un'email — erano ~144 email al giorno
-  dalla sveglia ogni dieci minuti e otto job a ogni push. Restano nel repository
-  come documento e si avviano a mano da Actions → Run workflow;
+- la CI gira a ogni push su `main` e sui rami `agent/**`; dal consolidamento
+  Fase 1 partono da soli anche `backup.yml` (ogni giorno) e
+  `monitor-external.yml` (ogni 15 minuti). Gli altri workflow restano avviabili
+  a mano da Actions → Run workflow;
 - **Dependabot è stato tolto**: senza una CI da tenere aggiornata, le sue
   proposte settimanali facevano solo partire altre corse.
 
-Cosa servono ancora quei file, a mano: `backup.yml` per una copia cifrata
-presso un altro fornitore, `provenance.yml` per rigenerare `PROVENANCE.txt`,
+Restano avviabili a mano: `provenance.yml` per rigenerare `PROVENANCE.txt`,
 `roadmap.yml` per allineare le caselle, `reset-passwords.yml` per il recupero
 della password dell'amministratore, `cleanup-branches.yml` per i branch vecchi.
 
@@ -79,6 +77,7 @@ seconda sveglia.
 |---|---|---|---|
 | **Storico nel database** | `fuel_state_history` | al massimo una all'ora, 14 giorni, **tetto 200 copie** | Amministrazione → Backup → *Ripristina* |
 | **Copia giornaliera fuori dal database** | Storage del progetto, bucket privato `fuel-backups`, compressa e senza sessioni | una al giorno, 30 giorni | Amministrazione → Backup → *Ripristina* (riga del giorno) |
+| **Artefatto cifrato indipendente** | GitHub Actions, artefatto del workflow `Backup dati` (AES-256-GCM) | ogni giorno alle 02:17 UTC, 30 giorni | scaricare e verificare l'artefatto, decifrare con `scripts/backup-artifact.js`, ripristinare in isolamento |
 | **Esportazione** | il tuo dispositivo, quando vuoi | a mano | Amministrazione → Esporta |
 
 La copia giornaliera la scrive **il servizio**, nel lavoro periodico: non

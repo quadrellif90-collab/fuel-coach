@@ -39,11 +39,15 @@ function memoryInfo(usage) {
   const value = usage && typeof usage === 'object' ? usage : {};
   const rssMb = mb(value.rss);
   const heapUsedMb = mb(value.heapUsed);
+  const externalMb = mb(value.external);
+  const arrayBuffersMb = mb(value.arrayBuffers);
   const thresholdMb = MEMORY_THRESHOLD_MB;
   const over = rssMb > thresholdMb || heapUsedMb > thresholdMb;
   return {
     rssMb: rssMb,
     heapUsedMb: heapUsedMb,
+    externalMb: externalMb,
+    arrayBuffersMb: arrayBuffersMb,
     thresholdMb: thresholdMb,
     over: over,
     warning: over ? 'Memoria dell’istanza oltre la soglia dichiarata di ' + thresholdMb + ' MB (RSS ' + rssMb + ' MB, heap ' + heapUsedMb + ' MB)' : ''
