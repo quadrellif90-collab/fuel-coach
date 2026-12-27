@@ -180,8 +180,11 @@
   function chip(occ) {
     var names = (occ.athleteIds || []).slice(0, 2).map(nameOf).filter(Boolean).join(', ');
     var flags = flagsOf(occ);
+    var race = occ.type === 'gara';
+    var priority = race ? C.racePriority(occ.priority) : '';
     return '<button class="cal-chip" data-cal-open="' + esc(occ.id) + '" data-cal-date="' + esc(occ.occurrenceDate) + '" draggable="true">' +
-      '<b>' + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
+      '<b>' + (priority === 'A' ? '★ ' : '') + (occ.time && !occ.allDay ? esc(occ.time) + ' · ' : '') + esc(occ.title) + '</b>' +
+      (race ? '<small>' + esc(C.racePriorityText(priority)) + '</small>' : '') +
       (occ.skipped ? '<small>saltata</small>' : '') +
       (occ.minutes > 0 ? '<small class="cal-dur">' + esc(durText(occ.minutes)) + '</small>' : '') +
       (names ? '<small>' + esc(names) + (occ.athleteIds.length > 2 ? ' +' + (occ.athleteIds.length - 2) : '') + '</small>' : '') +
@@ -207,13 +210,14 @@
      scelto un atleta, i giorni di allenamento con il fabbisogno. */
   function monthTotals(weeks, byDate) {
     var month = Number(view.anchor.slice(5, 7));
-    var out = { events: 0, races: 0, trainingDays: 0, kcal: 0 };
+    var out = { events: 0, races: 0, racesA: 0, trainingDays: 0, kcal: 0 };
     weeks.forEach(function (week) {
       week.forEach(function (date) {
         if (Number(date.slice(5, 7)) !== month) return;
         var list = byDate[date] || [];
         out.events += list.length;
         out.races += list.filter(function (occ) { return occ.type === 'gara'; }).length;
+        out.racesA += list.filter(function (occ) { return occ.type === 'gara' && C.racePriority(occ.priority) === 'A'; }).length;
         var kcal = planKcal(date);
         if (kcal) { out.trainingDays += 1; out.kcal += kcal; }
       });
@@ -249,6 +253,8 @@
     return '<div class="card"><div class="card-head"><h2>' + esc(C.monthName(view.anchor)) + '</h2>' +
         '<span class="calendar-totals">' + totals.events + (totals.events === 1 ? ' evento' : ' eventi') +
           ' · ' + totals.races + (totals.races === 1 ? ' gara' : ' gare') +
+          (totals.racesA ? ' · ' + totals.racesA + ' priorità A' : '') +
+          (totals.races - totals.racesA > 0 ? ' · ' + (totals.races - totals.racesA) + ' di contorno' : '') +
           (totals.trainingDays
             ? ' · ' + totals.trainingDays + ' giorni di allenamento · ' + totals.kcal + ' kcal'
             : (view.athleteId ? ' · nessun piano in questa settimana' : ' · scegli un atleta per il piano')) +
@@ -266,6 +272,7 @@
         C.TYPES.map(function (t) {
           return '<span class="chip">' + esc(t.label) + '</span>';
         }).join('') +
+        '<span class="chip on">★ gara priorità A</span>' +
         '<span class="chip">piano dell’atleta</span>' +
       '</div>' +
     '</div>';
@@ -315,13 +322,19 @@
           : '') +
         grouped[date].map(function (occ) {
           var flags = flagsOf(occ);
-          return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(occ.time || '') + ' ' + esc(occ.title) + '</b>' +
+          var race = occ.type === 'gara';
+          var priority = race ? C.racePriority(occ.priority) : '';
+          return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc((priority === 'A' ? '★ ' : '') + (occ.time || '') + ' ' + occ.title) + '</b>' +
             '<div class="hint calendar-meta">' + esc(C.typeLabel(occ.type)) +
+            (race ? ' · ' + esc(C.racePriorityText(priority)) : '') +
             (occ.athleteIds.length ? ' · ' + esc(occ.athleteIds.map(nameOf).filter(Boolean).join(', ')) : ' · tutti') +
             (occ.place ? ' · ' + esc(occ.place) : '') +
             (occ.skipped ? ' · saltata' : '') +
             (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
             '<div class="calendar-actions">' +
+              (race
+                ? '<span class="chip' + (priority === 'A' ? ' on' : '') + '">' + esc((priority === 'A' ? '★ ' : '') + C.racePriorityText(priority)) + '</span>'
+                : '') +
               /* La seduta pronta per Zwift e per il rullo, senza passare dalla
                  finestra evento. */
               (occ.type === 'allenamento' && occ.minutes && occ.load
@@ -478,6 +491,9 @@
         '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
           return '<option value="' + t.key + '"' + (occ && occ.type === t.key ? ' selected' : '') + '>' + esc(t.label) + '</option>';
         }).join('') + '</select></label>' +
+        '<label class="field"><span>Priorità (gare)</span><select class="input" id="calPriority">' + C.RACE_PRIORITIES.map(function (p) {
+          return '<option value="' + p.key + '"' + (C.racePriority(occ && occ.type === 'gara' ? occ.priority : 'B') === p.key ? ' selected' : '') + '>' + esc(p.key + ' · ' + p.label) + '</option>';
+        }).join('') + '</select></label>' +
         '<label class="field"><span>Data</span><input class="input" id="calStart" type="date" value="' + esc(occ ? occ.startDate : (view.anchor || X.today())) + '"></label>' +
         '<label class="field"><span>Ora</span><input class="input" id="calTime" type="time" value="' + esc(occ ? (occ.time || '08:00') : '08:00') + '"></label>' +
         /* Durata e carico: i due dati che servono al file ZWO e alla dieta che
@@ -535,6 +551,7 @@
     var payload = {
       title: (X.byId('calTitle') || {}).value || 'Evento',
       type: (X.byId('calType') || {}).value || 'allenamento',
+      priority: (X.byId('calPriority') || {}).value || 'B',
       startDate: (X.byId('calStart') || {}).value || X.today(),
       time: (X.byId('calTime') || {}).value || '08:00',
       place: (X.byId('calPlace') || {}).value || '',
@@ -866,16 +883,21 @@
       occurrences.map(function (occ) {
         var flags = flagsOf(occ);
         var followUp = C.needsFollowUp && C.needsFollowUp(occ);
+        var race = occ.type === 'gara';
+        var priority = race ? C.racePriority(occ.priority) : '';
         return '<div class="list-row calendar-event"><div class="calendar-event-main"><b>' + esc(X.dateLabel ? X.dateLabel(occ.occurrenceDate) : occ.occurrenceDate) +
           (occ.time ? ' · ' + esc(occ.time) : '') + '</b>' +
-          '<div class="hint calendar-meta">' + esc(occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
+          '<div class="hint calendar-meta">' + esc((priority === 'A' ? '★ ' : '') + occ.title) + ' · ' + esc(C.typeLabel(occ.type)) +
+          (race ? ' · ' + esc(C.racePriorityText(priority)) : '') +
           (occ.skipped ? ' · saltata' : '') +
           (flags ? ' · ' + esc(flags) : '') + '</div></div>' +
           '<div class="calendar-actions">' +
             (occ.type === 'allenamento' && occ.minutes && occ.load
               ? '<a class="btn sm ghost" href="/api/calendar/workout.zwo?id=' + encodeURIComponent(occ.id) + '" download>ZWO</a>'
               : '') +
-            (occ.type === 'gara' ? '<span class="chan-pill on">gara</span>' : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
+            (occ.type === 'gara'
+              ? '<span class="chan-pill on">' + esc((priority === 'A' ? '★ ' : '') + 'gara · ' + C.racePriorityText(priority)) + '</span>'
+              : '<span class="chip">' + esc(C.typeLabel(occ.type)) + '</span>') +
             /* Una seduta saltata resta visibile come «saltata»: «Fatta» non la
                segna e si può togliere «saltata» per farla tornare da fare. */
             (occ.skipped

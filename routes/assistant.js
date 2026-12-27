@@ -112,7 +112,8 @@ function raceValuesOf(plan) {
     before: String(source.before || ''),
     recovery: String(source.recovery || ''),
     note: String(source.note || ''),
-    nutritionNote: String(source.nutritionNote || '')
+    nutritionNote: String(source.nutritionNote || ''),
+    priority: productBook.racePriority(source.priority)
   };
 }
 
@@ -129,6 +130,7 @@ function racePlanView(plan) {
     recovery: values.recovery,
     note: values.note,
     nutritionNote: values.nutritionNote,
+    priority: values.priority,
     version: Number(source.version) || 0,
     status: 'approved',
     approvedBy: String(source.approvedBy || ''),

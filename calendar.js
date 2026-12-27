@@ -19,6 +19,30 @@
   var BY_TYPE = {};
   TYPES.forEach(function (t) { BY_TYPE[t.key] = t; });
 
+  /* Priorità di una gara: A è l'obiettivo della stagione, B una gara di
+     allenamento, C una partecipazione di contorno. Senza scelta vale B. */
+  var RACE_PRIORITIES = [
+    { key: 'A', label: 'Obiettivo' },
+    { key: 'B', label: 'Allenamento' },
+    { key: 'C', label: 'Partecipazione' }
+  ];
+  var RACE_PRIORITY_BY_KEY = {};
+  RACE_PRIORITIES.forEach(function (p) { RACE_PRIORITY_BY_KEY[p.key] = p; });
+
+  function racePriority(value) {
+    var key = String(value == null ? '' : value).trim().toUpperCase();
+    return RACE_PRIORITY_BY_KEY[key] ? key : 'B';
+  }
+
+  function racePriorityLabel(value) {
+    return RACE_PRIORITY_BY_KEY[racePriority(value)].label;
+  }
+
+  function racePriorityText(value) {
+    var key = racePriority(value);
+    return 'Priorità ' + key + ' · ' + RACE_PRIORITY_BY_KEY[key].label.toLowerCase();
+  }
+
   var FREQUENCIES = ['nessuna', 'giornaliera', 'settimanale', 'mensile'];
   var WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
@@ -176,6 +200,9 @@
       event: {
         title: String(raw.title || 'Evento').slice(0, 120),
         type: type,
+        /* La priorità vale per le gare: A obiettivo, B allenamento,
+           C partecipazione. Per gli altri eventi resta vuota. */
+        priority: type === 'gara' ? racePriority(raw.priority) : '',
         startDate: startDate,
         endDate: isDate(raw.endDate) && String(raw.endDate) >= startDate ? String(raw.endDate) : startDate,
         time: isTime(raw.time) ? String(raw.time) : '08:00',
@@ -286,6 +313,7 @@
           movedFrom: movedFrom,
           title: event.title,
           type: event.type,
+          priority: event.type === 'gara' ? racePriority(event.priority) : '',
           time: event.time,
           endTime: event.endTime,
           allDay: event.allDay,
@@ -475,10 +503,27 @@
     var day = occurrencesIn(events, date, date);
     var lines = [];
     lines.push('Impegni di oggi (' + date + '): ' + (day.length ? day.length : 'nessuno'));
+    var racesA = 0;
+    var racesOther = 0;
     day.forEach(function (occ) {
-      lines.push('· ' + (occ.time || '') + ' ' + occ.title + ' · ' + (BY_TYPE[occ.type] ? BY_TYPE[occ.type].label : occ.type) +
-        (occ.athleteIds.length ? ' (' + occ.athleteIds.length + ' atleti)' : ''));
+      var kind = BY_TYPE[occ.type] ? BY_TYPE[occ.type].label : occ.type;
+      var line = '· ';
+      if (occ.type === 'gara') {
+        var priority = racePriority(occ.priority);
+        if (priority === 'A') { racesA += 1; line += '★ '; } else { racesOther += 1; }
+        line += (occ.time || '') + ' ' + occ.title + ' · ' + kind + ' · ' + racePriorityText(priority);
+      } else {
+        line += (occ.time || '') + ' ' + occ.title + ' · ' + kind;
+      }
+      line += (occ.athleteIds.length ? ' (' + occ.athleteIds.length + ' atleti)' : '');
+      lines.push(line);
     });
+    /* Le gare A si vedono anche a colpo d'occhio, separate da quelle di
+       contorno: nessun'altra decisione viene presa qui. */
+    if (racesA || racesOther) {
+      lines.push('Gare di oggi: ' + racesA + (racesA === 1 ? ' gara priorità A (obiettivo)' : ' gare priorità A (obiettivo)') +
+        (racesOther ? ' · ' + racesOther + (racesOther === 1 ? ' gara di contorno (B o C)' : ' gare di contorno (B o C)') : ''));
+    }
     var news = Array.isArray(updates) ? updates.slice(0, 10) : [];
     if (news.length) {
       lines.push('Novità degli atleti:');
@@ -797,6 +842,10 @@
 
   return {
     TYPES: TYPES,
+    RACE_PRIORITIES: RACE_PRIORITIES,
+    racePriority: racePriority,
+    racePriorityLabel: racePriorityLabel,
+    racePriorityText: racePriorityText,
     SPECIAL_TYPES: SPECIAL_TYPES,
     SPECIAL_ACTIONS: SPECIAL_ACTIONS,
     sessionLibrary: sessionLibrary,

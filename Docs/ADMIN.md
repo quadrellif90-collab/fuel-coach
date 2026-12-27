@@ -701,6 +701,13 @@ sola lettura in **Oggi** e **Piano**; chi non scrive gli allenamenti
 (nutrizionista con la separazione dei compiti) riceve `403
 training-role-required`.
 
+Ogni **gara** ha una priorità: **A** (obiettivo), **B** (allenamento) o **C**
+(partecipazione); senza scelta vale B. Si sceglie nell’evento gara del
+calendario e nel piano gara della scheda gara; calendario, scheda gara, banner
+dell’atleta e riepiloghi del coach (giornaliero e settimanale) mettono in
+evidenza le gare A con ★ e distinguono quelle di contorno, senza cambiare il
+piano di allenamento né la dieta.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

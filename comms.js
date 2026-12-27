@@ -441,9 +441,38 @@
     });
     adherence.average = adherence.count ? Math.round(adherenceSum / (adherence.count * 3) * 100) : null;
     visitsDue.sort(function (x, y) { return x.days - y.days; });
+    /* Le gare del calendario: quelle priorità A si mettono in evidenza, le
+       altre restano di contorno. Nessun piano viene toccato. */
+    var racesA = [];
+    var racesOther = 0;
+    var byId = {};
+    athletes.forEach(function (a) { if (a && a.id) byId[a.id] = a; });
+    var raceEvents = Array.isArray(state && state.calendar && state.calendar.events) ? state.calendar.events : [];
+    raceEvents.forEach(function (event) {
+      if (!event || event.cancelled || event.type !== 'gara') return;
+      var date = String(event.startDate || '').slice(0, 10);
+      if (!isDate(date)) return;
+      var days = dayNumber(date) - dayNumber(today);
+      if (days === null || days < 0 || days > WEEKLY_VISIT_DAYS) return;
+      var key = String(event.priority == null ? '' : event.priority).trim().toUpperCase();
+      if (key !== 'A' && key !== 'B' && key !== 'C') key = 'B';
+      if (key !== 'A') { racesOther += 1; return; }
+      var ids = Array.isArray(event.athleteIds) ? event.athleteIds : [];
+      var names = ids.map(function (id) { return (byId[id] && byId[id].name) || id; }).filter(Boolean);
+      racesA.push({
+        title: String(event.title || 'Gara'), date: date, days: days,
+        athletes: names, scope: names.length ? names.join(', ') : 'tutti gli atleti'
+      });
+    });
+    racesA.sort(function (x, y) { return x.days - y.days; });
     var visitsText = visitsDue.map(function (row) {
       return row.athlete + ' · ' + row.type + ' · ' + row.date +
         (row.days === 0 ? ' (oggi)' : ' (tra ' + row.days + (row.days === 1 ? ' giorno)' : ' giorni)'));
+    }).join('; ');
+    var racesText = racesA.map(function (row) {
+      return row.title + ' · ' + row.date +
+        (row.days === 0 ? ' (oggi)' : ' (tra ' + row.days + (row.days === 1 ? ' giorno)' : ' giorni)')) +
+        ' · ' + row.scope;
     }).join('; ');
     var ok = !noCheckin.length && !open.length && !visitsDue.length;
     var lines = ['Riepilogo settimanale · ' + from + ' → ' + to, ''];
@@ -456,11 +485,14 @@
       : adherence.average + '% (alta ' + adherence.high + ', media ' + adherence.medium + ', bassa ' + adherence.low + ')'));
     lines.push('Richieste del piano ancora aperte: ' + nameList(open, 'nessuna'));
     lines.push('Visite in scadenza nei prossimi ' + WEEKLY_VISIT_DAYS + ' giorni: ' + (visitsDue.length ? visitsText : 'nessuna'));
+    lines.push('Gare priorità A in arrivo nei prossimi ' + WEEKLY_VISIT_DAYS + ' giorni: ' + (racesA.length ? racesText : 'nessuna'));
+    lines.push('Gare di contorno (priorità B o C) in arrivo: ' + (racesOther ? racesOther + (racesOther === 1 ? ' gara' : ' gare') : 'nessuna'));
     if (ok) lines.push('La settimana è in ordine: nessun atleta senza check-in, nessuna richiesta aperta, nessuna visita in scadenza.');
     return {
       from: from, to: to, today: today, total: athletes.length, missing: missing, quiet: quiet,
       noCheckins: noCheckin, adherence: adherence, adherenceAverage: adherence.average,
-      openRequests: open, visitsDue: visitsDue, ok: ok, text: lines.join('\n')
+      openRequests: open, visitsDue: visitsDue, racesA: racesA, racesOther: racesOther,
+      ok: ok, text: lines.join('\n')
     };
   }
 

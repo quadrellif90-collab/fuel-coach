@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.174.0
+
+- **Assegna priorità alle gare**: `calendar.js` aggiunge `RACE_PRIORITIES`, `racePriority`, `racePriorityLabel` e `racePriorityText`; l’evento di tipo gara accetta e conserva `priority` (**A** obiettivo, **B** allenamento, **C** partecipazione; senza scelta vale B; per gli altri eventi resta vuota) e l’occorrenza la porta con sé. `product.js` fa lo stesso per il piano gara (`cleanRace` salva `priority`, `raceText` la scrive, il confronto fra versioni la mostra come campo «Priorità» normalizzando le versioni vecchie a B). `routes/assistant.js` conserva la priorità quando l’assistente chiede di modificare un piano gara approvato.
+- Viste: `extras-calendar.js` ha la scelta della priorità nell’evento (`calPriority`), celle del mese, elenco, legenda e totale del mese con le gare A in evidenza (★) e quelle di contorno contate a parte, e i prossimi impegni dell’atleta con la priorità in sola lettura; `extras-product.js` ha la scelta nella scheda gara (`racePriority`), il contrassegno «Priorità A · obiettivo» in evidenza, l’elenco dei piani e il banner della gara con la priorità; `races` e il selettore del piano la mostrano.
+- Riepiloghi del coach: `calendar.coachDigest` segna le gare A con ★, scrive la priorità di ogni gara e aggiunge «Gare di oggi: N gare priorità A (obiettivo) · M di contorno (B o C)»; `comms.weeklyDigest` aggiunge le righe «Gare priorità A in arrivo nei prossimi 30 giorni» e «Gare di contorno (priorità B o C) in arrivo», senza cambiare l’esito «in ordine» e senza toccare il piano.
+- Prove: nuova `test/race-priorities.test.js` (priorità nel calendario, nel piano gara, approvazione e modifica dell’assistente, confronto versioni, riepiloghi giornaliero e settimanale, rotte e interfaccia).
+
 ## 5.173.0
 
 - **Segna giornate speciali e sposta le sedute con annulla**: `calendar.js` aggiunge `SPECIAL_TYPES` (malattia, infortunio, ferie, viaggio, riposo, nota), `SPECIAL_ACTIONS` (sposta o sospendi), `cleanSpecialDay`, `specialDayCovers`, `specialDaysFor`, `specialDaysOn`, `specialDaySessions`, `applySpecialDay` e `undoSpecialDay`, e gli eventi accettano `movedDates` (la seduta spostata compare nella data nuova con `movedFrom` e non in quella d’origine; `hasOccurrence` riconosce la data spostata). Le sedute di allenamento coperte e ancora da fare si spostano della durata del periodo (dopo il periodo) o si sospendono come saltate; restano fuori gare, sedute già fatte o saltate e atleti non coperti; prima e dopo di ogni seduta toccata si registrano per annullare.

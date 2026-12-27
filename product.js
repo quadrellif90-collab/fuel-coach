@@ -133,12 +133,17 @@
  var focusChosen=list(athletes).filter(function(a){return a.weeklyFocus&&a.weeklyFocus.week===week(today);}).length;
  return {athletes:list(athletes).length,activeLast7Days:active,activeRate:list(athletes).length?Math.round(active/list(athletes).length*100):null,diaryDaysMedian:diaryMedian,adaptedDays:adapted,focusChosen:focusChosen,participants:new Set(feedback.map(function(f){return f.athleteId;})).size,tasks:tasks};}
  function isDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;var d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;}
+ /* Priorità di una gara: A obiettivo, B allenamento, C partecipazione. Senza
+    scelta vale B, come nel calendario. */
+ var RACE_PRIORITY_LABELS={A:'Obiettivo',B:'Allenamento',C:'Partecipazione'};
+ function racePriority(value){var key=String(value==null?'':value).trim().toUpperCase();return RACE_PRIORITY_LABELS[key]?key:'B';}
+ function racePriorityText(value){var key=racePriority(value);return 'Priorità '+key+' · '+RACE_PRIORITY_LABELS[key].toLowerCase();}
  function cleanRace(body,today) {
   var rows=list(body.rows);if(!String(body.title||'').trim()||!isDate(body.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(body.start||''))return {error:'Indica titolo, data e ora di partenza validi'};
   if(!rows.length||rows.length>48)return {error:'Inserisci da 1 a 48 rifornimenti'};
   var last=-1,result=[];
   for(var r of rows){var minute=Number(r.minute),carbs=Number(r.carbs),fluid=Number(r.fluid);if(!Number.isFinite(minute)||minute<0||minute>2880||minute<last||!String(r.product||'').trim()||!Number.isFinite(carbs)||carbs<0||carbs>300||!Number.isFinite(fluid)||fluid<0||fluid>3000)return {error:'Rifornimenti non validi: ordina i minuti e verifica prodotto, carboidrati e liquidi'};last=minute;result.push({minute:minute,product:String(r.product).trim().slice(0,120),carbs:carbs,fluid:fluid,place:String(r.place||'').slice(0,120)});}
-  var value={title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,rows:result,note:String(body.note||'').slice(0,1000)};
+  var value={title:String(body.title).trim().slice(0,120),date:body.date,start:body.start,priority:racePriority(body.priority),rows:result,note:String(body.note||'').slice(0,1000)};
   /* D-01: la nota nutrizionale è del nutrizionista che propone/commenta;
      l'approvazione resta del coach e non la cancella. */
   var nutritionNote=String(body.nutritionNote||'').trim();
@@ -151,7 +156,7 @@
  }
  function raceText(plan) {
   var p=plan||{};
-  var lines=[p.title,p.date+' '+p.start+' · '+(p.status==='approved'?'Approvato dal coach':'Bozza da concordare')];
+  var lines=[p.title,p.date+' '+p.start+' · '+(p.status==='approved'?'Approvato dal coach':'Bozza da concordare')+' · '+racePriorityText(p.priority)];
   if(p.before)lines.push('Prima della partenza',p.before);
   list(p.rows).forEach(function(r){lines.push('+'+r.minute+' min · '+r.product+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé'));});
   if(p.recovery)lines.push('Recupero',p.recovery);
@@ -162,7 +167,7 @@
  /* Confronto delle versioni del piano gara: il piano in uso e le copie
     precedenti (`history`), dalla prima all'ultima. Non inventa quello che una
     copia vecchia non ha e non modifica niente. */
- var RACE_VERSION_LABELS={title:'Titolo',date:'Data',start:'Partenza',before:'Prima della partenza',recovery:'Recupero',note:'Indicazioni',nutritionNote:'Nota nutrizionale'};
+ var RACE_VERSION_LABELS={title:'Titolo',date:'Data',start:'Partenza',priority:'Priorità',before:'Prima della partenza',recovery:'Recupero',note:'Indicazioni',nutritionNote:'Nota nutrizionale'};
  function raceClip(value,max){var text=String(value==null?'':value);return text.length>max?text.slice(0,max)+'…':text;}
  function raceRow(row){var r=row&&typeof row==='object'?row:{};return {minute:Number(r.minute)||0,product:String(r.product||''),carbs:Number(r.carbs)||0,fluid:Number(r.fluid)||0,place:String(r.place||'')};}
  function raceRowText(row){var r=raceRow(row);return '+' + r.minute+' min · '+(r.product||'Rifornimento')+' · '+r.carbs+' g carboidrati · '+r.fluid+' ml · '+(r.place||'con sé');}
@@ -201,6 +206,8 @@
    var before=versions[i-1],after=versions[i],version=Number(after.version)||0,changes=[];
    Object.keys(RACE_VERSION_LABELS).forEach(function(field){
     var from=String(before[field]==null?'':before[field]),to=String(after[field]==null?'':after[field]);
+    /* Una versione vecchia senza priorità vale B, come oggi: niente falso cambio. */
+    if(field==='priority'){from=racePriority(from);to=racePriority(to);}
     if(from===to)return;
     changes.push({field:field,label:RACE_VERSION_LABELS[field],from:raceClip(from,300)||'—',to:raceClip(to,300)||'—'});
    });
@@ -348,5 +355,5 @@
    line('Green-Score',rows.map(function(row){return '<td>'+(row.greenScore?esc(row.greenScore):'—')+'</td>';}))+
    '</tbody></table></div>';
  }
- return {FOCUS:FOCUS,focusProgress:focusProgress,medals:medals,mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap,FOOD_ALLERGENS:FOOD_ALLERGENS,foodHasAllergen:foodHasAllergen,filterFoodResults:filterFoodResults,foodComparisonRows:foodComparisonRows,foodComparisonHtml:foodComparisonHtml};
+ return {FOCUS:FOCUS,focusProgress:focusProgress,medals:medals,mealForHour:mealForHour,quickChips:quickChips,yesterdayMeal:yesterdayMeal,pilot:pilot,isDate:isDate,RACE_PRIORITY_LABELS:RACE_PRIORITY_LABELS,racePriority:racePriority,racePriorityText:racePriorityText,days:days,week:week,summary:summary,attention:attention,attentionQueue:attentionQueue,quality:quality,cleanDish:cleanDish,cleanRace:cleanRace,raceText:raceText,raceRowText:raceRowText,raceVersionDiffs:raceVersionDiffs,weightDrop7:weightDrop7,restingHrJump:restingHrJump,checkinGap:checkinGap,FOOD_ALLERGENS:FOOD_ALLERGENS,foodHasAllergen:foodHasAllergen,filterFoodResults:filterFoodResults,foodComparisonRows:foodComparisonRows,foodComparisonHtml:foodComparisonHtml};
 });
