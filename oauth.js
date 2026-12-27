@@ -763,6 +763,201 @@ function garminTokenExpiry(token, nowSeconds) {
   return now + 6 * 3600;
 }
 
+/* ---------------- Garmin Connect Personal: dati di recupero ---------------- */
+/* Body Battery, stress, idratazione, SpO2 e ciclo mestruale sono letti con le
+   risposte difensive: un campo o una risposta assente resta vuoto, non diventa
+   zero, e il ciclo non ferma la sincronizzazione se Garmin non lo espone. */
+const GARMIN_HEALTH_PATHS = {
+  bodyBattery: '/wellness-service/wellness/bodyBattery/reports/daily',
+  stress: '/usersummary-service/stats/stress/daily',
+  hydration: '/usersummary-service/stats/hydration/daily',
+  spo2: '/wellness-service/wellness/daily/spo2',
+  menstrualCycle: '/periodichealth-service/menstrualcycle/calendar',
+  menstrualDay: '/periodichealth-service/menstrualcycle/dayview'
+};
+
+function garminHealthRequest(kind, accessToken, options) {
+  if (!accessToken) return { ok: false, error: 'token Garmin assente: ricollega la chiave personale' };
+  const opts = options || {};
+  const base = PROVIDERS.garmin.apiBase;
+  const path = GARMIN_HEALTH_PATHS[kind];
+  if (!path) return { ok: false, error: 'dato Garmin sconosciuto' };
+  const start = String(opts.startDate || opts.date || '');
+  const end = String(opts.endDate || opts.date || start);
+  const date = String(opts.date || end);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { ok: false, error: 'data Garmin non valida' };
+  }
+  let url = base + path;
+  if (kind === 'bodyBattery') url += '?startDate=' + encodeURIComponent(start) + '&endDate=' + encodeURIComponent(end);
+  else if (kind === 'stress' || kind === 'hydration' || kind === 'menstrualCycle') url += '/' + start + '/' + end;
+  else if (kind === 'spo2') url += '/' + date;
+  else if (kind === 'menstrualDay') url += '/' + date + '?todayDate=' + encodeURIComponent(date);
+  return {
+    ok: true,
+    url: url,
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' }
+  };
+}
+
+function garminNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
+function garminPick(obj, keys) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  for (let i = 0; i < keys.length; i += 1) {
+    const value = obj[keys[i]];
+    if (value !== undefined && value !== null && value !== '') return value;
+  }
+  return undefined;
+}
+
+function garminDay(value) {
+  const text = String(value || '');
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : '';
+}
+
+function garminArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const keys = ['data', 'values', 'items', 'records', 'results', 'dailySummaries', 'cycleSummaries', 'cycles', 'menstrualCycles', 'days'];
+  for (let i = 0; i < keys.length; i += 1) {
+    if (Array.isArray(payload[keys[i]])) return payload[keys[i]];
+  }
+  return [];
+}
+
+function garminBodyBatteryHigh(item) {
+  const values = garminPick(item, ['bodyBatteryValuesArray', 'bodyBatteryValues', 'values']);
+  if (Array.isArray(values)) {
+    let high = null;
+    values.forEach(function (point) {
+      const value = Array.isArray(point)
+        ? garminNumber(point[1])
+        : garminNumber(point && (point.value !== undefined ? point.value : point.bodyBattery));
+      if (value !== null && (high === null || value > high)) high = value;
+    });
+    if (high !== null) return high;
+  }
+  return garminNumber(garminPick(item, ['highest', 'bodyBatteryHighestValue', 'maxValue', 'high', 'charged']));
+}
+
+function garminCycleLengths(item) {
+  const periodLength = garminNumber(garminPick(item, ['periodLength', 'periodLengthDays', 'periodDuration', 'bleedingDuration', 'flowLength']));
+  const cycleLength = garminNumber(garminPick(item, ['cycleLength', 'cycleLengthDays', 'cycleDuration', 'length']));
+  return {
+    periodLength: periodLength !== null && periodLength >= 1 && periodLength <= 20 ? Math.round(periodLength) : null,
+    cycleLength: cycleLength !== null && cycleLength >= 15 && cycleLength <= 90 ? Math.round(cycleLength) : null
+  };
+}
+
+function garminCycleSummaries(payload) {
+  const out = [];
+  garminArray(payload).forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const start = garminDay(garminPick(item, ['startDate', 'cycleStartDate', 'periodStartDate', 'startDateLocal', 'date', 'calendarDate']));
+    if (!start) return;
+    const lengths = garminCycleLengths(item);
+    if (lengths.periodLength === null && lengths.cycleLength === null) return;
+    out.push({ startDate: start, periodLength: lengths.periodLength, cycleLength: lengths.cycleLength });
+  });
+  out.sort(function (a, b) { return a.startDate.localeCompare(b.startDate); });
+  const unique = [];
+  out.forEach(function (row) {
+    if (unique.some(function (seen) { return seen.startDate === row.startDate; })) return;
+    unique.push(row);
+  });
+  return unique.slice(-12);
+}
+
+function garminMenstrualDay(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const src = garminPick(payload, ['daySummary', 'dayView', 'summary', 'currentCycle', 'cycleSummary']) || payload;
+  if (!src || typeof src !== 'object') return null;
+  const cycleDayRaw = garminNumber(garminPick(src, ['cycleDay', 'dayInCycle', 'cycleDayNumber', 'cycleDayOfCycle']));
+  const day = {
+    cycleStartDate: garminDay(garminPick(src, ['cycleStartDate', 'startDate', 'periodStartDate', 'lastPeriodStart'])),
+    cycleDay: cycleDayRaw !== null && cycleDayRaw >= 1 && cycleDayRaw <= 90 ? Math.round(cycleDayRaw) : null,
+    phase: String(garminPick(src, ['phase', 'cyclePhase', 'phaseName', 'cyclePhaseName']) || '').slice(0, 40)
+  };
+  const lengths = garminCycleLengths(src);
+  day.periodLength = lengths.periodLength;
+  day.cycleLength = lengths.cycleLength;
+  if (!day.cycleStartDate && day.cycleDay === null && !day.phase && day.periodLength === null && day.cycleLength === null) return null;
+  return day;
+}
+
+function normalizeGarminHealth(payloads) {
+  const data = payloads && typeof payloads === 'object' ? payloads : {};
+  const byDate = {};
+  function rowFor(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
+    if (!byDate[date]) byDate[date] = { date: date };
+    return byDate[date];
+  }
+  garminArray(data.bodyBattery).forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const date = garminDay(garminPick(item, ['date', 'calendarDate', 'summaryDate', 'startTimestampLocal']));
+    const row = rowFor(date);
+    if (!row) return;
+    const high = garminBodyBatteryHigh(item);
+    if (high !== null && high >= 0 && high <= 100 && row.bodyBattery === undefined) row.bodyBattery = Math.round(high);
+  });
+  garminArray(data.stress).forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const date = garminDay(garminPick(item, ['calendarDate', 'date', 'summaryDate']));
+    const row = rowFor(date);
+    if (!row) return;
+    const avg = garminNumber(garminPick(item, ['avgStressLevel', 'averageStressLevel', 'stressLevel', 'value', 'avg']));
+    if (avg !== null && avg >= 0 && avg <= 100 && row.stress === undefined) row.stress = Math.round(avg);
+  });
+  garminArray(data.hydration).forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const date = garminDay(garminPick(item, ['calendarDate', 'date', 'summaryDate']));
+    const row = rowFor(date);
+    if (!row) return;
+    const ml = garminNumber(garminPick(item, ['valueInML', 'totalIntakeInML', 'intakeInML', 'consumedValueInML', 'value']));
+    if (ml !== null && ml >= 0 && ml <= 15000 && row.hydration === undefined) row.hydration = Math.round(ml / 10) / 100;
+  });
+  (Array.isArray(data.spo2) ? data.spo2 : []).forEach(function (entry) {
+    if (!entry || typeof entry !== 'object') return;
+    const date = garminDay(entry.date);
+    const row = rowFor(date);
+    if (!row) return;
+    const payload = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+    const src = garminPick(payload, ['dailySummary', 'summary']) || payload;
+    const spo2 = garminNumber(garminPick(src, ['averageSpO2', 'averageSpO2Value', 'latestSpO2', 'latestSpO2Value', 'lowestSpO2']));
+    if (spo2 !== null && spo2 >= 70 && spo2 <= 100 && row.spo2 === undefined) row.spo2 = Math.round(spo2);
+  });
+  const rows = Object.keys(byDate).sort().map(function (date) {
+    const row = byDate[date];
+    if (row.bodyBattery === undefined && row.stress === undefined && row.hydration === undefined && row.spo2 === undefined) return null;
+    return row;
+  }).filter(Boolean);
+  const cycles = garminCycleSummaries(data.menstrualCycle);
+  const day = garminMenstrualDay(data.menstrualDay);
+  let cycle = null;
+  if (cycles.length || day) {
+    const latest = cycles.length ? cycles[cycles.length - 1] : null;
+    const lastPeriodStart = (day && day.cycleStartDate) || (latest && latest.startDate) || '';
+    const periodLength = day && day.periodLength !== null ? day.periodLength : (latest ? latest.periodLength : null);
+    const cycleLength = day && day.cycleLength !== null ? day.cycleLength : (latest ? latest.cycleLength : null);
+    cycle = {
+      cycles: cycles,
+      lastPeriodStart: lastPeriodStart,
+      periodLength: periodLength,
+      cycleLength: cycleLength,
+      cycleDay: day ? day.cycleDay : null,
+      phase: day ? day.phase : ''
+    };
+  }
+  return { rows: rows, cycle: cycle };
+}
+
 /* ---------------- nutrizione ---------------- */
 function nutritionSearch(providerKey, options) {
   const provider = PROVIDERS[providerKey];
@@ -957,6 +1152,8 @@ module.exports = {
   normalizeWhoopData,
   garminTokenRequest,
   garminTokenExpiry,
+  garminHealthRequest,
+  normalizeGarminHealth,
   nutritionSearch,
   normalizeFoods,
   randomState,

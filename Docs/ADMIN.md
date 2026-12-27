@@ -637,7 +637,11 @@ chiave API `ohs_sk_…` e, se serve, utente OHS) arrivano sonno, HRV, FC a ripos
 peso, composizione corporea, glicemia e allenamenti con fonte `Open Health
 Sync`, data e data di sincronizzazione, rispettando il consenso per sorgente di
 OHS e senza sovrascrivere i valori manuali; il webhook firmato è facoltativo e
-non servono variabili d’ambiente.
+non servono variabili d’ambiente. Con **Garmin Connect** collegato con la chiave
+personale arrivano anche Body Battery, stress, SpO2, idratazione e, quando
+presenti, i dati del ciclo mestruale con fonte `Garmin` e data dell’ultima
+sincronizzazione, senza sovrascrivere i valori manuali; i dati mancanti restano
+vuoti e la revoca della chiave ferma l’importazione.
 
 ### 14.2 Calendario
 
@@ -777,8 +781,9 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    per singolo atleta e i flussi sono già nel codice.
 4. **Garmin Connect** — l'atleta usa la **chiave personale** del proprio account
    (livello «Personal», gratuito): si incolla in Profilo → Connessioni, viene
-   validata subito e resta cifrata; legge solo i dati di quell'account e scade
-   dopo 30–365 giorni. **COROS** resta un programma partner con approvazione: il
+   validata subito e resta cifrata; legge solo i dati di quell'account (attività
+   e dati di recupero: Body Battery, stress, SpO2, idratazione e, se presenti,
+   ciclo mestruale) e scade dopo 30–365 giorni. **COROS** resta un programma partner con approvazione: il
    flusso è pronto nel codice e si attiva con le credenziali.
 5. **WHOOP** — app di sviluppo gratuita sul WHOOP Developer Dashboard (fino a 10
    atleti senza approvazione), redirect registrato su

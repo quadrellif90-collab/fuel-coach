@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.167.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.168.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -117,7 +117,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Evidenze**: ricerca PubMed/NCBI e libreria salvata; ogni citazione si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota sull'andamento e dal contesto decisionale si ritrova («Evidenze collegate»); il salvataggio per differenza la riconosce dal PMID (F-064)
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin; collegamento a un’istanza **Open Health Sync** (URL, chiave API, webhook firmato) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
+- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a un’istanza **Open Health Sync** (URL, chiave API, webhook firmato) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
@@ -633,6 +633,12 @@ a fallire non venga ritentato a ogni minuto). Sono inclusi tutti i servizi
 collegati, **Garmin compreso**: la sua chiave personale scade, e quando il
 fornitore la rifiuta il pannello chiede di ricrearla invece di ritentare.
 `/api/cron/tick?sync=1` fa lo stesso lavoro per chi non può contare sul timer.
+Dalla chiave personale Garmin arrivano anche Body Battery, stress, SpO2,
+idratazione e, quando l’atleta lo tiene tracciato in Garmin, i dati del ciclo
+mestruale: le misure giornaliere entrano nella scheda Salute con fonte `Garmin`
+e data dell’ultima sincronizzazione senza sovrascrivere i valori inseriti a
+mano, il ciclo compare con fonte e data quando c’è e resta vuoto quando manca,
+e la revoca della chiave ferma la sincronizzazione.
 
 WHOOP (OAuth 2.0, scope `read:recovery read:cycles read:sleep read:workout read:profile offline`)
 richiede anche il **consenso ai dati di salute**: recupero, HRV, FC a riposo,

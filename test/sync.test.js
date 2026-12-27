@@ -186,29 +186,40 @@ test('Garmin: la chiave diventa un token e le attività arrivano normalizzate', 
   const payload = Buffer.from(JSON.stringify({ exp: exp })).toString('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const jwt = 'aaa.' + payload + '.ccc';
-  await withFetch(function (url, init, count) {
-    if (count === 1) {
-      assert.ok(url.indexOf('/personalapitoken-service/personal-api/personal-api-key/token') > 0, url);
+  await withFetch(function (url, init) {
+    if (url.indexOf('/personalapitoken-service/personal-api/personal-api-key/token') > 0) {
       assert.strictEqual(init.headers.Authorization, 'ApiKey chiave-garmin');
       return { ok: true, status: 200, text: async function () { return jwt; } };
     }
-    assert.ok(url.indexOf('/activitylist-service/activities/search/activities') > 0, url);
-    assert.strictEqual(init.headers.Authorization, 'Bearer ' + jwt);
-    return jsonResponse([{
-      activityId: 991,
-      activityName: 'Giro in bici',
-      startTimeLocal: '2026-11-20 07:30:00',
-      activityType: { typeKey: 'cycling' },
-      distance: 42000,
-      duration: 5400,
-      averageHR: 138,
-      maxHR: 171
-    }]);
+    if (url.indexOf('/activitylist-service/activities/search/activities') > 0) {
+      assert.strictEqual(init.headers.Authorization, 'Bearer ' + jwt);
+      return jsonResponse([{
+        activityId: 991,
+        activityName: 'Giro in bici',
+        startTimeLocal: '2026-11-20 07:30:00',
+        activityType: { typeKey: 'cycling' },
+        distance: 42000,
+        duration: 5400,
+        averageHR: 138,
+        maxHR: 171
+      }]);
+    }
+    if (url.indexOf('/wellness-service/wellness/bodyBattery/reports/daily') > 0) return jsonResponse([]);
+    if (url.indexOf('/usersummary-service/stats/stress/daily/') > 0) return jsonResponse([]);
+    if (url.indexOf('/usersummary-service/stats/hydration/daily/') > 0) return jsonResponse([]);
+    if (url.indexOf('/wellness-service/wellness/daily/spo2/') > 0) return jsonResponse({}, 204);
+    if (url.indexOf('/periodichealth-service/menstrualcycle/calendar/') > 0) return jsonResponse([]);
+    if (url.indexOf('/periodichealth-service/menstrualcycle/dayview/') > 0) return jsonResponse({}, 404);
+    assert.fail('indirizzo Garmin inatteso: ' + url);
   }, async function (calls) {
     const result = await connections.syncProvider(ctx, athlete, 'garmin');
     assert.strictEqual(result.ok, true, result.error);
     assert.strictEqual(result.added, 1);
-    assert.strictEqual(calls.length, 2, 'uno scambio e una lettura');
+    assert.ok(calls.length >= 8, 'scambio, attività e dati di recupero');
+    assert.ok(calls.some(function (call) { return call.url.indexOf('/bodyBattery/reports/daily') > 0; }), 'Body Battery');
+    assert.ok(calls.some(function (call) { return call.url.indexOf('/stats/stress/daily/') > 0; }), 'stress');
+    assert.ok(calls.some(function (call) { return call.url.indexOf('/stats/hydration/daily/') > 0; }), 'idratazione');
+    assert.ok(calls.some(function (call) { return call.url.indexOf('/daily/spo2/') > 0; }), 'SpO2');
   });
   const slot = athlete.integrations.garmin;
   assert.strictEqual(secrets.open(slot.sealedToken, process.env), jwt, 'il token resta cifrato');

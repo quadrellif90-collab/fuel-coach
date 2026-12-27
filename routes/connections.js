@@ -26,7 +26,7 @@ const pending = new Map(); /* state -> { provider, athleteId, createdAt } */
 const CONSENT_VERSION = '2026-05';
 
 const CONSENT_TEXT = {
-  training: 'Collegando questo servizio Fuel Coach riceve le tue attività allenanti (data, durata, distanza, battito, potenza, dislivello) e, dove previsto, i dati di benessere (FC a riposo, HRV, sonno). I token restano cifrati sul server; puoi revocare il collegamento quando vuoi e i dati già importati restano nel tuo storico finché non li cancelli.',
+  training: 'Collegando questo servizio Fuel Coach riceve le tue attività allenanti (data, durata, distanza, battito, potenza, dislivello) e, dove previsto, i dati di benessere e salute (FC a riposo, HRV, sonno, Body Battery, stress, saturazione, idratazione e, se presenti, i dati del ciclo mestruale). I token restano cifrati sul server; puoi revocare il collegamento quando vuoi e i dati già importati restano nel tuo storico finché non li cancelli.',
   nutrition: 'Collegando questo servizio Fuel Coach userà le tue chiavi personali per cercare alimenti e valori nutrizionali. Le chiavi sono cifrate sul server e non vengono mai inviate al browser; la ricerca invia al servizio solo il testo che digiti.',
   messaging: 'Collegando questo servizio Fuel Coach invierà i promemoria e i messaggi del coach all’indirizzo che indichi. Puoi revocare il collegamento quando vuoi.'
 };
@@ -402,6 +402,172 @@ async function garminAccessToken(ctx, slot) {
   }
 }
 
+/* ---------------- sincronizzazione Garmin ---------------- */
+async function garminFetchJson(request) {
+  const response = await fetch(request.url, {
+    method: request.method || 'GET',
+    headers: request.headers || {},
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  const text = await response.text().catch(function () { return ''; });
+  let payload = {};
+  if (text) {
+    try { payload = JSON.parse(text); } catch (e) { payload = {}; }
+  }
+  return { ok: response.ok, status: response.status, payload: payload };
+}
+
+function garminHealthDays(since, now) {
+  const endMs = Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z');
+  let startMs = Date.parse(new Date(Number(since) || now).toISOString().slice(0, 10) + 'T00:00:00Z');
+  const minStart = endMs - 29 * 86400000;
+  if (!isFinite(startMs) || startMs < minStart) startMs = minStart;
+  const days = [];
+  for (let cursor = startMs; cursor <= endMs && days.length < 31; cursor += 86400000) {
+    days.push(new Date(cursor).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+/* Body Battery, stress, idratazione e SpO2 degli ultimi giorni. Una risposta
+   204/404 è un giorno senza dati, non un errore. */
+async function fetchGarminHealth(accessToken, since, now) {
+  const days = garminHealthDays(since, now);
+  if (!days.length) return { payloads: { bodyBattery: [], stress: [], hydration: [], spo2: [], menstrualCycle: null, menstrualDay: null } };
+  const startDate = days[0];
+  const endDate = days[days.length - 1];
+  const payloads = { bodyBattery: [], stress: [], hydration: [], spo2: [], menstrualCycle: null, menstrualDay: null };
+  const rangeKinds = ['bodyBattery', 'stress', 'hydration'];
+  for (let i = 0; i < rangeKinds.length; i += 1) {
+    const kind = rangeKinds[i];
+    const request = oauthBook.garminHealthRequest(kind, accessToken, { startDate: startDate, endDate: endDate });
+    if (!request.ok) return { error: request.error, needsReauth: true };
+    const result = await garminFetchJson(request);
+    if (result.ok) payloads[kind] = result.payload;
+    else if (result.status !== 204 && result.status !== 404) {
+      const expired = result.status === 401 || result.status === 403;
+      return {
+        error: 'Garmin salute: HTTP ' + result.status + (expired ? ': autorizzazione scaduta o revocata' : ''),
+        needsReauth: expired
+      };
+    }
+  }
+  for (let i = 0; i < days.length; i += 1) {
+    const request = oauthBook.garminHealthRequest('spo2', accessToken, { date: days[i] });
+    if (!request.ok) return { error: request.error, needsReauth: true };
+    const result = await garminFetchJson(request);
+    if (result.ok) payloads.spo2.push({ date: days[i], payload: result.payload });
+    else if (result.status !== 204 && result.status !== 404) {
+      const expired = result.status === 401 || result.status === 403;
+      return {
+        error: 'Garmin SpO2: HTTP ' + result.status + (expired ? ': autorizzazione scaduta o revocata' : ''),
+        needsReauth: expired
+      };
+    }
+  }
+  /* Il ciclo mestruale c’è solo se l’atleta lo tiene tracciato in Garmin: una
+     risposta mancante o un errore qui non fermano la sincronizzazione. */
+  try {
+    const cycleStart = new Date(Date.parse(endDate + 'T00:00:00Z') - 89 * 86400000).toISOString().slice(0, 10);
+    const calendarRequest = oauthBook.garminHealthRequest('menstrualCycle', accessToken, { startDate: cycleStart, endDate: endDate });
+    if (calendarRequest.ok) {
+      const calendar = await garminFetchJson(calendarRequest);
+      if (calendar.ok) payloads.menstrualCycle = calendar.payload;
+    }
+    const dayRequest = oauthBook.garminHealthRequest('menstrualDay', accessToken, { date: endDate });
+    if (dayRequest.ok) {
+      const dayview = await garminFetchJson(dayRequest);
+      if (dayview.ok) payloads.menstrualDay = dayview.payload;
+    }
+  } catch (e) { /* il ciclo mestruale è un di più */ }
+  return { payloads: payloads };
+}
+
+async function syncGarmin(ctx, athlete, slot, accessToken, since) {
+  const now = Date.now();
+  try {
+    const request = oauthBook.activityRequest('garmin', {
+      accessToken: accessToken,
+      since: since,
+      sinceDate: new Date(Number(since) || now - 30 * 86400000).toISOString().slice(0, 10)
+    });
+    if (!request.ok) {
+      const reauth = /token/i.test(String(request.error));
+      slot.error = request.error;
+      slot.needsReauth = reauth;
+      await ctx.save();
+      return { provider: 'garmin', ok: false, error: request.error, needsReauth: reauth };
+    }
+    const response = await fetch(request.url, {
+      method: request.method || 'GET',
+      headers: request.headers || {},
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    const text = await response.text().catch(function () { return ''; });
+    if (!response.ok) {
+      const expired = response.status === 401 || response.status === 403;
+      const limited = response.status === 429;
+      slot.needsReauth = expired;
+      slot.error = 'HTTP ' + response.status +
+        (expired ? ': autorizzazione scaduta o revocata' : (limited ? ': troppe richieste, riprova tra qualche minuto' : ''));
+      await ctx.save();
+      return { provider: 'garmin', ok: false, error: slot.error, needsReauth: expired, rateLimited: limited };
+    }
+    let payload = {};
+    try { payload = JSON.parse(text || '{}'); } catch (e) { payload = {}; }
+    const raw = Array.isArray(payload) ? payload : [];
+    const prepared = raw.map(function (item) { return oauthBook.normalizeActivity('garmin', item); }).filter(Boolean);
+    const saved = prepared.length
+      ? await ctx.saveActivities(athlete, 'oauth-garmin', prepared)
+      : { added: 0, total: (athlete.activities || []).length };
+    const health = await fetchGarminHealth(accessToken, since, now);
+    if (health.error) {
+      slot.error = health.error;
+      slot.needsReauth = !!health.needsReauth;
+      await ctx.save();
+      return { provider: 'garmin', ok: false, error: slot.error, needsReauth: !!health.needsReauth, added: saved.added || 0 };
+    }
+    const normalized = oauthBook.normalizeGarminHealth(health.payloads);
+    let metricsImported = 0;
+    let days = 0;
+    if (normalized.rows.length) {
+      if (!Array.isArray(athlete.metrics)) athlete.metrics = [];
+      const merged = healthBook.importRows(athlete.metrics, normalized.rows, 'Garmin', { syncedAt: now });
+      const cleaned = [];
+      merged.metrics.forEach(function (metric) {
+        if (!metric || typeof metric !== 'object') return;
+        if (!metric.id) metric.id = id('hm');
+        if (metric.syncedAt && !metric.at) metric.at = now;
+        cleaned.push(metric);
+      });
+      athlete.metrics = cleaned.length > HEALTH_METRICS_CAP ? cleaned.slice(-HEALTH_METRICS_CAP) : cleaned;
+      metricsImported = merged.report.imported || 0;
+      days = merged.report.days || 0;
+    }
+    if (normalized.cycle) {
+      athlete.menstrualCycle = Object.assign({}, normalized.cycle, { source: 'Garmin', syncedAt: now });
+    }
+    slot.lastSync = now;
+    slot.error = '';
+    slot.needsReauth = false;
+    await ctx.save();
+    ctx.audit('connections.sync', athlete.id, { provider: 'garmin', added: saved.added || 0, metrics: metricsImported });
+    return {
+      provider: 'garmin',
+      ok: true,
+      added: saved.added || 0,
+      total: saved.total || 0,
+      received: prepared.length,
+      metrics: metricsImported,
+      days: days
+    };
+  } catch (e) {
+    slot.error = (e && e.message) || 'Garmin non raggiungibile';
+    await ctx.save();
+    return { provider: 'garmin', ok: false, error: slot.error };
+  }
+}
+
 /* ---------------- sincronizzazione WHOOP ---------------- */
 async function whoopFetchJson(request) {
   const response = await fetch(request.url, {
@@ -767,6 +933,7 @@ async function syncProvider(ctx, athlete, provider) {
   /* Si riprendono gli ultimi 30 giorni la prima volta, poi dall'ultima
      sincronizzazione meno un giorno di margine per i fusi. */
   const since = Number(slot.lastSync) ? Number(slot.lastSync) - 86400000 : (Date.now() - 30 * 86400000);
+  if (provider === 'garmin') return syncGarmin(ctx, athlete, slot, accessToken, since);
   if (provider === 'whoop') return syncWhoop(ctx, athlete, slot, accessToken, since);
   const request = oauthBook.activityRequest(provider, {
     accessToken: accessToken,

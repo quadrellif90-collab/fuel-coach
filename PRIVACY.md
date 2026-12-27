@@ -33,7 +33,9 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
   dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
   WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
-  Connect si collega con la **chiave personale dell'atleta** (solo i suoi dati);
+  Connect si collega con la **chiave personale dell'atleta** (solo i suoi dati;
+  comprende attività, Body Battery, stress, saturazione, idratazione e, se
+  tracciati, i dati del ciclo mestruale);
   Wahoo e TrainingPeaks non hanno connettore diretto: le attività si importano
   come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
 - Le **sedute pianificate** partono solo se l'atleta lo chiede, con la sua chiave
@@ -131,7 +133,7 @@ sincronizzazione.
 
 | Servizio | Dati inviati | Dati ricevuti |
 |---|---|---|
-| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
+| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
@@ -157,6 +159,11 @@ sincronizzazione.
   il consenso per sorgente e categoria configurato nell’istanza; i dati
   importati restano con fonte `Open Health Sync`, data e data di
   sincronizzazione e non sovrascrivono i valori inseriti a mano.
+- **Garmin** con la chiave personale importa anche Body Battery, stress,
+  saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
+  con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a
+  mano non vengono sovrascritti e la revoca della chiave ferma la
+  sincronizzazione.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

@@ -191,7 +191,7 @@
     if (slot && slot.connected) {
       var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
       return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
-        '<div class="health-meta">attività e dati di salute del tuo account · ultima ' + esc(when) + '</div>' +
+        '<div class="health-meta">attività e dati di salute del tuo account (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) con fonte Garmin e data · ultima ' + esc(when) + '</div>' +
         '<div class="health-meta">Le sedute pianificate non passano da qui: partono dal calendario su Intervals.icu.</div>' +
         (slot.error ? '<div class="health-meta connection-error">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
         '</div><div class="health-actions">' +
@@ -203,7 +203,7 @@
       '<div class="health-meta">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
         '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
-      '<div class="health-meta">Serve alle attività e alla salute del tuo account. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
+      '<div class="health-meta">Serve alle attività e alla salute del tuo account: Body Battery, stress, SpO2, idratazione e, se tracciato, il ciclo mestruale entrano nella scheda Salute con fonte Garmin e data. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
       '</div><div class="health-actions connection-key">' +
         '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +

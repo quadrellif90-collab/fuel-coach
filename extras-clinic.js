@@ -277,6 +277,32 @@
         (ohsWhen ? ' · ultima sincronizzazione ' + esc(ohsWhen) : '') +
         (ohs.error ? ' · ' + esc(ohs.error) : '') + '</p>';
     }
+    var garmin = (data.sources && data.sources.garmin) || null;
+    var garminLine = '';
+    if (garmin) {
+      var garminWhen = garmin.lastSync ? new Date(garmin.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      garminLine = '<p class="hint health-note">Garmin Connect · ' + (garmin.connected ? 'collegato' : 'non collegato') +
+        (garminWhen ? ' · ultima sincronizzazione ' + esc(garminWhen) : '') +
+        (garmin.needsReauth ? ' · da ricollegare' : '') +
+        (garmin.error ? ' · ' + esc(garmin.error) : '') + '</p>';
+    }
+    var cycle = data.menstrualCycle || null;
+    var hasCycle = !!(cycle && (cycle.lastPeriodStart || cycle.phase ||
+      (cycle.cycleDay !== null && cycle.cycleDay !== undefined) ||
+      (Array.isArray(cycle.cycles) && cycle.cycles.length)));
+    var cycleLine = '<p class="hint health-note">Ciclo mestruale · nessun dato</p>';
+    if (hasCycle) {
+      var cycleBits = [];
+      if (cycle.lastPeriodStart) cycleBits.push('ultimo inizio ' + cycle.lastPeriodStart);
+      if (cycle.periodLength) cycleBits.push('mestruazioni ' + cycle.periodLength + ' giorni');
+      if (cycle.cycleLength) cycleBits.push('ciclo ' + cycle.cycleLength + ' giorni');
+      if (cycle.cycleDay !== null && cycle.cycleDay !== undefined) cycleBits.push('giorno ' + cycle.cycleDay);
+      if (cycle.phase) cycleBits.push(cycle.phase);
+      var cycleWhen = Number(cycle.syncedAt) ? new Date(Number(cycle.syncedAt)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      cycleLine = '<p class="hint health-note">Ciclo mestruale · ' + esc(cycleBits.join(' · ')) +
+        (cycle.source ? ' · fonte ' + esc(cycle.source) : '') +
+        (cycleWhen ? ' · sincronizzato il ' + esc(cycleWhen) : '') + '</p>';
+    }
 
     return '<section class="card health-card"><div class="card-head"><h2>Panoramica</h2>' +
         ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
@@ -296,6 +322,8 @@
       }).join(' · ') + '</p>' : '') +
       whoopLine +
       ohsLine +
+      garminLine +
+      cycleLine +
       '<div class="health-next">' + nextVisitRow(data) + '</div>' +
     '</section>' +
 
@@ -322,6 +350,9 @@
         fieldRow('Grasso corporeo (%)', 'clinicBodyFat', { num: true, step: '0.1', placeholder: 'es. 18,5' }) +
         fieldRow('Massa magra (kg)', 'clinicLeanMass', { num: true, step: '0.1', placeholder: 'es. 55,0' }) +
         fieldRow('Glicemia (mg/dL)', 'clinicGlucose', { num: true, placeholder: 'es. 92' }) +
+        fieldRow('Body Battery', 'clinicBodyBattery', { num: true, placeholder: 'es. 72' }) +
+        fieldRow('Stress', 'clinicStress', { num: true, placeholder: 'es. 35' }) +
+        fieldRow('Idratazione (L)', 'clinicHydration', { num: true, step: '0.1', placeholder: 'es. 2,0' }) +
       '</div>' +
       '<div class="health-actions-row">' +
         '<button class="btn primary" data-clinic-metric-save="1" data-athlete="' + esc(a.id) + '">Salva misurazione</button>' +
@@ -580,9 +611,12 @@
       strain: readNumber('clinicStrain'),
       bodyFat: readNumber('clinicBodyFat'),
       leanMass: readNumber('clinicLeanMass'),
-      glucose: readNumber('clinicGlucose')
+      glucose: readNumber('clinicGlucose'),
+      bodyBattery: readNumber('clinicBodyBattery'),
+      stress: readNumber('clinicStress'),
+      hydration: readNumber('clinicHydration')
     };
-    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia', 'sleep', 'recovery', 'strain', 'bodyFat', 'leanMass', 'glucose'].some(function (key) { return body[key] !== null; });
+    var filled = ['weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia', 'sleep', 'recovery', 'strain', 'bodyFat', 'leanMass', 'glucose', 'bodyBattery', 'stress', 'hydration'].some(function (key) { return body[key] !== null; });
     if (!filled) { X.toast('Inserisci almeno un valore', true); return; }
     api('POST', '/api/health/metrics', body).then(function () {
       X.toast('Misurazione salvata');
