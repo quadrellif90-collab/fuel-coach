@@ -43,6 +43,27 @@ function rateHit(identity) {
   return true;
 }
 
+/* La stima di un pasto ha un tetto suo: la foto o la descrizione si provano
+   più volte al giorno, senza consumare il tetto delle proposte di piano. */
+const MEAL_RATE = { windowMs: 60 * 60 * 1000, max: 40 };
+const mealHits = new Map();
+
+function mealRateHit(identity) {
+  const key = String(identity || 'anonimo');
+  const now = Date.now();
+  const rows = (mealHits.get(key) || []).filter(at => now - at < MEAL_RATE.windowMs);
+  if (rows.length >= MEAL_RATE.max) {
+    mealHits.set(key, rows);
+    return false;
+  }
+  rows.push(now);
+  mealHits.set(key, rows);
+  if (mealHits.size > 500) {
+    mealHits.forEach((value, name) => { if (!value.some(at => now - at < MEAL_RATE.windowMs)) mealHits.delete(name); });
+  }
+  return true;
+}
+
 function providerHost(baseUrl) {
   try { return new URL(baseUrl).host; } catch (e) { return ''; }
 }
@@ -354,6 +375,62 @@ async function handle(ctx) {
     }
     ctx.audit('ai.key.saved', ctx.identity, { model: next.model, host: providerHost(next.baseUrl), changed: !!apiKey });
     return ctx.json(ctx.res, 200, { ok: true, status: statusFor(role, configFor(ctx), profileOf(ctx)) });
+  }
+
+  /* Stima nutrizionale di un pasto da una foto (piatto, etichetta o menu) o da
+     una descrizione dettata o scritta. L'atleta usa la propria chiave e la
+     risposta propone soltanto voci con alimento, grammi, macro e confidenza:
+     nessun pasto entra nel diario da qui. La foto non si conserva sul server;
+     l'atleta corregge e conferma le voci salvandole dal diario. */
+  if (path === '/api/ai/meal' && method === 'POST') {
+    if (role !== 'atleta') {
+      return ctx.json(ctx.res, 403, { error: 'la stima del pasto si chiede dal proprio diario', code: 'ai-diary-only' });
+    }
+    const body = (await ctx.body(ctx.req)) || {};
+    const brief = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+    const rawImage = String(body.image || '').trim();
+    if (rawImage) {
+      if (rawImage.length > A.MEAL_MAX_IMAGE_CHARS) {
+        return ctx.json(ctx.res, 400, { error: 'la foto è troppo grande: scegline una più piccola', code: 'ai-meal-image' });
+      }
+      if (!/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawImage)) {
+        return ctx.json(ctx.res, 400, { error: 'immagine non valida: serve una foto JPEG, PNG o WebP', code: 'ai-meal-image' });
+      }
+    }
+    if (!brief && !rawImage) {
+      return ctx.json(ctx.res, 400, { error: 'servono una foto o una descrizione del pasto', code: 'ai-meal-empty' });
+    }
+    if (!config.configured) {
+      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore in Profilo → Il mio assistente AI', code: 'ai-not-configured' });
+    }
+    if (!outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore salvato non è più ammesso: sostituiscilo nel tuo profilo', code: 'ai-endpoint-denied' });
+    }
+    const athlete = ctx.athlete(String(ctx.selfId || ''));
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (!mealRateHit(ctx.identity)) return ctx.json(ctx.res, 429, { error: 'troppe stime in un’ora: riprova più tardi', code: 'ai-rate' });
+    if (inFlight >= 3) return ctx.json(ctx.res, 429, { error: 'una richiesta alla volta: riprova tra poco', code: 'ai-busy' });
+    const context = A.buildMealContext(athlete);
+    const messages = A.buildMealMessages({ text: brief, image: rawImage, context: context });
+    inFlight += 1;
+    let answer;
+    try { answer = await ask(config, messages); } finally { inFlight -= 1; }
+    if (answer.error) {
+      return ctx.json(ctx.res, answer.code === 'ai-quota' || answer.code === 'ai-busy' ? 429 : 502, {
+        error: answer.error,
+        code: answer.code
+      });
+    }
+    const parsed = A.parseMealEstimate(answer.content);
+    if (parsed.error) return ctx.json(ctx.res, 422, { error: parsed.error, code: 'ai-invalid-meal' });
+    ctx.audit('ai.meal', String(ctx.selfId || ''), { items: parsed.value.items.length, photo: !!rawImage, unknown: parsed.unknown.length });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      items: parsed.value.items,
+      note: parsed.value.note,
+      unknown: parsed.unknown,
+      source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.MEAL_PROMPT_VERSION }
+    });
   }
 
   if (path === '/api/ai/proposal' && method === 'POST') {

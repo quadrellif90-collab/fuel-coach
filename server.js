@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.169.0';
+let APP_VERSION = '5.170.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -7809,6 +7809,15 @@ async function api(req, res, pathname, searchParams) {
     entry.date = date;
     entry.time = new Date().toISOString().slice(11, 16);
     entry.source = food ? '' : String((external && external.source) || 'esterno');
+    /* La voce arrivata dalla stima dell'assistente (foto, etichetta o voce)
+       resta una stima: si salva solo dopo la conferma dell'atleta e porta il
+       segno `estimated`, con la confidenza proposta quando c'è. */
+    const estimated = !!(flBody && flBody.estimated === true) && !food;
+    if (estimated) {
+      entry.estimated = true;
+      const confidence = Number(flBody && flBody.confidence);
+      if (Number.isFinite(confidence) && confidence >= 0 && confidence <= 1) entry.confidence = Math.round(confidence * 100) / 100;
+    }
     entry.loggedAt = Date.now();
     fla.foodLog = fla.foodLog || [];
     fla.foodLog.push(entry);

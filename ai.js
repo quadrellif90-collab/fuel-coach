@@ -95,6 +95,144 @@ function buildContext(state, athlete, domain) {
   };
 }
 
+/* ---------------- stima di un pasto da foto o descrizione ---------------- */
+/* Il pasto non è un piano: l'assistente propone voci con alimento, grammi,
+   macro e confidenza, e l'atleta le corregge e conferma prima di salvarle nel
+   diario. Nessun pasto entra senza la conferma; qui la logica pura: messaggi
+   per il fornitore (anche con un'immagine) e normalizzazione difensiva. */
+const MEAL_PROMPT_VERSION = 'meal-1';
+const MEAL_MAX_ITEMS = 12;
+const MEAL_MAX_GRAMS = 2000;
+const MEAL_MAX_IMAGE_CHARS = 3000000;
+
+function buildMealContext(athlete) {
+  return {
+    athlete: athlete && athlete.id ? {
+      name: String(athlete.name || ''),
+      goal: String(athlete.goal || ''),
+      weight: Number(athlete.weight) || 0
+    } : null,
+    allergens: nutrition.normalizeAllergens(athlete && athlete.allergens),
+    meals: diary.MEALS.slice()
+  };
+}
+
+function buildMealMessages(input) {
+  const data = input || {};
+  const ctx = data.context || {};
+  const brief = String(data.text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+  const image = String(data.image || '').trim();
+  const rules = [
+    'Sei un assistente che stima i valori nutrizionali di un pasto da una foto (piatto, etichetta o menu) o da una descrizione.',
+    'Proponi, non decidi: l’atleta corregge e conferma le voci prima di salvarle nel diario; nessun pasto entra senza la sua conferma.',
+    'Rispondi esclusivamente con un oggetto JSON valido: nessun testo prima o dopo, nessun commento, nessun blocco di codice.',
+    'Per ogni alimento scrivi name, grams (porzione intera), kcal, p, c, fat (valori dell’intera porzione) e confidence da 0 a 1, più bassa quando la foto o la descrizione sono incerte.',
+    'Non inventare un alimento che non riconosci: ometti la voce e dillo nella nota. Se un dato manca, scegli un valore prudente e spiegalo nella nota.',
+    'Niente consigli medici, diagnosi o integrazione farmacologica.'
+  ].join(' ');
+  const lines = [];
+  lines.push('Ambito: stima nutrizionale di un pasto per il diario dell’atleta.');
+  if (ctx.athlete) {
+    lines.push('Atleta: ' + ctx.athlete.name +
+      (ctx.athlete.weight ? ' · ' + ctx.athlete.weight + ' kg' : '') +
+      (ctx.athlete.goal ? ' · obiettivo ' + ctx.athlete.goal : ''));
+  }
+  lines.push('Pasti ammessi: ' + (ctx.meals || []).join(', ') + '.');
+  if (Array.isArray(ctx.allergens) && ctx.allergens.length) {
+    lines.push('Allergeni dichiarati dall’atleta: ' + ctx.allergens.join(', ') + ' — segnalali nella nota se una voce li contiene.');
+  }
+  lines.push('Descrizione dell’atleta: ' + (brief || 'nessuna descrizione: usa la foto'));
+  lines.push('Schema JSON da restituire: { "items": [ { "name": "nome alimento", "grams": 120, "kcal": 350, "p": 8, "c": 78, "fat": 1, "confidence": 0.6 } ], "note": "cosa è incerto o manca, in una riga" }');
+  const content = image
+    ? [{ type: 'text', text: lines.join('\n') }, { type: 'image_url', image_url: { url: image } }]
+    : lines.join('\n');
+  return [
+    { role: 'system', content: rules },
+    { role: 'user', content: content }
+  ];
+}
+
+function mealNum(value, min, max) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
+}
+
+function mealGrams(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MEAL_MAX_GRAMS, Math.max(1, Math.round(n)));
+}
+
+function mealConfidence(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(Math.max(0, Math.min(1, n)) * 100) / 100;
+}
+
+function cleanMealMacros(row) {
+  const kcal = mealNum(row && row.kcal, 0, 5000);
+  const p = mealNum(row && (row.p !== undefined ? row.p : row.protein), 0, 500);
+  const c = mealNum(row && (row.c !== undefined ? row.c : row.carbs), 0, 500);
+  const fat = mealNum(row && (row.fat !== undefined ? row.fat : row.fats), 0, 500);
+  if (p === null && c === null && fat === null && kcal === null) return null;
+  const protein = p || 0;
+  const carbs = c || 0;
+  const fats = fat || 0;
+  if (!(protein + carbs + fats > 0) && !(kcal > 0)) return null;
+  let calories = kcal === null || kcal <= 0 ? protein * 4 + carbs * 4 + fats * 9 : kcal;
+  if (!(calories > 0)) calories = protein * 4 + carbs * 4 + fats * 9;
+  return {
+    kcal: Math.round(Math.min(5000, Math.max(0, calories))),
+    p: round1(protein),
+    c: round1(carbs),
+    fat: round1(fats)
+  };
+}
+
+/* Propone voci con alimento, grammi, macro dell'intera porzione e confidenza.
+   I valori assenti o fuori scala si scartano (si contano in unknown): nessun
+   valore inventato e nessuna voce senza alimento e grammi. */
+function parseMealEstimate(value) {
+  const parsed = jsonOf(value);
+  const raw = Array.isArray(parsed) ? { items: parsed } : parsed;
+  if (!raw || typeof raw !== 'object') return { error: 'la risposta non è un JSON valido' };
+  const unknown = [];
+  const items = [];
+  (Array.isArray(raw.items) ? raw.items : []).slice(0, MEAL_MAX_ITEMS).forEach(function (row) {
+    if (!row || typeof row !== 'object') return;
+    const name = text(row.name || row.foodName || row.food, 80);
+    if (name.length < 2) return;
+    const gramsPortion = mealGrams(row.grams);
+    if (!gramsPortion) return;
+    const macros = cleanMealMacros(row);
+    if (!macros) { unknown.push(name); return; }
+    if (items.some(function (item) { return normName(item.name) === normName(name); })) return;
+    items.push({
+      name: name,
+      grams: gramsPortion,
+      kcal: macros.kcal,
+      p: macros.p,
+      c: macros.c,
+      fat: macros.fat,
+      confidence: mealConfidence(row.confidence),
+      per100: {
+        kcal: round1(macros.kcal / gramsPortion * 100),
+        p: round1(macros.p / gramsPortion * 100),
+        c: round1(macros.c / gramsPortion * 100),
+        fat: round1(macros.fat / gramsPortion * 100)
+      }
+    });
+  });
+  if (!items.length) return { error: 'la risposta non contiene voci con alimento, grammi e valori stimati' };
+  return {
+    value: { items: items, note: text(raw.note, 400) },
+    unknown: unknown.slice(0, 20)
+  };
+}
+
 function schemaOf(domain) {
   if (domain === 'nutrition') {
     return '{ "title": "nome breve del piano", "load": "riposo|leggero|moderato|intenso|molto|gara", ' +
@@ -621,12 +759,19 @@ module.exports = {
   MAX_SAVED: MAX_SAVED,
   MAX_NEW_FOODS: MAX_NEW_FOODS,
   SPORTS: SPORTS,
+  MEAL_PROMPT_VERSION: MEAL_PROMPT_VERSION,
+  MEAL_MAX_ITEMS: MEAL_MAX_ITEMS,
+  MEAL_MAX_GRAMS: MEAL_MAX_GRAMS,
+  MEAL_MAX_IMAGE_CHARS: MEAL_MAX_IMAGE_CHARS,
   config: config,
   domainsFor: domainsFor,
   allowed: allowed,
   buildContext: buildContext,
   buildMessages: buildMessages,
+  buildMealContext: buildMealContext,
+  buildMealMessages: buildMealMessages,
   parseProposal: parseProposal,
+  parseMealEstimate: parseMealEstimate,
   summary: summary,
   weekStart: weekStart,
   dateForDay: dateForDay,

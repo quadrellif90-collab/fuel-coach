@@ -21,6 +21,9 @@
 
   var RETRY_MS = 30000;
   var cache = { key: '', status: null, proposals: [], brief: null, loaded: false, loading: false, failedAt: 0, busy: false };
+  /* La stima del pasto vive nella scheda Diario: la proposta, la foto scelta e
+     la dettatura restano qui finché l'atleta corregge e conferma (o annulla). */
+  var meal = { items: null, note: '', error: '', busy: false, photo: '', photoName: '', text: '', mealName: '', speaking: false, rec: null };
 
   var LOADS = ['riposo', 'leggero', 'moderato', 'intenso', 'molto', 'gara'];
   var DAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
@@ -290,6 +293,402 @@
     return proposalCard(a);
   }
 
+  /* ---------------- pasto da foto, etichetta o voce ---------------- */
+  var MEAL_NAMES = ['Colazione', 'Spuntino mattina', 'Pranzo', 'Spuntino pomeriggio', 'Cena', 'Spuntino sera'];
+
+  function mealRound1(value) {
+    return Math.round((Number(value) || 0) * 10) / 10;
+  }
+
+  function mealNumberField(label, attr, value, step) {
+    return '<label class="field"><span>' + esc(label) + '</span>' +
+      '<input class="input num" ' + attr + ' type="number" min="0" step="' + step + '" value="' +
+      esc(value === null || value === undefined ? '' : String(value)) + '"></label>';
+  }
+
+  function mealResultHtml() {
+    var parts = '';
+    if (meal.error) parts += '<p class="err" role="alert">' + esc(meal.error) + '</p>';
+    if (meal.items && meal.items.length) {
+      var rows = meal.items.map(function (item, index) {
+        var conf = item.confidence === null || item.confidence === undefined
+          ? 'confidenza non dichiarata'
+          : 'confidenza ' + Math.round(Number(item.confidence) * 100) + '%';
+        return '<div class="ai-meal-row" data-meal-row="' + index + '">' +
+          '<div class="health-row"><div class="health-main"><b>Voce ' + (index + 1) + '</b>' +
+            '<div class="health-meta">' + esc(conf) + '</div></div>' +
+            '<div class="health-chips"><button type="button" class="btn sm ghost danger" data-ai="meal-remove" data-meal-index="' + index + '" aria-label="Togli la voce ' + (index + 1) + '">Togli</button></div></div>' +
+          '<div class="health-form-grid">' +
+            '<label class="field"><span>Alimento</span><input class="input" data-meal-name type="text" maxlength="80" value="' + esc(item.name || '') + '"></label>' +
+            mealNumberField('Grammi', 'data-meal-grams', item.grams, '1') +
+            mealNumberField('kcal', 'data-meal-kcal', item.kcal, '1') +
+            mealNumberField('Proteine (g)', 'data-meal-p', item.p, '0.1') +
+            mealNumberField('Carboidrati (g)', 'data-meal-c', item.c, '0.1') +
+            mealNumberField('Grassi (g)', 'data-meal-fat', item.fat, '0.1') +
+          '</div></div>';
+      }).join('');
+      parts += '<div class="section-title">Voci proposte: correggi e conferma</div>' + rows +
+        '<p class="hint" id="aiMealTotal"></p>' +
+        (meal.note ? '<p class="hint">' + esc(meal.note) + '</p>' : '') +
+        '<div class="health-actions-row">' +
+          '<button type="button" class="btn primary" data-ai="meal-confirm"' + (meal.busy ? ' disabled' : '') + '>Conferma e salva nel diario</button>' +
+          '<button type="button" class="btn ghost" data-ai="meal-cancel">Annulla</button>' +
+        '</div>' +
+        '<p class="hint">La voce salvata porta «stimata, non automatica»: i valori sono una stima dell’assistente e puoi correggerli o eliminarli dal diario.</p>';
+    }
+    return parts;
+  }
+
+  function renderMealResult() {
+    var host = document.getElementById('aiMealResult');
+    if (!host) return;
+    host.innerHTML = mealResultHtml();
+    updateMealTotals();
+  }
+
+  function mealVal(row, attr) {
+    var el = row.querySelector('[' + attr + ']');
+    return el ? String(el.value || '').trim() : '';
+  }
+
+  function collectMealRows() {
+    var host = document.getElementById('aiMealResult');
+    if (!host) return [];
+    var found = host.querySelectorAll('[data-meal-row]');
+    var out = [];
+    Array.prototype.forEach.call(found, function (row, position) {
+      var base = meal.items && meal.items[position] ? meal.items[position] : {};
+      var number = function (attr) { return Number(mealVal(row, attr).replace(',', '.')); };
+      out.push({
+        name: mealVal(row, 'data-meal-name').slice(0, 80),
+        grams: number('data-meal-grams'),
+        kcal: number('data-meal-kcal'),
+        p: number('data-meal-p'),
+        c: number('data-meal-c'),
+        fat: number('data-meal-fat'),
+        confidence: base.confidence === undefined ? null : base.confidence,
+        per100: base.per100 || null
+      });
+    });
+    return out;
+  }
+
+  function updateMealTotals() {
+    var host = document.getElementById('aiMealTotal');
+    if (!host) return;
+    var rows = collectMealRows();
+    var sum = rows.reduce(function (s, r) {
+      s.kcal += Number(r.kcal) || 0; s.p += Number(r.p) || 0; s.c += Number(r.c) || 0; s.fat += Number(r.fat) || 0;
+      return s;
+    }, { kcal: 0, p: 0, c: 0, fat: 0 });
+    host.textContent = rows.length
+      ? 'Totale proposto: ' + Math.round(sum.kcal) + ' kcal · P ' + mealRound1(sum.p) + ' g · C ' + mealRound1(sum.c) + ' g · G ' + mealRound1(sum.fat) + ' g'
+      : '';
+  }
+
+  function setMealBusy(on) {
+    meal.busy = !!on;
+    Array.prototype.forEach.call(document.querySelectorAll('#aiMealCard [data-ai="meal-estimate"], #aiMealCard [data-ai="meal-confirm"]'), function (button) {
+      button.disabled = !!on;
+    });
+    var main = document.querySelector('#aiMealCard [data-ai="meal-estimate"]');
+    if (main) main.textContent = on ? 'L’assistente sta stimando…' : 'Proponi le voci';
+  }
+
+  function fallbackPer100(item) {
+    var grams = Number(item && item.grams) || 0;
+    if (!(grams > 0)) return { kcal: 0, p: 0, c: 0, fat: 0 };
+    return {
+      kcal: mealRound1((Number(item.kcal) || 0) / grams * 100),
+      p: mealRound1((Number(item.p) || 0) / grams * 100),
+      c: mealRound1((Number(item.c) || 0) / grams * 100),
+      fat: mealRound1((Number(item.fat) || 0) / grams * 100)
+    };
+  }
+
+  function mealEstimate() {
+    if (meal.busy) return;
+    var textEl = document.getElementById('aiMealText');
+    var typeEl = document.getElementById('aiMealType');
+    var brief = String((textEl && textEl.value) || '').trim().slice(0, 600);
+    meal.text = brief;
+    var mealName = typeEl && MEAL_NAMES.indexOf(typeEl.value) >= 0 ? typeEl.value : '';
+    if (mealName) meal.mealName = mealName;
+    if (!brief && !meal.photo) { toast('Scegli una foto o scrivi cosa hai mangiato', true); return; }
+    if (!mealName) { toast('Scegli il tipo di pasto', true); return; }
+    meal.error = '';
+    setMealBusy(true);
+    var payload = { text: brief };
+    if (meal.photo) payload.image = meal.photo;
+    api('POST', '/api/ai/meal', payload).then(function (res) {
+      setMealBusy(false);
+      var items = res && Array.isArray(res.items) ? res.items : [];
+      meal.items = items.map(function (item) {
+        return {
+          name: String(item.name || ''),
+          grams: Number(item.grams) || 0,
+          kcal: Number(item.kcal) || 0,
+          p: Number(item.p) || 0,
+          c: Number(item.c) || 0,
+          fat: Number(item.fat) || 0,
+          confidence: item.confidence === undefined ? null : item.confidence,
+          per100: item.per100 && typeof item.per100 === 'object' ? item.per100 : fallbackPer100(item)
+        };
+      });
+      meal.note = res && res.note ? String(res.note) : '';
+      if (!meal.items.length) meal.error = 'L’assistente non ha proposto voci utilizzabili: riprova o scrivi più dettagli.';
+      renderMealResult();
+      if (meal.items.length) toast('Voci proposte: correggile e conferma tu');
+    }).catch(function (error) {
+      setMealBusy(false);
+      meal.error = (error && (error.message || error.error)) || 'Stima non riuscita';
+      renderMealResult();
+      toast(meal.error, true);
+    });
+  }
+
+  function mealRemove(index) {
+    var rows = collectMealRows();
+    if (!rows.length) return;
+    rows.splice(index, 1);
+    meal.items = rows.length ? rows : null;
+    if (!meal.items) meal.note = '';
+    renderMealResult();
+  }
+
+  function mealCancel() {
+    meal.items = null;
+    meal.note = '';
+    meal.error = '';
+    renderMealResult();
+  }
+
+  /* Correggere i grammi riscala i macro dalla base per 100 g della proposta:
+     i valori mostrati seguono sempre la dose, e l'atleta può cambiarli a mano. */
+  function mealScaleRow(target) {
+    var row = target.closest ? target.closest('[data-meal-row]') : null;
+    var index = row ? Number(row.getAttribute('data-meal-row')) : -1;
+    var base = meal.items && index >= 0 && meal.items[index] ? meal.items[index].per100 : null;
+    var grams = Number(String(target.value || '').replace(',', '.'));
+    if (!base || !row || !isFinite(grams) || grams <= 0) return;
+    var set = function (attr, value) {
+      var el = row.querySelector('[' + attr + ']');
+      if (el) el.value = String(value);
+    };
+    set('data-meal-kcal', Math.round((Number(base.kcal) || 0) * grams / 100));
+    set('data-meal-p', mealRound1((Number(base.p) || 0) * grams / 100));
+    set('data-meal-c', mealRound1((Number(base.c) || 0) * grams / 100));
+    set('data-meal-fat', mealRound1((Number(base.fat) || 0) * grams / 100));
+  }
+
+  function mealConfirm() {
+    if (meal.busy) return;
+    var typeEl = document.getElementById('aiMealType');
+    var mealName = typeEl && MEAL_NAMES.indexOf(typeEl.value) >= 0 ? typeEl.value : '';
+    if (!mealName) { toast('Scegli il tipo di pasto', true); return; }
+    var rows = collectMealRows();
+    meal.items = rows;
+    if (!rows.length) { toast('Nessuna voce da salvare', true); return; }
+    for (var i = 0; i < rows.length; i += 1) {
+      var row = rows[i];
+      var okRow = row.name && row.name.length >= 2 && isFinite(row.grams) && row.grams > 0 && row.grams <= 2000 &&
+        isFinite(row.kcal) && row.kcal >= 0 && row.kcal <= 5000 &&
+        isFinite(row.p) && row.p >= 0 && row.p <= 500 &&
+        isFinite(row.c) && row.c >= 0 && row.c <= 500 &&
+        isFinite(row.fat) && row.fat >= 0 && row.fat <= 500;
+      if (!okRow) { toast('Controlla alimento, grammi e valori della voce ' + (i + 1), true); return; }
+    }
+    meal.error = '';
+    setMealBusy(true);
+    var saved = 0;
+    var chain = Promise.resolve();
+    rows.forEach(function (row) {
+      chain = chain.then(function () {
+        /* Il diario vuole i valori dell'alimento per 100 g (come per i
+           database esterni): dalla porzione corretta si ricava la base. */
+        var grams = Number(row.grams) || 0;
+        var per100 = {
+          kcal: mealRound1(row.kcal / grams * 100),
+          p: mealRound1(row.p / grams * 100),
+          c: mealRound1(row.c / grams * 100),
+          fat: mealRound1(row.fat / grams * 100)
+        };
+        return api('POST', '/api/food-log', {
+          foodId: '',
+          grams: row.grams,
+          meal: mealName,
+          date: FC.util.today(),
+          estimated: true,
+          confidence: row.confidence,
+          external: { name: row.name, kcal: per100.kcal, p: per100.p, c: per100.c, fat: per100.fat, source: 'stima AI' }
+        }).then(function (res) {
+          saved += 1;
+          if (res && res.athleteId && FC.acceptProduct) FC.acceptProduct(res);
+        });
+      });
+    });
+    chain.then(function () {
+      setMealBusy(false);
+      meal.items = null; meal.note = ''; meal.photo = ''; meal.photoName = ''; meal.text = '';
+      renderMealResult();
+      var textEl = document.getElementById('aiMealText');
+      if (textEl) textEl.value = '';
+      var preview = document.getElementById('aiMealPhotoPreview');
+      if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+      var photoState = document.getElementById('aiMealPhotoState');
+      if (photoState) photoState.textContent = 'Nessuna foto scelta (facoltativa).';
+      var clear = document.getElementById('aiMealPhotoClear');
+      if (clear) clear.hidden = true;
+      toast(saved + (saved === 1 ? ' voce salvata nel diario' : ' voci salvate nel diario') + ' · stima AI, valori stimati non automatici');
+      if (FC.util.render) FC.util.render();
+    }).catch(function (error) {
+      setMealBusy(false);
+      meal.error = (error && (error.message || error.error)) || 'Salvataggio non riuscito: riprova';
+      renderMealResult();
+      toast(meal.error, true);
+      if (saved && FC.util.render) FC.util.render();
+    });
+  }
+
+  function mealDictate() {
+    var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) { toast('Dettatura non disponibile in questo browser: scrivi la descrizione', true); return; }
+    var button = document.getElementById('aiMealDictate');
+    if (meal.speaking && meal.rec) {
+      try { meal.rec.stop(); } catch (e) { /* già ferma */ }
+      return;
+    }
+    try {
+      var rec = new Recognition();
+      rec.lang = 'it-IT';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      meal.rec = rec;
+      meal.speaking = true;
+      if (button) { button.setAttribute('aria-pressed', 'true'); button.textContent = 'Ferma dettatura'; }
+      rec.onresult = function (event) {
+        var said = '';
+        try { said = String(event.results[0][0].transcript || '').trim(); } catch (e) { said = ''; }
+        if (!said) return;
+        var field = document.getElementById('aiMealText');
+        if (!field) return;
+        var current = String(field.value || '').trim();
+        field.value = (current ? current + ' ' : '') + said;
+        meal.text = field.value.slice(0, 600);
+      };
+      rec.onerror = function () { toast('Dettatura non riuscita: scrivi la descrizione', true); };
+      rec.onend = function () {
+        meal.speaking = false;
+        meal.rec = null;
+        var current = document.getElementById('aiMealDictate');
+        if (current) { current.setAttribute('aria-pressed', 'false'); current.textContent = 'Detta la descrizione'; }
+      };
+      rec.start();
+    } catch (error) {
+      meal.speaking = false;
+      meal.rec = null;
+      toast('Dettatura non disponibile in questo browser: scrivi la descrizione', true);
+    }
+  }
+
+  function clearMealPhoto() {
+    meal.photo = '';
+    meal.photoName = '';
+    var preview = document.getElementById('aiMealPhotoPreview');
+    if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+    var stateEl = document.getElementById('aiMealPhotoState');
+    if (stateEl) stateEl.textContent = 'Nessuna foto scelta (facoltativa).';
+    var clear = document.getElementById('aiMealPhotoClear');
+    if (clear) clear.hidden = true;
+  }
+
+  /* La foto si riduce nel browser prima di partire: il server accetta fino a
+     4 MB e una foto intera del telefono non passerebbe. */
+  function fitMealPhoto(dataUrl, done) {
+    var image = new Image();
+    image.onload = function () {
+      try {
+        var max = 1280;
+        var w = image.naturalWidth || image.width || 1;
+        var h = image.naturalHeight || image.height || 1;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { done(dataUrl); return; }
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        var jpeg = canvas.toDataURL('image/jpeg', 0.82);
+        done(jpeg && /^data:image\/jpeg/.test(jpeg) && jpeg.length < dataUrl.length ? jpeg : dataUrl);
+      } catch (e) { done(dataUrl); }
+    };
+    image.onerror = function () { done(dataUrl); };
+    image.src = dataUrl;
+  }
+
+  function readMealPhoto(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(String(file.type || ''))) { toast('Scegli una foto (JPEG, PNG o WebP)', true); input.value = ''; return; }
+    if (file.size > 15 * 1024 * 1024) { toast('Foto troppo grande: il limite è 15 MB', true); input.value = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var dataUrl = String(event.target.result || '');
+      fitMealPhoto(dataUrl, function (ready) {
+        if (ready.length > 2800000) { toast('Foto troppo grande: scegline una più piccola', true); return; }
+        meal.photo = ready;
+        meal.photoName = String(file.name || 'foto').slice(0, 80);
+        var stateEl = document.getElementById('aiMealPhotoState');
+        if (stateEl) stateEl.textContent = 'Foto pronta: ' + meal.photoName + ' · ' + Math.max(1, Math.round(ready.length * 0.75 / 1024)) + ' KB';
+        var preview = document.getElementById('aiMealPhotoPreview');
+        if (preview) { preview.src = ready; preview.hidden = false; }
+        var clear = document.getElementById('aiMealPhotoClear');
+        if (clear) clear.hidden = false;
+      });
+    };
+    reader.onerror = function () { toast('Foto non leggibile: riprova', true); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  function mealCard(a) {
+    if (!a) return '';
+    if (cache.key !== a.id) reset(a.id);
+    if (!cache.loaded && !cache.loading && (!cache.failedAt || Date.now() - cache.failedAt >= RETRY_MS)) load(a.id);
+    var status = cache.status;
+    var configured = !!(status && status.configured);
+    var suggested = (window.FCProductBook && typeof window.FCProductBook.mealForHour === 'function')
+      ? window.FCProductBook.mealForHour(new Date().getHours()) : 'Pranzo';
+    var chosen = MEAL_NAMES.indexOf(meal.mealName) >= 0 ? meal.mealName : suggested;
+    var canDictate = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    var options = MEAL_NAMES.map(function (name) {
+      return '<option value="' + esc(name) + '"' + (name === chosen ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+    return '<section class="card diary-add ai-meal-card" id="aiMealCard" aria-labelledby="aiMealTitle">' +
+        '<div class="card-head"><div><h2 id="aiMealTitle">Pasto da foto, etichetta o voce</h2>' +
+          '<div class="hint">Foto del piatto, dell’etichetta o del menu, oppure una descrizione dettata o scritta: l’assistente propone le voci con alimento, grammi, macro e confidenza. Le correggi e confermi tu prima di salvare: nessun pasto entra senza conferma e i valori sono stimati, non automatici. La chiave AI è la tua, impostata nel Profilo.</div></div>' +
+          '<span class="chip">' + (status ? (configured ? 'assistente acceso' : 'assistente spento') : 'verifico l’assistente…') + '</span></div>' +
+        '<div class="health-form-grid">' +
+          '<label class="field"><span>Tipo pasto</span><select class="input" id="aiMealType">' + options + '</select></label>' +
+        '</div>' +
+        '<div class="health-actions-row">' +
+          '<label class="btn ghost health-file">Scegli foto<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" id="aiMealPhoto" data-ai-meal-photo></label>' +
+          (canDictate ? '<button type="button" class="btn ghost" id="aiMealDictate" data-ai="meal-dictate" aria-pressed="' + (meal.speaking ? 'true' : 'false') + '">' + (meal.speaking ? 'Ferma dettatura' : 'Detta la descrizione') + '</button>' : '') +
+          '<button type="button" class="btn sm ghost" id="aiMealPhotoClear" data-ai="meal-photo-clear"' + (meal.photo ? '' : ' hidden') + '>Togli foto</button>' +
+        '</div>' +
+        '<div id="aiMealPhotoState" class="hint" role="status">' + esc(meal.photoName ? 'Foto pronta: ' + meal.photoName : 'Nessuna foto scelta (facoltativa).') + '</div>' +
+        '<img class="ai-meal-photo" id="aiMealPhotoPreview" alt="Foto del pasto scelta"' + (meal.photo ? ' src="' + esc(meal.photo) + '"' : ' hidden') + '>' +
+        '<label class="field"><span>Descrizione del pasto</span><textarea class="input" rows="2" maxlength="600" id="aiMealText" data-ai-meal-text placeholder="es. due fette di pane, 100 g di prosciutto crudo, un’arancia">' + esc(meal.text || '') + '</textarea></label>' +
+        (canDictate ? '' : '<p class="hint">Dettatura non disponibile in questo browser: scrivi la descrizione.</p>') +
+        (configured ? '' : '<p class="hint">Assistente spento: senza la chiave non propone voci. <button type="button" class="btn sm ghost" data-x-tab="profilo">Apri il profilo</button></p>') +
+        '<div class="health-actions-row">' +
+          '<button type="button" class="btn primary" data-ai="meal-estimate"' + (meal.busy ? ' disabled' : '') + '>' + (meal.busy ? 'L’assistente sta stimando…' : 'Proponi le voci') + '</button>' +
+        '</div>' +
+        '<div id="aiMealResult" aria-live="polite">' + mealResultHtml() + '</div>' +
+      '</section>';
+  }
+
   function valueOf(selector) {
     var el = document.querySelector(selector);
     return el ? el.value : '';
@@ -454,7 +853,36 @@
     if (action === 'approve' || action === 'reject') {
       event.preventDefault();
       decide(action, el.getAttribute('data-id'));
+      return;
     }
+    if (action === 'meal-estimate') { event.preventDefault(); mealEstimate(); return; }
+    if (action === 'meal-confirm') { event.preventDefault(); mealConfirm(); return; }
+    if (action === 'meal-cancel') { event.preventDefault(); mealCancel(); return; }
+    if (action === 'meal-remove') { event.preventDefault(); mealRemove(Number(el.getAttribute('data-meal-index'))); return; }
+    if (action === 'meal-dictate') { event.preventDefault(); mealDictate(); return; }
+    if (action === 'meal-photo-clear') { event.preventDefault(); clearMealPhoto(); return; }
+  });
+
+  document.addEventListener('input', function (event) {
+    var target = event.target;
+    if (!target) return;
+    if (target.id === 'aiMealText') {
+      meal.text = String(target.value || '').slice(0, 600);
+      return;
+    }
+    if (!target.closest || !target.closest('#aiMealResult')) return;
+    if (target.getAttribute && target.getAttribute('data-meal-grams') !== null) mealScaleRow(target);
+    updateMealTotals();
+  });
+
+  document.addEventListener('change', function (event) {
+    var target = event.target;
+    if (!target) return;
+    if (target.id === 'aiMealType') {
+      if (MEAL_NAMES.indexOf(target.value) >= 0) meal.mealName = target.value;
+      return;
+    }
+    if (target.id === 'aiMealPhoto') readMealPhoto(target);
   });
 
   window.FCAi = {
@@ -465,6 +893,8 @@
     staffCard: staffCard,
     /* Lo spazio dell'atleta: la propria connessione e le proprie proposte. */
     ownCard: ownCard,
+    /* Il pasto da foto, etichetta o voce nel Diario dell'atleta. */
+    mealCard: mealCard,
     reset: reset,
     LOADS: LOADS
   };

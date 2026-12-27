@@ -842,6 +842,7 @@
         FC.util.num1(l.p || 0) + ' · C ' + FC.util.num1(l.c || 0) + ' · G ' + FC.util.num1(l.fat || 0) +
         (l.review ? ' · da rivedere' : '') +
         (l.source ? ' · ' + esc(l.source) : '') +
+        (l.estimated ? ' · stimata, non automatica' : '') +
         (l.coachNote && l.coachNote.text ? ' · <b>dal coach:</b> ' + esc(l.coachNote.text) : '') + '</div></div>' +
         '<div class="diary-entry-amount">' +
         '<input class="input num" type="number" min="1" step="1" value="' + esc(l.grams || 100) + '" data-x-foodlog-grams="' + esc(l.id) + '" aria-label="grammi">' +
@@ -948,8 +949,9 @@
       '</div></section>';
 
     var calendarCard = calendarFeedCard();
+    var mealCard = window.FCAi && typeof window.FCAi.mealCard === 'function' ? window.FCAi.mealCard(a) : '';
 
-    return summary + todayCard + addCard + hydrationCard + importCard + exportCard + calendarCard +
+    return summary + todayCard + mealCard + addCard + hydrationCard + importCard + exportCard + calendarCard +
       (window.FCAssistants ? window.FCAssistants.card(a) : '');
   }
 

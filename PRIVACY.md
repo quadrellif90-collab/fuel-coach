@@ -135,6 +135,7 @@ sincronizzazione.
 |---|---|---|
 | Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
+| Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano o voci stimate (alimento, grammi, macro, confidenza) |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
 
@@ -159,6 +160,12 @@ sincronizzazione.
   il consenso per sorgente e categoria configurato nell’istanza; i dati
   importati restano con fonte `Open Health Sync`, data e data di
   sincronizzazione e non sovrascrivono i valori inseriti a mano.
+- **Pasto da foto o voce**: la foto scelta nel Diario si riduce nel browser e
+  si invia al fornitore AI configurato dall'atleta solo per la stima; il server
+  non la conserva e il registro tiene solo conteggi, senza testo né immagine.
+  Le voci proposte non entrano nel diario finché l'atleta non le corregge e
+  conferma; la voce salvata porta `estimated: true`, la confidenza proposta e la
+  fonte `stima AI`, e si può correggere o eliminare come le altre voci.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a

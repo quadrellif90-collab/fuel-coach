@@ -117,6 +117,15 @@ produzione.
   (`GET /api/admin/ai-connections`, senza chiave, senza maschera e senza modello).
   Le variabili `AI_API_KEY`, `AI_MODEL` e `AI_BASE_URL` non sono più lette dal
   server; senza `FC_SECRET_KEY` la chiave non si salva e la rotta risponde `503`.
+- **Pasto da foto, etichetta o voce**: dal Diario l'atleta chiede la stima con
+  la **propria** chiave o il proprio account (`POST /api/ai/meal`, tetto di 40
+  stime l'ora, solo atleta): il testo e l'eventuale foto (ridotta nel browser,
+  `data:image/...`, fino a 3 milioni di caratteri) vanno al fornitore e la
+  risposta propone voci con alimento, grammi, macro e confidenza, senza salvare
+  niente. La foto non si conserva sul server e il registro `ai.meal` tiene solo
+  conteggi. Solo «Conferma e salva nel diario» scrive le voci con
+  `POST /api/food-log` (`estimated: true`, `confidence`, fonte `stima AI`), che
+  restano modificabili ed eliminabili come le altre.
 - **Collegare il proprio account (OpenRouter)**: nel **proprio profilo**, riquadro
   **Il mio assistente AI**, il pulsante *Collega OpenRouter* porta la persona
   nel proprio account OpenRouter e torna all'app: la chiave la crea la piattaforma
