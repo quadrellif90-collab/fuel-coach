@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const activityAnalysis = require('./activity-analysis.js');
 const PUBMED_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const cache = new Map();
 
@@ -883,20 +884,112 @@ function diaryParse(text, options) {
 
 /* ==================== TCX / CSV / FIT parsing ==================== */
 
+/* Potenza, FC e dislivello di un giro TCX dai suoi trackpoint, quando il
+   file porta la traccia con gli orari. */
+function tcxLapRangeStats(records, startMs, endMs) {
+  var powerSum = 0;
+  var powerCount = 0;
+  var hrSum = 0;
+  var hrCount = 0;
+  var ascent = 0;
+  var lastAlt = null;
+  records.forEach(function (record) {
+    if (record.at < startMs || record.at > endMs) return;
+    if (record.power != null) { powerSum += record.power; powerCount += 1; }
+    if (record.hr != null) { hrSum += record.hr; hrCount += 1; }
+    if (record.altitude != null) {
+      if (lastAlt != null && record.altitude > lastAlt) ascent += record.altitude - lastAlt;
+      lastAlt = record.altitude;
+    }
+  });
+  return {
+    avgPower: powerCount ? Math.round(powerSum / powerCount) : null,
+    avgHr: hrCount ? Math.round(hrSum / hrCount) : null,
+    ascentM: lastAlt == null ? null : Math.round(ascent)
+  };
+}
+
 function parseTcx(xmlText) {
   var activities = [];
   var activityBlocks = xmlText.match(/<Activity[\s\S]*?<\/Activity>/gi) || [];
   activityBlocks.forEach(function (block) {
     var sport = (block.match(/<Activity\s+Sport="([^"]+)"/i) || [])[1] || 'Ride';
     var id = (block.match(/<Id>([^<]+)<\/Id>/i) || [])[1] || '';
-    var totalTimeSec = parseFloat((block.match(/<TotalTimeSeconds>([^<]+)/i) || [])[1] || '0');
-    var distanceM = parseFloat((block.match(/<DistanceMeters>([^<]+)/i) || [])[1] || '0');
-    var calories = parseInt((block.match(/<Calories>([^<]+)/i) || [])[1] || '0', 10);
     var avgHr = parseInt((block.match(/<AverageHeartRateBpm>[\s\S]*?<Value>([^<]+)/i) || [])[1] || '0', 10);
     var maxHr = parseInt((block.match(/<MaximumHeartRateBpm>[\s\S]*?<Value>([^<]+)/i) || [])[1] || '0', 10);
+    var calories = parseInt((block.match(/<Calories>([^<]+)/i) || [])[1] || '0', 10);
+
+    /* I trackpoint portano tempo, distanza, quota, FC e potenza: la traccia
+       si conserva in forma compatta per l’analisi (giri, zone, salite,
+       decoupling). Un TCX senza trackpoint resta un’attività di riepilogo. */
+    var records = [];
+    var tpPattern = /<Trackpoint\b[^>]*>([\s\S]*?)<\/Trackpoint>/gi;
+    var tpMatch;
+    while ((tpMatch = tpPattern.exec(block))) {
+      var body = tpMatch[1] || '';
+      var at = Date.parse(((/<Time>([^<]+)<\/Time>/i.exec(body) || [])[1] || ''));
+      if (!isFinite(at)) continue;
+      var distM = parseFloat((/<DistanceMeters>([^<]+)<\/DistanceMeters>/i.exec(body) || [])[1]);
+      var altM = parseFloat((/<AltitudeMeters>([^<]+)<\/AltitudeMeters>/i.exec(body) || [])[1]);
+      var hrValue = parseInt((/<HeartRateBpm>[\s\S]*?<Value>([^<]+)<\/Value>/i.exec(body) || [])[1], 10);
+      var watts = parseFloat((/<(?:\w+:)?Watts>([^<]+)<\/(?:\w+:)?Watts>/i.exec(body) || [])[1]);
+      records.push({
+        at: at,
+        hr: isFinite(hrValue) ? hrValue : null,
+        power: isFinite(watts) ? Math.round(watts) : null,
+        altitude: isFinite(altM) ? altM : null,
+        distance: isFinite(distM) ? distM / 1000 : null
+      });
+    }
+    records.sort(function (a, b) { return a.at - b.at; });
+    var samples = null;
+    if (records.length >= 2) {
+      var firstAt = records[0].at;
+      samples = activityAnalysis.compressSamples(records.map(function (record) {
+        return {
+          t: (record.at - firstAt) / 1000,
+          hr: record.hr,
+          power: record.power,
+          altitude: record.altitude,
+          distance: record.distance,
+          speed: null
+        };
+      }));
+    }
+
+    var laps = [];
+    var totalLapSeconds = 0;
+    var totalLapDistanceM = 0;
+    var lapBlocks = block.match(/<Lap\b[^>]*>[\s\S]*?<\/Lap>/gi) || [];
+    lapBlocks.forEach(function (lapBlock) {
+      var seconds = parseFloat((/<TotalTimeSeconds>([^<]+)/i.exec(lapBlock) || [])[1] || '0');
+      var distanceM = parseFloat((/<DistanceMeters>([^<]+)/i.exec(lapBlock) || [])[1] || '0');
+      if (!(seconds > 0) && !(distanceM > 0)) return;
+      if (seconds > 0) totalLapSeconds += seconds;
+      if (distanceM > 0) totalLapDistanceM += distanceM;
+      if (!(seconds > 0)) return;
+      var lapAvgHr = parseInt((/<AverageHeartRateBpm>[\s\S]*?<Value>([^<]+)/i.exec(lapBlock) || [])[1] || '0', 10);
+      var startText = (/<Lap\b[^>]*\bStartTime=["']([^"']+)["']/i.exec(lapBlock) || [])[1] || '';
+      var startMs = Date.parse(startText);
+      var stats = isFinite(startMs) && records.length
+        ? tcxLapRangeStats(records, startMs, startMs + seconds * 1000)
+        : { avgPower: null, avgHr: null, ascentM: null };
+      laps.push({
+        minutes: Math.round(seconds / 60 * 10) / 10,
+        distanceKm: distanceM > 0 ? Math.round(distanceM / 10) / 100 : null,
+        avgHr: isFinite(lapAvgHr) && lapAvgHr > 0 ? lapAvgHr : stats.avgHr,
+        avgPower: stats.avgPower,
+        ascentM: stats.ascentM
+      });
+    });
+
+    var totalTimeSec = parseFloat((block.match(/<TotalTimeSeconds>([^<]+)/i) || [])[1] || '0');
+    var distanceM = parseFloat((block.match(/<DistanceMeters>([^<]+)/i) || [])[1] || '0');
+    if (totalLapSeconds > 0) totalTimeSec = totalLapSeconds;
+    if (totalLapDistanceM > 0) distanceM = totalLapDistanceM;
     if (totalTimeSec < 1 && distanceM < 1) return;
     var dateStr = id ? id.slice(0, 10) : '';
-    activities.push({
+    var activity = {
       id: id ? 'tcx_' + id : stableActivityId('tcx', block),
       source: 'TCX',
       name: 'Attività ' + sport,
@@ -911,7 +1004,10 @@ function parseTcx(xmlText) {
       calories: calories || null,
       avgSpeed: null,
       url: ''
-    });
+    };
+    if (laps.length) activity.laps = laps;
+    if (samples) activity.samples = samples;
+    activities.push(activity);
   });
   return activities;
 }
@@ -960,10 +1056,14 @@ function parseCsv(csvText) {
 
 /* File FIT: header, messaggi di definizione e messaggi dati. Si leggono i campi
    della sessione (messaggio globale 18); se manca, distanza e frequenza
-   cardiaca si ricavano dai record (messaggio 20). Le scale seguono il profilo
-   FIT: distanza in centesimi di metro, tempi in millesimi di secondo. */
+   cardiaca si ricavano dai record (messaggio 20). I record portano anche la
+   traccia (tempo, quota, distanza, velocità, potenza) e i giri (messaggio 19)
+   portano durata, distanza, FC media, potenza media e dislivello: servono
+   all’analisi dell’attività. Le scale seguono il profilo FIT: distanza in
+   centesimi di metro, tempi in millesimi di secondo. */
 var FIT_EPOCH_OFFSET_SECONDS = 631065600; /* 1989-12-31T00:00:00Z */
 var FIT_SESSION_MESSAGE = 18;
+var FIT_LAP_MESSAGE = 19;
 var FIT_RECORD_MESSAGE = 20;
 
 function fitSecondsToDate(seconds) {
@@ -991,6 +1091,32 @@ function fitValid(value, size) {
   return value;
 }
 
+/* I record FIT diventano la traccia compatta dell’attività: tempi relativi in
+   secondi, FC, potenza, quota, distanza in km e velocità in km/h. I campi
+   mancanti restano vuoti; senza almeno due istanti non c’è traccia. */
+function fitRecordsToSamples(records) {
+  if (!records || !records.length) return null;
+  var first = null;
+  records.forEach(function (record) {
+    if (record.at == null) return;
+    if (first == null || record.at < first) first = record.at;
+  });
+  if (first == null) return null;
+  var points = [];
+  records.forEach(function (record) {
+    if (record.at == null || record.at < first) return;
+    points.push({
+      t: record.at - first,
+      hr: record.hr != null ? record.hr : null,
+      power: record.power != null ? record.power : null,
+      altitude: record.altitudeM != null ? record.altitudeM : null,
+      distance: record.distanceM != null ? record.distanceM / 1000 : null,
+      speed: record.speedMs != null ? record.speedMs * 3.6 : null
+    });
+  });
+  return activityAnalysis.compressSamples(points);
+}
+
 function parseFitSummary(buffer) {
   var results = [];
   try {
@@ -1009,6 +1135,8 @@ function parseFitSummary(buffer) {
     var recordHrSum = 0;
     var recordHrCount = 0;
     var recordMaxHr = 0;
+    var records = [];
+    var laps = [];
     var offset = 0;
 
     while (offset < data.length) {
@@ -1078,6 +1206,34 @@ function parseFitSummary(buffer) {
           recordHrCount += 1;
           if (values[3] > recordMaxHr) recordMaxHr = values[3];
         }
+        if (values[253] != null && records.length < 100000) {
+          var recAltitude = values[78] != null
+            ? values[78] / 5 - 500
+            : (values[2] != null ? values[2] / 5 - 500 : null);
+          var recSpeed = values[73] != null
+            ? values[73] / 1000
+            : (values[6] != null ? values[6] / 1000 : null);
+          records.push({
+            at: values[253],
+            hr: values[3] != null ? Math.round(values[3]) : null,
+            power: values[7] != null ? Math.round(values[7]) : null,
+            altitudeM: recAltitude,
+            distanceM: values[5] != null ? values[5] / 100 : null,
+            speedMs: recSpeed
+          });
+        }
+      } else if (def.global === FIT_LAP_MESSAGE) {
+        var lapSeconds = values[8] != null ? values[8] / 1000 : (values[7] != null ? values[7] / 1000 : null);
+        var lapDistanceM = values[9] != null ? values[9] / 100 : null;
+        if ((lapSeconds != null && lapSeconds > 0) || (lapDistanceM != null && lapDistanceM > 0)) {
+          laps.push({
+            seconds: lapSeconds,
+            distanceM: lapDistanceM,
+            avgHr: values[14] != null ? Math.round(values[14]) : null,
+            avgPower: values[18] != null ? Math.round(values[18]) : null,
+            ascentM: values[20] != null ? Math.round(values[20]) : null
+          });
+        }
       }
     }
 
@@ -1089,7 +1245,7 @@ function parseFitSummary(buffer) {
     var type = sport === 1 ? 'Run' : (sport === 2 ? 'Ride' : (sport === 5 ? 'Swim' : (sport === 11 ? 'Walk' : 'Activity')));
     var avgHr = (session && session.avgHr) || (recordHrCount ? Math.round(recordHrSum / recordHrCount) : null);
 
-    results.push({
+    var fitActivity = {
       id: stableActivityId('fit', buf),
       source: 'FIT',
       name: 'Attività FIT',
@@ -1104,7 +1260,20 @@ function parseFitSummary(buffer) {
       calories: (session && session.calories) || null,
       avgSpeed: null,
       url: ''
-    });
+    };
+    var fitLaps = laps.map(function (lap) {
+      return {
+        minutes: lap.seconds != null && lap.seconds > 0 ? Math.round(lap.seconds / 60 * 10) / 10 : null,
+        distanceKm: lap.distanceM != null ? Math.round(lap.distanceM / 10) / 100 : null,
+        avgHr: lap.avgHr,
+        avgPower: lap.avgPower,
+        ascentM: lap.ascentM
+      };
+    }).filter(function (lap) { return lap.minutes != null && lap.minutes > 0; });
+    if (fitLaps.length) fitActivity.laps = fitLaps;
+    var fitSamples = fitRecordsToSamples(records);
+    if (fitSamples) fitActivity.samples = fitSamples;
+    results.push(fitActivity);
   } catch (e) {
     /* file non interpretabile: nessuna attività */
   }

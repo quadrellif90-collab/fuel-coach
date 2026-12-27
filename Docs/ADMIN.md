@@ -717,6 +717,16 @@ stesso confronto compare in sola lettura nella scheda «Settimana» dell’atlet
 nel riepilogo settimanale del coach (righe «Pianificato e svolto» e
 «Scostamento»). Leggere il confronto non cambia il piano.
 
+Nella scheda **Allenamenti** dell’atleta e del coach il riquadro «Analisi
+dell’attività» legge un’attività importata e mostra giri e intervalli ripetuti,
+tempo in zone, salite e decoupling aerobico (`activity-analysis.js`). I giri e
+la traccia compatta (al massimo 300 punti) arrivano dai file FIT e TCX
+conservati nell’attività; le sorgenti di solo riepilogo (CSV, sincronizzazioni
+senza traccia) dichiarano cosa manca. Le zone vengono dai test dell’atleta
+(FTP e FC di soglia); senza test o senza i canali necessari il valore resta
+vuoto con la spiegazione. L’analisi è in sola lettura e non modifica
+l’attività.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

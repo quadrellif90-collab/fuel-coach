@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.176.0
+
+- **Analizza intervalli, giri e decoupling**: nuovo `activity-analysis.js` con `compressSamples`, `analyze(activity, { zones })` e `analysisHtml(analysis)`: legge un’attività importata senza modificarla e mostra giri (quelli del file FIT/TCX o, se mancano, uno per chilometro ricavato dalla distanza della traccia), intervalli ripetuti (dai giri o dalla traccia sopra la soglia della zona Soglia del test, 90% della FTP o 94% della FC di soglia, con recupero), tempo in zone (potenza con la FTP o FC con la FC di soglia), salite dalla quota altimetrica (almeno 30 m in un minuto) e decoupling aerobico fra prima e seconda metà (potenza/FC o velocità/FC, almeno 20 minuti); quando i dati non bastano `missing` dice cosa manca e i valori restano vuoti, nessun valore viene inventato.
+- Import: `integrations.js` (`parseFitSummary`, `parseTcx`) conserva giri e una traccia compatta (al massimo 300 punti: tempo, FC, potenza, quota, distanza, velocità dove presenti) dai file FIT (messaggi giro 19 e record 20) e TCX (giri e trackpoint); in TCX durata e distanza sommano i giri. CSV e sorgenti di solo riepilogo restano senza traccia e l’analisi lo dice.
+- Viste: `extras.js` aggiunge «Analisi dell’attività» nella scheda Allenamenti dell’atleta e del coach (`activityAnalysisCard`, scelta dell’attività, sola lettura) con le zone dai test dell’atleta (`physio.trainingZones`); `index.html`, `sw.js`, `server.js` e `Dockerfile` caricano e servono `activity-analysis.js`; `app.css` ha lo stile del riquadro.
+- Prove: nuova `test/activity-analysis.test.js` (giri, intervalli, zone, salite, decoupling, dati mancanti, HTML sicuro e in sola lettura, interfaccia statica), `test/integrations.test.js` esteso (TCX con giri e trackpoint, FIT con giri e record) e `test/schede-atleta.test.js` (riquadro nella scheda Allenamenti).
+
 ## 5.175.0
 
 - **Confronta pianificato e svolto nel calendario**: `calendar.js` aggiunge `trainingComparison(events, from, to, { athleteId, today })` e `comparisonHtml(cmp)`: prendono le occorrenze delle sedute di allenamento del periodo e ne dicono sedute e carico stimato (minuti × intensità del carico, gli stessi pesi della fatica) pianificati, dovuti finora, segnati come fatti, saltati, ancora da segnare e in programma dopo oggi, con lo scostamento rispetto alle sedute attese e l’elenco delle sedute da segnare o saltate; leggono e non modificano niente.

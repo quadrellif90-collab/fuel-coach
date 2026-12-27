@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const activityAnalysis = require('../activity-analysis.js');
 const extras = read('extras.js');
 const product = read('extras-product.js');
 const css = read('app.css');
@@ -198,6 +199,7 @@ function createUi() {
     FC: FC,
     FCProductView: productView,
     FCPhysio: physio,
+    FCActivityAnalysis: activityAnalysis,
     addEventListener: function () {},
     document: document,
     localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }
@@ -328,5 +330,9 @@ test('Allenamenti: grafici del foglio, riepilogo numerico e attività in righe s
   assert.match(html, /<span class="chip">90 min<\/span><span class="chip">42.5 km<\/span><span class="chip">FC 142<\/span><span class="chip ok">piano confermato<\/span>/);
   assert.match(html, /class="activity-name">Lavori in salita<\/b>/);
   assert.match(html, /<span class="chip warn">da adattare<\/span>/);
+  assert.match(html, /Analisi dell’attività/);
+  assert.match(html, /Attività da analizzare/);
+  assert.match(html, /solo riepilogo/);
+  assert.match(html, /mancano i giri del file/);
   assert.doesNotMatch(html, /<table\b/i);
 });

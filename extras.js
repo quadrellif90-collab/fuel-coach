@@ -999,6 +999,7 @@
         '<div class="chart-legend"><span><i class="legend-accent"></i>Fitness</span>' +
         '<span><i class="legend-gold"></i>Fatica</span><span><i class="legend-navy"></i>Forma</span></div>' +
       '</section>' +
+      activityAnalysisCard(a) +
       '<section class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
         '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
@@ -1007,6 +1008,95 @@
       '<section class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="chip">' + activities.length + '</span></div>' +
         (activities.length ? activityRows(activities) : '<div class="empty-box">Nessuna attività sincronizzata: collegate Garmin, Strava o Intervals.icu per vederle qui.</div>') +
       '</section>';
+  }
+
+  /* Analisi dell’attività importata: giri, intervalli ripetuti, tempo in zone,
+     salite e decoupling aerobico. Legge l’attività scelta e i test dell’atleta;
+     non modifica niente e, se i dati non bastano, mostra cosa manca. */
+  function analysisActivities(a) {
+    return (a && Array.isArray(a.activities) ? a.activities : []).filter(function (act) {
+      return act && act.id != null;
+    }).slice().sort(function (x, y) {
+      return String(y.date || '').localeCompare(String(x.date || ''));
+    });
+  }
+
+  function hasActivityTrace(activity) {
+    if (!activity) return false;
+    if (Array.isArray(activity.laps) && activity.laps.length) return true;
+    return !!(activity.samples && Array.isArray(activity.samples.t) && activity.samples.t.length >= 2);
+  }
+
+  function selectedAnalysisActivity(activities) {
+    var wanted = view.analysisActivity ? String(view.analysisActivity) : '';
+    var found = null;
+    if (wanted) {
+      activities.forEach(function (act) { if (!found && String(act.id) === wanted) found = act; });
+    }
+    if (found) return found;
+    var detailed = null;
+    activities.forEach(function (act) {
+      if (!detailed && hasActivityTrace(act)) detailed = act;
+    });
+    return detailed || activities[0] || null;
+  }
+
+  function athleteTrainingZones(a) {
+    var physio = window.FCPhysio;
+    if (!physio || typeof physio.trainingZones !== 'function') return null;
+    var tests = (a && Array.isArray(a.tests) ? a.tests : []).filter(function (test) {
+      return test && test.kind === 'endurance';
+    }).slice().sort(function (x, y) {
+      return String(x.date || '').localeCompare(String(y.date || ''));
+    });
+    var last = tests.length ? tests[tests.length - 1] : null;
+    return physio.trainingZones({
+      ftp: last ? (last.ftp || last.thresholdPower) : null,
+      lthr: last ? last.thresholdHr : null
+    });
+  }
+
+  function analyzeActivity(a, activity) {
+    var book = window.FCActivityAnalysis;
+    if (!book || typeof book.analyze !== 'function') return null;
+    return book.analyze(activity, { zones: athleteTrainingZones(a) });
+  }
+
+  function activityAnalysisCard(a) {
+    var book = window.FCActivityAnalysis;
+    if (!book || typeof book.analysisHtml !== 'function') return '';
+    var activities = analysisActivities(a);
+    if (!activities.length) {
+      return '<section class="card activity-analysis-card" aria-labelledby="activityAnalysisTitle">' +
+        '<div class="card-head"><div><h2 id="activityAnalysisTitle">Analisi dell’attività</h2>' +
+          '<div class="hint">Giri, intervalli ripetuti, tempo in zone, salite e decoupling aerobico dell’attività importata. Sola lettura.</div></div></div>' +
+        '<div class="empty-box">Nessuna attività importata: l’analisi compare quando arriva la prima.</div>' +
+      '</section>';
+    }
+    var selected = selectedAnalysisActivity(activities);
+    var picker = '';
+    if (activities.length > 1) {
+      picker = '<label class="field activity-analysis-pick"><span>Attività da analizzare</span>' +
+        '<select class="input" data-x-analysis-activity="1" data-x-analysis-athlete="' + esc(a.id) + '">' +
+        activities.slice(0, 30).map(function (act) {
+          var label = ((act.date || '') + ' · ' + (act.name || act.sport || act.type || 'Attività')).replace(/^ · /, '');
+          return '<option value="' + esc(act.id) + '"' + (selected && String(act.id) === String(selected.id) ? ' selected' : '') + '>' +
+            esc(label) + '</option>';
+        }).join('') +
+        '</select></label>';
+    } else if (selected) {
+      picker = '<p class="hint activity-analysis-picked">' +
+        esc(((selected.date || '') + ' · ' + (selected.name || selected.sport || selected.type || 'Attività')).replace(/^ · /, '')) + '</p>';
+    }
+    return '<section class="card chart-card activity-analysis-card" aria-labelledby="activityAnalysisTitle">' +
+      '<div class="card-head"><div><h2 id="activityAnalysisTitle">Analisi dell’attività</h2>' +
+        '<div class="hint">Giri, intervalli ripetuti, tempo in zone, salite e decoupling aerobico dell’attività scelta. Sola lettura: se i dati non bastano si dice cosa manca, senza inventare valori.</div></div>' +
+        '<span class="chip">' + (hasActivityTrace(selected) ? 'traccia' : 'solo riepilogo') + '</span></div>' +
+      picker +
+      '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
+        book.analysisHtml(analyzeActivity(a, selected)) +
+      '</div>' +
+    '</section>';
   }
 
   /* Le attività sincronizzate in righe che vanno a capo: data, nome e sport
@@ -1421,7 +1511,7 @@
     '<div class="card"><div class="card-head"><h2>Ultime attività</h2></div>' +
       (rows ? '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Durata</th><th>Distanza</th><th>FC media</th><th>Fonte</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty">Nessuna attività registrata.</div>') +
-    '</div>';
+    '</div>' + activityAnalysisCard(a);
   }
 
   /* Commento del coach su un singolo pasto: resta attaccato a quella voce, e
@@ -2595,6 +2685,19 @@
     if (!t) return;
     if (t.hasAttribute && t.hasAttribute('data-x-food-exclude')) {
       syncFoodFilterControl(t);
+      return;
+    }
+    if (t.hasAttribute && t.hasAttribute('data-x-analysis-activity')) {
+      view.analysisActivity = String(t.value || '');
+      var athleteId = t.getAttribute('data-x-analysis-athlete') || '';
+      var athlete = athleteById(athleteId) || currentAthlete();
+      var host = X.byId('activityAnalysisResult');
+      var activity = athlete
+        ? analysisActivities(athlete).filter(function (row) { return String(row.id) === view.analysisActivity; })[0]
+        : null;
+      if (host && athlete && activity && window.FCActivityAnalysis) {
+        host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity));
+      }
       return;
     }
     if (t.id !== 'xCompareWeek') return;

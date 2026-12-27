@@ -276,6 +276,164 @@ test('mergeActivities: input non validi non producono errori', function () {
   assert.deepStrictEqual(integrations.mergeActivities([{ id: 'a1' }], [null, {}]), [{ id: 'a1' }]);
 });
 
+/* ---- giri e traccia per l’analisi dell’attività ---- */
+const activityAnalysis = require('../activity-analysis.js');
+const physio = require('../physio.js');
+
+function tcxTrackpoint(startMs, seconds, hr, watts, alt, dist) {
+  return '<Trackpoint><Time>' + new Date(startMs + seconds * 1000).toISOString() + '</Time>' +
+    '<DistanceMeters>' + dist + '</DistanceMeters><AltitudeMeters>' + alt + '</AltitudeMeters>' +
+    '<HeartRateBpm><Value>' + hr + '</Value></HeartRateBpm>' +
+    '<Extensions><TPX><Watts>' + watts + '</Watts></TPX></Extensions></Trackpoint>';
+}
+
+test('parseTcx: conserva giri e traccia e l’analisi ne legge zone, salite e tempo', function () {
+  const start = Date.parse('2026-03-15T08:00:00Z');
+  const startIso = new Date(start).toISOString();
+  const secondIso = new Date(start + 600000).toISOString();
+  function track(first, offset) {
+    let out = '';
+    for (let i = 0; i < 5; i += 1) {
+      out += tcxTrackpoint(start, offset + i * 120, first ? 150 : 160, first ? 220 : 200,
+        first ? 300 + i * 10 : 340 + i * 5, first ? i * 500 : 2500 + i * 500);
+    }
+    return out;
+  }
+  const tcx = '<?xml version="1.0"?><TrainingCenterDatabase><Activities>' +
+    '<Activity Sport="Biking"><Id>' + startIso + '</Id>' +
+    '<Lap StartTime="' + startIso + '"><TotalTimeSeconds>600</TotalTimeSeconds><DistanceMeters>2500</DistanceMeters>' +
+      '<Calories>300</Calories><AverageHeartRateBpm><Value>150</Value></AverageHeartRateBpm>' +
+      '<MaximumHeartRateBpm><Value>170</Value></MaximumHeartRateBpm><Track>' + track(true, 0) + '</Track></Lap>' +
+    '<Lap StartTime="' + secondIso + '"><TotalTimeSeconds>600</TotalTimeSeconds><DistanceMeters>2500</DistanceMeters>' +
+      '<Calories>300</Calories><AverageHeartRateBpm><Value>160</Value></AverageHeartRateBpm><Track>' + track(false, 660) + '</Track></Lap>' +
+    '</Activity></Activities></TrainingCenterDatabase>';
+  const acts = integrations.parseTcx(tcx);
+  assert.equal(acts.length, 1);
+  assert.equal(acts[0].duration, 20, 'la durata somma i giri');
+  assert.equal(acts[0].distance, 5, 'la distanza somma i giri');
+  assert.equal(acts[0].laps.length, 2);
+  assert.equal(acts[0].laps[0].minutes, 10);
+  assert.equal(acts[0].laps[0].distanceKm, 2.5);
+  assert.equal(acts[0].laps[0].avgHr, 150);
+  assert.equal(acts[0].laps[0].avgPower, 220);
+  assert.equal(acts[0].laps[0].ascentM, 40);
+  assert.equal(acts[0].laps[1].avgPower, 200);
+  assert.ok(acts[0].samples, 'i trackpoint diventano la traccia compatta');
+  assert.equal(acts[0].samples.t.length, 10);
+  assert.equal(acts[0].samples.t[0], 0);
+  assert.equal(acts[0].samples.hr[0], 150);
+  assert.equal(acts[0].samples.power[0], 220);
+  assert.equal(acts[0].samples.altitude[0], 300);
+  assert.equal(acts[0].samples.distance[0], 0);
+  const analysis = activityAnalysis.analyze(acts[0], { zones: physio.trainingZones({ ftp: 250 }) });
+  assert.equal(analysis.laps.source, 'file');
+  assert.equal(analysis.laps.count, 2);
+  assert.equal(analysis.intervals.reps, 0, 'i giri stanno sotto la soglia della FTP');
+  assert.equal(analysis.zones.basis, 'power');
+  assert.ok(analysis.climbs && analysis.climbs.count === 1, 'la salita si riconosce dalla quota');
+  assert.equal(analysis.climbs.totalAscentM, 60);
+});
+
+function fitDefinition(local, global, fields) {
+  const head = Buffer.alloc(6);
+  head[0] = 0x40 | (local & 0x0f);
+  head[1] = 0;
+  head[2] = 0;
+  head.writeUInt16LE(global, 3);
+  head[5] = fields.length;
+  const defs = Buffer.alloc(fields.length * 3);
+  fields.forEach(function (field, index) {
+    defs[index * 3] = field.num;
+    defs[index * 3 + 1] = field.size;
+    defs[index * 3 + 2] = field.type;
+  });
+  return Buffer.concat([head, defs]);
+}
+
+function fitData(local, size, write) {
+  const buf = Buffer.alloc(1 + size);
+  buf[0] = local & 0x0f;
+  write(buf, 1);
+  return buf;
+}
+
+function makeFitWithLaps() {
+  const parts = [];
+  parts.push(fitDefinition(0, 18, [
+    { num: 9, size: 4, type: 0x86 },
+    { num: 8, size: 4, type: 0x86 },
+    { num: 16, size: 1, type: 0x02 }
+  ]));
+  parts.push(fitData(0, 9, function (buf, offset) {
+    buf.writeUInt32LE(500000, offset); /* 5000 m in centimetri */
+    buf.writeUInt32LE(180000, offset + 4); /* 180 secondi in millisecondi */
+    buf.writeUInt8(150, offset + 8);
+  }));
+  parts.push(fitDefinition(1, 20, [
+    { num: 253, size: 4, type: 0x86 },
+    { num: 3, size: 1, type: 0x02 },
+    { num: 7, size: 1, type: 0x02 },
+    { num: 5, size: 4, type: 0x86 },
+    { num: 2, size: 2, type: 0x84 }
+  ]));
+  const base = 1000000;
+  [
+    { sec: 0, hr: 140, power: 200, dist: 0, alt: 300 },
+    { sec: 60, hr: 150, power: 220, dist: 500, alt: 320 },
+    { sec: 120, hr: 160, power: 240, dist: 1000, alt: 340 }
+  ].forEach(function (point) {
+    parts.push(fitData(1, 12, function (buf, offset) {
+      buf.writeUInt32LE(base + point.sec, offset);
+      buf.writeUInt8(point.hr, offset + 4);
+      buf.writeUInt8(point.power, offset + 5);
+      buf.writeUInt32LE(point.dist * 100, offset + 6);
+      buf.writeUInt16LE((point.alt + 500) * 5, offset + 10);
+    }));
+  });
+  parts.push(fitDefinition(2, 19, [
+    { num: 8, size: 4, type: 0x86 },
+    { num: 9, size: 4, type: 0x86 },
+    { num: 14, size: 1, type: 0x02 },
+    { num: 18, size: 1, type: 0x02 },
+    { num: 20, size: 2, type: 0x84 }
+  ]));
+  parts.push(fitData(2, 12, function (buf, offset) {
+    buf.writeUInt32LE(120000, offset); /* 120 secondi */
+    buf.writeUInt32LE(100000, offset + 4); /* 1000 m */
+    buf.writeUInt8(150, offset + 8);
+    buf.writeUInt8(220, offset + 9);
+    buf.writeUInt16LE(40, offset + 10);
+  }));
+  const body = Buffer.concat(parts);
+  const header = Buffer.alloc(14);
+  header.writeUInt8(14, 0);
+  header.writeUInt8(0x10, 1);
+  header.writeUInt16LE(2100, 2);
+  header.writeUInt32LE(body.length, 4);
+  header.write('.FIT', 8, 'ascii');
+  header.writeUInt16LE(0, 12);
+  return Buffer.concat([header, body]);
+}
+
+test('parseFitSummary: legge giri e record e ne fa una traccia compatta', function () {
+  const acts = integrations.parseFitSummary(makeFitWithLaps());
+  assert.equal(acts.length, 1);
+  assert.equal(acts[0].laps.length, 1);
+  assert.equal(acts[0].laps[0].minutes, 2);
+  assert.equal(acts[0].laps[0].distanceKm, 1);
+  assert.equal(acts[0].laps[0].avgHr, 150);
+  assert.equal(acts[0].laps[0].avgPower, 220);
+  assert.equal(acts[0].laps[0].ascentM, 40);
+  assert.ok(acts[0].samples);
+  assert.deepEqual(Array.from(acts[0].samples.t), [0, 60, 120]);
+  assert.deepEqual(Array.from(acts[0].samples.hr), [140, 150, 160]);
+  assert.deepEqual(Array.from(acts[0].samples.power), [200, 220, 240]);
+  assert.deepEqual(Array.from(acts[0].samples.altitude), [300, 320, 340]);
+  assert.equal(acts[0].samples.distance[0], 0);
+  assert.equal(acts[0].samples.distance[1], 0.5);
+  assert.equal(acts[0].samples.distance[2], 1);
+});
+
 test('intervalsPushEvent manda la seduta con uid e file, come evento sul calendario', async function () {
   const originalFetch = global.fetch;
   let seen = null;

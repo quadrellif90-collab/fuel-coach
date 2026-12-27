@@ -63,7 +63,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.175.0';
+let APP_VERSION = '5.176.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9726,6 +9726,9 @@ const STATIC = {
   '/radar.js': ['radar.js', 'application/javascript; charset=utf-8'],
   '/blood.js': ['blood.js', 'application/javascript; charset=utf-8'],
   '/calendar.js': ['calendar.js', 'application/javascript; charset=utf-8'],
+  /* Analisi dell’attività importata (giri, intervalli, zone, salite e
+     decoupling): le usa la scheda Allenamenti di atleta e coach. */
+  '/activity-analysis.js': ['activity-analysis.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
   '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],
