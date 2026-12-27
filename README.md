@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.168.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.169.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -127,7 +127,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
-- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), BIA e test in sola lettura, traguardi
+- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
 - **Profilo**: dati, canali, **Avvisi su Telegram**, password, uscita
@@ -523,7 +523,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 
 | Area | Cosa c'è |
 |---|---|
-| **Salute** | parametri biometrici con grafici e intervalli, esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
+| **Salute** | parametri biometrici con grafici e intervalli, prontezza sulla baseline personale (HRV, FC a riposo, sonno e check-in sugli ultimi 30 giorni, componenti e dati mancanti dichiarati), esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
 | **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
 | **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); segreti cifrati AES-256-GCM |

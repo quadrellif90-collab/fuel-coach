@@ -66,7 +66,7 @@ test('idratazione e peso escono dai riquadri perché sono nella striscia', funct
   assert.doesNotMatch(oggi, /label: 'Idratazione'/);
   assert.doesNotMatch(oggi, /label: 'Peso'/);
   assert.doesNotMatch(oggi, /weightTile|var hydro\b|weightLog/);
-  assert.match(oggi, /var tiles = messageTile \+ \(freshness \|\| ''\);/);
+  assert.match(oggi, /var tiles = readinessTile\(a\) \+ messageTile \+ \(freshness \|\| ''\);/);
 });
 
 test('i numeri della scheda Oggi si annunciano in una regione viva che cambia da sola', function () {
@@ -173,6 +173,7 @@ function renderOggi() {
   };
   const window = {
     FC: FC,
+    FCHealth: require('../health.js'),
     addEventListener: function () {},
     document: document,
     localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }
@@ -218,6 +219,22 @@ test('la scheda Oggi disegna la striscia, il riepilogo, il piano con il prossimo
   assert.doesNotMatch(out.content, /<span class="tile-label">Idratazione<\/span>/, 'l’idratazione è già nella striscia');
   assert.doesNotMatch(out.content, /<span class="tile-label">Peso<\/span>/, 'il peso è già nella striscia');
   assert.match(out.content, /<span class="tile-label">Dal coach<\/span>/);
+});
+
+test('la scheda Oggi mostra la prontezza con i componenti e i dati mancanti', function () {
+  const ui = renderOggi();
+  const empty = ui.render();
+  assert.match(empty.content, /<span class="tile-label">Prontezza<\/span>/);
+  assert.match(empty.content, /Dati insufficienti per un indice: manca HRV, FC a riposo, Sonno, Check-in/);
+  const baseline = ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'];
+  ui.athlete.metrics = baseline.map(function (date) { return { date: date, hrv: 60, rhr: 50, sleep: 7 }; })
+    .concat([{ date: '2026-12-23', hrv: 72, rhr: 46, sleep: 8 }]);
+  ui.athlete.log = [{ date: '2026-12-23', author: 'atleta', energy: 4, soreness: 2 }];
+  const full = ui.render();
+  assert.match(full.content, /<span class="tile-label">Prontezza<\/span>/);
+  assert.match(full.content, /sulla tua media degli ultimi 30 giorni/);
+  assert.match(full.content, /<b>88 \/ 100<\/b>/);
+  assert.doesNotMatch(full.content, /Dati insufficienti per un indice/);
 });
 
 test('i numeri che cambiano si annunciano e il prossimo pasto sparisce quando è tutto registrato', function () {

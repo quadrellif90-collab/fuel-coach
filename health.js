@@ -362,6 +362,196 @@
     return Object.keys(byDay).map(function (key) { return byDay[key]; }).sort(function (a, b) { return a.x - b.x; });
   }
 
+  /* ---------------- prontezza sulla baseline personale ---------------- */
+  /* Confronta i valori di oggi (o di ieri) di HRV, FC a riposo, sonno e
+     check-in con la media degli ultimi 30 giorni dell'atleta. Non è una
+     diagnosi: ogni componente dice valore, media, giorni della media e, se
+     un dato manca, il motivo. Nessun valore viene inventato e nulla viene
+     scritto nell'archivio. */
+  var READINESS_WINDOW = 30;
+  var READINESS_MIN_BASELINE = 3;
+  var READINESS_RECENT_DAYS = 1;
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function readinessSeries(metrics, checkins, key) {
+    var byDate = {};
+    (Array.isArray(metrics) ? metrics : []).forEach(function (m) {
+      if (!m || !isDate(m.date)) return;
+      var value = num(m[key]);
+      if (value === null) return;
+      byDate[m.date] = value;
+    });
+    (Array.isArray(checkins) ? checkins : []).forEach(function (c) {
+      if (!c || !isDate(c.date)) return;
+      var raw = c[key];
+      if ((raw === undefined || raw === null || raw === '') && key === 'rhr') raw = c.restingHr;
+      if ((raw === undefined || raw === null || raw === '') && key === 'sleep') raw = c.sleepHours;
+      var value = num(raw);
+      if (value === null) return;
+      if (byDate[c.date] === undefined) byDate[c.date] = value;
+    });
+    return Object.keys(byDate).sort().map(function (date) {
+      return { date: date, value: byDate[date] };
+    });
+  }
+
+  function readinessLatest(series, today) {
+    var todayDay = dayNumber(today);
+    if (todayDay === null) return null;
+    for (var i = series.length - 1; i >= 0; i -= 1) {
+      var day = dayNumber(series[i].date);
+      if (day === null || day > todayDay) continue;
+      if (todayDay - day > READINESS_RECENT_DAYS) return null;
+      return series[i];
+    }
+    return null;
+  }
+
+  function readinessBaseline(series, currentDate) {
+    var currentDay = dayNumber(currentDate);
+    if (currentDay === null) return { value: null, days: 0 };
+    var sum = 0;
+    var days = 0;
+    series.forEach(function (row) {
+      var day = dayNumber(row.date);
+      if (day === null || day >= currentDay) return;
+      if (currentDay - day > READINESS_WINDOW) return;
+      sum += row.value;
+      days += 1;
+    });
+    return { value: days ? round(sum / days, 1) : null, days: days };
+  }
+
+  function readinessScore(current, baseline, higherIsBetter) {
+    if (!baseline) return null;
+    var pct = (current - baseline) / baseline * 100;
+    if (!higherIsBetter) pct = -pct;
+    return Math.round(clamp(50 + pct * (50 / 15), 0, 100));
+  }
+
+  function readinessComponent(config, series, today) {
+    var row = {
+      key: config.key,
+      label: config.label,
+      unit: config.unit,
+      status: 'missing',
+      value: null,
+      date: '',
+      baseline: null,
+      baselineDays: 0,
+      deltaPct: null,
+      score: null,
+      reason: ''
+    };
+    var latest = readinessLatest(series, today);
+    if (!latest) {
+      row.reason = 'nessun dato negli ultimi 2 giorni';
+      return row;
+    }
+    var baseline = readinessBaseline(series, latest.date);
+    row.value = round(latest.value, config.digits || 0);
+    row.date = latest.date;
+    row.baseline = baseline.value;
+    row.baselineDays = baseline.days;
+    if (baseline.days < READINESS_MIN_BASELINE || !baseline.value) {
+      row.reason = 'servono almeno ' + READINESS_MIN_BASELINE + ' giorni negli ultimi ' + READINESS_WINDOW + ' (trovati ' + baseline.days + ')';
+      return row;
+    }
+    row.deltaPct = Math.round((latest.value - baseline.value) / baseline.value * 100);
+    row.score = readinessScore(latest.value, baseline.value, config.higherIsBetter);
+    row.status = 'ok';
+    return row;
+  }
+
+  function readinessCheckinComponent(checkins, today) {
+    var row = {
+      key: 'checkin',
+      label: 'Check-in',
+      unit: '',
+      status: 'missing',
+      date: '',
+      energy: null,
+      soreness: null,
+      score: null,
+      reason: ''
+    };
+    var todayDay = dayNumber(today);
+    if (todayDay === null) { row.reason = 'data non valida'; return row; }
+    var rows = (Array.isArray(checkins) ? checkins : []).filter(function (c) {
+      return c && isDate(c.date);
+    }).slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date)) || (Number(a.at) || 0) - (Number(b.at) || 0);
+    });
+    var picked = null;
+    for (var i = rows.length - 1; i >= 0; i -= 1) {
+      var day = dayNumber(rows[i].date);
+      if (day === null || day > todayDay) continue;
+      if (todayDay - day > READINESS_RECENT_DAYS) break;
+      var energy = num(rows[i].energy);
+      var soreness = num(rows[i].soreness);
+      if ((energy !== null && energy >= 1 && energy <= 5) || (soreness !== null && soreness >= 1 && soreness <= 5)) {
+        picked = { date: rows[i].date, energy: energy, soreness: soreness };
+        break;
+      }
+    }
+    if (!picked) {
+      row.reason = 'nessun check-in negli ultimi 2 giorni';
+      return row;
+    }
+    var scores = [];
+    row.date = picked.date;
+    if (picked.energy !== null && picked.energy >= 1 && picked.energy <= 5) {
+      row.energy = picked.energy;
+      scores.push((picked.energy - 1) * 25);
+    }
+    if (picked.soreness !== null && picked.soreness >= 1 && picked.soreness <= 5) {
+      row.soreness = picked.soreness;
+      scores.push((5 - picked.soreness) * 25);
+    }
+    row.score = Math.round(scores.reduce(function (s, v) { return s + v; }, 0) / scores.length);
+    row.status = 'ok';
+    return row;
+  }
+
+  function readinessBand(score) {
+    if (score === null || score === undefined) return { key: '', label: 'dati insufficienti' };
+    if (score >= 65) return { key: 'above', label: 'sopra la tua media' };
+    if (score >= 45) return { key: 'steady', label: 'in linea con la tua media' };
+    return { key: 'below', label: 'sotto la tua media' };
+  }
+
+  function readiness(metrics, checkins, options) {
+    var opts = options && typeof options === 'object' ? options : {};
+    var today = isDate(opts.today) ? String(opts.today) : '';
+    var components = [
+      readinessComponent({ key: 'hrv', label: 'HRV', unit: 'ms', digits: 0, higherIsBetter: true }, readinessSeries(metrics, checkins, 'hrv'), today),
+      readinessComponent({ key: 'rhr', label: 'FC a riposo', unit: 'bpm', digits: 0, higherIsBetter: false }, readinessSeries(metrics, checkins, 'rhr'), today),
+      readinessComponent({ key: 'sleep', label: 'Sonno', unit: 'h', digits: 1, higherIsBetter: true }, readinessSeries(metrics, checkins, 'sleep'), today),
+      readinessCheckinComponent(checkins, today)
+    ];
+    var scored = components.filter(function (c) { return c.status === 'ok'; });
+    var score = scored.length
+      ? Math.round(scored.reduce(function (sum, c) { return sum + c.score; }, 0) / scored.length)
+      : null;
+    var band = readinessBand(score);
+    return {
+      ok: score !== null,
+      score: score,
+      band: band.label,
+      bandKey: band.key,
+      today: today,
+      windowDays: READINESS_WINDOW,
+      minBaselineDays: READINESS_MIN_BASELINE,
+      components: components,
+      missing: components.filter(function (c) { return c.status !== 'ok'; }).map(function (c) {
+        return { key: c.key, label: c.label, reason: c.reason };
+      })
+    };
+  }
+
   /* ---------------- riepilogo per la scheda ---------------- */
   function summary(metrics, injuries, visits, today) {
     var latestValues = {};
@@ -405,6 +595,9 @@
     upcomingVisits: upcomingVisits,
     expiringVisits: expiringVisits,
     importRows: importRows,
+    readiness: readiness,
+    READINESS_WINDOW: READINESS_WINDOW,
+    READINESS_MIN_BASELINE: READINESS_MIN_BASELINE,
     CHECKIN_CSV_HEADERS: CHECKIN_CSV_HEADERS,
     exportCsv: exportCsv,
     summary: summary

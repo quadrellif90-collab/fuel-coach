@@ -105,6 +105,45 @@
       '<em>' + esc(row.date) + (row.flag !== 'ok' ? ' · ' + esc(row.flag === 'critical' ? 'da controllare' : (row.flag === 'high' ? 'sopra il range' : 'sotto il range')) : '') + '</em></div>';
   }
 
+  /* Prontezza sulla baseline personale: HRV, FC a riposo, sonno e check-in
+     confrontati con gli ultimi 30 giorni dell'atleta. Ogni componente dice
+     valore, media e giorni; i dati mancanti sono dichiarati e nessun valore
+     viene inventato. Non è una diagnosi e non tocca piano né diario. */
+  function readinessDetail(component) {
+    if (!component) return '';
+    if (component.status !== 'ok') return component.reason || '';
+    if (component.key === 'checkin') {
+      var bits = [];
+      if (component.energy !== null) bits.push('energia ' + component.energy + '/5');
+      if (component.soreness !== null) bits.push('dolori ' + component.soreness + '/5');
+      return bits.join(' · ') + ' del ' + component.date;
+    }
+    var sign = component.deltaPct > 0 ? '+' : '';
+    return 'valore ' + String(component.value).replace('.', ',') + ' ' + component.unit + ' del ' + component.date +
+      ' · media ' + component.baselineDays + ' giorni ' + String(component.baseline).replace('.', ',') + ' ' + component.unit +
+      ' · ' + sign + component.deltaPct + '%';
+  }
+
+  function readinessCard(a, metrics) {
+    if (!H || typeof H.readiness !== 'function') return '';
+    var result = H.readiness(metrics || [], (a && a.log) || [], { today: X.today() });
+    var rows = result.components.map(function (c) {
+      var pill = c.status === 'ok'
+        ? '<span class="chan-pill ' + (c.score >= 65 ? 'on' : (c.score < 45 ? 'flag-high' : '')) + '">' + c.score + ' / 100</span>'
+        : '<span class="chan-pill">manca</span>';
+      return '<div class="health-row"><div class="health-main"><b>' + esc(c.label) + '</b>' +
+        '<div class="health-meta">' + esc(readinessDetail(c)) + '</div></div>' +
+        '<div class="health-chips">' + pill + '</div></div>';
+    }).join('');
+    return '<section class="card health-card" id="healthReadiness"><div class="card-head"><div><h2>Prontezza</h2>' +
+        '<div class="hint">HRV, FC a riposo, sonno e check-in confrontati con gli ultimi ' + result.windowDays + ' giorni.</div></div>' +
+        '<span class="chip">' + esc(result.ok ? result.band : 'dati insufficienti') + '</span></div>' +
+      '<div class="health-row"><div class="health-main"><b>' + (result.ok ? result.score + ' / 100' : '—') + '</b>' +
+        '<div class="health-meta">' + (result.ok ? 'indice di prontezza sulla tua media personale' : 'servono più dati per un indice') + '</div></div></div>' +
+      '<div class="health-list">' + rows + '</div>' +
+      '<p class="hint health-note">Indicatore di riferimento sul tuo storico: non è una diagnosi e non modifica piano né diario.</p></section>';
+  }
+
   /* I check-in dell'atleta contengono già peso, FC a riposo e HRV: con almeno
      due giorni si può disegnare una tendenza senza aspettare le misurazioni
      cliniche del coach. `restingHr` è il nome usato dal check-in per la FC. */
@@ -326,6 +365,8 @@
       cycleLine +
       '<div class="health-next">' + nextVisitRow(data) + '</div>' +
     '</section>' +
+
+    readinessCard(a, metrics) +
 
     healthHistoryCard(a, data) +
 

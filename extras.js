@@ -546,7 +546,7 @@
     });
 
     var freshness = wellnessTile(a);
-    var tiles = messageTile + (freshness || '');
+    var tiles = readinessTile(a) + messageTile + (freshness || '');
 
     var week = '<section class="card today-week"><div class="card-head"><h2>La tua settimana</h2><span class="hint">tocca un giorno</span></div>' +
         '<div class="week">' + FC.DAYS.map(function (d, i) {
@@ -592,6 +592,34 @@
       body: '<div class="today-preview">' + (parts.join(' · ') || 'Dati dal tuo dispositivo') +
         (latest.ctl != null ? '<div class="hint">Fitness ' + FC.util.num1(latest.ctl) + ' · fatica ' + FC.util.num1(latest.atl) + '</div>' : '') +
         '</div>'
+    });
+  }
+
+  /* Prontezza sulla baseline personale: lo stesso indicatore della scheda
+     Salute, in breve nella scheda Oggi. Ogni componente dice valore e media
+     degli ultimi 30 giorni; senza abbastanza dati dichiara cosa manca. */
+  function readinessTile(a) {
+    var H = window.FCHealth;
+    if (!H || typeof H.readiness !== 'function') return '';
+    var result = H.readiness((a && a.metrics) || [], (a && a.log) || [], { today: X.today() });
+    var rows = result.components.map(function (c) {
+      var detail = c.status === 'ok'
+        ? (c.key === 'checkin'
+          ? [c.energy !== null ? 'energia ' + c.energy + '/5' : '', c.soreness !== null ? 'dolori ' + c.soreness + '/5' : ''].filter(Boolean).join(' · ')
+          : String(c.value).replace('.', ',') + ' ' + c.unit + ' · media ' + String(c.baseline).replace('.', ',') + ' ' + c.unit)
+        : c.reason;
+      return '<div class="today-row"><span class="grow">' + esc(c.label) +
+        '<div class="hint">' + esc(detail) + '</div></span>' +
+        '<span class="kcal">' + (c.status === 'ok' ? c.score : '—') + '</span></div>';
+    }).join('');
+    return X.tile({
+      label: 'Prontezza',
+      chip: '<span class="chip">' + esc(result.ok ? result.band : 'dati insufficienti') + '</span>',
+      body: (result.ok
+        ? '<div class="today-preview"><b>' + result.score + ' / 100</b> sulla tua media degli ultimi ' + result.windowDays + ' giorni</div>'
+        : '<div class="today-preview">Dati insufficienti per un indice: manca ' +
+          esc(result.missing.map(function (m) { return m.label; }).join(', ') || 'qualcosa') + '</div>') + rows,
+      footer: '<button class="btn sm ghost" data-x-tab="salute">Apri la salute</button>'
     });
   }
 
