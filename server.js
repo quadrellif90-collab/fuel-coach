@@ -66,7 +66,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.182.0';
+let APP_VERSION = '5.183.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2094,6 +2094,9 @@ function cleanRecipeInput(raw, foods) {
       servings: Math.max(1, Math.min(20, Number(input.servings) || 1)),
       prepMinutes: Math.max(0, Math.min(600, Number(input.prepMinutes) || 0)),
       tags: Array.isArray(input.tags) ? input.tags.slice(0, 8).map(function (t) { return String(t).slice(0, 30); }) : [],
+      /* Valori stimati dall'assistente AI da una foto: restano marcati da
+         verificare anche dopo il salvataggio e la modifica. */
+      estimated: input.estimated === true,
       image: (function () {
         const raw = String(input.image || '').trim().slice(0, 500);
         return /^https:\/\/[^\s]+$/i.test(raw) ? raw : '';
@@ -8321,6 +8324,7 @@ async function api(req, res, pathname, searchParams) {
         servings: 1,
         factor: Math.round(factor * 100) / 100,
         macros: recipeBook.computeMacros(recipeBook.scale(recipe, factor), state.foods),
+        estimated: recipe.estimated === true,
         note: note,
         assignedAt: Date.now(),
         assignedBy: sess.role

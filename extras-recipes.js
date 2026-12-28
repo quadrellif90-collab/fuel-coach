@@ -23,7 +23,8 @@
     searchError: '',
     filter: '',
     generator: { meal: 'Pranzo', items: [], preview: null, name: '' },
-    link: { url: '', loading: false, error: '', draft: null }
+    link: { url: '', loading: false, error: '', draft: null },
+    photo: { photo: '', photoName: '', busy: false, error: '', draft: null }
   };
 
   function state() { return X.state(); }
@@ -100,6 +101,7 @@
       '</div>' +
       '<div class="recipe-meta"><b>' + per.kcal + ' kcal</b> · P ' + FC.util.num1(per.p) + ' · C ' + FC.util.num1(per.c) + ' · G ' + FC.util.num1(per.fat) +
         (factor !== 1 ? ' · grammature ×' + String(Math.round(factor * 100) / 100).replace('.', ',') : '') + '</div>' +
+      (recipe.estimated ? '<div class="hint"><b>Valori nutrizionali stimati dall’assistente AI: da verificare.</b></div>' : '') +
       '<div class="recipe-ingredients">' + ingredients + '</div>' +
       (recipe.instructions ? '<details><summary class="recipe-summary">Procedimento</summary><p class="recipe-steps">' + esc(recipe.instructions) + '</p></details>' : '') +
       (!o.athlete && FC.evidence && FC.evidence.block
@@ -128,6 +130,7 @@
         var pseudo = {
           id: entry.id, name: entry.name, meal: entry.meal, description: entry.note || 'Assegnata dal coach',
           servings: 1, ingredients: entry.ingredients, instructions: entry.instructions,
+          estimated: entry.estimated === true,
           source: { label: 'Assegnata dal coach · ' + X.dateLabel(String(entry.assignedAt ? new Date(entry.assignedAt).toISOString().slice(0, 10) : '')) }
         };
         return recipeCard(pseudo, { athlete: true, assigned: true });
@@ -155,7 +158,8 @@
       '<section class="card recipe-head"><div class="card-head"><div><h2>Ricette</h2>' +
         '<div class="hint">Il coach ne assegna alcune adattate ai tuoi fabbisogni; puoi anche crearne una dai tuoi pasti.</div></div>' +
         '<div class="recipe-actions"><button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button>' +
-          '<button class="btn ghost sm" data-act="x-recipe-link">Importa da link</button></div></div>' +
+          '<button class="btn ghost sm" data-act="x-recipe-link">Importa da link</button>' +
+          '<button class="btn ghost sm" data-act="x-recipe-photo">Da foto con l’AI</button></div></div>' +
       '<div class="tabs recipe-tabs">' +
         ['assegnate', 'catalogo', 'mie'].map(function (id) {
           var labels = { assegnate: 'Assegnate (' + allAssigned.length + ')', catalogo: 'Catalogo (' + allCatalog.length + ')', mie: 'Mie (' + allPersonal.length + ')' };
@@ -353,6 +357,7 @@
       '<div class="head-tools">' + (canWriteRecipes()
         ? '<button class="btn" data-act="x-recipe-new">+ Nuova ricetta</button>' +
           '<button class="btn ghost" data-act="x-recipe-link">Importa da link</button>' +
+          '<button class="btn ghost" data-act="x-recipe-photo">Da foto con l’AI</button>' +
           '<button class="btn ghost" data-act="x-catalog-online">Cerca online</button>'
         : '<span class="hint">Il catalogo lo scrive il nutrizionista: il coach lo legge e lo usa.</span>') + '</div></div>' +
       '<div class="tabs">' +
@@ -673,6 +678,312 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
   }
 
+  /* ---------------- ricetta da una foto con l'assistente AI ---------------- */
+
+  /* La foto va al fornitore AI scelto dalla persona, con la sua chiave; il
+     server non la conserva e restituisce una bozza con nome, ingredienti,
+     procedimento e una stima nutrizionale. Nulla entra nel ricettario finché
+     l'utente non corregge e preme «Salva ricetta»: i valori stimati restano
+     marcati da verificare. */
+  function photoRecipeRound1(value) {
+    return Math.round((Number(value) || 0) * 10) / 10;
+  }
+
+  function photoNumberField(label, id, value, step) {
+    return '<label class="field"><span>' + esc(label) + '</span>' +
+      '<input class="input num" id="' + esc(id) + '" type="number" min="0" step="' + esc(step) + '" value="' +
+      esc(value === null || value === undefined ? '' : String(value)) + '"></label>';
+  }
+
+  function photoRecipeModal() {
+    var s = ui.photo;
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Da foto con l’AI</span><h2 style="margin-top:8px">Ricetta da una foto</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Scegli la foto di una ricetta o di un piatto: l’assistente propone nome, ingredienti con grammature, procedimento e una stima nutrizionale da verificare. La foto va al fornitore AI con la chiave personale impostata in Profilo → Il mio assistente AI e non si conserva sul server. Nulla entra nel ricettario finché non confermi.</p>' +
+      '<div class="health-actions-row">' +
+        '<label class="btn ghost health-file">Scegli foto<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" id="xRecPhoto"></label>' +
+        '<button type="button" class="btn sm ghost" data-act="x-recipe-photo-clear"' + (s.photo ? '' : ' hidden') + '>Togli foto</button>' +
+      '</div>' +
+      '<div class="hint" role="status" id="xRecPhotoState">' + esc(s.photoName ? 'Foto pronta: ' + s.photoName : 'Nessuna foto scelta.') + '</div>' +
+      (s.photo ? '<img class="ai-meal-photo" id="xRecPhotoPreview" alt="Foto della ricetta scelta" src="' + esc(s.photo) + '">' : '') +
+      (s.error ? '<div class="notice" role="alert" style="border-color:var(--danger);color:var(--danger)">' + esc(s.error) + '</div>' : '') +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-recipe-photo-run"' + (!s.photo || s.busy ? ' disabled' : '') + '>' + (s.busy ? 'L’assistente sta leggendo…' : 'Proponi la ricetta') + '</button></div>'
+    );
+  }
+
+  function fitRecipePhoto(dataUrl, done) {
+    var image = new Image();
+    image.onload = function () {
+      try {
+        var max = 1280;
+        var w = image.naturalWidth || image.width || 1;
+        var h = image.naturalHeight || image.height || 1;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { done(dataUrl); return; }
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        var jpeg = canvas.toDataURL('image/jpeg', 0.82);
+        done(jpeg && /^data:image\/jpeg/.test(jpeg) && jpeg.length < dataUrl.length ? jpeg : dataUrl);
+      } catch (e) { done(dataUrl); }
+    };
+    image.onerror = function () { done(dataUrl); };
+    image.src = dataUrl;
+  }
+
+  function readRecipePhoto(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(String(file.type || ''))) { X.toast('Scegli una foto (JPEG, PNG o WebP)', true); input.value = ''; return; }
+    if (file.size > 15 * 1024 * 1024) { X.toast('Foto troppo grande: il limite è 15 MB', true); input.value = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var dataUrl = String((event && event.target && event.target.result) || '');
+      fitRecipePhoto(dataUrl, function (ready) {
+        if (ready.length > 2800000) { X.toast('Foto troppo grande: scegline una più piccola', true); return; }
+        ui.photo.photo = ready;
+        ui.photo.photoName = String(file.name || 'foto').slice(0, 80);
+        ui.photo.error = '';
+        photoRecipeModal();
+      });
+    };
+    reader.onerror = function () { X.toast('Foto non leggibile: riprova', true); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  function photoRecipeRun() {
+    var s = ui.photo;
+    if (s.busy) return;
+    if (!s.photo) { s.error = 'Scegli una foto della ricetta o del piatto'; photoRecipeModal(); return; }
+    s.error = '';
+    s.busy = true;
+    photoRecipeModal();
+    api('POST', '/api/ai/recipe', { image: s.photo }).then(function (r) {
+      s.busy = false;
+      var items = r && Array.isArray(r.ingredients) ? r.ingredients : [];
+      if (!items.length) {
+        s.error = 'L’assistente non ha proposto una ricetta utilizzabile: riprova con una foto più chiara.';
+        photoRecipeModal();
+        return;
+      }
+      s.draft = {
+        name: String(r.name || ''),
+        servings: r.servings === null || r.servings === undefined ? null : Number(r.servings) || null,
+        ingredients: items.map(function (item) {
+          var macro = function (key) { return item[key] === null || item[key] === undefined ? null : Number(item[key]); };
+          return {
+            name: String(item.name || ''),
+            grams: Number(item.grams) || 0,
+            kcal: macro('kcal'),
+            p: macro('p'),
+            c: macro('c'),
+            fat: macro('fat'),
+            confidence: item.confidence === undefined ? null : item.confidence,
+            per100: item.per100 && typeof item.per100 === 'object' ? item.per100 : null
+          };
+        }),
+        instructions: String(r.instructions || ''),
+        note: String(r.note || ''),
+        nutrition: r.nutrition && typeof r.nutrition === 'object' ? r.nutrition : null
+      };
+      photoRecipeReviewModal();
+    }).catch(function (error) {
+      s.busy = false;
+      s.error = (error && error.message) || 'Proposta non riuscita';
+      photoRecipeModal();
+    });
+  }
+
+  function photoRowsHtml(draft) {
+    return (draft.ingredients || []).map(function (item, index) {
+      var conf = item.confidence === null || item.confidence === undefined
+        ? ''
+        : '<div class="health-meta">confidenza ' + Math.round(Number(item.confidence) * 100) + '%</div>';
+      return '<div class="ai-meal-row" data-photo-row="' + index + '">' +
+        '<div class="health-row"><div class="health-main"><b>Voce ' + (index + 1) + '</b>' + conf + '</div>' +
+          '<div class="health-chips"><button type="button" class="btn sm ghost danger" data-act="x-photo-remove" data-photo-index="' + index + '" aria-label="Togli la voce ' + (index + 1) + '">Togli</button></div></div>' +
+        '<div class="health-form-grid">' +
+          '<label class="field"><span>Ingrediente</span><input class="input" id="xPhotoName' + index + '" type="text" maxlength="80" value="' + esc(item.name || '') + '"></label>' +
+          photoNumberField('Grammi', 'xPhotoGrams' + index, item.grams, '1') +
+          photoNumberField('kcal', 'xPhotoKcal' + index, item.kcal, '1') +
+          photoNumberField('Proteine (g)', 'xPhotoP' + index, item.p, '0.1') +
+          photoNumberField('Carboidrati (g)', 'xPhotoC' + index, item.c, '0.1') +
+          photoNumberField('Grassi (g)', 'xPhotoFat' + index, item.fat, '0.1') +
+        '</div></div>';
+    }).join('');
+  }
+
+  function photoRecipeReviewModal() {
+    var d = ui.photo.draft || {};
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Da foto con l’AI</span><h2 style="margin-top:8px">Controlla la ricetta</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Controlla e correggi nome, ingredienti, grammature, procedimento e valori <b>stimati da verificare</b>: l’assistente propone una stima, non un valore misurato. Nulla entra nel ricettario finché non premi «Salva ricetta».</p>' +
+      '<label class="field"><span>Nome</span><input class="input" id="xPhotoRecName" value="' + esc(d.name || '') + '"></label>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Pasto</span><select class="input" id="xPhotoRecMeal">' + R.MEALS.map(function (m) {
+          return '<option value="' + esc(m) + '"' + (m === 'Pranzo' ? ' selected' : '') + '>' + esc(m) + '</option>';
+        }).join('') + '</select></label>' +
+        '<label class="field"><span>Porzioni</span><input class="input num" id="xPhotoRecServings" type="number" min="1" max="20" step="1" value="' + esc(d.servings == null ? '' : d.servings) + '" placeholder="non indicate"></label>' +
+      '</div>' +
+      '<div class="section-title">Ingredienti proposti: correggi e conferma</div>' +
+      photoRowsHtml(d) +
+      '<p class="hint" id="xPhotoRecTotal"></p>' +
+      (d.note ? '<p class="hint">' + esc(d.note) + '</p>' : '') +
+      '<label class="field"><span>Procedimento</span><textarea class="input" id="xPhotoRecInstructions" rows="5">' + esc(d.instructions || '') + '</textarea></label>' +
+      '<div class="notice"><b>Valori stimati da verificare.</b> L’assistente AI ha proposto una stima nutrizionale: correggila e controllala prima di salvare. La ricetta salvata resta marcata come stimata da verificare.</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-recipe-photo-save">Salva ricetta</button></div>'
+    );
+    updatePhotoRecipeTotals();
+  }
+
+  function photoCollectRows() {
+    var d = ui.photo.draft || {};
+    var list = Array.isArray(d.ingredients) ? d.ingredients : [];
+    return list.map(function (base, index) {
+      var value = function (id) {
+        var el = X.byId(id);
+        return String((el && el.value) || '').trim();
+      };
+      var number = function (id) {
+        var text = value(id);
+        if (!text) return null;
+        var n = Number(text.replace(',', '.'));
+        return isFinite(n) ? n : null;
+      };
+      return {
+        name: value('xPhotoName' + index).slice(0, 80),
+        grams: number('xPhotoGrams' + index),
+        kcal: number('xPhotoKcal' + index),
+        p: number('xPhotoP' + index),
+        c: number('xPhotoC' + index),
+        fat: number('xPhotoFat' + index),
+        confidence: base && base.confidence !== undefined ? base.confidence : null,
+        per100: base && base.per100 ? base.per100 : null
+      };
+    });
+  }
+
+  function photoScaleRow(index) {
+    var d = ui.photo.draft || {};
+    var base = d.ingredients && d.ingredients[index] ? d.ingredients[index].per100 : null;
+    var gramsEl = X.byId('xPhotoGrams' + index);
+    var grams = Number(String((gramsEl && gramsEl.value) || '').replace(',', '.'));
+    if (!base || !isFinite(grams) || grams <= 0) return;
+    var set = function (id, value) {
+      var el = X.byId(id);
+      if (el) el.value = String(value);
+    };
+    set('xPhotoKcal' + index, Math.round((Number(base.kcal) || 0) * grams / 100));
+    set('xPhotoP' + index, photoRecipeRound1((Number(base.p) || 0) * grams / 100));
+    set('xPhotoC' + index, photoRecipeRound1((Number(base.c) || 0) * grams / 100));
+    set('xPhotoFat' + index, photoRecipeRound1((Number(base.fat) || 0) * grams / 100));
+  }
+
+  function updatePhotoRecipeTotals() {
+    var host = X.byId('xPhotoRecTotal');
+    if (!host) return;
+    var rows = photoCollectRows();
+    var sum = rows.reduce(function (acc, row) {
+      acc.kcal += row.kcal || 0;
+      acc.p += row.p || 0;
+      acc.c += row.c || 0;
+      acc.fat += row.fat || 0;
+      return acc;
+    }, { kcal: 0, p: 0, c: 0, fat: 0 });
+    var servingsEl = X.byId('xPhotoRecServings');
+    var servings = Math.max(1, Number(servingsEl && servingsEl.value) || 1);
+    host.textContent = rows.length
+      ? 'Stima proposta (da verificare): ' + Math.round(sum.kcal) + ' kcal · P ' + photoRecipeRound1(sum.p) +
+        ' g · C ' + photoRecipeRound1(sum.c) + ' g · G ' + photoRecipeRound1(sum.fat) +
+        ' g · per porzione ' + Math.round(sum.kcal / servings) + ' kcal'
+      : '';
+  }
+
+  function photoRemoveIngredient(index) {
+    var d = ui.photo.draft || {};
+    if (!d.ingredients || !d.ingredients[index]) return;
+    var rows = photoCollectRows();
+    rows.splice(index, 1);
+    if (!rows.length) {
+      ui.photo.draft = null;
+      ui.photo.error = 'Serve almeno un ingrediente: l’assistente non ne ha lasciati di utilizzabili.';
+      photoRecipeModal();
+      return;
+    }
+    d.ingredients = rows;
+    photoRecipeReviewModal();
+  }
+
+  function photoRecipeSave() {
+    var d = ui.photo.draft || {};
+    var name = String((X.byId('xPhotoRecName') || {}).value || '').trim();
+    if (name.length < 2) { X.toast('Serve un nome', true); return; }
+    var rows = photoCollectRows();
+    if (!rows.length) { X.toast('Serve almeno un ingrediente', true); return; }
+    var clean = [];
+    for (var i = 0; i < rows.length; i += 1) {
+      var row = rows[i];
+      var okRow = row.name && row.name.length >= 2 &&
+        row.grams !== null && row.grams > 0 && row.grams <= 3000 &&
+        row.kcal !== null && row.kcal >= 0 && row.kcal <= 5000 &&
+        row.p !== null && row.p >= 0 && row.p <= 500 &&
+        row.c !== null && row.c >= 0 && row.c <= 500 &&
+        row.fat !== null && row.fat >= 0 && row.fat <= 500;
+      if (!okRow) { X.toast('Controlla ingrediente, grammi e valori della voce ' + (i + 1), true); return; }
+      clean.push({
+        foodId: '',
+        name: row.name,
+        grams: Math.round(Math.min(3000, row.grams)),
+        per: 100,
+        kcal: photoRecipeRound1(row.kcal / row.grams * 100),
+        p: photoRecipeRound1(row.p / row.grams * 100),
+        c: photoRecipeRound1(row.c / row.grams * 100),
+        fat: photoRecipeRound1(row.fat / row.grams * 100)
+      });
+    }
+    var servingsValue = Number((X.byId('xPhotoRecServings') || {}).value);
+    var servings = Math.max(1, Math.min(20, isFinite(servingsValue) && servingsValue > 0 ? Math.round(servingsValue) : 1));
+    var payload = {
+      name: name,
+      meal: (X.byId('xPhotoRecMeal') || {}).value || 'Pranzo',
+      description: '',
+      ingredients: clean,
+      instructions: String((X.byId('xPhotoRecInstructions') || {}).value || '').slice(0, 4000),
+      servings: servings,
+      tags: ['stimata', 'da verificare'],
+      estimated: true,
+      source: { type: 'ai-foto', label: 'Stimata da foto con l’assistente AI' }
+    };
+    api('POST', '/api/recipes', payload).then(function (r) {
+      var s = state();
+      if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+      else if (s && r.recipe) { s.recipes = s.recipes || []; s.recipes.push(r.recipe); }
+      FC.util.closeModal();
+      ui.photo = { photo: '', photoName: '', busy: false, error: '', draft: null };
+      var athlete = typeof FC.getRole === 'function' && FC.getRole() === 'atleta';
+      if (athlete) ui.tab = 'mie'; else ui.coachTab = 'catalogo';
+      X.render();
+      X.toast('Ricetta salvata · valori stimati da verificare');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
+  function onPhotoRecipeInput(e) {
+    var t = e.target;
+    if (!t || !t.id || String(t.id).indexOf('xPhoto') !== 0) return;
+    var grams = /^xPhotoGrams(\d+)$/.exec(t.id);
+    if (grams) photoScaleRow(Number(grams[1]));
+    updatePhotoRecipeTotals();
+  }
+
   /* ---------------- eventi ---------------- */
 
   document.addEventListener('click', function (e) {
@@ -710,6 +1021,19 @@
     }
     else if (name === 'x-imp-fetch') linkImportFetch();
     else if (name === 'x-imp-save') linkImportSave();
+    else if (name === 'x-recipe-photo') {
+      ui.photo = { photo: '', photoName: '', busy: false, error: '', draft: null };
+      photoRecipeModal();
+    }
+    else if (name === 'x-recipe-photo-run') photoRecipeRun();
+    else if (name === 'x-recipe-photo-clear') {
+      ui.photo.photo = '';
+      ui.photo.photoName = '';
+      ui.photo.error = '';
+      photoRecipeModal();
+    }
+    else if (name === 'x-recipe-photo-save') photoRecipeSave();
+    else if (name === 'x-photo-remove') photoRemoveIngredient(Number(el.getAttribute('data-photo-index')));
     else if (name === 'x-recipe-new') editorModal('');
     else if (name === 'x-recipe-edit') editorModal(el.getAttribute('data-id'));
     else if (name === 'x-recipe-save') saveRecipeEditor(el.getAttribute('data-id') || '');
@@ -741,7 +1065,9 @@
     if (t.hasAttribute('data-gen-grams')) {
       var index = Number(t.getAttribute('data-gen-grams'));
       if (ui.generator.items[index]) ui.generator.items[index].grams = Number(t.value) || 1;
+      return;
     }
+    if (t.id === 'xRecPhoto') readRecipePhoto(t);
   });
 
   /* Il campo di ricerca filtra a schermo per nome o ingrediente: si ridisegna
@@ -757,6 +1083,7 @@
   }
 
   document.addEventListener('input', onSearchInput);
+  document.addEventListener('input', onPhotoRecipeInput);
 
   /* Il coach vede, nella scheda dell'atleta, le ricette assegnate e quelle che
      l'atleta si è creato: sola lettura, gli inserimenti restano dalla sua

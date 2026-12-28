@@ -141,6 +141,19 @@ produzione.
   conteggi. Solo «Conferma e salva nel diario» scrive le voci con
   `POST /api/food-log` (`estimated: true`, `confidence`, fonte `stima AI`), che
   restano modificabili ed eliminabili come le altre.
+- **Ricetta da foto con l'assistente AI**: nella scheda Ricette (atleta e chi
+  scrive il ricettario: nutrizionista, nutricoach, amministratore; `403
+  ai-recipe-role` al coach) «Da foto con l'AI» manda la foto ridotta nel browser
+  a `POST /api/ai/recipe` con la **propria** chiave o il proprio account (tetto
+  di 40 proposte l'ora): la risposta propone nome, porzioni, ingredienti con
+  grammature, procedimento e una stima nutrizionale, senza salvare nulla. La foto
+  non si conserva sul server e il registro `ai.recipe` tiene solo conteggi.
+  Nella finestra di revisione si correggono nome, pasto, porzioni, ingredienti
+  (grammi e valori, con ricalcolo dai grammi), procedimento; solo «Salva
+  ricetta» chiama `POST /api/recipes` con `estimated: true` e fonte `ai-foto`, e
+  la ricetta resta marcata «Valori nutrizionali stimati: da verificare» anche
+  dopo una modifica. Le proposte dell'assistente non entrano da sole nel
+  ricettario.
 - **Collegare il proprio account (OpenRouter)**: nel **proprio profilo**, riquadro
   **Il mio assistente AI**, il pulsante *Collega OpenRouter* porta la persona
   nel proprio account OpenRouter e torna all'app: la chiave la crea la piattaforma

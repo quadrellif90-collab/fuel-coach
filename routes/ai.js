@@ -84,6 +84,26 @@ function sessionRateHit(identity) {
   return true;
 }
 
+/* La ricetta da foto ha un tetto suo, come la stima del pasto. */
+const RECIPE_RATE = { windowMs: 60 * 60 * 1000, max: 40 };
+const recipeHits = new Map();
+
+function recipeRateHit(identity) {
+  const key = String(identity || 'anonimo');
+  const now = Date.now();
+  const rows = (recipeHits.get(key) || []).filter(at => now - at < RECIPE_RATE.windowMs);
+  if (rows.length >= RECIPE_RATE.max) {
+    recipeHits.set(key, rows);
+    return false;
+  }
+  rows.push(now);
+  recipeHits.set(key, rows);
+  if (recipeHits.size > 500) {
+    recipeHits.forEach((value, name) => { if (!value.some(at => now - at < RECIPE_RATE.windowMs)) recipeHits.delete(name); });
+  }
+  return true;
+}
+
 function providerHost(baseUrl) {
   try { return new URL(baseUrl).host; } catch (e) { return ''; }
 }
@@ -450,6 +470,69 @@ async function handle(ctx) {
       note: parsed.value.note,
       unknown: parsed.unknown,
       source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.MEAL_PROMPT_VERSION }
+    });
+  }
+
+  /* Ricetta da una foto (pagina di ricetta o piatto): l'assistente propone
+     nome, ingredienti con grammature, procedimento e stima nutrizionale. È una
+     bozza da controllare: nessuna ricetta entra nel ricettario da qui, la salva
+     solo l'utente dopo la revisione dalla scheda Ricette. La foto non si
+     conserva sul server; ognuno usa la propria chiave del fornitore. */
+  if (path === '/api/ai/recipe' && method === 'POST') {
+    const canWriteRecipes = role === 'atleta' || A.allowed(role, 'nutrition');
+    if (!canWriteRecipes) {
+      return ctx.json(ctx.res, 403, { error: 'la ricetta da foto si propone dalla scheda Ricette di chi scrive il ricettario', code: 'ai-recipe-role' });
+    }
+    const body = (await ctx.body(ctx.req)) || {};
+    const rawImage = String(body.image || '').trim();
+    if (!rawImage) {
+      return ctx.json(ctx.res, 400, { error: 'serve una foto della ricetta o del piatto', code: 'ai-recipe-empty' });
+    }
+    if (rawImage.length > A.MEAL_MAX_IMAGE_CHARS) {
+      return ctx.json(ctx.res, 400, { error: 'la foto è troppo grande: scegline una più piccola', code: 'ai-recipe-image' });
+    }
+    if (!/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawImage)) {
+      return ctx.json(ctx.res, 400, { error: 'immagine non valida: serve una foto JPEG, PNG o WebP', code: 'ai-recipe-image' });
+    }
+    if (!config.configured) {
+      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore in Profilo → Il mio assistente AI', code: 'ai-not-configured' });
+    }
+    if (!outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore salvato non è più ammesso: sostituiscilo nel tuo profilo', code: 'ai-endpoint-denied' });
+    }
+    if (!recipeRateHit(ctx.identity)) return ctx.json(ctx.res, 429, { error: 'troppe ricette da foto in un’ora: riprova più tardi', code: 'ai-rate' });
+    if (inFlight >= 3) return ctx.json(ctx.res, 429, { error: 'una richiesta alla volta: riprova tra poco', code: 'ai-busy' });
+    const messages = A.buildRecipeMessages({ image: rawImage });
+    inFlight += 1;
+    let answer;
+    try { answer = await ask(config, messages); } finally { inFlight -= 1; }
+    if (answer.error) {
+      return ctx.json(ctx.res, answer.code === 'ai-quota' || answer.code === 'ai-busy' ? 429 : 502, {
+        error: answer.error,
+        code: answer.code
+      });
+    }
+    const parsed = A.parseRecipeProposal(answer.content);
+    if (parsed.error) return ctx.json(ctx.res, 422, { error: parsed.error, code: 'ai-invalid-recipe' });
+    const who = role === 'atleta' ? String(ctx.selfId || '') : String(ctx.identity || '');
+    ctx.audit('ai.recipe', who, {
+      ingredients: parsed.value.ingredients.length,
+      steps: parsed.value.steps.length,
+      photo: true,
+      unknown: parsed.unknown.length
+    });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      name: parsed.value.name,
+      servings: parsed.value.servings,
+      ingredients: parsed.value.ingredients,
+      instructions: parsed.value.instructions,
+      steps: parsed.value.steps,
+      note: parsed.value.note,
+      nutrition: parsed.value.nutrition,
+      estimated: true,
+      unknown: parsed.unknown,
+      source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.RECIPE_PROMPT_VERSION }
     });
   }
 

@@ -138,7 +138,7 @@ sincronizzazione.
 |---|---|---|
 | Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
-| Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano o voci stimate (alimento, grammi, macro, confidenza) |
+| Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto o la ricetta da foto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano, voci stimate (alimento, grammi, macro, confidenza) o bozza di ricetta da verificare |
 | Open-Meteo (meteo dell’attività) | solo coordinate arrotondate a due decimali e data/ora di inizio dell’attività, quando l’attività ha una traccia GPS; nessun dato di salute, nome o identificativo | temperatura, condizioni, vento e direzione |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
@@ -175,6 +175,12 @@ sincronizzazione.
   Le voci proposte non entrano nel diario finché l'atleta non le corregge e
   conferma; la voce salvata porta `estimated: true`, la confidenza proposta e la
   fonte `stima AI`, e si può correggere o eliminare come le altre voci.
+- **Ricetta da foto**: nella scheda Ricette la foto scelta si riduce nel browser
+  e si invia al fornitore AI con la chiave personale di chi la chiede, solo per
+  proporre la bozza (nome, ingredienti, procedimento e stima nutrizionale); il
+  server non conserva la foto e il registro `ai.recipe` tiene solo conteggi.
+  Nulla entra nel ricettario senza revisione: la ricetta salvata porta
+  `estimated: true` e resta marcata «da verificare», anche dopo una modifica.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a

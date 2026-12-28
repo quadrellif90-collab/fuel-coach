@@ -244,6 +244,151 @@ function parseMealEstimate(value) {
   };
 }
 
+/* ---------------- ricetta da una foto ---------------- */
+/* Da una foto di una ricetta o di un piatto l'assistente propone una bozza:
+   nome, ingredienti con grammature, procedimento e stima nutrizionale. Non è
+   una ricetta pronta: chi legge corregge e conferma, i valori sono stimati e
+   restano marcati da verificare. La foto non si conserva sul server. */
+const RECIPE_PROMPT_VERSION = 'recipe-1';
+const RECIPE_MAX_INGREDIENTS = 20;
+const RECIPE_MAX_STEPS = 30;
+const RECIPE_MAX_STEP_CHARS = 300;
+const RECIPE_MAX_SERVINGS = 20;
+
+function buildRecipeMessages(input) {
+  const data = input || {};
+  const image = String(data.image || '').trim();
+  const rules = [
+    'Sei un assistente che ricava una bozza di ricetta da una foto: una pagina di ricetta, un piatto finito o gli ingredienti sul piano di lavoro.',
+    'Proponi, non decidi: chi legge corregge nome, ingredienti, grammature, procedimento e valori nutrizionali prima di salvare la ricetta; nulla entra nel ricettario senza la sua conferma e i valori sono stime da verificare.',
+    'Rispondi esclusivamente con un oggetto JSON valido: nessun testo prima o dopo, nessun commento, nessun blocco di codice.',
+    'Scrivi name (nome della ricetta), servings (porzioni, numero intero da 1 a 20), ingredients (array di { name, grams, kcal, p, c, fat, confidence }), instructions (array di passi in ordine), note (cosa è incerto o manca, in una riga).',
+    'Per ogni ingrediente grams è il peso della quantità indicata nella foto (o la stima prudente se la foto mostra un piatto finito); kcal, p, c, fat sono i valori dell’intera quantità in grams, non per 100 g; confidence è da 0 a 1, più bassa quando la foto è incerta.',
+    'Non inventare un ingrediente che non riconosci: ometti la voce e dillo nella nota. Se un valore manca, scegli una stima prudente e spiegalo nella nota.',
+    'Niente consigli medici, diagnosi o integrazione farmacologica.'
+  ].join(' ');
+  const lines = [];
+  lines.push('Ambito: bozza di ricetta da una foto, con ingredienti e stima nutrizionale da verificare.');
+  lines.push('La foto è la fonte: ricava la ricetta da quello che si vede.');
+  lines.push('Schema JSON da restituire: { "name": "nome ricetta", "servings": 2, "ingredients": [ { "name": "nome alimento", "grams": 120, "kcal": 350, "p": 8, "c": 78, "fat": 1, "confidence": 0.6 } ], "instructions": ["passo 1", "passo 2"], "note": "cosa è incerto o manca, in una riga" }');
+  const content = image
+    ? [{ type: 'text', text: lines.join('\n') }, { type: 'image_url', image_url: { url: image } }]
+    : lines.join('\n');
+  return [
+    { role: 'system', content: rules },
+    { role: 'user', content: content }
+  ];
+}
+
+function recipeServings(value) {
+  if (value === null || value === undefined || value === '') return null;
+  let n = Number(value);
+  if (!Number.isFinite(n)) {
+    const found = /(\d+(?:[.,]\d+)?)/.exec(String(value));
+    n = found ? Number(found[1].replace(',', '.')) : NaN;
+  }
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.min(RECIPE_MAX_SERVINGS, Math.max(1, Math.round(n)));
+}
+
+function recipeSteps(value) {
+  const raw = Array.isArray(value) ? value : String(value == null ? '' : value).split(/\r?\n/);
+  const steps = [];
+  raw.forEach(function (step) {
+    if (steps.length >= RECIPE_MAX_STEPS) return;
+    const line = text(step && typeof step === 'object' ? (step.text || step.name || '') : step, RECIPE_MAX_STEP_CHARS);
+    if (line.length < 2) return;
+    steps.push(line);
+  });
+  return steps;
+}
+
+/* Normalizza la bozza proposta: nome, porzioni, ingredienti con grammi e
+   macro dell'intera quantità, procedimento e totale. Le voci senza macro
+   restano nella ricetta (con i valori vuoti) e si contano in unknown: nessun
+   valore si inventa. */
+function parseRecipeProposal(value) {
+  const parsed = jsonOf(value);
+  if (!parsed || typeof parsed !== 'object') return { error: 'la risposta non è un JSON valido' };
+  const name = text(parsed.name || parsed.title, 120);
+  if (name.length < 2) return { error: 'la risposta non contiene il nome della ricetta' };
+  const unknown = [];
+  const ingredients = [];
+  (Array.isArray(parsed.ingredients) ? parsed.ingredients : []).slice(0, RECIPE_MAX_INGREDIENTS).forEach(function (row) {
+    if (!row || typeof row !== 'object') return;
+    const label = text(row.name || row.foodName || row.food, 80);
+    if (label.length < 2) return;
+    const gramsPortion = mealGrams(row.grams);
+    if (!gramsPortion) return;
+    if (ingredients.some(function (item) { return normName(item.name) === normName(label); })) return;
+    const macros = cleanMealMacros(row);
+    const entry = {
+      name: label,
+      grams: gramsPortion,
+      kcal: null,
+      p: null,
+      c: null,
+      fat: null,
+      confidence: mealConfidence(row.confidence),
+      per100: null
+    };
+    if (macros) {
+      entry.kcal = macros.kcal;
+      entry.p = macros.p;
+      entry.c = macros.c;
+      entry.fat = macros.fat;
+      entry.per100 = {
+        kcal: round1(macros.kcal / gramsPortion * 100),
+        p: round1(macros.p / gramsPortion * 100),
+        c: round1(macros.c / gramsPortion * 100),
+        fat: round1(macros.fat / gramsPortion * 100)
+      };
+    } else {
+      unknown.push(label);
+    }
+    ingredients.push(entry);
+  });
+  if (!ingredients.length) return { error: 'la risposta non contiene ingredienti con nome e grammature' };
+  const steps = recipeSteps(parsed.instructions != null ? parsed.instructions : parsed.steps);
+  if (!steps.length) return { error: 'la risposta non contiene il procedimento' };
+  const servings = recipeServings(parsed.servings != null ? parsed.servings : parsed.recipeYield);
+  const totals = ingredients.reduce(function (sum, row) {
+    if (row.kcal === null && row.p === null && row.c === null && row.fat === null) return sum;
+    sum.kcal += row.kcal || 0;
+    sum.p += row.p || 0;
+    sum.c += row.c || 0;
+    sum.fat += row.fat || 0;
+    return sum;
+  }, { kcal: 0, p: 0, c: 0, fat: 0 });
+  const divisor = servings || 1;
+  return {
+    value: {
+      name: name,
+      servings: servings,
+      ingredients: ingredients,
+      instructions: steps.join('\n'),
+      steps: steps,
+      note: text(parsed.note, 400),
+      nutrition: {
+        kcal: Math.round(totals.kcal),
+        p: round1(totals.p),
+        c: round1(totals.c),
+        fat: round1(totals.fat),
+        perServing: {
+          kcal: Math.round(totals.kcal / divisor),
+          p: round1(totals.p / divisor),
+          c: round1(totals.c / divisor),
+          fat: round1(totals.fat / divisor)
+        },
+        estimated: true,
+        incomplete: unknown.length > 0
+      },
+      estimated: true
+    },
+    unknown: unknown.slice(0, 20)
+  };
+}
+
 /* ---------------- lettura della seduta e tre domande ---------------- */
 /* L'assistente legge i numeri di una seduta già importata e propone una
    lettura breve e tre domande su come è andata, ognuna legata a un campo del
@@ -1214,6 +1359,10 @@ module.exports = {
   SESSION_MAX_READING: SESSION_MAX_READING,
   SESSION_MAX_QUESTION: SESSION_MAX_QUESTION,
   SESSION_QUESTION_COUNT: SESSION_QUESTION_COUNT,
+  RECIPE_PROMPT_VERSION: RECIPE_PROMPT_VERSION,
+  RECIPE_MAX_INGREDIENTS: RECIPE_MAX_INGREDIENTS,
+  RECIPE_MAX_STEPS: RECIPE_MAX_STEPS,
+  RECIPE_MAX_SERVINGS: RECIPE_MAX_SERVINGS,
   config: config,
   domainsFor: domainsFor,
   allowed: allowed,
@@ -1221,10 +1370,12 @@ module.exports = {
   buildMessages: buildMessages,
   buildMealContext: buildMealContext,
   buildMealMessages: buildMealMessages,
+  buildRecipeMessages: buildRecipeMessages,
   buildSessionContext: buildSessionContext,
   buildSessionMessages: buildSessionMessages,
   parseProposal: parseProposal,
   parseMealEstimate: parseMealEstimate,
+  parseRecipeProposal: parseRecipeProposal,
   parseSessionReading: parseSessionReading,
   proposalConflicts: proposalConflicts,
   CONFLICT_LIMIT: CONFLICT_LIMIT,
