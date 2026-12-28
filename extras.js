@@ -1063,6 +1063,100 @@
     return book.analyze(activity, { zones: athleteTrainingZones(a) });
   }
 
+  function canFixActivityData() {
+    if (role() === 'atleta') return true;
+    return !!(FC.render && typeof FC.render.can === 'function' && FC.render.can('activities:review'));
+  }
+
+  function fixClock(seconds) {
+    if (seconds == null || !isFinite(Number(seconds))) return '—';
+    var total = Math.max(0, Math.round(Number(seconds)));
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function fixNumber(value, digits) {
+    if (value == null || !isFinite(Number(value))) return '—';
+    var f = Math.pow(10, digits == null ? 1 : digits);
+    return String(Math.round(Number(value) * f) / f);
+  }
+
+  function fixValueText(channel, value) {
+    if (value == null) return 'escluso';
+    if (channel === 'hr') return fixNumber(value, 0) + ' bpm';
+    if (channel === 'distance') return fixNumber(value, 2) + ' km';
+    if (channel === 'speed') return fixNumber(value, 1) + ' km/h';
+    return String(value);
+  }
+
+  function fixSuspectTitle(row) {
+    var name = row.kind === 'hr' ? 'Frequenza cardiaca' : (row.channel === 'speed' ? 'GPS · velocità' : 'GPS · distanza');
+    return name + ' · ' + fixClock(row.t);
+  }
+
+  function fixSuspectDetail(row) {
+    if (row.kind === 'hr') {
+      if (row.reason === 'hr-ceiling') {
+        return 'FC ' + fixNumber(row.value, 0) + ' bpm oltre il massimo plausibile di ' + row.limit + ' bpm.';
+      }
+      return 'FC ' + fixNumber(row.value, 0) + ' bpm fra ' + fixNumber(row.previous, 0) + ' e ' +
+        fixNumber(row.next, 0) + ' bpm: picco isolato.';
+    }
+    if (row.channel === 'speed') {
+      return 'Velocità ' + fixNumber(row.value, 1) + ' km/h oltre il limite plausibile di ' + row.limitKmh + ' km/h.';
+    }
+    if (row.reason === 'gps-drop') {
+      return 'Distanza tornata indietro di ' + fixNumber(Math.abs(row.deltaKm), 2) + ' km in ' + fixNumber(row.dt, 1) + ' s.';
+    }
+    return 'Salto GPS di ' + fixNumber(row.deltaKm, 2) + ' km in ' + fixNumber(row.dt, 1) + ' s (' +
+      fixNumber(row.speedKmh, 1) + ' km/h; limite ' + row.limitKmh + ' km/h).';
+  }
+
+  /* Picchi impossibili di FC o GPS nella traccia scelta: elenco dei punti
+     sospetti con il comando per escluderli dai calcoli, oppure la correzione
+     applicata con prima/dopo e il comando per annullarla. */
+  function activityFixesBox(a, activity) {
+    var book = window.FCActivityFixes;
+    if (!book || typeof book.detect !== 'function' || !activity) return '';
+    var canFix = canFixActivityData();
+    var attrs = ' data-x-activity-id="' + esc(activity.id) + '" data-x-athlete-id="' + esc(a && a.id) + '"';
+    var fix = activity.sampleFix;
+    if (fix && Array.isArray(fix.fixes) && fix.fixes.length) {
+      var count = Array.isArray(fix.changes) ? fix.changes.length : fix.fixes.length;
+      var rows = fix.fixes.map(function (row) {
+        return '<div class="activity-analysis-item"><b>' + esc(fixSuspectTitle(row)) + '</b>' +
+          '<span>Prima ' + esc(fixValueText(row.channel, row.before)) + ' · dopo ' + esc(fixValueText(row.channel, row.after)) + '</span></div>';
+      }).join('');
+      return '<section class="activity-analysis-section" aria-label="Picchi esclusi dai calcoli">' +
+        '<h3 class="activity-analysis-title">Picchi esclusi dai calcoli</h3>' +
+        '<p class="activity-analysis-lead"><b>Correzione applicata</b> su ' + count + (count === 1 ? ' punto' : ' punti') +
+          ' della traccia. I valori originali restano disponibili per l’annullamento.</p>' +
+        '<div class="activity-analysis-list">' + rows + '</div>' +
+        (canFix
+          ? '<div class="row wrap"><button type="button" class="btn" data-x-activity-fix="undo"' + attrs + '>Annulla correzione</button></div>'
+          : '<p class="hint">Solo l’atleta o il coach possono annullare la correzione.</p>') +
+      '</section>';
+    }
+    var suspects = book.detect(activity);
+    if (!suspects.length) return '';
+    var suspectRows = suspects.map(function (row) {
+      return '<div class="activity-analysis-item"><b>' + esc(fixSuspectTitle(row)) + '</b>' +
+        '<span>' + esc(fixSuspectDetail(row)) + '</span></div>';
+    }).join('');
+    return '<section class="activity-analysis-section" aria-label="Picchi sospetti">' +
+      '<h3 class="activity-analysis-title">Picchi sospetti</h3>' +
+      '<p class="activity-analysis-lead"><b>' + suspects.length + (suspects.length === 1 ? ' picco sospetto' : ' picchi sospetti') +
+        '</b> di frequenza cardiaca o GPS nella traccia. Escludendoli non entrano nei calcoli di analisi e migliori sforzi; la modifica si può annullare.</p>' +
+      '<div class="activity-analysis-list">' + suspectRows + '</div>' +
+      (canFix
+        ? '<div class="row wrap"><button type="button" class="btn primary" data-x-activity-fix="exclude"' + attrs + '>Escludi dai calcoli</button></div>'
+        : '<p class="hint">Solo l’atleta o il coach possono escluderli dai calcoli.</p>') +
+    '</section>';
+  }
+
   function activityAnalysisCard(a) {
     var book = window.FCActivityAnalysis;
     if (!book || typeof book.analysisHtml !== 'function') return '';
@@ -1091,11 +1185,12 @@
     }
     return '<section class="card chart-card activity-analysis-card" aria-labelledby="activityAnalysisTitle">' +
       '<div class="card-head"><div><h2 id="activityAnalysisTitle">Analisi dell’attività</h2>' +
-        '<div class="hint">Giri, intervalli ripetuti, tempo in zone, salite e decoupling aerobico dell’attività scelta. Sola lettura: se i dati non bastano si dice cosa manca, senza inventare valori.</div></div>' +
+        '<div class="hint">Giri, intervalli ripetuti, tempo in zone, salite e decoupling aerobico dell’attività scelta. Sola lettura: se i dati non bastano si dice cosa manca, senza inventare valori. I picchi impossibili di FC o GPS si possono escludere dai calcoli e annullare.</div></div>' +
         '<span class="chip">' + (hasActivityTrace(selected) ? 'traccia' : 'solo riepilogo') + '</span></div>' +
       picker +
       '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
         book.analysisHtml(analyzeActivity(a, selected)) +
+        activityFixesBox(a, selected) +
       '</div>' +
     '</section>';
   }
@@ -2281,6 +2376,42 @@
       return;
     }
 
+    /* Un picco sospetto si esclude dai calcoli (o si annulla) dalla rotta
+       dedicata: l’attività corretta arriva dal server e si ridisegna. */
+    var fixButton = t.closest('[data-x-activity-fix]');
+    if (fixButton) {
+      var fixAction = fixButton.getAttribute('data-x-activity-fix');
+      var fixActivityId = String(fixButton.getAttribute('data-x-activity-id') || '');
+      var fixAthlete = athleteById(fixButton.getAttribute('data-x-athlete-id') || '') || currentAthlete();
+      if (!fixAthlete || !fixActivityId || fixButton.disabled) return;
+      fixButton.disabled = true;
+      api('POST', '/api/activities/fix', { athleteId: fixAthlete.id, activityId: fixActivityId, action: fixAction })
+        .then(function (r) {
+          if (r && r.ok && r.activity) {
+            if (FC.acceptActivity) FC.acceptActivity(r);
+            X.render();
+            X.toast(fixAction === 'undo' ? 'Valori originali ripristinati' : 'Picchi esclusi dai calcoli');
+            var target = X.byId('activityAnalysisResult');
+            if (target) {
+              if (typeof target.scrollIntoView === 'function') {
+                try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+                catch (error) { target.scrollIntoView(); }
+              }
+              target.setAttribute('tabindex', '-1');
+              target.focus();
+            }
+          } else {
+            fixButton.disabled = false;
+            X.toast((r && r.error) || 'Correzione non salvata', true);
+          }
+        })
+        .catch(function (error) {
+          fixButton.disabled = false;
+          X.toast((error && error.message) || 'Correzione non salvata', true);
+        });
+      return;
+    }
+
     var day = t.closest('[data-x-day]');
     if (day) {
       view.day = Number(day.getAttribute('data-x-day')) || 0;
@@ -2738,7 +2869,8 @@
         ? analysisActivities(athlete).filter(function (row) { return String(row.id) === view.analysisActivity; })[0]
         : null;
       if (host && athlete && activity && window.FCActivityAnalysis) {
-        host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity));
+        host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity)) +
+          activityFixesBox(athlete, activity);
       }
       return;
     }

@@ -717,6 +717,30 @@
     if(baseline)LOADED.athletes[a.id]=canonical(baseline);
     if(window.FCOffline&&window.FCOffline.cache)window.FCOffline.cache(ME,S);
   };
+  /* Una correzione dell’attività arriva da una rotta dedicata: si aggiorna la
+     copia locale e la base del salvataggio per differenza, così il prossimo
+     salvataggio dello staff non la vede come un conflitto. */
+  FC.acceptActivity = function (result) {
+    var a = result && athleteById(result.athleteId);
+    if (!a || !result.activity) return;
+    var list = Array.isArray(a.activities) ? a.activities : (a.activities = []);
+    var at = -1;
+    list.forEach(function (item, index) {
+      if (item && String(item.id) === String(result.activity.id)) at = index;
+    });
+    if (at < 0) return;
+    list[at] = result.activity;
+    var baseline = LOADED && LOADED.athletes && LOADED.athletes[a.id] ? JSON.parse(LOADED.athletes[a.id]) : null;
+    if (baseline && Array.isArray(baseline.activities)) {
+      for (var i = 0; i < baseline.activities.length; i += 1) {
+        if (baseline.activities[i] && String(baseline.activities[i].id) === String(result.activity.id)) {
+          baseline.activities[i] = JSON.parse(JSON.stringify(result.activity));
+        }
+      }
+      LOADED.athletes[a.id] = canonical(baseline);
+    }
+    if (window.FCOffline && window.FCOffline.cache) window.FCOffline.cache(ME, S);
+  };
   FC.acceptCoaching = function (result) {
     var a = athleteById(result.athleteId);
     if (!a) return;

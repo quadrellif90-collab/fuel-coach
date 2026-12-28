@@ -28,6 +28,7 @@ const bloodBook = require('./blood.js');
 const attachmentsBook = require('./attachments.js');
 const offsiteBook = require('./offsite.js');
 const calendarBook = require('./calendar.js');
+const activityFixesBook = require('./activity-fixes.js');
 const workoutBook = require('./workout.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
@@ -63,7 +64,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.178.0';
+let APP_VERSION = '5.179.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -7747,6 +7748,58 @@ async function api(req, res, pathname, searchParams) {
     }
   }
 
+  /* L’atleta (per le proprie attività) o il coach (`activities:review`) esclude
+     i picchi impossibili di FC o GPS dalla traccia. La correzione conserva i
+     valori originali e si annulla con `action: 'undo'`; legge e scrive solo
+     l’attività indicata. */
+  if (pathname === '/api/activities/fix' && req.method === 'POST') {
+    if (sess.role !== 'atleta' && !access.can(sess.role, 'activities:review')) {
+      return sendJson(res, 403, { error: 'solo l’atleta o il coach possono escludere i picchi dell’attività' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var fixBody = await bodyJson(req);
+    var fixActivityId = String((fixBody && fixBody.activityId) || '').trim().slice(0, 200);
+    var fixAction = String((fixBody && fixBody.action) || '');
+    var requestedFixAthlete = String((fixBody && fixBody.athleteId) || '').trim().slice(0, 100);
+    if (!fixActivityId || ['exclude', 'undo'].indexOf(fixAction) < 0) {
+      return sendJson(res, 400, { error: 'attività e azione (exclude o undo) sono obbligatorie' });
+    }
+    if (sess.role === 'atleta' && requestedFixAthlete && requestedFixAthlete !== String(sess.athleteId || '')) {
+      return sendJson(res, 403, { error: 'puoi correggere solo le tue attività', code: 'activity-own-athlete' });
+    }
+    var fixAthleteId = sess.role === 'atleta' ? String(sess.athleteId || '') : requestedFixAthlete;
+    if (!fixAthleteId) return sendJson(res, 400, { error: 'atleta obbligatorio' });
+    var fixAthlete = state.athletes.find(function (x) { return x && x.id === fixAthleteId; });
+    if (!fixAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var fixList = Array.isArray(fixAthlete.activities) ? fixAthlete.activities : [];
+    var fixIndex = -1;
+    for (var fi = 0; fi < fixList.length; fi += 1) {
+      if (fixList[fi] && String(fixList[fi].id) === fixActivityId) { fixIndex = fi; break; }
+    }
+    if (fixIndex < 0) return sendJson(res, 404, { error: 'attività non trovata' });
+    var beforeFixActivity = fixList[fixIndex];
+    var fixResult = fixAction === 'exclude'
+      ? activityFixesBook.excludeSpikes(beforeFixActivity, { at: Date.now(), by: sess.role })
+      : activityFixesBook.undoFix(beforeFixActivity);
+    if (fixResult.error) {
+      return sendJson(res, fixResult.code === 'invalid-activity' ? 400 : 409, {
+        error: fixResult.error,
+        code: 'activity-' + fixResult.code
+      });
+    }
+    fixList[fixIndex] = fixResult.activity;
+    state.updatedAt = Date.now();
+    audit(auditFrom(req, sess, 'activity.fix', fixAthleteId, {
+      action: fixAction,
+      points: fixResult.fixes ? fixResult.fixes.length : 0
+    }));
+    if (!(await persist())) {
+      fixList[fixIndex] = beforeFixActivity;
+      return sendJson(res, 503, { error: 'correzione non salvata, riprova' });
+    }
+    return sendJson(res, 200, { ok: true, athleteId: fixAthleteId, activity: fixResult.activity });
+  }
+
   /* Il coach registra la decisione sul piano relativo a un'attività; non
      modifica automaticamente alimenti o grammature. */
   if (pathname === '/api/activities/review' && req.method === 'POST') {
@@ -9731,6 +9784,8 @@ const STATIC = {
   '/activity-analysis.js': ['activity-analysis.js', 'application/javascript; charset=utf-8'],
   /* Migliori sforzi per durata e distanza dalle tracce importate. */
   '/best-efforts.js': ['best-efforts.js', 'application/javascript; charset=utf-8'],
+  /* Picchi impossibili di FC e GPS nella traccia: rilevamento e correzione con annulla. */
+  '/activity-fixes.js': ['activity-fixes.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
   '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],

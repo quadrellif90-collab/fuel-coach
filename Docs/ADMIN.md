@@ -736,6 +736,18 @@ attività che li hanno prodotti. Ogni record porta all’attività originale
 nell’analisi; senza traccia o con tracce troppo corte si dice cosa manca e
 nessun valore viene inventato. Anche questa lettura non modifica le attività.
 
+Sotto l’analisi, lo stesso riquadro segnala i **picchi impossibili di FC o GPS**
+(`activity-fixes.js`): FC oltre 230 bpm o picco isolato fra i vicini, salto di
+distanza oltre la velocità plausibile dello sport (50 km/h corsa, 120 ciclismo,
+160 altro), distanza tornata indietro o velocità fuori scala. Il comando
+«Escludi dai calcoli» azzera la FC o la velocità sospetta, riallinea il punto
+GPS fuori traccia interpolandolo fra i vicini (o toglie l’eccesso dal punto in
+poi se il salto resta) e mostra prima e dopo; «Annulla correzione» ripristina i
+valori originali identici. La correzione la fanno l’atleta sulle proprie
+attività e il coach o l’amministratore (`POST /api/activities/fix`, azione
+`exclude` o `undo`, registro `activity.fix`); la sincronizzazione successiva non
+riporta indietro la traccia corretta.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

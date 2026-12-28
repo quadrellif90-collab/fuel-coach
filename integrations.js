@@ -31,6 +31,13 @@ function mergeActivities(existing, incoming) {
       sport: activity.sport || normalizeSport(activity.type)
     });
     if (previous && previous.review && !activity.review) merged.review = previous.review;
+    /* Una correzione dei picchi fatta dall’atleta o dal coach resta sulla
+       traccia: la sincronizzazione non riporta indietro i valori originali. */
+    if (previous && previous.sampleFix) {
+      if (previous.samples) merged.samples = previous.samples;
+      else delete merged.samples;
+      merged.sampleFix = previous.sampleFix;
+    }
     byId.set(id, merged);
   });
   return Array.from(byId.values()).sort(function (a, b) {
