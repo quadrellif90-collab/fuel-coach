@@ -22,7 +22,8 @@
     searchLoading: false,
     searchError: '',
     filter: '',
-    generator: { meal: 'Pranzo', items: [], preview: null, name: '' }
+    generator: { meal: 'Pranzo', items: [], preview: null, name: '' },
+    link: { url: '', loading: false, error: '', draft: null }
   };
 
   function state() { return X.state(); }
@@ -90,6 +91,7 @@
         '<div class="hint">' + esc(recipe.meal || '') + ' · ' + esc(recipe.description || '') +
         (recipe.source && recipe.source.label ? ' · ' + esc(recipe.source.label) : '') + '</div></div>' +
         '<span class="chip">' + per.kcal + ' kcal/porzione</span></div>' +
+      (recipe.image ? '<img class="recipe-photo" src="' + esc(recipe.image) + '" alt="' + esc(recipe.name) + '" loading="lazy">' : '') +
       '<div class="recipe-scale">' +
         '<label class="field"><span>Porzioni</span>' +
           '<input class="input num" type="number" min="1" max="8" step="0.5" value="' + esc(value.servings) + '" data-recipe-servings="' + esc(recipe.id) + '" aria-label="porzioni"></label>' +
@@ -152,7 +154,8 @@
         'Verifica ingredienti, allergeni e contaminazioni sull’etichetta; dati non dichiarati non significano assenza di allergeni.</div>' +
       '<section class="card recipe-head"><div class="card-head"><div><h2>Ricette</h2>' +
         '<div class="hint">Il coach ne assegna alcune adattate ai tuoi fabbisogni; puoi anche crearne una dai tuoi pasti.</div></div>' +
-        '<div class="recipe-actions"><button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button></div></div>' +
+        '<div class="recipe-actions"><button class="btn primary sm" data-act="x-recipe-generator">Crea una ricetta</button>' +
+          '<button class="btn ghost sm" data-act="x-recipe-link">Importa da link</button></div></div>' +
       '<div class="tabs recipe-tabs">' +
         ['assegnate', 'catalogo', 'mie'].map(function (id) {
           var labels = { assegnate: 'Assegnate (' + allAssigned.length + ')', catalogo: 'Catalogo (' + allCatalog.length + ')', mie: 'Mie (' + allPersonal.length + ')' };
@@ -349,6 +352,7 @@
       '<div class="sub">Catalogo pronto con porzioni e procedimento, ricette dei tuoi atleti e importazione da TheMealDB. Le grammature si adattano ai fabbisogni.</div></div>' +
       '<div class="head-tools">' + (canWriteRecipes()
         ? '<button class="btn" data-act="x-recipe-new">+ Nuova ricetta</button>' +
+          '<button class="btn ghost" data-act="x-recipe-link">Importa da link</button>' +
           '<button class="btn ghost" data-act="x-catalog-online">Cerca online</button>'
         : '<span class="hint">Il catalogo lo scrive il nutrizionista: il coach lo legge e lo usa.</span>') + '</div></div>' +
       '<div class="tabs">' +
@@ -537,6 +541,138 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Non rimossa', true); });
   }
 
+  /* ---------------- importazione da link ---------------- */
+
+  /* Il server legge la pagina e restituisce una bozza (schema.org ld+json o
+     microdata): l'utente controlla i campi e solo allora salva la ricetta.
+     Gli allergeni sono una segnalazione automatica, mai una dichiarazione di
+     sicurezza. */
+  function linkImportModal() {
+    var s = ui.link;
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Da link</span><h2 style="margin-top:8px">Importa una ricetta da link</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Incolla l’indirizzo di una pagina di ricetta: il server legge i dati strutturati schema.org (ld+json o microdata). Nulla viene salvato finché non confermi.</p>' +
+      '<label class="field"><span>Indirizzo della ricetta</span>' +
+        '<input class="input" id="xImpUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://…" value="' + esc(s.url) + '"></label>' +
+      (s.error ? '<div class="notice" role="alert" style="border-color:var(--danger);color:var(--danger)">' + esc(s.error) + '</div>' : '') +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-imp-fetch">' + (s.loading ? 'Lettura in corso…' : 'Estrai ricetta') + '</button></div>'
+    );
+  }
+
+  function linkImportFetch() {
+    var input = X.byId('xImpUrl');
+    var url = String((input ? input.value : ui.link.url) || '').trim();
+    ui.link.url = url;
+    if (!url) {
+      ui.link.error = 'Incolla l’indirizzo di una ricetta';
+      ui.link.loading = false;
+      linkImportModal();
+      return;
+    }
+    ui.link.error = '';
+    ui.link.loading = true;
+    linkImportModal();
+    api('POST', '/api/recipes/import-link', { url: url }).then(function (r) {
+      ui.link.loading = false;
+      if (!r || !r.draft) {
+        ui.link.error = 'La pagina non ha restituito una ricetta';
+        linkImportModal();
+        return;
+      }
+      ui.link.draft = r.draft;
+      linkReviewModal();
+    }).catch(function (error) {
+      ui.link.loading = false;
+      ui.link.error = (error && error.message) || 'Importazione non riuscita';
+      linkImportModal();
+    });
+  }
+
+  function allergenNoticeHtml(draft) {
+    var list = Array.isArray(draft.allergens) ? draft.allergens : [];
+    var rows = list.map(function (row) {
+      return row.allergen + (row.ingredients && row.ingredients.length ? ' (' + row.ingredients.join(', ') + ')' : '');
+    }).join('; ');
+    return '<div class="notice">' +
+      (rows ? '<b>Possibili allergeni:</b> ' + esc(rows) + '. '
+        : '<b>Allergeni:</b> nessuno riconosciuto automaticamente nei nomi degli ingredienti. ') +
+      esc(draft.allergenNotice || 'Segnalazione automatica: non dichiara la ricetta sicura — verifica etichette, contaminazioni e fonte.') +
+      '</div>';
+  }
+
+  function linkReviewModal() {
+    var d = ui.link.draft || {};
+    var lines = (d.ingredients || []).map(function (ing) { return ing.name + ' ' + ing.grams; }).join('\n');
+    var preview = d.imagePreview && /^data:image\/(?:png|jpeg|webp|gif|avif);base64,/i.test(d.imagePreview)
+      ? '<img class="recipe-photo" src="' + esc(d.imagePreview) + '" alt="Anteprima immagine della ricetta">'
+      : '';
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Da link</span><h2 style="margin-top:8px">Controlla la ricetta</h2>' +
+        '<div class="hint">' + esc((d.source && d.source.label) || '') + '</div></div>' +
+        '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">Controlla e correggi quello che la pagina dichiara prima di salvare. Le grammature sono stimate quando la fonte non le dichiara.</p>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Nome</span><input class="input" id="xImpName" value="' + esc(d.name || '') + '"></label>' +
+        '<label class="field"><span>Pasto</span><select class="input" id="xImpMeal">' + R.MEALS.map(function (m) {
+          return '<option value="' + esc(m) + '"' + (m === 'Pranzo' ? ' selected' : '') + '>' + esc(m) + '</option>';
+        }).join('') + '</select></label>' +
+      '</div>' +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Porzioni</span><input class="input num" id="xImpServings" type="number" min="1" max="20" step="1" value="' + esc(d.servings == null ? '' : d.servings) + '" placeholder="non indicate"></label>' +
+        '<label class="field"><span>Immagine (indirizzo https)</span><input class="input" id="xImpImage" type="url" value="' + esc(d.image || '') + '" placeholder="nessuna immagine"></label>' +
+      '</div>' +
+      (preview || '<div class="hint">La pagina non dichiara un’immagine: puoi lasciare vuoto o incollare un indirizzo https.</div>') +
+      '<label class="field"><span>Ingredienti (uno per riga: nome e grammi)</span>' +
+        '<textarea class="input" id="xImpIngredients" rows="8" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">' + esc(lines) + '</textarea>' +
+        '<small class="hint">Le grammature mancanti sono stimate: correggile prima di salvare.</small></label>' +
+      '<label class="field"><span>Procedimento</span><textarea class="input" id="xImpInstructions" rows="6">' + esc(d.instructions || '') + '</textarea></label>' +
+      allergenNoticeHtml(d) +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">' +
+        '<button class="btn" data-close>Annulla</button>' +
+        '<button class="btn primary" data-act="x-imp-save">Salva ricetta</button></div>'
+    );
+  }
+
+  function linkImportSave() {
+    var d = ui.link.draft || {};
+    var name = String((X.byId('xImpName') || {}).value || '').trim();
+    if (name.length < 2) { X.toast('Serve un nome', true); return; }
+    var ingredients = parseIngredientLines((X.byId('xImpIngredients') || {}).value || '');
+    if (!ingredients.length) { X.toast('Serve almeno un ingrediente con i grammi', true); return; }
+    var servingsValue = Number((X.byId('xImpServings') || {}).value);
+    var servings = Math.max(1, Math.min(20, isFinite(servingsValue) && servingsValue > 0 ? Math.round(servingsValue) : 1));
+    var image = String((X.byId('xImpImage') || {}).value || '').trim().slice(0, 500);
+    if (!/^https:\/\/\S+$/i.test(image)) image = '';
+    var payload = {
+      name: name,
+      meal: (X.byId('xImpMeal') || {}).value || 'Pranzo',
+      description: '',
+      ingredients: ingredients,
+      instructions: String((X.byId('xImpInstructions') || {}).value || '').slice(0, 4000),
+      servings: servings,
+      tags: ['importata'],
+      image: image,
+      source: {
+        type: 'link',
+        label: (d.source && d.source.label) || '',
+        url: (d.source && d.source.url) || ui.link.url
+      }
+    };
+    api('POST', '/api/recipes', payload).then(function (r) {
+      var s = state();
+      if (s && Array.isArray(r.recipes)) s.recipes = r.recipes;
+      else if (s && r.recipe) { s.recipes = s.recipes || []; s.recipes.push(r.recipe); }
+      FC.util.closeModal();
+      var athlete = typeof FC.getRole === 'function' && FC.getRole() === 'atleta';
+      if (athlete) ui.tab = 'mie'; else ui.coachTab = 'catalogo';
+      X.render();
+      X.toast('Ricetta importata');
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
+  }
+
   /* ---------------- eventi ---------------- */
 
   document.addEventListener('click', function (e) {
@@ -568,6 +704,12 @@
       searchOnline(name === 'x-recipe-search-italian');
     }
     else if (name === 'x-recipe-import') importRecipe(Number(el.getAttribute('data-index')));
+    else if (name === 'x-recipe-link') {
+      ui.link = { url: '', loading: false, error: '', draft: null };
+      linkImportModal();
+    }
+    else if (name === 'x-imp-fetch') linkImportFetch();
+    else if (name === 'x-imp-save') linkImportSave();
     else if (name === 'x-recipe-new') editorModal('');
     else if (name === 'x-recipe-edit') editorModal(el.getAttribute('data-id'));
     else if (name === 'x-recipe-save') saveRecipeEditor(el.getAttribute('data-id') || '');

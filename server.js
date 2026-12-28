@@ -14,6 +14,7 @@ const { CURRENT_SCHEMA_VERSION, migrateState } = require('./migrations.js');
 const statePatchBook = require('./statepatch.js');
 const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
+const recipeImportBook = require('./recipe-import.js');
 const channels = require('./channels.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
@@ -65,7 +66,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.181.0';
+let APP_VERSION = '5.182.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -2093,11 +2094,15 @@ function cleanRecipeInput(raw, foods) {
       servings: Math.max(1, Math.min(20, Number(input.servings) || 1)),
       prepMinutes: Math.max(0, Math.min(600, Number(input.prepMinutes) || 0)),
       tags: Array.isArray(input.tags) ? input.tags.slice(0, 8).map(function (t) { return String(t).slice(0, 30); }) : [],
+      image: (function () {
+        const raw = String(input.image || '').trim().slice(0, 500);
+        return /^https:\/\/[^\s]+$/i.test(raw) ? raw : '';
+      })(),
       source: input.source && typeof input.source === 'object' ? {
         type: String(input.source.type || 'manuale').slice(0, 30),
         label: String(input.source.label || '').slice(0, 80),
         id: String(input.source.id || '').slice(0, 60),
-        url: String(input.source.url || '').slice(0, 200)
+        url: String(input.source.url || '').slice(0, 500)
       } : { type: 'manuale', label: 'Creata a mano' }
     }
   };
@@ -8245,6 +8250,25 @@ async function api(req, res, pathname, searchParams) {
     }
   }
 
+  /* Importazione da un link: il server legge la pagina (schema.org ld+json o
+     microdata) e restituisce una bozza da controllare. Non scrive nell'archivio:
+     la ricetta entra solo quando l'utente conferma con POST /api/recipes. */
+  if (pathname === '/api/recipes/import-link' && req.method === 'POST') {
+    if (sess.role !== 'atleta' && !access.can(sess.role, 'recipes:write')) {
+      return sendJson(res, 403, { error: 'il catalogo delle ricette lo scrive il nutrizionista', code: 'recipes-role-required' });
+    }
+    const body = (await bodyJson(req)) || {};
+    try {
+      const draft = await recipeImportBook.fetchRecipePage(body.url);
+      return sendJson(res, 200, { ok: true, draft: draft });
+    } catch (e) {
+      const status = Number(e && e.status) || 502;
+      const code = String((e && e.code) || 'recipe-import');
+      const message = (e && e.message) || 'importazione non riuscita';
+      return sendJson(res, status, { error: message, code: code });
+    }
+  }
+
   if (pathname === '/api/recipes/import' && req.method === 'POST') {
     /* L'importazione scrive nel catalogo condiviso: nutrizione (F-016). */
     if (!access.isStaff(sess.role) || !access.can(sess.role, 'recipes:write')) {
@@ -9969,7 +9993,7 @@ const SECURITY_HEADERS = {
      decorativa — qualunque testo iniettato poteva eseguire codice. `style-src`
      invece lo tiene: gli attributi `style` sono generati dall'app in centinaia
      di punti, e uno stile iniettato non esegue codice. */
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; " +
     "script-src 'self'; connect-src 'self'; form-action 'self'; " +
     "base-uri 'none'; frame-ancestors 'none'"
 };

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.181.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.182.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -72,7 +72,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `extras.js` — dashboard atleta, diario, generatore di ricette, profilo, suoni
 - `extras-health.js` — bioimpedenziometria, test di endurance, grafici e colori del sito
 - `extras-channels.js` — messaggeria, canali esterni, token per automazioni
-- `extras-recipes.js` — catalogo ricette, assegnazione e generazione
+- `extras-recipes.js` — catalogo ricette, assegnazione, generazione e importazione da link con controllo prima di salvare
+- `recipe-import.js` — importazione di una ricetta da un link: lettura di una pagina pubblica in https (niente reti private, tetto di tempo e di peso), estrazione da schema.org ld+json o microdata di nome, porzioni, ingredienti, procedimento e immagine, grammature stimate quando la fonte non le dichiara, allergeni segnalati come possibile indicazione e mai come dichiarazione di sicurezza; non scrive nell'archivio
 - `theme.js` — la tavolozza sola dai tre colori di base (panna, verde, blu notte)
 - `physio.js` — fisiologia (lattato, tendenze, carichi) e grafici SVG
 - `activity-analysis.js` — analisi dell’attività importata: giri e intervalli ripetuti, tempo in zone, salite e decoupling aerobico, con i dati che mancano dichiarati e nessun valore inventato
@@ -435,6 +436,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/recipes` — crea ricetta
 - `PUT /api/recipes/:id` — modifica ricetta
 - `DELETE /api/recipes/:id` — elimina ricetta
+- `POST /api/recipes/import-link` — legge l'indirizzo https di una pagina di ricetta e restituisce una bozza (nome, porzioni, ingredienti con grammature stimate, procedimento, immagine, possibili allergeni) senza salvare: la ricetta entra solo dopo la conferma con `POST /api/recipes`. Solo siti pubblici in https, niente indirizzi IP o reti private, redirect seguiti a mano, tetto di 2 MB e 10 secondi; errori `400` indirizzo, `403` per il coach, `413` troppo grande, `422` senza ricetta strutturata, `502` pagina non raggiungibile
 
 ### Race fueling
 - `POST /api/race-fuel` — calcolatore race fueling

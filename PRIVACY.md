@@ -32,7 +32,10 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   Strava, WHOOP, Intervals.icu e Open Health Sync (solo se l'atleta collega l'account o l'istanza), PubMed, Open Food
   Facts e USDA (solo il testo della ricerca alimentare o bibliografica, nessun
   dato personale), TheMealDB (solo la parola cercata), Resend, Telegram e
-  WhatsApp (solo se il canale è configurato e l'utente lo attiva). Garmin
+  WhatsApp (solo se il canale è configurato e l'utente lo attiva). Quando si
+  importa una ricetta da un link, il server legge la pagina e l'immagine
+  pubbliche all'indirizzo scelto dall'utente (nessun dato personale inviato).
+  Garmin
   Connect si collega con la **chiave personale dell'atleta** (solo i suoi dati;
   comprende attività, Body Battery, stress, saturazione, idratazione e, se
   tracciati, i dati del ciclo mestruale);

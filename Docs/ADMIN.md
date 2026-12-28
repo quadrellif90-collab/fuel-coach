@@ -16,7 +16,7 @@ Panoramica) — schema dell'archivio **v18**.
 | `server.js` | unico processo Node, nessuna dipendenza esterna: API, pagine, sessioni, accessi | container Docker |
 | `app.js` + `extras*.js` | interfaccia (coach, atleta, amministratore) | servita dal server |
 | `data.js` | catalogo alimentare di partenza (oltre 200 voci) e dati dimostrativi | nel repository |
-| `recipes.js`, `physio.js`, `theme.js`, `channels.js` | ricette, fisiologia, colori, canali esterni | nel repository |
+| `recipes.js`, `recipe-import.js`, `physio.js`, `theme.js`, `channels.js` | ricette, importazione di una ricetta da un link (solo siti pubblici in https, niente reti private, allergeni come segnalazione), fisiologia, colori, canali esterni | nel repository |
 | `access.js` | ruoli, permessi e impostazioni operative | nel repository |
 | `integrations.js` | ricerca alimenti (Open Food Facts, USDA), PubMed, TheMealDB, Strava, Intervals.icu | nel repository |
 | Supabase (Postgres + PostgREST) | archivio condiviso: un'unica riga JSON con tutto lo stato | progetto Supabase |
