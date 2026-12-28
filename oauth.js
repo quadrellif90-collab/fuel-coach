@@ -89,12 +89,13 @@ const PROVIDERS = {
     kind: 'training',
     label: 'Open Health Sync',
     flow: 'key',
-    /* Istanza scelta dall'atleta: URL, chiave API dell'istanza e, dove
-       presente, un utente OHS. Nessuna credenziale dell'applicazione. */
-    envKeys: [],
+    /* Un'unica istanza configurata dal servizio (OPENHEALTHSYNC_BASE_URL e
+       OPENHEALTHSYNC_API_KEY, oppure dall'amministratore): l'atleta preme
+       Collega e basta. Resta possibile indicare un'istanza propria. */
+    envKeys: ['OPENHEALTHSYNC_BASE_URL', 'OPENHEALTHSYNC_API_KEY'],
     console: 'https://github.com/soma-intelligence/open-health-sync',
-    cost: 'gratuito (istanza propria)',
-    note: 'Il tuo server Open Health Sync: sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti. Richiede il consenso ai dati di salute.'
+    cost: 'gratuito (istanza condivisa dal servizio)',
+    note: 'Sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti: l’istanza è configurata dal servizio, l’atleta la collega con un tocco. Richiede il consenso ai dati di salute.'
   },
   fatsecret: {
     key: 'fatsecret',

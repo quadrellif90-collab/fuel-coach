@@ -115,6 +115,29 @@ function appCredentials(state, providerKey) {
   return fromEnv;
 }
 
+/* Istanza Open Health Sync condivisa: prima le variabili d'ambiente, poi il
+   valore salvato dall'amministratore. Una sola configurazione serve tutti gli
+   atleti: dal pannello non serve più costruire un server né incollare chiavi. */
+function openHealthSyncShared(state) {
+  const fromEnv = openHealthSync.sharedConfig(process.env);
+  if (fromEnv.ok) return fromEnv;
+  const stored = state && state.providers && state.providers.openhealthsync;
+  if (stored && stored.sealed) {
+    const raw = secrets.open(stored.sealed, process.env);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        const config = openHealthSync.cleanConfig({
+          baseUrl: parsed.baseUrl || parsed.clientId,
+          apiKey: parsed.apiKey || parsed.clientSecret
+        });
+        if (config.ok) return { ok: true, configured: true, baseUrl: config.baseUrl, apiKey: config.apiKey, source: 'admin' };
+      } catch (e) { /* valore illeggibile: si tratta come assente */ }
+    }
+  }
+  return { ok: false, configured: false };
+}
+
 function statusOf(ctx, athlete, provider) {
   const providerInfo = oauthBook.PROVIDERS[provider];
   const credentials = appCredentials(ctx.state, provider);
@@ -144,6 +167,9 @@ function statusOf(ctx, athlete, provider) {
     status.healthConsent = healthConsentGranted(athlete);
   }
   if (provider === 'openhealthsync') {
+    const shared = openHealthSyncShared(ctx.state);
+    status.shared = !!shared.ok;
+    status.sharedBaseUrl = shared.ok ? String(shared.baseUrl) : '';
     status.webhookEnabled = !!slot.webhookEnabled;
     status.baseUrl = String(slot.baseUrl || '');
     status.userId = String(slot.userId || '');
@@ -1021,6 +1047,36 @@ async function handle(ctx) {
     });
   }
 
+  /* Catalogo delle integrazioni pronte per lo staff: dice quali sono già
+     configurate sul server, quali vanno configurate una volta e quali
+     chiedono una chiave personale dell'atleta. Nessun segreto esce. */
+  if (path === '/api/connections/catalog' && ctx.req.method === 'GET') {
+    if (ctx.role === 'atleta') return ctx.json(ctx.res, 403, { error: 'catalogo riservato allo staff' });
+    const intervalsRow = {
+      key: 'intervals', kind: 'training', label: 'Intervals.icu', flow: 'key', scope: '',
+      envKeys: [], console: 'https://intervals.icu/settings',
+      cost: 'gratuito (API key personale)',
+      note: 'Raccoglie Polar, COROS, Wahoo e Zwift e riceve le sedute pianificate dal calendario: l’atleta inserisce la propria API key una volta.',
+      ready: true, shared: false, requiresKey: true
+    };
+    const rows = [intervalsRow].concat(oauthBook.providerList().filter(function (p) { return p.key !== 'openrouter'; }).map(function (p) {
+      let ready = true;
+      let shared = false;
+      if (p.key === 'openhealthsync') {
+        shared = openHealthSyncShared(state).ok;
+        ready = shared;
+      } else if (p.flow === 'oauth2' || p.flow === 'oauth1' || p.flow === 'oauth2-pkce') {
+        ready = appCredentials(state, p.key).ok;
+      }
+      return Object.assign({}, p, {
+        ready: ready,
+        shared: shared,
+        requiresKey: p.flow === 'key' && !(p.key === 'openhealthsync' && shared)
+      });
+    }));
+    return ctx.json(ctx.res, 200, { providers: rows });
+  }
+
   if (path === '/api/connections/consent' && ctx.req.method === 'GET') {
     const provider = String(ctx.params.get('provider') || '');
     const info = oauthBook.PROVIDERS[provider];
@@ -1061,7 +1117,7 @@ async function handle(ctx) {
       return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: senza chiave i token non si possono salvare in modo sicuro. Chiedi all’amministratore di configurarla.' });
     }
     const credentials = appCredentials(state, provider);
-    if (!credentials.ok && info.flow !== 'webhook') {
+    if (!credentials.ok && info.flow !== 'webhook' && provider !== 'openhealthsync') {
       return ctx.json(ctx.res, 503, {
         error: 'Servizio non configurato: ' + (info.note || '') ,
         missing: credentials.missing || info.envKeys,
@@ -1069,17 +1125,27 @@ async function handle(ctx) {
       });
     }
 
-    /* Open Health Sync: l'atleta indica l'indirizzo della propria istanza, la
-       chiave API e (facoltativamente) l'utente OHS; si verifica subito che
-       l'utente esista, poi si conservano chiave e segreto del webhook cifrati. */
+    /* Open Health Sync: con l'istanza condivisa basta il consenso; altrimenti
+       l'atleta indica la propria istanza, la chiave API e (facoltativamente)
+       l'utente OHS. Si verifica subito che l'utente esista, poi si conservano
+       chiave e segreto del webhook cifrati. */
     if (provider === 'openhealthsync') {
+      const shared = openHealthSyncShared(state);
+      const ownUrl = String((body.baseUrl !== undefined ? body.baseUrl : body.url) || '').trim();
+      const ownKey = String(body.apiKey || '').trim();
+      const useShared = !ownUrl && !ownKey && shared.ok;
       const config = openHealthSync.cleanConfig({
-        baseUrl: body.baseUrl !== undefined ? body.baseUrl : body.url,
-        apiKey: body.apiKey,
+        baseUrl: useShared ? shared.baseUrl : (body.baseUrl !== undefined ? body.baseUrl : body.url),
+        apiKey: useShared ? shared.apiKey : body.apiKey,
         user: body.user !== undefined ? body.user : (body.userRef !== undefined ? body.userRef : body.externalRef),
         webhookSecret: body.webhookSecret
       });
-      if (!config.ok) return ctx.json(ctx.res, 400, { error: config.error });
+      if (!config.ok) {
+        if (!ownUrl && !ownKey && !shared.ok) {
+          return ctx.json(ctx.res, 400, { error: 'Open Health Sync non è configurato sul server: indica indirizzo e chiave API oppure chiedi all’amministratore di impostare l’istanza condivisa' });
+        }
+        return ctx.json(ctx.res, 400, { error: config.error });
+      }
       const found = await resolveOpenHealthSyncUser(config.baseUrl, config.apiKey, config.userRef, athlete.id);
       if (!found.ok) return ctx.json(ctx.res, found.status || 502, { error: found.error });
       const user = found.user && typeof found.user === 'object' ? found.user : {};
@@ -1089,6 +1155,7 @@ async function handle(ctx) {
       slot.connected = true;
       slot.connectedAt = Date.now();
       slot.baseUrl = config.baseUrl;
+      slot.shared = useShared;
       slot.sealedKey = secrets.seal(config.apiKey, process.env);
       slot.userId = String(user.id || '');
       slot.externalRef = String(user.external_ref || '');
@@ -1449,13 +1516,31 @@ async function handle(ctx) {
     }
   }
 
-  /* Credenziali dei provider inserite dall'amministratore (cifrate). */
+  /* Credenziali dei provider inserite dall'amministratore (cifrate). Per Open
+     Health Sync si salva l'istanza condivisa: indirizzo e chiave API. */
   if (path === '/api/admin/providers' && ctx.req.method === 'POST') {
     if (ctx.role !== 'admin') return ctx.json(ctx.res, 403, { error: 'riservato all’amministratore' });
     if (!secrets.available()) return ctx.json(ctx.res, 503, { error: 'FC_SECRET_KEY non impostata: imposta la chiave prima di salvare credenziali' });
     const body = (await ctx.body(ctx.req)) || {};
     const provider = String(body.provider || '');
     if (!oauthBook.PROVIDERS[provider]) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
+    if (provider === 'openhealthsync') {
+      const config = openHealthSync.cleanConfig({ baseUrl: body.baseUrl, apiKey: body.apiKey });
+      if (!config.ok) return ctx.json(ctx.res, 400, { error: config.error });
+      state.providers = state.providers || {};
+      state.providers[provider] = {
+        sealed: secrets.seal(JSON.stringify({
+          baseUrl: config.baseUrl, apiKey: config.apiKey,
+          clientId: config.baseUrl, clientSecret: config.apiKey
+        }), process.env),
+        updatedAt: Date.now(),
+        hint: secrets.mask(config.apiKey)
+      };
+      state.updatedAt = Date.now();
+      if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+      ctx.audit('providers.credentials', provider, {});
+      return ctx.json(ctx.res, 200, { ok: true, shared: true, baseUrl: config.baseUrl });
+    }
     const clientId = String(body.clientId || '').trim();
     const clientSecret = String(body.clientSecret || '').trim();
     if (!clientId || !clientSecret) return ctx.json(ctx.res, 400, { error: 'servono identificativo e segreto dell’applicazione' });
@@ -1477,12 +1562,19 @@ async function handle(ctx) {
       providers: oauthBook.providerList().map(function (p) {
         const fromEnv = oauthBook.credentials(p.key, process.env);
         const stored = state.providers && state.providers[p.key];
-        return Object.assign({}, p, {
+        const row = Object.assign({}, p, {
           fromEnv: fromEnv.ok,
           fromAdmin: !!(stored && stored.sealed),
           hint: stored ? stored.hint : '',
           missing: fromEnv.missing || []
         });
+        if (p.key === 'openhealthsync') {
+          const shared = openHealthSyncShared(state);
+          row.shared = shared.ok;
+          row.sharedBaseUrl = shared.ok ? shared.baseUrl : '';
+          row.sharedSource = shared.ok ? shared.source : '';
+        }
+        return row;
       }),
       encryption: secrets.status(process.env)
     });

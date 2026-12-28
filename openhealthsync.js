@@ -10,6 +10,7 @@ const crypto = require('crypto');
 
 const PROVIDER = 'openhealthsync';
 const SOURCE_LABEL = 'Open Health Sync';
+const SHARED_ENV = { baseUrl: 'OPENHEALTHSYNC_BASE_URL', apiKey: 'OPENHEALTHSYNC_API_KEY' };
 const WEBHOOK_PATH = '/api/connections/openhealthsync/hook';
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 const WEBHOOK_EVENT_TYPES = [
@@ -107,6 +108,20 @@ function cleanConfig(input) {
     webhookSecret = secret.secret;
   }
   return { ok: true, baseUrl: base.baseUrl, apiKey: key.apiKey, userRef: ref.userRef, webhookSecret: webhookSecret };
+}
+
+/* Istanza condivisa configurata una volta dal servizio (variabili d'ambiente):
+   l'atleta non crea né indirizzo né chiave, preme solo Collega. */
+function sharedConfig(env) {
+  const source = env || process.env || {};
+  const baseRaw = text(source[SHARED_ENV.baseUrl]);
+  const keyRaw = text(source[SHARED_ENV.apiKey]);
+  if (!baseRaw && !keyRaw) return { ok: false, configured: false, missing: [SHARED_ENV.baseUrl, SHARED_ENV.apiKey] };
+  if (!baseRaw) return { ok: false, configured: false, missing: [SHARED_ENV.baseUrl], error: 'manca ' + SHARED_ENV.baseUrl };
+  if (!keyRaw) return { ok: false, configured: false, missing: [SHARED_ENV.apiKey], error: 'manca ' + SHARED_ENV.apiKey };
+  const config = cleanConfig({ baseUrl: baseRaw, apiKey: keyRaw });
+  if (!config.ok) return { ok: false, configured: false, error: config.error };
+  return { ok: true, configured: true, baseUrl: config.baseUrl, apiKey: config.apiKey, source: 'env' };
 }
 
 function authHeaders(apiKey) {
@@ -382,6 +397,7 @@ function normalizeData(payloads) {
 module.exports = {
   PROVIDER: PROVIDER,
   SOURCE_LABEL: SOURCE_LABEL,
+  SHARED_ENV: SHARED_ENV,
   WEBHOOK_PATH: WEBHOOK_PATH,
   WEBHOOK_EVENT_TYPES: WEBHOOK_EVENT_TYPES,
   SAMPLE_TYPES: SAMPLE_TYPES,
@@ -389,6 +405,7 @@ module.exports = {
   normalizeApiKey: normalizeApiKey,
   normalizeWebhookSecret: normalizeWebhookSecret,
   cleanConfig: cleanConfig,
+  sharedConfig: sharedConfig,
   authHeaders: authHeaders,
   apiUrl: apiUrl,
   webhookUrl: webhookUrl,

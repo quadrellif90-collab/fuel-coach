@@ -14,6 +14,7 @@
   var api = FC.util.api;
   var cache = { athleteId: '', data: null, at: 0, loading: false, error: '' };
   var adminCache = { data: null, at: 0, loading: false };
+  var catalogCache = { data: null, at: 0, loading: false, error: '' };
 
   function loadAthlete(athleteId, rerender) {
     if (!athleteId || cache.loading) return;
@@ -54,6 +55,27 @@
       adminCache.loading = false;
       adminCache.error = (error && error.message) || 'credenziali non disponibili';
       adminCache.at = Date.now();
+      if (rerender) rerender();
+    });
+  }
+
+  /* Catalogo delle integrazioni pronte: quali sono già configurate sul server,
+     quali vanno configurate una volta e quali chiedono la chiave dell'atleta. */
+  function loadCatalog(rerender) {
+    if (FC.getRole && FC.getRole() === 'atleta') return;
+    if (catalogCache.loading) return;
+    if (catalogCache.at && Date.now() - catalogCache.at < 30000) return;
+    catalogCache.loading = true;
+    api('GET', '/api/connections/catalog').then(function (data) {
+      catalogCache.data = data;
+      catalogCache.at = Date.now();
+      catalogCache.loading = false;
+      catalogCache.error = '';
+      if (rerender) rerender();
+    }).catch(function (error) {
+      catalogCache.loading = false;
+      catalogCache.error = (error && error.message) || 'catalogo non disponibile';
+      catalogCache.at = Date.now();
       if (rerender) rerender();
     });
   }
@@ -278,12 +300,19 @@
     var error = String(p.lastError || (slot && slot.error) || '');
     var canOp = canOperate(athlete);
     if (!connected) {
+      var shared = !!(p && p.shared);
+      var sharedNote = shared
+        ? 'Istanza condivisa configurata dal servizio: premi Collega e concedi il consenso, non serve indirizzo né chiave.'
+        : 'Collega la tua istanza Open Health Sync con l’indirizzo e una chiave API dell’istanza (ohs_sk_…).';
       return '<div class="health-row"><div class="health-main"><b>Open Health Sync</b> ' + statusPill({ connected: false, configured: true }) +
-        '<div class="health-meta">Collega la tua istanza Open Health Sync con l’indirizzo e una chiave API dell’istanza (ohs_sk_…): importa sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti con fonte e data. I valori inseriti a mano restano; serve il consenso ai dati di salute e il consenso per sorgente di Open Health Sync viene rispettato.</div>' +
+        (shared ? ' <span class="chan-pill on">pronta</span>' : '') +
+        '<div class="health-meta">' + sharedNote + ' Importa sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti con fonte e data. I valori inseriti a mano restano; serve il consenso ai dati di salute e il consenso per sorgente di Open Health Sync viene rispettato.</div>' +
         '</div><div class="health-actions connection-key">' +
-          '<input class="input" id="connOhsUrl" type="url" autocomplete="off" placeholder="https://open-health-sync.example">' +
-          '<input class="input" id="connOhsKey" type="password" autocomplete="off" placeholder="chiave API ohs_sk_…">' +
-          '<input class="input" id="connOhsUser" autocomplete="off" placeholder="utente OHS: id o external_ref (facoltativo)">' +
+          (shared
+            ? '<input class="input" id="connOhsUser" autocomplete="off" placeholder="utente OHS (facoltativo: di solito basta Collega)">'
+            : '<input class="input" id="connOhsUrl" type="url" autocomplete="off" placeholder="https://open-health-sync.example">' +
+              '<input class="input" id="connOhsKey" type="password" autocomplete="off" placeholder="chiave API ohs_sk_…">' +
+              '<input class="input" id="connOhsUser" autocomplete="off" placeholder="utente OHS: id o external_ref (facoltativo)">') +
           '<button class="btn sm primary" data-ohs-connect="1">Collega</button>' +
         '</div></div>';
     }
@@ -420,8 +449,8 @@
     var baseUrl = urlField ? String(urlField.value || '').trim() : '';
     var apiKey = keyField ? String(keyField.value || '').trim() : '';
     var userRef = userField ? String(userField.value || '').trim() : '';
-    if (!baseUrl) { X.toast('Incolla l’indirizzo della tua istanza Open Health Sync', true); return; }
-    if (!apiKey) { X.toast('Incolla la chiave API di Open Health Sync (ohs_sk_…)', true); return; }
+    if (urlField && !baseUrl) { X.toast('Incolla l’indirizzo della tua istanza Open Health Sync', true); return; }
+    if (keyField && !apiKey) { X.toast('Incolla la chiave API di Open Health Sync (ohs_sk_…)', true); return; }
     var me = FC.getMe ? FC.getMe() : null;
     var grant = Promise.resolve();
     if (me && me.healthConsent === false) {
@@ -430,10 +459,10 @@
       });
     }
     grant.then(function () {
-      return api('POST', '/api/connections/authorize', {
-        provider: 'openhealthsync', consent: true, athleteId: cache.athleteId,
-        baseUrl: baseUrl, apiKey: apiKey, user: userRef
-      });
+      var payload = { provider: 'openhealthsync', consent: true, athleteId: cache.athleteId, user: userRef };
+      if (baseUrl) payload.baseUrl = baseUrl;
+      if (apiKey) payload.apiKey = apiKey;
+      return api('POST', '/api/connections/authorize', payload);
     }).then(function () {
       cache.at = 0;
       X.render();
@@ -510,6 +539,7 @@
     if (!data) return '<div class="card"><div class="card-head"><h2>Credenziali delle applicazioni</h2></div>' +
       '<div class="empty">' + esc(adminCache.error || 'Caricamento…') + '</div></div>';
     var encryption = data.encryption || {};
+    var ohsRow = (data.providers || []).filter(function (p) { return p.key === 'openhealthsync'; })[0] || null;
     return '<div class="card"><div class="card-head"><h2>Credenziali delle applicazioni</h2>' +
         (encryption.configured ? '<span class="chan-pill on">cifratura attiva</span>' : '<span class="chan-pill flag-high">FC_SECRET_KEY mancante</span>') +
       '</div>' +
@@ -529,18 +559,57 @@
         '<label class="field"><span>Client secret / consumer secret</span><input class="input" id="adminProviderSecret" type="password" autocomplete="off"></label>' +
       '</div>' +
       '<button class="btn primary" data-conn-admin-save="1" style="margin-top:8px">Salva credenziali</button>' +
+      '<div class="section-title" style="margin:16px 0 6px">Open Health Sync condiviso</div>' +
+      '<p class="hint">Un’istanza sola per tutti gli atleti: la configuri qui una volta e ogni atleta preme «Collega» senza server né chiavi. Si può anche impostare con OPENHEALTHSYNC_BASE_URL e OPENHEALTHSYNC_API_KEY.</p>' +
+      (ohsRow && ohsRow.shared
+        ? '<p class="hint">Istanza pronta' + (ohsRow.sharedBaseUrl ? ' · ' + esc(ohsRow.sharedBaseUrl) : '') + (ohsRow.sharedSource === 'env' ? ' · da ambiente' : ' · salvata qui') + '</p>'
+        : '<p class="hint">Nessuna istanza condivisa configurata: senza, l’atleta può indicare la propria.</p>') +
+      '<div class="grid g2">' +
+        '<label class="field"><span>Indirizzo dell’istanza</span><input class="input" id="adminOhsUrl" type="url" autocomplete="off" placeholder="https://open-health-sync.example"></label>' +
+        '<label class="field"><span>Chiave API (ohs_sk_…)</span><input class="input" id="adminOhsKey" type="password" autocomplete="off" placeholder="ohs_sk_…"></label>' +
+      '</div>' +
+      '<button class="btn primary" data-conn-admin-ohs="1" style="margin-top:8px">Salva istanza condivisa</button>' +
     '</div>';
+  }
+
+  function catalogCard() {
+    if (catalogCache.loading && !catalogCache.data) {
+      return '<div class="card"><div class="card-head"><h2>Integrazioni disponibili</h2></div>' +
+        '<div class="empty" role="status">Caricamento…</div></div>';
+    }
+    var rows = catalogCache.data && Array.isArray(catalogCache.data.providers) ? catalogCache.data.providers : [];
+    if (!rows.length) {
+      return '<div class="card"><div class="card-head"><h2>Integrazioni disponibili</h2></div>' +
+        '<div class="empty" role="status">' + esc(catalogCache.error || 'Catalogo non disponibile.') + '</div></div>';
+    }
+    return '<div class="card"><div class="card-head"><h2>Integrazioni disponibili</h2><span class="chip">' + rows.length + '</span></div>' +
+      '<p class="hint">Si configurano una volta sul server; ogni atleta le attiva dal proprio Profilo → Connessioni con «Collega» o la propria chiave.</p>' +
+      '<div class="health-list">' + rows.map(function (p) {
+        var chip = p.key === 'openhealthsync' && p.shared
+          ? '<span class="chan-pill on">istanza condivisa pronta</span>'
+          : (p.ready ? '<span class="chan-pill on">pronta sul server</span>'
+            : (p.requiresKey ? '<span class="chan-pill">chiave personale dell’atleta</span>'
+              : '<span class="chan-pill flag-high">da configurare</span>'));
+        return '<div class="health-row"><div class="health-main"><b>' + esc(p.label) + '</b> ' + chip +
+          '<div class="health-meta">' + esc(p.note || '') + '</div>' +
+          (p.cost ? '<div class="health-meta">' + esc(p.cost) + '</div>' : '') +
+          '</div><div class="health-actions">' +
+            (p.console ? '<a class="btn sm ghost" href="' + esc(p.console) + '" target="_blank" rel="noopener noreferrer">Istruzioni</a>' : '') +
+          '</div></div>';
+      }).join('') + '</div></div>';
   }
 
   function staffPane(host) {
     if (!host) return;
     var s = X.state();
     var rows = (s && s.athletes) || [];
+    loadCatalog(FC.util.render);
     host.innerHTML =
       '<div class="page-head"><div><h1>Integrazioni</h1>' +
         '<div class="sub">Chi è collegato a cosa, con quale esito. Le credenziali delle applicazioni si inseriscono una volta sola; ogni atleta autorizza il proprio account.</div>' +
       '</div></div>' +
       adminBlock() +
+      catalogCard() +
       '<div class="card"><div class="card-head"><h2>Stato degli atleti</h2><span class="chip">' + rows.length + '</span></div>' +
         (rows.map(function (a) {
           var integrations = a.integrations || {};
@@ -698,6 +767,23 @@
         adminCache.data = null;
         FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non salvate', true); });
+      return;
+    }
+
+    var adminOhs = t.closest('[data-conn-admin-ohs]');
+    if (adminOhs) {
+      api('POST', '/api/admin/providers', {
+        provider: 'openhealthsync',
+        baseUrl: (X.byId('adminOhsUrl') || {}).value || '',
+        apiKey: (X.byId('adminOhsKey') || {}).value || ''
+      }).then(function () {
+        X.toast('Istanza Open Health Sync condivisa salvata');
+        adminCache.at = 0;
+        adminCache.data = null;
+        catalogCache.at = 0;
+        catalogCache.data = null;
+        FC.util.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
     }
   });
 
@@ -705,6 +791,9 @@
     athleteCard: athleteCard,
     staffPane: staffPane,
     adminBlock: adminBlock,
-    reset: function () { cache.data = null; cache.at = 0; cache.athleteId = ''; }
+    reset: function () {
+      cache.data = null; cache.at = 0; cache.athleteId = '';
+      catalogCache.data = null; catalogCache.at = 0; catalogCache.loading = false; catalogCache.error = '';
+    }
   };
 })();

@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.184.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.185.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -86,7 +86,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `install.js` — installazione sul telefono: pulsante quando il browser lo offre, passi di Safari su iPhone e iPad, «Non ora» per trenta giorni
 - `push-prompt.js` — dopo un avviso perso, quando mostrare la riga del permesso Web Push e il limite di iPhone
 - `channels.js` — invio su email, Telegram e WhatsApp, contatti e preferenze
-- `openhealthsync.js` — Open Health Sync: indirizzo dell’istanza, chiave API, webhook firmato Standard Webhooks, consenso per sorgente e normalizzazione di sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
+- `openhealthsync.js` — Open Health Sync: istanza condivisa configurata dal servizio (`OPENHEALTHSYNC_BASE_URL`, `OPENHEALTHSYNC_API_KEY` o dall’amministratore) oppure propria dell’atleta, chiave API, webhook firmato Standard Webhooks, consenso per sorgente e normalizzazione di sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
 - `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
@@ -130,7 +130,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Evidenze**: ricerca PubMed/NCBI e libreria salvata; ogni citazione si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota sull'andamento e dal contesto decisionale si ritrova («Evidenze collegate»); il salvataggio per differenza la riconosce dal PMID (F-064)
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a un’istanza **Open Health Sync** (URL, chiave API, webhook firmato) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
+- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a **Open Health Sync** (un’unica istanza configurata dal servizio o dall’amministratore, così l’atleta preme solo «Collega»; resta possibile un’istanza propria con URL e chiave) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti; la pagina Integrazioni dello staff mostra il catalogo delle integrazioni disponibili con stato sul server e istruzioni
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
@@ -241,6 +241,7 @@ Il server ascolta su `PORT` (predefinita 8080) e serve l'app su `/`. Non sono ne
 | `SECURITY_CONTACT` | recapito delle segnalazioni (`mailto:` o `https://`) pubblicato in `/.well-known/security.txt`; si sceglie anche dal pannello Sistema e il valore dell'archivio prevale; senza, il file non dichiara un contatto e la scheda Sistema lo segnala | vuoto |
 | `EMAIL_PROVIDER` | fornitore delle email: `resend` (predefinito), `sendgrid`, `mailgun`, `brevo` | `resend` |
 | `FC_SECRET_KEY` | chiave di cifratura dei token; senza, è derivata dalla chiave di servizio | derivata |
+| `OPENHEALTHSYNC_BASE_URL`, `OPENHEALTHSYNC_API_KEY` | istanza Open Health Sync condivisa dal servizio: gli atleti la collegano con un tocco, senza indirizzo né chiave; si può salvare anche da Integrazioni (amministratore) | vuoto |
 | `CRON_SECRET` | sveglia esterna: `POST /api/cron/tick` con `x-cron-secret` | vuoto |
 | `BACKUP_TOKEN` | credenziale tecnica del backup (`/api/ops/backup`) e del recupero password | vuoto |
 
@@ -476,7 +477,8 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/activities/weather` — meteo e vento al momento dell'attività con traccia GPS (fonte pubblica Open-Meteo): coordinate arrotondate, data e ora di inizio, nessun dato di salute inviato; `available: false` con il motivo se mancano traccia o data
 - `POST /api/upload-activity` — upload file FIT/TCX/CSV (atleta)
 - `POST /api/integrations/disconnect` — disconnetti provider
-- `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS, WHOOP, Open Health Sync)
+- `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS, WHOOP, Open Health Sync); con l’istanza Open Health Sync condivisa basta il consenso, senza URL né chiave
+- `GET /api/connections/catalog` — catalogo delle integrazioni disponibili per lo staff: quali sono pronte sul server, quali vivono sull’istanza condivisa e quali chiedono la chiave personale dell’atleta, senza segreti
 - `POST /api/connections/openhealthsync/webhook` · `POST /api/connections/openhealthsync/hook` — salva il segreto o registra il webhook su Open Health Sync; l’endpoint pubblico verifica la firma Standard Webhooks, deduplica su `webhook-id` e avvia la sincronizzazione
 - `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV

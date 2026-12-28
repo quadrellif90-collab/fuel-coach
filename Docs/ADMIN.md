@@ -873,7 +873,7 @@ Impostare `FC_SECRET_KEY` esplicita resta la scelta consigliata.
 |---|---|---|
 | Credenziali dell'applicazione (client id e secret) | amministratore | Integrazioni, oppure variabili d'ambiente |
 | Autorizzazione del proprio account | atleta | Profilo → Connessioni |
-| Istanza Open Health Sync (URL, chiave API, utente e webhook) | atleta | Profilo → Connessioni |
+| Istanza Open Health Sync (URL, chiave API, utente e webhook) | amministratore (istanza condivisa) oppure atleta (propria istanza) | Integrazioni, oppure `OPENHEALTHSYNC_BASE_URL` + `OPENHEALTHSYNC_API_KEY`; Profilo → Connessioni per l’istanza propria |
 | Chiavi personali Edamam / Nutritionix | atleta | Profilo → Connessioni |
 | Webhook Slack | atleta | Profilo → Connessioni |
 
@@ -911,11 +911,17 @@ lasciano mai il server: al browser arrivano solo stato e maschera della chiave.
    dati di salute. Recupero, HRV, FC a riposo, sonno, strain e allenamenti
    entrano nelle Misure salute con fonte `WHOOP` e data dell'ultima
    sincronizzazione, senza sovrascrivere i valori manuali.
-6. **Open Health Sync** — l’atleta collega la propria istanza con indirizzo,
-   chiave API dell’istanza (`ohs_sk_…`) e utente OHS (`external_ref` o id), e
-   può registrare il webhook firmato (serve il permesso `webhooks:write`) o
-   incollare il segreto `whsec_…`. Non servono credenziali dell’applicazione né
-   variabili d’ambiente.
+6. **Open Health Sync** — l’amministratore configura **una volta** l’istanza
+   condivisa da Integrazioni (indirizzo e chiave API `ohs_sk_…`) oppure con
+   `OPENHEALTHSYNC_BASE_URL` e `OPENHEALTHSYNC_API_KEY`: ogni atleta preme
+   «Collega», concede il consenso e non deve costruire né indicare un server.
+   L’utente OHS si riconosce dall’`external_ref` uguale all’identificativo
+   dell’atleta (o dall’unico utente dell’istanza). Resta possibile indicare una
+   propria istanza con indirizzo, chiave API e utente, e registrare il webhook
+   firmato (permesso `webhooks:write`) o incollare il segreto `whsec_…`.
+   La pagina Integrazioni dello staff elenca le integrazioni disponibili con lo
+   stato sul server (`pronta`, `istanza condivisa pronta`, `da configurare` o
+   `chiave personale dell’atleta`).
 7. **Nutrizione online** — facoltativa: Open Food Facts, libreria italiana e
    USDA (chiave gratuita) funzionano senza chiavi e sono il percorso normale.
    Dei servizi aggiuntivi, **FatSecret Basic è gratuito** (5.000 chiamate al
