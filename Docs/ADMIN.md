@@ -748,6 +748,17 @@ attività e il coach o l’amministratore (`POST /api/activities/fix`, azione
 `exclude` o `undo`, registro `activity.fix`); la sincronizzazione successiva non
 riporta indietro la traccia corretta.
 
+Lo stesso riquadro Allenamenti ha la **lettura della seduta con l’assistente**
+(`POST /api/ai/session-reading`): con la chiave personale di chi guarda
+(l’atleta sulle proprie attività, `403 ai-own-athlete` su quelle di un altro; lo
+staff su quelle dell’atleta scelto) l’assistente produce una lettura breve della
+seduta e tre domande su come è andata, ognuna legata a un campo del check-in
+(`energy`, `sleepHours`, `adherence`, `soreness`, `restingHr`, `hrv`, `note`).
+La lettura non salva niente, non tocca piano o carichi e il registro
+`ai.session-reading` tiene solo conteggi. Le risposte scritte dall’atleta
+compilano il check-in di oggi solo dopo la conferma (`confirmDialog`) e il
+check-in si invia sempre a mano; lo staff vede lettura e domande in sola lettura.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

@@ -189,7 +189,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false, foodFilter: null };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false, foodFilter: null, checkinPrefill: null };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -1157,6 +1157,104 @@
     '</section>';
   }
 
+  /* Lettura della seduta con l’assistente: una lettura breve e tre domande su
+     come è andata, con la chiave personale di chi guarda. La lettura non tocca
+     piano o carichi; le risposte dell’atleta compilano il check-in di oggi solo
+     dopo la conferma, e il check-in si invia sempre a mano. */
+  var sessionRead = { key: '', busy: false, reading: '', questions: [], error: '', errorCode: '', answers: ['', '', ''] };
+
+  function sessionReadState(a, activity) {
+    var key = String(a && a.id != null ? a.id : '') + '|' + String(activity && activity.id != null ? activity.id : '');
+    if (sessionRead.key !== key) {
+      sessionRead.key = key;
+      sessionRead.busy = false;
+      sessionRead.reading = '';
+      sessionRead.questions = [];
+      sessionRead.error = '';
+      sessionRead.errorCode = '';
+      sessionRead.answers = ['', '', ''];
+    }
+    return sessionRead;
+  }
+
+  function sessionOptions(rows, value) {
+    return rows.map(function (row) {
+      return '<option value="' + esc(row[0]) + '"' + (String(value == null ? '' : value) === row[0] ? ' selected' : '') + '>' + esc(row[1]) + '</option>';
+    }).join('');
+  }
+
+  function sessionAnswerInput(field, index, value) {
+    var attrs = ' data-x-session-answer="' + index + '"';
+    if (field === 'energy') {
+      return '<select class="input"' + attrs + '>' + sessionOptions([['', 'Non indicata'], ['1', '1 · Molto bassa'], ['2', '2 · Bassa'], ['3', '3 · Nella norma'], ['4', '4 · Buona'], ['5', '5 · Ottima']], value) + '</select>';
+    }
+    if (field === 'adherence') {
+      return '<select class="input"' + attrs + '>' + sessionOptions([['', 'Non indicata'], ['low', 'Bassa'], ['medium', 'Media'], ['high', 'Alta']], value) + '</select>';
+    }
+    if (field === 'soreness') {
+      return '<select class="input"' + attrs + '>' + sessionOptions([['', 'Non indicati'], ['1', '1 · Nessuno'], ['2', '2 · Lieve'], ['3', '3 · Moderato'], ['4', '4 · Forte'], ['5', '5 · Molto forte']], value) + '</select>';
+    }
+    if (field === 'sleepHours') {
+      return '<input class="input num" type="number" min="0" max="24" step="0.5" placeholder="es. 8" value="' + esc(value == null ? '' : value) + '"' + attrs + '>';
+    }
+    if (field === 'restingHr') {
+      return '<input class="input num" type="number" min="30" max="110" placeholder="es. 48" value="' + esc(value == null ? '' : value) + '"' + attrs + '>';
+    }
+    if (field === 'hrv') {
+      return '<input class="input num" type="number" min="0" max="250" placeholder="es. 72" value="' + esc(value == null ? '' : value) + '"' + attrs + '>';
+    }
+    return '<input class="input" maxlength="500" placeholder="come è andata" value="' + esc(value == null ? '' : value) + '"' + attrs + '>';
+  }
+
+  function activitySessionBox(a, activity) {
+    if (!activity) return '';
+    var state = sessionReadState(a, activity);
+    var canAnswer = role() === 'atleta';
+    var attrs = ' data-x-session-athlete="' + esc(a && a.id) + '" data-x-session-activity="' + esc(activity.id) + '"';
+    var hasAnswer = state.answers.some(function (value) { return String(value == null ? '' : value).trim() !== ''; });
+    var body = '';
+    if (state.busy) {
+      body += '<p class="hint" role="status">L’assistente sta leggendo la seduta…</p>';
+    } else if (state.reading) {
+      body += '<p class="activity-analysis-lead"><b>Lettura</b> · ' + esc(state.reading) + '</p>' +
+        '<div class="activity-analysis-list">' + state.questions.map(function (q, i) {
+          var field = q && q.field ? q.field : 'note';
+          var question = String(q && q.question || '');
+          if (!canAnswer) {
+            return '<div class="activity-analysis-item"><b>Domanda ' + (i + 1) + '</b><span>' + esc(question) + '</span></div>';
+          }
+          return '<label class="field"><span>Domanda ' + (i + 1) + ' · ' + esc(question) + '</span>' +
+            sessionAnswerInput(field, i, state.answers[i] || '') + '</label>';
+        }).join('') + '</div>' +
+        (canAnswer
+          ? '<div class="row wrap"><button type="button" class="btn primary" data-x-session-checkin="1"' + attrs + (hasAnswer ? '' : ' disabled') + '>Porta le risposte nel check-in</button></div>' +
+            '<p class="hint">Le risposte non sono ancora nel check-in: dopo la conferma compilano il check-in di oggi, che invii tu. La lettura non cambia piano né carichi.</p>'
+          : '<p class="hint">Le risposte al check-in le compila e conferma l’atleta dal proprio accesso. La lettura non cambia piano né carichi.</p>');
+    }
+    var errorLine = state.error
+      ? '<p class="hint" role="alert">' + esc(state.error) + (state.errorCode === 'ai-not-configured' && canAnswer ? ' <button type="button" class="btn sm ghost" data-x-tab="profilo">Apri il profilo</button>' : '') + '</p>'
+      : '';
+    return '<section class="activity-analysis-section" id="sessionReadBox" aria-label="Lettura della seduta con l’assistente">' +
+      '<h3 class="activity-analysis-title">Lettura della seduta con l’assistente</h3>' +
+      '<p class="activity-analysis-lead">Una lettura breve della seduta e tre domande su come è andata, con la <b>chiave personale di chi guarda</b> (impostata nel proprio profilo). La lettura è in sola lettura e non cambia piano o carichi.</p>' +
+      '<div class="row wrap"><button type="button" class="btn" data-x-session-read="1"' + attrs + (state.busy ? ' disabled' : '') + '>' +
+        (state.busy ? 'L’assistente sta leggendo…' : 'Fai leggere la seduta all’assistente') + '</button></div>' +
+      errorLine +
+      body +
+    '</section>';
+  }
+
+  function sessionAnswerChanged(target) {
+    var index = Number(target.getAttribute('data-x-session-answer'));
+    if (!isFinite(index) || index < 0 || index >= 3) return;
+    sessionRead.answers[index] = String(target.value == null ? '' : target.value);
+    var button = document.querySelector('[data-x-session-checkin]');
+    if (button) {
+      var has = sessionRead.answers.some(function (value) { return String(value == null ? '' : value).trim() !== ''; });
+      button.disabled = !has;
+    }
+  }
+
   function activityAnalysisCard(a) {
     var book = window.FCActivityAnalysis;
     if (!book || typeof book.analysisHtml !== 'function') return '';
@@ -1191,6 +1289,7 @@
       '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
         book.analysisHtml(analyzeActivity(a, selected)) +
         activityFixesBox(a, selected) +
+        activitySessionBox(a, selected) +
       '</div>' +
     '</section>';
   }
@@ -1712,18 +1811,30 @@
     var me = FC.getMe ? FC.getMe() : null;
     if (me && me.healthConsent === false) return healthConsentCard(a);
     var last = (a.log || []).slice(-1)[0];
+    /* Risposte della lettura della seduta confermate dall’atleta: riempiono il
+       check-in di oggi una volta sola (si consumano qui), poi si invia a mano. */
+    var prefill = view.checkinPrefill && view.checkinPrefill.athleteId === String(a.id || '') &&
+      view.checkinPrefill.date === X.today() ? view.checkinPrefill.values || {} : null;
+    if (prefill) view.checkinPrefill = null;
+    function prefValue(key) {
+      return prefill && prefill[key] != null ? String(prefill[key]) : '';
+    }
+    function prefSelected(key, value) {
+      return prefill && String(prefill[key]) === value ? ' selected' : '';
+    }
     return '<section class="card health-card" id="xCheckinCard"><div class="card-head"><h2>Check-in di oggi</h2>' +
         (last ? '<span class="hint">ultimo ' + esc(last.date) + '</span>' : '') + '</div>' +
       '<div class="health-form-grid">' +
         '<label class="field"><span>Peso (kg)</span><input class="input num" id="mioWeight" type="number" min="30" max="150" step="0.1" value="' + (a.weight || '') + '"></label>' +
-        '<label class="field"><span>Energia percepita</span><select class="input" id="mioEnergy"><option value="">Non indicata</option><option value="1">1 · Molto bassa</option><option value="2">2 · Bassa</option><option value="3">3 · Nella norma</option><option value="4">4 · Buona</option><option value="5">5 · Ottima</option></select></label>' +
-        '<label class="field"><span>Sonno (ore)</span><input class="input num" id="mioSleep" type="number" min="0" max="24" step="0.5" placeholder="es. 8"></label>' +
-        '<label class="field"><span>Aderenza al piano</span><select class="input" id="mioAdherence"><option value="">Non indicata</option><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select></label>' +
-        '<label class="field"><span>FC a riposo (bpm)</span><input class="input num" id="mioRhr" type="number" min="30" max="110" placeholder="es. 48"></label>' +
-        '<label class="field"><span>HRV (ms)</span><input class="input num" id="mioHrv" type="number" min="0" max="250" placeholder="es. 72"></label>' +
-        '<label class="field"><span>Dolori muscolari</span><select class="input" id="mioSoreness"><option value="">Non indicati</option><option value="1">1 · Nessuno</option><option value="2">2 · Lieve</option><option value="3">3 · Moderato</option><option value="4">4 · Forte</option><option value="5">5 · Molto forte</option></select></label>' +
-        '<label class="field"><span>Note</span><input class="input" id="mioNote" placeholder="appetito, digestione…"></label>' +
+        '<label class="field"><span>Energia percepita</span><select class="input" id="mioEnergy"><option value="">Non indicata</option><option value="1"' + prefSelected('energy', '1') + '>1 · Molto bassa</option><option value="2"' + prefSelected('energy', '2') + '>2 · Bassa</option><option value="3"' + prefSelected('energy', '3') + '>3 · Nella norma</option><option value="4"' + prefSelected('energy', '4') + '>4 · Buona</option><option value="5"' + prefSelected('energy', '5') + '>5 · Ottima</option></select></label>' +
+        '<label class="field"><span>Sonno (ore)</span><input class="input num" id="mioSleep" type="number" min="0" max="24" step="0.5" placeholder="es. 8" value="' + esc(prefValue('sleepHours')) + '"></label>' +
+        '<label class="field"><span>Aderenza al piano</span><select class="input" id="mioAdherence"><option value="">Non indicata</option><option value="low"' + prefSelected('adherence', 'low') + '>Bassa</option><option value="medium"' + prefSelected('adherence', 'medium') + '>Media</option><option value="high"' + prefSelected('adherence', 'high') + '>Alta</option></select></label>' +
+        '<label class="field"><span>FC a riposo (bpm)</span><input class="input num" id="mioRhr" type="number" min="30" max="110" placeholder="es. 48" value="' + esc(prefValue('restingHr')) + '"></label>' +
+        '<label class="field"><span>HRV (ms)</span><input class="input num" id="mioHrv" type="number" min="0" max="250" placeholder="es. 72" value="' + esc(prefValue('hrv')) + '"></label>' +
+        '<label class="field"><span>Dolori muscolari</span><select class="input" id="mioSoreness"><option value="">Non indicati</option><option value="1"' + prefSelected('soreness', '1') + '>1 · Nessuno</option><option value="2"' + prefSelected('soreness', '2') + '>2 · Lieve</option><option value="3"' + prefSelected('soreness', '3') + '>3 · Moderato</option><option value="4"' + prefSelected('soreness', '4') + '>4 · Forte</option><option value="5"' + prefSelected('soreness', '5') + '>5 · Molto forte</option></select></label>' +
+        '<label class="field"><span>Note</span><input class="input" id="mioNote" placeholder="appetito, digestione…" value="' + esc(prefValue('note')) + '"></label>' +
       '</div>' +
+      (prefill ? '<p class="hint">Risposte della lettura della seduta riportate qui: controllale e invia tu il check-in.</p>' : '') +
       '<div class="health-actions-row"><button class="btn primary" data-act="sendCheckin">Invia check-in</button></div>' +
     '</section>';
   }
@@ -2376,6 +2487,120 @@
       return;
     }
 
+    /* Le risposte della lettura entrano nel check-in di oggi solo dopo la
+       conferma: si compilano i campi del check-in esistente e il check-in si
+       invia sempre a mano. */
+    var sessionCheckin = t.closest('[data-x-session-checkin]');
+    if (sessionCheckin) {
+      if (role() !== 'atleta') return;
+      var scAthlete = athleteById(sessionCheckin.getAttribute('data-x-session-athlete') || '') || currentAthlete();
+      var scActivityId = String(sessionCheckin.getAttribute('data-x-session-activity') || '');
+      var scKey = String(scAthlete && scAthlete.id != null ? scAthlete.id : '') + '|' + scActivityId;
+      if (!scAthlete || sessionRead.key !== scKey || !Array.isArray(sessionRead.questions) || !sessionRead.questions.length) {
+        X.toast('Prima fai leggere la seduta all’assistente', true);
+        return;
+      }
+      var scValues = {};
+      var scAnswered = 0;
+      sessionRead.questions.forEach(function (q, i) {
+        var field = q && q.field ? q.field : 'note';
+        var raw = String(sessionRead.answers[i] == null ? '' : sessionRead.answers[i]).trim();
+        if (!raw) return;
+        if (field === 'note') {
+          scValues.note = raw.slice(0, 500);
+          scAnswered += 1;
+          return;
+        }
+        if (field === 'adherence') {
+          if (['low', 'medium', 'high'].indexOf(raw) >= 0) { scValues.adherence = raw; scAnswered += 1; }
+          return;
+        }
+        var n = Number(raw.replace(',', '.'));
+        if (!isFinite(n)) return;
+        if (field === 'energy' && Number.isInteger(n) && n >= 1 && n <= 5) { scValues.energy = n; scAnswered += 1; }
+        else if (field === 'soreness' && Number.isInteger(n) && n >= 1 && n <= 5) { scValues.soreness = n; scAnswered += 1; }
+        else if (field === 'sleepHours' && n >= 0 && n <= 24) { scValues.sleepHours = Math.round(n * 2) / 2; scAnswered += 1; }
+        else if (field === 'restingHr' && Number.isInteger(n) && n >= 25 && n <= 120) { scValues.restingHr = n; scAnswered += 1; }
+        else if (field === 'hrv' && Number.isInteger(n) && n >= 0 && n <= 400) { scValues.hrv = n; scAnswered += 1; }
+      });
+      if (!scAnswered) {
+        X.toast('Scrivi almeno una risposta valida prima di portarla nel check-in', true);
+        return;
+      }
+      if (!FC.util.confirmDialog) {
+        X.toast('Conferma non disponibile: riprova', true);
+        return;
+      }
+      FC.util.confirmDialog('Portare le risposte nel check-in',
+        'Le risposte compilate vengono riportate nel check-in di oggi. Potrai controllarle e inviare tu il check-in: niente viene salvato senza la tua conferma.',
+        'Porta nel check-in',
+        function () {
+          view.checkinPrefill = { athleteId: String(scAthlete.id), date: X.today(), values: scValues };
+          view.tab = 'salute';
+          view.more = false;
+          closePopover();
+          X.render();
+          X.toast('Risposte riportate nel check-in: controlla e invia');
+          setTimeout(function () {
+            var card = X.byId('xCheckinCard');
+            if (card) {
+              if (typeof card.scrollIntoView === 'function') {
+                try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+                catch (error) { card.scrollIntoView(); }
+              }
+              card.setAttribute('tabindex', '-1');
+              card.focus();
+            }
+          }, 0);
+        });
+      return;
+    }
+
+    /* Lettura della seduta con l’assistente: chiede la lettura e le tre domande
+       con la chiave di chi guarda e ridisegna il riquadro; se il server
+       rifiuta, l’errore resta scritto nel riquadro. */
+    var sessionReadBtn = t.closest('[data-x-session-read]');
+    if (sessionReadBtn) {
+      var srAthlete = athleteById(sessionReadBtn.getAttribute('data-x-session-athlete') || '') || currentAthlete();
+      var srActivityId = String(sessionReadBtn.getAttribute('data-x-session-activity') || '');
+      if (!srAthlete || !srActivityId || sessionReadBtn.disabled || sessionRead.busy) return;
+      var srState = sessionReadState(srAthlete, { id: srActivityId });
+      sessionReadBtn.disabled = true;
+      srState.busy = true;
+      srState.error = '';
+      srState.errorCode = '';
+      var srHost = X.byId('sessionReadBox');
+      if (srHost) srHost.outerHTML = activitySessionBox(srAthlete, (srAthlete.activities || []).filter(function (act) { return act && String(act.id) === srActivityId; })[0]);
+      api('POST', '/api/ai/session-reading', { athleteId: srAthlete.id, activityId: srActivityId }).then(function (r) {
+        srState.busy = false;
+        if (r && r.ok && r.reading && Array.isArray(r.questions)) {
+          srState.reading = String(r.reading);
+          srState.questions = r.questions.slice(0, 3).map(function (q) {
+            return { field: q && q.field ? String(q.field) : 'note', question: String(q && q.question ? q.question : '') };
+          });
+          srState.answers = ['', '', ''];
+          srState.error = '';
+          srState.errorCode = '';
+        } else {
+          srState.error = (r && r.error) || 'Lettura non riuscita: riprova';
+          srState.errorCode = (r && r.code) || '';
+        }
+        var act = (srAthlete.activities || []).filter(function (row) { return row && String(row.id) === srActivityId; })[0];
+        var box = X.byId('sessionReadBox');
+        if (box) box.outerHTML = activitySessionBox(srAthlete, act);
+        if (srState.error) X.toast(srState.error, true);
+      }).catch(function (error) {
+        srState.busy = false;
+        srState.error = (error && (error.message || error.error)) || 'Lettura non riuscita: riprova';
+        srState.errorCode = (error && error.code) || '';
+        var act = (srAthlete.activities || []).filter(function (row) { return row && String(row.id) === srActivityId; })[0];
+        var box = X.byId('sessionReadBox');
+        if (box) box.outerHTML = activitySessionBox(srAthlete, act);
+        X.toast(srState.error, true);
+      });
+      return;
+    }
+
     /* Un picco sospetto si esclude dai calcoli (o si annulla) dalla rotta
        dedicata: l’attività corretta arriva dal server e si ridisegna. */
     var fixButton = t.closest('[data-x-activity-fix]');
@@ -2839,6 +3064,7 @@
   function onInput(e) {
     var t = e.target;
     if (!t) return;
+    if (t.hasAttribute && t.hasAttribute('data-x-session-answer')) { sessionAnswerChanged(t); return; }
     if (t.hasAttribute && (t.hasAttribute('data-x-food-min') || t.hasAttribute('data-x-food-max'))) {
       syncFoodFilterControl(t);
       return;
@@ -2856,6 +3082,7 @@
   function onCompareChange(e) {
     var t = e.target;
     if (!t) return;
+    if (t.hasAttribute && t.hasAttribute('data-x-session-answer')) { sessionAnswerChanged(t); return; }
     if (t.hasAttribute && t.hasAttribute('data-x-food-exclude')) {
       syncFoodFilterControl(t);
       return;
@@ -2870,7 +3097,8 @@
         : null;
       if (host && athlete && activity && window.FCActivityAnalysis) {
         host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity)) +
-          activityFixesBox(athlete, activity);
+          activityFixesBox(athlete, activity) +
+          activitySessionBox(athlete, activity);
       }
       return;
     }

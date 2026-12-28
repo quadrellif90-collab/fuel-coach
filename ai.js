@@ -108,6 +108,13 @@ const MEAL_PROMPT_VERSION = 'meal-1';
 const MEAL_MAX_ITEMS = 12;
 const MEAL_MAX_GRAMS = 2000;
 const MEAL_MAX_IMAGE_CHARS = 3000000;
+/* Lettura di una seduta: una lettura breve e tre domande su come è andata,
+   ognuna legata a un campo del check-in. Non cambia piano o carichi. */
+const SESSION_PROMPT_VERSION = 'session-1';
+const SESSION_FIELDS = ['energy', 'sleepHours', 'adherence', 'soreness', 'restingHr', 'hrv', 'note'];
+const SESSION_MAX_READING = 800;
+const SESSION_MAX_QUESTION = 200;
+const SESSION_QUESTION_COUNT = 3;
 
 function buildMealContext(athlete) {
   return {
@@ -235,6 +242,154 @@ function parseMealEstimate(value) {
     value: { items: items, note: text(raw.note, 400) },
     unknown: unknown.slice(0, 20)
   };
+}
+
+/* ---------------- lettura della seduta e tre domande ---------------- */
+/* L'assistente legge i numeri di una seduta già importata e propone una
+   lettura breve e tre domande su come è andata, ognuna legata a un campo del
+   check-in (energia, sonno, aderenza, dolori, FC a riposo, HRV o nota). La
+   lettura non modifica piano, carichi o diario; le risposte diventano check-in
+   solo dopo la conferma dell'atleta. Logica pura: il fornitore si chiama in
+   routes/ai.js e qui arrivano i messaggi già composti. */
+function sessionNumber(value, digits) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const f = Math.pow(10, digits == null ? 1 : digits);
+  return Math.round(n * f) / f;
+}
+
+function sessionChannelStats(samples, key, min) {
+  const values = samples && Array.isArray(samples[key]) ? samples[key] : [];
+  let sum = 0;
+  let count = 0;
+  let max = null;
+  values.forEach(function (value) {
+    if (value === null || value === undefined || value === '') return;
+    const n = Number(value);
+    if (!Number.isFinite(n) || (min != null && n < min)) return;
+    sum += n;
+    count += 1;
+    if (max === null || n > max) max = n;
+  });
+  if (!count) return null;
+  return { avg: sum / count, max: max };
+}
+
+function buildSessionContext(activity) {
+  const act = activity && typeof activity === 'object' ? activity : {};
+  const laps = (Array.isArray(act.laps) ? act.laps : []).slice(0, 20).map(function (lap) {
+    if (!lap || typeof lap !== 'object') return null;
+    return {
+      minutes: sessionNumber(lap.minutes, 1),
+      distanceKm: sessionNumber(lap.distanceKm, 2),
+      avgHr: sessionNumber(lap.avgHr, 0),
+      avgPower: sessionNumber(lap.avgPower, 0)
+    };
+  }).filter(function (lap) { return lap && (lap.minutes !== null || lap.distanceKm !== null); });
+  const samples = act.samples && typeof act.samples === 'object' ? act.samples : null;
+  const hr = sessionChannelStats(samples, 'hr', 1);
+  const power = sessionChannelStats(samples, 'power', 1);
+  const speed = sessionChannelStats(samples, 'speed', 0);
+  const distance = sessionChannelStats(samples, 'distance', 0);
+  return {
+    sport: text(act.sport || act.type, 40),
+    date: String(act.date || act.startDate || '').slice(0, 10),
+    durationMinutes: sessionNumber(act.duration, 0),
+    distanceKm: sessionNumber(act.distance, 2),
+    elevationM: sessionNumber(act.elevation, 0),
+    avgHr: sessionNumber(act.avgHr, 0),
+    maxHr: sessionNumber(act.maxHr, 0),
+    avgPower: sessionNumber(act.avgPower || act.averagePower, 0),
+    calories: sessionNumber(act.calories, 0),
+    laps: laps,
+    trace: samples ? {
+      points: Array.isArray(samples.t) ? samples.t.length : 0,
+      avgHr: hr ? Math.round(hr.avg) : null,
+      maxHr: hr ? Math.round(hr.max) : null,
+      avgPower: power ? Math.round(power.avg) : null,
+      maxSpeedKmh: speed ? Math.round(speed.max * 10) / 10 : null,
+      distanceKm: distance ? Math.round(distance.max * 100) / 100 : null
+    } : null
+  };
+}
+
+function buildSessionMessages(input) {
+  const data = input || {};
+  const ctx = data.context && typeof data.context === 'object' ? data.context : {};
+  const rules = [
+    'Sei un assistente esperto di allenamento per ciclismo e corsa che legge una seduta già svolta.',
+    'Scrivi una lettura breve (al massimo tre frasi) basata solo sui numeri presenti: durata, distanza, frequenza cardiaca, potenza, giri e traccia. Non inventare valori che mancano e non fare diagnosi o consigli medici.',
+    'La lettura non cambia il piano, i carichi o l’alimentazione: non proporre modifiche al piano; servirà all’atleta per compilare il check-in.',
+    'Poi formula esattamente tre domande brevi in italiano su come è andata la seduta (per esempio sonno, energia, dolori muscolari, aderenza al piano, recupero). Ogni domanda deve indicare uno solo di questi campi del check-in: energy, sleepHours, adherence, soreness, restingHr, hrv, note.',
+    'Rispondi esclusivamente con un oggetto JSON valido: nessun testo prima o dopo, nessun commento, nessun blocco di codice.',
+    'Schema JSON da restituire: { "reading": "lettura breve in italiano", "questions": [ { "field": "energy", "question": "domanda su come è andata" }, { "field": "sleepHours", "question": "altra domanda" }, { "field": "note", "question": "terza domanda" } ] }'
+  ].join(' ');
+  const lines = [];
+  lines.push('Seduta da leggere:');
+  const sport = ctx.sport ? 'sport ' + ctx.sport : '';
+  const date = ctx.date ? 'data ' + ctx.date : '';
+  lines.push('- ' + ([sport, date].filter(Boolean).join(' · ') || 'seduta senza sport né data') + '.');
+  const numbers = [];
+  if (ctx.durationMinutes != null) numbers.push('durata ' + ctx.durationMinutes + ' min');
+  if (ctx.distanceKm != null) numbers.push('distanza ' + ctx.distanceKm + ' km');
+  if (ctx.elevationM != null) numbers.push('dislivello ' + ctx.elevationM + ' m');
+  if (ctx.avgHr != null) numbers.push('FC media ' + ctx.avgHr + ' bpm');
+  if (ctx.maxHr != null) numbers.push('FC massima ' + ctx.maxHr + ' bpm');
+  if (ctx.avgPower != null) numbers.push('potenza media ' + ctx.avgPower + ' W');
+  if (ctx.calories != null) numbers.push('calorie ' + ctx.calories + ' kcal');
+  lines.push('- Numeri: ' + (numbers.length ? numbers.join(' · ') : 'nessun valore numerico disponibile') + '.');
+  if (Array.isArray(ctx.laps) && ctx.laps.length) {
+    lines.push('- Giri (' + ctx.laps.length + '): ' + ctx.laps.map(function (lap, index) {
+      const parts = [];
+      if (lap.minutes !== null) parts.push(lap.minutes + ' min');
+      if (lap.distanceKm !== null) parts.push(lap.distanceKm + ' km');
+      if (lap.avgHr !== null) parts.push('FC ' + lap.avgHr);
+      if (lap.avgPower !== null) parts.push(lap.avgPower + ' W');
+      return (index + 1) + ') ' + (parts.join(' ') || '—');
+    }).join('; ') + '.');
+  } else {
+    lines.push('- Giri: non presenti nel file.');
+  }
+  if (ctx.trace) {
+    const tr = ctx.trace;
+    const parts = [];
+    if (tr.points) parts.push(tr.points + ' punti');
+    if (tr.avgHr != null) parts.push('FC media traccia ' + tr.avgHr + ' bpm');
+    if (tr.maxHr != null) parts.push('FC massima traccia ' + tr.maxHr + ' bpm');
+    if (tr.avgPower != null) parts.push('potenza media traccia ' + tr.avgPower + ' W');
+    if (tr.maxSpeedKmh != null) parts.push('velocità massima ' + tr.maxSpeedKmh + ' km/h');
+    lines.push('- Traccia: ' + (parts.join(' · ') || 'presente senza valori') + '.');
+  } else {
+    lines.push('- Traccia: non presente.');
+  }
+  lines.push('Campi ammessi per le domande: ' + SESSION_FIELDS.join(', ') + '.');
+  return [
+    { role: 'system', content: rules },
+    { role: 'user', content: lines.join('\n') }
+  ];
+}
+
+/* Normalizza la risposta del fornitore: una lettura breve (massimo 800
+   caratteri) e esattamente tre domande, ognuna con testo e campo del check-in.
+   Una risposta sbagliata non passa per buona: si restituisce un errore. */
+function parseSessionReading(value) {
+  const raw = jsonOf(value);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'la risposta non è un JSON valido' };
+  const reading = text(raw.reading, SESSION_MAX_READING);
+  if (reading.length < 5) return { error: 'manca la lettura della seduta' };
+  const source = Array.isArray(raw.questions) ? raw.questions : [];
+  if (source.length < SESSION_QUESTION_COUNT) return { error: 'servono tre domande su come è andata la seduta' };
+  const questions = [];
+  source.slice(0, SESSION_QUESTION_COUNT).forEach(function (row) {
+    const item = row && typeof row === 'object' ? row : { question: row };
+    const question = text(item.question || item.q || item.text, SESSION_MAX_QUESTION);
+    if (!question) return;
+    const field = SESSION_FIELDS.indexOf(String(item.field || '')) >= 0 ? String(item.field) : 'note';
+    questions.push({ field: field, question: question });
+  });
+  if (questions.length !== SESSION_QUESTION_COUNT) return { error: 'servono tre domande su come è andata la seduta' };
+  return { value: { reading: reading, questions: questions } };
 }
 
 function schemaOf(domain) {
@@ -1054,6 +1209,11 @@ module.exports = {
   MEAL_MAX_ITEMS: MEAL_MAX_ITEMS,
   MEAL_MAX_GRAMS: MEAL_MAX_GRAMS,
   MEAL_MAX_IMAGE_CHARS: MEAL_MAX_IMAGE_CHARS,
+  SESSION_PROMPT_VERSION: SESSION_PROMPT_VERSION,
+  SESSION_FIELDS: SESSION_FIELDS,
+  SESSION_MAX_READING: SESSION_MAX_READING,
+  SESSION_MAX_QUESTION: SESSION_MAX_QUESTION,
+  SESSION_QUESTION_COUNT: SESSION_QUESTION_COUNT,
   config: config,
   domainsFor: domainsFor,
   allowed: allowed,
@@ -1061,8 +1221,11 @@ module.exports = {
   buildMessages: buildMessages,
   buildMealContext: buildMealContext,
   buildMealMessages: buildMealMessages,
+  buildSessionContext: buildSessionContext,
+  buildSessionMessages: buildSessionMessages,
   parseProposal: parseProposal,
   parseMealEstimate: parseMealEstimate,
+  parseSessionReading: parseSessionReading,
   proposalConflicts: proposalConflicts,
   CONFLICT_LIMIT: CONFLICT_LIMIT,
   summary: summary,

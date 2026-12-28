@@ -64,6 +64,26 @@ function mealRateHit(identity) {
   return true;
 }
 
+/* La lettura della seduta ha un tetto suo, come la stima del pasto. */
+const SESSION_RATE = { windowMs: 60 * 60 * 1000, max: 40 };
+const sessionHits = new Map();
+
+function sessionRateHit(identity) {
+  const key = String(identity || 'anonimo');
+  const now = Date.now();
+  const rows = (sessionHits.get(key) || []).filter(at => now - at < SESSION_RATE.windowMs);
+  if (rows.length >= SESSION_RATE.max) {
+    sessionHits.set(key, rows);
+    return false;
+  }
+  rows.push(now);
+  sessionHits.set(key, rows);
+  if (sessionHits.size > 500) {
+    sessionHits.forEach((value, name) => { if (!value.some(at => now - at < SESSION_RATE.windowMs)) sessionHits.delete(name); });
+  }
+  return true;
+}
+
 function providerHost(baseUrl) {
   try { return new URL(baseUrl).host; } catch (e) { return ''; }
 }
@@ -430,6 +450,64 @@ async function handle(ctx) {
       note: parsed.value.note,
       unknown: parsed.unknown,
       source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.MEAL_PROMPT_VERSION }
+    });
+  }
+
+  /* Lettura di una seduta con la chiave personale di chi guarda: una lettura
+     breve e tre domande su come è andata. Non salva e non tocca piano o carichi;
+     l'atleta legge solo le proprie attività, lo staff quelle dell'atleta scelto
+     con la propria chiave. Le risposte alimentano il check-in solo dopo la
+     conferma dell'atleta, dalla rotta del check-in. */
+  if (path === '/api/ai/session-reading' && method === 'POST') {
+    const body = (await ctx.body(ctx.req)) || {};
+    const activityId = String(body.activityId || '').trim().slice(0, 200);
+    if (role === 'atleta' && body.athleteId && String(body.athleteId) !== String(ctx.selfId || '')) {
+      return ctx.json(ctx.res, 403, { error: 'la lettura riguarda solo le tue attività', code: 'ai-own-athlete' });
+    }
+    if (role !== 'atleta' && !ctx.isStaff) {
+      return ctx.json(ctx.res, 403, { error: 'la lettura della seduta è dello staff o dell’atleta', code: 'ai-session-role' });
+    }
+    if (!activityId) {
+      return ctx.json(ctx.res, 400, { error: 'indica l’attività da leggere', code: 'ai-session-activity' });
+    }
+    if (!config.configured) {
+      return ctx.json(ctx.res, 400, { error: 'l’assistente non è configurato: inserisci la tua chiave del fornitore in Profilo → Il mio assistente AI', code: 'ai-not-configured' });
+    }
+    if (!outbound.isAllowedAiBaseUrl(config.baseUrl, process.env.FC_AI_ALLOWED_HOSTS)) {
+      return ctx.json(ctx.res, 400, { error: 'l’indirizzo del fornitore salvato non è più ammesso: sostituiscilo nel tuo profilo', code: 'ai-endpoint-denied' });
+    }
+    const athlete = ctx.athlete(role === 'atleta' ? String(ctx.selfId || '') : String(body.athleteId || ''));
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    const activity = list(athlete.activities).find(function (row) {
+      return row && String(row.id) === activityId;
+    });
+    if (!activity) return ctx.json(ctx.res, 404, { error: 'attività non trovata', code: 'ai-session-activity' });
+    if (!sessionRateHit(ctx.identity)) return ctx.json(ctx.res, 429, { error: 'troppe letture in un’ora: riprova più tardi', code: 'ai-rate' });
+    if (inFlight >= 3) return ctx.json(ctx.res, 429, { error: 'una richiesta alla volta: riprova tra poco', code: 'ai-busy' });
+    const context = A.buildSessionContext(activity);
+    const messages = A.buildSessionMessages({ context: context });
+    inFlight += 1;
+    let answer;
+    try { answer = await ask(config, messages); } finally { inFlight -= 1; }
+    if (answer.error) {
+      return ctx.json(ctx.res, answer.code === 'ai-quota' || answer.code === 'ai-busy' ? 429 : 502, {
+        error: answer.error,
+        code: answer.code
+      });
+    }
+    const parsed = A.parseSessionReading(answer.content);
+    if (parsed.error) return ctx.json(ctx.res, 422, { error: parsed.error, code: 'ai-invalid-session' });
+    ctx.audit('ai.session-reading', athlete.id, {
+      activityId: activityId,
+      questions: parsed.value.questions.length
+    });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      athleteId: athlete.id,
+      activityId: activityId,
+      reading: parsed.value.reading,
+      questions: parsed.value.questions,
+      source: { provider: providerHost(config.baseUrl), model: config.model, promptVersion: A.SESSION_PROMPT_VERSION }
     });
   }
 
