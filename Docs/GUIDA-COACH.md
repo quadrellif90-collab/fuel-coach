@@ -141,7 +141,7 @@ consenso, altrimenti il check-in non passa.
 | Test e valutazioni | **Coach** e **Nutrizionista** | scheda atleta → Test |
 | Password di un atleta | **Coach** che lo allena (o **nutricoach**, se è lui il coach); **Amministratore** assegna l'atleta a un coach | scheda atleta → Utenti; un atleta senza coach lo prende chi fa il coach |
 | Canali di notifica (email, WhatsApp, Telegram) | **Coach** (riceve la copia dei messaggi degli atleti) e **Atleta** (i propri); nutrizionista e nutricoach non ne hanno uno | Altro → Canali, nel proprio profilo |
-| Lista della spesa | la **vede l'atleta** (e lo staff) | Piano → «Lista della spesa», con «Copia la lista» |
+| Lista della spesa | la **vede l'atleta** (e lo staff) | Piano → «Lista della spesa»: dalla settimana o dalle ricette, divisa per reparto, con spunta «comprato», copia, condivisione e stampa in sola lettura |
 
 **Come funziona in pratica.** Il nutrizionista decide, per ogni carico
 (riposo, leggero, moderato, intenso, molto, gara), quale schema vale. Se per un
@@ -158,8 +158,11 @@ indicazioni dell'allenamento decise dal coach. Il menù lo sceglie il nutrizioni
 oppure lo fa proporre all'assistente AI, e resta comunque lui ad approvarlo.
 
 La **lista della spesa** somma le grammature dei sette giorni della settimana
-effettiva (dieta + allenamenti), divisa per reparto. Se un alimento non è più in
-libreria la lista lo dice invece di inventarlo.
+effettiva (dieta + allenamenti) oppure quelle delle ricette scelte, e la divide
+per reparto del supermercato con quantità e unità. La spunta «comprato» resta
+solo su quello schermo e la lista si copia, si condivide o si stampa in sola
+lettura: l'archivio del piano non cambia. Se un alimento non è più in libreria
+la lista lo dice invece di inventarlo.
 
 **Creare il nutrizionista.** Amministrazione → Staff → *Crea accesso*, ruolo
 **Nutrizionista**, poi consegna nome utente e password una volta sola. La

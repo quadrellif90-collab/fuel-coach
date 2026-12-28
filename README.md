@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.183.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.184.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -81,6 +81,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `activity-fixes.js` — picchi impossibili di frequenza cardiaca e GPS nella traccia: punti sospetti, esclusione dai calcoli con prima/dopo e annulla che ripristina i valori originali
 - `activity-weather.js` — meteo e vento dell’attività con traccia GPS da Open-Meteo (fonte pubblica): coordinate arrotondate a due decimali, data e ora di inizio, nessun dato di salute inviato; se mancano traccia o data lo dice senza inventare valori
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
+- `shopping.js` — lista della spesa per reparto del supermercato: dalla settimana del piano o dalle ricette scelte somma le quantità, unisce le voci e le divide nei reparti (ciò che non si riconosce resta in «Altro»), con testo in sola lettura da copiare, condividere o stampare e spunta «comprato» solo sullo schermo; non modifica l'archivio del piano
 - `portions.js` — porzioni a occhio (cucchiaio, tazza, palmo, manciata): grammi e macro stimati senza bilancia, con la dose correggibile
 - `install.js` — installazione sul telefono: pulsante quando il browser lo offre, passi di Safari su iPhone e iPad, «Non ora» per trenta giorni
 - `push-prompt.js` — dopo un avviso perso, quando mostrare la riga del permesso Web Push e il limite di iPhone
@@ -136,6 +137,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 ### Viste atleta
 - **Oggi**: box per calorie, idratazione, peso, recupero, allenamenti, messaggi e ricette
 - **Piano**: settimana e giornata con grammature calcolate
+- **Lista della spesa per reparto**: dalla settimana del piano o dalle ricette scelte, con quantità e unità, divisa nei reparti del supermercato (ciò che non si riconosce resta in «Altro»); la spunta «comprato» vale solo su quello schermo e la lista si copia, si condivide o si stampa in sola lettura senza cambiare l'archivio del piano
 - **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **pasto da foto, etichetta o menu o da voce** (l'assistente propone alimento, grammi, macro e confidenza, l'atleta corregge e conferma; la voce salvata riporta «stimata, non automatica» e la chiave AI è personale), **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività

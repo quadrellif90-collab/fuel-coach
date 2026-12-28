@@ -38,6 +38,10 @@
   var RETRY_MS = 30000;
   var cache = { key: '', plan: null, shopping: null, loading: false, planFailedAt: 0, shopFailedAt: 0 };
   var loadingShopping = false;
+  /* La lista della spesa: sorgente scelta, ricette spuntate e stato «comprato»
+     vivono solo qui, in memoria. L'archivio del piano non cambia. */
+  var shoppingView = { athleteId: '', source: 'week', recipeIds: {}, recipeList: null, recipeError: '' };
+  var shoppingBought = {};
 
   function loadPlan(athleteId, force) {
     var key = String(athleteId || '');
@@ -137,10 +141,134 @@
   }
 
   /* ---------------- atleta: lista della spesa ---------------- */
+  /* Dalla settimana del piano o dalle ricette scelte, divisa per reparto del
+     supermercato, con quantità, unità e spunta «comprato» solo a schermo. Si
+     copia, si stampa o si condivide in sola lettura: il piano non cambia. */
+  function shoppingBoughtMap(athleteId, list) {
+    var out = {};
+    if (!list) return out;
+    (list.items || []).forEach(function (item) {
+      if (shoppingBought[String(athleteId) + ':' + item.key]) out[item.key] = true;
+    });
+    return out;
+  }
+
+  function shoppingIsBought(athleteId, key) {
+    return !!shoppingBought[String(athleteId) + ':' + key];
+  }
+
+  function shoppingCurrentList(a) {
+    if (!a || !window.FCShopping) return null;
+    if (shoppingView.source === 'recipes') {
+      return shoppingView.recipeList && shoppingView.recipeList.athleteId === a.id ? shoppingView.recipeList.list : null;
+    }
+    var data = cache.shopping && cache.shopping.key === a.id ? cache.shopping.data : null;
+    if (!data) return null;
+    return window.FCShopping.fromWeekItems(data.items || [], { days: data.days, unknown: data.unknown });
+  }
+
+  function shoppingRecipeCandidates(a) {
+    var out = [];
+    var seen = {};
+    function add(recipe, label) {
+      if (!recipe || !recipe.id || seen[recipe.id]) return;
+      if (!Array.isArray(recipe.ingredients) || !recipe.ingredients.length) return;
+      seen[recipe.id] = 1;
+      out.push({ id: String(recipe.id), name: String(recipe.name || 'Ricetta'), ingredients: recipe.ingredients, label: label });
+    }
+    var s = state() || {};
+    ((a && a.assignedRecipes) || []).forEach(function (recipe) { add(recipe, 'Assegnata dal coach'); });
+    ((s && s.recipes) || []).forEach(function (recipe) {
+      if (!recipe) return;
+      if (recipe.visibility === 'private' && recipe.ownerId && recipe.ownerId !== a.id) return;
+      add(recipe, recipe.visibility === 'private' ? 'Privata' : 'Catalogo');
+    });
+    return out;
+  }
+
+  function shoppingListHtml(list, athleteId) {
+    if (!list || !Array.isArray(list.items) || !list.items.length) {
+      return '<div class="empty-box">' + esc((list && list.emptyText) || 'Nessun alimento da comprare.') + '</div>';
+    }
+    var order = Array.isArray(list.aisleOrder) ? list.aisleOrder : Object.keys(list.groups || {});
+    var rows = order.map(function (aisle) {
+      var items = (list.groups && list.groups[aisle]) || [];
+      if (!items.length) return '';
+      return '<div class="section-title" style="margin:12px 0 6px">' + esc(aisle) + '</div>' +
+        items.map(function (item) {
+          var done = shoppingIsBought(athleteId, item.key);
+          return '<label class="list-row shopping-row' + (done ? ' done' : '') + '">' +
+            '<span class="food-check"><input type="checkbox" data-x-shopping-bought="' + esc(item.key) + '" data-shopping-athlete="' + esc(athleteId) + '"' + (done ? ' checked' : '') + '>' +
+            '<span>' + esc(item.name) + '</span></span>' +
+            '<b class="shopping-qty">' + esc(item.grams) + ' ' + esc(item.unit) + '</b></label>';
+        }).join('');
+    }).join('');
+    return '<div class="shopping-list" aria-live="polite">' + rows + '</div>';
+  }
+
+  function shoppingActionsHtml(athleteId, source) {
+    return '<div class="row wrap" style="gap:8px;margin-top:12px">' +
+      '<button class="btn sm" data-x-shopping-copy="' + esc(athleteId) + '">Copia la lista</button>' +
+      '<button class="btn sm" data-x-shopping-share="' + esc(athleteId) + '">Condividi</button>' +
+      '<button class="btn sm ghost" data-x-shopping-print="' + esc(athleteId) + '">Stampa</button>' +
+      (source === 'week'
+        ? '<button class="btn sm ghost" data-x-shopping-refresh="' + esc(athleteId) + '">Ricalcola</button>'
+        : '<button class="btn sm ghost" data-x-shopping-generate="' + esc(athleteId) + '">Ricalcola</button>') +
+      '</div>';
+  }
+
   function shoppingCard(a) {
     if (!a) return '';
-    var list = cache.shopping && cache.shopping.key === a.id ? cache.shopping.data : null;
-    if (!list) {
+    if (shoppingView.athleteId !== a.id) {
+      if (shoppingView.athleteId) {
+        shoppingView = { athleteId: a.id, source: 'week', recipeIds: {}, recipeList: null, recipeError: '' };
+      } else {
+        shoppingView.athleteId = a.id;
+      }
+    }
+    var source = shoppingView.source === 'recipes' ? 'recipes' : 'week';
+    var tabs = '<div class="row wrap" style="gap:8px;margin:0 0 8px">' +
+      '<button type="button" class="btn sm' + (source === 'week' ? ' primary' : ' ghost') + '" data-x-shopping-source="week" aria-pressed="' + (source === 'week' ? 'true' : 'false') + '">Dalla settimana</button>' +
+      '<button type="button" class="btn sm' + (source === 'recipes' ? ' primary' : ' ghost') + '" data-x-shopping-source="recipes" aria-pressed="' + (source === 'recipes' ? 'true' : 'false') + '">Dalle ricette</button>' +
+      '</div>';
+    var note = '<p class="hint" style="margin:0 0 6px">Sola lettura: l’archivio del piano non cambia. La spunta «comprato» resta solo su questo schermo.</p>';
+    if (!window.FCShopping) {
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
+        '<div class="empty-box">Lista della spesa non disponibile: ricarica la pagina.</div></div>';
+    }
+    if (source === 'recipes') {
+      var candidates = shoppingRecipeCandidates(a);
+      if (!candidates.length) {
+        return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2><span class="chip">per reparto</span></div>' +
+          tabs + note + '<div class="empty-box">Nessuna ricetta disponibile: crea o importa una ricetta nella scheda Ricette.</div></div>';
+      }
+      var picker = '<div class="section-title" style="margin:10px 0 6px">Ricette da cui generare la lista</div>' +
+        candidates.map(function (recipe) {
+          var checked = shoppingView.recipeIds[recipe.id] ? ' checked' : '';
+          return '<label class="list-row shopping-row">' +
+            '<span class="food-check"><input type="checkbox" data-x-shopping-recipe="' + esc(recipe.id) + '"' + checked + '>' +
+            '<span>' + esc(recipe.name) + '</span></span>' +
+            '<span class="hint" style="margin:0">' + esc(recipe.label + ' · ' + recipe.ingredients.length + ' ingredienti') + '</span></label>';
+        }).join('');
+      var generated = shoppingView.recipeList && shoppingView.recipeList.athleteId === a.id ? shoppingView.recipeList : null;
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2><span class="chip">per reparto</span></div>' +
+        tabs + note +
+        '<div>' + picker + '</div>' +
+        '<div class="row wrap" style="gap:8px;margin-top:8px">' +
+          '<button class="btn sm primary" data-x-shopping-generate="' + esc(a.id) + '">Genera la lista</button>' +
+        '</div>' +
+        (shoppingView.recipeError ? '<div class="notice" style="margin-top:8px">' + esc(shoppingView.recipeError) + '</div>' : '') +
+        (generated
+          ? '<div style="margin-top:12px"><div class="section-title" style="margin:10px 0 6px">Lista per reparto</div>' +
+            '<p class="hint" style="margin:0 0 6px">' + esc(generated.list.items.length) + ' alimenti · ' + esc(generated.names.length) + ' ricette' +
+            (generated.list.unknown && generated.list.unknown.length ? ' · mancano ' + esc(generated.list.unknown.length) + ' voci dalla libreria' : '') + '</p>' +
+            shoppingListHtml(generated.list, a.id) +
+            shoppingActionsHtml(a.id, 'recipes') + '</div>'
+          : '') +
+        '</div>';
+    }
+    var weekList = cache.shopping && cache.shopping.key === a.id ? cache.shopping.data : null;
+    if (!weekList) {
       if (!cache.shopFailedAt || Date.now() - cache.shopFailedAt >= RETRY_MS) {
         loadingShopping = true;
         api('GET', '/api/athlete/shopping' + (role() === 'atleta' ? '' : '?athleteId=' + encodeURIComponent(a.id)))
@@ -155,38 +283,39 @@
             if (FC.util.render) FC.util.render();
           });
       }
-      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
-        '<div class="hint">' + (cache.shopFailedAt ? 'Lista non disponibile in questo momento.' : 'Calcolo…') + '</div>' +
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2><span class="chip">per reparto</span></div>' +
+        tabs + note +
+        '<div class="hint" role="status">' + (cache.shopFailedAt ? 'Lista non disponibile in questo momento.' : 'Calcolo…') + '</div>' +
         (cache.shopFailedAt ? '<button class="btn sm ghost" data-x-shopping-retry="' + esc(a.id) + '">Riprova</button>' : '') +
         '</div>';
     }
-    if (!list.items || !list.items.length) {
-      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2></div>' +
-        '<div class="empty-box">Nessun alimento da comprare: nessun giorno di piano assegnato.</div></div>';
+    var model = window.FCShopping.fromWeekItems(weekList.items || [], { days: weekList.days, unknown: weekList.unknown });
+    if (!model.items.length) {
+      return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2><span class="chip">per reparto</span></div>' +
+        tabs + note + shoppingListHtml(model, a.id) + '</div>';
     }
-    var groups = Object.keys(list.groups || {}).map(function (category) {
-      return '<div class="section-title" style="margin:12px 0 6px">' + esc(category) + '</div>' +
-        list.groups[category].map(function (item) {
-          return '<div class="list-row"><div class="grow">' + esc(item.name) + '</div>' +
-            '<b style="white-space:nowrap">' + esc(item.grams) + ' ' + esc(item.unit) + '</b></div>';
-        }).join('');
-    }).join('');
     return '<div class="card"><div class="card-head"><h2>Lista della spesa</h2>' +
-        '<span class="chip">' + esc(list.items.length) + ' alimenti · ' + esc(list.days) + ' giorni</span></div>' +
-      '<p class="hint" style="margin:0 0 6px">Dalla dieta del nutrizionista e dagli allenamenti della settimana. Se un alimento non è più in libreria, la lista lo dice invece di inventarlo' +
-      (list.unknown && list.unknown.length ? ': mancano ' + esc(list.unknown.length) + ' voci' : '') + '.</p>' +
-      groups +
-      '<div class="row wrap" style="gap:8px;margin-top:12px">' +
-        '<button class="btn sm" data-x-shopping-copy="' + esc(a.id) + '">Copia la lista</button>' +
-        '<button class="btn sm ghost" data-x-shopping-refresh="' + esc(a.id) + '">Ricalcola</button>' +
-      '</div></div>';
+        '<span class="chip">' + esc(model.items.length) + ' alimenti · ' + esc(model.days) + ' giorni</span></div>' +
+      tabs + note +
+      '<p class="hint" style="margin:0 0 6px">Dalla dieta del nutrizionista e dagli allenamenti della settimana, divisa per reparto del supermercato. Se un alimento non è più in libreria, la lista lo dice invece di inventarlo' +
+      (model.unknown && model.unknown.length ? ': mancano ' + esc(model.unknown.length) + ' voci' : '') + '.</p>' +
+      shoppingListHtml(model, a.id) +
+      shoppingActionsHtml(a.id, 'week') +
+      '</div>';
+  }
+
+  function shoppingTextFor(athleteId) {
+    var a = ((state() && state().athletes) || []).find(function (x) { return x && x.id === athleteId; });
+    if (!a) return '';
+    var list = shoppingCurrentList(a);
+    if (!list) return '';
+    return window.FCShopping.toText(list, { bought: shoppingBoughtMap(athleteId, list) });
   }
 
   function copyShopping(athleteId) {
-    var list = cache.shopping && cache.shopping.key === athleteId ? cache.shopping.data : null;
-    if (!list) return;
-    var text = list.text || '';
-    var done = function () { toast('Lista copiata'); };
+    var text = shoppingTextFor(athleteId);
+    if (!text) { toast('Prima genera la lista', true); return; }
+    var done = function () { toast('Lista copiata (sola lettura)'); };
     var failed = function () { toast('Copia non consentita: seleziona il testo', true); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(failed);
@@ -201,6 +330,64 @@
       area.remove();
       done();
     } catch (e) { failed(); }
+  }
+
+  function shareShopping(athleteId) {
+    var text = shoppingTextFor(athleteId);
+    if (!text) { toast('Prima genera la lista', true); return; }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      navigator.share({ title: 'Lista della spesa (sola lettura)', text: text }).then(function () {
+        toast('Lista condivisa in sola lettura');
+      }).catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        copyShopping(athleteId);
+      });
+      return;
+    }
+    copyShopping(athleteId);
+  }
+
+  function printShoppingList(athleteId) {
+    var a = ((state() && state().athletes) || []).find(function (x) { return x && x.id === athleteId; });
+    var list = a ? shoppingCurrentList(a) : null;
+    if (!list) { toast('Prima genera la lista', true); return; }
+    if (!list.items.length) { toast('Nessun alimento da stampare', true); return; }
+    var area = document.getElementById('printArea');
+    if (!area || typeof window.print !== 'function') { toast('Stampa non disponibile in questo browser', true); return; }
+    var order = Array.isArray(list.aisleOrder) ? list.aisleOrder : Object.keys(list.groups || {});
+    var groups = order.map(function (aisle) {
+      var rows = (list.groups && list.groups[aisle]) || [];
+      if (!rows.length) return '';
+      return '<h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 6px">' + esc(aisle) + '</h2>' +
+        rows.map(function (item) {
+          var done = shoppingIsBought(athleteId, item.key);
+          return '<div class="spesa-row"><span>' + (done ? '[x] ' : '[ ] ') + esc(item.name) + '</span><b>' + esc(item.grams) + ' ' + esc(item.unit) + '</b></div>';
+        }).join('');
+    }).join('');
+    var label = list.source === 'recipes'
+      ? 'Ricette: ' + list.recipes.join(', ')
+      : 'Settimana del piano (' + list.days + ' giorni)';
+    area.innerHTML = '<div style="font-family:-apple-system,sans-serif;padding:8px">' +
+      '<h1 style="font-size:22px">Lista della spesa</h1>' +
+      '<p style="color:#666;font-size:13px;margin:4px 0 14px">' + esc((a && a.name) || '') + ' · ' + esc(label) + '</p>' +
+      groups +
+      '<p style="color:#888;font-size:11px;margin-top:18px">Fuel Coach · lista in sola lettura: il piano non cambia.</p></div>';
+    window.print();
+  }
+
+  function generateRecipeShopping(athleteId) {
+    var a = ((state() && state().athletes) || []).find(function (x) { return x && x.id === athleteId; });
+    if (!a) return;
+    var picked = shoppingRecipeCandidates(a).filter(function (recipe) { return !!shoppingView.recipeIds[recipe.id]; });
+    if (!picked.length) {
+      shoppingView.recipeError = 'Scegli almeno una ricetta.';
+      if (FC.util.render) FC.util.render();
+      return;
+    }
+    var list = window.FCShopping.fromRecipes(picked, (state() && state().foods) || []);
+    shoppingView.recipeError = '';
+    shoppingView.recipeList = { athleteId: a.id, list: list, names: picked.map(function (recipe) { return recipe.name; }) };
+    if (FC.util.render) FC.util.render();
   }
 
   /* ---------------- staff: predefiniti del nutrizionista ---------------- */
@@ -288,7 +475,7 @@
       modeRow +
       '<p class="hint" style="margin:0 0 8px">Per ogni carico della giornata, lo schema che vale quando la dieta è automatica. Vuoto significa «nessun cambio»: resta la dieta già assegnata.</p>' +
       '<div class="grid g2">' + presetRows + '</div></div>' +
-      menuCard(a, plan) + allergensCard(a) + toolsCard(a);
+      menuCard(a, plan) + allergensCard(a) + toolsCard(a) + shoppingCard(a);
   }
 
   /* ---------------- staff: allergeni dell'atleta ---------------- */
@@ -459,6 +646,23 @@
   document.addEventListener('change', function (event) {
     var el = event.target;
     if (!el || !el.getAttribute) return;
+    if (el.hasAttribute && el.hasAttribute('data-x-shopping-recipe')) {
+      var recipeId = el.getAttribute('data-x-shopping-recipe');
+      if (el.checked) shoppingView.recipeIds[recipeId] = true; else delete shoppingView.recipeIds[recipeId];
+      shoppingView.recipeList = null;
+      shoppingView.recipeError = '';
+      if (FC.util.render) FC.util.render();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute('data-x-shopping-bought')) {
+      var who = el.getAttribute('data-shopping-athlete') || shoppingView.athleteId;
+      var boughtKey = el.getAttribute('data-x-shopping-bought');
+      if (el.checked) shoppingBought[String(who) + ':' + boughtKey] = true;
+      else delete shoppingBought[String(who) + ':' + boughtKey];
+      var row = el.closest ? el.closest('.shopping-row') : null;
+      if (row && row.classList) row.classList.toggle('done', !!el.checked);
+      return;
+    }
     if (el.getAttribute('data-x-load') !== null && el.getAttribute('data-x-load') !== undefined) {
       setLoad(el.getAttribute('data-x-load'), el.value, el.getAttribute('data-load-athlete') || undefined);
       return;
@@ -473,6 +677,19 @@
     if (!el || !el.closest) return;
     var copy = el.closest('[data-x-shopping-copy]');
     if (copy) { copyShopping(copy.getAttribute('data-x-shopping-copy')); return; }
+    var source = el.closest('[data-x-shopping-source]');
+    if (source) {
+      shoppingView.source = source.getAttribute('data-x-shopping-source') === 'recipes' ? 'recipes' : 'week';
+      shoppingView.recipeError = '';
+      if (FC.util.render) FC.util.render();
+      return;
+    }
+    var generate = el.closest('[data-x-shopping-generate]');
+    if (generate) { generateRecipeShopping(generate.getAttribute('data-x-shopping-generate')); return; }
+    var share = el.closest('[data-x-shopping-share]');
+    if (share) { shareShopping(share.getAttribute('data-x-shopping-share')); return; }
+    var print = el.closest('[data-x-shopping-print]');
+    if (print) { printShoppingList(print.getAttribute('data-x-shopping-print')); return; }
     var planRetry = el.closest('[data-x-plan-retry]');
     if (planRetry) {
       loadPlan(planRetry.getAttribute('data-x-plan-retry'), true).then(function () {
@@ -530,6 +747,15 @@
     allergensCard: allergensCard,
     toolsCard: toolsCard,
     loadPlan: loadPlan,
-    reset: function () { cache.plan = null; cache.shopping = null; allergenCache = { key: '', data: null, failedAt: 0 }; toolsCache = { key: '', adherence: null, swap: null, failedAt: 0, loading: false }; }
+    reset: function () {
+      cache.plan = null;
+      cache.shopping = null;
+      cache.shopFailedAt = 0;
+      loadingShopping = false;
+      shoppingView = { athleteId: '', source: 'week', recipeIds: {}, recipeList: null, recipeError: '' };
+      shoppingBought = {};
+      allergenCache = { key: '', data: null, failedAt: 0 };
+      toolsCache = { key: '', adherence: null, swap: null, failedAt: 0, loading: false };
+    }
   };
 })();

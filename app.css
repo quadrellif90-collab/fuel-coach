@@ -1963,6 +1963,9 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .food-exclude-list{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);min-width:0}
 .food-check{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--fs-label);color:var(--ink);min-width:0;overflow-wrap:anywhere}
 .food-check input{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+.shopping-row .food-check{flex:1 1 160px;min-width:0}
+.shopping-qty{font-variant-numeric:tabular-nums;white-space:nowrap}
+.shopping-row.done .food-check>span{text-decoration:line-through;color:var(--muted)}
 .food-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:var(--s2);min-width:0}
 .food-filter-grid .field{margin:0;min-width:0}
 .food-range{display:flex;align-items:center;gap:var(--s1);min-width:0}
