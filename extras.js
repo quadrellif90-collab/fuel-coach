@@ -1157,6 +1157,122 @@
     '</section>';
   }
 
+  /* Meteo e vento dell’attività con traccia GPS: la fonte pubblica si interroga
+     solo con coordinate arrotondate, data e ora. Se mancano traccia o data si
+     dice cosa manca; nessun valore si inventa. */
+  var weatherView = { key: '', loading: false, loaded: false, data: null, missing: null, error: '' };
+
+  function weatherStateFor(a, activity) {
+    var key = String(a && a.id != null ? a.id : '') + '|' + String(activity && activity.id != null ? activity.id : '');
+    if (weatherView.key !== key) {
+      weatherView.key = key;
+      weatherView.loading = false;
+      weatherView.loaded = false;
+      weatherView.data = null;
+      weatherView.missing = null;
+      weatherView.error = '';
+    }
+    return weatherView;
+  }
+
+  function weatherNumber(value, unit, digits) {
+    if (value == null || !isFinite(Number(value))) return '—';
+    var f = Math.pow(10, digits == null ? 1 : digits);
+    var text = String(Math.round(Number(value) * f) / f).replace('.', ',');
+    return text + (unit ? ' ' + unit : '');
+  }
+
+  function weatherTimeLabel(iso) {
+    if (!iso) return '—';
+    try {
+      var date = new Date(String(iso));
+      if (isNaN(date.getTime())) return '—';
+      return date.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (error) { return '—'; }
+  }
+
+  function refreshWeatherBox(a, activity) {
+    var host = X.byId('activityWeatherBox');
+    if (!host) return;
+    host.outerHTML = activityWeatherBox(a, activity);
+  }
+
+  function loadActivityWeather(a, activity, target) {
+    var key = String(a && a.id != null ? a.id : '') + '|' + String(activity && activity.id != null ? activity.id : '');
+    void target;
+    if (weatherView.key !== key) return;
+    api('GET', '/api/activities/weather?athleteId=' + encodeURIComponent(a.id) + '&activityId=' + encodeURIComponent(activity.id)).then(function (r) {
+      if (weatherView.key !== key) return;
+      weatherView.loading = false;
+      if (r && r.available === false) {
+        weatherView.missing = { code: r.code || 'no-gps', message: r.message || 'Meteo non disponibile per questa attività.' };
+        weatherView.data = null;
+        weatherView.loaded = false;
+        weatherView.error = '';
+      } else if (r && r.available && r.weather) {
+        weatherView.data = r;
+        weatherView.loaded = true;
+        weatherView.missing = null;
+        weatherView.error = '';
+      } else {
+        weatherView.error = (r && r.error) || 'Meteo non disponibile: riprova';
+      }
+      refreshWeatherBox(a, activity);
+    }).catch(function (error) {
+      if (weatherView.key !== key) return;
+      weatherView.loading = false;
+      weatherView.error = (error && (error.message || error.error)) || 'Meteo non disponibile: riprova';
+      refreshWeatherBox(a, activity);
+    });
+  }
+
+  function activityWeatherBox(a, activity) {
+    if (!activity) return '';
+    var book = window.FCActivityWeather;
+    if (!book || typeof book.target !== 'function') return '';
+    var state = weatherStateFor(a, activity);
+    var target = book.target(activity);
+    var attrs = ' data-x-weather-athlete="' + esc(a && a.id) + '" data-x-weather-activity="' + esc(activity.id) + '"';
+    var body = '';
+    var missing = !target.ok ? target : state.missing;
+    if (missing) {
+      state.loading = false;
+      state.loaded = false;
+      state.data = null;
+      body = '<p class="activity-analysis-lead">' + esc(missing.message) + '</p>' +
+        '<p class="hint">Nessun valore inventato: servono la traccia GPS e la data con l’ora di inizio dell’attività.</p>';
+    } else {
+      if (!state.loaded && !state.loading && !state.error) {
+        state.loading = true;
+        setTimeout(function () { loadActivityWeather(a, activity, target); }, 0);
+      }
+      if (state.error) {
+        body = '<p class="hint" role="alert">' + esc(state.error) + '</p>' +
+          '<div class="row wrap"><button type="button" class="btn sm" data-x-weather-retry="1"' + attrs + '>Riprova</button></div>';
+      } else if (state.loaded && state.data) {
+        var w = state.data.weather || {};
+        var rows = [
+          ['Condizioni', w.weather || '—'],
+          ['Temperatura', weatherNumber(w.temperatureC, '°C', 1)],
+          ['Vento', weatherNumber(w.windKmh, 'km/h', 1)],
+          ['Direzione del vento', w.windDirectionDeg == null ? '—' : (w.windDirection || '—') + ' (' + w.windDirectionDeg + '°)'],
+          ['Ora dell’attività', weatherTimeLabel(state.data.startedAt)]
+        ];
+        body = '<div class="activity-analysis-list">' + rows.map(function (row) {
+          return '<div class="activity-analysis-item"><b>' + esc(row[0]) + '</b><span>' + esc(row[1]) + '</span></div>';
+        }).join('') + '</div>' +
+          '<p class="hint">Meteo e vento all’ora di inizio dell’attività (UTC ' + esc(target.hourLabel || '') + '), dalla fonte pubblica Open-Meteo.</p>';
+      } else {
+        body = '<p class="hint" role="status">Carico meteo e vento…</p>';
+      }
+    }
+    return '<section class="activity-analysis-section" id="activityWeatherBox" aria-label="Meteo e vento sull’attività">' +
+      '<h3 class="activity-analysis-title">Meteo e vento sull’attività</h3>' +
+      body +
+      (!missing ? '<p class="hint">Coordinate arrotondate a due decimali: nessun dato di salute viene inviato alla richiesta meteo.</p>' : '') +
+    '</section>';
+  }
+
   /* Lettura della seduta con l’assistente: una lettura breve e tre domande su
      come è andata, con la chiave personale di chi guarda. La lettura non tocca
      piano o carichi; le risposte dell’atleta compilano il check-in di oggi solo
@@ -1289,6 +1405,7 @@
       '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
         book.analysisHtml(analyzeActivity(a, selected)) +
         activityFixesBox(a, selected) +
+        activityWeatherBox(a, selected) +
         activitySessionBox(a, selected) +
       '</div>' +
     '</section>';
@@ -2556,6 +2673,22 @@
       return;
     }
 
+    /* Riprova meteo: azzera l’errore del riquadro e richiede di nuovo i dati. */
+    var weatherRetry = t.closest('[data-x-weather-retry]');
+    if (weatherRetry) {
+      var wAthlete = athleteById(weatherRetry.getAttribute('data-x-weather-athlete') || '') || currentAthlete();
+      var wActivityId = String(weatherRetry.getAttribute('data-x-weather-activity') || '');
+      var wActivity = wAthlete ? (wAthlete.activities || []).filter(function (act) { return act && String(act.id) === wActivityId; })[0] : null;
+      if (!wAthlete || !wActivity) return;
+      var wState = weatherStateFor(wAthlete, wActivity);
+      wState.error = '';
+      wState.loaded = false;
+      wState.loading = false;
+      wState.data = null;
+      refreshWeatherBox(wAthlete, wActivity);
+      return;
+    }
+
     /* Lettura della seduta con l’assistente: chiede la lettura e le tre domande
        con la chiave di chi guarda e ridisegna il riquadro; se il server
        rifiuta, l’errore resta scritto nel riquadro. */
@@ -3098,6 +3231,7 @@
       if (host && athlete && activity && window.FCActivityAnalysis) {
         host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity)) +
           activityFixesBox(athlete, activity) +
+          activityWeatherBox(athlete, activity) +
           activitySessionBox(athlete, activity);
       }
       return;

@@ -29,6 +29,7 @@ const attachmentsBook = require('./attachments.js');
 const offsiteBook = require('./offsite.js');
 const calendarBook = require('./calendar.js');
 const activityFixesBook = require('./activity-fixes.js');
+const activityWeatherBook = require('./activity-weather.js');
 const workoutBook = require('./workout.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
@@ -64,7 +65,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.180.0';
+let APP_VERSION = '5.181.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -110,6 +111,7 @@ const emailSendLog = new Map();
 const mfaHandler = require('./mfa').handler(mfaPending);
 const sessions = new Map(); /* impronta del token -> { role, athleteId, created, ts, seen, ip, agent } */
 const stravaOAuthStates = new Map(); /* nonce -> { athleteId, sessionId, expiresAt } */
+const activityWeatherCache = new Map();
 let state = null;
 
 /* Impostazioni operative: stanno nell'archivio, così l'amministratore le
@@ -7748,6 +7750,83 @@ async function api(req, res, pathname, searchParams) {
     }
   }
 
+  /* Meteo e vento al momento di un’attività con traccia GPS, da una fonte
+     pubblica (Open-Meteo, senza chiave). La richiesta porta solo coordinate
+     arrotondate a due decimali, data e ora: nessun dato di salute, nome o
+     identificativo esce. Se mancano traccia o data si dice cosa manca; la
+     risposta resta in memoria per qualche ora senza salvare nulla. */
+  if (pathname === '/api/activities/weather' && req.method === 'GET') {
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) {
+      return sendJson(res, 403, { error: 'accesso non consentito' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var weatherRequestedAthlete = String((searchParams && searchParams.get('athleteId')) || '').trim().slice(0, 100);
+    var weatherActivityId = String((searchParams && searchParams.get('activityId')) || '').trim().slice(0, 200);
+    if (sess.role === 'atleta' && weatherRequestedAthlete && weatherRequestedAthlete !== String(sess.athleteId || '')) {
+      return sendJson(res, 403, { error: 'puoi vedere solo il meteo delle tue attività', code: 'activity-own-athlete' });
+    }
+    var weatherAthleteId = sess.role === 'atleta' ? String(sess.athleteId || '') : weatherRequestedAthlete;
+    if (!weatherAthleteId || !weatherActivityId) {
+      return sendJson(res, 400, { error: 'atleta e attività sono obbligatori', code: 'weather-target' });
+    }
+    var weatherAthlete = (state.athletes || []).find(function (x) { return x && x.id === weatherAthleteId; });
+    if (!weatherAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var weatherActivity = (Array.isArray(weatherAthlete.activities) ? weatherAthlete.activities : []).find(function (x) {
+      return x && String(x.id) === weatherActivityId;
+    });
+    if (!weatherActivity) return sendJson(res, 404, { error: 'attività non trovata' });
+    var weatherTarget = activityWeatherBook.target(weatherActivity);
+    if (!weatherTarget.ok) {
+      return sendJson(res, 200, {
+        ok: true,
+        available: false,
+        athleteId: weatherAthleteId,
+        activityId: weatherActivityId,
+        code: weatherTarget.code,
+        message: weatherTarget.message
+      });
+    }
+    var weatherNow = Date.now();
+    var weatherCached = activityWeatherCache.get(weatherTarget.key);
+    var weatherValue = weatherCached && weatherCached.expires > weatherNow ? weatherCached.weather : null;
+    if (!weatherValue) {
+      var weatherUrl = activityWeatherBook.buildUrl(weatherTarget, { today: today() });
+      try {
+        var weatherResponse = await fetch(weatherUrl, {
+          signal: AbortSignal.timeout(8000),
+          headers: { Accept: 'application/json' }
+        });
+        if (!weatherResponse.ok) {
+          return sendJson(res, 502, { error: 'la fonte meteo ha risposto ' + weatherResponse.status, code: 'weather-provider' });
+        }
+        var weatherData = await weatherResponse.json().catch(function () { return null; });
+        var weatherParsed = activityWeatherBook.parse(weatherData, weatherTarget);
+        if (weatherParsed.error) return sendJson(res, 502, { error: weatherParsed.error, code: 'weather-invalid' });
+        weatherValue = weatherParsed.value;
+        activityWeatherCache.set(weatherTarget.key, { weather: weatherValue, expires: weatherNow + 6 * 3600000 });
+        if (activityWeatherCache.size > 500) activityWeatherCache.delete(activityWeatherCache.keys().next().value);
+        audit(auditFrom(req, sess, 'activity.weather', weatherAthleteId, { activityId: weatherActivityId }));
+      } catch (error) {
+        var weatherTimedOut = error && (error.name === 'AbortError' || error.code === 'ABORT_ERR');
+        return sendJson(res, 502, {
+          error: weatherTimedOut ? 'la fonte meteo non ha risposto in tempo' : 'fonte meteo non raggiungibile',
+          code: 'weather-unreachable'
+        });
+      }
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      available: true,
+      athleteId: weatherAthleteId,
+      activityId: weatherActivityId,
+      source: activityWeatherBook.SOURCE,
+      sourceUrl: activityWeatherBook.SOURCE_URL,
+      startedAt: weatherTarget.startedAt,
+      hour: weatherTarget.hour,
+      weather: weatherValue
+    });
+  }
+
   /* L’atleta (per le proprie attività) o il coach (`activities:review`) esclude
      i picchi impossibili di FC o GPS dalla traccia. La correzione conserva i
      valori originali e si annulla con `action: 'undo'`; legge e scrive solo
@@ -9786,6 +9865,8 @@ const STATIC = {
   '/best-efforts.js': ['best-efforts.js', 'application/javascript; charset=utf-8'],
   /* Picchi impossibili di FC e GPS nella traccia: rilevamento e correzione con annulla. */
   '/activity-fixes.js': ['activity-fixes.js', 'application/javascript; charset=utf-8'],
+  /* Meteo e vento dell’attività con traccia GPS: soglie, coordinate e risposta. */
+  '/activity-weather.js': ['activity-weather.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
   '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],

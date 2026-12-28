@@ -475,6 +475,41 @@ function whoopNumber(value) {
   return isFinite(n) ? n : null;
 }
 
+/* Posizione di partenza e istante di inizio, quando il servizio li dichiara:
+   servono al meteo dell’attività. Se mancano restano assenti, senza inventare
+   coordinate né orari. */
+function cleanGps(latValue, lonValue) {
+  const lat = Number(latValue);
+  const lon = Number(lonValue);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return { lat: Math.round(lat * 1000000) / 1000000, lon: Math.round(lon * 1000000) / 1000000 };
+}
+
+function startGpsOf(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (Array.isArray(item.start_latlng) && item.start_latlng.length >= 2) return cleanGps(item.start_latlng[0], item.start_latlng[1]);
+  if (item.start_lat != null || item.start_lng != null) return cleanGps(item.start_lat, item.start_lng);
+  if (item.startLatitude != null || item.startLongitude != null) return cleanGps(item.startLatitude, item.startLongitude);
+  return null;
+}
+
+function startIsoOf(value, asUtc) {
+  if (value == null || value === '') return '';
+  let text = String(value).trim().replace(' ', 'T');
+  if (asUtc && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(text)) text += 'Z';
+  const date = new Date(text);
+  return isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+function withActivityStart(activity, item, startValue, asUtc) {
+  if (!activity) return activity;
+  const gps = startGpsOf(item);
+  if (gps) activity.gps = gps;
+  const started = startIsoOf(startValue, asUtc);
+  if (started) activity.startedAt = started;
+  return activity;
+}
+
 /* Modello unico di attività: data, durata, distanza, sport, FC, potenza,
    dislivello e note. */
 function normalizeActivity(providerKey, raw) {
@@ -482,7 +517,7 @@ function normalizeActivity(providerKey, raw) {
   const id = item.id != null ? String(item.id) : (item.summaryId || item.activityId || '');
   if (!id) return null;
   if (providerKey === 'strava') {
-    return {
+    var strava = {
       id: 'strava_' + id,
       source: 'strava',
       date: String(item.start_date_local || item.start_date || '').slice(0, 10),
@@ -496,9 +531,10 @@ function normalizeActivity(providerKey, raw) {
       elevation: item.total_elevation_gain ? Math.round(Number(item.total_elevation_gain)) : null,
       notes: String(item.description || '').slice(0, 300)
     };
+    return withActivityStart(strava, item, item.start_date || item.start_date_local, false);
   }
   if (providerKey === 'polar') {
-    return {
+    var polar = {
       id: 'polar_' + id,
       source: 'polar',
       date: String(item.startTime || item['start-time'] || '').slice(0, 10),
@@ -512,9 +548,10 @@ function normalizeActivity(providerKey, raw) {
       elevation: null,
       notes: ''
     };
+    return withActivityStart(polar, item, item.startTime || item['start-time'], false);
   }
   if (providerKey === 'coros') {
-    return {
+    var coros = {
       id: 'coros_' + id,
       source: 'coros',
       date: String(item.startTime || item.start_time || '').slice(0, 10),
@@ -528,13 +565,14 @@ function normalizeActivity(providerKey, raw) {
       elevation: item.totalAscent ? Math.round(Number(item.totalAscent)) : null,
       notes: ''
     };
+    return withActivityStart(coros, item, item.startTime || item.start_time, false);
   }
   if (providerKey === 'garmin') {
     /* Garmin Connect Personal API: `startTimeLocal` è "AAAA-MM-GG HH:MM:SS",
        la durata è in secondi e la distanza in metri. */
     var start = String(item.startTimeLocal || item.startTimeGmt || '');
     var typeKey = (item.activityType && (item.activityType.typeKey || item.activityType.parentTypeId)) || item.activityType || '';
-    return {
+    var garmin = {
       id: 'garmin_' + id,
       source: 'garmin',
       date: /^\d{4}-\d{2}-\d{2}/.test(start) ? start.slice(0, 10) : '',
@@ -548,6 +586,7 @@ function normalizeActivity(providerKey, raw) {
       elevation: item.elevationGain ? Math.round(Number(item.elevationGain)) : null,
       notes: ''
     };
+    return withActivityStart(garmin, item, item.startTimeGmt || item.startTimeLocal, !!item.startTimeGmt);
   }
   if (providerKey === 'whoop') {
     /* WHOOP v2: `start`/`end` in UTC, `timezone_offset` per il giorno locale,

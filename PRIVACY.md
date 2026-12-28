@@ -136,6 +136,7 @@ sincronizzazione.
 | Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano o voci stimate (alimento, grammi, macro, confidenza) |
+| Open-Meteo (meteo dell’attività) | solo coordinate arrotondate a due decimali e data/ora di inizio dell’attività, quando l’attività ha una traccia GPS; nessun dato di salute, nome o identificativo | temperatura, condizioni, vento e direzione |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
 

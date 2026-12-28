@@ -759,6 +759,17 @@ La lettura non salva niente, non tocca piano o carichi e il registro
 compilano il check-in di oggi solo dopo la conferma (`confirmDialog`) e il
 check-in si invia sempre a mano; lo staff vede lettura e domande in sola lettura.
 
+Lo stesso riquadro mostra **meteo e vento** per le attività con traccia GPS
+(`activity-weather.js`, `GET /api/activities/weather?athleteId=&activityId=`):
+fonte pubblica Open-Meteo senza chiave, temperatura, condizioni, velocità e
+direzione del vento all’ora di inizio. La richiesta esce con sole coordinate
+arrotondate a due decimali, data e ora UTC (nessun dato di salute, nome o
+identificativo) e la risposta resta in memoria sei ore senza salvare nulla.
+L’import FIT/TCX e i servizi collegati (Strava, Garmin, Intervals.icu)
+conservano posizione e istante di inizio quando il file o il servizio li
+dichiarano; se mancano traccia GPS o data (o ora di inizio) il riquadro dice
+cosa manca e non inventa valori.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

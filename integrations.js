@@ -17,6 +17,32 @@ function stableActivityId(prefix, value) {
   return prefix + '_' + crypto.createHash('sha256').update(input).digest('hex').slice(0, 20);
 }
 
+/* Posizione GPS e istante di inizio dell’attività: servono al meteo e alla
+   direzione del vento. Coordinate finite nei limiti; valori assenti restano
+   assenti (nessun punto inventato). */
+function cleanGps(latValue, lonValue) {
+  var lat = Number(latValue);
+  var lon = Number(lonValue);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return { lat: Math.round(lat * 1000000) / 1000000, lon: Math.round(lon * 1000000) / 1000000 };
+}
+
+function activityGpsOf(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (Array.isArray(raw.start_latlng) && raw.start_latlng.length >= 2) {
+    return cleanGps(raw.start_latlng[0], raw.start_latlng[1]);
+  }
+  if (raw.gps && typeof raw.gps === 'object') return cleanGps(raw.gps.lat, raw.gps.lon);
+  if (raw.start_lat != null || raw.start_lng != null) return cleanGps(raw.start_lat, raw.start_lng);
+  return null;
+}
+
+function activityStartedAtOf(value) {
+  if (value == null || value === '') return '';
+  var date = new Date(typeof value === 'number' ? value : String(value));
+  return isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
 function mergeActivities(existing, incoming) {
   var byId = new Map();
   (Array.isArray(existing) ? existing : []).forEach(function (activity) {
@@ -555,13 +581,13 @@ async function stravaFetchActivities(accessToken, perPage) {
   var data = await resp.json();
   if (!resp.ok) throw new Error('Strava activities error: ' + (data.message || resp.status));
   return (Array.isArray(data) ? data : []).map(function (a) {
-    return {
+    var activity = {
       id: 'strava_' + a.id,
       source: 'Strava',
       name: a.name || 'Attività',
       type: a.sport_type || a.type || 'Activity',
       sport: normalizeSport(a.sport_type || a.type),
-      date: a.start_date ? a.start_date.slice(0, 10) : '',
+      date: a.start_date ? a.start_date.slice(0, 10) : (a.start_date_local ? String(a.start_date_local).slice(0, 10) : ''),
       duration: a.moving_time ? Math.round(a.moving_time / 60) : 0,
       distance: a.distance ? Math.round(a.distance / 1000 * 10) / 10 : 0,
       elevation: a.total_elevation_gain ? Math.round(a.total_elevation_gain) : 0,
@@ -572,6 +598,11 @@ async function stravaFetchActivities(accessToken, perPage) {
       kudos: a.kudos_count || 0,
       url: 'https://www.strava.com/activities/' + a.id
     };
+    var gps = activityGpsOf(a);
+    if (gps) activity.gps = gps;
+    var startedAt = activityStartedAtOf(a.start_date || a.start_date_local);
+    if (startedAt) activity.startedAt = startedAt;
+    return activity;
   });
 }
 
@@ -587,7 +618,7 @@ async function intervalsFetchActivities(apiKey, athleteId) {
   var data = await resp.json();
   if (!resp.ok) throw new Error('Intervals.icu error: ' + (data.message || resp.status));
   return (Array.isArray(data) ? data : []).map(function (a) {
-    return {
+    var activity = {
       id: 'intervals_' + a.id,
       source: 'Intervals.icu',
       name: a.name || a.type || 'Attività',
@@ -605,6 +636,11 @@ async function intervalsFetchActivities(apiKey, athleteId) {
       intensity: a.intensity || null,
       url: 'https://intervals.icu/activities/' + a.id
     };
+    var gps = activityGpsOf(a);
+    if (gps) activity.gps = gps;
+    var startedAt = activityStartedAtOf(a.start_date);
+    if (startedAt) activity.startedAt = startedAt;
+    return activity;
   });
 }
 
@@ -928,12 +964,18 @@ function parseTcx(xmlText) {
 
     /* I trackpoint portano tempo, distanza, quota, FC e potenza: la traccia
        si conserva in forma compatta per l’analisi (giri, zone, salite,
-       decoupling). Un TCX senza trackpoint resta un’attività di riepilogo. */
+       decoupling). Un TCX senza trackpoint resta un’attività di riepilogo.
+       La prima posizione GPS e il primo istante servono al meteo. */
     var records = [];
+    var gps = null;
     var tpPattern = /<Trackpoint\b[^>]*>([\s\S]*?)<\/Trackpoint>/gi;
     var tpMatch;
     while ((tpMatch = tpPattern.exec(block))) {
       var body = tpMatch[1] || '';
+      if (!gps) {
+        var position = /<Position>[\s\S]*?<LatitudeDegrees>([^<]+)<\/LatitudeDegrees>[\s\S]*?<LongitudeDegrees>([^<]+)<\/LongitudeDegrees>[\s\S]*?<\/Position>/i.exec(body);
+        if (position) gps = cleanGps(position[1], position[2]);
+      }
       var at = Date.parse(((/<Time>([^<]+)<\/Time>/i.exec(body) || [])[1] || ''));
       if (!isFinite(at)) continue;
       var distM = parseFloat((/<DistanceMeters>([^<]+)<\/DistanceMeters>/i.exec(body) || [])[1]);
@@ -949,6 +991,11 @@ function parseTcx(xmlText) {
       });
     }
     records.sort(function (a, b) { return a.at - b.at; });
+    var startedAt = records.length ? new Date(records[0].at).toISOString() : '';
+    if (!startedAt && /T\d\d:\d\d/.test(id)) {
+      var idAt = Date.parse(id);
+      if (isFinite(idAt)) startedAt = new Date(idAt).toISOString();
+    }
     var samples = null;
     if (records.length >= 2) {
       var firstAt = records[0].at;
@@ -1014,6 +1061,8 @@ function parseTcx(xmlText) {
     };
     if (laps.length) activity.laps = laps;
     if (samples) activity.samples = samples;
+    if (gps) activity.gps = gps;
+    if (startedAt) activity.startedAt = startedAt;
     activities.push(activity);
   });
   return activities;
@@ -1082,6 +1131,24 @@ function fitSecondsToDate(seconds) {
   }
 }
 
+function fitSecondsToIso(seconds) {
+  if (seconds == null || seconds <= 0) return '';
+  try {
+    return new Date((seconds + FIT_EPOCH_OFFSET_SECONDS) * 1000).toISOString();
+  } catch (e) {
+    return '';
+  }
+}
+
+/* Le posizioni FIT sono interi con segno (semicerchi): il valore letto senza
+   segno va riportato al negativo quando il bit più alto è acceso. */
+function fitSigned(value, size) {
+  if (value == null) return null;
+  if (size === 4 && value > 0x7fffffff) return value - 0x100000000;
+  if (size === 2 && value > 0x7fff) return value - 0x10000;
+  return value;
+}
+
 function fitReadValue(buffer, offset, size, bigEndian) {
   if (size === 1) return buffer.readUInt8(offset);
   if (size === 2) return bigEndian ? buffer.readUInt16BE(offset) : buffer.readUInt16LE(offset);
@@ -1144,6 +1211,9 @@ function parseFitSummary(buffer) {
     var recordMaxHr = 0;
     var records = [];
     var laps = [];
+    var gps = null;
+    var sessionStartSeconds = null;
+    var recordFirstSeconds = null;
     var offset = 0;
 
     while (offset < data.length) {
@@ -1204,7 +1274,7 @@ function parseFitSummary(buffer) {
         if (values[16] != null) session.avgHr = values[16];
         if (values[17] != null) session.maxHr = values[17];
         if (values[5] != null) session.sport = values[5];
-        if (values[2] != null) session.date = fitSecondsToDate(values[2]);
+        if (values[2] != null) { session.date = fitSecondsToDate(values[2]); sessionStartSeconds = values[2]; }
         if (!session.date && values[253] != null) session.date = fitSecondsToDate(values[253]);
       } else if (def.global === FIT_RECORD_MESSAGE) {
         if (values[5] != null) recordDistanceM = Math.max(recordDistanceM, values[5] / 100);
@@ -1212,6 +1282,13 @@ function parseFitSummary(buffer) {
           recordHrSum += values[3];
           recordHrCount += 1;
           if (values[3] > recordMaxHr) recordMaxHr = values[3];
+        }
+        if (!gps && values[0] != null && values[1] != null) {
+          var semi = 180 / 2147483648;
+          gps = cleanGps(fitSigned(values[0], 4) * semi, fitSigned(values[1], 4) * semi);
+        }
+        if (values[253] != null && (recordFirstSeconds == null || values[253] < recordFirstSeconds)) {
+          recordFirstSeconds = values[253];
         }
         if (values[253] != null && records.length < 100000) {
           var recAltitude = values[78] != null
@@ -1280,6 +1357,9 @@ function parseFitSummary(buffer) {
     if (fitLaps.length) fitActivity.laps = fitLaps;
     var fitSamples = fitRecordsToSamples(records);
     if (fitSamples) fitActivity.samples = fitSamples;
+    if (gps) fitActivity.gps = gps;
+    var fitStartedAt = fitSecondsToIso(sessionStartSeconds != null ? sessionStartSeconds : recordFirstSeconds);
+    if (fitStartedAt) fitActivity.startedAt = fitStartedAt;
     results.push(fitActivity);
   } catch (e) {
     /* file non interpretabile: nessuna attività */
