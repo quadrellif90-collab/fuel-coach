@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.177.0
+
+- **Sistema la UI dell’atleta a telefono e desktop**: la testata dell’atleta torna scura e leggibile (la regola del tema Pedale perdeva su un selettore più specifico e il marchio aveva una misura scritta a mano in `extras.js`), non è più appiccicata sopra il contenuto e la barra delle schede non esce più dallo schermo. Su telefono la barra inferiore ha cinque colonne (sei nel mese della gara) con tutte le voci dentro il bordo e il pannello «Altro» si apre sopra la barra invece che fuori dallo schermo; su desktop le dieci pillole vanno a capo e si vedono tutte (`app.css`, blocco `Correzione UI 5.177.0`).
+- **Menu dello staff riordinati per ruolo**: le sezioni non prioritarie si dividono in gruppi chiari (Libreria, Coordinamento, Sistema) invece del generico «Altre sezioni»; la voce «Altro» della barra inferiore si accende quando la vista corrente non è tra le quattro in barra; il comando Backup compare solo a chi ha `backup:export` (footer e menu Altro); la finestra Archivio mostra le istruzioni Supabase solo all’amministratore e ha sempre il pulsante Chiudi; il piede della barra laterale è più compatto e la barra di scorrimento delle sezioni si vede.
+- **Libreria alimenti a blocchi**: la pagina Alimenti disegna i primi 40 alimenti con «Mostra altri» (40 alla volta) e riparte dal primo blocco cambiando ricerca, categoria o filtri; i campi della riga alimento tornano da 44 px sul telefono.
+- **Anteprima per ruolo completa**: `rolePreviewData` in `app.js` risponde anche a `/api/comms`, `/api/analytics`, `/api/backup-status` e `/api/health/summary` con dati di esempio nella forma attesa, così Comunicazioni, Analytics e Salute non mostrano più errori durante l’anteprima.
+- Prove: nuova `test/ui-navigazione.test.js` (statica su CSS, menu, permessi, blocchi alimenti e anteprima); preview privata verificata in browser su telefono (430 px) e desktop (1280 px) con i ruoli atleta, coach e nutrizionista.
+
 ## 5.176.0
 
 - **Analizza intervalli, giri e decoupling**: nuovo `activity-analysis.js` con `compressSamples`, `analyze(activity, { zones })` e `analysisHtml(analysis)`: legge un’attività importata senza modificarla e mostra giri (quelli del file FIT/TCX o, se mancano, uno per chilometro ricavato dalla distanza della traccia), intervalli ripetuti (dai giri o dalla traccia sopra la soglia della zona Soglia del test, 90% della FTP o 94% della FC di soglia, con recupero), tempo in zone (potenza con la FTP o FC con la FC di soglia), salite dalla quota altimetrica (almeno 30 m in un minuto) e decoupling aerobico fra prima e seconda metà (potenza/FC o velocità/FC, almeno 20 minuti); quando i dati non bastano `missing` dice cosa manca e i valori restano vuoti, nessun valore viene inventato.

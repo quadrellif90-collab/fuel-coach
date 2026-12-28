@@ -67,6 +67,7 @@
     schemeId: null,
     foodQ: '',
     foodCategory: '',
+    foodLimit: 40,
     foodRemoteQuery: '',
     foodRemoteSource: 'usda',
     foodRemoteResults: [],
@@ -1137,10 +1138,15 @@
 
   function navSections(items) {
     var priority = NAV_PRIMARY[ROLE] || [];
+    var rest = items.filter(function (item) { return priority.indexOf(item.id) < 0; });
+    function inGroup(ids) {
+      return rest.filter(function (item) { return ids.indexOf(item.id) >= 0; });
+    }
     return [
       { label: 'Priorità', items: items.filter(function (item) { return priority.indexOf(item.id) >= 0; }) },
-      { label: 'Libreria', items: items.filter(function (item) { return priority.indexOf(item.id) < 0 && NAV_LIBRARY.indexOf(item.id) >= 0; }) },
-      { label: 'Altre sezioni', items: items.filter(function (item) { return priority.indexOf(item.id) < 0 && NAV_LIBRARY.indexOf(item.id) < 0; }) }
+      { label: 'Libreria', items: inGroup(NAV_LIBRARY) },
+      { label: 'Coordinamento', items: inGroup(['calendario', 'gruppi', 'comunicazioni']) },
+      { label: 'Sistema', items: inGroup(['analytics', 'integrazioni', 'admin']) }
     ].filter(function (group) { return group.items.length; });
   }
 
@@ -1221,10 +1227,11 @@
        "Altro", come nelle app native. */
     var bottomItems = items.slice(0, NAV_PRIMARY[ROLE].length);
     var shortLabel = { admin: 'Admin', analytics: 'Dati' };
+    var moreActive = bottomItems.every(function (n) { return n.id !== active; });
     $('#bottomnav').innerHTML = bottomItems.map(function (n) {
       return '<button data-nav="' + n.id + '" class="' + (active === n.id ? 'on' : '') + '"' + (active === n.id ? ' aria-current="page"' : '') + '">' +
         navIcon(n.id) + '<span>' + (shortLabel[n.id] || n.label) + '</span></button>';
-    }).join('') + '<button data-act="moreMenu" aria-haspopup="dialog">' + navIcon('more') + '<span>Altro</span></button>';
+    }).join('') + '<button data-act="moreMenu" aria-haspopup="dialog" class="' + (moreActive ? 'on' : '') + '">' + navIcon('more') + '<span>Altro</span></button>';
   }
 
   function render() {
@@ -1240,6 +1247,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="x-channels"]'), function (button) {
       button.style.display = canChannels() ? '' : 'none';
     });
+    var backupBtn = document.getElementById('backupBtn');
+    if (backupBtn) backupBtn.style.display = can('backup:export') ? '' : 'none';
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
@@ -2389,6 +2398,7 @@
       var term = String(t.getAttribute('data-food-exclude') || '');
       if (t.checked) { if (term && f.exclude.indexOf(term) < 0) f.exclude.push(term); }
       else f.exclude = f.exclude.filter(function (name) { return name !== term; });
+      UI.foodLimit = 40;
       render();
       var found = Array.prototype.filter.call(document.querySelectorAll('[data-food-exclude]'), function (box) {
         return box.getAttribute('data-food-exclude') === term;
@@ -2401,6 +2411,7 @@
     if (!key || ['kcal', 'p', 'c', 'fat'].indexOf(key) < 0) return false;
     var bucket = isMax ? f.max : f.min;
     bucket[key] = String(t.value == null ? '' : t.value);
+    UI.foodLimit = 40;
     var start = t.selectionStart, end = t.selectionEnd;
     render();
     var selector = isMax ? '[data-food-max="' + key + '"]' : '[data-food-min="' + key + '"]';
@@ -2454,7 +2465,7 @@
     });
     if (P && P.filterFoodResults) list = P.filterFoodResults(list, filters);
 
-    var rows = list.map(function (f) {
+    var rows = list.slice(0, Number(UI.foodLimit) > 0 ? Number(UI.foodLimit) : 40).map(function (f) {
       var source = f.source || { label: 'Fonte non registrata' };
       var id = esc(f.id);
       var sourceName = source.label || (source.type === 'USDA' ? 'USDA FoodData Central' : 'Inserito manualmente');
@@ -2518,7 +2529,11 @@
       '<div class="row wrap"><input class="input" id="foodSearch" placeholder="Cerca nome, categoria o fonte…" value="' + esc(UI.foodQ) + '" style="max-width:280px">' +
       '<select class="input" id="foodCategory" style="max-width:170px"><option value="">Tutte le categorie</option>' +
       CATS.map(function (c) { return '<option value="' + esc(c) + '"' + (UI.foodCategory === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div></div>' +
-      '<div class="food-head"><span>Alimento / fonte</span><span>Categoria</span><span>kcal</span><span>P</span><span>C</span><span>G</span><span style="text-align:center">Scala</span><span></span></div>' + rows + '</div>' +
+      '<div class="food-head"><span>Alimento / fonte</span><span>Categoria</span><span>kcal</span><span>P</span><span>C</span><span>G</span><span style="text-align:center">Scala</span><span></span></div>' + rows +
+      (list.length > (Number(UI.foodLimit) > 0 ? Number(UI.foodLimit) : 40)
+        ? '<div class="food-more"><span class="hint">Mostrati ' + (Number(UI.foodLimit) > 0 ? Number(UI.foodLimit) : 40) + ' di ' + list.length + ' alimenti.</span>' +
+          '<button type="button" class="btn sm" data-food-more>Mostra altri</button></div>'
+        : '') + '</div>' +
       '<div class="notice"><b>Qualità del dato</b><br>I valori iniziali e quelli inseriti manualmente non sono certificati. CREA AlimentiNUTrizione è una fonte italiana autorevole consultabile per singola scheda; i dati non vengono copiati in blocco. Per uso clinico verifica sempre la fonte, la parte edibile e il metodo di preparazione.</div>';
     if (!can('foods:write')) lockWrites(host, FOOD_WRITE_CONTROLS);
   }
@@ -4052,6 +4067,13 @@
     var foodFilterReset = t.closest('[data-food-filter-reset]');
     if (foodFilterReset) {
       UI.foodFilter = { exclude: [], min: {}, max: {} };
+      UI.foodLimit = 40;
+      render();
+      return;
+    }
+    var foodMore = t.closest('[data-food-more]');
+    if (foodMore) {
+      UI.foodLimit = (Number(UI.foodLimit) > 0 ? Number(UI.foodLimit) : 40) + 40;
       render();
       return;
     }
@@ -4820,7 +4842,7 @@
             '<button class="btn" data-act="myProfile">Il mio profilo e l’assistente</button>' +
             '<button class="btn" data-mfa="open">Sicurezza accesso</button>' +
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
-            '<button class="btn" data-act="openBackup">Backup dei dati</button>' +
+            (can('backup:export') ? '<button class="btn" data-act="openBackup">Backup dei dati</button>' : '') +
             '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
             '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
           '</div>' +
@@ -5299,6 +5321,7 @@
      case 'storageInfo': {
         var h = HEALTH || {};
         var st = h.storage || 'file';
+        var setup = isAdmin() && !(st === 'supabase' && !h.schemaMissing);
         openModal(
           '<h2>Archivio dei dati</h2>' +
           '<p class="hint" style="margin:-2px 0 10px">Versione ' + esc(h.version || '—') +
@@ -5311,20 +5334,23 @@
                 (h.schemaMissing ? ' Manca la tabella <b>fuel_state</b>: esegui il codice qui sotto nel SQL Editor di Supabase, poi pubblica di nuovo.' : '')
               : 'I dati sono in un file sul disco configurato. Sul PC restano dopo il riavvio. Su un servizio con disco effimero possono andare persi quando l’istanza viene sostituita.')) + '</p>' +
           (h.error ? '<p class="hint" style="color:var(--danger)">Ultimo errore Supabase: ' + esc(h.error) + '</p>' : '') +
-          /* Le istruzioni di collegamento servono solo finché l'archivio non è
-             su Supabase: condividerle quando è già collegato confonde chi
-             legge («devo fare qualcosa?»). */
-          (st === 'supabase' && !h.schemaMissing ? '' :
-          '<h3 style="margin-top:16px">Collegare Supabase (piano Free)</h3>' +
-          '<ol class="hint" style="font-size:13px;line-height:1.6;padding-left:18px;margin:6px 0 10px;color:var(--ink)">' +
-            '<li>Crea un progetto su supabase.com e scegli il piano Free.</li>' +
-            '<li>Apri il SQL Editor, incolla questo e premi Run.</li>' +
-            '<li>Registra SUPABASE_URL e SUPABASE_SERVICE_KEY nelle chiavi del progetto FreeMilk; non incollare la service_role qui nel sito. Poi esegui Run per applicarle.</li>' +
-          '</ol>' +
-          '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
+          /* Le istruzioni di collegamento servono solo all'amministratore e
+             finché l'archivio non è su Supabase: agli altri ruoli e a chi è
+             già collegato confondono chi legge («devo fare qualcosa?»). */
+          (setup
+            ? '<h3 style="margin-top:16px">Collegare Supabase (piano Free)</h3>' +
+              '<ol class="hint" style="font-size:13px;line-height:1.6;padding-left:18px;margin:6px 0 10px;color:var(--ink)">' +
+                '<li>Crea un progetto su supabase.com e scegli il piano Free.</li>' +
+                '<li>Apri il SQL Editor, incolla questo e premi Run.</li>' +
+                '<li>Registra SUPABASE_URL e SUPABASE_SERVICE_KEY nelle chiavi del progetto FreeMilk; non incollare la service_role qui nel sito. Poi esegui Run per applicarle.</li>' +
+              '</ol>' +
+              '<textarea class="input" id="sqlText" rows="6" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11px">' + esc(SQL_SETUP) + '</textarea>' +
+              '<div class="row wrap" style="gap:8px;margin-top:10px">' +
+                (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
+                '<button class="btn" id="sqlCopy">Copia SQL</button>' +
+              '</div>'
+            : '') +
           '<div class="row wrap" style="gap:8px;margin-top:10px">' +
-            (h.admin && h.admin.supabaseSqlEditorUrl ? '<a class="btn" href="' + esc(h.admin.supabaseSqlEditorUrl) + '" target="_blank" rel="noopener noreferrer">Apri SQL Editor</a>' : '') +
-            '<button class="btn" id="sqlCopy">Copia SQL</button>') +
             '<button class="btn" data-act="changePass">Cambia password</button>' +
             '<button class="btn primary" data-close>Chiudi</button>' +
           '</div>'
@@ -5391,7 +5417,7 @@
       case 'newFood': {
         var nf = { id: uid('f_'), name: 'Nuovo alimento', cat: 'Carboidrati', kcal: 0, p: 0, c: 0, fat: 0, fiber: null, sugar: null, sodium: null, scale: true,
           source: { type: 'custom', label: 'Inserito manualmente — verificare', verified: false } };
-        S.foods.push(nf);
+        S.foods.unshift(nf);
         save(); render();
         var inp = document.querySelector('[data-food-field="name"][data-id="' + nf.id + '"]');
         if (inp) { inp.focus(); inp.select(); }
@@ -5542,7 +5568,7 @@
     var a = athlete();
     var sc = schemeById(UI.schemeId);
 
-    if (t.id === 'foodCategory') { UI.foodCategory = t.value; render(); return; }
+    if (t.id === 'foodCategory') { UI.foodCategory = t.value; UI.foodLimit = 40; render(); return; }
     if (t.id === 'foodSource') { UI.foodRemoteSource = t.value; UI.foodRemoteResults = []; UI.foodRemoteError = ''; render(); return; }
     if (t.hasAttribute('data-food-extra')) {
       var extraFood = foodById(t.getAttribute('data-id'));
@@ -5716,6 +5742,7 @@
       }
     } else if (t.id === 'foodSearch') {
       UI.foodQ = t.value;
+      UI.foodLimit = 40;
       var pos2 = t.selectionStart;
       render();
       var el2 = $('#foodSearch');
@@ -6898,6 +6925,21 @@
         counts: { athletes: S.athletes.length, foods: S.foods.length, schemes: S.schemes.length }
       });
       if (path === '/api/admin/settings') return Promise.resolve({ settings: S.settings });
+      if (path === '/api/comms') return Promise.resolve({ items: [], templates: [], queue: [], log: [], groups: S.groups || [] });
+      if (path === '/api/analytics') return Promise.resolve({
+        analytics: S.athletes.map(function (a) {
+          return { id: a.id, name: a.name, checkinCount: (a.log || []).length, avgEnergy: 3,
+            avgSleep: 7.5, weightTrend: 0, todayKcal: 0, adherenceCounts: { low: 0, medium: 1, high: 2 } };
+        })
+      });
+      if (path === '/api/backup-status') return Promise.resolve({
+        at: Date.now() - 2 * 3600 * 1000, hours: 2, recent: true, stale: false,
+        name: 'fuel-coach-esempio.json', bytes: 240000
+      });
+      if (path === '/api/health/summary') return Promise.resolve({
+        metrics: [], panels: [], visits: [], injuries: [], summary: { latest: {}, alerts: [] },
+        sources: {}, latestPanel: null, menstrualCycle: null
+      });
       if (path === '/api/athlete/plan') {
         var id = new URL(url, location.href).searchParams.get('athleteId') || ME.athleteId;
         var person = athleteById(id);
