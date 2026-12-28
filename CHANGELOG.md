@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.178.0
+
+- **Calcola i migliori sforzi per durata e distanza**: nuovo `best-efforts.js` (`compute`, `bestEffortsHtml`, `formatSeconds`, `formatDistanceKm`, funzioni pure in sola lettura). Per ogni atleta raggruppa le attività con traccia per sport e calcola:
+  - a tempo, da 5 secondi a 60 minuti (5 s, 15 s, 30 s, 1, 2, 5, 10, 20, 30 e 60 minuti): potenza media per il ciclismo, distanza percorsa per la corsa, con l’altro dato come ripiego quando quello preferito manca, senza mescolare watt e chilometri nella stessa classifica;
+  - sulla distanza, da 400 metri a 42,2 km (400 m, 1, 5, 10, 21,1 e 42,2 km): tempo più rapido, con la potenza media quando la traccia la contiene.
+- Ogni record porta data e attività che lo hanno prodotto e compare solo quando la traccia copre quella durata o distanza senza attraversare pause oltre cinque minuti; a parità di valore resta l’attività più recente. Le tracce senza identificativo vengono escluse perché il record deve poter portare all’attività originale. Se non ci sono dati confrontabili il riquadro dice cosa manca, senza inventare valori.
+- Nella scheda Allenamenti dell’atleta e del coach, accanto all’analisi dell’attività, compare il riquadro «Migliori sforzi»: ogni riga ha il comando «Apri attività», che sceglie quell’attività nell’analisi e vi porta il fuoco. `extras.js` aggiunge `bestEffortsCard` e il gestore `data-x-best-open`; `index.html`, `sw.js`, `server.js` e `Dockerfile` caricano e servono il nuovo modulo.
+- Prove: nuova `test/best-efforts.test.js` (record a tempo e su distanza per ciclismo e corsa, potenza media sui record di distanza, separazione per sport, pause e tracce corte, parità, lettura sicura e comando verso l’attività originale); suite Node, build Docker e preview verdi.
+
 ## 5.177.0
 
 - **Sistema la UI dell’atleta a telefono e desktop**: la testata dell’atleta torna scura e leggibile (la regola del tema Pedale perdeva su un selettore più specifico e il marchio aveva una misura scritta a mano in `extras.js`), non è più appiccicata sopra il contenuto e la barra delle schede non esce più dallo schermo. Su telefono la barra inferiore ha cinque colonne (sei nel mese della gara) con tutte le voci dentro il bordo e il pannello «Altro» si apre sopra la barra invece che fuori dallo schermo; su desktop le dieci pillole vanno a capo e si vedono tutte (`app.css`, blocco `Correzione UI 5.177.0`).

@@ -727,6 +727,15 @@ senza traccia) dichiarano cosa manca. Le zone vengono dai test dell’atleta
 vuoto con la spiegazione. L’analisi è in sola lettura e non modifica
 l’attività.
 
+Lo stesso riquadro Allenamenti mostra i **migliori sforzi** (`best-efforts.js`):
+per ogni sport e solo quando la traccia copre la durata o la distanza, i record
+a tempo (da 5 secondi a 60 minuti: potenza media per il ciclismo, distanza
+percorsa per la corsa, con l’altro dato come ripiego) e sulla distanza (da 400
+metri a 42,2 km, tempo più rapido con la potenza media se presente), con data e
+attività che li hanno prodotti. Ogni record porta all’attività originale
+nell’analisi; senza traccia o con tracce troppo corte si dice cosa manca e
+nessun valore viene inventato. Anche questa lettura non modifica le attività.
+
 ### 14.3 Comunicazioni
 
 Tre tipi (messaggio, promemoria, recap) e tre programmazioni: una volta,

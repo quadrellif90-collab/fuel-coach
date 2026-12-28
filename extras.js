@@ -1000,6 +1000,7 @@
         '<span><i class="legend-gold"></i>Fatica</span><span><i class="legend-navy"></i>Forma</span></div>' +
       '</section>' +
       activityAnalysisCard(a) +
+      bestEffortsCard(a) +
       '<section class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
         '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
@@ -1095,6 +1096,23 @@
       picker +
       '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
         book.analysisHtml(analyzeActivity(a, selected)) +
+      '</div>' +
+    '</section>';
+  }
+
+  /* Migliori sforzi per durata e distanza: legge le tracce dell’atleta,
+     raggruppa per sport e mostra i record con data e attività; ogni record
+     apre l’attività originale nell’analisi qui sopra. Sola lettura. */
+  function bestEffortsCard(a) {
+    var book = window.FCBestEfforts;
+    if (!book || typeof book.compute !== 'function' || typeof book.bestEffortsHtml !== 'function') return '';
+    var result = book.compute(a && a.activities);
+    return '<section class="card chart-card activity-analysis-card" aria-labelledby="bestEffortsTitle">' +
+      '<div class="card-head"><div><h2 id="bestEffortsTitle">Migliori sforzi</h2>' +
+        '<div class="hint">Migliori sforzi per sport, durata o distanza dalle tracce importate. Compaiono solo quando la traccia copre quella durata o distanza; il comando apre l’attività originale nell’analisi. Sola lettura.</div></div>' +
+        '<span class="chip">' + esc(result.count ? result.count + ' record' : 'nessun dato') + '</span></div>' +
+      '<div id="bestEffortsResult" class="activity-analysis-result" role="region" aria-label="Migliori sforzi">' +
+        book.bestEffortsHtml(result, { athleteId: a && a.id, dateLabel: X.dateLabel }) +
       '</div>' +
     '</section>';
   }
@@ -1511,7 +1529,7 @@
     '<div class="card"><div class="card-head"><h2>Ultime attività</h2></div>' +
       (rows ? '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Durata</th><th>Distanza</th><th>FC media</th><th>Fonte</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty">Nessuna attività registrata.</div>') +
-    '</div>' + activityAnalysisCard(a);
+    '</div>' + activityAnalysisCard(a) + bestEffortsCard(a);
   }
 
   /* Commento del coach su un singolo pasto: resta attaccato a quella voce, e
@@ -2238,6 +2256,30 @@
     }
     var tab = t.closest('[data-x-tab]');
     if (tab) { view.tab = tab.getAttribute('data-x-tab'); view.more = false; closePopover(); X.render(); window.scrollTo(0, 0); return; }
+
+    /* Un record dei migliori sforzi porta all’attività che lo ha prodotto:
+       si sceglie nell’analisi e si porta il fuoco sul riquadro dell’analisi. */
+    var bestOpen = t.closest('[data-x-best-open]');
+    if (bestOpen) {
+      var bestActivityId = String(bestOpen.getAttribute('data-x-best-open') || '');
+      var bestAthlete = athleteById(bestOpen.getAttribute('data-x-best-athlete') || '') || currentAthlete();
+      var bestActivity = bestAthlete && (bestAthlete.activities || []).filter(function (activity) {
+        return activity && String(activity.id) === bestActivityId;
+      })[0];
+      if (!bestAthlete || !bestActivity) return;
+      view.analysisActivity = bestActivityId;
+      X.render();
+      var bestTarget = X.byId('activityAnalysisTitle') || X.byId('activityAnalysisResult');
+      if (bestTarget) {
+        if (typeof bestTarget.scrollIntoView === 'function') {
+          try { bestTarget.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+          catch (error) { bestTarget.scrollIntoView(); }
+        }
+        bestTarget.setAttribute('tabindex', '-1');
+        bestTarget.focus();
+      }
+      return;
+    }
 
     var day = t.closest('[data-x-day]');
     if (day) {
