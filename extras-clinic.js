@@ -10,6 +10,7 @@
   var H = window.FCHealth;
   var B = window.FCBlood;
   var P = window.FCPhysio;
+  var CY = window.FCCycle;
   if (!FC || !X || !H) return;
 
   var esc = X.esc;
@@ -479,6 +480,14 @@
         (cycle.source ? ' · fonte ' + esc(cycle.source) : '') +
         (cycleWhen ? ' · sincronizzato il ' + esc(cycleWhen) : '') + '</p>';
     }
+    var diaryCycle = data.cycleSummary || null;
+    if (diaryCycle && diaryCycle.phase) {
+      var diaryPred = diaryCycle.prediction || {};
+      cycleLine = '<p class="hint health-note">Diario del ciclo · ' + esc(diaryCycle.phaseLabel) +
+        ' · giorno ' + esc(String(diaryCycle.cycleDay)) +
+        (diaryPred.nextPeriod ? ' · prossimo periodo ' + esc(diaryPred.nextPeriod) : '') + '</p>' +
+        (hasCycle ? cycleLine : '');
+    }
 
     return '<section class="card health-card"><div class="card-head"><h2>Panoramica</h2>' +
         ((summary.alerts || []).length ? '<span class="chan-pill flag-high">' + summary.alerts.length + ' valori da guardare</span>' : '<span class="chip">' + (metrics.length ? 'nessun valore fuori intervallo' : (lastCheckin ? 'dal check-in del ' + esc(lastCheckin.date) : 'nessuna misurazione')) + '</span>') +
@@ -662,6 +671,162 @@
         '<label class="field health-field"><span>Trattamento</span><textarea class="input" id="clinicInjTreatment" rows="3"></textarea></label>' +
         '<div class="health-actions-row"><button class="btn primary" data-clinic-injury-save="1" data-athlete="' + esc(a.id) + '">Salva infortunio</button></div>' +
       '</section>';
+  }
+
+  /* ---------------- diario del ciclo ---------------- */
+  /* Facoltativo, con consenso ai dati di salute: mestruazioni, sintomi e
+     temperatura basale. Fase e previsione sono stime dichiarate dalle sole
+     registrazioni; nessuna diagnosi e nessuna modifica automatica al piano. */
+  function cycleEntryForm(a) {
+    if (!CY) return '';
+    var me = FC.getMe ? FC.getMe() : null;
+    var needConsent = !!(me && me.healthConsent === false);
+    var boxes = CY.SYMPTOMS.map(function (s) {
+      return '<label class="food-compare-pick"><input type="checkbox" id="clinicCycleSymptom_' + esc(s.key) + '" data-clinic-cycle-symptom="' + esc(s.key) + '"><span>' + esc(s.label) + '</span></label>';
+    }).join('');
+    return '<section class="card health-card" id="clinicCycleForm"><div class="card-head"><div><h2>Registra una voce</h2>' +
+        '<div class="hint">Facoltativo: mestruazioni, sintomi e temperatura basale. Nessuna diagnosi e nessuna modifica automatica al piano.</div></div></div>' +
+      (needConsent ? '<div class="notice" role="status">Per registrare il diario del ciclo serve il consenso ai dati di salute. <button type="button" class="btn sm ghost" data-x-tab="profilo">Apri il Profilo</button></div>' : '') +
+      '<div class="health-form-grid">' +
+        fieldRow('Data', 'clinicCycleDate', { type: 'date', value: X.today() }) +
+        fieldRow('Temperatura basale (°C)', 'clinicCycleTemp', { num: true, step: '0.1', placeholder: 'facoltativa, es. 36,6' }) +
+      '</div>' +
+      '<div class="health-actions-row"><label class="food-compare-pick"><input type="checkbox" id="clinicCyclePeriod"><span>Giorno di mestruazioni</span></label></div>' +
+      '<div class="health-chips">' + boxes + '</div>' +
+      '<div class="health-actions-row"><button type="button" class="btn primary" data-clinic-cycle-save="1" data-athlete="' + esc(a.id) + '">Salva voce</button></div>' +
+      '<p class="hint health-note">Le voci si salvano per data: registrare di nuovo la stessa data la aggiorna. Dati sanitari con consenso dedicato, visibili a te e al tuo staff.</p>' +
+    '</section>';
+  }
+
+  function cycleSection(a, data, forStaff) {
+    if (!CY) return '<div class="empty-box">Diario del ciclo non disponibile.</div>';
+    var diary = Array.isArray(data.cycleDiary) ? data.cycleDiary : [];
+    var summary = data.cycleSummary || null;
+    var forecast = '<p class="hint health-note">' + esc((summary && summary.disclaimer) || CY.DISCLAIMER) + '</p>';
+    var phaseCard = '';
+    if (!summary || !summary.hasPeriod) {
+      phaseCard = '<section class="card health-card"><div class="card-head"><div><h2>Fase e previsione</h2>' +
+          '<div class="hint">La fase e la previsione compaiono dopo aver registrato almeno un giorno di mestruazioni.</div></div></div>' +
+        '<div class="empty-box">' + (summary && summary.hasData
+          ? 'Nessun giorno di mestruazioni registrato: la fase non si può stimare.'
+          : 'Nessuna voce nel diario del ciclo.') + '</div>' +
+        '<p class="hint health-note">La fase non modifica il piano: allenamenti, carichi e diario restano quelli che hai impostato.</p>' +
+        forecast + '</section>';
+    } else {
+      var pred = summary.prediction || {};
+      var cycleNote = summary.cycleLengthEstimated
+        ? 'durata del ciclo non ancora misurabile: stima predefinita di ' + summary.cycleLength + ' giorni'
+        : 'durata media del ciclo ' + summary.cycleLength + ' giorni';
+      var periodNote = summary.periodLengthEstimated
+        ? 'durata delle mestruazioni non ancora misurabile: stima predefinita di ' + summary.periodLength + ' giorni'
+        : 'durata media delle mestruazioni ' + summary.periodLength + ' giorni';
+      var daysText = pred.daysToNextPeriod === 0 ? 'oggi' : (pred.daysToNextPeriod === 1 ? 'domani' : 'tra ' + pred.daysToNextPeriod + ' giorni');
+      phaseCard = '<section class="card health-card"><div class="card-head"><div><h2>Fase e previsione</h2>' +
+          '<div class="hint">Stima indicativa dalle registrazioni: nessuna diagnosi e nessun metodo contraccettivo.</div></div>' +
+          '<span class="chip">' + esc(summary.phaseLabel) + '</span></div>' +
+        '<div class="chart-summary">' +
+          '<div class="kpi"><span>Fase</span><b>' + esc(summary.phaseLabel) + '</b><em>giorno ' + esc(String(summary.cycleDay)) + ' del ciclo</em></div>' +
+          '<div class="kpi"><span>Prossimo periodo</span><b>' + esc(pred.nextPeriod || '—') + '</b><em>' + esc(daysText) + '</em></div>' +
+          '<div class="kpi"><span>Finestra fertile indicativa</span><b>' + esc((pred.fertileFrom || '—') + ' – ' + (pred.fertileTo || '—')) + '</b><em>stima indicativa</em></div>' +
+        '</div>' +
+        '<p class="hint health-note">Ultimo inizio registrato: ' + esc(summary.lastPeriodStart || '—') + ' · ' + esc(cycleNote) + ' · ' + esc(periodNote) + '.</p>' +
+        '<p class="hint health-note">La fase non modifica il piano: allenamenti, carichi e diario restano quelli che hai impostato.</p>' +
+        forecast + '</section>';
+    }
+
+    var rows = diary.slice().reverse().map(function (row) {
+      if (!row) return '';
+      var symptoms = (Array.isArray(row.symptoms) ? row.symptoms : []).map(function (key) {
+        return CY.symptomLabel(key) || key;
+      }).filter(Boolean);
+      var meta = [];
+      if (symptoms.length) meta.push('<div class="health-meta">Sintomi: ' + esc(symptoms.join(', ')) + '</div>');
+      if (row.temperature !== null && row.temperature !== undefined && row.temperature !== '') {
+        meta.push('<div class="health-meta">Temperatura basale: ' + esc(String(row.temperature).replace('.', ',')) + ' °C</div>');
+      }
+      if (!row.period && !meta.length) meta.push('<div class="health-meta">Voce senza altri dati</div>');
+      var chips = row.period ? '<span class="chan-pill on">Mestruazioni</span>' : '';
+      if (!forStaff) {
+        chips += '<button type="button" class="btn sm ghost danger" data-clinic-cycle-del="' + esc(row.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>';
+      }
+      return '<div class="health-row"><div class="health-main"><b>' + esc(row.date) + '</b>' +
+        meta.join('') + '</div><div class="health-chips">' + chips + '</div></div>';
+    }).join('');
+    var entriesCard = '<section class="card health-card"><div class="card-head"><div><h2>Diario del ciclo</h2>' +
+        '<div class="hint">' + (forStaff
+          ? 'Sola lettura: il diario del ciclo lo registra l’atleta.'
+          : 'Le tue registrazioni, dalla più recente. Puoi eliminare una voce in qualsiasi momento.') + '</div></div>' +
+        '<span class="chip">' + diary.length + ' in archivio</span></div>' +
+      (diary.length ? '<div class="health-list">' + rows + '</div>' : '<div class="empty-box">Nessuna voce nel diario del ciclo.</div>') +
+    '</section>';
+
+    return phaseCard + (forStaff ? '' : cycleEntryForm(a)) + entriesCard;
+  }
+
+  function cycleSymptomKeys() {
+    if (!CY) return [];
+    return CY.SYMPTOMS.map(function (s) { return s.key; }).filter(function (key) {
+      var field = X.byId('clinicCycleSymptom_' + key);
+      return !!(field && field.checked);
+    });
+  }
+
+  function applyCycleDiary(response, athleteId) {
+    if (!response || !Array.isArray(response.cycleDiary)) return;
+    [cache, staff].forEach(function (slot) {
+      if (slot && slot.athleteId === athleteId && slot.data) {
+        slot.data.cycleDiary = response.cycleDiary;
+        if (response.cycleSummary) slot.data.cycleSummary = response.cycleSummary;
+        slot.at = Date.now();
+      }
+    });
+    var athlete = null;
+    try {
+      athlete = FC.model && FC.model.athleteById ? FC.model.athleteById(athleteId) : null;
+    } catch (e) { athlete = null; }
+    if (athlete) {
+      if (response.cycleDiary.length) athlete.cycleLog = response.cycleDiary;
+      else delete athlete.cycleLog;
+    }
+  }
+
+  function saveCycleEntry(element) {
+    if (!CY) { X.toast('Diario del ciclo non disponibile', true); return; }
+    var periodField = X.byId('clinicCyclePeriod');
+    var rawTemp = readValue('clinicCycleTemp').trim();
+    var payload = {
+      athleteId: targetAthlete(element),
+      date: readValue('clinicCycleDate'),
+      period: !!(periodField && periodField.checked),
+      symptoms: cycleSymptomKeys(),
+      temperature: rawTemp === '' ? null : rawTemp
+    };
+    var cleaned = CY.cleanEntry(payload, X.today());
+    if (cleaned.error) { X.toast(cleaned.error, true); return; }
+    api('POST', '/api/health/cycle', {
+      athleteId: payload.athleteId,
+      date: cleaned.entry.date,
+      period: cleaned.entry.period,
+      symptoms: cleaned.entry.symptoms,
+      temperature: cleaned.entry.temperature
+    }).then(function (r) {
+      applyCycleDiary(r, payload.athleteId);
+      X.toast('Diario del ciclo salvato');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvato', true); });
+  }
+
+  function deleteCycleEntry(element) {
+    var entryId = element && element.getAttribute ? element.getAttribute('data-clinic-cycle-del') : '';
+    var athleteId = targetAthlete(element);
+    if (!entryId || !athleteId) return;
+    api('DELETE', '/api/health/cycle', { id: entryId, athleteId: athleteId }).then(function (r) {
+      applyCycleDiary(r, athleteId);
+      X.toast('Voce eliminata');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
   }
 
   /* ---------------- foto dei progressi ---------------- */
@@ -925,12 +1090,13 @@
       return '<section class="card health-card"><div class="card-head"><h2>Salute</h2></div><div class="empty-box">' +
         (warning || 'Caricamento dei dati sanitari…') + '</div></section>';
     }
-    var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni'], ['foto', 'Foto']];
+    var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni'], ['foto', 'Foto'], ['ciclo', 'Ciclo']];
     var body = '';
     if (view.tab === 'esami') body = esamiSection(a, data);
     else if (view.tab === 'visite') body = visiteSection(a, data);
     else if (view.tab === 'infortuni') body = infortuniSection(a, data);
     else if (view.tab === 'foto') body = progressPhotosSection(a, data, forStaff);
+    else if (view.tab === 'ciclo') body = cycleSection(a, data, forStaff);
     else body = parametriSection(a, data, forStaff);
     return warning + '<div class="tabs health-tabs" role="tablist" aria-label="Salute">' + tabs.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (view.tab === t[0] ? 'true' : 'false') + '" data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
@@ -1215,6 +1381,12 @@
         .catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
       return;
     }
+
+    var cycleSave = t.closest('[data-clinic-cycle-save]');
+    if (cycleSave) { saveCycleEntry(cycleSave); return; }
+
+    var cycleDel = t.closest('[data-clinic-cycle-del]');
+    if (cycleDel) { deleteCycleEntry(cycleDel); return; }
 
     var parse = t.closest('[data-clinic-parse]');
     if (parse) { parsePanel(); return; }

@@ -69,7 +69,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
 | Allenamenti | attività sincronizzate dai servizi collegati, **attrezzatura e manutenzione** (bici, scarpe, parti, interventi, scadenze, associazione alle attività) | Garmin, Polar, COROS o Intervals.icu |
 | Radar | confronto fra serie fisiologiche | — |
-| Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto) e **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica |
+| Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto), **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) e **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale, con fase e previsione indicative) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica e nessuna modifica automatica al piano |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
 | Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
@@ -94,7 +94,7 @@ Il campo a mano del chat id resta in Canali e notifiche come ripiego.
 
 ## 4. Consenso ai dati di salute (importante)
 
-Peso, sonno, bioimpedenza, esami, visite, infortuni, referti, **foto dei progressi** e **misure corporee personalizzate** sono **dati
+Peso, sonno, bioimpedenza, esami, visite, infortuni, referti, **foto dei progressi**, **misure corporee personalizzate** e **diario del ciclo** sono **dati
 sanitari** (art. 9 GDPR). Per questo c'è un consenso **separato** da quello
 generale:
 
@@ -137,7 +137,7 @@ consenso, altrimenti il check-in non passa.
 | Se la dieta segue l'allenamento («automatica») o resta fissata | **Nutrizionista**, per ogni atleta | stesso riquadro, tendina «Chi decide la dieta» |
 | Fabbisogno calorico, allergeni, applicare un **modello di settimana** | **Nutrizionista** | scheda atleta → Piano |
 | Menù ideale: a un giorno, alla settimana o al mese (scelto da te o dall'assistente) | **Nutrizionista** | scheda atleta → Piano → «Menù ideale» |
-| Dati di salute (misure, esami, visite, infortuni) | **Nutrizionista** (il coach legge) | scheda atleta → Salute |
+| Dati di salute (misure, esami, visite, infortuni, diario del ciclo) | **Nutrizionista** (il coach legge) | scheda atleta → Salute |
 | Test e valutazioni | **Coach** e **Nutrizionista** | scheda atleta → Test |
 | Password di un atleta | **Coach** che lo allena (o **nutricoach**, se è lui il coach); **Amministratore** assegna l'atleta a un coach | scheda atleta → Utenti; un atleta senza coach lo prende chi fa il coach |
 | Canali di notifica (email, WhatsApp, Telegram) | **Coach** (riceve la copia dei messaggi degli atleti) e **Atleta** (i propri); nutrizionista e nutricoach non ne hanno uno | Altro → Canali, nel proprio profilo |
@@ -381,6 +381,21 @@ promesso.
 - «Registra intervento» salva data, cosa è stato fatto e, se indicata, la
   prossima scadenza; nella scheda Allenamenti ogni attività può essere
   associata all’attrezzatura. La scrittura è dell’atleta, lo staff legge.
+
+### Diario del ciclo (atleta → Salute → Ciclo)
+- Facoltativo e con consenso ai dati di salute: l’atleta registra per data
+  mestruazioni, sintomi (crampi, mal di testa, gonfiore, stanchezza, sbalzi
+  d’umore, mal di schiena, nausea, seno sensibile, appetito, insonnia) e
+  temperatura basale (34–42 °C). Una voce per data: salvare di nuovo la stessa
+  data la aggiorna.
+- La scheda mostra la fase, il giorno del ciclo, il prossimo periodo e la
+  finestra fertile indicativa, calcolati dalle sole voci registrate (durata
+  28 giorni e periodo 5 giorni come stime dichiarate finché non ci sono due
+  inizi registrati): non è una diagnosi né un metodo contraccettivo e non
+  modifica piano, carichi o diario.
+- Quando c’è un periodo registrato, la fase compare accanto ai carichi
+  settimanali (Settimana e Forma e fatica); lo staff legge il diario in sola
+  lettura.
 
 ### Riepilogo settimanale del coach
 - Atleti senza check-in da sette giorni, aderenza media al piano, richieste del

@@ -67,7 +67,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.189.0';
+let APP_VERSION = '5.190.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3813,6 +3813,10 @@ function preserveAthlete(a, p, sess) {
      stato non le inventa e non allunga la risposta con un elenco vuoto. */
   if (Array.isArray(p.bodyMeasures) && p.bodyMeasures.length) a.bodyMeasures = p.bodyMeasures;
   else delete a.bodyMeasures;
+  /* Il diario del ciclo nasce dalla rotta dedicata: il salvataggio stato lo
+     conserva com'era e non aggiunge elenchi vuoti alla risposta. */
+  if (Array.isArray(p.cycleLog) && p.cycleLog.length) a.cycleLog = p.cycleLog;
+  else delete a.cycleLog;
   /* Attrezzatura e associazioni alle attività nascono dalle rotte dedicate:
      il salvataggio stato le conserva com'erano e non aggiunge campi vuoti. */
   if (Array.isArray(p.equipment) && p.equipment.length) a.equipment = p.equipment;
@@ -3861,6 +3865,7 @@ function sanitizeNewAthlete(a, sess) {
      decisione, salute, test o storico server-owned già scritti. */
   ['raceStrategies','weeklyReviews','weeklyCoachNotes','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
   delete a.bodyMeasures;
+  delete a.cycleLog;
   delete a.equipment;
   delete a.equipmentAssignments;
   delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder; delete a.coachMemory;
@@ -3905,7 +3910,7 @@ function removesAthletes(body) {
 function stateWriteGuard(sess, athleteItems, racePlans) {
   const separation = settings().separationOfDuties;
   if (separation && !access.canWriteNutrition(sess.role, separation)) {
-    const healthFields = ['metrics', 'bodyMeasures', 'bloodPanels', 'visits', 'injuries', 'attachments'];
+    const healthFields = ['metrics', 'bodyMeasures', 'cycleLog', 'bloodPanels', 'visits', 'injuries', 'attachments'];
     const changedHealth = (athleteItems || []).some(function (item) {
       if (!item) return false;
       const previous = (state.athletes || []).find(function (a) { return a && String(a.id) === String(item.id); });
@@ -9903,6 +9908,8 @@ const STATIC = {
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
   /* Attrezzatura e manutenzione: stesse regole di uso e scadenze nel browser. */
   '/equipment.js': ['equipment.js', 'application/javascript; charset=utf-8'],
+  /* Diario del ciclo: stesse regole di fase e previsione nel browser. */
+  '/cycle.js': ['cycle.js', 'application/javascript; charset=utf-8'],
   /* Evidenze PubMed legate a schemi, alimenti, ricette, protocolli e note:
      la logica pura condivisa con il server. */
   '/evidence.js': ['evidence.js', 'application/javascript; charset=utf-8'],

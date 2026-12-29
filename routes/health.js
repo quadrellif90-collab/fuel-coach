@@ -7,6 +7,7 @@
 
 const crypto = require('crypto');
 const healthBook = require('../health.js');
+const cycleBook = require('../cycle.js');
 const bloodBook = require('../blood.js');
 const attachments = require('../attachments.js');
 const deletion = require('../attachment-deletes');
@@ -14,6 +15,7 @@ const deletion = require('../attachment-deletes');
 const CAPS = {
   metrics: 3000,
   bodyMeasures: 2000,
+  cycleEntries: 730,
   bloodPanels: 200,
   visits: 200,
   injuries: 100,
@@ -113,6 +115,8 @@ function summaryFor(athlete, today) {
     athleteId: athlete.id,
     metrics: metrics,
     bodyMeasures: healthBook.sortedBodyMeasures(athlete.bodyMeasures),
+    cycleDiary: cycleBook.sortedEntries(athlete.cycleLog),
+    cycleSummary: cycleBook.analysis(athlete.cycleLog, today),
     visits: visits,
     injuries: injuries,
     panels: panels,
@@ -139,7 +143,7 @@ async function handle(ctx) {
      (peso, sonno, BIA, esami, visite, infortuni, referti). La lettura resta
      possibile, così può vedere cosa c'è prima di decidere. */
   const WRITES = [
-    '/api/health/metrics', '/api/health/body-measures', '/api/health/blood',
+    '/api/health/metrics', '/api/health/body-measures', '/api/health/cycle', '/api/health/blood',
     '/api/health/visits', '/api/health/injuries', '/api/health/import',
     '/api/health/attachment', '/api/health/progress-photo'
   ];
@@ -269,6 +273,69 @@ async function handle(ctx) {
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
     ctx.audit('health.body-measure-delete', athlete.id, {});
     return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* ---- diario del ciclo ---- */
+  if (path === '/api/health/cycle' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const athlete = target(ctx, body.athleteId);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi registrare solo il tuo diario del ciclo' });
+    const cleaned = cycleBook.cleanEntry(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    if (!Array.isArray(athlete.cycleLog)) athlete.cycleLog = [];
+    const existing = athlete.cycleLog.find(function (row) {
+      return row && String(row.date) === String(cleaned.entry.date);
+    });
+    let entry = null;
+    if (existing) {
+      existing.period = cleaned.entry.period;
+      existing.symptoms = cleaned.entry.symptoms;
+      existing.temperature = cleaned.entry.temperature;
+      existing.updatedAt = Date.now();
+      entry = existing;
+    } else {
+      if (athlete.cycleLog.length >= CAPS.cycleEntries) return ctx.json(ctx.res, 400, { error: 'limite diario del ciclo raggiunto' });
+      entry = Object.assign({ id: id('cy'), at: Date.now() }, cleaned.entry);
+      athlete.cycleLog.push(entry);
+    }
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('health.cycle', athlete.id, {
+      entryId: entry.id, hasPeriod: entry.period, symptoms: entry.symptoms.length, hasTemperature: entry.temperature !== null
+    });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      entry: entry,
+      cycleDiary: cycleBook.sortedEntries(athlete.cycleLog),
+      cycleSummary: cycleBook.analysis(athlete.cycleLog, ctx.today)
+    });
+  }
+
+  if (path === '/api/health/cycle' && ctx.req.method === 'DELETE') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const athlete = target(ctx, body.athleteId);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi eliminare solo il tuo diario del ciclo' });
+    const previous = Array.isArray(athlete.cycleLog) ? athlete.cycleLog.slice() : [];
+    const removeId = String(body.id || '');
+    const remaining = previous.filter(function (row) { return row && String(row.id) !== removeId; });
+    if (remaining.length === previous.length) return ctx.json(ctx.res, 404, { error: 'voce del diario del ciclo non trovata' });
+    if (remaining.length) athlete.cycleLog = remaining;
+    else delete athlete.cycleLog;
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      athlete.cycleLog = previous;
+      return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    }
+    ctx.audit('health.cycle-delete', athlete.id, {});
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      cycleDiary: cycleBook.sortedEntries(athlete.cycleLog),
+      cycleSummary: cycleBook.analysis(athlete.cycleLog, ctx.today)
+    });
   }
 
   /* ---- esami del sangue ---- */
@@ -541,6 +608,8 @@ async function handle(ctx) {
       athlete: { id: athlete.id, name: athlete.name, sex: athlete.sex || '', age: athlete.age || null },
       metrics: athlete.metrics,
       bodyMeasures: healthBook.sortedBodyMeasures(athlete.bodyMeasures),
+      cycleDiary: cycleBook.sortedEntries(athlete.cycleLog),
+      cycleSummary: cycleBook.analysis(athlete.cycleLog, ctx.today),
       bloodPanels: athlete.bloodPanels,
       visits: athlete.visits,
       injuries: athlete.injuries,

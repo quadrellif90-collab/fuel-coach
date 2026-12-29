@@ -14,6 +14,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Note e messaggi | testo libero scritto da atleta o coach, anche arrivato da Telegram o WhatsApp | stesso archivio |
 | Attività sportive | dati importati da Strava, Intervals.icu o file FIT/TCX/CSV; decisione del coach sul piano (mantieni/adatta) | stesso archivio |
 | Attrezzatura e manutenzione | bici, scarpe e parti (nome, tipo, unità, intervallo, scadenza, note), registro degli interventi e associazioni alle attività | stesso archivio |
+| Diario del ciclo | mestruazioni, sintomi e temperatura basale per data, con fase e previsione indicative | stesso archivio (campi sigillati) |
 | Diario alimentare | pasti registrati, kcal/macros, confronto piano vs consumato, voci importate da CSV o dal token personale | stesso archivio |
 | Idratazione | ml assunti al giorno con barra progresso | stesso archivio |
 | Obiettivo peso | target, deficit calorico, ritmo settimanale, progress bar | stesso archivio |
@@ -123,6 +124,7 @@ esiste ancora un flusso automatico di autoservizio.
 | Visite mediche e allegati | consenso | archivio + bucket privato | come sopra |
 | Foto dei progressi (immagine, data e nota) | consenso, finalità di coaching | archivio + bucket privato | finché l’atleta non le elimina con il profilo |
 | Misure corporee personalizzate (circonferenze, data e unità) | consenso, finalità di coaching | archivio dell’atleta | fino alla cancellazione o alla potatura del tetto (2000 misure) |
+| Diario del ciclo (data, mestruazioni, sintomi e temperatura basale) | consenso, finalità di coaching | archivio dell’atleta, campi sigillati | fino alla cancellazione o alla potatura del tetto (730 voci) |
 | Infortuni | consenso | archivio | come sopra |
 | Messaggi e comunicazioni programmate | esecuzione del rapporto di coaching | archivio | ultime 2000 righe di coda e 2000 di registro |
 | Preferenze di notifica e fasce di silenzio | consenso | archivio | fino a modifica |
@@ -149,7 +151,8 @@ sincronizzazione.
 ### Consenso ai dati di salute (art. 9 GDPR)
 
 - Oltre alle condizioni generali, peso, sonno, bioimpedenza, esami del sangue,
-  visite, infortuni, referti, **foto dei progressi** e **misure corporee personalizzate** richiedono un **consenso esplicito e separato**:
+  visite, infortuni, referti, **foto dei progressi**, **misure corporee personalizzate**
+  e **diario del ciclo** richiedono un **consenso esplicito e separato**:
   non è una casella dentro l'accettazione dei termini.
 - Il consenso si dà dal Profilo dell'atleta (`POST /api/me/health-consent`) e
   resta nell'archivio con **versione, data e indirizzo**; la revoca resta scritta
@@ -196,6 +199,14 @@ sincronizzazione.
   in cm nel browser e non producono interpretazioni cliniche automatiche. I
   valori numerici restano in chiaro nell’archivio come le altre misure, mentre
   le note cliniche e i referti restano cifrati.
+- **Diario del ciclo**: nella scheda Salute l’atleta registra in modo facoltativo
+  mestruazioni, sintomi e temperatura basale per data; una voce per data e al
+  massimo 730 voci. Fase, prossimo periodo e finestra fertile indicativa sono
+  stime calcolate nel browser dalle sole registrazioni, senza diagnosi e senza
+  modifiche automatiche a piano, carichi o diario. I campi data, mestruazioni,
+  sintomi e temperatura sono sigillati nell’archivio con AES-256-GCM; la
+  scrittura richiede il consenso ai dati di salute, la lettura resta possibile
+  e l’eliminazione di una voce o dell’account la rimuove.
 - **Attrezzatura e manutenzione**: nella scheda Allenamenti l’atleta registra
   bici, scarpe e parti che si consumano con distanza o ore, con intervallo e
   scadenza facoltativi, il registro degli interventi e l’associazione alle
@@ -275,7 +286,8 @@ perde copia e coda; un dispositivo già compromesso resta fuori dalla garanzia.
 ## Cifratura dei dati sanitari nell'archivio (4.44.0)
 
 I dati dell'art. 9 (esami del sangue, visite, infortuni, nomi dei referti, data e
-nota delle foto dei progressi) sono conservati **cifrati** nel documento d'archivio
+nota delle foto dei progressi, data, mestruazioni, sintomi e temperatura basale
+del diario del ciclo) sono conservati **cifrati** nel documento d'archivio
 e nelle copie di sicurezza, con AES-256-GCM e chiave custodita nell'ambiente del
 servizio (non nel database). Si aprono solo nella memoria del server, per il tempo
 necessario a mostrarli a chi ha diritto di vederli; l'esportazione dell'atleta e il

@@ -993,7 +993,7 @@
       '</section>' +
       '<section class="card chart-card"><div class="card-head"><div><h2>Forma e fatica</h2>' +
         '<div class="hint">Fitness (media dei carichi a 42 giorni), fatica (a 7 giorni) e forma: la differenza fra le due.</div></div>' +
-        '<span class="chip">calcolate dai carichi</span></div>' +
+        '<span class="chip">calcolate dai carichi</span>' + cyclePhaseChip(a) + '</div>' +
         formSummary +
         '<div class="chart-body">' + loadChart + '</div>' +
         '<div class="chart-legend"><span><i class="legend-accent"></i>Fitness</span>' +
@@ -1633,6 +1633,17 @@
       '</div>');
   }
 
+  /* La fase del ciclo accanto ai carichi settimanali: legge solo l'archivio
+     dell'atleta e non cambia piano, carichi o diario. Senza diario o senza
+     periodo registrato non mostra niente. */
+  function cyclePhaseChip(a) {
+    var book = window.FCCycle;
+    if (!book || !a) return '';
+    var status = book.analysis(a.cycleLog, X.today());
+    if (!status || !status.phase) return '';
+    return '<span class="chip cycle-phase-chip">Ciclo: ' + esc(status.phaseLabel) + ' · giorno ' + esc(String(status.cycleDay)) + '</span>';
+  }
+
   /* ---- scheda: settimana ---- */
   /* Numeri di una settimana (lunedì–domenica) dall'archivio dell'atleta:
      solo letture filtrate, nessuna modifica. */
@@ -1913,7 +1924,7 @@
       if (comparison) {
         planCard = '<section class="card week-plan-compare" aria-labelledby="weekPlanCompareTitle">' +
           '<div class="card-head"><div><h2 id="weekPlanCompareTitle">Pianificato e svolto</h2>' +
-            '<div class="hint">Sedute in calendario e carico stimato della settimana scelta: pianificate, svolte (segnate come fatte) e saltate. Sola lettura.</div></div></div>' +
+            '<div class="hint">Sedute in calendario e carico stimato della settimana scelta: pianificate, svolte (segnate come fatte) e saltate. Sola lettura.</div></div>' + cyclePhaseChip(a) + '</div>' +
           calendarBook.comparisonHtml(comparison) +
           '</section>';
       }

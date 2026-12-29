@@ -26,7 +26,8 @@ const FIELDS = {
   bloodPanels: ['lab', 'note', 'values'],
   visits: ['doctor', 'place', 'outcome'],
   injuries: ['note'],
-  attachments: ['name', 'date', 'note']
+  attachments: ['name', 'date', 'note'],
+  cycleLog: ['date', 'period', 'symptoms', 'temperature']
 };
 
 /**
