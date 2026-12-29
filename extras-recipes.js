@@ -12,6 +12,7 @@
 
   var esc = X.esc;
   var api = FC.util.api;
+  var cook = { session: null, step: 0, timer: null };
 
   var ui = {
     tab: 'assegnate',
@@ -80,9 +81,11 @@
     var actions = o.athlete
       ? '<div class="recipe-actions">' +
           '<button class="btn sm primary" data-act="x-recipe-log" data-id="' + esc(recipe.id) + '" data-kind="' + (o.assigned ? 'assigned' : 'catalog') + '">Aggiungi al diario</button>' +
+          '<button class="btn sm ghost" data-act="x-recipe-cook" data-id="' + esc(recipe.id) + '">Modalità cucina</button>' +
           (o.assigned ? '<button class="btn sm ghost" data-act="x-assign-remove" data-id="' + esc(recipe.id) + '">Togli</button>' : '') +
         '</div>'
       : '<div class="recipe-actions">' +
+          '<button class="btn sm ghost" data-act="x-recipe-cook" data-id="' + esc(recipe.id) + '">Modalità cucina</button>' +
           (canAssignRecipes() ? '<button class="btn sm primary" data-act="x-assign" data-id="' + esc(recipe.id) + '">Assegna</button>' : '') +
           (canWriteRecipes() ? '<button class="btn sm ghost" data-act="x-recipe-edit" data-id="' + esc(recipe.id) + '">Modifica</button>' +
           '<button class="btn sm ghost danger" data-act="x-recipe-del" data-id="' + esc(recipe.id) + '">Elimina</button>' : '') +
@@ -984,11 +987,259 @@
     updatePhotoRecipeTotals();
   }
 
+  /* ---------------- modalità cucina ---------------- */
+  /* Passo per passo con ingredienti porzionati, timer e avanzamento. Tutto
+     vive nella scheda e in una copia locale della ricetta: nessuna chiamata
+     al server, nessuna modifica alla ricetta. Dopo la prima apertura la copia
+     resta in localStorage e la modalità funziona anche senza rete. */
+
+  function cookKey() {
+    return (window.FCCooking && window.FCCooking.SNAPSHOT_KEY) || 'fuel-coach-cooking-v1';
+  }
+
+  function cookStorage() {
+    try {
+      if (typeof localStorage !== 'undefined') return localStorage;
+      return window.localStorage || null;
+    } catch (e) { return null; }
+  }
+
+  function cookStore() {
+    var store = cookStorage();
+    if (!store) return {};
+    try {
+      var raw = store.getItem(cookKey());
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveCookSnapshot(session) {
+    var store = cookStorage();
+    if (!store || !session || !session.id) return;
+    try {
+      var all = cookStore();
+      all[String(session.id)] = session;
+      var ids = Object.keys(all);
+      if (ids.length > 20) {
+        ids.sort(function (a, b) { return (Number(all[a].savedAt) || 0) - (Number(all[b].savedAt) || 0); });
+        ids.slice(0, ids.length - 20).forEach(function (id) { delete all[id]; });
+      }
+      store.setItem(cookKey(), JSON.stringify(all));
+    } catch (e) { /* memoria piena: la modalità funziona lo stesso */ }
+  }
+
+  function cookRecipeSource(id) {
+    var a = (window.FCAthlete && window.FCAthlete.current()) || ((state() && state().athletes) || [])[0];
+    var assigned = ((a && a.assignedRecipes) || []).filter(function (x) { return x && x.id === id; })[0];
+    if (assigned) return { recipe: assigned, kind: 'assigned' };
+    var catalog = recipes().filter(function (r) { return r && r.id === id; })[0];
+    return catalog ? { recipe: catalog, kind: 'recipe' } : null;
+  }
+
+  function cookStep() {
+    var s = cook.session;
+    if (!s || !Array.isArray(s.steps) || !s.steps.length) return null;
+    cook.step = Math.max(0, Math.min(s.steps.length - 1, Number(cook.step) || 0));
+    return s.steps[cook.step];
+  }
+
+  function initCookTimer() {
+    stopCookTimer();
+    var step = cookStep();
+    if (!step) { cook.timer = null; return; }
+    var seconds = Number(step.timerSeconds) > 0 ? Number(step.timerSeconds) : 5 * 60;
+    cook.timer = { total: seconds, remaining: seconds, running: false, handle: null };
+  }
+
+  function stopCookTimer() {
+    if (cook.timer && cook.timer.handle) {
+      var clearer = window.clearInterval || clearInterval;
+      clearer(cook.timer.handle);
+      cook.timer.handle = null;
+    }
+    if (cook.timer) cook.timer.running = false;
+  }
+
+  function updateCookTimerUi(status) {
+    var C = window.FCCooking;
+    var t = cook.timer;
+    var display = X.byId('cookTimerDisplay');
+    var statusEl = X.byId('cookTimerStatus');
+    var toggle = X.byId('cookTimerToggle');
+    if (display && t && C) display.textContent = C.formatClock(t.remaining);
+    if (statusEl) statusEl.textContent = status || '';
+    if (toggle && t) {
+      toggle.textContent = t.running ? 'Pausa' : ((t.remaining > 0 && t.remaining < t.total) ? 'Riprendi' : 'Avvia');
+      if (toggle.setAttribute) toggle.setAttribute('aria-pressed', t.running ? 'true' : 'false');
+    }
+  }
+
+  function cookTimerTick() {
+    var t = cook.timer;
+    if (!t || !t.running) return;
+    if (!X.byId('cookTimerDisplay')) { stopCookTimer(); return; }
+    t.remaining = Math.max(0, t.remaining - 1);
+    if (t.remaining <= 0) {
+      stopCookTimer();
+      updateCookTimerUi('Tempo scaduto');
+      return;
+    }
+    updateCookTimerUi('In corso');
+  }
+
+  function cookTimerToggle() {
+    var t = cook.timer;
+    if (!t) return;
+    if (t.running) {
+      stopCookTimer();
+      updateCookTimerUi('In pausa');
+      return;
+    }
+    if (t.remaining <= 0) t.remaining = t.total;
+    t.running = true;
+    var setter = window.setInterval || setInterval;
+    t.handle = setter(cookTimerTick, 1000);
+    updateCookTimerUi('In corso');
+  }
+
+  function cookTimerReset() {
+    stopCookTimer();
+    var step = cookStep();
+    if (!cook.timer || !step) return;
+    if (Number(step.timerSeconds) > 0) cook.timer.total = Number(step.timerSeconds);
+    cook.timer.remaining = cook.timer.total;
+    updateCookTimerUi('');
+  }
+
+  function cookMove(delta) {
+    var s = cook.session;
+    if (!s || !Array.isArray(s.steps) || !s.steps.length) return;
+    var next = cook.step + delta;
+    if (next < 0) return;
+    if (next >= s.steps.length) { closeCooking(); return; }
+    cook.step = next;
+    initCookTimer();
+    renderCooking();
+  }
+
+  function closeCooking() {
+    stopCookTimer();
+    cook.session = null;
+    cook.step = 0;
+    cook.timer = null;
+    FC.util.closeModal();
+  }
+
+  function cookTimerHtml(step) {
+    var t = cook.timer || { total: 0, remaining: 0 };
+    var usesInput = !(Number(step.timerSeconds) > 0);
+    var minutes = Math.max(1, Math.round(t.total / 60));
+    var label = window.FCCooking ? window.FCCooking.formatClock(t.remaining) : '';
+    return '<div class="cook-timer" role="group" aria-label="Timer del passo">' +
+      '<b class="cook-time" id="cookTimerDisplay" role="timer">' + esc(label) + '</b>' +
+      '<div class="cook-timer-actions">' +
+        '<button class="btn sm" id="cookTimerToggle" data-act="x-cook-timer" aria-pressed="false">Avvia</button>' +
+        '<button class="btn sm ghost" data-act="x-cook-timer-reset">Azzera</button>' +
+        (usesInput
+          ? '<label class="field cook-timer-minutes"><span>Minuti</span>' +
+            '<input class="input num" id="cookTimerMinutes" type="number" min="1" max="120" step="1" value="' + esc(minutes) + '"></label>'
+          : '') +
+      '</div>' +
+      '<span class="hint" id="cookTimerStatus" role="status" aria-live="polite"></span>' +
+    '</div>';
+  }
+
+  function renderCooking() {
+    var C = window.FCCooking;
+    var s = cook.session;
+    if (!s || !C) return;
+    var steps = Array.isArray(s.steps) ? s.steps : [];
+    var total = steps.length;
+    var progress = C.progressOf(s, cook.step);
+    var current = total ? C.stepAt(s, cook.step) : null;
+    var portions = Number(s.servings) === 1 ? '1 porzione' : esc(s.servings) + ' porzioni';
+    var ingredientRows = (s.ingredients || []).map(function (ing) {
+      return '<div class="recipe-ingredient"><span>' + esc(ing.name) + '</span><b>' + esc(ing.grams) + ' g</b></div>';
+    }).join('') || '<div class="empty">Nessun ingrediente indicato.</div>';
+    var progressHtml = total
+      ? '<div class="cook-progress">' +
+          '<div class="hint" role="status" aria-live="polite">Passo ' + progress.step + ' di ' + progress.total + '</div>' +
+          '<progress class="cook-bar" max="' + progress.total + '" value="' + progress.step + '" aria-label="Avanzamento della ricetta">' +
+            progress.step + '/' + progress.total + '</progress>' +
+        '</div>'
+      : '';
+    var navHtml = total
+      ? '<div class="row wrap cook-nav">' +
+          '<button class="btn sm ghost" data-act="x-cook-prev"' + (cook.step <= 0 ? ' disabled' : '') + '>Indietro</button>' +
+          '<button class="btn sm primary" data-act="x-cook-next">' + (cook.step >= total - 1 ? 'Fine e chiudi' : 'Avanti') + '</button>' +
+        '</div>'
+      : '<div class="row wrap cook-nav"><button class="btn sm primary" data-act="x-cook-close">Chiudi</button></div>';
+    FC.util.openModal(
+      '<div class="row between"><div><span class="chip">Modalità cucina</span><h2 class="cook-title">' + esc(s.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<p class="hint">' + esc([s.meal, portions].filter(Boolean).join(' · ')) + '</p>' +
+      progressHtml +
+      (current
+        ? '<p class="cook-step">' + esc(current.text) + '</p>' + cookTimerHtml(current)
+        : '<div class="notice">Questa ricetta non ha un procedimento scritto: usa gli ingredienti porzionati qui sotto.</div>') +
+      '<details class="cook-ingredients"' + (cook.step === 0 ? ' open' : '') + '>' +
+        '<summary>Ingredienti porzionati (' + esc(portions) + ')</summary>' +
+        '<div class="recipe-ingredients">' + ingredientRows + '</div>' +
+      '</details>' +
+      navHtml,
+      'Modalità cucina'
+    );
+    updateCookTimerUi('');
+  }
+
+  function openCooking(id) {
+    var C = window.FCCooking;
+    if (!C) { X.toast('Modalità cucina non disponibile: ricarica la pagina', true); return; }
+    var source = cookRecipeSource(id);
+    var session = null;
+    if (source) {
+      var factor = factorOf(source.recipe);
+      var scaled = R.scale(source.recipe, factor);
+      var value = scaleFor(source.recipe);
+      session = C.buildSession({
+        id: source.recipe.id,
+        kind: source.kind,
+        name: source.recipe.name,
+        meal: source.recipe.meal,
+        servings: Number(value.servings) || Number(source.recipe.servings) || 1,
+        factor: factor,
+        ingredients: (scaled.ingredients || []).map(function (ing) {
+          return { name: ingredientName(ing), grams: Number(ing.grams) || 0 };
+        }),
+        instructions: source.recipe.instructions || ''
+      });
+      saveCookSnapshot(session);
+    } else {
+      var cached = cookStore()[String(id)];
+      if (cached && Array.isArray(cached.ingredients) && Array.isArray(cached.steps)) session = cached;
+    }
+    if (!session) { X.toast('Ricetta non trovata', true); return; }
+    stopCookTimer();
+    cook.session = session;
+    cook.step = 0;
+    initCookTimer();
+    renderCooking();
+  }
+
   /* ---------------- eventi ---------------- */
 
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    /* Chiudere la finestra (×, Annulla, sfondo) ferma il timer e lascia
+       tornare alla scheda della ricetta. */
+    if (cook.session && t.closest('[data-close]')) {
+      stopCookTimer();
+      cook.session = null;
+      cook.step = 0;
+      cook.timer = null;
+    }
     var el = t.closest('[data-act]');
     if (!el) return;
     var name = el.getAttribute('data-act');
@@ -996,6 +1247,12 @@
     var handled = true;
     if (name === 'x-recipes-tab') { ui.tab = el.getAttribute('data-tab'); X.render(); }
     else if (name === 'x-coach-tab') { ui.coachTab = el.getAttribute('data-tab'); coachView(X.byId('view-ricette')); }
+    else if (name === 'x-recipe-cook') openCooking(el.getAttribute('data-id'));
+    else if (name === 'x-cook-next') cookMove(1);
+    else if (name === 'x-cook-prev') cookMove(-1);
+    else if (name === 'x-cook-close') closeCooking();
+    else if (name === 'x-cook-timer') cookTimerToggle();
+    else if (name === 'x-cook-timer-reset') cookTimerReset();
     else if (name === 'x-recipe-generator') generatorModal();
     else if (name === 'x-gen-from-diary') genFromDiary();
     else if (name === 'x-gen-add') genAdd((X.byId('xGenSearch') || {}).value);
@@ -1045,6 +1302,14 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (!t || !t.hasAttribute) return;
+    if (t.id === 'cookTimerMinutes' && cook.timer) {
+      var minutes = Math.max(1, Math.min(120, Math.round(Number(t.value) || 5)));
+      stopCookTimer();
+      cook.timer.total = minutes * 60;
+      cook.timer.remaining = cook.timer.total;
+      updateCookTimerUi('');
+      return;
+    }
     if (t.hasAttribute('data-recipe-servings') || t.hasAttribute('data-recipe-target')) {
       var id = t.getAttribute('data-recipe-servings') || t.getAttribute('data-recipe-target');
       var a = (window.FCAthlete && window.FCAthlete.current()) || (state().athletes || [])[0];

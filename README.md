@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.185.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.186.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -72,7 +72,8 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `extras.js` — dashboard atleta, diario, generatore di ricette, profilo, suoni
 - `extras-health.js` — bioimpedenziometria, test di endurance, grafici e colori del sito
 - `extras-channels.js` — messaggeria, canali esterni, token per automazioni
-- `extras-recipes.js` — catalogo ricette, assegnazione, generazione, importazione da link e ricetta da foto con l’AI, con controllo prima di salvare e valori stimati marcati da verificare
+- `extras-recipes.js` — catalogo ricette, assegnazione, generazione, importazione da link, ricetta da foto con l’AI con controllo prima di salvare e valori stimati marcati da verificare, e modalità cucina passo per passo
+- `cooking.js` — modalità cucina: divide il procedimento in passi, riconosce il tempo scritto in un passo per proporre il timer (senza inventare durate), prepara ingredienti porzionati e avanzamento; funzioni pure che non modificano la ricetta
 - `recipe-import.js` — importazione di una ricetta da un link: lettura di una pagina pubblica in https (niente reti private, tetto di tempo e di peso), estrazione da schema.org ld+json o microdata di nome, porzioni, ingredienti, procedimento e immagine, grammature stimate quando la fonte non le dichiara, allergeni segnalati come possibile indicazione e mai come dichiarazione di sicurezza; non scrive nell'archivio
 - `theme.js` — la tavolozza sola dai tre colori di base (panna, verde, blu notte)
 - `physio.js` — fisiologia (lattato, tendenze, carichi) e grafici SVG
@@ -126,7 +127,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Commento sul pasto**: `diary.attachCoachNote` e `POST /api/coaching/meal-note` legano il commento del coach a quel singolo pasto (nota vuota = toglierlo)
 - **Nota settimanale del coach**: `coaching.cleanWeekNote` e `POST /api/coaching/week-note` conservano una nota per atleta e settimana (lunedì–domenica, massimo 500 caratteri; vuota = tolta), scrivibile solo dal coach, nutricoach o amministratore e leggibile dal solo atleta e dallo staff; non modifica piano, diario o check-in. Nella scheda dell'atleta il riquadro «Nota settimanale del coach» sceglie la settimana con frecce precedente/successiva e mostra il testo della settimana scelta
 - **Piani alimentari**: schemi nutrizionali settimanali con macros
-- **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata
+- **Ricette**: catalogo di 26 ricette pronte scalabili, ricette degli atleti, importazione TheMealDB, assegnazione con copia adattata; ogni ricetta ha la **modalità cucina** passo per passo con ingredienti porzionati, timer e avanzamento, in copia locale per l’uso senza rete e senza modificare la ricetta
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Evidenze**: ricerca PubMed/NCBI e libreria salvata; ogni citazione si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota sull'andamento e dal contesto decisionale si ritrova («Evidenze collegate»); il salvataggio per differenza la riconosce dal PMID (F-064)
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
@@ -142,7 +143,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Diario**: ricerca in tre fonti, registrazione pasti, **pasto da foto, etichetta o menu o da voce** (l'assistente propone alimento, grammi, macro e confidenza, l'atleta corregge e conferma; la voce salvata riporta «stimata, non automatica» e la chiave AI è personale), **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), BIA e test in sola lettura, traguardi
-- **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto
+- **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
 - **Profilo**: dati, canali, **Avvisi su Telegram**, password, uscita
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, avvisi nell’app con Telegram se collegato) senza bloccare nessuno

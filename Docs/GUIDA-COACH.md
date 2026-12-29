@@ -70,7 +70,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Allenamenti | attività sincronizzate dai servizi collegati | Garmin, Polar, COROS o Intervals.icu |
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
-| Ricette | ricette con ingredienti e macro | — |
+| Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
 | Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 

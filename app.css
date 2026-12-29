@@ -2113,6 +2113,19 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .recipe-steps{white-space:pre-wrap;font-size:var(--fs-label);line-height:1.55;color:var(--ink);margin:var(--s2) 0 0}
 .recipe-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2);min-width:0}
 .recipe-actions .btn{flex:1 1 auto;min-height:44px}
+.cook-title{margin-top:8px}
+.cook-progress{margin:10px 0 4px;min-width:0}
+.cook-bar{width:100%;height:10px;accent-color:var(--accent)}
+.cook-step{font-size:17px;line-height:1.5;margin:12px 0;font-weight:600;overflow-wrap:anywhere}
+.cook-timer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:10px 0 12px;padding:10px;border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.cook-time{font-size:26px;font-variant-numeric:tabular-nums;min-width:5ch}
+.cook-timer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+.cook-timer-minutes{margin:0;min-width:0}
+.cook-timer-minutes .input{width:80px;min-height:44px}
+.cook-ingredients{margin:8px 0 12px;min-width:0}
+.cook-ingredients summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.cook-nav{justify-content:flex-end;gap:var(--s2);margin-top:12px}
+.cook-nav .btn{min-height:44px}
 .recipe-photo{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:var(--r-sm);margin:var(--s2) 0;min-width:0}
 .messages-card .card-head{flex-wrap:wrap;gap:var(--s2)}
 .msg-thread{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s3) 0}
