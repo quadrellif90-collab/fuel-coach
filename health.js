@@ -163,6 +163,50 @@
     return out;
   }
 
+  /* ---------------- foto dei progressi ---------------- */
+  /* Una foto dei progressi è un dato di salute: data, nota e il riferimento
+     all'allegato già protetto. Solo le date valide entrano; la nota è un
+     testo breve, tagliato ai 240 caratteri come le micro-note di salute. */
+  function cleanProgressPhoto(input, defaultDate) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var rawDate = raw.date === null || raw.date === undefined ? '' : String(raw.date);
+    if (rawDate && !isDate(rawDate)) return { error: 'data non valida' };
+    var date = rawDate || (isDate(defaultDate) ? String(defaultDate) : '');
+    if (!date) return { error: 'data non valida' };
+    return {
+      photo: {
+        date: date,
+        note: String(raw.note || '').trim().slice(0, 240)
+      }
+    };
+  }
+
+  /* Timeline: dalla data più recente; a parità di data la più nuova. */
+  function sortedProgressPhotos(photos) {
+    return (Array.isArray(photos) ? photos : [])
+      .filter(function (p) { return p && isDate(p.date); })
+      .slice()
+      .sort(function (a, b) {
+        return String(b.date).localeCompare(String(a.date)) || (Number(b.at) || 0) - (Number(a.at) || 0);
+      });
+  }
+
+  /* Confronto fra due foto: si vedono sempre, anche senza una differenza
+     calcolabile; i giorni fra le due date sono un fatto, non un'interpretazione. */
+  function compareProgressPhotos(first, second) {
+    if (!first || !second) return { ok: false, error: 'servono due foto da confrontare' };
+    var days = null;
+    if (isDate(first.date) && isDate(second.date)) {
+      days = Math.abs(dayNumber(second.date) - dayNumber(first.date));
+    }
+    return {
+      ok: true,
+      first: first,
+      second: second,
+      days: days
+    };
+  }
+
   /* ---------------- infortuni ---------------- */
   function cleanInjury(input, defaultDate) {
     var raw = input && typeof input === 'object' ? input : {};
@@ -587,6 +631,9 @@
     mergeSeries: mergeSeries,
     latest: latest,
     movingAverage: movingAverage,
+    cleanProgressPhoto: cleanProgressPhoto,
+    sortedProgressPhotos: sortedProgressPhotos,
+    compareProgressPhotos: compareProgressPhotos,
     cleanInjury: cleanInjury,
     activeInjuries: activeInjuries,
     injuryDays: injuryDays,

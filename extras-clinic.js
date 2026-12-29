@@ -14,9 +14,15 @@
 
   var esc = X.esc;
   var api = FC.util.api;
-  var view = { tab: 'parametri', metric: 'weight' };
+  var view = { tab: 'parametri', metric: 'weight', photoPick: [], clinicAthleteId: '' };
   var cache = { athleteId: '', data: null, at: 0, loading: false };
   var staff = { athleteId: '', data: null, at: 0, loading: false };
+  var photoDraft = emptyPhotoDraft();
+  var photoUrls = {};
+
+  function emptyPhotoDraft() {
+    return { athleteId: '', name: '', mime: '', data: '', busy: false };
+  }
 
   function currentAthlete() {
     var me = FC.getMe ? FC.getMe() : null;
@@ -525,8 +531,258 @@
       '</section>';
   }
 
+  /* ---------------- foto dei progressi ---------------- */
+  /* Le foto sono allegati protetti con kind `progress-photo`, data e nota:
+     il server le tiene nel bucket privato (o su disco) e le mostra solo
+     all'atleta e al suo staff. Qui si disegna la timeline, il caricamento
+     (solo atleta) e il confronto di due foto; niente modifica piano o diario. */
+  function progressPhotoUploadCard(a) {
+    var me = FC.getMe ? FC.getMe() : null;
+    var needConsent = !!(me && me.healthConsent === false);
+    return '<section class="card health-card" id="clinicPhotoUpload"><div class="card-head"><div><h2>Carica una foto dei progressi</h2>' +
+        '<div class="hint">La foto è un dato di salute con consenso e un allegato protetto: la vedi tu e il tuo staff. La foto si riduce nel browser prima di partire.</div></div></div>' +
+      (needConsent ? '<div class="notice" role="status">Per caricare una foto serve il consenso ai dati di salute. <button type="button" class="btn sm ghost" data-x-tab="profilo">Apri il Profilo</button></div>' : '') +
+      '<div class="health-form-grid">' +
+        fieldRow('Data della foto', 'clinicPhotoDate', { type: 'date', value: X.today() }) +
+        '<label class="field"><span>Nota</span><input class="input" id="clinicPhotoNote" type="text" maxlength="240" placeholder="es. dopo la settimana di carico"></label>' +
+      '</div>' +
+      '<div class="health-actions-row">' +
+        '<label class="btn ghost health-file">Scegli foto<input type="file" accept="image/jpeg,image/png,image/heic" class="sr-only" id="clinicPhotoFile" data-clinic-photo-file="' + esc(a.id) + '"></label>' +
+        '<button type="button" class="btn primary" data-clinic-photo-save="1" data-athlete="' + esc(a.id) + '">Carica foto</button>' +
+      '</div>' +
+      '<div id="clinicPhotoState" class="hint" role="status">Nessuna foto scelta.</div>' +
+      '<img class="ai-meal-photo" id="clinicPhotoPreview" alt="Foto dei progressi scelta" hidden>' +
+      '<p class="hint health-note">Formati JPG, PNG o HEIC; la data e la nota restano con la foto. Solo l’atleta e il suo staff possono aprirla.</p>' +
+    '</section>';
+  }
+
+  function progressPhotoFigure(photo, label) {
+    return '<figure class="progress-photo-compare-item">' +
+      '<button type="button" class="progress-photo-open" data-clinic-photo-open="' + esc(photo.id) + '" aria-label="Apri ' + esc(label.toLowerCase()) + ' del ' + esc(photo.date) + '">' +
+        '<img class="progress-photo-thumb" data-clinic-photo-img="' + esc(photo.id) + '" alt="' + esc(label) + ' · foto dei progressi del ' + esc(photo.date) + '" loading="lazy">' +
+      '</button>' +
+      '<figcaption><b>' + esc(label) + ' · ' + esc(photo.date) + '</b>' +
+        (photo.note ? ' · ' + esc(photo.note) : '') + '</figcaption>' +
+    '</figure>';
+  }
+
+  function progressPhotoCompareCard(first, second) {
+    var result = H.compareProgressPhotos(first, second);
+    if (!result.ok) return '';
+    return '<section class="card health-card" id="clinicPhotoCompare"><div class="card-head"><div><h2>Confronto foto</h2>' +
+        '<div class="hint">' +
+          (result.days !== null ? 'Distanza fra le due foto: ' + result.days + (result.days === 1 ? ' giorno' : ' giorni') + '.' : 'Confronto in sola lettura.') +
+        '</div></div>' +
+        '<button type="button" class="btn sm ghost" data-clinic-photo-clear="1">Chiudi confronto</button></div>' +
+      '<div class="progress-photo-compare">' + progressPhotoFigure(first, 'Foto A') + progressPhotoFigure(second, 'Foto B') + '</div>' +
+      '<p class="hint health-note">Le due foto restano dove sono: il confronto non cambia l’archivio.</p>' +
+    '</section>';
+  }
+
+  function progressPhotoTimelineCard(a, photos, forStaff) {
+    var visibility = forStaff
+      ? 'Allegato protetto · visibile solo all’atleta e al suo staff'
+      : 'Allegato protetto · visibile solo a te e al tuo staff';
+    var rows = photos.map(function (photo) {
+      var picked = (view.photoPick || []).indexOf(photo.id) >= 0;
+      return '<div class="health-row progress-photo-row">' +
+        '<button type="button" class="progress-photo-open" data-clinic-photo-open="' + esc(photo.id) + '" aria-label="Apri la foto del ' + esc(photo.date) + '">' +
+          '<img class="progress-photo-thumb" data-clinic-photo-img="' + esc(photo.id) + '" alt="Foto dei progressi del ' + esc(photo.date) + '" loading="lazy">' +
+        '</button>' +
+        '<div class="health-main"><b>' + esc(photo.date) + '</b>' +
+          (photo.note ? '<div class="health-meta">' + esc(photo.note) + '</div>' : '') +
+          '<div class="health-meta">' + esc(visibility) + '</div></div>' +
+        '<div class="health-chips"><label class="food-compare-pick"><input type="checkbox" data-clinic-photo-pick="' + esc(photo.id) + '"' + (picked ? ' checked' : '') + '><span>Confronta</span></label></div>' +
+      '</div>';
+    }).join('');
+    return '<section class="card health-card" id="clinicPhotoTimeline"><div class="card-head"><div><h2>Foto dei progressi</h2>' +
+        '<div class="hint">Timeline delle foto con data e nota. Selezionane due per confrontarle.</div></div>' +
+        '<span class="chip">' + photos.length + '</span></div>' +
+      (photos.length ? '<div class="health-list progress-photo-timeline">' + rows + '</div>'
+        : '<div class="empty-box">' + (forStaff ? 'Nessuna foto dei progressi caricata dall’atleta.' : 'Nessuna foto dei progressi: carica la prima con data e nota.') + '</div>') +
+    '</section>';
+  }
+
+  function progressPhotosSection(a, data, forStaff) {
+    var photos = H.sortedProgressPhotos((data && data.progressPhotos) || []);
+    var byId = {};
+    photos.forEach(function (photo) { byId[photo.id] = photo; });
+    view.photoPick = (view.photoPick || []).filter(function (id) { return !!byId[id]; }).slice(0, 2);
+    var compare = view.photoPick.length === 2 ? [byId[view.photoPick[0]], byId[view.photoPick[1]]] : null;
+    var html = (forStaff ? '' : progressPhotoUploadCard(a)) + progressPhotoTimelineCard(a, photos, forStaff);
+    if (compare) html += progressPhotoCompareCard(compare[0], compare[1]);
+    schedulePhotoLoad();
+    return html;
+  }
+
+  function schedulePhotoLoad() {
+    if (typeof setTimeout === 'function') setTimeout(loadProgressPhotos, 0);
+  }
+
+  /* Le foto stanno in un bucket privato: il browser non riceve un indirizzo
+     pubblico, ma chiede un link temporaneo alla rotta autenticata. */
+  function photoUrl(id, done) {
+    var cached = photoUrls[id];
+    if (cached && Date.now() - cached.at < 45000) { done(cached.url); return; }
+    api('GET', '/api/attachments/' + encodeURIComponent(id)).then(function (r) {
+      if (!r || !r.url) return;
+      photoUrls[id] = { url: r.url, at: Date.now() };
+      done(r.url);
+    }).catch(function () { /* l'immagine resta senza sorgente finché non si riprova */ });
+  }
+
+  function loadProgressPhotos() {
+    if (!document || typeof document.querySelectorAll !== 'function') return;
+    var nodes = document.querySelectorAll('[data-clinic-photo-img]');
+    for (var i = 0; i < nodes.length; i += 1) {
+      (function (node) {
+        var id = node && node.getAttribute ? node.getAttribute('data-clinic-photo-img') : '';
+        if (!id) return;
+        if (node.getAttribute('src')) return;
+        photoUrl(id, function (url) {
+          if (node.setAttribute) node.setAttribute('src', url);
+          else node.src = url;
+        });
+      })(nodes[i]);
+    }
+  }
+
+  function openProgressPhoto(id) {
+    api('GET', '/api/attachments/' + encodeURIComponent(id)).then(function (r) {
+      if (r && r.url) window.open(r.url, '_blank', 'noopener');
+    }).catch(function (error) { X.toast((error && error.message) || 'Foto non disponibile', true); });
+  }
+
+  function toggleProgressPhotoPick(id) {
+    if (!id) return;
+    var list = (view.photoPick || []).slice();
+    var at = list.indexOf(id);
+    if (at >= 0) list.splice(at, 1);
+    else {
+      if (list.length >= 2) {
+        list.shift();
+        X.toast('Puoi confrontare due foto alla volta');
+      }
+      list.push(id);
+    }
+    view.photoPick = list.slice(0, 2);
+    X.render();
+    FC.util.render();
+  }
+
+  /* La foto si riduce nel browser prima di partire: il server accetta fino a
+     6 MB e una foto intera del telefono non passerebbe nel corpo JSON. */
+  function fitProgressPhoto(dataUrl, done) {
+    var image = new Image();
+    image.onload = function () {
+      try {
+        var max = 1280;
+        var w = image.naturalWidth || image.width || 1;
+        var h = image.naturalHeight || image.height || 1;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { done(dataUrl); return; }
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        var jpeg = canvas.toDataURL('image/jpeg', 0.82);
+        done(jpeg && /^data:image\/jpeg/.test(jpeg) && jpeg.length < dataUrl.length ? jpeg : dataUrl);
+      } catch (e) { done(dataUrl); }
+    };
+    image.onerror = function () { done(dataUrl); };
+    image.src = dataUrl;
+  }
+
+  function readProgressPhotoFile(input, athleteId) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(String(file.type || ''))) {
+      X.toast('Scegli una foto (JPG, PNG o HEIC)', true);
+      input.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      X.toast('Foto troppo grande: il limite è 15 MB', true);
+      input.value = '';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var dataUrl = String((event && event.target && event.target.result) || '');
+      fitProgressPhoto(dataUrl, function (ready) {
+        if (ready.length > 2800000) {
+          X.toast('Foto troppo grande: scegline una più piccola', true);
+          return;
+        }
+        var mime = 'image/jpeg';
+        var match = /^data:([^;]+);/.exec(ready);
+        if (match && /^image\//.test(match[1])) mime = match[1];
+        photoDraft = {
+          athleteId: athleteId || '',
+          name: String(file.name || 'foto').slice(0, 120),
+          mime: mime,
+          data: ready,
+          busy: false
+        };
+        var stateEl = X.byId('clinicPhotoState');
+        if (stateEl) {
+          stateEl.textContent = 'Foto pronta: ' + photoDraft.name + ' · ' +
+            Math.max(1, Math.round(ready.length * 0.75 / 1024)) + ' KB';
+        }
+        var preview = X.byId('clinicPhotoPreview');
+        if (preview) {
+          preview.src = ready;
+          preview.hidden = false;
+        }
+      });
+    };
+    reader.onerror = function () { X.toast('Foto non leggibile: riprova', true); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  function saveProgressPhoto(element) {
+    if (photoDraft.busy) return;
+    var athleteId = targetAthlete(element);
+    if (!photoDraft.data || photoDraft.athleteId !== athleteId) {
+      X.toast('Scegli una foto', true);
+      return;
+    }
+    var date = readValue('clinicPhotoDate');
+    if (!H.isDate(date)) {
+      X.toast('Scegli la data della foto', true);
+      return;
+    }
+    var note = readValue('clinicPhotoNote').trim().slice(0, 240);
+    photoDraft.busy = true;
+    api('POST', '/api/health/progress-photo', {
+      athleteId: athleteId,
+      date: date,
+      note: note,
+      name: photoDraft.name,
+      mime: photoDraft.mime,
+      data: photoDraft.data
+    }).then(function () {
+      photoDraft = emptyPhotoDraft();
+      view.photoPick = [];
+      X.toast('Foto caricata');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) {
+      photoDraft.busy = false;
+      X.toast((error && error.message) || 'Caricamento non riuscito', true);
+    });
+  }
+
   function pane(a, forStaff) {
     if (!a) return '<div class="empty-box">Nessun atleta selezionato.</div>';
+    if (view.clinicAthleteId !== a.id) {
+      view.clinicAthleteId = a.id;
+      view.photoPick = [];
+      photoDraft = emptyPhotoDraft();
+      photoUrls = {};
+    }
     ensureLoad(a.id, forStaff, forStaff ? FC.util.render : X.render);
     var data = dataOf(a.id, forStaff);
     var slot = bucket(forStaff);
@@ -536,11 +792,12 @@
       return '<section class="card health-card"><div class="card-head"><h2>Salute</h2></div><div class="empty-box">' +
         (warning || 'Caricamento dei dati sanitari…') + '</div></section>';
     }
-    var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni']];
+    var tabs = [['parametri', 'Parametri'], ['esami', 'Esami'], ['visite', 'Visite'], ['infortuni', 'Infortuni'], ['foto', 'Foto']];
     var body = '';
     if (view.tab === 'esami') body = esamiSection(a, data);
     else if (view.tab === 'visite') body = visiteSection(a, data);
     else if (view.tab === 'infortuni') body = infortuniSection(a, data);
+    else if (view.tab === 'foto') body = progressPhotosSection(a, data, forStaff);
     else body = parametriSection(a, data, forStaff);
     return warning + '<div class="tabs health-tabs" role="tablist" aria-label="Salute">' + tabs.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (view.tab === t[0] ? 'true' : 'false') + '" data-clinic-tab="' + t[0] + '" class="' + (view.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
@@ -858,6 +1115,15 @@
         .catch(function (error) { X.toast((error && error.message) || 'Allegato non disponibile', true); });
       return;
     }
+
+    var photoSave = t.closest('[data-clinic-photo-save]');
+    if (photoSave) { saveProgressPhoto(photoSave); return; }
+
+    var photoOpen = t.closest('[data-clinic-photo-open]');
+    if (photoOpen) { openProgressPhoto(photoOpen.getAttribute('data-clinic-photo-open')); return; }
+
+    var photoClear = t.closest('[data-clinic-photo-clear]');
+    if (photoClear) { view.photoPick = []; X.render(); FC.util.render(); return; }
   }
 
   function onChange(event) {
@@ -867,6 +1133,14 @@
       view.metric = t.value;
       X.render();
       FC.util.render();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-clinic-photo-file')) {
+      readProgressPhotoFile(t, t.getAttribute('data-clinic-photo-file'));
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-clinic-photo-pick')) {
+      toggleProgressPhotoPick(t.getAttribute('data-clinic-photo-pick'));
       return;
     }
     if (t.getAttribute && t.getAttribute('data-clinic-import')) { importFile(t); return; }
@@ -894,6 +1168,10 @@
       staff.athleteId = athleteId || '';
       staff.data = null;
       staff.at = 0;
+      view.photoPick = [];
+      view.clinicAthleteId = '';
+      photoDraft = emptyPhotoDraft();
+      photoUrls = {};
     }
   };
 })();

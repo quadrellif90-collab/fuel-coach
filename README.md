@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.186.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.187.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -83,6 +83,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `activity-weather.js` — meteo e vento dell’attività con traccia GPS da Open-Meteo (fonte pubblica): coordinate arrotondate a due decimali, data e ora di inizio, nessun dato di salute inviato; se mancano traccia o data lo dice senza inventare valori
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
 - `shopping.js` — lista della spesa per reparto del supermercato: dalla settimana del piano o dalle ricette scelte somma le quantità, unisce le voci e le divide nei reparti (ciò che non si riconosce resta in «Altro»), con testo in sola lettura da copiare, condividere o stampare e spunta «comprato» solo sullo schermo; non modifica l'archivio del piano
+- `extras-clinic.js` — scheda Salute: parametri, esami, visite, infortuni e **foto dei progressi** con data, nota, timeline e confronto di due foto; le foto sono allegati protetti visibili solo all'atleta e al suo staff
 - `portions.js` — porzioni a occhio (cucchiaio, tazza, palmo, manciata): grammi e macro stimati senza bilancia, con la dose correggibile
 - `install.js` — installazione sul telefono: pulsante quando il browser lo offre, passi di Safari su iPhone e iPad, «Non ora» per trenta giorni
 - `push-prompt.js` — dopo un avviso perso, quando mostrare la riga del permesso Web Push e il limite di iPhone
@@ -142,7 +143,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **pasto da foto, etichetta o menu o da voce** (l'assistente propone alimento, grammi, macro e confidenza, l'atleta corregge e conferma; la voce salvata riporta «stimata, non automatica» e la chiave AI è personale), **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
-- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), BIA e test in sola lettura, traguardi
+- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
 - **Profilo**: dati, canali, **Avvisi su Telegram**, password, uscita
@@ -588,9 +589,10 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `GET /api/calendar/<token>.ics` | feed iCalendar del calendario di un atleta (pubblico, protetto dal token) |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
 | `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | avvisi ad app chiusa (Web Push): chiave pubblica VAPID, sottoscrizione del browser e revoca, legate alla persona della sessione |
-| `GET /api/health/summary` | misure, esami, visite, infortuni dell'atleta |
+| `GET /api/health/summary` | misure, esami, visite, infortuni e foto dei progressi dell'atleta |
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
+| `POST /api/health/progress-photo` | foto dei progressi con data e nota, con consenso ai dati di salute; allegato protetto visibile solo all'atleta e al suo staff |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
 | `POST /api/calendar/events/done` | segna come fatta una occorrenza della seduta (l'atleta per le proprie, lo staff per conto dell'atleta) |
 | `POST /api/calendar/events/skip` | salta o toglie «saltata» una sola occorrenza (l'atleta per le proprie, lo staff per conto dell'atleta) |

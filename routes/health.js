@@ -56,6 +56,38 @@ function publicAttachments(athlete) {
   }).filter(Boolean);
 }
 
+/* Una foto dei progressi è un allegato protetto con kind `progress-photo`,
+   data e nota. Nel riepilogo escono solo i campi sicuri, senza riferimenti
+   interni allo storage. */
+function publicProgressPhotos(athlete) {
+  return healthBook.sortedProgressPhotos((athlete.attachments || []).map(function (meta) {
+    if (!meta || meta.kind !== 'progress-photo' || !meta.id) return null;
+    var pub = attachments.publicMeta(meta);
+    if (!pub) return null;
+    return {
+      id: pub.id,
+      name: pub.name,
+      mime: pub.mime,
+      bytes: pub.bytes,
+      kind: 'progress-photo',
+      createdAt: pub.createdAt,
+      date: healthBook.isDate(meta.date) ? String(meta.date) : '',
+      note: String(meta.note || '').slice(0, 240),
+      at: Number(meta.createdAt) || 0
+    };
+  }).filter(Boolean));
+}
+
+function photoFormat(mime) {
+  return ['image/jpeg', 'image/png', 'image/heic'].indexOf(String(mime || '').toLowerCase()) >= 0;
+}
+
+function safePhotoName(name, mime) {
+  const ext = attachments.extFor(String(mime || '').toLowerCase(), name) || 'jpg';
+  const base = String(name || 'foto').replace(/\.[A-Za-z0-9]{2,5}$/, '').replace(/[^A-Za-z0-9 _-]+/g, '_').trim().slice(0, 90) || 'foto';
+  return base + '.' + ext;
+}
+
 function sourceStatus(athlete, provider) {
   const slot = athlete && athlete.integrations && athlete.integrations[provider];
   if (!slot) return null;
@@ -83,6 +115,7 @@ function summaryFor(athlete, today) {
     injuries: injuries,
     panels: panels,
     attachments: publicAttachments(athlete),
+    progressPhotos: publicProgressPhotos(athlete),
     sources: {
       whoop: sourceStatus(athlete, 'whoop'),
       openhealthsync: sourceStatus(athlete, 'openhealthsync'),
@@ -105,7 +138,8 @@ async function handle(ctx) {
      possibile, così può vedere cosa c'è prima di decidere. */
   const WRITES = [
     '/api/health/metrics', '/api/health/blood', '/api/health/visits',
-    '/api/health/injuries', '/api/health/import', '/api/health/attachment'
+    '/api/health/injuries', '/api/health/import', '/api/health/attachment',
+    '/api/health/progress-photo'
   ];
   if (ctx.role === 'atleta' && ctx.healthConsent === false && ctx.req.method !== 'GET' && WRITES.indexOf(path) >= 0) {
     return ctx.json(ctx.res, 409, {
@@ -381,6 +415,43 @@ async function handle(ctx) {
     return ctx.json(ctx.res, 200, { ok: true, attachment: attachments.publicMeta(stored.meta) });
   }
 
+  /* ---- foto dei progressi ---- */
+  if (path === '/api/health/progress-photo' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const athlete = target(ctx, body.athleteId);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi caricare solo le tue foto' });
+    const cleaned = healthBook.cleanProgressPhoto(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    if (!photoFormat(body.mime)) {
+      return ctx.json(ctx.res, 400, { error: 'formato foto non ammesso: servono JPG, PNG o HEIC' });
+    }
+    ensureArrays(athlete);
+    if (athlete.attachments.length >= CAPS.attachments) return ctx.json(ctx.res, 400, { error: 'limite allegati raggiunto' });
+    const previous = athlete.attachments.slice();
+    const oldQueue = (ctx.state.attachmentDeletes || []).slice();
+    const stored = await attachments.put({
+      athleteId: athlete.id, name: safePhotoName(body.name, body.mime), mime: body.mime, data: body.data, kind: 'progress-photo'
+    }, { env: process.env });
+    if (!stored.ok) return ctx.json(ctx.res, 400, { error: stored.error });
+    stored.meta.date = cleaned.photo.date;
+    stored.meta.note = cleaned.photo.note;
+    athlete.attachments = previous.concat([stored.meta]);
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) {
+      athlete.attachments = previous;
+      ctx.state.attachmentDeletes = oldQueue;
+      deletion.enqueue(ctx.state, [stored.meta]);
+      await ctx.save();
+      await deletion.drain(ctx.state, ctx.save);
+      return ctx.json(ctx.res, 503, { error: 'foto non salvata: riprova' });
+    }
+    ctx.audit('health.progress-photo', athlete.id, { bytes: stored.meta.bytes });
+    const saved = publicProgressPhotos(athlete).find(function (photo) { return photo.id === stored.meta.id; });
+    return ctx.json(ctx.res, 200, { ok: true, photo: saved || null });
+  }
+
   const attachMatch = /^\/api\/attachments\/([A-Za-z0-9_-]{4,60})(\/raw)?$/.exec(path);
   if (attachMatch) {
     const wanted = attachMatch[1];
@@ -431,7 +502,8 @@ async function handle(ctx) {
       bloodPanels: athlete.bloodPanels,
       visits: athlete.visits,
       injuries: athlete.injuries,
-      attachments: publicAttachments(athlete)
+      attachments: publicAttachments(athlete),
+      progressPhotos: publicProgressPhotos(athlete)
     });
   }
 

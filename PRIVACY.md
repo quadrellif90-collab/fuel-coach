@@ -120,6 +120,7 @@ esiste ancora un flusso automatico di autoservizio.
 | Misure biometriche (peso, FC, pressione, HRV, saturazione, temperatura) | consenso dell'atleta, finalità di coaching | archivio dell'atleta | fino alla cancellazione o alla potatura del tetto (3000 misure) |
 | Esami del sangue (valori e referto PDF) | consenso, finalità sanitaria | archivio + bucket privato | referto finché l'atleta non lo elimina |
 | Visite mediche e allegati | consenso | archivio + bucket privato | come sopra |
+| Foto dei progressi (immagine, data e nota) | consenso, finalità di coaching | archivio + bucket privato | finché l’atleta non le elimina con il profilo |
 | Infortuni | consenso | archivio | come sopra |
 | Messaggi e comunicazioni programmate | esecuzione del rapporto di coaching | archivio | ultime 2000 righe di coda e 2000 di registro |
 | Preferenze di notifica e fasce di silenzio | consenso | archivio | fino a modifica |
@@ -146,7 +147,7 @@ sincronizzazione.
 ### Consenso ai dati di salute (art. 9 GDPR)
 
 - Oltre alle condizioni generali, peso, sonno, bioimpedenza, esami del sangue,
-  visite, infortuni e referti richiedono un **consenso esplicito e separato**:
+  visite, infortuni, referti e **foto dei progressi** richiedono un **consenso esplicito e separato**:
   non è una casella dentro l'accettazione dei termini.
 - Il consenso si dà dal Profilo dell'atleta (`POST /api/me/health-consent`) e
   resta nell'archivio con **versione, data e indirizzo**; la revoca resta scritta
@@ -181,6 +182,12 @@ sincronizzazione.
   server non conserva la foto e il registro `ai.recipe` tiene solo conteggi.
   Nulla entra nel ricettario senza revisione: la ricetta salvata porta
   `estimated: true` e resta marcata «da verificare», anche dopo una modifica.
+- **Foto dei progressi**: nella scheda Salute l’atleta carica una foto con data
+  e nota; la foto si riduce nel browser e si conserva come allegato protetto
+  (bucket privato o disco del server), con il nome, la data e la nota cifrati
+  nell’archivio. La vedono solo l’atleta e il suo staff; non entra in piano,
+  diario o check-in e la timeline e il confronto di due foto non cambiano
+  l’archivio.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a
@@ -253,12 +260,13 @@ perde copia e coda; un dispositivo già compromesso resta fuori dalla garanzia.
 
 ## Cifratura dei dati sanitari nell'archivio (4.44.0)
 
-I dati dell'art. 9 (esami del sangue, visite, infortuni, nomi dei referti) sono
-conservati **cifrati** nel documento d'archivio e nelle copie di sicurezza, con
-AES-256-GCM e chiave custodita nell'ambiente del servizio (non nel database). Si
-aprono solo nella memoria del server, per il tempo necessario a mostrarli a chi
-ha diritto di vederli; l'esportazione dell'atleta e il referto stampabile
-contengono gli stessi dati in chiaro, perché sono richiesti dall'interessato.
+I dati dell'art. 9 (esami del sangue, visite, infortuni, nomi dei referti, data e
+nota delle foto dei progressi) sono conservati **cifrati** nel documento d'archivio
+e nelle copie di sicurezza, con AES-256-GCM e chiave custodita nell'ambiente del
+servizio (non nel database). Si aprono solo nella memoria del server, per il tempo
+necessario a mostrarli a chi ha diritto di vederli; l'esportazione dell'atleta e il
+referto stampabile contengono gli stessi dati in chiaro, perché sono richiesti
+dall'interessato.
 
 Le misure numeriche (peso, sonno, bioimpedenza, frequenza a riposo, HRV) restano
 in chiaro nell'archivio: servono ai calcoli di fabbisogno, agli avvisi e ai

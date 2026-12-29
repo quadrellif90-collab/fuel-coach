@@ -2094,6 +2094,16 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart-bar-fat{fill:var(--gold)}
 .health-card .chart-body,.radar-card .chart-body{min-width:0;overflow-x:auto}
 .health-card .chart-body svg,.radar-card .chart-body svg{max-width:100%;height:auto;display:block}
+.progress-photo-row{align-items:flex-start}
+.progress-photo-row .health-main{flex:1 1 150px;min-width:0}
+.progress-photo-open{display:block;flex:0 0 auto;width:96px;height:96px;padding:0;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);overflow:hidden;cursor:pointer}
+.progress-photo-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.progress-photo-thumb{display:block;width:100%;height:100%;object-fit:cover}
+.progress-photo-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--s3);min-width:0}
+.progress-photo-compare-item{margin:0;min-width:0;display:flex;flex-direction:column;gap:var(--s2)}
+.progress-photo-compare .progress-photo-open{width:100%;height:auto;max-height:360px}
+.progress-photo-compare .progress-photo-thumb{height:auto;max-height:360px;object-fit:contain}
+.progress-photo-compare-item figcaption{font-size:var(--fs-label);line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .radar-tools{margin-bottom:var(--s3)}
 .radar-reading{border-top:1px solid var(--line);margin-top:var(--s3);padding-top:var(--s3)}
 .recipe-pane .notice,.recipe-list .recipe-card{min-width:0}
