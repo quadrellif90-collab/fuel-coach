@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.188.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.189.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -81,6 +81,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `best-efforts.js` — migliori sforzi per durata (da 5 secondi a 60 minuti) e distanza (da 400 metri alla maratona) per sport, calcolati dalle tracce compatte con data e attività e collegati all’attività originale
 - `activity-fixes.js` — picchi impossibili di frequenza cardiaca e GPS nella traccia: punti sospetti, esclusione dai calcoli con prima/dopo e annulla che ripristina i valori originali
 - `activity-weather.js` — meteo e vento dell’attività con traccia GPS da Open-Meteo (fonte pubblica): coordinate arrotondate a due decimali, data e ora di inizio, nessun dato di salute inviato; se mancano traccia o data lo dice senza inventare valori
+- `equipment.js` — attrezzatura e manutenzione: bici, scarpe e parti che si consumano con distanza o ore, uso dalle attività associate dopo l’ultimo intervento, parti che ereditano dal genitore, intervallo e scadenza, stato e avvisi `due`/`soon`; funzioni pure che non modificano gli ingressi
 - `recipes.js` — catalogo ricette, macro, scalatura e generatore
 - `shopping.js` — lista della spesa per reparto del supermercato: dalla settimana del piano o dalle ricette scelte somma le quantità, unisce le voci e le divide nei reparti (ciò che non si riconosce resta in «Altro»), con testo in sola lettura da copiare, condividere o stampare e spunta «comprato» solo sullo schermo; non modifica l'archivio del piano
 - `extras-clinic.js` — scheda Salute: parametri, esami, visite, infortuni e **foto dei progressi** con data, nota, timeline e confronto di due foto; le foto sono allegati protetti visibili solo all'atleta e al suo staff
@@ -143,6 +144,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **pasto da foto, etichetta o menu o da voce** (l'assistente propone alimento, grammi, macro e confidenza, l'atleta corregge e conferma; la voce salvata riporta «stimata, non automatica» e la chiave AI è personale), **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
+- **Attrezzatura e manutenzione**: bici, scarpe e parti che si consumano con distanza o ore, con intervallo e scadenza facoltativi; l’uso conta le attività associate dopo l’ultimo intervento (una parte eredita le attività della bici o delle scarpe a cui appartiene), l’avviso compare quando una parte è da controllare o vicina alla soglia, «Registra intervento» salva data, nota e prossima scadenza, e ogni attività può essere associata all’attrezzatura. Le scritture sono dell’atleta, lo staff legge
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), **misure corporee personalizzate** (circonferenze come vita, fianchi, torace, braccio, coscia e polpaccio o voce libera, con unità cm/in e data, trend e differenza in cm senza interpretazioni cliniche automatiche), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
@@ -571,7 +573,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `mailer.js` | Resend, SendGrid, Mailgun, Brevo |
 | `secrets.js` | cifratura a riposo delle credenziali |
 | `oauth.js` | flussi OAuth e normalizzazione delle attività |
-| `routes/health.js`, `routes/planning.js`, `routes/connections.js` | rotte raggruppate per area |
+| `routes/health.js`, `routes/equipment.js`, `routes/planning.js`, `routes/connections.js` | rotte raggruppate per area |
 | `routes/passkeys.js`, `webauthn.js` | accesso con passkey: rotte e verifica della firma |
 | `routes/public.js` | licenza, ping, condizioni, colori: le rotte senza sessione |
 | `fieldcrypto.js` | cifratura dei dati sanitari a riposo |
@@ -594,6 +596,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/health/body-measures` · `DELETE /api/health/body-measures` | circonferenze corporee personalizzate con data, valore e unità (cm o in), con consenso ai dati di salute; trend e differenza in cm senza interpretazioni cliniche |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `POST /api/health/progress-photo` | foto dei progressi con data e nota, con consenso ai dati di salute; allegato protetto visibile solo all'atleta e al suo staff |
+| `GET /api/equipment` · `POST`/`PUT`/`DELETE /api/equipment` · `POST /api/equipment/service` · `POST /api/equipment/assign` | attrezzatura dell’atleta (bici, scarpe e parti con intervallo e scadenza), registro degli interventi e associazione alle attività; lo staff legge con `?athleteId=` e non scrive |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
 | `POST /api/calendar/events/done` | segna come fatta una occorrenza della seduta (l'atleta per le proprie, lo staff per conto dell'atleta) |
 | `POST /api/calendar/events/skip` | salta o toglie «saltata» una sola occorrenza (l'atleta per le proprie, lo staff per conto dell'atleta) |

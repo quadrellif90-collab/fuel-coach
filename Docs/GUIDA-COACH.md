@@ -67,7 +67,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Oggi | il piano del giorno, calorie e macro | — |
 | Diario | sei pasti, grammature modificabili, ricerca alimenti | importa anche un CSV da MyFitnessPal o simili; senza bilancia si sceglie una **porzione a occhio** (cucchiaio, tazza, palmo) e la dose stimata si corregge dopo; il **piatto del ristorante** si salva una volta con «Salva nei miei piatti» e torna nella ricerca |
 | Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
-| Allenamenti | attività sincronizzate dai servizi collegati | Garmin, Polar, COROS o Intervals.icu |
+| Allenamenti | attività sincronizzate dai servizi collegati, **attrezzatura e manutenzione** (bici, scarpe, parti, interventi, scadenze, associazione alle attività) | Garmin, Polar, COROS o Intervals.icu |
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto) e **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
@@ -371,6 +371,16 @@ promesso.
 - Data, sforzo percepito 1–10, sensazioni e nota. Serve a chi non ha misuratori:
   il carico interno lo dichiara l'atleta. Il valore 0 non esiste, e senza sforzo
   e senza nota la registrazione viene rifiutata.
+
+### Attrezzatura e manutenzione (atleta → Allenamenti)
+- L’atleta registra bici, scarpe e parti che si consumano con distanza o ore,
+  con intervallo e scadenza facoltativi; una parte può appartenere a una bici o
+  a delle scarpe e ne eredita le attività. L’uso conta le attività associate
+  dopo l’ultimo intervento; l’app avvisa quando una parte è da controllare o
+  vicina alla soglia.
+- «Registra intervento» salva data, cosa è stato fatto e, se indicata, la
+  prossima scadenza; nella scheda Allenamenti ogni attività può essere
+  associata all’attrezzatura. La scrittura è dell’atleta, lo staff legge.
 
 ### Riepilogo settimanale del coach
 - Atleti senza check-in da sette giorni, aderenza media al piano, richieste del

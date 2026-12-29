@@ -13,6 +13,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Valutazioni fisiologiche | bioimpedenziometria (massa magra e grassa, acqua, ECW/TBW, angolo di fase, metabolismo basale) e test di endurance (lattato, VO2max, soglie, FTP) | stesso archivio |
 | Note e messaggi | testo libero scritto da atleta o coach, anche arrivato da Telegram o WhatsApp | stesso archivio |
 | Attività sportive | dati importati da Strava, Intervals.icu o file FIT/TCX/CSV; decisione del coach sul piano (mantieni/adatta) | stesso archivio |
+| Attrezzatura e manutenzione | bici, scarpe e parti (nome, tipo, unità, intervallo, scadenza, note), registro degli interventi e associazioni alle attività | stesso archivio |
 | Diario alimentare | pasti registrati, kcal/macros, confronto piano vs consumato, voci importate da CSV o dal token personale | stesso archivio |
 | Idratazione | ml assunti al giorno con barra progresso | stesso archivio |
 | Obiettivo peso | target, deficit calorico, ritmo settimanale, progress bar | stesso archivio |
@@ -195,6 +196,12 @@ sincronizzazione.
   in cm nel browser e non producono interpretazioni cliniche automatiche. I
   valori numerici restano in chiaro nell’archivio come le altre misure, mentre
   le note cliniche e i referti restano cifrati.
+- **Attrezzatura e manutenzione**: nella scheda Allenamenti l’atleta registra
+  bici, scarpe e parti che si consumano con distanza o ore, con intervallo e
+  scadenza facoltativi, il registro degli interventi e l’associazione alle
+  attività; l’uso e gli avvisi sono calcolati nel browser e nell’archivio
+  restano i dati dell’atleta. La lettura è dell’atleta e del suo staff; non è
+  un dato di salute e non richiede il consenso dell’art. 9.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a

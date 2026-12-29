@@ -189,7 +189,7 @@
   /* ==================================================================== */
   /*  Dashboard dell'atleta                                                */
   /* ==================================================================== */
-  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false, foodFilter: null, checkinPrefill: null };
+  var view = { tab: 'oggi', day: 0, more: false, compareWeek: '', weekOffset: 0, weekCompareOn: false, foodFilter: null, checkinPrefill: null, equipmentEdit: '' };
   var pulse = { timer: null, last: 0 };
 
   function currentAthlete() {
@@ -984,7 +984,7 @@
         '</div>'
       : '';
 
-    return '<section class="card chart-card"><div class="card-head"><div><h2>Volume di allenamento</h2>' +
+    return equipmentAlert(a) + '<section class="card chart-card"><div class="card-head"><div><h2>Volume di allenamento</h2>' +
         '<div class="hint">Minuti per settimana, divisi per sport: le ultime otto settimane con attività.</div></div>' +
         '<span class="chip">' + (activities.length ? 'ultime 8 settimane' : 'nessun dato') + '</span></div>' +
         '<div class="chart-body">' + volumeChart + '</div>' +
@@ -1006,6 +1006,7 @@
         '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
         FC.render.integrations(a) +
       '</section>' +
+      equipmentCard(a) +
       '<section class="card"><div class="card-head"><h2>Tutte le attività</h2><span class="chip">' + activities.length + '</span></div>' +
         (activities.length ? activityRows(activities) : '<div class="empty-box">Nessuna attività sincronizzata: collegate Garmin, Strava o Intervals.icu per vederle qui.</div>') +
       '</section>';
@@ -1431,8 +1432,31 @@
   /* Le attività sincronizzate in righe che vanno a capo: data, nome e sport
      davanti, i numeri e la decisione del coach come pillole compatte. */
   function activityRows(list) {
+    var a = currentAthlete();
+    var items = a && Array.isArray(a.equipment) ? a.equipment : [];
+    var assignments = a && a.equipmentAssignments && typeof a.equipmentAssignments === 'object' && !Array.isArray(a.equipmentAssignments)
+      ? a.equipmentAssignments : {};
+    var selectable = items.filter(function (item) { return item && (item.kind !== 'part' || !item.parentId); });
+    var canAssign = role() === 'atleta' && selectable.length > 0;
     return '<div class="activity-list">' + list.slice(0, 60).map(function (act) {
       var review = act.review && act.review.decision === 'keep' ? 'piano confermato' : (act.review && act.review.decision === 'adapt' ? 'da adattare' : '');
+      var assigned = act && act.id != null ? String(assignments[String(act.id)] || '') : '';
+      var assignedName = '';
+      if (assigned) {
+        items.forEach(function (item) {
+          if (!assignedName && item && String(item.id) === assigned) assignedName = item.name || '';
+        });
+      }
+      var equipControl = '';
+      if (canAssign && act && act.id != null) {
+        equipControl = '<div class="activity-equip"><label class="equip-assign"><span>Attrezzatura</span>' +
+          '<select class="input" data-x-equip-assign="' + esc(act.id) + '" data-athlete="' + esc(a.id) + '" aria-label="Attrezzatura per ' + esc(act.name || act.sport || 'attività') + '">' +
+          '<option value="">Nessuna</option>' + selectable.map(function (item) {
+            return '<option value="' + esc(item.id) + '"' + (assigned === String(item.id) ? ' selected' : '') + '>' + esc(item.name) + '</option>';
+          }).join('') + '</select></label></div>';
+      } else if (assignedName) {
+        equipControl = '<div class="activity-equip"><span class="chip">' + esc(assignedName) + '</span></div>';
+      }
       return '<div class="activity-row">' +
         '<div class="activity-main"><b class="activity-name">' + esc(act.name || act.sport || act.type || 'Attività') + '</b>' +
           '<span class="activity-meta">' + esc(X.dateLabel(act.date) || act.date || '') +
@@ -1442,8 +1466,171 @@
           (act.distance ? '<span class="chip">' + FC.util.num1(act.distance) + ' km</span>' : '') +
           (act.avgHr ? '<span class="chip">FC ' + esc(act.avgHr) + '</span>' : '') +
           (review ? '<span class="chip' + (act.review.decision === 'adapt' ? ' warn' : ' ok') + '">' + esc(review) + '</span>' : '') +
-        '</div></div>';
+        '</div>' + equipControl + '</div>';
     }).join('') + '</div>';
+  }
+
+  /* ---- attrezzatura e manutenzione ---- */
+  /* Uso e stato dell'attrezzatura sono calcolati da FCEquipment con le stesse
+     regole del server; qui si compone solo la scheda e l'avviso. */
+  function equipmentSummaryFor(a) {
+    var book = window.FCEquipment;
+    if (!book || !a) return null;
+    return book.summary(a.equipment, a.activities, a.equipmentAssignments, X.today());
+  }
+
+  function equipmentAlert(a) {
+    var sum = equipmentSummaryFor(a);
+    if (!sum || !sum.due) return '';
+    var dueRows = sum.rows.filter(function (row) { return row.level === 'due'; });
+    var names = dueRows.slice(0, 3).map(function (row) { return row.name; }).join(', ');
+    return '<div class="notice notice-bad equipment-alert" role="alert"><b>' +
+      (dueRows.length === 1 ? 'Attrezzatura da controllare' : dueRows.length + ' voci di attrezzatura da controllare') + '</b> ' +
+      esc(names) + (dueRows.length > 3 ? ' e altre ' + (dueRows.length - 3) : '') +
+      ': registra l’intervento nella scheda Attrezzatura qui sotto.</div>';
+  }
+
+  function equipmentStatusChip(row) {
+    if (row.level === 'due') return '<span class="chip bad">Da controllare</span>';
+    if (row.level === 'soon') return '<span class="chip warn">In scadenza</span>';
+    return '<span class="chip ok">In ordine</span>';
+  }
+
+  function equipmentRow(row, parentName, a, canEdit, book) {
+    var unitText = book.unitLabel(row.unit) || row.unit;
+    var meta = 'Uso dall’ultimo intervento: ' + FC.util.num1(row.used) + ' ' + unitText;
+    if (row.interval !== null && row.interval !== undefined) {
+      meta += ' · intervallo ' + FC.util.num1(row.interval) + ' ' + unitText;
+      if (row.remaining !== null && row.remaining !== undefined && row.remaining > 0) {
+        meta += ' · mancano ' + FC.util.num1(row.remaining) + ' ' + unitText;
+      }
+    }
+    var dueText = '';
+    if (row.dueDate) {
+      if (row.daysToDue !== null && row.daysToDue !== undefined) {
+        if (row.daysToDue < 0) {
+          dueText = 'scadenza ' + row.dueDate + ' (scaduta da ' + Math.abs(row.daysToDue) +
+            (Math.abs(row.daysToDue) === 1 ? ' giorno' : ' giorni') + ')';
+        } else if (row.daysToDue === 0) {
+          dueText = 'scadenza oggi (' + row.dueDate + ')';
+        } else {
+          dueText = 'prossima scadenza ' + row.dueDate + ' (fra ' + row.daysToDue +
+            (row.daysToDue === 1 ? ' giorno' : ' giorni') + ')';
+        }
+      } else {
+        dueText = 'prossima scadenza ' + row.dueDate;
+      }
+    }
+    var lastText = row.lastService
+      ? 'Ultimo intervento: ' + row.lastService.date + ' · ' + row.lastService.note
+      : 'Nessun intervento registrato';
+    var reasonChips = '';
+    if (row.level === 'due' || row.level === 'soon') {
+      var reasons = [];
+      if (row.reasons.indexOf('interval') >= 0) {
+        reasons.push(row.level === 'due' && row.used >= (row.interval || 0) ? 'intervallo raggiunto' : 'vicino all’intervallo');
+      }
+      if (row.reasons.indexOf('date') >= 0) {
+        reasons.push(row.level === 'due' && row.dueDate && row.daysToDue !== null && row.daysToDue <= 0 ? 'scadenza arrivata' : 'scadenza vicina');
+      }
+      if (reasons.length) reasonChips = '<span class="chip' + (row.level === 'due' ? ' bad' : ' warn') + '">' + esc(reasons.join(' · ')) + '</span>';
+    }
+    var log = '';
+    if (row.serviceCount && row.services.length) {
+      log = '<details><summary>Registro interventi (' + row.serviceCount + ')</summary><ul class="equipment-services">' +
+        row.services.map(function (s) {
+          return '<li><b>' + esc(s && s.date || '') + '</b> ' + esc(s && s.note || '') +
+            (s && s.nextDue ? ' · prossima scadenza ' + esc(s.nextDue) : '') + '</li>';
+        }).join('') + '</ul></details>';
+    }
+    var actions = '';
+    if (canEdit) {
+      actions = '<div class="equipment-row-actions">' +
+        '<button class="btn sm ghost" data-x-equip-service="' + esc(row.id) + '" data-athlete="' + esc(a.id) + '">Registra intervento</button>' +
+        '<button class="btn sm ghost" data-x-equip-edit="' + esc(row.id) + '" data-athlete="' + esc(a.id) + '">Modifica</button>' +
+        '<button class="btn sm ghost danger" data-x-equip-del="' + esc(row.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>' +
+      '</div>';
+    }
+    return '<div class="equipment-row">' +
+      '<div class="equipment-main"><b>' + esc(row.name) + '</b>' +
+        '<div class="equipment-meta">' + esc(book.kindLabel(row.kind) || row.kind) +
+          (parentName ? ' · parte di ' + esc(parentName) : '') +
+          (row.notes ? ' · ' + esc(row.notes) : '') + '</div>' +
+        '<div class="equipment-meta">' + esc(meta) + (dueText ? ' · ' + esc(dueText) : '') + '</div>' +
+        '<div class="equipment-meta">' + esc(lastText) + '</div>' + log +
+      '</div>' +
+      '<div class="equipment-chips">' + equipmentStatusChip(row) + reasonChips + '</div>' +
+      actions +
+    '</div>';
+  }
+
+  function equipmentCard(a) {
+    var book = window.FCEquipment;
+    if (!book || !a) return '';
+    var canEdit = role() === 'atleta';
+    var summary = equipmentSummaryFor(a);
+    if (!summary) return '';
+    var items = summary.rows;
+    var byId = {};
+    items.forEach(function (row) { byId[row.id] = row; });
+    var editing = view.equipmentEdit
+      ? items.filter(function (row) { return row.id === String(view.equipmentEdit); })[0] || null
+      : null;
+    if (view.equipmentEdit && !editing) view.equipmentEdit = '';
+    var parents = items.filter(function (row) { return row.kind !== 'part' && (!editing || row.id !== editing.id); });
+    var kindOptions = book.KINDS.map(function (kind) {
+      var chosen = editing ? editing.kind === kind.key : kind.key === 'bike';
+      return '<option value="' + esc(kind.key) + '"' + (chosen ? ' selected' : '') + '>' + esc(kind.label) + '</option>';
+    }).join('');
+    var parentOptions = '<option value="">Nessuna (bici o scarpe)</option>' + parents.map(function (row) {
+      var chosen = editing && editing.parentId === row.id;
+      return '<option value="' + esc(row.id) + '"' + (chosen ? ' selected' : '') + '>' + esc(row.name) + '</option>';
+    }).join('');
+    var unitOptions = book.UNITS.map(function (unit) {
+      var chosen = editing ? editing.unit === unit.key : unit.key === 'km';
+      return '<option value="' + esc(unit.key) + '"' + (chosen ? ' selected' : '') + '>' + esc(unit.label) + '</option>';
+    }).join('');
+    var form = canEdit
+      ? '<p class="hint">' + (editing ? 'Modifica l’attrezzatura scelta. ' : 'Aggiungi bici, scarpe o una parte che si consuma. ') +
+          'L’intervallo è la distanza o le ore dopo cui controllarla; la scadenza è una data.</p>' +
+        '<div class="equipment-form">' +
+          '<label class="field"><span>Nome</span><input class="input" id="xEquipName" maxlength="80" placeholder="es. Bici da strada" value="' + esc(editing ? editing.name : '') + '"></label>' +
+          '<label class="field"><span>Tipo</span><select class="input" id="xEquipKind">' + kindOptions + '</select></label>' +
+          '<label class="field"><span>Parte di</span><select class="input" id="xEquipParent">' + parentOptions + '</select></label>' +
+          '<label class="field"><span>Unità di consumo</span><select class="input" id="xEquipUnit">' + unitOptions + '</select></label>' +
+          '<label class="field"><span>Intervallo di controllo</span><input class="input num" id="xEquipInterval" type="number" min="0.1" max="100000" step="0.1" placeholder="es. 3000" value="' + esc(editing && editing.interval !== null && editing.interval !== undefined ? editing.interval : '') + '"></label>' +
+          '<label class="field"><span>Prossima scadenza</span><input class="input" id="xEquipDueDate" type="date" value="' + esc(editing ? editing.dueDate : '') + '"></label>' +
+          '<label class="field"><span>Note</span><input class="input" id="xEquipNotes" maxlength="300" placeholder="taglia, modello, altro" value="' + esc(editing ? editing.notes : '') + '"></label>' +
+        '</div>' +
+        '<div class="equipment-actions">' +
+          '<button class="btn primary" data-x-equip-add="1" data-athlete="' + esc(a.id) + '">' + (editing ? 'Salva modifiche' : 'Aggiungi attrezzatura') + '</button>' +
+          (editing ? '<button class="btn ghost" data-x-equip-cancel="1">Annulla modifica</button>' : '') +
+        '</div>'
+      : '';
+    var list = items.length
+      ? '<div class="equipment-list">' + items.map(function (row) {
+          var parent = row.parentId ? byId[row.parentId] : null;
+          return equipmentRow(row, parent ? parent.name : '', a, canEdit, book);
+        }).join('') + '</div>'
+      : '<div class="empty-box">Nessuna attrezzatura registrata: aggiungi una bici, un paio di scarpe o una parte che si consuma per tenere il conto di distanza, ore e interventi.</div>';
+    return '<section class="card equipment-card" id="xEquipmentCard"><div class="card-head"><div><h2>Attrezzatura e manutenzione</h2>' +
+        '<div class="hint">Bici, scarpe e parti che si consumano con distanza o ore. L’uso conta le attività associate dopo l’ultimo intervento; l’avviso compare quando una parte è da controllare.</div></div>' +
+        '<span class="chip">' + summary.total + (summary.total === 1 ? ' voce' : ' voci') + '</span></div>' +
+      form + list +
+    '</section>';
+  }
+
+  function openEquipmentService(a, item) {
+    FC.util.openModal('<h2>Registra intervento</h2>' +
+      '<p class="hint">' + esc(item.name) + ' · dopo l’intervento l’uso riparte da quella data.</p>' +
+      '<label class="field"><span>Data</span><input class="input" id="xEquipServiceDate" type="date" value="' + esc(X.today()) + '" maxlength="10"></label>' +
+      '<label class="field"><span>Cosa è stato fatto</span><textarea class="input" id="xEquipServiceNote" rows="3" maxlength="300" placeholder="es. cambio catena, pulizia, controllo freni"></textarea></label>' +
+      '<label class="field"><span>Prossima scadenza (facoltativa)</span><input class="input" id="xEquipServiceNext" type="date" maxlength="10"></label>' +
+      '<p class="hint">La prossima scadenza, se indicata, aggiorna quella dell’attrezzatura.</p>' +
+      '<div class="modal-actions">' +
+        '<button class="btn primary" data-x-equip-service-save="' + esc(item.id) + '" data-athlete="' + esc(a.id) + '">Salva intervento</button>' +
+        '<button class="btn ghost" data-close>Chiudi</button>' +
+      '</div>');
   }
 
   /* ---- scheda: settimana ---- */
@@ -2770,6 +2957,112 @@
       return;
     }
 
+    /* Attrezzatura: aggiunta o modifica, registro intervento ed eliminazione. */
+    var equipServiceBtn = t.closest('[data-x-equip-service]');
+    if (equipServiceBtn) {
+      if (role() !== 'atleta') return;
+      var eqsAthlete = athleteById(equipServiceBtn.getAttribute('data-athlete') || '') || currentAthlete();
+      var eqsId = String(equipServiceBtn.getAttribute('data-x-equip-service') || '');
+      var eqsItem = eqsAthlete && (eqsAthlete.equipment || []).filter(function (row) {
+        return row && String(row.id) === eqsId;
+      })[0];
+      if (!eqsAthlete || !eqsItem) return;
+      openEquipmentService(eqsAthlete, eqsItem);
+      return;
+    }
+
+    var equipServiceSave = t.closest('[data-x-equip-service-save]');
+    if (equipServiceSave) {
+      if (role() !== 'atleta') return;
+      var eqssAthlete = athleteById(equipServiceSave.getAttribute('data-athlete') || '') || currentAthlete();
+      var eqssId = String(equipServiceSave.getAttribute('data-x-equip-service-save') || '');
+      if (!eqssAthlete || !eqssId) return;
+      var eqsDateField = X.byId('xEquipServiceDate');
+      var eqsNoteField = X.byId('xEquipServiceNote');
+      var eqsNextField = X.byId('xEquipServiceNext');
+      api('POST', '/api/equipment/service', {
+        athleteId: eqssAthlete.id,
+        equipmentId: eqssId,
+        date: String(eqsDateField && eqsDateField.value ? eqsDateField.value : ''),
+        note: String(eqsNoteField && eqsNoteField.value ? eqsNoteField.value : ''),
+        nextDue: String(eqsNextField && eqsNextField.value ? eqsNextField.value : '')
+      }).then(function (r) {
+        if (r && Array.isArray(r.equipment)) eqssAthlete.equipment = r.equipment;
+        if (r && r.assignments && typeof r.assignments === 'object') eqssAthlete.equipmentAssignments = r.assignments;
+        if (FC.util.closeModal) FC.util.closeModal();
+        X.toast('Intervento registrato');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Intervento non salvato', true); });
+      return;
+    }
+
+    var equipAddBtn = t.closest('[data-x-equip-add]');
+    if (equipAddBtn) {
+      if (role() !== 'atleta') return;
+      var eqaAthlete = athleteById(equipAddBtn.getAttribute('data-athlete') || '') || currentAthlete();
+      var eqBook = window.FCEquipment;
+      if (!eqaAthlete) return;
+      if (!eqBook) { X.toast('Attrezzatura non disponibile', true); return; }
+      var eqPayload = {
+        athleteId: eqaAthlete.id,
+        name: String((X.byId('xEquipName') || {}).value || ''),
+        kind: String((X.byId('xEquipKind') || {}).value || ''),
+        parentId: String((X.byId('xEquipParent') || {}).value || ''),
+        unit: String((X.byId('xEquipUnit') || {}).value || ''),
+        interval: String((X.byId('xEquipInterval') || {}).value || ''),
+        dueDate: String((X.byId('xEquipDueDate') || {}).value || ''),
+        notes: String((X.byId('xEquipNotes') || {}).value || '')
+      };
+      var eqCleaned = eqBook.cleanEquipment(eqPayload);
+      if (eqCleaned.error) { X.toast(eqCleaned.error, true); return; }
+      var eqEditingId = view.equipmentEdit ? String(view.equipmentEdit) : '';
+      if (eqEditingId) eqPayload.id = eqEditingId;
+      api(eqEditingId ? 'PUT' : 'POST', '/api/equipment', eqPayload).then(function (r) {
+        if (r && Array.isArray(r.equipment)) eqaAthlete.equipment = r.equipment;
+        if (r && r.assignments && typeof r.assignments === 'object') eqaAthlete.equipmentAssignments = r.assignments;
+        view.equipmentEdit = '';
+        X.toast(eqEditingId ? 'Attrezzatura aggiornata' : 'Attrezzatura aggiunta');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Attrezzatura non salvata', true); });
+      return;
+    }
+
+    var equipEditBtn = t.closest('[data-x-equip-edit]');
+    if (equipEditBtn) {
+      if (role() !== 'atleta') return;
+      view.equipmentEdit = String(equipEditBtn.getAttribute('data-x-equip-edit') || '');
+      X.render();
+      var eqCard = X.byId('xEquipmentCard');
+      if (eqCard && typeof eqCard.scrollIntoView === 'function') {
+        try { eqCard.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        catch (error) { eqCard.scrollIntoView(); }
+      }
+      return;
+    }
+
+    var equipCancelBtn = t.closest('[data-x-equip-cancel]');
+    if (equipCancelBtn) {
+      view.equipmentEdit = '';
+      X.render();
+      return;
+    }
+
+    var equipDelBtn = t.closest('[data-x-equip-del]');
+    if (equipDelBtn) {
+      if (role() !== 'atleta') return;
+      var eqdAthlete = athleteById(equipDelBtn.getAttribute('data-athlete') || '') || currentAthlete();
+      var eqdId = String(equipDelBtn.getAttribute('data-x-equip-del') || '');
+      if (!eqdAthlete || !eqdId) return;
+      api('DELETE', '/api/equipment', { athleteId: eqdAthlete.id, id: eqdId }).then(function (r) {
+        if (r && Array.isArray(r.equipment)) eqdAthlete.equipment = r.equipment;
+        if (r && r.assignments && typeof r.assignments === 'object') eqdAthlete.equipmentAssignments = r.assignments;
+        if (view.equipmentEdit === eqdId) view.equipmentEdit = '';
+        X.toast('Attrezzatura eliminata');
+        X.render();
+      }).catch(function (error) { X.toast((error && error.message) || 'Attrezzatura non eliminata', true); });
+      return;
+    }
+
     var day = t.closest('[data-x-day]');
     if (day) {
       view.day = Number(day.getAttribute('data-x-day')) || 0;
@@ -3234,6 +3527,27 @@
           activityWeatherBox(athlete, activity) +
           activitySessionBox(athlete, activity);
       }
+      return;
+    }
+    if (t.hasAttribute && t.hasAttribute('data-x-equip-assign')) {
+      if (role() !== 'atleta' || !window.FCEquipment) return;
+      var eqAssignAthlete = athleteById(t.getAttribute('data-athlete') || '') || currentAthlete();
+      var eqAssignActivity = String(t.getAttribute('data-x-equip-assign') || '');
+      if (!eqAssignAthlete || !eqAssignActivity) return;
+      var eqAssignId = String(t.value || '');
+      api('POST', '/api/equipment/assign', {
+        athleteId: eqAssignAthlete.id,
+        activityId: eqAssignActivity,
+        equipmentId: eqAssignId
+      }).then(function (r) {
+        if (r && Array.isArray(r.equipment)) eqAssignAthlete.equipment = r.equipment;
+        if (r && r.assignments && typeof r.assignments === 'object') eqAssignAthlete.equipmentAssignments = r.assignments;
+        X.toast(eqAssignId ? 'Attrezzatura associata all’attività' : 'Associazione tolta');
+        X.render();
+      }).catch(function (error) {
+        X.toast((error && error.message) || 'Associazione non salvata', true);
+        X.render();
+      });
       return;
     }
     if (t.id !== 'xCompareWeek') return;

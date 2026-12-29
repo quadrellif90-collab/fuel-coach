@@ -45,6 +45,7 @@ const statusBook = require('./status.js');
 const secretsBook = require('./secrets.js');
 const oauthBook = require('./oauth.js');
 const healthRoutes = require('./routes/health.js');
+const equipmentRoutes = require('./routes/equipment.js');
 const coachingRoutes = require('./routes/coaching.js');
 const productRoutes = require('./routes/product.js');
 const aiRoutes = require('./routes/ai.js');
@@ -66,7 +67,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.188.0';
+let APP_VERSION = '5.189.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3812,6 +3813,14 @@ function preserveAthlete(a, p, sess) {
      stato non le inventa e non allunga la risposta con un elenco vuoto. */
   if (Array.isArray(p.bodyMeasures) && p.bodyMeasures.length) a.bodyMeasures = p.bodyMeasures;
   else delete a.bodyMeasures;
+  /* Attrezzatura e associazioni alle attività nascono dalle rotte dedicate:
+     il salvataggio stato le conserva com'erano e non aggiunge campi vuoti. */
+  if (Array.isArray(p.equipment) && p.equipment.length) a.equipment = p.equipment;
+  else delete a.equipment;
+  if (p.equipmentAssignments && typeof p.equipmentAssignments === 'object' &&
+      !Array.isArray(p.equipmentAssignments) && Object.keys(p.equipmentAssignments).length) {
+    a.equipmentAssignments = JSON.parse(JSON.stringify(p.equipmentAssignments));
+  } else delete a.equipmentAssignments;
   /* SEC-04: campi classificati preservati se il ruolo non può scriverli;
      omissione/null non cancella dieta, carico, macro o salute. */
   const separation = settings().separationOfDuties;
@@ -3852,6 +3861,8 @@ function sanitizeNewAthlete(a, sess) {
      decisione, salute, test o storico server-owned già scritti. */
   ['raceStrategies','weeklyReviews','weeklyCoachNotes','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
   delete a.bodyMeasures;
+  delete a.equipment;
+  delete a.equipmentAssignments;
   delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder; delete a.coachMemory;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
@@ -5435,13 +5446,14 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
-  /* Rotte modulari: salute, calendario, comunicazioni, connessioni.
+  /* Rotte modulari: salute, attrezzatura, calendario, comunicazioni, connessioni.
      Ogni file risponde `true` se ha gestito la richiesta. */
   if (await coachingRoutes.handle(moduleCtx)) return true;
   if (await productRoutes.handle(moduleCtx)) return true;
   if (await assistantRoutes.handle(moduleCtx)) return true;
   if (await aiRoutes.handle(moduleCtx)) return true;
   if (await healthRoutes.handle(moduleCtx)) return true;
+  if (await equipmentRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
 
@@ -9889,6 +9901,8 @@ const STATIC = {
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
+  /* Attrezzatura e manutenzione: stesse regole di uso e scadenze nel browser. */
+  '/equipment.js': ['equipment.js', 'application/javascript; charset=utf-8'],
   /* Evidenze PubMed legate a schemi, alimenti, ricette, protocolli e note:
      la logica pura condivisa con il server. */
   '/evidence.js': ['evidence.js', 'application/javascript; charset=utf-8'],
