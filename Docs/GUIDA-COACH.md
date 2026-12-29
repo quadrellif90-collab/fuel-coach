@@ -69,7 +69,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
 | Allenamenti | attività sincronizzate dai servizi collegati | Garmin, Polar, COROS o Intervals.icu |
 | Radar | confronto fra serie fisiologiche | — |
-| Salute | misure, esami, visite, infortuni, referti | solo dopo il consenso |
+| Salute | misure, esami, visite, infortuni, referti e **foto dei progressi** con data e nota (timeline e confronto di due foto) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
 | Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
@@ -94,7 +94,7 @@ Il campo a mano del chat id resta in Canali e notifiche come ripiego.
 
 ## 4. Consenso ai dati di salute (importante)
 
-Peso, sonno, bioimpedenza, esami, visite, infortuni e referti sono **dati
+Peso, sonno, bioimpedenza, esami, visite, infortuni, referti e **foto dei progressi** sono **dati
 sanitari** (art. 9 GDPR). Per questo c'è un consenso **separato** da quello
 generale:
 
