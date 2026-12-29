@@ -14,7 +14,7 @@
 
   var esc = X.esc;
   var api = FC.util.api;
-  var view = { tab: 'parametri', metric: 'weight', photoPick: [], clinicAthleteId: '' };
+  var view = { tab: 'parametri', metric: 'weight', bodySite: 'waist', photoPick: [], clinicAthleteId: '' };
   var cache = { athleteId: '', data: null, at: 0, loading: false };
   var staff = { athleteId: '', data: null, at: 0, loading: false };
   var photoDraft = emptyPhotoDraft();
@@ -268,6 +268,14 @@
         action: ''
       });
     });
+    (data.bodyMeasures || []).forEach(function (m) {
+      rows.push({
+        date: m.date || '', kind: 'Circonferenza',
+        text: (m.label || m.site || 'circonferenza') + ' ' + formatBodyNumber(m.value) + ' ' + (m.unit || 'cm'),
+        meta: '',
+        action: '<button class="btn sm ghost danger" data-clinic-body-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button>'
+      });
+    });
     rows.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
     rows = rows.slice(0, 24);
     var body = rows.length ? '<div class="health-list">' + rows.map(function (row) {
@@ -279,6 +287,129 @@
     return '<section class="card health-history"><div class="card-head"><div><h2>Elenco salute</h2>' +
       '<div class="hint">Misure, esami e visite in un elenco solo, dalla più recente.</div></div>' +
       '<span class="chip">' + rows.length + '</span></div>' + body + '</section>';
+  }
+
+  /* ---------------- circonferenze corporee ---------------- */
+  /* Vita, fianchi, torace, braccio, coscia, polpaccio o una voce libera: si
+     registrano valore, unità e data; trend e differenze sono solo numeri in
+     cm, senza interpretazioni cliniche automatiche. */
+  function formatBodyNumber(value) {
+    var n = Number(value);
+    if (!isFinite(n)) return '—';
+    return String(Math.round(n * 10) / 10).replace('.', ',');
+  }
+
+  function formatBodyDiff(value) {
+    if (value === null || value === undefined || !isFinite(Number(value))) return '—';
+    var rounded = Math.round(Number(value) * 10) / 10;
+    var text = String(Math.abs(rounded)).replace('.', ',');
+    if (rounded > 0) return '+' + text;
+    if (rounded < 0) return '−' + text;
+    return '0';
+  }
+
+  function bodySiteList(measures) {
+    var list = H.BODY_SITES.map(function (site) { return { key: site.key, label: site.label }; });
+    (measures || []).forEach(function (m) {
+      if (!m || !m.site) return;
+      var known = list.some(function (site) { return site.key === m.site; });
+      if (!known) list.push({ key: m.site, label: m.label || m.site });
+    });
+    return list;
+  }
+
+  function bodyTrendChart(trend) {
+    if (!P) return '<div class="chart-empty">Grafici non disponibili in questa versione.</div>';
+    if (!trend || trend.points.length < 2) return '';
+    var points = trend.points.map(function (p) {
+      return {
+        x: H.dayNumber(p.date),
+        y: p.cm,
+        date: p.date,
+        title: p.date + ' · ' + formatBodyNumber(p.value) + ' ' + p.unit + ' (' + formatBodyNumber(p.cm) + ' cm)'
+      };
+    }).filter(function (p) { return isFinite(p.x) && isFinite(p.y); });
+    if (points.length < 2) return '';
+    var series = [{ name: trend.label, color: 'var(--accent)', points: points, area: true, trend: true }];
+    return '<div class="body-measure-chart">' +
+      P.lineChart({ series: series, height: 200, label: 'Andamento di ' + trend.label }) +
+      '<div class="chart-legend"><span><i class="legend-accent"></i>' + esc(trend.label) + ' (cm)</span></div>' +
+    '</div>';
+  }
+
+  function bodyMeasuresSection(a, data) {
+    var measures = H.sortedBodyMeasures(data.bodyMeasures || []);
+    var sites = bodySiteList(measures);
+    var chosen = view.bodySite;
+    if (!sites.some(function (site) { return site.key === chosen; })) {
+      chosen = measures.length ? measures[measures.length - 1].site : 'waist';
+    }
+    view.bodySite = chosen;
+    var trend = H.bodyTrend(measures, chosen);
+    var siteOptions = H.BODY_SITES.map(function (site) {
+      return '<option value="' + esc(site.key) + '">' + esc(site.label) + '</option>';
+    }).join('') + '<option value="custom">Altra circonferenza…</option>';
+    var unitOptions = H.BODY_UNITS.map(function (unit) {
+      return '<option value="' + esc(unit) + '">' + esc(unit) + '</option>';
+    }).join('');
+    var trendOptions = sites.map(function (site) {
+      return '<option value="' + esc(site.key) + '"' + (site.key === chosen ? ' selected' : '') + '>' + esc(site.label) + '</option>';
+    }).join('');
+    var summary = '';
+    if (!trend.points.length) {
+      summary = '<div class="empty-box">Nessuna misura per ' + esc(trend.label || 'questa circonferenza') + ': registra la prima con data, valore e unità.</div>';
+    } else if (trend.points.length === 1) {
+      summary = '<p class="body-measure-summary"><b>' + esc(trend.label) + '</b> · ultima ' +
+        esc(formatBodyNumber(trend.latest.value)) + ' ' + esc(trend.latest.unit) + ' del ' + esc(trend.latest.date) +
+        ' · una sola misura: il trend e la differenza compaiono con almeno due misure.</p>';
+    } else {
+      summary = '<p class="body-measure-summary"><b>' + esc(trend.label) + '</b> · ultima ' +
+        esc(formatBodyNumber(trend.latest.value)) + ' ' + esc(trend.latest.unit) + ' del ' + esc(trend.latest.date) +
+        ' · <span class="body-measure-diff">differenza ' + esc(formatBodyDiff(trend.difference)) + ' cm</span> rispetto al ' + esc(trend.previous.date) +
+        (trend.points.length > 2 ? ' · dalla prima ' + esc(formatBodyDiff(trend.change)) + ' cm' : '') + '</p>';
+    }
+    var rows = measures.slice().reverse().slice(0, 24).map(function (m) {
+      var cmLine = (m.unit === 'in' && m.cm !== undefined && m.cm !== null) ? ' · ' + formatBodyNumber(m.cm) + ' cm' : '';
+      return '<div class="health-row"><div class="health-main"><b>' + esc(m.date) + ' · ' + esc(m.label || m.site) + '</b>' +
+        '<div class="health-meta">' + esc(formatBodyNumber(m.value)) + ' ' + esc(m.unit || 'cm') + esc(cmLine) + '</div></div>' +
+        '<div class="health-chips"><button class="btn sm ghost danger" data-clinic-body-del="' + esc(m.id) + '" data-athlete="' + esc(a.id) + '">Elimina</button></div></div>';
+    }).join('');
+    return '<section class="card health-card" id="clinicBodyMeasures"><div class="card-head"><div><h2>Misure corporee</h2>' +
+        '<div class="hint">Circonferenze con data e unità (cm o in). Trend e differenza sono solo numeri in cm: nessuna interpretazione clinica automatica.</div></div>' +
+        '<span class="chip">' + measures.length + ' in archivio</span></div>' +
+      '<div class="health-form-grid">' +
+        fieldRow('Data', 'clinicBodyDate', { type: 'date', value: X.today() }) +
+        '<label class="field"><span>Circonferenza</span><select class="input" id="clinicBodySite">' + siteOptions + '</select></label>' +
+        fieldRow('Valore', 'clinicBodyValue', { num: true, step: '0.1', placeholder: 'es. 82,0' }) +
+        '<label class="field"><span>Unità</span><select class="input" id="clinicBodyUnit">' + unitOptions + '</select></label>' +
+        fieldRow('Nome (se Altra circonferenza)', 'clinicBodyOther', { placeholder: 'es. Collo' }) +
+      '</div>' +
+      '<div class="health-actions-row"><button class="btn primary" data-clinic-body-save="1" data-athlete="' + esc(a.id) + '">Salva circonferenza</button></div>' +
+      '<div class="health-form-row"><label class="field"><span>Circonferenza da vedere</span>' +
+        '<select class="input" id="clinicBodyTrendSite" data-clinic-body-trend="1" aria-label="Circonferenza da mostrare">' + trendOptions + '</select></label></div>' +
+      summary + bodyTrendChart(trend) +
+      (rows ? '<div class="health-list">' + rows + '</div>' : '') +
+    '</section>';
+  }
+
+  function saveBodyMeasure(element) {
+    var site = readValue('clinicBodySite');
+    var other = readValue('clinicBodyOther').trim();
+    var payload = {
+      athleteId: targetAthlete(element),
+      date: readValue('clinicBodyDate'),
+      site: site === 'custom' ? 'custom' : site,
+      label: site === 'custom' ? other : '',
+      value: readNumber('clinicBodyValue'),
+      unit: readValue('clinicBodyUnit')
+    };
+    if (payload.value === null) { X.toast('Indica il valore della circonferenza', true); return; }
+    api('POST', '/api/health/body-measures', payload).then(function (r) {
+      if (r && r.measure && r.measure.site) view.bodySite = r.measure.site;
+      X.toast('Circonferenza salvata');
+      afterChange(true);
+      afterChange(false);
+    }).catch(function (error) { X.toast((error && error.message) || 'Non salvata', true); });
   }
 
   function parametriSection(a, data, forStaff) {
@@ -375,6 +506,8 @@
     readinessCard(a, metrics) +
 
     healthHistoryCard(a, data) +
+
+    bodyMeasuresSection(a, data) +
 
     '<section class="card health-card"><div class="card-head"><div><h2>Andamento</h2>' +
       '<div class="hint">Misure cliniche e check-in insieme, per data.</div></div>' +
@@ -1072,6 +1205,17 @@
       return;
     }
 
+    var bodySave = t.closest('[data-clinic-body-save]');
+    if (bodySave) { saveBodyMeasure(bodySave); return; }
+
+    var bodyDel = t.closest('[data-clinic-body-del]');
+    if (bodyDel) {
+      api('DELETE', '/api/health/body-measures', { id: bodyDel.getAttribute('data-clinic-body-del'), athleteId: targetAthlete(bodyDel) })
+        .then(function () { afterChange(true); afterChange(false); })
+        .catch(function (error) { X.toast((error && error.message) || 'Non eliminata', true); });
+      return;
+    }
+
     var parse = t.closest('[data-clinic-parse]');
     if (parse) { parsePanel(); return; }
 
@@ -1131,6 +1275,12 @@
     if (!t) return;
     if (t.getAttribute && t.getAttribute('data-clinic-metric') === '1') {
       view.metric = t.value;
+      X.render();
+      FC.util.render();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-clinic-body-trend')) {
+      view.bodySite = t.value;
       X.render();
       FC.util.render();
       return;

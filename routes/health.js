@@ -13,6 +13,7 @@ const deletion = require('../attachment-deletes');
 
 const CAPS = {
   metrics: 3000,
+  bodyMeasures: 2000,
   bloodPanels: 200,
   visits: 200,
   injuries: 100,
@@ -20,7 +21,7 @@ const CAPS = {
 };
 
 function ensureArrays(athlete) {
-  ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments', 'biometrics'].forEach(function (key) {
+  ['metrics', 'bodyMeasures', 'bloodPanels', 'visits', 'injuries', 'attachments', 'biometrics'].forEach(function (key) {
     if (!Array.isArray(athlete[key])) athlete[key] = [];
   });
   /* Le misure stanno in `metrics`: `biometrics` è il nome usato da una prima
@@ -111,6 +112,7 @@ function summaryFor(athlete, today) {
   return {
     athleteId: athlete.id,
     metrics: metrics,
+    bodyMeasures: healthBook.sortedBodyMeasures(athlete.bodyMeasures),
     visits: visits,
     injuries: injuries,
     panels: panels,
@@ -137,9 +139,9 @@ async function handle(ctx) {
      (peso, sonno, BIA, esami, visite, infortuni, referti). La lettura resta
      possibile, così può vedere cosa c'è prima di decidere. */
   const WRITES = [
-    '/api/health/metrics', '/api/health/blood', '/api/health/visits',
-    '/api/health/injuries', '/api/health/import', '/api/health/attachment',
-    '/api/health/progress-photo'
+    '/api/health/metrics', '/api/health/body-measures', '/api/health/blood',
+    '/api/health/visits', '/api/health/injuries', '/api/health/import',
+    '/api/health/attachment', '/api/health/progress-photo'
   ];
   if (ctx.role === 'atleta' && ctx.healthConsent === false && ctx.req.method !== 'GET' && WRITES.indexOf(path) >= 0) {
     return ctx.json(ctx.res, 409, {
@@ -227,6 +229,45 @@ async function handle(ctx) {
     ctx.state.updatedAt = Date.now();
     if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
     ctx.audit('health.metric-delete', athlete.id, {});
+    return ctx.json(ctx.res, 200, { ok: true });
+  }
+
+  /* ---- circonferenze corporee personalizzate ---- */
+  if (path === '/api/health/body-measures' && ctx.req.method === 'POST') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const athlete = target(ctx, body.athleteId);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi inserire solo le tue misure' });
+    const cleaned = healthBook.cleanBodyMeasure(body, ctx.today);
+    if (cleaned.error) return ctx.json(ctx.res, 400, { error: cleaned.error });
+    ensureArrays(athlete);
+    if (athlete.bodyMeasures.length >= CAPS.bodyMeasures) return ctx.json(ctx.res, 400, { error: 'limite misure corporee raggiunto' });
+    const measure = Object.assign({ id: id('bm'), at: Date.now(), by: ctx.role === 'atleta' ? 'atleta' : 'coach' }, cleaned.measure);
+    athlete.bodyMeasures = trim(athlete.bodyMeasures.concat([measure]), CAPS.bodyMeasures);
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('health.body-measure', athlete.id, { site: measure.site, unit: measure.unit });
+    return ctx.json(ctx.res, 200, {
+      ok: true,
+      measure: measure,
+      bodyMeasures: healthBook.sortedBodyMeasures(athlete.bodyMeasures)
+    });
+  }
+
+  if (path === '/api/health/body-measures' && ctx.req.method === 'DELETE') {
+    if (!ctx.ready) return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await ctx.body(ctx.req)) || {};
+    const athlete = target(ctx, body.athleteId);
+    if (!athlete) return ctx.json(ctx.res, 404, { error: 'atleta non trovato' });
+    if (ctx.role === 'atleta' && athlete.id !== ctx.selfId) return ctx.json(ctx.res, 403, { error: 'puoi eliminare solo le tue misure' });
+    ensureArrays(athlete);
+    const before = athlete.bodyMeasures.length;
+    athlete.bodyMeasures = athlete.bodyMeasures.filter(function (m) { return m.id !== String(body.id || ''); });
+    if (athlete.bodyMeasures.length === before) return ctx.json(ctx.res, 404, { error: 'misura corporea non trovata' });
+    ctx.state.updatedAt = Date.now();
+    if (!(await ctx.save())) return ctx.json(ctx.res, 503, { error: 'salvataggio non riuscito' });
+    ctx.audit('health.body-measure-delete', athlete.id, {});
     return ctx.json(ctx.res, 200, { ok: true });
   }
 
@@ -499,6 +540,7 @@ async function handle(ctx) {
       exportedAt: new Date().toISOString(),
       athlete: { id: athlete.id, name: athlete.name, sex: athlete.sex || '', age: athlete.age || null },
       metrics: athlete.metrics,
+      bodyMeasures: healthBook.sortedBodyMeasures(athlete.bodyMeasures),
       bloodPanels: athlete.bloodPanels,
       visits: athlete.visits,
       injuries: athlete.injuries,

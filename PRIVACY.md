@@ -121,6 +121,7 @@ esiste ancora un flusso automatico di autoservizio.
 | Esami del sangue (valori e referto PDF) | consenso, finalità sanitaria | archivio + bucket privato | referto finché l'atleta non lo elimina |
 | Visite mediche e allegati | consenso | archivio + bucket privato | come sopra |
 | Foto dei progressi (immagine, data e nota) | consenso, finalità di coaching | archivio + bucket privato | finché l’atleta non le elimina con il profilo |
+| Misure corporee personalizzate (circonferenze, data e unità) | consenso, finalità di coaching | archivio dell’atleta | fino alla cancellazione o alla potatura del tetto (2000 misure) |
 | Infortuni | consenso | archivio | come sopra |
 | Messaggi e comunicazioni programmate | esecuzione del rapporto di coaching | archivio | ultime 2000 righe di coda e 2000 di registro |
 | Preferenze di notifica e fasce di silenzio | consenso | archivio | fino a modifica |
@@ -147,7 +148,7 @@ sincronizzazione.
 ### Consenso ai dati di salute (art. 9 GDPR)
 
 - Oltre alle condizioni generali, peso, sonno, bioimpedenza, esami del sangue,
-  visite, infortuni, referti e **foto dei progressi** richiedono un **consenso esplicito e separato**:
+  visite, infortuni, referti, **foto dei progressi** e **misure corporee personalizzate** richiedono un **consenso esplicito e separato**:
   non è una casella dentro l'accettazione dei termini.
 - Il consenso si dà dal Profilo dell'atleta (`POST /api/me/health-consent`) e
   resta nell'archivio con **versione, data e indirizzo**; la revoca resta scritta
@@ -188,6 +189,12 @@ sincronizzazione.
   nell’archivio. La vedono solo l’atleta e il suo staff; non entra in piano,
   diario o check-in e la timeline e il confronto di due foto non cambiano
   l’archivio.
+- **Misure corporee personalizzate**: nella scheda Salute si registrano
+  circonferenze (vita, fianchi, torace, braccio, coscia, polpaccio o voce
+  libera) con data, valore e unità (cm o in); trend e differenza sono calcolati
+  in cm nel browser e non producono interpretazioni cliniche automatiche. I
+  valori numerici restano in chiaro nell’archivio come le altre misure, mentre
+  le note cliniche e i referti restano cifrati.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a

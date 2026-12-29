@@ -66,7 +66,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.187.0';
+let APP_VERSION = '5.188.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3808,6 +3808,10 @@ function preserveAthlete(a, p, sess) {
   ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments'].forEach(function (key) {
     a[key] = Array.isArray(p[key]) ? p[key] : [];
   });
+  /* Le circonferenze stanno sul server solo quando ci sono: il salvataggio
+     stato non le inventa e non allunga la risposta con un elenco vuoto. */
+  if (Array.isArray(p.bodyMeasures) && p.bodyMeasures.length) a.bodyMeasures = p.bodyMeasures;
+  else delete a.bodyMeasures;
   /* SEC-04: campi classificati preservati se il ruolo non può scriverli;
      omissione/null non cancella dieta, carico, macro o salute. */
   const separation = settings().separationOfDuties;
@@ -3847,6 +3851,7 @@ function sanitizeNewAthlete(a, sess) {
   /* SEC-04/05/06: un atleta nuovo via stato non nasce con gara approvata,
      decisione, salute, test o storico server-owned già scritti. */
   ['raceStrategies','weeklyReviews','weeklyCoachNotes','metrics','bloodPanels','visits','injuries','attachments','tests','wellness','userFeedback','foodFavorites','diaryOps','fuelTrials','planRequests','planHistory','notes','log','activities','foodLog','hydration','achievements'].forEach(function(k){ a[k]=[]; });
+  delete a.bodyMeasures;
   delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder; delete a.coachMemory;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
@@ -3889,7 +3894,7 @@ function removesAthletes(body) {
 function stateWriteGuard(sess, athleteItems, racePlans) {
   const separation = settings().separationOfDuties;
   if (separation && !access.canWriteNutrition(sess.role, separation)) {
-    const healthFields = ['metrics', 'bloodPanels', 'visits', 'injuries', 'attachments'];
+    const healthFields = ['metrics', 'bodyMeasures', 'bloodPanels', 'visits', 'injuries', 'attachments'];
     const changedHealth = (athleteItems || []).some(function (item) {
       if (!item) return false;
       const previous = (state.athletes || []).find(function (a) { return a && String(a.id) === String(item.id); });

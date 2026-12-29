@@ -100,6 +100,7 @@ function collectDeletion(state, athleteId) {
     diary: count(athlete.foodLog),
     activities: count(athlete.activities),
     metrics: count(athlete.metrics),
+    bodyMeasures: count(athlete.bodyMeasures),
     messages: count(athlete.notes),
     attachments: count(athlete.attachments),
     tests: count(athlete.athleteTests),

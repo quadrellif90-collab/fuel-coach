@@ -163,6 +163,135 @@
     return out;
   }
 
+  /* ---------------- circonferenze corporee ---------------- */
+  /* Le misure corporee personalizzate sono circonferenze (vita, fianchi,
+     torace, braccio, coscia, polpaccio o una voce libera) con data, valore e
+     unità. Si conservano valori e unità scelti; per trend e differenza si
+     converte tutto in centimetri, senza interpretazioni cliniche. */
+  var BODY_SITES = [
+    { key: 'waist', label: 'Vita' },
+    { key: 'hips', label: 'Fianchi' },
+    { key: 'chest', label: 'Torace' },
+    { key: 'arm', label: 'Braccio' },
+    { key: 'thigh', label: 'Coscia' },
+    { key: 'calf', label: 'Polpaccio' }
+  ];
+  var BODY_UNITS = ['cm', 'in'];
+  var BODY_MIN_CM = 5;
+  var BODY_MAX_CM = 300;
+
+  /* Riconosce un sito noto per chiave o etichetta: `waist` o «Vita». */
+  function bodySite(input) {
+    var raw = String(input == null ? '' : input).trim().toLowerCase();
+    if (!raw) return null;
+    for (var i = 0; i < BODY_SITES.length; i += 1) {
+      var site = BODY_SITES[i];
+      if (site.key === raw || site.label.toLowerCase() === raw) return site;
+    }
+    return null;
+  }
+
+  function cleanBodySite(input) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var rawSite = raw.site == null ? '' : String(raw.site).trim();
+    var rawLabel = raw.label == null ? '' : String(raw.label).trim();
+    var known = bodySite(rawSite) || bodySite(rawLabel);
+    if (known) return { site: known.key, label: known.label };
+    var label = rawLabel || (rawSite.toLowerCase() === 'custom' || rawSite.toLowerCase() === 'altro' ? '' : rawSite);
+    if (!label) return { error: 'scegli una circonferenza o indicane il nome' };
+    if (label.length > 60) return { error: 'nome della circonferenza troppo lungo' };
+    var slug = label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!slug) return { error: 'nome della circonferenza non valido' };
+    return { site: 'c:' + slug.slice(0, 40), label: label.slice(0, 60) };
+  }
+
+  function bodyValueCm(value, unit) {
+    var raw = value === null || value === undefined ? '' : String(value).replace(',', '.');
+    var n = num(raw);
+    if (n === null) return null;
+    var normalized = String(unit || 'cm').trim().toLowerCase();
+    if (BODY_UNITS.indexOf(normalized) < 0) return null;
+    return round(normalized === 'in' ? n * 2.54 : n, 1);
+  }
+
+  function cleanBodyMeasure(input, defaultDate) {
+    var raw = input && typeof input === 'object' ? input : {};
+    var rawDate = raw.date === null || raw.date === undefined ? '' : String(raw.date);
+    if (rawDate && !isDate(rawDate)) return { error: 'data non valida' };
+    var date = rawDate || (isDate(defaultDate) ? String(defaultDate) : '');
+    if (!date) return { error: 'data non valida' };
+    var site = cleanBodySite(raw);
+    if (site.error) return { error: site.error };
+    var unit = String(raw.unit === null || raw.unit === undefined || raw.unit === '' ? 'cm' : raw.unit).trim().toLowerCase();
+    if (BODY_UNITS.indexOf(unit) < 0) return { error: 'unità non ammessa: usa cm o in' };
+    var value = num(String(raw.value === null || raw.value === undefined ? '' : raw.value).replace(',', '.'));
+    if (value === null || value <= 0) return { error: 'indica un valore valido per la circonferenza' };
+    var cm = bodyValueCm(value, unit);
+    if (cm === null || cm < BODY_MIN_CM || cm > BODY_MAX_CM) {
+      return { error: 'valore fuori misura: la circonferenza deve stare fra 5 e 300 cm' };
+    }
+    return {
+      measure: {
+        date: date,
+        site: site.site,
+        label: site.label,
+        value: round(value, 1),
+        unit: unit,
+        cm: cm
+      }
+    };
+  }
+
+  /* Ordinamento per data crescente: a parità di data vince l'inserimento più
+     recente, così il trend resta cronologico. */
+  function sortedBodyMeasures(measures) {
+    return (Array.isArray(measures) ? measures : [])
+      .filter(function (m) { return m && isDate(m.date) && m.site && num(m.value) !== null; })
+      .slice()
+      .sort(function (a, b) {
+        return String(a.date).localeCompare(String(b.date)) || (Number(a.at) || 0) - (Number(b.at) || 0);
+      });
+  }
+
+  /* Trend di una circonferenza: punti in cm, ultimo valore, differenza
+     rispetto alla misura precedente e variazione dalla prima. Senza almeno due
+     misure le differenze restano null, senza inventare valori. */
+  function bodyTrend(measures, site) {
+    var key = String(site || '');
+    var rows = sortedBodyMeasures(measures).filter(function (m) { return m.site === key; });
+    var points = [];
+    rows.forEach(function (m) {
+      var cm = m.cm !== undefined && m.cm !== null ? num(m.cm) : bodyValueCm(m.value, m.unit);
+      if (cm === null) cm = bodyValueCm(m.value, m.unit);
+      if (cm === null) return;
+      points.push({
+        date: String(m.date),
+        value: Number(m.value),
+        unit: String(m.unit || 'cm'),
+        cm: round(cm, 1)
+      });
+    });
+    var known = bodySite(key);
+    var label = rows.length && rows[0].label ? rows[0].label : (known ? known.label : key);
+    if (!points.length) {
+      return { site: key, label: label, points: [], latest: null, previous: null, first: null, difference: null, change: null };
+    }
+    var latest = points[points.length - 1];
+    var first = points[0];
+    var previous = points.length >= 2 ? points[points.length - 2] : null;
+    return {
+      site: key,
+      label: label,
+      points: points,
+      latest: latest,
+      previous: previous,
+      first: first,
+      difference: previous ? round(latest.cm - previous.cm, 1) : null,
+      change: points.length >= 2 ? round(latest.cm - first.cm, 1) : null
+    };
+  }
+
   /* ---------------- foto dei progressi ---------------- */
   /* Una foto dei progressi è un dato di salute: data, nota e il riferimento
      all'allegato già protetto. Solo le date valide entrano; la nota è un
@@ -631,6 +760,12 @@
     mergeSeries: mergeSeries,
     latest: latest,
     movingAverage: movingAverage,
+    BODY_SITES: BODY_SITES,
+    BODY_UNITS: BODY_UNITS,
+    cleanBodyMeasure: cleanBodyMeasure,
+    bodyValueCm: bodyValueCm,
+    sortedBodyMeasures: sortedBodyMeasures,
+    bodyTrend: bodyTrend,
     cleanProgressPhoto: cleanProgressPhoto,
     sortedProgressPhotos: sortedProgressPhotos,
     compareProgressPhotos: compareProgressPhotos,

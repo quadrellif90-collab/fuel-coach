@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.187.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.188.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -143,7 +143,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Settimana**: sola lettura, settimana scelta con frecce precedente/successiva, peso medio, sonno medio e aderenza al piano dai check-in, pasti registrati giorno per giorno, attività della settimana e idratazione media; il comando «Confronta con la settimana prima» accosta ai valori la differenza rispetto ai sette giorni prima, con una nota quando mancano dati in una delle due settimane; «Esporta settimana CSV» scarica i sette giorni con data, pasti registrati, peso, sonno, aderenza e idratazione (valori mancanti vuoti, intestazione anche senza dati); la nota settimanale del coach compare in sola lettura per la settimana scelta
 - **Diario**: ricerca in tre fonti, registrazione pasti, **pasto da foto, etichetta o menu o da voce** (l'assistente propone alimento, grammi, macro e confidenza, l'atleta corregge e conferma; la voce salvata riporta «stimata, non automatica» e la chiave AI è personale), **porzioni a occhio** (cucchiaio, tazza, palmo, manciata: grammi stimati senza bilancia e correggibili), **i miei piatti** (il piatto del ristorante si salva una volta e torna nella ricerca), idratazione, importazione da MyFitnessPal/Cronometer/Yazio, token per automazioni
 - **Training**: volume per sport, forma e fatica, servizi collegati, storico attività
-- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), BIA e test in sola lettura, traguardi
+- **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), **misure corporee personalizzate** (circonferenze come vita, fianchi, torace, braccio, coscia e polpaccio o voce libera, con unità cm/in e data, trend e differenza in cm senza interpretazioni cliniche automatiche), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
 - **Profilo**: dati, canali, **Avvisi su Telegram**, password, uscita
@@ -589,8 +589,9 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `GET /api/calendar/<token>.ics` | feed iCalendar del calendario di un atleta (pubblico, protetto dal token) |
 | `GET /api/channels/diagnostics` | verifica reale di email, Telegram e WhatsApp |
 | `GET /api/push/key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` | avvisi ad app chiusa (Web Push): chiave pubblica VAPID, sottoscrizione del browser e revoca, legate alla persona della sessione |
-| `GET /api/health/summary` | misure, esami, visite, infortuni e foto dei progressi dell'atleta |
+| `GET /api/health/summary` | misure, misure corporee, esami, visite, infortuni e foto dei progressi dell'atleta |
 | `POST /api/health/metrics`, `/blood`, `/visits`, `/injuries` | inserimento e modifica |
+| `POST /api/health/body-measures` · `DELETE /api/health/body-measures` | circonferenze corporee personalizzate con data, valore e unità (cm o in), con consenso ai dati di salute; trend e differenza in cm senza interpretazioni cliniche |
 | `POST /api/health/attachment`, `GET /api/attachments/:id` | allegati con link firmato |
 | `POST /api/health/progress-photo` | foto dei progressi con data e nota, con consenso ai dati di salute; allegato protetto visibile solo all'atleta e al suo staff |
 | `GET /api/calendar`, `POST/PUT/DELETE /api/calendar/events` | eventi e ricorrenze |
