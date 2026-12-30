@@ -40,6 +40,7 @@ const engagementBook = require('./engagement.js');
 const adaptationBook = require('./adaptation.js');
 const reportBook = require('./report.js');
 const ingestBook = require('./ingest.js');
+const idempotencyBook = require('./idempotency.js');
 const repairBook = require('./repair.js');
 const statusBook = require('./status.js');
 const secretsBook = require('./secrets.js');
@@ -67,7 +68,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.191.0';
+let APP_VERSION = '5.192.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1703,7 +1704,7 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   ['sessions', 'mfa', 'passkeys', 'ops', 'attachmentDeletes', 'assistantAccesses', 'assistantRequests',
-    'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes',
+    'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'idempotency',
     'aiProfiles', 'invites', 'providers', 'pushKeys', 'pushSubscriptions', 'adminProfile'].forEach(function (key) {
     delete out[key];
   });
@@ -3907,6 +3908,9 @@ function cleanupRemovedAthletes(previous) {
     ['mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
       if (Array.isArray(state[key])) state[key] = state[key].filter(function (row) { return !row || row.athleteId !== athlete.id; });
     });
+    if (Array.isArray(state.idempotency)) {
+      state.idempotency = state.idempotency.filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    }
   }
 }
 
@@ -4569,11 +4573,62 @@ async function api(req, res, pathname, searchParams) {
     if (!athlete) return sendJson(res, 401, { error: 'token non valido: generane uno nuovo dall’app' });
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
     const body = (await bodyJson(req)) || {};
+    const headerKey = idempotencyBook.readKey(req.headers['idempotency-key']);
+    const bodyRawKey = body && typeof body === 'object'
+      ? (body.idempotencyKey !== undefined ? body.idempotencyKey : body.idempotency_key)
+      : undefined;
+    const bodyKey = idempotencyBook.readKey(bodyRawKey);
+    if (headerKey.error) return sendJson(res, 400, { error: headerKey.error, code: 'idempotency-key-invalid' });
+    if (bodyKey.error) return sendJson(res, 400, { error: bodyKey.error, code: 'idempotency-key-invalid' });
+    if (headerKey.key && bodyKey.key && headerKey.key !== bodyKey.key) {
+      return sendJson(res, 400, { error: 'chiave di idempotenza diversa tra header e corpo', code: 'idempotency-key-mismatch' });
+    }
+    const idemKey = headerKey.key || bodyKey.key;
+    const cleanBody = Object.assign({}, body);
+    delete cleanBody.idempotencyKey;
+    delete cleanBody.idempotency_key;
 
     /* La normalizzazione delle voci esterne sta in ingest.js (puro, provato da
        test/ingest.test.js): qui si scrive nell'archivio e si salva. Le voci non
        valide si scartano e si contano, invece di far fallire l'invio. */
-    const cleanedIntake = ingestBook.clean(body, { today: today() });
+    const cleanedIntake = ingestBook.clean(cleanBody, { today: today() });
+    const requestFingerprint = idempotencyBook.fingerprint({
+      entries: cleanedIntake.entries,
+      water: cleanedIntake.water,
+      activities: cleanedIntake.activities
+    });
+    if (idemKey) {
+      const seen = idempotencyBook.lookup(state, {
+        scope: 'ingest', ownerId: athlete.id, key: idemKey, fingerprint: requestFingerprint, now: Date.now()
+      });
+      if (seen.status === 'conflict') {
+        audit({
+          role: 'atleta', user: athlete.id, action: 'ingest', target: athlete.id, ok: false, ip: clientIp(req),
+          meta: { idempotency: idemKey, outcome: 'conflict' }
+        });
+        state.updatedAt = Date.now();
+        try { await persist(); } catch (e) { /* la risposta resta il conflitto */ }
+        return sendJson(res, 409, { error: 'chiave di idempotenza già usata con un contenuto diverso', code: 'idempotency-conflict' });
+      }
+      if (seen.status === 'matched') {
+        const replay = seen.record.response && typeof seen.record.response === 'object'
+          ? seen.record.response
+          : { ok: true, entries: 0, water: 0, activities: 0 };
+        audit({
+          role: 'atleta', user: athlete.id, action: 'ingest', target: athlete.id, ok: true, ip: clientIp(req),
+          meta: {
+            entries: Number(replay.entries) || 0,
+            water: Number(replay.water) || 0,
+            activities: Number(replay.activities) || 0,
+            idempotency: idemKey,
+            outcome: 'replayed'
+          }
+        });
+        state.updatedAt = Date.now();
+        try { await persist(); } catch (e) { /* la risposta resta l’esito già registrato */ }
+        return sendJson(res, 200, replay);
+      }
+    }
     athlete.foodLog = Array.isArray(athlete.foodLog) ? athlete.foodLog : [];
     cleanedIntake.entries.forEach(function (entry) {
       athlete.foodLog.push(Object.assign({
@@ -4604,11 +4659,26 @@ async function api(req, res, pathname, searchParams) {
       activityCount = merged.added;
     }
 
+    const responseBody = { ok: true, entries: added, water: waterAdded, activities: activityCount };
+    const beforeIdempotency = Array.isArray(state.idempotency) ? state.idempotency.slice() : null;
+    if (idemKey) {
+      idempotencyBook.remember(state, {
+        scope: 'ingest', ownerId: athlete.id, athleteId: athlete.id, key: idemKey, fingerprint: requestFingerprint,
+        outcome: 'ok', response: responseBody, now: Date.now()
+      });
+    }
     athlete.integrations.ingest.lastUsedAt = Date.now();
     state.updatedAt = Date.now();
-    if (!(await persist())) return sendJson(res, 503, { error: 'dati ricevuti ma salvataggio non riuscito' });
-    audit({ role: 'atleta', user: athlete.id, action: 'ingest', target: athlete.id, ok: true, ip: clientIp(req), meta: { entries: added, water: waterAdded, activities: activityCount } });
-    return sendJson(res, 200, { ok: true, entries: added, water: waterAdded, activities: activityCount });
+    if (!(await persist())) {
+      if (beforeIdempotency) state.idempotency = beforeIdempotency;
+      else delete state.idempotency;
+      return sendJson(res, 503, { error: 'dati ricevuti ma salvataggio non riuscito' });
+    }
+    audit({
+      role: 'atleta', user: athlete.id, action: 'ingest', target: athlete.id, ok: true, ip: clientIp(req),
+      meta: Object.assign({ entries: added, water: waterAdded, activities: activityCount, outcome: 'ok' }, idemKey ? { idempotency: idemKey } : {})
+    });
+    return sendJson(res, 200, responseBody);
   }
 
   /* Password dell'accesso coach «storico»: ognuno cambia la **propria**
@@ -9641,7 +9711,7 @@ async function api(req, res, pathname, searchParams) {
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
     /* SEC-10: i bucket di sicurezza correnti non vengono né resuscitati da
        una copia vecchia né azzerati da una copia minimizzata. */
-    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog', 'assistantAccesses', 'assistantRequests', 'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
+    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog', 'assistantAccesses', 'assistantRequests', 'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'idempotency'].forEach(function (key) {
       if (state[key] !== undefined) restored[key] = JSON.parse(JSON.stringify(state[key]));
       else delete restored[key];
     });
@@ -9961,6 +10031,8 @@ const STATIC = {
      richiesta ricadeva su index.html e riceveva HTML al posto del testo. */
   '/robots.txt': ['robots.txt', 'text/plain; charset=utf-8'],
   '/SECURITY.md': ['SECURITY.md', 'text/markdown; charset=utf-8'],
+  /* Specifica OpenAPI 3.1 delle rotte pubbliche e MCP. */
+  '/openapi.json': ['openapi.json', 'application/json; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8']
 };
 

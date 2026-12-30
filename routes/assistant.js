@@ -16,6 +16,7 @@ const assistant = require('../assistant.js');
 const mcpOAuth = require('../mcp-oauth.js');
 const calendarBook = require('../calendar.js');
 const ingestBook = require('../ingest.js');
+const idempotencyBook = require('../idempotency.js');
 const nutritionBook = require('../nutrition.js');
 const productBook = require('../product.js');
 const recipeBook = require('../recipes.js');
@@ -218,6 +219,12 @@ function racePlanChanges(previous, next) {
   return changes;
 }
 
+const IDEMPOTENCY_ARG = {
+  type: 'string',
+  maxLength: idempotencyBook.MAX_KEY_LENGTH,
+  description: 'Chiave di idempotenza facoltativa (fino a ' + idempotencyBook.MAX_KEY_LENGTH + ' caratteri): un ritentativo con la stessa chiave non crea una seconda richiesta'
+};
+
 const TOOLS = [
   {
     name: 'get_plan',
@@ -346,7 +353,8 @@ const TOOLS = [
         kcal: { type: 'number', description: 'Calorie della porzione' },
         p: { type: 'number', description: 'Proteine in grammi (facoltativo)' },
         c: { type: 'number', description: 'Carboidrati in grammi (facoltativo)' },
-        fat: { type: 'number', description: 'Grassi in grammi (facoltativo)' }
+        fat: { type: 'number', description: 'Grassi in grammi (facoltativo)' },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       required: ['foodName', 'kcal'],
       additionalProperties: false
@@ -380,7 +388,8 @@ const TOOLS = [
         instructions: { type: 'string' },
         servings: { type: 'number' },
         prepMinutes: { type: 'number' },
-        tags: { type: 'array', items: { type: 'string' } }
+        tags: { type: 'array', items: { type: 'string' } },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       required: ['name', 'ingredients'],
       additionalProperties: false
@@ -394,7 +403,8 @@ const TOOLS = [
       type: 'object',
       properties: {
         day: { type: 'integer', minimum: 0, maximum: 6, description: 'Giorno della settimana, 0 = lunedì' },
-        load: { type: 'string', enum: nutritionBook.LOADS, description: 'Carico del giorno' }
+        load: { type: 'string', enum: nutritionBook.LOADS, description: 'Carico del giorno' },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       required: ['day', 'load'],
       additionalProperties: false
@@ -429,7 +439,8 @@ const TOOLS = [
         before: { type: 'string', description: 'Prima della partenza' },
         recovery: { type: 'string', description: 'Recupero' },
         note: { type: 'string', description: 'Indicazioni concordate' },
-        nutritionNote: { type: 'string', description: 'Nota nutrizionale' }
+        nutritionNote: { type: 'string', description: 'Nota nutrizionale' },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       additionalProperties: false
     }
@@ -445,7 +456,8 @@ const TOOLS = [
         type: { type: 'string', enum: calendarBook.TYPES.map(function (t) { return t.key; }), description: 'Tipo di evento (facoltativo; senza, allenamento)' },
         date: { type: 'string', description: 'Data AAAA-MM-GG' },
         time: { type: 'string', description: 'Ora di inizio HH:MM (facoltativa; senza, 08:00)' },
-        minutes: { type: 'number', description: 'Durata in minuti (facoltativa)' }
+        minutes: { type: 'number', description: 'Durata in minuti (facoltativa)' },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       required: ['title', 'date'],
       additionalProperties: false
@@ -461,7 +473,8 @@ const TOOLS = [
         id: { type: 'string', description: 'Identificativo dell’evento (facoltativo; con la data sceglie la seduta)' },
         date: { type: 'string', description: 'Data dell’occorrenza AAAA-MM-GG' },
         time: { type: 'string', description: 'Ora di inizio HH:MM (serve senza identificativo)' },
-        title: { type: 'string', description: 'Titolo della seduta (serve senza identificativo)' }
+        title: { type: 'string', description: 'Titolo della seduta (serve senza identificativo)' },
+        idempotencyKey: IDEMPOTENCY_ARG
       },
       required: ['date'],
       additionalProperties: false
@@ -1049,19 +1062,80 @@ function notifyCallErrors(ctx, athlete, access, now) {
   });
 }
 
-async function requestWrite(ctx, athlete, access, kind, payload) {
+function writeAuditEntry(ctx, entry) {
+  if (typeof ctx.auditEntry === 'function') return ctx.auditEntry(entry);
+  if (typeof ctx.audit === 'function') { ctx.audit(entry.action, entry.target, entry.meta); return null; }
+  return null;
+}
+
+async function requestWrite(ctx, athlete, access, kind, payload, idempotencyKey) {
+  const key = String(idempotencyKey || '');
+  const fingerprint = key ? idempotencyBook.fingerprint({ kind: kind, payload: payload }) : '';
+  const requester = String(access.label || '');
+  if (key) {
+    const seen = idempotencyBook.lookup(ctx.state, {
+      scope: 'mcp', ownerId: access.id, key: key, fingerprint: fingerprint, now: Date.now()
+    });
+    if (seen.status === 'conflict') {
+      writeAuditEntry(ctx, {
+        role: 'assistente',
+        user: requester,
+        action: 'assistant.request',
+        target: athlete.id,
+        ip: ctx.ip || '',
+        ok: false,
+        meta: { kind: kind, requester: requester, access: access.id, idempotency: key, outcome: 'conflict' }
+      });
+      return { error: 'chiave di idempotenza già usata con una richiesta diversa', code: 'idempotency-conflict' };
+    }
+    if (seen.status === 'matched') {
+      const stored = seen.record.response && typeof seen.record.response === 'object'
+        ? seen.record.response
+        : { ok: true };
+      writeAuditEntry(ctx, {
+        role: 'assistente',
+        user: requester,
+        action: 'assistant.request',
+        target: athlete.id,
+        ip: ctx.ip || '',
+        ok: true,
+        meta: {
+          kind: kind, requester: requester, access: access.id,
+          request: stored.request && stored.request.id ? stored.request.id : '',
+          idempotency: key, outcome: 'replayed'
+        }
+      });
+      return { payload: stored };
+    }
+  }
   const beforeRequests = JSON.parse(JSON.stringify(ctx.state.assistantRequests || []));
   const beforeNotifications = Array.isArray(ctx.state.notifications) ? ctx.state.notifications.slice() : null;
+  const beforeIdempotency = Array.isArray(ctx.state.idempotency) ? ctx.state.idempotency.slice() : null;
   const made = assistant.createRequest(ctx.state, access, kind, payload, Date.now());
   if (made.error) {
     return { error: made.error, status: made.status, retryAfter: made.retryAfter, code: made.code };
   }
-  const requester = String(access.label || '');
   const notice = notifyAssistantRequest(ctx, athlete, access, made.request);
+  const responsePayload = {
+    ok: true,
+    request: made.request,
+    notified: !!notice,
+    message: 'Richiesta registrata: la modifica entra solo dopo la conferma dell’atleta nell’app.'
+  };
+  if (key) {
+    idempotencyBook.remember(ctx.state, {
+      scope: 'mcp', ownerId: access.id, athleteId: athlete.id, key: key, fingerprint: fingerprint,
+      outcome: 'ok', response: responsePayload, now: Date.now()
+    });
+  }
+  const meta = { kind: kind, requester: requester, access: access.id, request: made.request.id, outcome: 'ok' };
+  if (key) meta.idempotency = key;
   const saved = await commit(ctx, function () {
     ctx.state.assistantRequests = beforeRequests;
     if (beforeNotifications) ctx.state.notifications = beforeNotifications;
     else delete ctx.state.notifications;
+    if (beforeIdempotency) ctx.state.idempotency = beforeIdempotency;
+    else delete ctx.state.idempotency;
   }, {
     role: 'assistente',
     user: requester,
@@ -1069,20 +1143,13 @@ async function requestWrite(ctx, athlete, access, kind, payload) {
     target: athlete.id,
     ip: ctx.ip || '',
     ok: true,
-    meta: { kind: kind, requester: requester, access: access.id, request: made.request.id }
+    meta: meta
   });
   if (!saved) return { error: 'salvataggio non riuscito: richiesta non registrata, riprova' };
-  return {
-    payload: {
-      ok: true,
-      request: made.request,
-      notified: !!notice,
-      message: 'Richiesta registrata: la modifica entra solo dopo la conferma dell’atleta nell’app.'
-    }
-  };
+  return { payload: responsePayload };
 }
 
-async function callTool(ctx, athlete, access, name, args) {
+async function callTool(ctx, athlete, access, name, args, idempotencyKey) {
   const input = args && typeof args === 'object' ? args : {};
 
   if (name === 'get_plan') {
@@ -1405,13 +1472,13 @@ async function callTool(ctx, athlete, access, name, args) {
     const cleaned = ingestBook.clean({ entries: [input] }, { today: ctx.today });
     if (!cleaned.entries.length) return { error: 'voce del diario non valida: kcal deve essere un numero maggiore o uguale a zero' };
     const entry = Object.assign({}, cleaned.entries[0], { source: 'assistente' });
-    return await requestWrite(ctx, athlete, access, 'diary', entry);
+    return await requestWrite(ctx, athlete, access, 'diary', entry, idempotencyKey);
   }
 
   if (name === 'request_recipe') {
     const cleaned = ctx.cleanRecipeInput(input, ctx.state.foods);
     if (cleaned.error) return { error: cleaned.error };
-    return await requestWrite(ctx, athlete, access, 'recipe', cleaned.recipe);
+    return await requestWrite(ctx, athlete, access, 'recipe', cleaned.recipe, idempotencyKey);
   }
 
   if (name === 'request_plan_change') {
@@ -1424,7 +1491,7 @@ async function callTool(ctx, athlete, access, name, args) {
     return await requestWrite(ctx, athlete, access, 'plan', {
       index: Number(input.day),
       load: String(input.load)
-    });
+    }, idempotencyKey);
   }
 
   if (name === 'request_race_change') {
@@ -1451,7 +1518,7 @@ async function callTool(ctx, athlete, access, name, args) {
       version: Number(target.version) || 0,
       previous: racePlanView(target),
       plan: cleaned.value
-    });
+    }, idempotencyKey);
   }
 
   if (name === 'request_calendar_event') {
@@ -1487,7 +1554,7 @@ async function callTool(ctx, athlete, access, name, args) {
       date: cleaned.event.startDate,
       time: cleaned.event.time,
       minutes: cleaned.event.minutes
-    });
+    }, idempotencyKey);
   }
 
   if (name === 'request_calendar_done') {
@@ -1543,7 +1610,7 @@ async function callTool(ctx, athlete, access, name, args) {
       date: date,
       title: String(occ.title || ''),
       time: String(occ.time || '')
-    });
+    }, idempotencyKey);
   }
 
   return { error: 'strumento sconosciuto: ' + name };
@@ -1726,8 +1793,34 @@ async function mcpHandle(ctx) {
       rollbackRate();
       return await finish(200, rpcErrorPayload(id, -32003, 'scope ' + tool.scope + ' richiesto per questo accesso'), true);
     }
-    const args = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
-    const result = await callTool(ctx, athlete, access, name, args);
+    const rawArgs = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
+    const args = Object.assign({}, rawArgs);
+    let idempotencyKey = '';
+    if (/:write$/.test(String(tool.scope || ''))) {
+      const headers = (ctx.req && ctx.req.headers) || {};
+      const headerRaw = headers['idempotency-key'];
+      const argRaw = rawArgs.idempotencyKey !== undefined ? rawArgs.idempotencyKey : rawArgs.idempotency_key;
+      const fromHeader = idempotencyBook.readKey(headerRaw);
+      const fromArg = idempotencyBook.readKey(argRaw);
+      let keyError = fromHeader.error || fromArg.error;
+      if (!keyError && fromHeader.key && fromArg.key && fromHeader.key !== fromArg.key) {
+        keyError = 'chiave di idempotenza diversa tra header e argomenti';
+      }
+      if (keyError) {
+        assistant.recordCall(access, name, 'error', now);
+        notifyCallErrors(ctx, athlete, access, now);
+        rollbackRate();
+        return await finish(200, {
+          jsonrpc: '2.0',
+          id: hasId ? id : null,
+          result: { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: keyError, code: 'idempotency-key-invalid' }) }] }
+        }, true);
+      }
+      idempotencyKey = fromHeader.key || fromArg.key;
+    }
+    delete args.idempotencyKey;
+    delete args.idempotency_key;
+    const result = await callTool(ctx, athlete, access, name, args, idempotencyKey);
     if (result.error) {
       if (result.status === 429) {
         /* Richiesta respinta dal tetto: non consuma le chiamate al minuto,
@@ -1746,10 +1839,12 @@ async function mcpHandle(ctx) {
       assistant.recordCall(access, name, 'error', now);
       notifyCallErrors(ctx, athlete, access, now);
       rollbackRate();
+      const errorPayload = { error: result.error };
+      if (result.code) errorPayload.code = result.code;
       return await finish(200, {
         jsonrpc: '2.0',
         id: hasId ? id : null,
-        result: { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: result.error }) }] }
+        result: { isError: true, content: [{ type: 'text', text: JSON.stringify(errorPayload) }] }
       }, true);
     }
     assistant.recordCall(access, name, 'ok', now);

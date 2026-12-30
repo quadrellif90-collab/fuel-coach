@@ -4,6 +4,11 @@ Le automazioni che non passano dal browser (Health Auto Export, IFTTT, uno scrip
 personale) scrivono nel diario con un **token personale**, senza accedere come
 l'atleta.
 
+La specifica **OpenAPI 3.1** delle rotte pubbliche, dell’ingest, del server MCP
+e di OAuth 2.1 è nel file `openapi.json` della radice ed è servita a
+`/openapi.json`: contiene schemi, esempi, codici di errore e i limiti del
+codice, compresi quelli di idempotenza. Il documento è pubblico e senza sessione.
+
 ## Autenticazione
 
 1. L'atleta apre **Diario → Token per automazioni → Genera**.
@@ -69,6 +74,19 @@ Le voci conservate sono al massimo **800**.
 I tre numeri sono le voci **aggiunte adesso**, non il totale del diario: le voci
 già presenti non si contano due volte.
 
+### Idempotenza
+
+`POST /api/ingest` accetta l’header `Idempotency-Key` (oppure `idempotencyKey`
+o `idempotency_key` nel corpo): da 1 a 80 caratteri senza caratteri di
+controllo, valido 24 ore. Un ritentativo con la stessa chiave e lo stesso
+contenuto restituisce la stessa risposta senza aggiungere di nuovo voci; la
+stessa chiave con un contenuto diverso risponde `409` con codice
+`idempotency-conflict`, una chiave non valida `400` con
+`idempotency-key-invalid`. Il registro delle operazioni riporta la chiave
+(`idempotency`) e l’esito (`outcome`: `ok`, `replayed` o `conflict`). I record
+di idempotenza non escono nello stato letto dal browser e spariscono con la
+cancellazione dell’atleta.
+
 ## Errori
 
 | Stato | Significato | Cosa fare |
@@ -120,6 +138,17 @@ Il server MCP risponde a `POST /api/mcp` in JSON-RPC 2.0 (metodi `initialize`,
 il cookie di sessione; un token sbagliato o revocato risponde `401`. Ogni
 strumento legge o chiede solo dentro lo scope e solo per l'atleta dell'accesso:
 non vede altri atleti né le ricette private di altri.
+
+Gli strumenti di scrittura (`request_diary_entry`, `request_recipe`,
+`request_plan_change`, `request_race_change`, `request_calendar_event`,
+`request_calendar_done`) accettano l’argomento `idempotencyKey` (alias
+`idempotency_key`) oppure l’header `Idempotency-Key` con le stesse regole
+dell’ingest: stessa chiave e stesso contenuto non creano una seconda richiesta
+e restituiscono la prima, contenuto diverso dà l’errore
+`idempotency-conflict`, chiave non valida `idempotency-key-invalid`. Il registro
+`assistant.request` riporta `idempotency` e `outcome` (`ok`, `replayed` o
+`conflict`); la chiave vale 24 ore per quell’accesso e i record sono rimossi con
+l’atleta.
 
 Con `initialize` il client MCP può dichiarare nome e versione (`clientInfo`): il
 server li salva accorciati sull'accesso (nome fino a 60 caratteri, versione fino

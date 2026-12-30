@@ -71,6 +71,11 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   del token resta solo l’impronta SHA-256 e il valore pieno compare soltanto
   nella risposta del token, mai nel registro. Revoca, scadenza e cancellazione
   dell’account tolgono richieste, codici e accessi.
+- L’**idempotenza delle scritture esterne** conserva per 24 ore, nell’archivio,
+  la chiave scelta dal client, l’impronta del contenuto e la risposta già data
+  (per ingest e strumenti MCP di scrittura), così un ritentativo non duplica la
+  scrittura. I record sono nascosti allo stato letto dal browser e vengono
+  rimossi con la cancellazione dell’atleta.
 - Il codice monouso per collegare Telegram scade dopo 15 minuti e viene
   cancellato appena usato.
 - Il **link di invito** per scegliere la password vale 72 ore, si usa una sola

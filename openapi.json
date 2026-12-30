@@ -1,0 +1,2465 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fuel Coach API",
+    "version": "5.192.0",
+    "summary": "Rotte pubbliche, scritture esterne e server MCP di Fuel Coach",
+    "description": "Specifica OpenAPI 3.1 delle rotte pubbliche, dell’ingest con token personale, del server MCP con OAuth 2.1 e delle scritture esterne. Le scritture esterne (POST /api/ingest e gli strumenti MCP di scrittura) accettano una chiave di idempotenza: un ritentativo con la stessa chiave e lo stesso contenuto non duplica la scrittura e restituisce l’esito già registrato; il registro delle operazioni ne riporta chiave ed esito. I limiti sono descritti nelle singole operazioni e riepilogati in x-limits.",
+    "contact": {
+      "name": "Francesco Quadrelli"
+    },
+    "license": {
+      "name": "Proprietario — uso concesso, non ceduto"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "L’installazione corrente (l’origine pubblica del servizio)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Pubblico",
+      "description": "Rotte senza sessione e senza token"
+    },
+    {
+      "name": "Automazioni",
+      "description": "Scritture esterne con token personale dell’atleta"
+    },
+    {
+      "name": "MCP",
+      "description": "Server MCP JSON-RPC 2.0 per assistenti e partner"
+    },
+    {
+      "name": "OAuth",
+      "description": "Autorizzazione OAuth 2.1 con PKCE S256 per il server MCP"
+    }
+  ],
+  "x-limits": {
+    "idempotency": {
+      "header": "Idempotency-Key",
+      "mcpArgument": "idempotencyKey",
+      "maxKeyLength": 80,
+      "ttlHours": 24,
+      "maxRecords": 1000,
+      "scopes": [
+        "POST /api/ingest",
+        "strumenti MCP di scrittura (request_diary_entry, request_recipe, request_plan_change, request_race_change, request_calendar_event, request_calendar_done)"
+      ]
+    },
+    "ingest": {
+      "entriesPerRequest": 200,
+      "waterPerRequest": 60,
+      "activitiesPerRequest": 50,
+      "storedDiaryEntries": 2000,
+      "storedWaterRows": 800
+    },
+    "mcp": {
+      "callsPerMinute": 30,
+      "dailyLimitOptions": [
+        100,
+        500,
+        2000
+      ],
+      "defaultDailyLimit": 500,
+      "pendingLimitOptions": [
+        10,
+        20,
+        50
+      ],
+      "defaultPendingLimit": 20,
+      "requestExpiryDays": 7,
+      "callLogEntries": 20,
+      "maxActiveAccesses": 20,
+      "maxAccessLabelLength": 60
+    },
+    "oauth": {
+      "codeChallengeMethods": [
+        "S256"
+      ],
+      "authorizationRequestTtlSeconds": 600,
+      "authorizationCodeTtlSeconds": 300,
+      "maxRedirectUris": 5,
+      "maxClients": 200,
+      "maxPendingRequests": 100,
+      "maxAuthCodes": 300,
+      "accessExpiryDays": [
+        30,
+        90,
+        365
+      ],
+      "refreshTokens": false
+    },
+    "http": {
+      "maxBodyBytes": 4194304
+    }
+  },
+  "x-mcp-tools": [
+    {
+      "name": "get_plan",
+      "scope": "plan:read",
+      "write": false
+    },
+    {
+      "name": "get_diary",
+      "scope": "diary:read",
+      "write": false
+    },
+    {
+      "name": "get_calendar",
+      "scope": "calendar:read",
+      "write": false
+    },
+    {
+      "name": "get_checkins",
+      "scope": "checkin:read",
+      "write": false
+    },
+    {
+      "name": "get_activities",
+      "scope": "activities:read",
+      "write": false
+    },
+    {
+      "name": "get_tests",
+      "scope": "tests:read",
+      "write": false
+    },
+    {
+      "name": "get_shopping_list",
+      "scope": "shopping:read",
+      "write": false
+    },
+    {
+      "name": "list_recipes",
+      "scope": "recipes:read",
+      "write": false
+    },
+    {
+      "name": "get_race_plan",
+      "scope": "race:read",
+      "write": false
+    },
+    {
+      "name": "request_diary_entry",
+      "scope": "diary:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "request_recipe",
+      "scope": "recipes:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "request_plan_change",
+      "scope": "plan:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "request_race_change",
+      "scope": "race:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "request_calendar_event",
+      "scope": "calendar:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "request_calendar_done",
+      "scope": "calendar:write",
+      "write": true,
+      "idempotency": true
+    },
+    {
+      "name": "list_requests",
+      "scope": "",
+      "write": false
+    }
+  ],
+  "paths": {
+    "/api/license": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Licenza del programma",
+        "description": "Pubblica e senza dati dell’archivio: dice software, versione, titolare e dove leggere i termini.",
+        "responses": {
+          "200": {
+            "description": "Licenza e versione del servizio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLicense"
+                },
+                "examples": {
+                  "licenza": {
+                    "summary": "Licenza proprietaria",
+                    "value": {
+                      "software": "Fuel Coach",
+                      "version": "5.192.0",
+                      "license": "Proprietary",
+                      "holder": "Francesco Quadrelli",
+                      "year": 2026,
+                      "rights": "Tutti i diritti riservati. Uso concesso, non ceduto.",
+                      "terms": "/LICENSE",
+                      "contact": "quadrellif90-collab"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ping": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Stato pubblico del servizio",
+        "description": "Risponde senza sessione con versione e ora; tiene sveglio il lavoro periodico del servizio.",
+        "responses": {
+          "200": {
+            "description": "Il servizio è vivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPing"
+                },
+                "examples": {
+                  "ping": {
+                    "summary": "Risposta di ping",
+                    "value": {
+                      "ok": true,
+                      "version": "5.192.0",
+                      "time": 1767225600000
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Condizioni d’uso e informativa privacy",
+        "description": "Pubblica: versione delle condizioni, testo sintetico e collegamenti ai documenti.",
+        "responses": {
+          "200": {
+            "description": "Condizioni e documenti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTerms"
+                },
+                "examples": {
+                  "condizioni": {
+                    "summary": "Condizioni in uso",
+                    "value": {
+                      "version": "2026-01",
+                      "terms": "Condizioni d'uso: uso personale dell'applicazione, dati dell'atleta visibili al coach che lo segue.",
+                      "privacy": "Informativa privacy: dati di nutrizione, allenamento e salute conservati nell'archivio; puoi esportarli o chiederne la cancellazione.",
+                      "documents": {
+                        "privacy": "/PRIVACY.md",
+                        "license": "/LICENSE"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/theme": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Colori del sito",
+        "description": "Pubblica: la tavolozza normalizzata serve alla pagina di accesso prima del login.",
+        "responses": {
+          "200": {
+            "description": "Tavolozza normalizzata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTheme"
+                },
+                "examples": {
+                  "tema": {
+                    "summary": "Tavolozza predefinita",
+                    "value": {
+                      "theme": {
+                        "cream": "#F2E8D5",
+                        "red": "#A62C21",
+                        "charcoal": "#13253A"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Sonda di salute del processo",
+        "description": "Risponde 200 appena il processo ascolta, anche mentre l’archivio carica; ready diventa vero a caricamento finito.",
+        "responses": {
+          "200": {
+            "description": "Processo vivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                },
+                "examples": {
+                  "pronto": {
+                    "summary": "Archivio pronto",
+                    "value": {
+                      "ok": true,
+                      "version": "5.192.0",
+                      "ready": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Sonda di prontezza",
+        "description": "Risponde 200 quando archivio, lavoro periodico e copia di sicurezza sono in ordine, altrimenti 503.",
+        "responses": {
+          "200": {
+            "description": "Servizio pronto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyStatus"
+                },
+                "examples": {
+                  "pronto": {
+                    "value": {
+                      "ok": true,
+                      "ready": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio non pronto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/opsz": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Stato operativo del servizio",
+        "description": "Pubblica: lavoro periodico, copia di sicurezza, copia recente, istantanea, memoria dell’istanza e sonde.",
+        "responses": {
+          "200": {
+            "description": "Servizio operativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "operativo": {
+                    "summary": "Tutto in ordine",
+                    "value": {
+                      "ok": true,
+                      "ready": true,
+                      "cron": true,
+                      "backup": true,
+                      "backupRecent": true,
+                      "memory": {
+                        "rssMb": 96,
+                        "heapUsedMb": 13,
+                        "thresholdMb": 256,
+                        "over": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Qualcosa non è in ordine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Questa specifica OpenAPI 3.1",
+        "description": "Pubblica: il documento OpenAPI 3.1 delle rotte pubbliche e MCP, servito come JSON.",
+        "responses": {
+          "200": {
+            "description": "Documento OpenAPI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/security.txt": {
+      "get": {
+        "tags": [
+          "Pubblico"
+        ],
+        "summary": "Recapito di sicurezza",
+        "description": "Pubblica: il recapito scelto dall’amministratore o quello dell’ambiente, in formato RFC 9116. Senza recapito lo dice.",
+        "responses": {
+          "200": {
+            "description": "Testo security.txt",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "recapito": {
+                    "summary": "Recapito configurato",
+                    "value": "Contact: mailto:sicurezza@example.org\nExpires: 2027-12-31T00:00:00.000Z\nPreferred-Languages: it\n"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ingest": {
+      "post": {
+        "tags": [
+          "Automazioni"
+        ],
+        "summary": "Scrive diario, acqua e attività da un servizio esterno",
+        "description": "Il token personale dell’atleta (Bearer) identifica l’atleta; il corpo è JSON e le voci non valide si scartano e si contano. Limiti per invio: 200 voci di diario, 60 d’acqua e 50 attività; in archivio restano 2000 voci di diario e 800 d’acqua. Con Idempotency-Key (header) o idempotencyKey/idempotency_key nel corpo, un ritentativo con lo stesso contenuto restituisce lo stesso esito senza duplicare; la stessa chiave con un contenuto diverso risponde 409 idempotency-conflict. La chiave vale 24 ore, al massimo 80 caratteri; il registro annota esito e chiave.",
+        "security": [
+          {
+            "ingestToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestRequest"
+              },
+              "examples": {
+                "invio": {
+                  "summary": "Diario, acqua e attività",
+                  "value": {
+                    "entries": [
+                      {
+                        "date": "2026-03-05",
+                        "meal": "Pranzo",
+                        "foodName": "Pasta al pomodoro",
+                        "kcal": 620,
+                        "p": 20,
+                        "c": 100,
+                        "fat": 12
+                      }
+                    ],
+                    "water": [
+                      {
+                        "date": "2026-03-05",
+                        "amount": 500
+                      }
+                    ],
+                    "activities": [
+                      {
+                        "id": "garmin_1",
+                        "date": "2026-03-05",
+                        "name": "Giro",
+                        "duration": 90,
+                        "distance": 45
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voci aggiunte adesso; a un ritentativo conchiuso con la stessa chiave tornano le stesse cifre",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResult"
+                },
+                "examples": {
+                  "primo invio": {
+                    "summary": "Voci aggiunte",
+                    "value": {
+                      "ok": true,
+                      "entries": 1,
+                      "water": 1,
+                      "activities": 1
+                    }
+                  },
+                  "ritentativo": {
+                    "summary": "Stessa risposta, nessuna voce nuova",
+                    "value": {
+                      "ok": true,
+                      "entries": 1,
+                      "water": 1,
+                      "activities": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chiave di idempotenza non valida o diversa tra header e corpo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "chiave non valida": {
+                    "value": {
+                      "error": "chiave di idempotenza non valida: usa da 1 a 80 caratteri senza caratteri di controllo",
+                      "code": "idempotency-key-invalid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token personale assente o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "senza token": {
+                    "value": {
+                      "error": "serve il token personale nell’header Authorization"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Archivio in caricamento, oppure stessa chiave di idempotenza con contenuto diverso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "conflitto": {
+                    "value": {
+                      "error": "chiave di idempotenza già usata con un contenuto diverso",
+                      "code": "idempotency-conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dati ricevuti ma salvataggio non riuscito: rimandare la richiesta con la stessa chiave",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mcp": {
+      "post": {
+        "tags": [
+          "MCP"
+        ],
+        "summary": "Server MCP JSON-RPC 2.0",
+        "description": "Accetta initialize, ping, tools/list, tools/call e notifications/* con Authorization: Bearer. Il token è quello di un accesso dell’atleta (fc_as_…) oppure OAuth 2.1 (stessa forma); ogni strumento legge o chiede solo dentro gli scope concessi e solo per l’atleta dell’accesso. Le scritture sono richieste da confermare nell’app; un ritentativo degli strumenti di scrittura con la stessa chiave (header Idempotency-Key o argomento idempotencyKey/idempotency_key) restituisce la stessa richiesta senza duplicati, mentre la stessa chiave con contenuti diversi dà l’errore idempotency-conflict. Tetti: 30 chiamate al minuto e 100, 500 o 2000 al giorno (predefinito 500); richieste in attesa 10, 20 o 50 (predefinito 20); una richiesta in attesa scade dopo 7 giorni. Sul 401 WWW-Authenticate indica i metadati OAuth 2.1.",
+        "security": [
+          {
+            "mcpAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonRpcRequest"
+              },
+              "examples": {
+                "initialize": {
+                  "summary": "Apertura della sessione MCP",
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                      "protocolVersion": "2025-06-18",
+                      "capabilities": {},
+                      "clientInfo": {
+                        "name": "Claude",
+                        "version": "1.0"
+                      }
+                    }
+                  }
+                },
+                "tools/list": {
+                  "summary": "Elenco degli strumenti concessi",
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/list"
+                  }
+                },
+                "tools/call scrittura": {
+                  "summary": "Richiesta di scrittura idempotente",
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                      "name": "request_diary_entry",
+                      "arguments": {
+                        "date": "2026-12-27",
+                        "meal": "Colazione",
+                        "foodName": "Avena",
+                        "kcal": 300,
+                        "idempotencyKey": "richiesta-2026-12-27-001"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Risposta JSON-RPC 2.0: result per una chiamata riuscita, error per una richiesta non valida o fuori scope; un errore di uno strumento è result con isError true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/JsonRpcSuccess"
+                    },
+                    {
+                      "$ref": "#/components/schemas/JsonRpcError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "initialize": {
+                    "summary": "Risposta initialize",
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": 1,
+                      "result": {
+                        "protocolVersion": "2025-06-18",
+                        "capabilities": {
+                          "tools": {
+                            "listChanged": false
+                          }
+                        },
+                        "serverInfo": {
+                          "name": "fuel-coach",
+                          "version": "5.192.0"
+                        },
+                        "instructions": "Accesso limitato agli scope di questo atleta. Le scritture sono richieste da confermare nell’app: senza conferma non cambiano diario, ricette, piano o piano gara."
+                      }
+                    }
+                  },
+                  "tools/list": {
+                    "summary": "Elenco degli strumenti",
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": 2,
+                      "result": {
+                        "tools": [
+                          {
+                            "name": "get_plan",
+                            "description": "Legge il piano di allenamento e nutrizionale di oggi e della settimana dell’atleta: carico, schema e modalità. Non vede altri atleti.",
+                            "inputSchema": {
+                              "type": "object",
+                              "properties": {
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "tools/call scrittura": {
+                    "summary": "Richiesta registrata",
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": 3,
+                      "result": {
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "{\"ok\":true,\"request\":{\"id\":\"ar_esempio\",\"accessId\":\"aa_esempio\",\"requester\":\"Claude\",\"kind\":\"diary\",\"status\":\"in-attesa\"},\"notified\":true,\"message\":\"Richiesta registrata: la modifica entra solo dopo la conferma dell’atleta nell’app.\"}"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "errore strumento": {
+                    "summary": "Chiave di idempotenza in conflitto",
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": 4,
+                      "result": {
+                        "isError": true,
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "{\"error\":\"chiave di idempotenza già usata con una richiesta diversa\",\"code\":\"idempotency-conflict\"}"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta JSON-RPC non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonRpcError"
+                },
+                "examples": {
+                  "non valida": {
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": null,
+                      "error": {
+                        "code": -32600,
+                        "message": "richiesta JSON-RPC non valida"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token assente, non valido, revocato, sospeso o scaduto; l’header indica i metadati della risorsa protetta",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "Indica dove chiedere il token OAuth 2.1",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer resource_metadata=\"https://fuel-coach.example/.well-known/oauth-protected-resource\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "senza token": {
+                    "value": {
+                      "error": "serve il token dell’accesso nell’header Authorization"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo diverso da POST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Archivio in caricamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tetto di chiamate MCP al minuto o al giorno, oppure tetto delle richieste in attesa, raggiunto",
+            "headers": {
+              "Retry-After": {
+                "description": "Secondi da aspettare",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonRpcError"
+                },
+                "examples": {
+                  "tetto": {
+                    "value": {
+                      "jsonrpc": "2.0",
+                      "id": 5,
+                      "error": {
+                        "code": -32029,
+                        "message": "tetto di chiamate MCP raggiunto: riprova tra 60 secondi"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Salvataggio non riuscito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Metadati della risorsa protetta MCP",
+        "description": "RFC 9728: indica la risorsa /api/mcp, il server di autorizzazione e gli scope supportati.",
+        "responses": {
+          "200": {
+            "description": "Metadati della risorsa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedResourceMetadata"
+                },
+                "examples": {
+                  "metadati": {
+                    "value": {
+                      "resource": "https://fuel-coach.example/api/mcp",
+                      "authorization_servers": [
+                        "https://fuel-coach.example"
+                      ],
+                      "scopes_supported": [
+                        "plan:read",
+                        "diary:read",
+                        "checkin:read",
+                        "activities:read",
+                        "tests:read",
+                        "shopping:read",
+                        "calendar:read",
+                        "recipes:read",
+                        "race:read",
+                        "plan:write",
+                        "diary:write",
+                        "recipes:write",
+                        "race:write",
+                        "calendar:write"
+                      ],
+                      "bearer_methods_supported": [
+                        "header"
+                      ],
+                      "resource_name": "Fuel Coach MCP"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource/api/mcp": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Metadati della risorsa protetta MCP (forma con percorso)",
+        "description": "Stessa risposta di /.well-known/oauth-protected-resource per i client che seguono il percorso della risorsa.",
+        "responses": {
+          "200": {
+            "description": "Metadati della risorsa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedResourceMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Metadati del server di autorizzazione OAuth 2.1",
+        "description": "Endpoint di autorizzazione, token, registrazione e revoca; solo authorization_code con PKCE S256; nessun refresh token.",
+        "responses": {
+          "200": {
+            "description": "Metadati del server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationServerMetadata"
+                },
+                "examples": {
+                  "metadati": {
+                    "value": {
+                      "issuer": "https://fuel-coach.example",
+                      "authorization_endpoint": "https://fuel-coach.example/oauth/authorize",
+                      "token_endpoint": "https://fuel-coach.example/oauth/token",
+                      "registration_endpoint": "https://fuel-coach.example/oauth/register",
+                      "revocation_endpoint": "https://fuel-coach.example/oauth/revoke",
+                      "response_types_supported": [
+                        "code"
+                      ],
+                      "grant_types_supported": [
+                        "authorization_code"
+                      ],
+                      "token_endpoint_auth_methods_supported": [
+                        "none",
+                        "client_secret_post",
+                        "client_secret_basic"
+                      ],
+                      "revocation_endpoint_auth_methods_supported": [
+                        "none",
+                        "client_secret_post",
+                        "client_secret_basic"
+                      ],
+                      "code_challenge_methods_supported": [
+                        "S256"
+                      ],
+                      "scopes_supported": [
+                        "plan:read",
+                        "diary:read",
+                        "checkin:read",
+                        "activities:read",
+                        "tests:read",
+                        "shopping:read",
+                        "calendar:read",
+                        "recipes:read",
+                        "race:read",
+                        "plan:write",
+                        "diary:write",
+                        "recipes:write",
+                        "race:write",
+                        "calendar:write"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-authorization-server/api/mcp": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Metadati del server di autorizzazione OAuth 2.1 (forma con percorso)",
+        "description": "Stessa risposta di /.well-known/oauth-authorization-server per i client che seguono il percorso della risorsa.",
+        "responses": {
+          "200": {
+            "description": "Metadati del server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationServerMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/register": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Registrazione dinamica del client OAuth",
+        "description": "RFC 7591: client pubblico (none) o riservato (client_secret_post, client_secret_basic); da 1 a 5 redirect_uris https oppure http solo su localhost o 127.0.0.1, senza frammento né credenziali. Il segreto, per un client riservato, si vede solo alla registrazione e in archivio resta la sua impronta.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientRegistrationRequest"
+              },
+              "examples": {
+                "client pubblico": {
+                  "summary": "Client pubblico per un assistente",
+                  "value": {
+                    "client_name": "Claude",
+                    "redirect_uris": [
+                      "https://client.example/cb"
+                    ],
+                    "token_endpoint_auth_method": "none"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Client registrato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRegistrationResponse"
+                },
+                "examples": {
+                  "pubblico": {
+                    "value": {
+                      "client_id": "mcp_esempio",
+                      "client_id_issued_at": 1767225600,
+                      "client_name": "Claude",
+                      "redirect_uris": [
+                        "https://client.example/cb"
+                      ],
+                      "grant_types": [
+                        "authorization_code"
+                      ],
+                      "response_types": [
+                        "code"
+                      ],
+                      "token_endpoint_auth_method": "none",
+                      "scope": ""
+                    }
+                  },
+                  "riservato": {
+                    "summary": "Con segreto mostrato una volta",
+                    "value": {
+                      "client_id": "mcp_esempio",
+                      "client_id_issued_at": 1767225600,
+                      "client_name": "Partner",
+                      "redirect_uris": [
+                        "https://partner.example/oauth"
+                      ],
+                      "grant_types": [
+                        "authorization_code"
+                      ],
+                      "response_types": [
+                        "code"
+                      ],
+                      "token_endpoint_auth_method": "client_secret_post",
+                      "scope": "",
+                      "client_secret": "mcp_s_esempio",
+                      "client_secret_expires_at": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Metadati del client non validi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo non consentito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Archivio in caricamento o salvataggio non riuscito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Pagina di consenso dell’atleta",
+        "description": "Senza sessione mostra l’accesso atleta; con una sessione dello staff chiede di uscire e accedere come atleta. Con l’atleta aperto mostra il consenso HTML senza script nella pagina: caselle degli scope richiesti, scadenza 30, 90 o 365 giorni e consenso esplicito. Richiede response_type=code, code_challenge e code_challenge_method=S256; senza scope si chiedono le sole letture. La richiesta in attesa vale 10 minuti ed è legata all’atleta.",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": false,
+            "description": "Deve essere una delle redirect_uris registrate; può mancare se il client ne ha una sola",
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          {
+            "name": "response_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "code"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "S256"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Scope dell’MCP separati da spazio; senza, le sole letture",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "description": "Se presente deve essere uguale all’origine più /api/mcp",
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pagina di accesso o di consenso (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Ritorno al client con code e state, oppure con un errore OAuth",
+            "headers": {
+              "Location": {
+                "description": "Redirect URI registrata con i parametri OAuth",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Client o redirect non riconosciuto (pagina HTML), oppure richiesta non valida",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo non consentito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Archivio in caricamento o salvataggio non riuscito",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/authorize/consent": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Consenso o diniego dell’atleta",
+        "description": "Invia il modulo della pagina di consenso. Serve la sessione dell’atleta proprietario della richiesta; la stessa origine è controllata. Con decision=allow serve consent=1, almeno uno degli scope richiesti (sottoinsieme) e una scadenza fra 30, 90 e 365 giorni; con decision=deny si torna al client con error=access_denied.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRequest"
+              },
+              "examples": {
+                "allow": {
+                  "summary": "Consenso con due scope e 90 giorni",
+                  "value": {
+                    "request_id": "mreq_esempio",
+                    "decision": "allow",
+                    "consent": "1",
+                    "scope": [
+                      "plan:read",
+                      "diary:read"
+                    ],
+                    "expiresInDays": "90"
+                  }
+                },
+                "deny": {
+                  "summary": "Diniego",
+                  "value": {
+                    "request_id": "mreq_esempio",
+                    "decision": "deny"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "302": {
+            "description": "Ritorno al client con code e state, oppure con error=access_denied",
+            "headers": {
+              "Location": {
+                "description": "Redirect URI registrata",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida, consenso mancante o scope non validi (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessione atleta mancante (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Richiesta di un altro atleta oppure origine diversa (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo non consentito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Salvataggio non riuscito (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Scambio del codice con PKCE",
+        "description": "grant_type=authorization_code, code, redirect_uri, client_id (con client_secret o Basic per i client riservati) e code_verifier PKCE. Il codice vale 5 minuti ed è monouso, legato a client, redirect, atleta e PKCE. Risponde access_token (fc_as_…), token_type Bearer, expires_in e scope; nessun refresh token: alla scadenza si riautorizza. Le risposte portano Cache-Control: no-store e Pragma: no-cache.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              },
+              "examples": {
+                "scambio": {
+                  "summary": "Scambio del codice",
+                  "value": {
+                    "grant_type": "authorization_code",
+                    "code": "mco_esempio",
+                    "redirect_uri": "https://client.example/cb",
+                    "client_id": "mcp_esempio",
+                    "code_verifier": "verifier_esempio_di_almeno_43_caratteri_0123456789"
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token dell’accesso creato",
+            "headers": {
+              "Cache-Control": {
+                "description": "Non conservare la risposta in cache",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store"
+              },
+              "Pragma": {
+                "description": "Compatibilità con client vecchi",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-cache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "examples": {
+                  "token": {
+                    "summary": "Accesso OAuth creato",
+                    "value": {
+                      "access_token": "fc_as_esempio",
+                      "token_type": "Bearer",
+                      "expires_in": 7776000,
+                      "scope": "plan:read diary:read"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida o codice non valido, scaduto o già usato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                },
+                "examples": {
+                  "codice usato": {
+                    "value": {
+                      "error": "invalid_grant",
+                      "error_description": "codice non valido o già usato"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Client sconosciuto o segreto non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo non consentito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Salvataggio non riuscito: il codice resta valido per il ritentativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Revoca del token OAuth",
+        "description": "Revoca il token OAuth del client richiedente con la stessa autenticazione del token endpoint e risponde {}. Un token già scaduto, revocato o sconosciuto dà la stessa risposta.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              },
+              "examples": {
+                "revoca": {
+                  "summary": "Revoca del token",
+                  "value": {
+                    "token": "fc_as_esempio",
+                    "client_id": "mcp_esempio"
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoca eseguita o token già inattivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                },
+                "examples": {
+                  "revocato": {
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Token mancante o richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Client sconosciuto o segreto non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Metodo non consentito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Salvataggio non riuscito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Chiave di idempotenza per una scrittura esterna: da 1 a 80 caratteri senza caratteri di controllo. Un ritentativo con la stessa chiave e lo stesso contenuto non duplica la scrittura e restituisce l’esito registrato; la stessa chiave con contenuto diverso dà conflitto. Vale 24 ore. Per il server MCP è accettata anche come argomento idempotencyKey (alias idempotency_key) degli strumenti di scrittura.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "example": "richiesta-2026-12-27-001"
+      }
+    },
+    "securitySchemes": {
+      "ingestToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token personale dell’atleta (fc_…), generato dall’app e conservato solo come impronta SHA-256."
+      },
+      "mcpAccessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token dell’accesso per assistenti (fc_as_…) oppure token OAuth 2.1 (stessa forma), con gli scope concessi dall’atleta."
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fc_sid",
+        "description": "Sessione del browser (cookie HttpOnly) usata dalla pagina di consenso."
+      },
+      "mcpOAuth": {
+        "type": "oauth2",
+        "description": "OAuth 2.1 con PKCE S256 obbligatorio, consenso esplicito dell’atleta, scadenza 30, 90 o 365 giorni e revoca. Nessun refresh token: alla scadenza si riautorizza.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "/oauth/authorize",
+            "tokenUrl": "/oauth/token",
+            "scopes": {
+              "plan:read": "Leggere il piano",
+              "diary:read": "Leggere il diario",
+              "checkin:read": "Leggere i check-in",
+              "activities:read": "Leggere le attività",
+              "tests:read": "Leggere i test",
+              "shopping:read": "Leggere la lista della spesa",
+              "calendar:read": "Leggere il calendario degli allenamenti",
+              "recipes:read": "Leggere le ricette",
+              "race:read": "Leggere il piano gara approvato",
+              "plan:write": "Chiedere modifiche al piano",
+              "diary:write": "Chiedere voci nel diario",
+              "recipes:write": "Chiedere ricette",
+              "race:write": "Chiedere modifiche al piano gara",
+              "calendar:write": "Chiedere eventi nel calendario"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "PublicLicense": {
+        "type": "object",
+        "properties": {
+          "software": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "holder": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "rights": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "contact": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "software",
+          "version",
+          "license"
+        ]
+      },
+      "PublicPing": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "time": {
+            "type": "integer",
+            "description": "Ora del server in millisecondi dall’epoca"
+          }
+        },
+        "required": [
+          "ok",
+          "version",
+          "time"
+        ]
+      },
+      "PublicTerms": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "privacy": {
+                "type": "string"
+              },
+              "license": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "version",
+          "terms",
+          "privacy",
+          "documents"
+        ]
+      },
+      "PublicTheme": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "theme"
+        ]
+      },
+      "HealthStatus": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "version",
+          "ready"
+        ]
+      },
+      "ReadyStatus": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "ready"
+        ]
+      },
+      "IngestEntry": {
+        "type": "object",
+        "description": "Una voce di diario valida richiede kcal numerica ≥ 0; le voci senza calorie o non valide si scartano e si contano.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "AAAA-MM-GG; oggi se manca o non è valida"
+          },
+          "meal": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "foodName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "grams": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kcal": {
+            "type": "number",
+            "minimum": 0
+          },
+          "p": {
+            "type": "number"
+          },
+          "c": {
+            "type": "number"
+          },
+          "fat": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "kcal"
+        ]
+      },
+      "IngestWater": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Millilitri"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "IngestActivity": {
+        "type": "object",
+        "description": "Senza id l’attività si scarta; uno stesso id non viene aggiunto due volte.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "sport": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "IngestRequest": {
+        "type": "object",
+        "description": "Tutti i campi sono facoltativi; una voce non valida si scarta e non ferma le altre. Per invio: 200 voci di diario, 60 d’acqua e 50 attività.",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/IngestEntry"
+            }
+          },
+          "water": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "$ref": "#/components/schemas/IngestWater"
+            }
+          },
+          "activities": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/IngestActivity"
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Alternativa all’header Idempotency-Key (ammesso anche idempotency_key)"
+          }
+        },
+        "additionalProperties": true
+      },
+      "IngestResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "water": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "activities": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "entries",
+          "water",
+          "activities"
+        ]
+      },
+      "JsonRpcRequest": {
+        "type": "object",
+        "properties": {
+          "jsonrpc": {
+            "type": "string",
+            "const": "2.0"
+          },
+          "id": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "description": "initialize, ping, tools/list, tools/call oppure una notifica notifications/*"
+          },
+          "params": {
+            "type": "object",
+            "description": "Per tools/call: name e arguments; per initialize: protocolVersion, capabilities e clientInfo"
+          }
+        },
+        "required": [
+          "jsonrpc",
+          "method"
+        ]
+      },
+      "JsonRpcSuccess": {
+        "type": "object",
+        "properties": {
+          "jsonrpc": {
+            "type": "string",
+            "const": "2.0"
+          },
+          "id": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "jsonrpc",
+          "id",
+          "result"
+        ]
+      },
+      "JsonRpcError": {
+        "type": "object",
+        "properties": {
+          "jsonrpc": {
+            "type": "string",
+            "const": "2.0"
+          },
+          "id": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "jsonrpc",
+          "error"
+        ]
+      },
+      "OAuthError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_client",
+              "invalid_grant",
+              "invalid_scope",
+              "invalid_target",
+              "unsupported_response_type",
+              "access_denied",
+              "temporarily_unavailable"
+            ]
+          },
+          "error_description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ProtectedResourceMetadata": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "authorization_servers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bearer_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "header"
+            }
+          },
+          "resource_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource",
+          "authorization_servers",
+          "scopes_supported",
+          "bearer_methods_supported"
+        ]
+      },
+      "AuthorizationServerMetadata": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "authorization_endpoint": {
+            "type": "string"
+          },
+          "token_endpoint": {
+            "type": "string"
+          },
+          "registration_endpoint": {
+            "type": "string"
+          },
+          "revocation_endpoint": {
+            "type": "string"
+          },
+          "response_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grant_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token_endpoint_auth_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "revocation_endpoint_auth_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code_challenge_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "issuer",
+          "authorization_endpoint",
+          "token_endpoint",
+          "registration_endpoint",
+          "revocation_endpoint",
+          "response_types_supported",
+          "grant_types_supported",
+          "code_challenge_methods_supported",
+          "scopes_supported"
+        ]
+      },
+      "ClientRegistrationRequest": {
+        "type": "object",
+        "properties": {
+          "client_name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "redirect_uris": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "https, oppure http solo su localhost o 127.0.0.1, senza frammento né credenziali"
+          },
+          "token_endpoint_auth_method": {
+            "type": "string",
+            "enum": [
+              "none",
+              "client_secret_post",
+              "client_secret_basic"
+            ],
+            "default": "none"
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "authorization_code"
+            },
+            "default": [
+              "authorization_code"
+            ]
+          },
+          "response_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "code"
+            },
+            "default": [
+              "code"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope ammessi per il client, separati da spazio; facoltativo"
+          }
+        },
+        "required": [
+          "redirect_uris"
+        ]
+      },
+      "ClientRegistrationResponse": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_id_issued_at": {
+            "type": "integer"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "response_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token_endpoint_auth_method": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string",
+            "description": "Presente solo per un client riservato, una volta sola"
+          },
+          "client_secret_expires_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uris",
+          "token_endpoint_auth_method"
+        ]
+      },
+      "ConsentRequest": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "default": "allow"
+          },
+          "consent": {
+            "type": "string",
+            "description": "1 quando l’atleta spunta il consenso esplicito"
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Un sottoinsieme non vuoto degli scope richiesti"
+          },
+          "expiresInDays": {
+            "type": "string",
+            "enum": [
+              "30",
+              "90",
+              "365"
+            ]
+          }
+        },
+        "required": [
+          "request_id"
+        ]
+      },
+      "TokenRequest": {
+        "type": "object",
+        "properties": {
+          "grant_type": {
+            "type": "string",
+            "const": "authorization_code"
+          },
+          "code": {
+            "type": "string"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          },
+          "code_verifier": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "grant_type",
+          "code",
+          "code_verifier"
+        ]
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "Bearer"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "scope"
+        ]
+      },
+      "RevokeRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      }
+    }
+  }
+}

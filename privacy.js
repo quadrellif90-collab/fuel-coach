@@ -130,6 +130,7 @@ function removeAthlete(state, athleteId, options) {
   ['mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
     if (Array.isArray(state[key])) state[key] = state[key].filter(function (row) { return !row || row.athleteId !== id; });
   });
+  if (Array.isArray(state.idempotency)) state.idempotency = state.idempotency.filter(function (row) { return !row || row.athleteId !== id; });
   if (Array.isArray(state.notifications)) state.notifications = state.notifications.filter(function (n) { return !n || n.to !== id; });
   if (Array.isArray(state.groups)) {
     state.groups.forEach(function (group) {
