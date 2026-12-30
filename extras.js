@@ -2232,6 +2232,7 @@
       calendarFeedCard() +
       healthConsentCard(a) +
       challengesCard(a) +
+      progressShareCard(a) +
       hydrationReminderCard(a) +
       installCard() +
       passwordCard(a) +
@@ -2269,6 +2270,97 @@
     return '<section class="card profile-card" id="xChallengesCard"><div class="card-head"><h2>Sfide del gruppo</h2>' +
       '<span class="chip">' + list.length + '</span></div>' + blocks +
       '<p class="hint">' + esc(note) + '</p></section>';
+  }
+
+  /* Progressi condivisi: l'atleta genera un link (o codice) in sola lettura a
+     scadenza con le categorie scelte, lo copia subito (il token si mostra una
+     volta sola) e lo revoca quando vuole. Chi apre il link vede solo quelle
+     sezioni. Il peso esce solo con il consenso ai dati di salute. */
+  var progressShareLast = null;
+
+  function progressShareCard(a) {
+    var book = window.FCProgressShare;
+    var shares = (FC.getState() && Array.isArray(FC.getState().progressShares)) ? FC.getState().progressShares : [];
+    var categories = (book && Array.isArray(book.CATEGORIES)) ? book.CATEGORIES : [];
+    var durations = (book && Array.isArray(book.DURATIONS)) ? book.DURATIONS : [];
+    var checks = categories.map(function (row) {
+      return '<label class="profile-check"><input type="checkbox" data-x-share-cat="' + esc(row.key) + '"> ' +
+        '<span><b>' + esc(row.label) + '</b> · ' + esc(row.note) + '</span></label>';
+    }).join('');
+    var options = durations.map(function (row) {
+      return '<option value="' + esc(row.days) + '"' + (row.days === 7 ? ' selected' : '') + '>' + esc(row.label) + '</option>';
+    }).join('');
+    var latest = progressShareLast
+      ? '<div class="notice"><b>Link pronto:</b>' +
+          '<label class="field"><span>Link in sola lettura</span>' +
+          '<input class="input" id="xShareLink" type="text" readonly value="' + esc(progressShareLast.url) + '"></label>' +
+          '<div class="profile-actions"><button class="btn" data-x-progress-share="copy">Copia link</button></div>' +
+          '<p class="hint">Codice: <b>' + esc(progressShareLast.code) + '</b>. Il link completo si vede solo adesso: copialo subito.</p></div>'
+      : '';
+    var activeCount = shares.filter(function (row) { return row && row.status === 'active'; }).length;
+    var rows = shares.length ? shares.map(function (row) {
+      var labels = row.categoryLabels || row.categories || [];
+      var active = row.status === 'active';
+      return '<div class="list-row">' +
+        '<div class="grow"><b>' + esc((labels || []).join(' · ')) + '</b>' +
+        '<div class="hint">Creato ' + esc(X.when(row.createdAt)) + ' · scade ' + esc(X.when(row.expiresAt)) +
+        (row.revokedAt ? ' · revocato ' + esc(X.when(row.revokedAt)) : '') + '</div></div>' +
+        '<span class="chip' + (active ? ' ok' : '') + '">' + esc(row.statusLabel || row.status || '') + '</span>' +
+        (active ? '<button class="btn ghost danger" data-x-progress-share="revoke" data-id="' + esc(row.id) + '">Revoca</button>' : '') +
+        '</div>';
+    }).join('') : '<p class="hint">Nessuna condivisione creata.</p>';
+    return '<section class="card profile-card" id="xProgressShareCard"><div class="card-head"><h2>Progressi condivisi</h2>' +
+        '<span class="chip">' + esc(activeCount) + ' attivi</span></div>' +
+      '<p class="hint">Genera un link o codice in sola lettura che scade: chi lo apre vede solo le categorie scelte e non può modificare nulla. Puoi revocarlo quando vuoi. ' +
+        esc(book ? book.PUBLIC_NOTE : '') + '</p>' +
+      '<div class="profile-form-row">' + checks + '</div>' +
+      '<div class="profile-form-row">' +
+        '<label class="field"><span>Durata del link</span><select class="input" id="xShareDays">' + options + '</select></label>' +
+        '<button class="btn primary" data-x-progress-share="create">Crea link di condivisione</button>' +
+      '</div>' + latest + rows + '</section>';
+  }
+
+  function createProgressShare() {
+    var categories = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x-share-cat]'), function (box) {
+      if (box && box.checked) categories.push(box.getAttribute('data-x-share-cat'));
+    });
+    var daysField = X.byId('xShareDays');
+    var days = Number(daysField ? daysField.value : 7);
+    if (!categories.length) { X.toast('Scegli almeno una categoria da condividere', true); return; }
+    api('POST', '/api/progress-shares', { categories: categories, days: days }).then(function (r) {
+      var state = FC.getState();
+      if (state && Array.isArray(r.shares)) state.progressShares = r.shares;
+      progressShareLast = { url: r.url || '', code: r.code || r.token || '' };
+      X.render();
+      X.toast('Link di condivisione creato');
+    }).catch(function (error) { X.toast((error && error.message) || 'Condivisione non creata', true); });
+  }
+
+  function revokeProgressShare(id) {
+    if (!id) return;
+    api('DELETE', '/api/progress-shares', { id: id }).then(function (r) {
+      var state = FC.getState();
+      if (state && Array.isArray(r.shares)) state.progressShares = r.shares;
+      if (progressShareLast && r.share && r.share.id === id) progressShareLast = null;
+      X.render();
+      X.toast('Condivisione revocata');
+    }).catch(function (error) { X.toast((error && error.message) || 'Revoca non riuscita', true); });
+  }
+
+  function copyProgressShareLink() {
+    var field = X.byId('xShareLink');
+    var text = String(progressShareLast && progressShareLast.url ? progressShareLast.url : (field ? field.value : ''));
+    if (!text) { X.toast('Nessun link da copiare', true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { X.toast('Link copiato'); })
+        .catch(function () { X.toast('Copia il link dal campo', true); });
+      return;
+    }
+    try {
+      if (field) { field.focus(); field.select(); document.execCommand('copy'); X.toast('Link copiato'); return; }
+    } catch (e) { /* nulla */ }
+    X.toast('Copia il link dal campo', true);
   }
 
   /* Avvisi su Telegram: il collegamento guidato sta nel profilo. Il codice
@@ -3311,6 +3403,15 @@
 
     var healthConsentBtn = t.closest('[data-x-health-consent]');
     if (healthConsentBtn) { healthConsent(healthConsentBtn.getAttribute('data-x-health-consent')); return; }
+
+    var progressShareBtn = t.closest('[data-x-progress-share]');
+    if (progressShareBtn) {
+      var shareAct = progressShareBtn.getAttribute('data-x-progress-share');
+      if (shareAct === 'create') createProgressShare();
+      else if (shareAct === 'revoke') revokeProgressShare(progressShareBtn.getAttribute('data-id'));
+      else if (shareAct === 'copy') copyProgressShareLink();
+      return;
+    }
 
     var hydrationReminderBtn = t.closest('[data-x-hydration-reminder]');
     if (hydrationReminderBtn) { saveHydrationReminder(); return; }

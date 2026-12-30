@@ -106,7 +106,8 @@ function collectDeletion(state, athleteId) {
     messages: count(athlete.notes),
     attachments: count(athlete.attachments),
     tests: count(athlete.athleteTests),
-    recipes: count(athlete.recipes)
+    recipes: count(athlete.recipes),
+    progressShares: (Array.isArray(state.progressShares) ? state.progressShares : []).filter(function (row) { return row && row.athleteId === id; }).length
   };
   return { athlete: athlete, counts: counts };
 }
@@ -131,6 +132,7 @@ function removeAthlete(state, athleteId, options) {
     if (Array.isArray(state[key])) state[key] = state[key].filter(function (row) { return !row || row.athleteId !== id; });
   });
   if (Array.isArray(state.idempotency)) state.idempotency = state.idempotency.filter(function (row) { return !row || row.athleteId !== id; });
+  if (Array.isArray(state.progressShares)) state.progressShares = state.progressShares.filter(function (row) { return !row || row.athleteId !== id; });
   if (Array.isArray(state.notifications)) state.notifications = state.notifications.filter(function (n) { return !n || n.to !== id; });
   if (Array.isArray(state.groups)) {
     state.groups.forEach(function (group) {

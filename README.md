@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.195.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.196.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -151,7 +151,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), **misure corporee personalizzate** (circonferenze come vita, fianchi, torace, braccio, coscia e polpaccio o voce libera, con unità cm/in e data, trend e differenza in cm senza interpretazioni cliniche automatiche), **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale con consenso ai dati di salute; fase, prossimo periodo e finestra fertile indicativa come stime dichiarate, senza diagnosi e senza modifiche automatiche al piano), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
-- **Profilo**: dati, canali, **Avvisi su Telegram**, **sfide del gruppo** con regola e classifica (solo proprie sfide e soli nomi e punteggi), password, uscita
+- **Profilo**: dati, canali, **Avvisi su Telegram**, **sfide del gruppo** con regola e classifica (solo proprie sfide e soli nomi e punteggi), **progressi condivisi** (link o codice a scadenza con le categorie scelte — peso, diario o costanza — in sola lettura e revoca immediata), password, uscita
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, avvisi nell’app con Telegram se collegato) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
@@ -578,6 +578,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `calendar.js` | eventi, ricorrenze, conflitti, promemoria e fasi di sedute lunghe/gare |
 | `workout.js` | file ZWO di una seduta, segnalazioni e formati strutturati per Garmin, COROS e Suunto |
 | `challenges.js` | sfide di gruppo: regole dichiarate, punteggio delle abitudini e classifica di soli nomi e punteggi |
+| `progress-share.js` | condivisione in sola lettura dei progressi: categorie scelte, scadenza, impronta del token e sezioni filtrate |
+| `progress-share-page.js`, `progress.html` | pagina pubblica della condivisione: legge il codice o il link e mostra solo le categorie scelte, senza modifiche |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
 | `client-errors.js` | errori JavaScript degli utenti, contati per firma |
 | `roadmap.js` | i passi di lavoro e la prova che li chiude |
@@ -598,6 +600,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 |---|---|
 | `GET /api/ping` | stato pubblico per i monitoraggi; fa partire il lavoro periodico come `/readyz` |
 | `GET /api/challenges` · `POST /api/challenges` · `DELETE /api/challenges` | sfide di gruppo: lettura per staff e atleta (solo le sfide dei propri gruppi), creazione ed eliminazione per lo staff, regola dichiarata e classifica di soli nomi e punteggi (check-in solo con consenso ai dati di salute) |
+| `GET /api/progress-shares` · `POST /api/progress-shares` · `DELETE /api/progress-shares` | condivisione in sola lettura dei progressi: solo l'atleta crea (categorie peso, diario o costanza; durata 1, 7 o 30 giorni), elenca e revoca subito; token mostrato una sola volta, in archivio solo l'impronta |
+| `GET /api/progress-share/`**`<token>`** | lettura pubblica senza sessione della condivisione: solo le categorie scelte, peso solo con consenso ai dati di salute, `404` se scaduta o revocata, `405` per una scrittura |
 | `POST /api/ics-token` · `GET /api/ics-token` | genera, revoca o legge lo stato del feed iCalendar personale dell'atleta |
 | `GET /api/me/health-consent` · `POST /api/me/health-consent` | consenso esplicito ai dati di salute (art. 9): senza, le rotte della salute rifiutano le scritture |
 | `GET /api/me/hydration-reminder` · `POST /api/me/hydration-reminder` | promemoria di idratazione la sera: ora scelta e acceso/spento (solo atleta), mandato una volta al giorno se all’ora scelta l’atleta è sotto l’obiettivo |

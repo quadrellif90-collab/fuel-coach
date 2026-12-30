@@ -500,6 +500,9 @@
     /* Le bozze da condivisione restano sul server come le citazioni: la pagina
        le legge all'avvio e non le registra da sola (UX-10). */
     if (!Array.isArray(S.shareDrafts)) S.shareDrafts = [];
+    /* Le condivisioni in sola lettura dei progressi: solo l'atleta le riceve
+       nel proprio stato, senza il token (in archivio resta l'impronta). */
+    if (!Array.isArray(S.progressShares)) S.progressShares = [];
     /* Un'evidenza PubMed prende l'identificativo stabile dal PMID e i
        collegamenti noti: senza `id` il salvataggio per differenza non la
        mandava al server (F-064), e il collegamento a uno schema, un alimento,
@@ -6766,6 +6769,7 @@
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
         if (Array.isArray(st.specialDays)) S.specialDays = st.specialDays;
         if (Array.isArray(st.challenges)) S.challenges = st.challenges;
+        if (Array.isArray(st.progressShares)) S.progressShares = st.progressShares;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);

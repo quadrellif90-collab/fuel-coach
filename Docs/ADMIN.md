@@ -821,6 +821,21 @@ ai dati di salute il punteggio resta zero. L’atleta vede solo le sfide dei
 propri gruppi nel Profilo; eliminare un gruppo elimina anche le sue sfide.
 Rotte: `GET /api/challenges` (staff e atleta), `POST` e `DELETE` (solo staff).
 
+### 14.3-ter Condivisione in sola lettura dei progressi
+
+Dal Profilo dell'atleta si genera un link (o codice) a scadenza — 24 ore, 7 o 30
+giorni — con le categorie scelte fra **peso**, **diario alimentare** e
+**costanza**. La pagina pubblica è `progress.html` e legge
+`/api/progress-share/<token>` senza sessione: mostra solo le categorie scelte,
+non ha comandi di modifica (le scritture rispondono `405`) e smette subito di
+valere alla revoca (`404`). Il peso esce solo con il consenso ai dati di salute
+nella versione corrente; il diario comprende gli ultimi 14 giorni e la costanza
+soli conteggi di giorni. Nell'archivio resta solo l'impronta SHA-256 del token;
+al massimo 20 condivisioni attive per atleta, le scadute o revocate si potano
+dopo 30 giorni. Rotte: `GET /api/progress-shares`, `POST /api/progress-shares` e
+`DELETE /api/progress-shares` (solo atleta; lo staff riceve `403`). Un
+ripristino dell'archivio azzera i link attivi, come per gli inviti.
+
 ### 14.4 Lavoro periodico e sveglia
 
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia

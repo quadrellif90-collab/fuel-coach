@@ -72,7 +72,15 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto), **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) e **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale, con fase e previsione indicative) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica e nessuna modifica automatica al piano |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
-| Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
+| Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **progressi condivisi**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
+
+**Progressi condivisi**: Profilo → *Progressi condivisi* → si scelgono le
+categorie da mostrare (peso, diario alimentare, costanza) e la durata (24 ore,
+7 o 30 giorni) e si preme «Crea link di condivisione». Il link e il codice si
+vedono una volta sola: copiali subito. Chi apre il link vede solo le categorie
+scelte in sola lettura e non può modificare nulla; il peso esce solo con il
+consenso ai dati di salute. Ogni condivisione si revoca dal riquadro e il link
+smette subito di valere; scaduta la durata, non vale più.
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
 indirizzo privato (`/api/calendar/ics_….ics`) e lo si incolla in Calendario →

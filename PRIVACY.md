@@ -250,6 +250,19 @@ sincronizzazione.
   check-in non entra in classifica e la sfida mostra solo il punteggio. Le
   definizioni delle sfide restano nell’archivio e si eliminano con la sfida o
   con il gruppo; l’atleta vede solo le sfide dei propri gruppi.
+- **Condivisione in sola lettura dei progressi**: l’atleta genera un link o
+  codice a scadenza (24 ore, 7 o 30 giorni) scegliendo le categorie fra **peso**,
+  **diario alimentare** e **costanza**, e lo revoca quando vuole. La pagina
+  pubblica (`progress.html`) mostra solo le categorie scelte e non si può
+  modificare; il peso esce solo con il consenso ai dati di salute nella versione
+  corrente (senza consenso, o dopo la revoca, il peso sparisce dal link). Il
+  **diario** comprende solo gli ultimi 14 giorni (data, pasto, alimento,
+  grammi, calorie e macro, senza note né commenti); la **costanza** dà soli
+  conteggi di giorni degli ultimi 30 e 7 giorni; check-in e idratazione senza
+  altri valori. Nell’archivio resta solo l’**impronta SHA-256** del token; il
+  link scade, smette subito di valere alla revoca e la cancellazione
+  dell’atleta toglie le sue condivisioni. Un ripristino dell’archivio azzera i
+  link attivi.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

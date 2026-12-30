@@ -484,3 +484,30 @@ check-in registrato dall'atleta; un punto per ogni giorno con almeno un pasto
 nel diario. Conta solo il periodo della sfida fino a oggi. Per `check-in` senza
 consenso ai dati di salute il punteggio è `0`; in classifica compaiono solo nome
 e punteggio, mai peso, sonno, frequenza cardiaca o altri valori di salute.
+
+
+## Progressi condivisi in sola lettura — `/api/progress-shares`
+
+Serve una sessione dell'atleta (`403` allo staff). `GET /api/progress-shares`
+elenca le proprie condivisioni con `categoryLabels`, stato (`active`,
+`expired`, `revoked`), scadenza e date; il token non viene mai restituito una
+seconda volta (in archivio resta solo l'impronta SHA-256). `POST
+/api/progress-shares` con `{ "categories": ["peso", "diario"], "days": 7 }`
+accetta le categorie `peso`, `diario` e `costanza`, almeno una, e le durate
+`1`, `7` o `30` giorni; risponde con `share`, `token` (uguale a `code`) e
+`url` verso `progress.html`, da copiare subito. Errori: `400` per categorie o
+durata non valide, `403` allo staff, `409` al limite di 20 condivisioni attive
+o ad archivio in caricamento, `503` con ripristino; registro
+`progress-share.create`. `DELETE /api/progress-shares` con `{ "id": "<id>" }`
+revoca subito la propria condivisione (`404` se non è sua); registro
+`progress-share.revoke`.
+
+La lettura pubblica è `GET /api/progress-share/`**`<token>`** (senza sessione):
+con un token valido risponde con nome, categorie, scadenza e le sole sezioni
+scelte; token inventato, scaduto o revocato dà `404`; una richiesta diversa da
+`GET` dà `405` (sola lettura). Il **peso** esce solo con il consenso ai dati di
+salute nella versione corrente (senza consenso la sezione dice
+`available: false` e non contiene valori); il **diario** comprende gli ultimi
+14 giorni con data, pasto, alimento, grammi, calorie e macro; **costanza**
+riporta i giorni con pasti, idratazione e check-in degli ultimi 30 e 7 giorni,
+senza valori di salute. Nessun'altra sezione, nota o altro atleta esce.

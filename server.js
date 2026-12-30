@@ -33,6 +33,7 @@ const activityFixesBook = require('./activity-fixes.js');
 const activityWeatherBook = require('./activity-weather.js');
 const workoutBook = require('./workout.js');
 const challengesBook = require('./challenges.js');
+const progressShareBook = require('./progress-share.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
 const privacyBook = require('./privacy.js');
@@ -69,7 +70,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.195.0';
+let APP_VERSION = '5.196.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -527,6 +528,7 @@ function seedState(prevAuth) {
     savedStudies: [],
     groups: [],
     challenges: [],
+    progressShares: [],
     notifications: [],
     scheduledNotifs: [],
     recipes: recipeBook.defaultRecipes().map(function (recipe) {
@@ -1560,6 +1562,29 @@ function challengesView(sess) {
   });
 }
 
+/* ---------------- condivisione dei progressi in sola lettura ---------------- */
+/* L'atleta crea un link (o codice) a scadenza con le categorie scelte; in
+   archivio resta solo l'impronta del token. La lettura pubblica riceve solo
+   quelle categorie, senza modo di modificare nulla; la revoca vale subito. */
+function ensureProgressShares() {
+  if (!Array.isArray(state.progressShares)) state.progressShares = [];
+}
+
+function progressSharesFor(athleteId) {
+  const now = Date.now();
+  return (Array.isArray(state.progressShares) ? state.progressShares : [])
+    .filter(function (row) { return row && row.athleteId === athleteId; })
+    .map(function (row) { return progressShareBook.publicView(row, { now: now }); })
+    .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+}
+
+function pruneProgressShares() {
+  if (!state || !Array.isArray(state.progressShares)) return 0;
+  const before = state.progressShares.length;
+  state.progressShares = progressShareBook.prune(state.progressShares, Date.now());
+  return before - state.progressShares.length;
+}
+
 /* Foglio della settimana, in HTML stampabile: sette giorni con lo schema
    assegnato e gli impegni del calendario. Nessun dato di salute (peso, sonno,
    esami): è un foglio da portare in palestra, non una cartella clinica. */
@@ -1656,7 +1681,7 @@ const GATE_EXEMPT_EXACT = [
   '/api/channels/whatsapp/webhook'
 ];
 const GATE_EXEMPT_PREFIXES = [
-  '/api/security/mfa', '/api/passkeys/login', '/api/ops/', '/api/invite/'
+  '/api/security/mfa', '/api/passkeys/login', '/api/ops/', '/api/invite/', '/api/progress-share/'
 ];
 
 function protectedWriteBlock(sess, pathname) {
@@ -1951,6 +1976,7 @@ function athleteState(athleteId) {
       .map(row => ({ athleteId: row.athleteId, date: row.date, schemeId: row.schemeId, note: row.note, updatedAt: row.approvedAt, status: 'approved' })),
     recipes: shared,
     challenges: challengesView({ role: 'atleta', athleteId: a.id }),
+    progressShares: progressSharesFor(a.id),
     calendar: { events: myEvents },
     /* Le giornate speciali del calendario: in sola lettura, le proprie e
        quelle segnate per tutti; il resto (prima/dopo per annullare) resta
@@ -3944,6 +3970,9 @@ function cleanupRemovedAthletes(previous) {
     /* Le bozze da condivisione di un atleta eliminato non hanno più padrone. */
     state.shareDrafts = (Array.isArray(state.shareDrafts) ? state.shareDrafts : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    /* Anche le condivisioni in sola lettura dei progressi spariscono con lui. */
+    state.progressShares = (Array.isArray(state.progressShares) ? state.progressShares : [])
+      .filter(function (row) { return !row || row.athleteId !== athlete.id; });
     /* Gli accessi per assistenti, le loro richieste e i codici OAuth seguono l'atleta. */
     state.assistantAccesses = (Array.isArray(state.assistantAccesses) ? state.assistantAccesses : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
@@ -4145,6 +4174,7 @@ async function applyStatePatch(res, sess, req, body) {
     ensureFoodCatalog();
   }
   pruneChallenges();
+  pruneProgressShares();
   /* Gli inviti di atleti eliminati non servono più. */
   state.invites = (state.invites || []).filter(function (invite) {
     return invite && state.athletes.some(function (a) { return a.id === invite.athleteId; });
@@ -5988,6 +6018,7 @@ async function api(req, res, pathname, searchParams) {
     }
     pruneScheduledNotifs();
     pruneChallenges();
+    pruneProgressShares();
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
     if (Array.isArray(incoming.racePlans)) state.racePlans = incoming.racePlans;
     /* notifications è di sola competenza del server: un salvataggio del coach
@@ -7328,6 +7359,104 @@ async function api(req, res, pathname, searchParams) {
     }
     audit(auditFrom(req, sess, 'challenge.delete', id, { groupId: removed.groupId || '' }));
     return sendJson(res, 200, { ok: true, removed: id, challenges: challengesView(sess) });
+  }
+
+  /* Condivisione in sola lettura dei progressi: l'atleta sceglie le categorie
+     e la durata, riceve link e codice una sola volta (in archivio resta solo
+     l'impronta del token) e può revocare subito. Chi apre il link passa dalla
+     rotta pubblica `/api/progress-share/` e vede solo le categorie scelte. */
+  if (pathname === '/api/progress-shares' && req.method === 'GET') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    ensureProgressShares();
+    return sendJson(res, 200, {
+      shares: progressSharesFor(sess.athleteId),
+      categories: progressShareBook.CATEGORIES.map(function (row) {
+        return { key: row.key, label: row.label, note: row.note };
+      }),
+      durations: progressShareBook.DURATIONS,
+      note: progressShareBook.PUBLIC_NOTE,
+      today: today()
+    });
+  }
+
+  if (pathname === '/api/progress-shares' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    ensureProgressShares();
+    const body = (await bodyJson(req)) || {};
+    const cleaned = progressShareBook.cleanInput(body);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    const athlete = (state.athletes || []).find(function (a) { return a && a.id === sess.athleteId; });
+    if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    pruneProgressShares();
+    const now = Date.now();
+    const activeMine = state.progressShares.filter(function (row) {
+      return row && row.athleteId === sess.athleteId && progressShareBook.statusOf(row, now) === 'active';
+    });
+    if (activeMine.length >= progressShareBook.MAX_SHARES) {
+      return sendJson(res, 409, { error: 'limite di condivisioni attive raggiunto: revocane una' });
+    }
+    const token = progressShareBook.generateToken();
+    if (!token) return sendJson(res, 503, { error: 'token di condivisione non generato, riprova' });
+    const share = {
+      id: 'pgs_' + crypto.randomBytes(5).toString('hex'),
+      athleteId: athlete.id,
+      tokenHash: progressShareBook.hashToken(token),
+      categories: cleaned.share.categories,
+      days: cleaned.share.days,
+      createdAt: now,
+      expiresAt: now + cleaned.share.days * 86400000,
+      revokedAt: 0
+    };
+    const before = state.progressShares.slice();
+    state.progressShares.push(share);
+    state.updatedAt = now;
+    if (!(await persist())) {
+      state.progressShares = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'progress-share.create', share.id, { categories: share.categories, days: share.days }));
+    return sendJson(res, 200, {
+      ok: true,
+      share: progressShareBook.publicView(share, { now: now }),
+      token: token,
+      code: token,
+      url: progressShareBook.buildUrl(publicOriginOf(req), token),
+      shares: progressSharesFor(athlete.id)
+    });
+  }
+
+  if (pathname === '/api/progress-shares' && req.method === 'DELETE') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    ensureProgressShares();
+    const body = (await bodyJson(req)) || {};
+    const id = String(body.id || '');
+    const share = state.progressShares.find(function (row) {
+      return row && row.id === id && row.athleteId === sess.athleteId;
+    });
+    if (!share) return sendJson(res, 404, { error: 'condivisione non trovata' });
+    const now = Date.now();
+    if (progressShareBook.statusOf(share, now) === 'revoked') {
+      return sendJson(res, 200, {
+        ok: true,
+        share: progressShareBook.publicView(share, { now: now }),
+        shares: progressSharesFor(sess.athleteId)
+      });
+    }
+    const previousRevokedAt = share.revokedAt || 0;
+    share.revokedAt = now;
+    state.updatedAt = now;
+    if (!(await persist())) {
+      share.revokedAt = previousRevokedAt;
+      return sendJson(res, 503, { error: 'revoca non salvata, riprova' });
+    }
+    audit(auditFrom(req, sess, 'progress-share.revoke', share.id, { categories: share.categories || [] }));
+    return sendJson(res, 200, {
+      ok: true,
+      share: progressShareBook.publicView(share, { now: now }),
+      shares: progressSharesFor(sess.athleteId)
+    });
   }
 
 
@@ -9973,9 +10102,11 @@ async function api(req, res, pathname, searchParams) {
     state = restored;
     accessRebuilt = [];
     /* Lo stato ripristinato non deve resuscitare sessioni vecchie: restano
-       quelle aperte adesso. Lo stesso vale per i link di invito. */
+       quelle aperte adesso. Lo stesso vale per i link di invito e per le
+       condivisioni in sola lettura dei progressi. */
     syncSessionsToState();
     state.invites = [];
+    state.progressShares = [];
     sweepLegacyIntegrationSecrets(state);
     audit(auditFrom(req, sess, 'restore', String(body.id || 'snapshot-inviato'), { tombstoned: tombstoned.removed }));
     if (!(await persist())) {
@@ -10186,6 +10317,11 @@ const STATIC = {
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
   '/workout.js': ['workout.js', 'application/javascript; charset=utf-8'],
   '/challenges.js': ['challenges.js', 'application/javascript; charset=utf-8'],
+  /* Condivisione in sola lettura dei progressi: logica pura, pagina pubblica e
+     script che la disegna (nessun dato dell'archivio arriva senza token). */
+  '/progress-share.js': ['progress-share.js', 'application/javascript; charset=utf-8'],
+  '/progress-share-page.js': ['progress-share-page.js', 'application/javascript; charset=utf-8'],
+  '/progress.html': ['progress.html', 'text/html; charset=utf-8'],
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
   '/operational-day.js': ['operational-day.js', 'application/javascript; charset=utf-8'],
   '/fueling-plan.js': ['fueling-plan.js', 'application/javascript; charset=utf-8'],
