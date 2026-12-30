@@ -15,9 +15,12 @@ const crypto = require('node:crypto');
 const assistant = require('../assistant.js');
 const mcpOAuth = require('../mcp-oauth.js');
 const calendarBook = require('../calendar.js');
+const cycleBook = require('../cycle.js');
+const healthBook = require('../health.js');
 const ingestBook = require('../ingest.js');
 const idempotencyBook = require('../idempotency.js');
 const nutritionBook = require('../nutrition.js');
+const privacyBook = require('../privacy.js');
 const productBook = require('../product.js');
 const recipeBook = require('../recipes.js');
 
@@ -335,6 +338,19 @@ const TOOLS = [
       properties: {
         id: { type: 'string', description: 'Identificativo del piano gara (facoltativo)' },
         date: { type: 'string', description: 'Data del piano gara AAAA-MM-GG (facoltativa)' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_recovery',
+    scope: 'recovery:read',
+    description: 'Legge sonno, HRV, frequenza a riposo, prontezza e dati del ciclo dell’atleta in un intervallo di date (gli ultimi trenta giorni se manca). Richiede il consenso ai dati di salute dell’atleta: senza, risponde con un errore chiaro. Non vede i dati di altri atleti, le note, gli esami del sangue né le visite, e non scrive niente.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Data iniziale AAAA-MM-GG (facoltativa; senza, ventinove giorni prima della data finale o di oggi)' },
+        to: { type: 'string', description: 'Data finale AAAA-MM-GG (facoltativa; senza, oggi)' }
       },
       additionalProperties: false
     }
@@ -1151,6 +1167,103 @@ async function requestWrite(ctx, athlete, access, kind, payload, idempotencyKey)
 
 async function callTool(ctx, athlete, access, name, args, idempotencyKey) {
   const input = args && typeof args === 'object' ? args : {};
+
+  if (name === 'get_recovery') {
+    /* Dati di salute: servono lo scope recovery:read (già verificato dal
+       server MCP) e il consenso ai dati di salute dell'atleta. Senza
+       consenso non si legge niente e l'errore lo dice. */
+    const granted = typeof ctx.healthConsentFor === 'function'
+      ? ctx.healthConsentFor(athlete.id) === true
+      : (function () {
+        const active = privacyBook.activeConsent(ctx.state || null, athlete);
+        return active.granted === true && active.version === privacyBook.HEALTH_CONSENT_VERSION;
+      })();
+    if (!granted) {
+      return {
+        error: 'serve il consenso ai dati di salute dell’atleta per leggere recupero e prontezza',
+        code: 'health-consent'
+      };
+    }
+    const wantedFrom = input.from == null ? '' : String(input.from);
+    const wantedTo = input.to == null ? '' : String(input.to);
+    if (wantedFrom && !productBook.isDate(wantedFrom)) return { error: 'data iniziale non valida: usa AAAA-MM-GG' };
+    if (wantedTo && !productBook.isDate(wantedTo)) return { error: 'data finale non valida: usa AAAA-MM-GG' };
+    let from = wantedFrom;
+    let to = wantedTo;
+    if (!from) from = calendarBook.addDays(to || ctx.today, -29);
+    if (!to) to = wantedFrom ? calendarBook.addDays(from, 29) : ctx.today;
+    if (to < from) return { error: 'intervallo non valido: la data finale viene prima di quella iniziale' };
+    const numberOrNull = function (value) {
+      if (value == null || value === '') return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    };
+    const byDate = {};
+    const rowFor = function (date) {
+      if (!byDate[date]) byDate[date] = { date: date, sleep: null, hrv: null, restingHr: null };
+      return byDate[date];
+    };
+    /* Prima le misure cliniche e sincronizzate (una misurazione dello stesso
+       giorno prevale sul check-in), poi i check-in completano i campi che
+       mancano. Restano solo sonno, HRV e frequenza a riposo. */
+    list(athlete.metrics).forEach(function (metric) {
+      if (!metric) return;
+      const date = String(metric.date || '').slice(0, 10);
+      if (!productBook.isDate(date) || date < from || date > to) return;
+      const sleep = numberOrNull(metric.sleep);
+      const hrv = numberOrNull(metric.hrv);
+      const restingHr = numberOrNull(metric.rhr);
+      if (sleep === null && hrv === null && restingHr === null) return;
+      const row = rowFor(date);
+      if (sleep !== null) row.sleep = sleep;
+      if (hrv !== null) row.hrv = hrv;
+      if (restingHr !== null) row.restingHr = restingHr;
+    });
+    list(athlete.log).forEach(function (entry) {
+      if (!entry) return;
+      const date = String(entry.date || '').slice(0, 10);
+      if (!productBook.isDate(date) || date < from || date > to) return;
+      const sleepRaw = entry.sleepHours != null && entry.sleepHours !== '' ? entry.sleepHours : entry.sleep;
+      const restingRaw = entry.restingHr != null && entry.restingHr !== '' ? entry.restingHr : entry.rhr;
+      const sleep = numberOrNull(sleepRaw);
+      const hrv = numberOrNull(entry.hrv);
+      const restingHr = numberOrNull(restingRaw);
+      if (sleep === null && hrv === null && restingHr === null) return;
+      const row = rowFor(date);
+      if (row.sleep === null && sleep !== null) row.sleep = sleep;
+      if (row.hrv === null && hrv !== null) row.hrv = hrv;
+      if (row.restingHr === null && restingHr !== null) row.restingHr = restingHr;
+    });
+    const rows = Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
+    const referenceDay = to < ctx.today ? to : ctx.today;
+    const readiness = healthBook.readiness(athlete.metrics, athlete.log, { today: referenceDay });
+    const cycleRows = cycleBook.sortedEntries(athlete.cycleLog)
+      .filter(function (entry) { return String(entry.date) >= from && String(entry.date) <= to; })
+      .map(function (entry) {
+        return {
+          date: String(entry.date),
+          period: entry.period === true,
+          symptoms: list(entry.symptoms).map(function (symptom) { return String(symptom); }),
+          temperature: numberOrNull(entry.temperature)
+        };
+      });
+    return {
+      payload: {
+        athleteId: athlete.id,
+        today: ctx.today,
+        from: from,
+        to: to,
+        count: rows.length,
+        recovery: rows,
+        readiness: readiness,
+        cycle: {
+          count: cycleRows.length,
+          diary: cycleRows,
+          summary: cycleBook.analysis(athlete.cycleLog, referenceDay)
+        }
+      }
+    };
+  }
 
   if (name === 'get_plan') {
     const presets = nutritionBook.normalizePresets(ctx.state.nutritionPresets, ctx.state.schemes);

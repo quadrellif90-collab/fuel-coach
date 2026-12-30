@@ -71,6 +71,12 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   del token resta solo l’impronta SHA-256 e il valore pieno compare soltanto
   nella risposta del token, mai nel registro. Revoca, scadenza e cancellazione
   dell’account tolgono richieste, codici e accessi.
+- Lo scope **`recovery:read`** dell’MCP legge sonno, HRV, frequenza a riposo,
+  prontezza e dati del ciclo dell’atleta (diario, fase e previsione indicative)
+  solo se l’atleta ha concesso il consenso ai dati di salute nella versione
+  corrente: senza consenso risponde con un errore chiaro senza mostrare dati, e
+  la revoca del consenso ferma la lettura. Restano fuori gli altri atleti, le
+  note, gli esami del sangue e le visite; l’accesso legge e non scrive.
 - L’**idempotenza delle scritture esterne** conserva per 24 ore, nell’archivio,
   la chiave scelta dal client, l’impronta del contenuto e la risposta già data
   (per ingest e strumenti MCP di scrittura), così un ritentativo non duplica la

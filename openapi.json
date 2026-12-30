@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fuel Coach API",
-    "version": "5.192.0",
+    "version": "5.193.0",
     "summary": "Rotte pubbliche, scritture esterne e server MCP di Fuel Coach",
     "description": "Specifica OpenAPI 3.1 delle rotte pubbliche, dell’ingest con token personale, del server MCP con OAuth 2.1 e delle scritture esterne. Le scritture esterne (POST /api/ingest e gli strumenti MCP di scrittura) accettano una chiave di idempotenza: un ritentativo con la stessa chiave e lo stesso contenuto non duplica la scrittura e restituisce l’esito già registrato; il registro delle operazioni ne riporta chiave ed esito. I limiti sono descritti nelle singole operazioni e riepilogati in x-limits.",
     "contact": {
@@ -142,6 +142,11 @@
       "write": false
     },
     {
+      "name": "get_recovery",
+      "scope": "recovery:read",
+      "write": false
+    },
+    {
       "name": "request_diary_entry",
       "scope": "diary:write",
       "write": true,
@@ -204,7 +209,7 @@
                     "summary": "Licenza proprietaria",
                     "value": {
                       "software": "Fuel Coach",
-                      "version": "5.192.0",
+                      "version": "5.193.0",
                       "license": "Proprietary",
                       "holder": "Francesco Quadrelli",
                       "year": 2026,
@@ -240,7 +245,7 @@
                     "summary": "Risposta di ping",
                     "value": {
                       "ok": true,
-                      "version": "5.192.0",
+                      "version": "5.193.0",
                       "time": 1767225600000
                     }
                   }
@@ -339,7 +344,7 @@
                     "summary": "Archivio pronto",
                     "value": {
                       "ok": true,
-                      "version": "5.192.0",
+                      "version": "5.193.0",
                       "ready": true
                     }
                   }
@@ -651,7 +656,7 @@
           "MCP"
         ],
         "summary": "Server MCP JSON-RPC 2.0",
-        "description": "Accetta initialize, ping, tools/list, tools/call e notifications/* con Authorization: Bearer. Il token è quello di un accesso dell’atleta (fc_as_…) oppure OAuth 2.1 (stessa forma); ogni strumento legge o chiede solo dentro gli scope concessi e solo per l’atleta dell’accesso. Le scritture sono richieste da confermare nell’app; un ritentativo degli strumenti di scrittura con la stessa chiave (header Idempotency-Key o argomento idempotencyKey/idempotency_key) restituisce la stessa richiesta senza duplicati, mentre la stessa chiave con contenuti diversi dà l’errore idempotency-conflict. Tetti: 30 chiamate al minuto e 100, 500 o 2000 al giorno (predefinito 500); richieste in attesa 10, 20 o 50 (predefinito 20); una richiesta in attesa scade dopo 7 giorni. Sul 401 WWW-Authenticate indica i metadati OAuth 2.1.",
+        "description": "Accetta initialize, ping, tools/list, tools/call e notifications/* con Authorization: Bearer. Il token è quello di un accesso dell’atleta (fc_as_…) oppure OAuth 2.1 (stessa forma); ogni strumento legge o chiede solo dentro gli scope concessi e solo per l’atleta dell’accesso. Lo strumento get_recovery richiede anche il consenso ai dati di salute dell’atleta (errore health-consent senza) e legge sonno, HRV, frequenza a riposo, prontezza e ciclo nell’intervallo richiesto. Le scritture sono richieste da confermare nell’app; un ritentativo degli strumenti di scrittura con la stessa chiave (header Idempotency-Key o argomento idempotencyKey/idempotency_key) restituisce la stessa richiesta senza duplicati, mentre la stessa chiave con contenuti diversi dà l’errore idempotency-conflict. Tetti: 30 chiamate al minuto e 100, 500 o 2000 al giorno (predefinito 500); richieste in attesa 10, 20 o 50 (predefinito 20); una richiesta in attesa scade dopo 7 giorni. Sul 401 WWW-Authenticate indica i metadati OAuth 2.1.",
         "security": [
           {
             "mcpAccessToken": []
@@ -746,7 +751,7 @@
                         },
                         "serverInfo": {
                           "name": "fuel-coach",
-                          "version": "5.192.0"
+                          "version": "5.193.0"
                         },
                         "instructions": "Accesso limitato agli scope di questo atleta. Le scritture sono richieste da confermare nell’app: senza conferma non cambiano diario, ricette, piano o piano gara."
                       }
@@ -958,6 +963,7 @@
                         "calendar:read",
                         "recipes:read",
                         "race:read",
+                        "recovery:read",
                         "plan:write",
                         "diary:write",
                         "recipes:write",
@@ -1050,6 +1056,7 @@
                         "calendar:read",
                         "recipes:read",
                         "race:read",
+                        "recovery:read",
                         "plan:write",
                         "diary:write",
                         "recipes:write",
@@ -1714,6 +1721,7 @@
               "calendar:read": "Leggere il calendario degli allenamenti",
               "recipes:read": "Leggere le ricette",
               "race:read": "Leggere il piano gara approvato",
+              "recovery:read": "Leggere sonno, HRV, frequenza a riposo, prontezza e ciclo",
               "plan:write": "Chiedere modifiche al piano",
               "diary:write": "Chiedere voci nel diario",
               "recipes:write": "Chiedere ricette",

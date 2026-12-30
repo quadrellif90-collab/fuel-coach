@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.192.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.193.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -493,7 +493,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `POST /api/connections/authorize` · `POST /api/connections/sync` · `POST /api/connections/revoke` — collegamento, sincronizzazione e revoca dei servizi di allenamento (Strava, Garmin, Polar, COROS, WHOOP, Open Health Sync); con l’istanza Open Health Sync condivisa basta il consenso, senza URL né chiave
 - `GET /api/connections/catalog` — catalogo delle integrazioni disponibili per lo staff: quali sono pronte sul server, quali vivono sull’istanza condivisa e quali chiedono la chiave personale dell’atleta, senza segreti
 - `POST /api/connections/openhealthsync/webhook` · `POST /api/connections/openhealthsync/hook` — salva il segreto o registra il webhook su Open Health Sync; l’endpoint pubblico verifica la firma Standard Webhooks, deduplica su `webhook-id` e avvia la sincronizzazione
-- `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; gli strumenti di scrittura accettano `idempotencyKey` o `Idempotency-Key` per non duplicare un ritentativo; dettagli in `Docs/API.md` e `openapi.json`
+- `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette, piano gara approvato e recupero con prontezza e ciclo con il consenso ai dati di salute; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; gli strumenti di scrittura accettano `idempotencyKey` o `Idempotency-Key` per non duplicare un ritentativo; dettagli in `Docs/API.md` e `openapi.json`
 - `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/authorize/consent`, `POST /oauth/token`, `POST /oauth/revoke` — **OAuth 2.1** per il server MCP: registrazione dinamica del client, PKCE S256 obbligatorio, consenso esplicito dell’atleta con gli stessi scope, scadenza di 30, 90 o 365 giorni e revoca; l’accesso OAuth entra nell’elenco degli accessi con gli stessi tetti di chiamate e lo stesso registro, e nessun token, codice o verifier finisce nei log né nello stato leggibile dal browser. Sul `401` di `/api/mcp` la risposta indica `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource"`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 

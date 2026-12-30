@@ -22,6 +22,7 @@ const SCOPES = [
   { key: 'calendar:read', label: 'Leggere il calendario degli allenamenti', action: 'read' },
   { key: 'recipes:read', label: 'Leggere le ricette', action: 'read' },
   { key: 'race:read', label: 'Leggere il piano gara approvato', action: 'read' },
+  { key: 'recovery:read', label: 'Leggere sonno, HRV, frequenza a riposo, prontezza e ciclo', action: 'read' },
   { key: 'plan:write', label: 'Chiedere modifiche al piano', action: 'write' },
   { key: 'diary:write', label: 'Chiedere voci nel diario', action: 'write' },
   { key: 'recipes:write', label: 'Chiedere ricette', action: 'write' },

@@ -127,6 +127,7 @@ sola volta**; nell'archivio resta la sua impronta SHA-256.
 | `calendar:read` | leggere gli eventi del calendario degli allenamenti dell'atleta |
 | `recipes:read` | leggere il catalogo condiviso e le proprie ricette |
 | `race:read` | leggere il piano gara approvato dell'atleta |
+| `recovery:read` | leggere sonno, HRV, frequenza a riposo, prontezza e dati del ciclo dell'atleta, solo con il consenso ai dati di salute |
 | `plan:write` | chiedere un cambio di carico |
 | `diary:write` | chiedere una voce nel diario |
 | `recipes:write` | chiedere una ricetta personale |
@@ -172,7 +173,9 @@ dell'atleta in un intervallo di date), `get_shopping_list` (legge la lista della
 spesa dell'atleta in una settimana), `get_calendar` (legge gli
 eventi del calendario dell'atleta in un intervallo di date), `list_recipes`,
 `get_race_plan` (legge il piano gara approvato, senza bozze né piani di altri
-atleti), e le richieste `request_diary_entry`, `request_recipe`,
+atleti), `get_recovery` (legge sonno, HRV, frequenza a riposo, prontezza e dati
+del ciclo in un intervallo di date, solo con il consenso ai dati di salute
+dell'atleta), e le richieste `request_diary_entry`, `request_recipe`,
 `request_plan_change`, `request_race_change`, `request_calendar_event`,
 `request_calendar_done`;
 `list_requests` dice l'esito delle richieste fatte con quell'accesso.
@@ -208,6 +211,22 @@ finale completa centottanta giorni dall'altra parte. Restituisce data, tipo e
 valori principali di ogni test; restano fuori i test di altri atleti, i referti,
 gli allegati, le note, gli esami del sangue e le visite, e non scrive niente.
 Con il solo `tests:read` non si chiedono voci nel diario.
+
+Con `get_recovery` l'assistente legge sonno, HRV, frequenza a riposo, prontezza
+e dati del ciclo dell'atleta in un intervallo (`from` e `to`, AAAA-MM-GG): senza
+intervallo legge gli ultimi trenta giorni; con la sola data iniziale o finale
+completa trenta giorni dall'altra parte. Richiede lo scope `recovery:read` e il
+consenso ai dati di salute dell'atleta nella versione corrente: senza consenso
+risponde con un errore dello strumento (`isError`, codice `health-consent`), e
+senza scope con `-32003`. Restituisce per ogni data con sonno, HRV o frequenza a
+riposo quei tre valori (la misurazione clinica dello stesso giorno prevale sul
+check-in), la prontezza calcolata alla data finale dell'intervallo (o a oggi se
+l'intervallo è futuro) con valore, fascia, componenti e dati mancanti, e il
+diario del ciclo filtrato all'intervallo (data, mestruazioni, sintomi e
+temperatura basale) con il riepilogo di fase e previsione alla stessa data.
+Restano fuori gli atleti diversi da quello dell'accesso, le note, gli esami del
+sangue, le visite e gli altri campi, e non scrive niente; con il solo
+`recovery:read` non si chiedono voci nel diario.
 
 Con `get_shopping_list` l'assistente legge la lista della spesa dell'atleta in
 una settimana (`week`, AAAA-MM-GG: un giorno della settimana) — senza, quella
