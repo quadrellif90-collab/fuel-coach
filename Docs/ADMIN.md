@@ -79,7 +79,7 @@ carboidrati (sono del coach) e non può inserire valutazioni fisiologiche.
 |---|---|
 | Repository | `quadrellif90-collab/fuel-coach` (privato) |
 | CI | `.github/workflows/ci.yml`: sintassi, prove, segreti, file di dati tracciati, copertura, anteprima Supabase. Non parte da sola (fatturazione GitHub) — sintassi, prove, scansione dei segreti e soglia di copertura girano comunque nella build di Render (`Dockerfile`, stage `prova`) |
-| Backup | `.github/workflows/backup.yml`: scarica lo stato da Supabase, lo cifra con AES-256 e lo conserva come artefatto per 7 giorni. Non parte da solo: la copia automatica la scrive il servizio |
+| Backup | `.github/workflows/backup.yml`: scarica il bundle dal servizio, crea un artefatto cifrato indipendente con archivio, file e configurazione (`Docs/BACKUP-INDIPENDENTE.md`), lo verifica, lo conserva come artifact 30 giorni e lo ripristina in QA isolata. Non parte da solo: la copia automatica giornaliera la scrive il servizio nello Storage Supabase |
 
 ### Anteprima FreeMilk
 
@@ -418,6 +418,22 @@ gpg --decrypt --output stato.json backup.json.gpg
 Le copie contengono anche le impronte delle sessioni attive (dalla 3.5.3): non
 sono token e non permettono di entrare, ma se preferisci non conservarle,
 disconnetti tutti gli utenti prima di un export.
+
+### Backup indipendenti cifrati
+
+La procedura completa (strategia, destinazioni, chiavi e rotazione, RPO/RTO
+proposti, separazione database/file/configurazione, ripristino QA isolato e
+rollback, limiti e rischi residui) sta in
+[BACKUP-INDIPENDENTE.md](BACKUP-INDIPENDENTE.md). In sintesi: `backup-kit.js` e
+`scripts/independent-backup.js` creano un artefatto cifrato AES-256-GCM con
+passphrase indipendente da Supabase e da `FC_SECRET_KEY`, tre sezioni verificate
+singolarmente e controllo di coerenza fra allegati dell'archivio e file. La
+destinazione già autorizzata è GitHub: il workflow `backup.yml` usa
+`GET /api/ops/backup-bundle` (protetto da `BACKUP_TOKEN`) e i secret esistenti
+`BACKUP_TOKEN` e `SUPABASE_BACKUP_PASSPHRASE`; conserva l'artifact 30 giorni, lo
+verifica e lo ripristina in una cartella QA isolata. Nessun account nuovo è
+stato creato; altre destinazioni sono opzioni con requisiti nel documento.
+Nessun deploy in produzione è stato eseguito per questo giro: Render è sospeso.
 
 ### Snapshot manuale e ripristino
 

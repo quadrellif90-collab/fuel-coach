@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.198.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.199.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -24,6 +24,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/HOSTING-GRATIS.md` | `Docs/` | **l'alternativa a costo zero**: Oracle Always Free + Coolify + Forgejo, macchina tua, nessun limite di ore, migrazione dei dati |
 | `Docs/SENZA-EMAIL.md` | `Docs/` | **il prodotto senza email**: cosa c'è già, Telegram come canale principale, Web Push, WhatsApp solo per rispondere |
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, idempotenza, limiti, errori |
+| `Docs/BACKUP-INDIPENDENTE.md` | `Docs/` | backup indipendenti cifrati: strategia, destinazioni, chiavi, RPO/RTO, ripristino QA isolato e rollback |
 | `openapi.json` | radice | la specifica OpenAPI 3.1 di rotte pubbliche, ingest, MCP e OAuth, servita a `/openapi.json` |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
@@ -140,6 +141,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e invio diretto delle sedute strutturate a Garmin, COROS o Suunto quando il collegamento del provider lo consente, con esito e ultima sincronizzazione sulla seduta e senza cambiare la seduta originale; da Intervals.icu all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a **Open Health Sync** (un’unica istanza configurata dal servizio o dall’amministratore, così l’atleta preme solo «Collega»; resta possibile un’istanza propria con URL e chiave) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti; la pagina Integrazioni dello staff mostra il catalogo delle integrazioni disponibili con stato sul server e istruzioni
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Sfide di gruppo**: il coach crea nella scheda Gruppi una sfida a tempo su un'abitudine misurabile (idratazione, proteine, check-in o costanza) con titolo, periodo e regola dichiarata; la classifica mostra solo nome e punteggio, con pari merito allo stesso posto, e per il check-in serve il consenso ai dati di salute; l'atleta vede solo le sfide dei propri gruppi nel Profilo e nessun valore di salute compare in classifica
+- **Backup indipendenti cifrati**: `backup-kit.js` e `scripts/independent-backup.js` preparano un artefatto cifrato unico con tre sezioni separate — archivio (`database`), file degli allegati (`files`) e configurazione di ripristino (`config`) — con AES-256-GCM, chiave derivata da passphrase con scrypt e HKDF, impronte SHA-256 e verifica di coerenza database ↔ file. La destinazione già autorizzata è GitHub (workflow `.github/workflows/backup.yml`, artifact con conservazione 30 giorni, avvio manuale finché le Actions sono spente); altre destinazioni sono opzioni con requisiti in `Docs/BACKUP-INDIPENDENTE.md`, senza creare account. Il ripristino in una cartella QA isolata rifiuta la produzione, salva una copia pre-ripristino per il rollback e avvia l'istanza con gli allegati su disco; RPO 24 ore e RTO 60 minuti (QA) / 2 ore (produzione) sono proposti da approvare
 - **Backup**: esportazione/importazione stato JSON
 
 ### Viste atleta
@@ -582,6 +584,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `challenges.js` | sfide di gruppo: regole dichiarate, punteggio delle abitudini e classifica di soli nomi e punteggi |
 | `activity-media.js` | foto e video delle attività: formati ammessi, posizione EXIF/ISO 6709, metadati pubblici e mappa schematica con traccia e punti |
 | `segments.js` | segmenti personali e record sui percorsi: tratto dalla traccia GPS, confronto dei tempi sullo stesso percorso con miglior tempo, storico e heatmap delle uscite |
+| `backup-kit.js` | backup indipendenti cifrati: artefatto unico con archivio, file degli allegati e configurazione di ripristino, integrità, chiavi, rotazione e ripristino QA isolato |
+| `scripts/independent-backup.js` | riga di comando per creare, verificare, ruotare e ripristinare gli artefatti di `backup-kit.js` |
 | `progress-share.js` | condivisione in sola lettura dei progressi: categorie scelte, scadenza, impronta del token e sezioni filtrate |
 | `progress-share-page.js`, `progress.html` | pagina pubblica della condivisione: legge il codice o il link e mostra solo le categorie scelte, senza modifiche |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
@@ -608,6 +612,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `GET /api/progress-share/`**`<token>`** | lettura pubblica senza sessione della condivisione: solo le categorie scelte, peso solo con consenso ai dati di salute, `404` se scaduta o revocata, `405` per una scrittura |
 | `POST /api/activities/media` | foto e video allegati dall’atleta a una propria attività: allegati protetti con posizione letta dal file (EXIF o metadati video), visibili solo all’atleta e al suo staff, mostrati sulla mappa e fuori dal piano alimentare |
 | `GET /api/segments` · `POST /api/segments` · `DELETE /api/segments` | segmenti personali sui percorsi GPS: l’atleta crea un segmento da un tratto di una propria attività, lo elimina e confronta i tempi sullo stesso percorso (miglior tempo, storico e heatmap delle uscite); lo staff legge quelli dell’atleta, nessun altro atleta li vede e non ci sono classifiche pubbliche |
+| `GET /api/ops/backup-bundle` | bundle per il backup indipendente cifrato (archivio, file degli allegati e configurazione): protetto da `x-backup-token`, usato dal workflow GitHub |
 | `POST /api/ics-token` · `GET /api/ics-token` | genera, revoca o legge lo stato del feed iCalendar personale dell'atleta |
 | `GET /api/me/health-consent` · `POST /api/me/health-consent` | consenso esplicito ai dati di salute (art. 9): senza, le rotte della salute rifiutano le scritture |
 | `GET /api/me/hydration-reminder` · `POST /api/me/hydration-reminder` | promemoria di idratazione la sera: ora scelta e acceso/spento (solo atleta), mandato una volta al giorno se all’ora scelta l’atleta è sotto l’obiettivo |

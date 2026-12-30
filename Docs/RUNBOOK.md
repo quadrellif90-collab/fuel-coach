@@ -10,7 +10,7 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 | Applicazione | `https://fuel-coach.onrender.com` |
 | Versione in esecuzione | `GET /healthz` → `version`, e Amministrazione → Panoramica |
 | Stato del lavoro periodico | `GET /opsz` — pubblica: `workMinutes` (età dell'ultimo giro concluso), `uptimeMinutes` (da quando è vivo il processo), `probes` (quante chiamate hanno ricevuto le sonde) e `memory` (RSS `rssMb` e heap usato `heapUsedMb` in MB, `thresholdMb` 256, `over` e `warning` oltre la soglia). Se `uptimeMinutes` riparte senza un deploy il servizio è stato sospeso; se `probes` resta fermo nessuno lo sta svegliando |
-| Copie di sicurezza | Amministrazione → Backup: storico nel database e copie giornaliere nello Storage (+ prova di ripristino) |
+| Copie di sicurezza | Amministrazione → Backup: storico nel database e copie giornaliere nello Storage (+ prova di ripristino); copia indipendente cifrata su GitHub con `Docs/BACKUP-INDIPENDENTE.md` (archivio, file e configurazione; avvio manuale finché Actions è spenta) |
 | Database | Supabase, tabella `fuel_state` (stato), `fuel_state_history` (copie orarie) e bucket `fuel-backups` (copie giornaliere) |
 | Log del servizio | Render → il servizio → Logs |
 
@@ -47,6 +47,12 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
    correggere la causa.
 
 ## Se i dati sembrano sbagliati o mancano
+
+| Per il backup indipendente cifrato (archivio, file e configurazione) e il
+ripristino in QA isolata con rollback seguire
+[Docs/BACKUP-INDIPENDENTE.md](BACKUP-INDIPENDENTE.md): `verify`, `restore` in una
+cartella QA nuova con `--forbidden`, avvio con `FC_DISABLE_JOBS=1` e
+`SUPABASE_URL` vuoto, rollback dalla copia `pre-restore` con `--allow-existing`.
 
 1. **Non ripristinare subito.** Amministrazione → Backup → *Prova di ripristino*:
    dice se l'ultima copia si apre, quanti atleti contiene e quale è la

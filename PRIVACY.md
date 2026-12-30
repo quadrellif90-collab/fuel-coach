@@ -280,6 +280,13 @@ sincronizzazione.
   visibili all’atleta e al suo staff; nessun altro atleta li vede e non ci sono
   classifiche pubbliche. Segmenti e heatmap non toccano il piano alimentare né
   il diario e si cancellano con l’atleta.
+- **Backup indipendenti cifrati**: l’archivio, i file degli allegati (referti,
+  foto dei progressi, foto e video delle attività) e la configurazione di
+  ripristino possono essere copiati in un artefatto unico cifrato con
+  AES-256-GCM e passphrase custodita fuori dal repository, su una destinazione
+  già autorizzata (GitHub Actions) fuori dal progetto Supabase primario.
+  L’artefatto si apre solo con una chiave autorizzata, contiene anche i campi
+  sanitari sigillati e segue la stessa conservazione e cancellazione dei dati.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

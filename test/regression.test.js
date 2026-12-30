@@ -69,10 +69,11 @@ test('il backup GitHub cifra lo stato prima di caricarlo come artefatto', functi
   const workflow = read('.github/workflows/backup.yml');
   assert.doesNotMatch(workflow, /git push/, 'il backup non deve committare lo stato su un branch');
   assert.doesNotMatch(workflow, /git commit/, 'il backup non deve committare lo stato');
-  assert.match(workflow, /--cipher-algo AES256/, 'lo stato deve essere cifrato con AES-256');
-  assert.match(workflow, /SUPABASE_BACKUP_PASSPHRASE/, 'serve una chiave di cifratura dedicata');
-  assert.match(workflow, /backup\.json\.gpg/, 'solo il file cifrato può essere conservato');
-  assert.match(workflow, /retention-days: 7/, 'la conservazione deve essere breve');
+  assert.match(workflow, /scripts\/independent-backup\.js pack/, 'lo stato, i file e la configurazione si cifrano con il kit indipendente');
+  assert.match(workflow, /--passphrase-env SUPABASE_BACKUP_PASSPHRASE/, 'serve una chiave di cifratura dedicata');
+  assert.match(workflow, /backup\.fuelbackup/, 'solo l’artefatto cifrato può essere conservato');
+  assert.match(workflow, /retention-days: 30/, 'la conservazione resta quella dichiarata (30 giorni)');
+  assert.doesNotMatch(workflow, /path: bundle\.json/, 'il bundle in chiaro non si carica come artefatto');
 });
 
 test('ogni risposta porta gli header di sicurezza, HSTS compreso', function () {

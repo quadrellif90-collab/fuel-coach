@@ -566,3 +566,18 @@ dell’attività, in ordine, entro 40 metri: il passaggio al contrario o lontano
 non entra. La heatmap è una griglia schematica 8×8 senza servizi esterni che
 conta le attività distinte per cella nel riquadro del segmento; il piano
 alimentare e il diario non cambiano.
+
+
+## Backup indipendente — `GET /api/ops/backup-bundle`
+
+Serve la credenziale tecnica nell’header `x-backup-token` (stessa di
+`/api/ops/backup`; senza o sbagliata `403`, archivio non pronto `503`). Risponde
+con `{ ok, state, files }`: `state` è la copia minimizzata e sigillata
+dell’archivio, `files` è l’elenco degli allegati referenziati nell’archivio,
+ognuno con `ref`, `mime` e `data` in base64 (letti da `DATA_DIR/attachments` o
+dallo Storage Supabase). È il bundle usato dal workflow GitHub per creare e
+verificare l’artefatto cifrato indipendente descritto in
+`Docs/BACKUP-INDIPENDENTE.md`; se un file allegato manca risponde `502` con
+`code: files-missing` e il conteggio dei file mancanti. Il registro annota
+`ops.backup-bundle` con il solo numero di file; nessun dato sanitario in chiaro
+esce oltre al bundle protetto dal token tecnico.

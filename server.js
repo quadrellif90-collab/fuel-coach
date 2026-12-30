@@ -33,6 +33,7 @@ const activityFixesBook = require('./activity-fixes.js');
 const activityWeatherBook = require('./activity-weather.js');
 const activityMediaBook = require('./activity-media.js');
 const segmentsBook = require('./segments.js');
+const backupKit = require('./backup-kit.js');
 const workoutBook = require('./workout.js');
 const challengesBook = require('./challenges.js');
 const progressShareBook = require('./progress-share.js');
@@ -72,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.198.0';
+let APP_VERSION = '5.199.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -4977,11 +4978,34 @@ async function api(req, res, pathname, searchParams) {
 
   /* Sveglia periodica dall'esterno (GitHub Actions, cron-job.org): prende il
      posto del timer quando il servizio è stato sospeso per inattività. */
-  if (pathname === '/api/ops/backup' || pathname === '/api/ops/backup-receipt') {
+  if (pathname === '/api/ops/backup' || pathname === '/api/ops/backup-receipt' || pathname === '/api/ops/backup-bundle') {
     const expected = String(process.env.BACKUP_TOKEN || '').trim();
     const presented = String(req.headers['x-backup-token'] || '');
     if (!expected || !security.equal(expected, presented)) return sendJson(res, 403, { error: 'accesso non consentito' });
     if (!storageReady || storageBlocker()) return sendJson(res, 503, { error: 'archivio non pronto' });
+    if (pathname.endsWith('/backup-bundle') && req.method === 'GET') {
+      const bundleSnapshot = internalSnapshotCopy(state);
+      const collected = await backupKit.collectBackupFiles({ state: bundleSnapshot }, {
+        env: process.env,
+        dataDir: DATA_DIR,
+        fetchImpl: typeof fetch === 'function' ? fetch : null
+      });
+      if (!collected.ok) {
+        return sendJson(res, 502, {
+          error: collected.error,
+          code: collected.code || 'backup-files-unavailable',
+          missing: Array.isArray(collected.missing) ? collected.missing.length : 0
+        });
+      }
+      audit(auditFrom(req, null, 'ops.backup-bundle', 'state', { files: collected.files.length }));
+      return sendJson(res, 200, {
+        ok: true,
+        state: bundleSnapshot,
+        files: collected.files.map(function (file) {
+          return { ref: file.ref, mime: file.mime, data: file.data.toString('base64') };
+        })
+      });
+    }
     if (pathname.endsWith('/backup') && req.method === 'GET') {
       const snapshot = internalSnapshotCopy(state);
       audit(auditFrom(req, null, 'ops.backup', 'state', { user: 'ops:backup-token' }));
