@@ -229,8 +229,15 @@ titolare.
     documenti e versione.
 - `node scripts/verify-backup-restore.js` resta la prova di ripristino del
   servizio già usata nella build Docker e dal workflow.
-- **Esito del giro**: anteprima, suite Node e build Docker da verificare nel
-  giro; stato Render e GitHub Actions annotati nel commit successivo.
+- **Esito del giro**: anteprima pubblicata, suite Node e build Docker verdi;
+  commit `c52f0d3` su `main`; Render è sospeso dal billing
+  (`suspenders: ["billing"]`, aggiornato `2026-12-29T16:51:24.895201Z`) e
+  l’elenco dei deploy si ferma al commit `48a34276` (`dep-dcpsn08m7kps73bcm6tg`,
+  `build_failed`, minuti di build esauriti): `/healthz`, `/api/ping` e `/opsz`
+  → `503` «This service has been suspended», produzione non raggiungibile (resta
+  5.187.0) e rilascio di 5.188.0–5.199.0 in attesa. GitHub Actions è spenta per
+  fatturazione: il workflow resta ad avvio manuale. Nessun deploy in produzione
+  e nessun account nuovo creato in questo giro.
 
 ## 9. Limiti e rischi residui
 
