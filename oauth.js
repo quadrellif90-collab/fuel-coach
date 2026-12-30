@@ -8,7 +8,7 @@
 
 const crypto = require('crypto');
 
-const TRAINING = ['strava', 'garmin', 'polar', 'coros', 'whoop', 'openhealthsync'];
+const TRAINING = ['strava', 'garmin', 'polar', 'coros', 'suunto', 'whoop', 'openhealthsync'];
 const NUTRITION = ['fatsecret', 'edamam', 'nutritionix'];
 const MESSAGING = ['slack'];
 
@@ -68,6 +68,20 @@ const PROVIDERS = {
     envKeys: ['COROS_CLIENT_ID', 'COROS_CLIENT_SECRET'],
     console: 'https://open.coros.com/',
     note: 'Accesso riservato ai partner COROS: il flusso è pronto, si attiva con le credenziali.'
+  },
+  suunto: {
+    key: 'suunto',
+    kind: 'training',
+    label: 'Suunto',
+    flow: 'oauth2',
+    authorizeUrl: 'https://cloudapi-oauth.suunto.com/oauth/authorize',
+    tokenUrl: 'https://cloudapi-oauth.suunto.com/oauth/token',
+    apiBase: 'https://cloudapi.suunto.com',
+    scope: '',
+    basicAuth: true,
+    envKeys: ['SUUNTO_CLIENT_ID', 'SUUNTO_CLIENT_SECRET', 'SUUNTO_SUBSCRIPTION_KEY'],
+    console: 'https://apizone.suunto.com/',
+    note: 'Accesso partner Suunto: il flusso è pronto, si attiva con le credenziali e la chiave di sottoscrizione APIZone. Le sedute partono come guide SuuntoPlus.'
   },
   whoop: {
     key: 'whoop',
@@ -232,6 +246,7 @@ function credentials(providerKey, env) {
     if (!value) missing.push(key);
   });
   const isOAuth1 = provider.flow === 'oauth1';
+  const subscriptionEnv = (provider.envKeys || []).filter(function (key) { return /SUBSCRIPTION_KEY$/.test(key); })[0] || '';
   return {
     ok: missing.length === 0,
     missing: missing,
@@ -239,6 +254,7 @@ function credentials(providerKey, env) {
     clientSecret: values[provider.envKeys[1]] || '',
     consumerKey: values[provider.envKeys[0]] || '',
     consumerSecret: values[provider.envKeys[1]] || '',
+    subscriptionKey: subscriptionEnv ? (values[subscriptionEnv] || '') : '',
     flow: provider.flow,
     label: provider.label
   };
@@ -373,7 +389,7 @@ function normalizeToken(providerKey, payload) {
     raw: {
       athleteId: data.athlete && data.athlete.id ? String(data.athlete.id) : '',
       athleteName: data.athlete ? [data.athlete.firstname, data.athlete.lastname].filter(Boolean).join(' ') : '',
-      userId: data.user_id || data.userId || ''
+      userId: data.user_id || data.userId || data.openId || data.open_id || ''
     }
   };
 }
@@ -568,6 +584,30 @@ function normalizeActivity(providerKey, raw) {
     };
     return withActivityStart(coros, item, item.startTime || item.start_time, false);
   }
+  if (providerKey === 'suunto') {
+    /* Suunto Cloud API: allenamenti in `/v3/workouts` e chiave di
+       sottoscrizione in `Ocp-Apim-Subscription-Key`. */
+    var suuntoId = item.id != null ? String(item.id) : (item.workoutId != null ? String(item.workoutId) : (item.workoutKey != null ? String(item.workoutKey) : ''));
+    if (!suuntoId) return null;
+    var sStart = String(item.startTime || item.startTimeLocal || item.date || '');
+    var sDuration = Number(item.duration || item.totalTime || item.movingTime || 0);
+    var sDistance = Number(item.distance || item.totalDistance || 0);
+    var suunto = {
+      id: 'suunto_' + suuntoId,
+      source: 'suunto',
+      date: /^\d{4}-\d{2}-\d{2}/.test(sStart) ? sStart.slice(0, 10) : '',
+      name: String(item.name || item.sport || item.activityType || 'Attività Suunto').slice(0, 120),
+      sport: sportOf(item.sport || item.activityType || item.type),
+      duration: sDuration > 0 ? Math.round(sDuration / 60) : 0,
+      distance: sDistance > 0 ? Math.round(sDistance / 100) / 10 : 0,
+      avgHr: item.avgHr || item.averageHeartRate ? Math.round(Number(item.avgHr || item.averageHeartRate)) : null,
+      maxHr: item.maxHr || item.maximumHeartRate ? Math.round(Number(item.maxHr || item.maximumHeartRate)) : null,
+      avgPower: item.avgPower || item.averagePower ? Math.round(Number(item.avgPower || item.averagePower)) : null,
+      elevation: item.ascent || item.totalAscent ? Math.round(Number(item.ascent || item.totalAscent)) : null,
+      notes: ''
+    };
+    return withActivityStart(suunto, item, sStart, false);
+  }
   if (providerKey === 'garmin') {
     /* Garmin Connect Personal API: `startTimeLocal` è "AAAA-MM-GG HH:MM:SS",
        la durata è in secondi e la distanza in metri. */
@@ -654,6 +694,21 @@ function activityRequest(providerKey, options) {
       ok: true,
       url: provider.apiBase + '/v1/coros/activity?startDate=' + encodeURIComponent(since) + '&endDate=' + encodeURIComponent(until) + '&size=30',
       headers: { Authorization: 'Bearer ' + opts.accessToken, accessToken: opts.accessToken }
+    };
+  }
+  if (providerKey === 'suunto') {
+    if (!opts.accessToken) return { ok: false, error: 'token assente' };
+    if (!opts.subscriptionKey) return { ok: false, error: 'chiave di sottoscrizione Suunto mancante' };
+    const since = String(opts.sinceDate || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+    return {
+      ok: true,
+      url: provider.apiBase + '/v3/workouts?from=' + encodeURIComponent(since) + '&limit=30',
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer ' + opts.accessToken,
+        'Ocp-Apim-Subscription-Key': String(opts.subscriptionKey),
+        Accept: 'application/json'
+      }
     };
   }
   if (providerKey === 'garmin') {

@@ -6,6 +6,8 @@ name: Keepalive
 # partire il lavoro periodico. SITE_URL è facoltativo; con CRON_SECRET la coda
 # parte subito, senza il segreto si usa `/api/ping`. Da avviare a mano
 # (Actions → Keepalive → Run workflow) solo se serve una sveglia esplicita.
+# Il job è spento (`if: false`): Render è sospeso, così nessuna corsa lo chiama
+# invano. Per riaccenderlo basta togliere la riga `if: false`.
 
 on:
   workflow_dispatch:
@@ -15,6 +17,7 @@ permissions:
 
 jobs:
   ping:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

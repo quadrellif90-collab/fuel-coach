@@ -146,6 +146,25 @@
     return isNaN(d.getTime()) ? 0 : d.getTime();
   }
 
+  function cleanWorkoutSends(raw) {
+    var source = raw && typeof raw === 'object' ? raw : {};
+    var out = {};
+    ['garmin', 'coros', 'suunto'].forEach(function (key) {
+      var row = source[key];
+      if (!row || typeof row !== 'object') return;
+      out[key] = {
+        provider: key,
+        ok: row.ok === true,
+        outcome: row.outcome === 'sent' ? 'sent' : 'failed',
+        error: String(row.error || '').slice(0, 300),
+        at: Number(row.at) > 0 ? Number(row.at) : 0,
+        lastSync: Number(row.lastSync) > 0 ? Number(row.lastSync) : 0,
+        externalId: String(row.externalId || '').slice(0, 120)
+      };
+    });
+    return out;
+  }
+
   /* ---------------- validazione ---------------- */
   function cleanEvent(input, defaultDate) {
     var raw = input && typeof input === 'object' ? input : {};
@@ -218,6 +237,9 @@
         /* Quando il coach ha rivisto una seduta già passata: la segnalazione
            «da rivedere» si spegne e non torna. */
         reviewedAt: Number(raw.reviewedAt) > 0 ? Number(raw.reviewedAt) : 0,
+        /* Gli invii diretti della seduta ai servizi dell'atleta: solo l'esito
+           per provider, senza toccare durata, carico o orario della seduta. */
+        workoutSends: cleanWorkoutSends(raw.workoutSends),
         reminder: raw.reminder === false ? false : true,
         doneDates: doneDates.slice(-400),
         skippedDates: skippedDates.slice(-400),

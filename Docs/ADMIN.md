@@ -634,10 +634,17 @@ a ogni riavvio si torna ai dati dimostrativi.
    giorni): l'atleta la incolla in Profilo → Connessioni e le attività arrivano
    ogni mezz'ora. **Polar, COROS, Wahoo, Suunto e Zwift** si collegano tramite
    Intervals.icu, che non inoltra però le attività Strava. La chiave personale
-   è di **sola lettura**: le sedute pianificate non passano da lì, partono dal
-   calendario dell'app verso Intervals.icu (`POST /api/calendar/intervals`) e da
-   lì all'orologio se l'atleta in Intervals.icu → Impostazioni spunta *Upload
-   planned workouts* e autorizza Garmin Connect.
+   Garmin è di **sola lettura** per attività e salute: la seduta strutturata del
+   calendario può partire direttamente verso Garmin, COROS o Suunto quando il
+   collegamento lo consente (`POST /api/calendar/workout/send`), con l'esito e
+   l'ultima sincronizzazione sulla seduta e senza cambiare la seduta originale;
+   se il servizio rifiuta l'invio (per esempio una chiave Garmin in sola
+   lettura) l'esito resta «non riuscita» con il motivo. Restano la via di
+   Intervals.icu (calendario dell'atleta e, con *Upload planned workouts*,
+   all'orologio Garmin) e il file ZWO. Per Suunto servono anche
+   `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET` e `SUUNTO_SUBSCRIPTION_KEY`
+   (oppure le credenziali salvate dall'amministratore in Integrazioni, con la
+   chiave di sottoscrizione APIZone).
 7. **MyFitnessPal, Cronometer, Yazio**: nessuna API pubblica per i dati
    personali; si importa il CSV o si usa il token `POST /api/ingest`.
 
@@ -832,7 +839,9 @@ sotto.
 - **in alternativa**: il workflow `keepalive.yml` incluso, che chiama `/readyz`
   e, con `CRON_SECRET` su Render e nei secret GitHub, anche
   `POST /api/cron/tick` — si avvia **a mano** (Actions → Run workflow): non
-  parte più da solo, perché ogni corsa rifiutata mandava un'email;
+  parte più da solo, perché ogni corsa rifiutata mandava un'email; il job è
+  spento (`if: false`) finché il servizio Render resta sospeso, per riaccenderlo
+  basta togliere quella riga;
 - **unica garanzia**: istanza sempre accesa (piano a pagamento di Render).
 
 La lacuna si vede da sola, con i campi in `GET /opsz` (pubblica):

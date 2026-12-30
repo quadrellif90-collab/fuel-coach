@@ -44,8 +44,10 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   Wahoo e TrainingPeaks non hanno connettore diretto: le attività si importano
   come file FIT/TCX/CSV o arrivano tramite Intervals.icu.
 - Le **sedute pianificate** partono solo se l'atleta lo chiede, con la sua chiave
-  personale di Intervals.icu: al servizio vanno titolo, data, durata, carico e i
-  passi della seduta (nessun dato di salute, nessun diario, nessun messaggio).
+  personale di Intervals.icu o con il collegamento del provider scelto (Garmin,
+  COROS o Suunto): al servizio vanno titolo, data, durata, carico e i passi
+  della seduta (nessun dato di salute, nessun diario, nessun messaggio).
+  L'esito e l'ultima sincronizzazione restano sulla seduta, che non cambia.
   Da Intervals.icu arrivano a Garmin Connect solo se l'atleta lo collega lì e
   spunta *Upload planned workouts*; l'app non ha un account Garmin suo.
 - Il **link di invito** non contiene dati: porta solo il nome dell'atleta, il nome
@@ -160,7 +162,7 @@ sincronizzazione.
 
 | Servizio | Dati inviati | Dati ricevuti |
 |---|---|---|
-| Strava / Garmin (chiave personale) / Polar / COROS / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata) | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
+| Strava / Garmin (chiave personale) / Polar / COROS / Suunto / WHOOP / Open Health Sync | solo la richiesta di autorizzazione (per Open Health Sync: lettura dei dati dell’utente dell’istanza indicata); per l’invio diretto della seduta: titolo, data, durata, carico e passi della seduta | attività e, dove previsto, Body Battery, stress, saturazione, idratazione, ciclo mestruale, HRV, FC a riposo, sonno, recupero, strain, peso, composizione corporea e glicemia |
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto o la ricetta da foto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano, voci stimate (alimento, grammi, macro, confidenza) o bozza di ricetta da verificare |
 | Open-Meteo (meteo dell’attività) | solo coordinate arrotondate a due decimali e data/ora di inizio dell’attività, quando l’attività ha una traccia GPS; nessun dato di salute, nome o identificativo | temperatura, condizioni, vento e direzione |
@@ -236,7 +238,10 @@ sincronizzazione.
   saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
   con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a
   mano non vengono sovrascritti e la revoca della chiave ferma la
-  sincronizzazione.
+  sincronizzazione. Lo stesso token serve all’invio diretto di una seduta
+  strutturata, solo quando l’atleta lo chiede dal calendario; **COROS** e
+  **Suunto** ricevono la seduta con lo stesso principio e il loro token resta
+  cifrato nell’archivio.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

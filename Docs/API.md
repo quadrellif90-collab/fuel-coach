@@ -421,3 +421,40 @@ l'atleta ha collegato Garmin e spuntato *Upload planned workouts*.
 
 La risposta riporta `uid`, `athleteId` e `intervals` (id dell'evento e quando è
 stato inviato), che resta scritto nella seduta.
+
+
+## Seduta strutturata verso Garmin, COROS o Suunto — `POST /api/calendar/workout/send`
+
+Corpo `{ "id": "<seduta>", "provider": "garmin" | "coros" | "suunto" }`
+(facoltativo `athleteId` quando la seduta è di più atleti). Serve una sessione:
+il coach (o il nutricoach) per una seduta, l'atleta per la propria; la
+separazione dei compiti vale come per l'invio a Intervals.icu (`403
+training-role-required` al nutrizionista). Il collegamento del provider
+dell'atleta deve essere attivo, non da riautorizzare e non in sola lettura; per
+COROS serve l'`openId` salvato al collegamento, per Suunto anche la chiave di
+sottoscrizione (`SUUNTO_SUBSCRIPTION_KEY` o quella salvata dall'amministratore).
+
+La seduta viene convertita nel formato del servizio (`workout.providerWorkout`:
+piano COROS, segmenti Garmin con la data per il calendario, guida SuuntoPlus
+come ZIP con `guide.json` e icona) e inviata con il token dell'atleta. La
+risposta riporta `ok`, `provider`, `label`, `outcome` (`sent` o `failed`),
+`error`, `at`, `lastSync`, `send` ed `event`: l'esito resta in
+`event.workoutSends[provider]` con `provider`, `ok`, `outcome`, `error`, `at`,
+`lastSync` ed `externalId`, senza modificare titolo, data, minuti, carico o
+altri campi della seduta. Un errore del servizio risponde `200` con `ok: false`
+e conserva l'ultima sincronizzazione riuscita.
+
+| Stato | Significato |
+|---|---|
+| `400 workout-provider-unknown` | il provider non è Garmin, COROS o Suunto |
+| `400 workout-not-usable` | non è una seduta, oppure le manca durata o carico |
+| `400 <provider>-not-connected` / `-not-ready` | il collegamento non c'è, va riautorizzato o manca un dato (per esempio l'`openId` COROS o la chiave Suunto) |
+| `403 training-role-required` | la separazione dei compiti è accesa e il ruolo non scrive l'allenamento |
+| `403` | la seduta è di un altro atleta, oppure il collegamento non è del proprio atleta |
+| `404` | la seduta o l'atleta non esiste |
+| `409` | archivio in caricamento, riprova |
+| `503 workout-send-not-saved` | invio non salvato: la seduta resta com'era |
+
+Ogni tentativo scrive una riga `workout.send` nel registro con atleta,
+provider ed esito. La seduta originale non cambia: l'invio diretto aggiunge solo
+l'esito sulla seduta.

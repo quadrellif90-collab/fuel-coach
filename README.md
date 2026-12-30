@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.193.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.194.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -94,7 +94,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `openhealthsync.js` — Open Health Sync: istanza condivisa configurata dal servizio (`OPENHEALTHSYNC_BASE_URL`, `OPENHEALTHSYNC_API_KEY` o dall’amministratore) oppure propria dell’atleta, chiave API, webhook firmato Standard Webhooks, consenso per sorgente e normalizzazione di sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
 - `access.js` — ruoli, permessi, password e impostazioni operative
-- `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, parser FIT/TCX/CSV, import del diario
+- `integrations.js` — ricerca alimenti (Open Food Facts, USDA, libreria locale), PubMed, TheMealDB, Strava e Intervals.icu, invio delle sedute strutturate a Garmin, COROS e Suunto, parser FIT/TCX/CSV, import del diario
 - `ai.js` — assistente AI: ambiti per ruolo, messaggi per il fornitore, proposta normalizzata (niente alimenti inventati), conflitti della proposta con memoria del coach, allergeni, gara approvata, malattia o infortunio e giornate speciali (`proposalConflicts`), applicazione **solo dopo approvazione**, stima di un pasto da foto o descrizione (`buildMealMessages`, `parseMealEstimate`: voci con alimento, grammi, macro e confidenza, valori assenti scartati), bozza di ricetta da una foto (`buildRecipeMessages`, `parseRecipeProposal`: nome, porzioni, ingredienti con grammature, procedimento e stima nutrizionale, valori mancanti contati e mai inventati) e lettura della seduta con tre domande su come è andata (`buildSessionContext`, `buildSessionMessages`, `parseSessionReading`: contesto compatto e solo numerico, tre domande legate ai campi del check-in, nessuna modifica a piano o carichi)
 - `routes/ai.js` — rotte dell'assistente e dei conti del giorno: stato, chiave personale (`/api/ai/key`), accesso con l'account (`/api/ai/connect`, ritorno pubblico `/api/ai/callback`, `/api/ai/disconnect`), proposte, approvazione (con conferma esplicita se ci sono conflitti), rifiuto, stima di un pasto (`/api/ai/meal`, solo atleta, senza salvare niente), bozza di ricetta da foto (`/api/ai/recipe`, atleta e chi scrive il ricettario, con la chiave personale, senza salvare niente e senza conservare la foto), lettura della seduta (`/api/ai/session-reading`, con la chiave personale di chi guarda, senza salvare niente e senza cambiare piano o carichi), `/api/auto/daily`
 - `auto.js` — conti del giorno per ogni atleta: carico, schema, fabbisogno, registrato, acqua, peso, minuti degli ultimi sette giorni, cosa manca
@@ -108,7 +108,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `Dockerfile` — immagine del server (Node 22-slim)
 - `manifest.json` — manifest PWA per installazione su dispositivo
 - `sw.js` — service worker per caching offline
-- `.github/workflows/backup.yml` — copia cifrata su GitHub, solo a mano (i workflow non partono più da soli)
+- `.github/workflows/backup.yml` — copia cifrata su GitHub, solo a mano (i workflow non partono più da soli); `keepalive.yml` ha il job spento (`if: false`) finché Render resta sospeso, per riaccenderlo basta togliere quella riga
 - `SECURITY.md` — controlli prima di ogni commit e deploy
 - `PRIVACY.md` — come l'applicazione tratta i dati
 
@@ -135,7 +135,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Race fueling**: calcolatore carb/h, fluidi/h, sodio/h, piano orario, carb-load
 - **Evidenze**: ricerca PubMed/NCBI e libreria salvata; ogni citazione si collega a uno schema, un alimento, una ricetta, un protocollo gara o una nota sull'andamento e dal contesto decisionale si ritrova («Evidenze collegate»); il salvataggio per differenza la riconosce dal PMID (F-064)
 - **Analytics**: aderenza, energia, sonno, peso, kcal per atleta
-- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e da lì all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a **Open Health Sync** (un’unica istanza configurata dal servizio o dall’amministratore, così l’atleta preme solo «Collega»; resta possibile un’istanza propria con URL e chiave) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti; la pagina Integrazioni dello staff mostra il catalogo delle integrazioni disponibili con stato sul server e istruzioni
+- **Integrazioni**: attività Strava/Intervals.icu con sincronizzazione idempotente, benessere quotidiano, decisione mantieni/adatta il piano, upload FIT/TCX/CSV; **sedute pianificate** sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarle le aggiorna) e invio diretto delle sedute strutturate a Garmin, COROS o Suunto quando il collegamento del provider lo consente, con esito e ultima sincronizzazione sulla seduta e senza cambiare la seduta originale; da Intervals.icu all'orologio Garmin; Garmin Connect con chiave personale per attività e dati di recupero (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) e collegamento a **Open Health Sync** (un’unica istanza configurata dal servizio o dall’amministratore, così l’atleta preme solo «Collega»; resta possibile un’istanza propria con URL e chiave) per sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti; la pagina Integrazioni dello staff mostra il catalogo delle integrazioni disponibili con stato sul server e istruzioni
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Backup**: esportazione/importazione stato JSON
 
@@ -542,7 +542,7 @@ Dataset alimentare, migrazioni dello schema (v1→v18), parser di attività (TCX
 - **Nutrizionista**: decide **la dieta e i dati di salute**: schemi, alimenti, ricette, base calorica, predefiniti per carico, allergeni, misure, esami, visite, infortuni e referti, test e valutazioni; applica il **menù ideale** a un giorno, alla settimana o al mese, scelto da lui o proposto dall'assistente; sceglie se la dieta segue l'allenamento o resta fissata; **invita** un atleta nuovo esattamente come il coach. Non decide il piano di allenamento e non entra in Amministrazione.
 - **Nutricoach**: le due metà insieme — allenamento e dieta, test e valutazioni — senza essere limitato dalla separazione dei compiti; **invita** come gli altri ruoli dello staff; non entra in Amministrazione.
 - **Separazione dei compiti** (`separationOfDuties` in Impostazioni): accesa, il coach non scrive la dieta (schemi/alimenti/ricette/base/salute) e il nutrizionista non scrive il carico di allenamento; il nutricoach, che copre i due ruoli, non è limitato. Spenta finché una sola persona copre i due ruoli.
-- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV, decisioni del coach visibili sulle proprie attività, **scarica la seduta come ZWO** e, con la sua chiave Intervals.icu, la manda al proprio calendario (e da lì all'orologio). Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
+- **Atleta**: piano personale e macros dinamici per carico, pasti e alternative, diario alimentare e idratazione, check-in strutturati (peso, energia, sonno, aderenza, note) con traguardi e progressi, messaggi con coach e nutrizionista, sport dichiarato, collegamenti Strava/Intervals.icu con sincronizzazione delle attività, import di file FIT/TCX/CSV, decisioni del coach visibili sulle proprie attività, **scarica la seduta come ZWO**, con la sua chiave Intervals.icu la manda al proprio calendario (e da lì all'orologio) e, quando il collegamento lo consente, la invia direttamente a Garmin, COROS o Suunto con esito e ultima sincronizzazione sulla seduta. Ha il **proprio assistente** (account o chiave nel suo Profilo) e propone solo il proprio allenamento.
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 
@@ -562,9 +562,9 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | Area | Cosa c'è |
 |---|---|
 | **Salute** | parametri biometrici con grafici e intervalli, prontezza sulla baseline personale (HRV, FC a riposo, sonno e check-in sugli ultimi 30 giorni, componenti e dati mancanti dichiarati), esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
-| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa; **priorità delle gare** A (obiettivo), B (allenamento) o C (partecipazione), con le gare A in evidenza e le altre di contorno; **pianificato e svolto** (sedute e carico stimato, con scostamenti in evidenza, anche in sola lettura per l’atleta); **giornate speciali** (malattia, infortunio, ferie, viaggio, riposo o nota) che spostano dopo il periodo o sospendono le sedute coperte, con annullamento dell’operazione: l’atleta le vede in sola lettura e pasti e piano non cambiano |
+| **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa; **priorità delle gare** A (obiettivo), B (allenamento) o C (partecipazione), con le gare A in evidenza e le altre di contorno; **pianificato e svolto** (sedute e carico stimato, con scostamenti in evidenza, anche in sola lettura per l’atleta); **giornate speciali** (malattia, infortunio, ferie, viaggio, riposo o nota) che spostano dopo il periodo o sospendono le sedute coperte, con annullamento dell’operazione: l’atleta le vede in sola lettura e pasti e piano non cambiano; **invio diretto della seduta** a Garmin, COROS o Suunto quando il collegamento lo consente, con provider, esito e ultima sincronizzazione sulla seduta e senza cambiarne i dati |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
-| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); OAuth 2.1 del server MCP per assistenti esterni; segreti cifrati AES-256-GCM |
+| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, Suunto, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); OAuth 2.1 del server MCP per assistenti esterni; segreti cifrati AES-256-GCM |
 
 ### File nuovi
 
@@ -575,7 +575,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `blood.js` | analiti, intervalli per sesso ed età, lettura dei referti |
 | `attachments.js` | allegati su Supabase Storage o su disco |
 | `calendar.js` | eventi, ricorrenze, conflitti, promemoria e fasi di sedute lunghe/gare |
-| `workout.js` | file ZWO di una seduta e segnalazioni della seduta |
+| `workout.js` | file ZWO di una seduta, segnalazioni e formati strutturati per Garmin, COROS e Suunto |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |
 | `client-errors.js` | errori JavaScript degli utenti, contati per firma |
 | `roadmap.js` | i passi di lavoro e la prova che li chiude |
@@ -615,6 +615,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `POST /api/calendar/special-days` · `POST /api/calendar/special-days/undo` | giornate speciali dello staff (malattia, infortunio, ferie, viaggio, riposo, nota): le sedute coperte si spostano dopo il periodo o si sospendono come saltate secondo la scelta, e l'operazione si annulla rimettendo le sedute com'erano; l'atleta le vede in sola lettura |
 | `GET /api/calendar/workout.zwo?id=` | file ZWO della seduta, per Zwift e il rullo |
 | `POST /api/calendar/intervals` | la seduta sul calendario Intervals.icu dell'atleta (stesso `uid`: ripubblicarla la aggiorna), e da lì all'orologio quando l'atleta collega il Garmin |
+| `POST /api/calendar/workout/send` | invia la seduta strutturata a Garmin, COROS o Suunto quando il collegamento lo consente: registra provider, esito e ultima sincronizzazione sulla seduta senza cambiarne durata, carico o orario |
 | `GET /api/coach/news` | novità degli atleti per il coach |
 | `GET/POST /api/comms`, `/comms/templates`, `/comms/items`, `/comms/run` | comunicazioni e coda |
 | `POST /api/comms/queue/retry` | rimette in coda un invio fallito (tentativi azzerati) e lo consegna subito |
@@ -630,7 +631,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 `STRAVA_CLIENT_ID` e `STRAVA_CLIENT_SECRET` (già presenti), `GARMIN_API_KEY`
 (solo per una prova da amministratore: gli atleti usano la propria chiave),
 `POLAR_CLIENT_ID`, `POLAR_CLIENT_SECRET`,
-`COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `WHOOP_CLIENT_ID`,
+`COROS_CLIENT_ID`, `COROS_CLIENT_SECRET`, `SUUNTO_CLIENT_ID`,
+`SUUNTO_CLIENT_SECRET`, `SUUNTO_SUBSCRIPTION_KEY`, `WHOOP_CLIENT_ID`,
 `WHOOP_CLIENT_SECRET`, `FATSECRET_CONSUMER_KEY`,
 `FATSECRET_CONSUMER_SECRET`, `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`,
 `NUTRITIONIX_APP_ID`, `NUTRITIONIX_APP_KEY`. Il dettaglio è in `Docs/ADMIN.md`.

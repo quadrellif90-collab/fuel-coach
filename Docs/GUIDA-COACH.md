@@ -199,13 +199,25 @@ leggero, moderato, intenso, molto, gara). Sono i due dati che servono al resto.
   «Aggiorna» la riscrive invece di duplicarla (lo stesso `uid`). Da lì
   Intervals la manda all'orologio **Garmin** dell'atleta, se lui in
   Intervals.icu → *Settings* spunta **Upload planned workouts** e autorizza
-  Garmin Connect. Senza quel collegamento la seduta non parte: il pulsante non
-  c'è.
+  Garmin Connect.
 
-Garmin in sé resta in **lettura** (la chiave personale serve alle attività già
-fatte): l'app non manda una seduta a Garmin con un account suo, perché quel
-programma richiede un'accordo di partner. Il file ZWO resta la strada per Zwift;
-Intervals.icu è quella per l'orologio.
+- **Garmin, COROS e Suunto direttamente**: se l'atleta ha collegato il servizio
+  e il collegamento lo consente (attivo, non da riautorizzare, non in sola
+  lettura; per COROS con il suo `openId`, per Suunto anche con la chiave di
+  sottoscrizione), la finestra evento mostra «Invia a Garmin Connect», «Invia a
+  COROS» o «Invia a Suunto». La seduta prende la forma del servizio — piano
+  COROS, segmenti Garmin con la data, guida SuuntoPlus — e l'esito resta sulla
+  seduta con provider, esito e ultima sincronizzazione: un invio riuscito
+  diventa «Aggiorna», uno non riuscito «Riprova» e il motivo del rifiuto si
+  legge accanto. Un errore del servizio non cancella l'ultima sincronizzazione
+  riuscita. L'invio non cambia titolo, data, durata, carico né note della
+  seduta.
+
+Garmin con la chiave personale resta in **lettura** per attività e salute: se
+Garmin rifiuta l'invio diretto (per esempio perché la chiave personale non
+permette di scrivere), l'esito resta come «non riuscita» con il motivo e la
+seduta originale è intatta; il file ZWO e Intervals.icu restano le altre
+strade.
 
 ---
 

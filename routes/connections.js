@@ -98,13 +98,16 @@ function appCredentials(state, providerKey) {
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
+        const subscriptionKey = String(parsed.subscriptionKey || fromEnv.subscriptionKey || '');
+        const hasSubscription = (oauthBook.PROVIDERS[providerKey].envKeys || []).some(function (key) { return /SUBSCRIPTION_KEY$/.test(key); });
         return {
-          ok: !!parsed.clientId && !!parsed.clientSecret,
+          ok: !!parsed.clientId && !!parsed.clientSecret && (!hasSubscription || !!subscriptionKey),
           missing: [],
           clientId: String(parsed.clientId || ''),
           clientSecret: String(parsed.clientSecret || ''),
           consumerKey: String(parsed.clientId || ''),
           consumerSecret: String(parsed.clientSecret || ''),
+          subscriptionKey: subscriptionKey,
           flow: oauthBook.PROVIDERS[providerKey].flow,
           label: oauthBook.PROVIDERS[providerKey].label,
           fromAdmin: true
@@ -966,7 +969,8 @@ async function syncProvider(ctx, athlete, provider) {
     since: since,
     /* COROS vuole le date in chiaro (AAAA-MM-GG), non un istante. */
     sinceDate: new Date(since).toISOString().slice(0, 10),
-    userId: slot.userId
+    userId: slot.userId,
+    subscriptionKey: credentials.subscriptionKey || ''
   });
   if (!request.ok) {
     /* Un problema di configurazione (per esempio l'identificativo Polar
@@ -1543,10 +1547,13 @@ async function handle(ctx) {
     }
     const clientId = String(body.clientId || '').trim();
     const clientSecret = String(body.clientSecret || '').trim();
+    const subscriptionKey = String(body.subscriptionKey || '').trim();
     if (!clientId || !clientSecret) return ctx.json(ctx.res, 400, { error: 'servono identificativo e segreto dell’applicazione' });
     state.providers = state.providers || {};
+    const storedSecret = { clientId: clientId, clientSecret: clientSecret };
+    if (subscriptionKey) storedSecret.subscriptionKey = subscriptionKey;
     state.providers[provider] = {
-      sealed: secrets.seal(JSON.stringify({ clientId: clientId, clientSecret: clientSecret }), process.env),
+      sealed: secrets.seal(JSON.stringify(storedSecret), process.env),
       updatedAt: Date.now(),
       hint: secrets.mask(clientSecret)
     };
@@ -1675,5 +1682,6 @@ module.exports = {
   canOperateConnection,
   listFor,
   syncProvider,
-  refreshAccessToken
+  refreshAccessToken,
+  garminAccessToken
 };

@@ -483,6 +483,43 @@
       (view.mode === 'mese' ? monthView() : listView()) + balanceCard() + specialCard() + toolsCard();
   }
 
+  /* I servizi a cui inviare direttamente la seduta: si mostrano solo quando
+     il collegamento dell'atleta lo consente, più le righe degli invii già
+     fatti con il loro esito e l'ultima sincronizzazione. */
+  function workoutSendLabel(key) {
+    var list = window.FCWorkout && window.FCWorkout.DELIVERY_PROVIDERS ? window.FCWorkout.DELIVERY_PROVIDERS : [];
+    var found = list.find(function (row) { return row.key === key; });
+    return found ? found.label : String(key || '');
+  }
+
+  function workoutSendRows(occ, linkAthlete) {
+    var workout = window.FCWorkout;
+    if (!occ || occ.type !== 'allenamento' || !workout || !workout.DELIVERY_PROVIDERS) return [];
+    var sends = occ.workoutSends && typeof occ.workoutSends === 'object' ? occ.workoutSends : {};
+    var integrations = linkAthlete && linkAthlete.integrations ? linkAthlete.integrations : {};
+    return workout.DELIVERY_PROVIDERS.map(function (provider) {
+      var slot = integrations[provider.key] || null;
+      var availability = workout.deliveryAvailability(provider.key, slot);
+      return { provider: provider, availability: availability, send: sends[provider.key] || null };
+    }).filter(function (row) {
+      return row.availability.connected || row.send;
+    });
+  }
+
+  function workoutSendHistoryHtml(rows) {
+    if (!rows.length) return '';
+    return '<div class="cal-form-section"><span>Invio diretto della seduta</span>' +
+      '<div class="cal-send-list">' + rows.map(function (row) {
+        var status = row.send
+          ? ' <span class="badge ' + (row.send.ok ? 'ok' : 'bad') + '">' + (row.send.ok ? 'inviata' : 'non riuscita') + '</span>' +
+            (row.send.error ? ' <span class="hint">' + esc(row.send.error) + '</span>' : '') +
+            ' <span class="hint">ultima sincronizzazione ' + esc(row.send.lastSync ? X.when(row.send.lastSync) : '—') + '</span>'
+          : '';
+        var readiness = row.availability.ready ? 'collegamento pronto' : (row.availability.reason || 'non disponibile');
+        return '<div class="cal-send-row"><b>' + esc(row.provider.label) + '</b> <span class="hint">' + esc(readiness) + '</span>' + status + '</div>';
+      }).join('') + '</div></div>';
+  }
+
   /* ---------------- finestra evento ---------------- */
   function eventForm(occ) {
     var selected = occ ? occ.athleteIds || [] : (view.athleteId ? [view.athleteId] : []);
@@ -492,6 +529,7 @@
        personale, la seduta può partire da qui e arrivare al suo Garmin. */
     var linkAthlete = occ && occ.athleteIds.length ? X.athleteById(occ.athleteIds[0]) : null;
     var intervalsReady = !!(linkAthlete && linkAthlete.integrations && linkAthlete.integrations.intervals && linkAthlete.integrations.intervals.connected);
+    var directSends = occ ? workoutSendRows(occ, linkAthlete) : [];
     var days = C.WEEKDAYS.map(function (label, index) {
       return '<label class="chan-pill"><input type="checkbox" id="calDay' + index + '"' +
         (occ && occ.recurrence && (occ.recurrence.days || []).indexOf(index) >= 0 ? ' checked' : '') + '> ' + label + '</label>';
@@ -514,6 +552,7 @@
       (occ && occ.intervals && occ.intervals.pushedAt
         ? '<p class="cal-form-hint">In Intervals.icu dal ' + esc(X.when(occ.intervals.pushedAt)) + '.</p>'
         : '') +
+      workoutSendHistoryHtml(directSends) +
       '<div class="cal-form-grid">' +
         '<label class="field"><span>Titolo</span><input class="input" id="calTitle" value="' + esc(occ ? occ.title : '') + '" placeholder="es. Lungo in bici"></label>' +
         '<label class="field"><span>Tipo</span><select class="input" id="calType">' + C.TYPES.map(function (t) {
@@ -554,6 +593,14 @@
         (occ && occ.type === 'allenamento' && occ.minutes && occ.load && intervalsReady
           ? '<button class="btn ghost" data-cal-intervals="' + esc(occ.id) + '">' +
             (occ.intervals && occ.intervals.pushedAt ? 'Aggiorna Intervals.icu' : 'Invia a Intervals.icu') + '</button>'
+          : '') +
+        /* Gli altri orologi: ognuno solo se il suo collegamento lo consente. */
+        (occ && occ.type === 'allenamento' && occ.minutes && occ.load
+          ? directSends.filter(function (row) { return row.availability.ready; }).map(function (row) {
+              var label = row.send && row.send.lastSync ? 'Aggiorna su ' + row.provider.label
+                : (row.send ? 'Riprova su ' + row.provider.label : 'Invia a ' + row.provider.label);
+              return '<button class="btn ghost" data-cal-workout-send="' + esc(occ.id) + '" data-provider="' + esc(row.provider.key) + '">' + esc(label) + '</button>';
+            }).join('')
           : '') +
         (occ ? '<button class="btn ghost danger" data-cal-delete="' + esc(occ.id) + '">Elimina</button>' : '') +
         '<button class="btn primary" data-cal-save="' + (occ ? esc(occ.id) : '') + '">' + (occ ? 'Salva' : 'Crea evento') + '</button>' +
@@ -805,6 +852,34 @@
         X.toast('Seduta rivista');
         FC.util.render();
       }).catch(function (error) { X.toast((error && error.message) || 'Non segnata', true); });
+      return;
+    }
+    /* La seduta strutturata verso gli altri orologi: il collegamento del
+       provider decide se il pulsante c'è. L'esito resta sulla seduta. */
+    var sendBtn = t.closest('[data-cal-workout-send]');
+    if (sendBtn) {
+      var sendId = sendBtn.getAttribute('data-cal-workout-send');
+      var sendProvider = sendBtn.getAttribute('data-provider');
+      var sendProviderLabel = workoutSendLabel(sendProvider);
+      var sendLabel = sendBtn.textContent;
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Invio…';
+      api('POST', '/api/calendar/workout/send', { id: sendId, provider: sendProvider }).then(function (result) {
+        var s = X.state();
+        var found = s && s.calendar
+          ? (s.calendar.events || []).find(function (e) { return e.id === sendId; })
+          : null;
+        if (found && result && result.event) Object.assign(found, result.event);
+        X.toast(result && result.ok
+          ? sendProviderLabel + ': seduta inviata'
+          : sendProviderLabel + ': invio non riuscito' + (result && result.error ? ' — ' + result.error : ''), !(result && result.ok));
+        FC.util.render();
+        openEvent(sendId);
+      }).catch(function (error) {
+        sendBtn.disabled = false;
+        sendBtn.textContent = sendLabel;
+        X.toast((error && error.message) || (sendProviderLabel + ' non raggiungibile'), true);
+      });
       return;
     }
     /* La seduta sul calendario Intervals.icu dell'atleta: da lì arriva

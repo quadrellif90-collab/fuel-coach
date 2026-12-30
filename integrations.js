@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const zlib = require('zlib');
 const activityAnalysis = require('./activity-analysis.js');
 const PUBMED_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const cache = new Map();
@@ -516,6 +517,9 @@ module.exports = {
   stravaFetchActivities,
   intervalsFetchActivities,
   intervalsPushEvent,
+  corosPushWorkout,
+  garminPushWorkout,
+  suuntoPushGuide,
   parseTcx,
   parseCsv,
   parseFitSummary,
@@ -665,6 +669,188 @@ async function intervalsPushEvent(apiKey, athleteId, payload) {
     uid: payload.uid,
     date: payload.body.start_date_local
   };
+}
+
+/* ==================== Sedute strutturate verso Garmin, COROS e Suunto ==================== */
+
+async function workoutResponse(response) {
+  var text = await response.text().catch(function () { return ''; });
+  var data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+  return { text: text, data: data };
+}
+
+async function corosPushWorkout(accessToken, openId, payload) {
+  if (!accessToken) throw new Error('token COROS mancante: ricollega il servizio');
+  if (!openId) throw new Error('openId COROS mancante: ricollega il servizio');
+  if (!payload || !payload.body) throw new Error('seduta non pronta per COROS');
+  var form = new URLSearchParams();
+  form.set('token', String(accessToken));
+  form.set('openId', String(openId));
+  form.set('data', JSON.stringify(payload.body));
+  var resp = await fetch('https://open.coros.com/coros/tp/workout/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: form.toString()
+  });
+  var parsed = await workoutResponse(resp);
+  if (!resp.ok) throw new Error('COROS HTTP ' + resp.status + (parsed.data && parsed.data.message ? ': ' + parsed.data.message : ''));
+  if (parsed.data && parsed.data.result && parsed.data.result !== '0000') {
+    throw new Error('COROS ' + parsed.data.result + (parsed.data.message ? ': ' + parsed.data.message : ''));
+  }
+  return { id: payload.body.Id || payload.id || '', result: (parsed.data && parsed.data.result) || '0000' };
+}
+
+async function garminPushWorkout(accessToken, payload, baseUrl) {
+  if (!accessToken) throw new Error('token Garmin mancante: ricollega la chiave personale');
+  if (!payload || !payload.body) throw new Error('seduta non pronta per Garmin Connect');
+  var base = String(baseUrl || 'https://personal.connectapi.garmin.com').replace(/\/+$/, '');
+  var headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json', Accept: 'application/json' };
+  var created = await fetch(base + '/workout-service/workout', {
+    method: 'POST',
+    headers: headers,
+    body: JSON.stringify(payload.body)
+  });
+  var parsed = await workoutResponse(created);
+  if (!created.ok) throw new Error('Garmin Connect HTTP ' + created.status + (parsed.data && parsed.data.message ? ': ' + parsed.data.message : ''));
+  var workoutId = parsed.data && (parsed.data.workoutId || parsed.data.id);
+  if (!workoutId) throw new Error('Garmin Connect non ha restituito la seduta creata');
+  if (payload.date) {
+    var scheduled = await fetch(base + '/workout-service/schedule/' + encodeURIComponent(String(workoutId)), {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ workoutId: workoutId, date: payload.date })
+    });
+    var scheduledBody = await workoutResponse(scheduled);
+    if (!scheduled.ok) throw new Error('Garmin Connect calendario HTTP ' + scheduled.status + (scheduledBody.data && scheduledBody.data.message ? ': ' + scheduledBody.data.message : ''));
+  }
+  return { id: workoutId, date: payload.date || '' };
+}
+
+/* ZIP minimo (metodo store) per la guida SuuntoPlus: al servizio servono
+   guide.json e l'icona PNG. */
+function crc32(buffer) {
+  var crc = 0xffffffff;
+  for (var i = 0; i < buffer.length; i += 1) {
+    crc ^= buffer[i];
+    for (var k = 0; k < 8; k += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zipStore(files) {
+  var chunks = [];
+  var central = [];
+  var offset = 0;
+  files.forEach(function (file) {
+    var name = Buffer.from(file.name, 'utf8');
+    var data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data), 'utf8');
+    var crc = crc32(data);
+    var local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(0, 28);
+    chunks.push(local, name, data);
+    var entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(0, 10);
+    entry.writeUInt16LE(0, 12);
+    entry.writeUInt16LE(0, 14);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt16LE(0, 30);
+    entry.writeUInt16LE(0, 32);
+    entry.writeUInt16LE(0, 34);
+    entry.writeUInt16LE(0, 36);
+    entry.writeUInt32LE(0, 38);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, name);
+    offset += local.length + name.length + data.length;
+  });
+  var centralBuf = Buffer.concat(central);
+  var end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat(chunks.concat([centralBuf, end]));
+}
+
+function pngSolid(size, rgb) {
+  var width = size;
+  var height = size;
+  var row = Buffer.alloc(1 + width * 3);
+  row[0] = 0;
+  for (var x = 0; x < width; x += 1) {
+    row[1 + x * 3] = rgb[0];
+    row[2 + x * 3] = rgb[1];
+    row[3 + x * 3] = rgb[2];
+  }
+  var raw = Buffer.alloc(row.length * height);
+  for (var y = 0; y < height; y += 1) row.copy(raw, y * row.length);
+  var chunk = function (type, data) {
+    var len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    var typeBuf = Buffer.from(type, 'ascii');
+    var check = Buffer.alloc(4);
+    check.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+    return Buffer.concat([len, typeBuf, data, check]);
+  };
+  var ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0))
+  ]);
+}
+
+function suuntoGuideZip(guide) {
+  return zipStore([
+    { name: 'guide.json', data: Buffer.from(JSON.stringify(guide || {}), 'utf8') },
+    { name: 'icon.png', data: pngSolid(300, [0, 102, 179]) }
+  ]);
+}
+
+async function suuntoPushGuide(accessToken, subscriptionKey, payload) {
+  if (!accessToken) throw new Error('token Suunto mancante: ricollega il servizio');
+  if (!subscriptionKey) throw new Error('chiave di sottoscrizione Suunto mancante');
+  if (!payload || !payload.body) throw new Error('guida non pronta per Suunto');
+  var zip = suuntoGuideZip(payload.body);
+  var resp = await fetch('https://cloudapi.suunto.com/v2/guides/files', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + accessToken,
+      'Ocp-Apim-Subscription-Key': String(subscriptionKey),
+      'Content-Type': 'application/zip',
+      Accept: 'application/json'
+    },
+    body: zip
+  });
+  var parsed = await workoutResponse(resp);
+  if (!resp.ok) throw new Error('Suunto HTTP ' + resp.status + (parsed.data && parsed.data.message ? ': ' + parsed.data.message : ''));
+  return { id: payload.externalId || (parsed.data && parsed.data.id) || '', uploaded: true };
 }
 
 /* Benessere quotidiano da Intervals.icu: riposo, HRV, sonno, peso, forma.

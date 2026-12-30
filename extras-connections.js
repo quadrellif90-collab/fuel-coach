@@ -184,7 +184,7 @@
       return '<div class="health-row"><div class="health-main"><b>Intervals.icu</b> <span class="chan-pill on">collegato</span>' +
         '<div class="health-meta">Polar, COROS, Wahoo e Zwift arrivano qui' +
         (slot.athleteId ? ' · atleta ' + esc(slot.athleteId) : '') + ' · ultima ' + esc(when) + '</div>' +
-        '<div class="health-meta">Le sedute pianificate partono dal calendario dell’app, e arrivano all’orologio Garmin se in Intervals.icu → Impostazioni spunti <b>Upload planned workouts</b>.</div>' +
+        '<div class="health-meta">Le sedute pianificate partono dal calendario dell’app: verso Garmin, COROS o Suunto quando il loro collegamento lo consente, e verso l’orologio Garmin anche da Intervals.icu se spunti <b>Upload planned workouts</b>.</div>' +
         '</div><div class="health-actions">' +
           '<button class="btn sm" data-act="syncActivities" data-provider="intervals">Sincronizza</button>' +
           '<button class="btn sm ghost danger" data-act="intervalsDisconnect">Scollega</button>' +
@@ -202,10 +202,10 @@
   }
 
   /* Garmin Connect Personal: l'atleta crea una chiave personale nel proprio
-     account e la incolla qui. Gratuita, **sola lettura** (attività e salute del
-     suo account): non manda una seduta programmata. Le sedute arrivano
-     all'orologio dal calendario dell'app passando da Intervals.icu, con
-     «Invia a Intervals.icu» e *Upload planned workouts* acceso lì. */
+     account e la incolla qui. Gratuita, in lettura per attività e salute: le
+     sedute strutturate partono dal calendario dell'app verso Garmin quando il
+     collegamento lo consente, oppure arrivano all'orologio tramite Intervals.icu
+     con «Invia a Intervals.icu» e *Upload planned workouts* acceso lì. */
   function garminBlock(athlete) {
     if (!athlete) return '';
     if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
@@ -214,7 +214,7 @@
       var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
       return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
         '<div class="health-meta">attività e dati di salute del tuo account (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) con fonte Garmin e data · ultima ' + esc(when) + '</div>' +
-        '<div class="health-meta">Le sedute pianificate non passano da qui: partono dal calendario su Intervals.icu.</div>' +
+        '<div class="health-meta">Le sedute pianificate partono dal calendario dell’app: dirette a Garmin se il collegamento lo consente, altrimenti tramite Intervals.icu.</div>' +
         (slot.error ? '<div class="health-meta connection-error">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
         '</div><div class="health-actions">' +
           '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>' +
@@ -224,8 +224,8 @@
     return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">chiave personale</span>' +
       '<div class="health-meta">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
-        '(gratuita, sola lettura, scade dopo 30–365 giorni) e incollala qui.</div>' +
-      '<div class="health-meta">Serve alle attività e alla salute del tuo account: Body Battery, stress, SpO2, idratazione e, se tracciato, il ciclo mestruale entrano nella scheda Salute con fonte Garmin e data. Le <b>sedute pianificate</b> arrivano all’orologio da Intervals.icu.</div>' +
+        '(gratuita, scade dopo 30–365 giorni) e incollala qui.</div>' +
+      '<div class="health-meta">Serve alle attività e alla salute del tuo account: Body Battery, stress, SpO2, idratazione e, se tracciato, il ciclo mestruale entrano nella scheda Salute con fonte Garmin e data. Le <b>sedute pianificate</b> partono dal calendario dell’app: dirette a Garmin se il collegamento lo consente, altrimenti tramite Intervals.icu.</div>' +
       '</div><div class="health-actions connection-key">' +
         '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
@@ -371,7 +371,7 @@
           ? '<div class="notice">La cifratura dei token usa una chiave derivata dalla chiave di servizio Supabase: funziona, ma conviene impostare FC_SECRET_KEY per poterla ruotare senza toccare il database.</div>'
           : '')) +
       '<div class="health-list">' + intervalsBlock(athlete) + garminBlock(athlete) + whoopBlock(athlete, whoop) + openHealthSyncBlock(athlete, ohs) + '</div>' +
-      '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu) e i token restano cifrati sul server, mai nel browser.</p>' +
+      '<p class="hint">I servizi collegati si sincronizzano da soli ogni mezz’ora; le sedute pianificate partono dal calendario (Intervals.icu e, quando il collegamento lo consente, Garmin, COROS e Suunto) e i token restano cifrati sul server, mai nel browser.</p>' +
       (direct.length
         ? '<details class="profile-details conn-direct"><summary>Collegamenti diretti (facoltativi)</summary>' +
           '<p class="hint">Servono le credenziali dell’applicazione e, per COROS, l’approvazione del servizio. Polar è gratuita e self-service: il client si crea da soli. Garmin ha la chiave personale qui sopra; senza credenziali, Intervals.icu basta.</p>' +
@@ -557,6 +557,7 @@
           }).join('') + '</select></label>' +
         '<label class="field"><span>Client id / consumer key</span><input class="input" id="adminProviderId" autocomplete="off"></label>' +
         '<label class="field"><span>Client secret / consumer secret</span><input class="input" id="adminProviderSecret" type="password" autocomplete="off"></label>' +
+        '<label class="field"><span>Chiave di sottoscrizione API (Suunto, se prevista)</span><input class="input" id="adminProviderSub" type="password" autocomplete="off"></label>' +
       '</div>' +
       '<button class="btn primary" data-conn-admin-save="1" style="margin-top:8px">Salva credenziali</button>' +
       '<div class="section-title" style="margin:16px 0 6px">Open Health Sync condiviso</div>' +
@@ -757,11 +758,14 @@
 
     var adminSave = t.closest('[data-conn-admin-save]');
     if (adminSave) {
-      api('POST', '/api/admin/providers', {
+      var adminPayload = {
         provider: (X.byId('adminProvider') || {}).value || '',
         clientId: (X.byId('adminProviderId') || {}).value || '',
         clientSecret: (X.byId('adminProviderSecret') || {}).value || ''
-      }).then(function () {
+      };
+      var adminSub = (X.byId('adminProviderSub') || {}).value || '';
+      if (adminSub) adminPayload.subscriptionKey = adminSub;
+      api('POST', '/api/admin/providers', adminPayload).then(function () {
         X.toast('Credenziali salvate');
         adminCache.at = 0;
         adminCache.data = null;

@@ -68,7 +68,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.193.0';
+let APP_VERSION = '5.194.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -6154,6 +6154,119 @@ async function api(req, res, pathname, searchParams) {
     }
     audit(auditFrom(req, sess, 'workout.intervals', session_.id, { athleteId: target.id, uid: plan.uid }));
     return sendJson(res, 200, { ok: true, uid: plan.uid, athleteId: target.id, intervals: session_.intervals });
+  }
+
+  /* La stessa seduta strutturata verso Garmin, COROS o Suunto, quando il
+     collegamento dell'atleta lo consente. L'esito e l'ultima sincronizzazione
+     restano sulla seduta, senza cambiarne durata, carico o orario. */
+  if (pathname === '/api/calendar/workout/send' && req.method === 'POST') {
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    if (sess.role !== 'atleta' && !access.canWriteTraining(sess.role, settings().separationOfDuties)) {
+      return sendJson(res, 403, { error: 'la seduta è del coach: il nutrizionista non la manda', code: 'training-role-required' });
+    }
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const body = (await bodyJson(req)) || {};
+    const provider = String(body.provider || '').toLowerCase();
+    const info = workoutBook.deliveryProvider(provider);
+    if (!info) return sendJson(res, 400, { error: 'servizio di invio sconosciuto', code: 'workout-provider-unknown' });
+    const eventsList = state.calendar && Array.isArray(state.calendar.events) ? state.calendar.events : [];
+    const session_ = eventsList.find(function (row) { return row && row.id === String(body.id || ''); }) || null;
+    if (!session_) return sendJson(res, 404, { error: 'seduta non trovata' });
+    if (sess.role === 'atleta' &&
+        (!Array.isArray(session_.athleteIds) || session_.athleteIds.indexOf(sess.athleteId) < 0)) {
+      return sendJson(res, 403, { error: 'questa seduta non è tua' });
+    }
+    const targetId = String(
+      body.athleteId ||
+      (Array.isArray(session_.athleteIds) ? session_.athleteIds[0] : '') ||
+      (sess.role === 'atleta' ? sess.athleteId : '')
+    );
+    const target = state.athletes.find(function (a) { return a.id === targetId; }) || null;
+    if (!target) return sendJson(res, 404, { error: 'atleta non trovato' });
+    if (!canOperateAthleteConnection(sess, target)) {
+      return sendJson(res, 403, { error: 'il collegamento del servizio lo usa solo l’atleta, l’amministratore o il coach proprietario', code: 'connection-owner-required' });
+    }
+    const prepared = workoutBook.providerWorkout(provider, session_);
+    if (prepared.error) return sendJson(res, 400, { error: prepared.error, code: 'workout-not-usable' });
+    const slot = target.integrations && target.integrations[provider];
+    const availability = workoutBook.deliveryAvailability(provider, slot);
+    if (!availability.ready) {
+      return sendJson(res, 400, {
+        error: info.label + ': ' + (availability.reason || 'collegamento non disponibile'),
+        code: provider + (availability.connected ? '-not-ready' : '-not-connected')
+      });
+    }
+    const providerCall = await (async function () {
+      if (provider === 'garmin') {
+        const token = await connectionRoutes.garminAccessToken({ save: persist }, slot);
+        if (token.error) {
+          slot.needsReauth = !!token.needsReauth;
+          slot.error = token.error;
+          state.updatedAt = Date.now();
+          try { await persist(); } catch (e) { /* l'errore del token resta nel messaggio */ }
+          return { error: info.label + ': ' + token.error, code: 'garmin-not-ready' };
+        }
+        return { run: function () { return integrations.garminPushWorkout(token.token, prepared, (oauthBook.PROVIDERS.garmin && oauthBook.PROVIDERS.garmin.apiBase) || 'https://personal.connectapi.garmin.com'); } };
+      }
+      let accessToken = secretsBook.open(slot.sealedAccess || slot.sealedToken || '', process.env);
+      if (!accessToken) return { error: info.label + ': token non leggibile, ricollega il servizio', code: provider + '-not-ready' };
+      const credentials = connectionRoutes.appCredentials(state, provider);
+      if (oauthBook.needsRefresh({ expiresAt: slot.expiresAt }) && slot.sealedRefresh) {
+        const refreshed = await connectionRoutes.refreshAccessToken({ save: persist }, target, provider, slot, credentials);
+        if (refreshed.error) return { error: info.label + ': ' + refreshed.error, code: provider + '-not-ready' };
+        accessToken = refreshed.accessToken;
+      }
+      if (provider === 'coros') {
+        const openId = String(slot.userId || slot.openId || '');
+        return { run: function () { return integrations.corosPushWorkout(accessToken, openId, prepared); } };
+      }
+      const subscriptionKey = String(credentials.subscriptionKey || secretsBook.open(slot.sealedSubscriptionKey || '', process.env) || '');
+      if (!subscriptionKey) return { error: info.label + ': manca la chiave di sottoscrizione (SUUNTO_SUBSCRIPTION_KEY)', code: 'suunto-not-ready' };
+      return { run: function () { return integrations.suuntoPushGuide(accessToken, subscriptionKey, prepared); } };
+    })();
+    if (providerCall.error) return sendJson(res, 400, { error: providerCall.error, code: providerCall.code });
+    let sent = null;
+    let failure = '';
+    try {
+      sent = await providerCall.run();
+    } catch (e) {
+      failure = (e && e.message) || 'servizio non raggiungibile';
+    }
+    const previousSends = session_.workoutSends && typeof session_.workoutSends === 'object'
+      ? JSON.parse(JSON.stringify(session_.workoutSends))
+      : null;
+    const previousRow = previousSends && previousSends[provider] ? previousSends[provider] : null;
+    const at = Date.now();
+    const row = {
+      provider: provider,
+      ok: !failure,
+      outcome: failure ? 'failed' : 'sent',
+      error: failure ? String(failure).slice(0, 300) : '',
+      at: at,
+      lastSync: failure ? (previousRow && previousRow.lastSync ? Number(previousRow.lastSync) : 0) : at,
+      externalId: !failure && sent && sent.id != null ? String(sent.id).slice(0, 120) : ''
+    };
+    const nextSends = Object.assign({}, previousSends || {});
+    nextSends[provider] = row;
+    session_.workoutSends = nextSends;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      if (previousSends) session_.workoutSends = previousSends;
+      else delete session_.workoutSends;
+      return sendJson(res, 503, { error: 'invio non salvato, riprova', code: 'workout-send-not-saved' });
+    }
+    audit(auditFrom(req, sess, 'workout.send', session_.id, { athleteId: target.id, provider: provider, outcome: row.outcome }));
+    return sendJson(res, 200, {
+      ok: row.ok,
+      provider: provider,
+      label: info.label,
+      outcome: row.outcome,
+      error: row.error,
+      at: row.at,
+      lastSync: row.lastSync,
+      send: row,
+      event: session_
+    });
   }
 
   if (pathname === '/api/athlete/base' && req.method === 'POST') {
