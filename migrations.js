@@ -220,6 +220,8 @@ function migrateState(input) {
   if (!Array.isArray(state.assistantAccesses)) state.assistantAccesses = [];
   if (!Array.isArray(state.assistantRequests)) state.assistantRequests = [];
   if (!Array.isArray(state.groups)) state.groups = [];
+  /* Sfide di gruppo su abitudini misurabili: additive, vuote se mancano. */
+  if (!Array.isArray(state.challenges)) state.challenges = [];
   if (!Array.isArray(state.notifications)) state.notifications = [];
   /* Messaggi di gruppo programmati: un archivio che non li ha li riceve vuoti. */
   if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];

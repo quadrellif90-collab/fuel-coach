@@ -116,7 +116,7 @@ consenso, altrimenti il check-in non passa.
 - **Atleti** — elenco, scheda atleta, piano della settimana, invio e stampa.
 - **Calendario** — eventi, ricorrenze, conflitti, promemoria un'ora prima; per sedute lunghe e gare anche avvio e sollecito dopo la fine, solo se la seduta non è segnata come fatta. Per la gara l'avviso cita il piano approvato.
 - **Comunicazioni** — modelli, programmazione, coda, esito per destinatario.
-- **Gruppi** — messaggi a più atleti insieme.
+- **Gruppi** — messaggi a più atleti insieme e **sfide di gruppo** su un’abitudine misurabile (idratazione, proteine, check-in o costanza): si sceglie il gruppo, il titolo, l’abitudine e il periodo (massimo 90 giorni), la regola è dichiarata nella scheda e la classifica mostra solo nome e punteggio. Per il check-in serve il consenso ai dati di salute: senza consenso il check-in non entra in classifica e nessun valore di salute viene mostrato. L’atleta vede solo le sfide dei propri gruppi nel Profilo.
 - **Inbox** — messaggi e check-in degli atleti in un unico posto.
 - **Schemi** — piani alimentari con correzione calorie e alternative.
 - **Alimenti** — libreria con fonti e verifica.

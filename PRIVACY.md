@@ -242,6 +242,14 @@ sincronizzazione.
   strutturata, solo quando l’atleta lo chiede dal calendario; **COROS** e
   **Suunto** ricevono la seduta con lo stesso principio e il loro token resta
   cifrato nell’archivio.
+- **Sfide di gruppo**: la classifica mostra solo nome e punteggio dei membri del
+  gruppo, con pari merito allo stesso posto; non espone peso, sonno, frequenza
+  cardiaca, HRV, energia o altri valori di salute. Per l’abitudine **check-in**
+  il punteggio conta i check-in solo se l’atleta ha il consenso ai dati di
+  salute nella versione corrente: senza consenso, o dopo la revoca, quel
+  check-in non entra in classifica e la sfida mostra solo il punteggio. Le
+  definizioni delle sfide restano nell’archivio e si eliminano con la sfida o
+  con il gruppo; l’atleta vede solo le sfide dei propri gruppi.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

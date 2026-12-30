@@ -374,6 +374,7 @@
       v: S.v || 1, schemaVersion: S.schemaVersion || SCHEMA_VERSION,
       foods: S.foods, schemes: S.schemes, athletes: S.athletes,
       savedStudies: S.savedStudies || [], shareDrafts: S.shareDrafts || [], groups: S.groups || [],
+      challenges: S.challenges || [],
       notifications: S.notifications || [], recipes: S.recipes || [],
       racePlans: S.racePlans || [], removedFoodIds: S.removedFoodIds || []
     };
@@ -509,6 +510,7 @@
       }).filter(Boolean);
     }
     if (!Array.isArray(S.groups)) S.groups = [];
+    if (!Array.isArray(S.challenges)) S.challenges = [];
     if (!Array.isArray(S.specialDays)) S.specialDays = [];
     if (!S.calendar || typeof S.calendar !== 'object') S.calendar = { events: [] };
     if (!Array.isArray(S.calendar.events)) S.calendar.events = [];
@@ -598,6 +600,7 @@
       savedStudies: Array.isArray(data.savedStudies) ? JSON.parse(JSON.stringify(data.savedStudies)) : [],
       shareDrafts: Array.isArray(data.shareDrafts) ? JSON.parse(JSON.stringify(data.shareDrafts)) : [],
       groups: Array.isArray(data.groups) ? JSON.parse(JSON.stringify(data.groups)) : [],
+      challenges: Array.isArray(data.challenges) ? JSON.parse(JSON.stringify(data.challenges)) : [],
       notifications: Array.isArray(data.notifications) ? JSON.parse(JSON.stringify(data.notifications)) : [],
       scheduledNotifs: Array.isArray(data.scheduledNotifs) ? JSON.parse(JSON.stringify(data.scheduledNotifs)) : [],
       recipes: Array.isArray(data.recipes) ? JSON.parse(JSON.stringify(data.recipes)) : [],
@@ -3010,6 +3013,22 @@
     });
   }
 
+  function groupChallengesHtml(g) {
+    var list = (S.challenges || []).filter(function (ch) { return ch && ch.groupId === g.id; });
+    if (!list.length) return '<div class="hint" style="margin-top:10px">Nessuna sfida per questo gruppo.</div>';
+    return '<div class="hint" style="margin-top:10px"><b>Sfide del gruppo</b></div>' + list.map(function (ch) {
+      var rows = (ch.leaderboard || []).map(function (row) {
+        return '<div class="row wrap" style="align-items:center;gap:6px;margin-top:4px"><span class="chip">#' + esc(row.rank) + '</span>' +
+          '<span class="grow">' + esc(row.name) + '</span><span class="chip ok">' + esc(row.score) + ' ' + esc(row.unit || '') + '</span></div>';
+      }).join('') || '<div class="hint">Nessun atleta nel gruppo.</div>';
+      return '<div class="list-row" style="display:block;margin-top:8px"><div class="card-head"><div><b>' + esc(ch.title) + '</b>' +
+        '<div class="hint">' + esc(ch.metricLabel) + ' · ' + esc(ch.startDate) + ' → ' + esc(ch.endDate) + ' · ' + esc(ch.statusLabel) + '</div></div>' +
+        '<button class="btn ghost sm danger" data-group-challenge-del="' + esc(ch.id) + '">Elimina</button></div>' +
+        '<div class="hint" style="margin-top:6px"><b>Regola:</b> ' + esc(ch.rule) + '</div>' + rows +
+        '<div class="hint" style="margin-top:6px">' + esc(window.FCChallenges ? window.FCChallenges.PRIVACY_NOTE : 'In classifica solo nome e punteggio.') + '</div></div>';
+    }).join('');
+  }
+
   function renderGruppi() {
     var host = $('#view-gruppi');
     var groups = S.groups || [];
@@ -3058,9 +3077,10 @@
         '<button class="btn primary sm" data-group-notify="' + esc(g.id) + '">Invia messaggio</button>' +
         (can('plans:write') ? '<button class="btn ghost sm" data-group-plan="' + esc(g.id) + '">Piano collettivo</button>' : '') +
         '<button class="btn ghost sm" data-group-shopping="' + esc(g.id) + '">Lista spesa gruppo</button>' +
+        '<button class="btn ghost sm" data-group-challenge="' + esc(g.id) + '">Sfida di gruppo</button>' +
         '</div></div>' +
         '<div class="card-body"><div class="hint" style="margin-bottom:8px"><b>Membri:</b> ' + memberChips + '</div>' +
-        schedRows + lastRow +
+        schedRows + lastRow + groupChallengesHtml(g) +
         (avail.length ? '<div class="row wrap" style="margin-top:10px"><span class="hint">Aggiungi:</span>' +
           avail.map(function (a) {
             return '<button class="btn ghost sm" data-group-add-ath="' + esc(g.id) + '|' + esc(a.id) + '">+ ' + esc(a.name) + '</button>';
@@ -3168,6 +3188,71 @@
       '</div>' +
       '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
       '<button class="btn primary" data-act="saveRenameGroup" data-id="' + esc(gid) + '">Salva</button></div>');
+  }
+
+  function challengeModal(gid) {
+    var group = (S.groups || []).find(function (g) { return g.id === gid; });
+    if (!group) return;
+    var metrics = window.FCChallenges ? window.FCChallenges.METRICS : [];
+    var start = today();
+    var endDate = new Date(start + 'T12:00:00Z');
+    endDate.setUTCDate(endDate.getUTCDate() + 6);
+    var endDefault = dateStr(endDate);
+    var options = metrics.map(function (metric) {
+      return '<option value="' + esc(metric.key) + '">' + esc(metric.label) + '</option>';
+    }).join('');
+    openModal(
+      '<div class="row between"><div><span class="chip">Sfida</span><h2 style="margin-top:8px">Nuova sfida · ' + esc(group.name) + '</h2></div>' +
+      '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
+      '<div class="grid" style="gap:12px;margin-top:12px">' +
+      '<label class="field"><span>Titolo sfida</span><input class="input" id="chTitle" maxlength="80" placeholder="es. 7 giorni di idratazione"></label>' +
+      '<label class="field"><span>Abitudine misurabile</span><select class="input" id="chMetric" data-ch-metric="1">' + options + '</select></label>' +
+      '<p class="hint" id="chRule">' + esc(metrics.length ? metrics[0].rule : '') + '</p>' +
+      '<div class="row wrap" style="gap:10px">' +
+      '<label class="field" style="flex:1;min-width:120px;margin:0"><span>Dal</span><input class="input" type="date" id="chStart" value="' + esc(start) + '"></label>' +
+      '<label class="field" style="flex:1;min-width:120px;margin:0"><span>Al</span><input class="input" type="date" id="chEnd" value="' + esc(endDefault) + '"></label>' +
+      '</div>' +
+      '<p class="hint">Durata massima 90 giorni. La classifica conta solo il periodo della sfida fino a oggi.</p>' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" data-close>Annulla</button>' +
+      '<button class="btn primary" data-group-challenge-save="' + esc(gid) + '">Crea sfida</button></div>');
+  }
+
+  function createChallenge(gid) {
+    var payload = {
+      groupId: gid,
+      title: String((($('#chTitle') || {}).value) || '').trim(),
+      metric: String((($('#chMetric') || {}).value) || ''),
+      startDate: String((($('#chStart') || {}).value) || ''),
+      endDate: String((($('#chEnd') || {}).value) || '')
+    };
+    api('POST', '/api/challenges', payload).then(function (r) {
+      if (r && r.ok) {
+        S.challenges = r.challenges || S.challenges;
+        closeModal();
+        render();
+        toast('Sfida creata');
+      } else {
+        toast((r && r.error) || 'Sfida non creata', true);
+      }
+    }).catch(function (error) { toast((error && error.message) || 'Sfida non creata', true); });
+  }
+
+  function deleteChallenge(id) {
+    var challenge = (S.challenges || []).find(function (ch) { return ch && ch.id === id; });
+    if (!challenge) return;
+    confirmDialog('Eliminare la sfida "' + challenge.title + '"?', 'La classifica e le regole spariscono per il gruppo.', 'Elimina', function () {
+      api('DELETE', '/api/challenges', { id: id }).then(function (r) {
+        if (r && r.ok) {
+          S.challenges = r.challenges || (S.challenges || []).filter(function (ch) { return ch && ch.id !== id; });
+          closeModal();
+          render();
+          toast('Sfida eliminata');
+        } else {
+          toast((r && r.error) || 'Sfida non eliminata', true);
+        }
+      }).catch(function (error) { toast((error && error.message) || 'Sfida non eliminata', true); });
+    });
   }
 
   function notifyGroupModal(gid) {
@@ -4400,6 +4485,7 @@
       if (gdelName) {
         confirmDialog('Eliminare il gruppo "' + gdelName.name + '"?', 'Gli atleti non verranno eliminati, solo il gruppo.', 'Elimina', function () {
           S.groups = (S.groups || []).filter(function (g) { return g.id !== gdelId; });
+          S.challenges = (S.challenges || []).filter(function (ch) { return !ch || ch.groupId !== gdelId; });
           /* Con il gruppo se ne vanno le sue programmazioni: il server le toglie
              al salvataggio, e qui spariscono subito dalla scheda. */
           S.scheduledNotifs = (S.scheduledNotifs || []).filter(function (item) { return !item || item.groupId !== gdelId; });
@@ -4411,6 +4497,12 @@
 
     var groupNotify = t.closest('[data-group-notify]');
     if (groupNotify) { notifyGroupModal(groupNotify.getAttribute('data-group-notify')); return; }
+    var groupChallenge = t.closest('[data-group-challenge]');
+    if (groupChallenge) { challengeModal(groupChallenge.getAttribute('data-group-challenge')); return; }
+    var groupChallengeSave = t.closest('[data-group-challenge-save]');
+    if (groupChallengeSave) { createChallenge(groupChallengeSave.getAttribute('data-group-challenge-save')); return; }
+    var groupChallengeDel = t.closest('[data-group-challenge-del]');
+    if (groupChallengeDel) { deleteChallenge(groupChallengeDel.getAttribute('data-group-challenge-del')); return; }
     var groupPlan = t.closest('[data-group-plan]');
     if (groupPlan) { groupPlanModal(groupPlan.getAttribute('data-group-plan')); return; }
     var groupPlanPreviewBtn = t.closest('[data-group-plan-preview]');
@@ -5553,6 +5645,12 @@
       if (notifGroupSelect) notifGroupSelect.focus();
       return;
     }
+    if (t.hasAttribute && t.hasAttribute('data-ch-metric')) {
+      var challengeMetric = window.FCChallenges ? window.FCChallenges.metricOf(t.value) : null;
+      var challengeRule = $('#chRule');
+      if (challengeMetric && challengeRule) challengeRule.textContent = challengeMetric.rule;
+      return;
+    }
     /* I filtri del Registro vivono solo a schermo: non salvano niente e non
        cancellano nessuna voce. */
     if (t.hasAttribute && t.hasAttribute('data-admin-audit-action')) {
@@ -5832,7 +5930,7 @@
         '</div>' +
       '</div>'
     );
-    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], shareDrafts: S.shareDrafts || [], groups: S.groups || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
+    $('#bkText').value = JSON.stringify({ v: S.v, schemaVersion: S.schemaVersion || SCHEMA_VERSION, foods: S.foods, schemes: S.schemes, athletes: S.athletes, savedStudies: S.savedStudies || [], shareDrafts: S.shareDrafts || [], groups: S.groups || [], challenges: S.challenges || [], notifications: S.notifications || [], recipes: S.recipes || [], racePlans: S.racePlans || [] }, null, 1);
     api('GET', '/api/backup-status').then(function (st) {
       var box = $('#bkOffsite');
       if (box) box.innerHTML = backupAgeHtml(st);
@@ -6652,6 +6750,7 @@
         if (Array.isArray(st.nutritionReviews)) S.nutritionReviews = st.nutritionReviews;
         if (st.auth) S.auth = st.auth;
         if (Array.isArray(st.groups)) S.groups = st.groups;
+        if (Array.isArray(st.challenges)) S.challenges = st.challenges;
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
         if (Array.isArray(st.scheduledNotifs)) S.scheduledNotifs = st.scheduledNotifs;
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
@@ -6666,6 +6765,7 @@
         if (Array.isArray(st.notifications)) S.notifications = st.notifications;
         if (Array.isArray(st.recipes)) S.recipes = st.recipes;
         if (Array.isArray(st.specialDays)) S.specialDays = st.specialDays;
+        if (Array.isArray(st.challenges)) S.challenges = st.challenges;
         var mine = (st.athletes || [])[0];
         if (mine) {
           var cur = athleteById(mine.id);

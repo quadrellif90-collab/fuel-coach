@@ -458,3 +458,29 @@ e conserva l'ultima sincronizzazione riuscita.
 Ogni tentativo scrive una riga `workout.send` nel registro con atleta,
 provider ed esito. La seduta originale non cambia: l'invio diretto aggiunge solo
 l'esito sulla seduta.
+
+
+## Sfide di gruppo — `/api/challenges`
+
+Serve una sessione. `GET /api/challenges` risponde a staff e atleta con
+`challenges`, `metrics` (le abitudini `idratazione`, `proteine`, `check-in`,
+`costanza` con etichetta, unità e regola), `privacyNote` e `today`. L'atleta
+riceve solo le sfide dei propri gruppi (anche in `GET /api/state`); ogni sfida
+porta gruppo, titolo, abitudine, regola, periodo, giorni, stato e classifica di
+soli nomi e punteggi, con pari merito allo stesso posto.
+
+`POST /api/challenges` (solo staff) crea una sfida con `groupId`, `title`
+(2–80 caratteri), `metric`, `startDate` e `endDate` (AAAA-MM-GG, fine non prima
+dell'inizio, massimo 90 giorni); errori `400` per dati non validi, `403`
+all'atleta, `404` se il gruppo manca, `409` archivio in caricamento, `503` con
+ripristino; registro `challenge.create`. `DELETE /api/challenges` con
+`{ "id": "<sfida>" }` la elimina (`404` se non c'è, registro
+`challenge.delete`); eliminare un gruppo elimina anche le sue sfide.
+
+Le regole dichiarate: un punto per ogni giorno in cui l'acqua registrata
+raggiunge l'obiettivo di idratazione dell'atleta; un punto per ogni giorno in cui
+le proteine del diario raggiungono l'obiettivo giornaliero; un punto per ogni
+check-in registrato dall'atleta; un punto per ogni giorno con almeno un pasto
+nel diario. Conta solo il periodo della sfida fino a oggi. Per `check-in` senza
+consenso ai dati di salute il punteggio è `0`; in classifica compaiono solo nome
+e punteggio, mai peso, sonno, frequenza cardiaca o altri valori di salute.

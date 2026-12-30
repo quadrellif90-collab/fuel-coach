@@ -806,6 +806,21 @@ calorie, acqua, peso, FC a riposo, HRV).
 - **Trigger**: dopo un aggiornamento del diario, un'attività importata, un
   infortunio, una visita o un check-in.
 
+### 14.3-bis Sfide di gruppo
+
+Nella scheda **Gruppi** lo staff crea una sfida a tempo per un gruppo su
+un’abitudine misurabile — idratazione, proteine, check-in o costanza — con
+titolo, data di inizio e fine (massimo 90 giorni). La regola è dichiarata nella
+sfida e la classifica si ricalcola leggendo l’archivio: per l’idratazione conta
+i giorni in cui l’acqua raggiunge l’obiettivo dell’atleta, per le proteine i
+giorni in cui il diario raggiunge l’obiettivo giornaliero, per la costanza i
+giorni con almeno un pasto registrato e per il check-in i check-in registrati.
+Conta solo il periodo della sfida fino a oggi. La classifica mostra solo nome e
+punteggio (mai peso, sonno o frequenza cardiaca); per il check-in senza consenso
+ai dati di salute il punteggio resta zero. L’atleta vede solo le sfide dei
+propri gruppi nel Profilo; eliminare un gruppo elimina anche le sue sfide.
+Rotte: `GET /api/challenges` (staff e atleta), `POST` e `DELETE` (solo staff).
+
 ### 14.4 Lavoro periodico e sveglia
 
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia

@@ -2231,6 +2231,7 @@
       telegramCard(a) +
       calendarFeedCard() +
       healthConsentCard(a) +
+      challengesCard(a) +
       hydrationReminderCard(a) +
       installCard() +
       passwordCard(a) +
@@ -2241,6 +2242,33 @@
       /* Il proprio assistente: la connessione e le proposte per sé. Sta nel
          profilo, non in un pannello dello staff. */
       (window.FCAi ? window.FCAi.ownCard(a) : '') + '</div>';
+  }
+
+  /* Sfide di gruppo: l'atleta vede solo quelle dei propri gruppi, con la
+     regola dichiarata e la classifica di soli nomi e punteggi. */
+  function challengesCard(a) {
+    var list = (FC.getState() && Array.isArray(FC.getState().challenges)) ? FC.getState().challenges : [];
+    if (!list.length) {
+      return '<section class="card profile-card" id="xChallengesCard"><div class="card-head"><h2>Sfide del gruppo</h2></div>' +
+        '<p class="hint">Nessuna sfida per i tuoi gruppi.</p></section>';
+    }
+    var note = window.FCChallenges
+      ? window.FCChallenges.PRIVACY_NOTE
+      : 'In classifica compaiono solo nome e punteggio: nessun valore di salute.';
+    var blocks = list.map(function (ch) {
+      var board = (ch.leaderboard || []).map(function (row) {
+        return '<div class="list-row"><span class="chip">#' + esc(row.rank) + '</span>' +
+          '<span class="grow">' + esc(row.name) + (a && row.athleteId === a.id ? ' (tu)' : '') + '</span>' +
+          '<span class="chip ok">' + esc(row.score) + ' ' + esc(row.unit || '') + '</span></div>';
+      }).join('') || '<div class="hint">Nessun atleta nel gruppo.</div>';
+      return '<div class="profile-details"><b>' + esc(ch.title) + '</b>' +
+        '<div class="hint">' + esc(ch.groupName || '') + ' · ' + esc(ch.metricLabel) + ' · ' +
+        esc(ch.startDate) + ' → ' + esc(ch.endDate) + ' · ' + esc(ch.statusLabel) + '</div>' +
+        '<div class="hint"><b>Regola:</b> ' + esc(ch.rule) + '</div>' + board + '</div>';
+    }).join('');
+    return '<section class="card profile-card" id="xChallengesCard"><div class="card-head"><h2>Sfide del gruppo</h2>' +
+      '<span class="chip">' + list.length + '</span></div>' + blocks +
+      '<p class="hint">' + esc(note) + '</p></section>';
   }
 
   /* Avvisi su Telegram: il collegamento guidato sta nel profilo. Il codice

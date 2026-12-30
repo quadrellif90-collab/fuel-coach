@@ -32,6 +32,7 @@ const calendarBook = require('./calendar.js');
 const activityFixesBook = require('./activity-fixes.js');
 const activityWeatherBook = require('./activity-weather.js');
 const workoutBook = require('./workout.js');
+const challengesBook = require('./challenges.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
 const privacyBook = require('./privacy.js');
@@ -68,7 +69,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.194.0';
+let APP_VERSION = '5.195.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -525,6 +526,7 @@ function seedState(prevAuth) {
     athletes,
     savedStudies: [],
     groups: [],
+    challenges: [],
     notifications: [],
     scheduledNotifs: [],
     recipes: recipeBook.defaultRecipes().map(function (recipe) {
@@ -1517,6 +1519,47 @@ function recordHealthConsent(athlete, granted, req) {
   return healthConsentOf(athlete);
 }
 
+/* ---------------- sfide di gruppo ---------------- */
+/* La classifica si calcola al momento dai dati già nell'archivio: porta solo
+   nome e punteggio, mai valori di salute. Per il check-in serve il consenso
+   ai dati di salute nella versione corrente. */
+function challengeConsentFor(athleteId) {
+  const athlete = (state.athletes || []).find(function (a) { return a && a.id === athleteId; });
+  return athlete ? healthConsentOf(athlete).granted : false;
+}
+
+function pruneChallenges() {
+  if (!state || !Array.isArray(state.challenges)) return 0;
+  const groups = Array.isArray(state.groups) ? state.groups : [];
+  const alive = state.challenges.filter(function (challenge) {
+    return challenge && groups.some(function (group) { return group && group.id === challenge.groupId; });
+  });
+  const removed = state.challenges.length - alive.length;
+  if (removed) state.challenges = alive;
+  return removed;
+}
+
+function challengesView(sess) {
+  const raw = Array.isArray(state.challenges) ? state.challenges : [];
+  const groups = Array.isArray(state.groups) ? state.groups : [];
+  const athletes = Array.isArray(state.athletes) ? state.athletes : [];
+  const isAthlete = !!(sess && sess.role === 'atleta');
+  const athleteId = isAthlete ? String(sess.athleteId || '') : '';
+  return raw.filter(function (challenge) {
+    if (!challenge || typeof challenge !== 'object') return false;
+    if (!groups.some(function (group) { return group && group.id === challenge.groupId; })) return false;
+    if (isAthlete) return challengesBook.visibleToAthlete(challenge, groups, athleteId);
+    return true;
+  }).map(function (challenge) {
+    return challengesBook.enrich(challenge, {
+      groups: groups,
+      athletes: athletes,
+      today: today(),
+      consentFor: challengeConsentFor
+    });
+  });
+}
+
 /* Foglio della settimana, in HTML stampabile: sette giorni con lo schema
    assegnato e gli impegni del calendario. Nessun dato di salute (peso, sonno,
    esami): è un foglio da portare in palestra, non una cartella clinica. */
@@ -1907,6 +1950,7 @@ function athleteState(athleteId) {
     nutritionReviews: (state.nutritionReviews || []).filter(row => row.athleteId === a.id && row.approvedAt)
       .map(row => ({ athleteId: row.athleteId, date: row.date, schemeId: row.schemeId, note: row.note, updatedAt: row.approvedAt, status: 'approved' })),
     recipes: shared,
+    challenges: challengesView({ role: 'atleta', athleteId: a.id }),
     calendar: { events: myEvents },
     /* Le giornate speciali del calendario: in sola lettura, le proprie e
        quelle segnate per tutti; il resto (prima/dopo per annullare) resta
@@ -4100,6 +4144,7 @@ async function applyStatePatch(res, sess, req, body) {
     )).slice(0, 5000);
     ensureFoodCatalog();
   }
+  pruneChallenges();
   /* Gli inviti di atleti eliminati non servono più. */
   state.invites = (state.invites || []).filter(function (invite) {
     return invite && state.athletes.some(function (a) { return a.id === invite.athleteId; });
@@ -5791,6 +5836,7 @@ async function api(req, res, pathname, searchParams) {
            vuota. Gli invii di promemoria (`calendar.sent`) restano al server. */
         calendar: { events: (state.calendar && Array.isArray(state.calendar.events)) ? state.calendar.events : [] },
         specialDays: Array.isArray(state.specialDays) ? state.specialDays : [],
+        challenges: challengesView(sess),
         nutritionReviews: (state.nutritionReviews || []).filter(row => state.athletes.some(a => a.id === row.athleteId)),
         /* Il tema serve al pannello e alla barra laterale; il resto delle
            impostazioni si legge solo da /api/admin/settings. */
@@ -5937,7 +5983,11 @@ async function api(req, res, pathname, searchParams) {
       }
     }
     if (Array.isArray(incoming.groups)) state.groups = incoming.groups;
+    if (Array.isArray(incoming.challenges)) {
+      state.challenges = incoming.challenges.map(challengesBook.cleanStored).filter(Boolean);
+    }
     pruneScheduledNotifs();
+    pruneChallenges();
     if (Array.isArray(incoming.recipes)) state.recipes = incoming.recipes;
     if (Array.isArray(incoming.racePlans)) state.racePlans = incoming.racePlans;
     /* notifications è di sola competenza del server: un salvataggio del coach
@@ -7144,6 +7194,7 @@ async function api(req, res, pathname, searchParams) {
   /* ==================== Gruppi atleti (coach) ==================== */
   function ensureGroups() {
     if (!Array.isArray(state.groups)) state.groups = [];
+    if (!Array.isArray(state.challenges)) state.challenges = [];
     if (!Array.isArray(state.notifications)) state.notifications = [];
     if (!Array.isArray(state.scheduledNotifs)) state.scheduledNotifs = [];
   }
@@ -7192,9 +7243,91 @@ async function api(req, res, pathname, searchParams) {
     ensureGroups();
     state.groups = (state.groups || []).filter(function (g) { return g.id !== dGid; });
     var dCancelled = pruneScheduledNotifs();
+    var dRemovedChallenges = pruneChallenges();
     state.updatedAt = Date.now();
     if (!(await persist())) return sendJson(res, 503, { error: 'salvataggio non riuscito' });
-    return sendJson(res, 200, { ok: true, groups: state.groups, cancelled: dCancelled });
+    return sendJson(res, 200, {
+      ok: true,
+      groups: state.groups,
+      cancelled: dCancelled,
+      challengesRemoved: dRemovedChallenges,
+      challenges: challengesView(sess)
+    });
+  }
+
+  /* Sfide di gruppo: il coach sceglie gruppo, abitudine e periodo; la
+     classifica si ricalcola leggendo l'archivio (solo nome e punteggio). */
+  if (pathname === '/api/challenges' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'accesso richiesto' });
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    ensureGroups();
+    return sendJson(res, 200, {
+      challenges: challengesView(sess),
+      metrics: challengesBook.metricsForClient(),
+      privacyNote: challengesBook.PRIVACY_NOTE,
+      today: today()
+    });
+  }
+
+  if (pathname === '/api/challenges' && req.method === 'POST') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    ensureGroups();
+    const body = (await bodyJson(req)) || {};
+    const groupId = String(body.groupId || '').trim();
+    const group = state.groups.find(function (g) { return g && g.id === groupId; });
+    if (!group) return sendJson(res, 404, { error: 'gruppo non trovato' });
+    const cleaned = challengesBook.cleanChallenge(body);
+    if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+    if (state.challenges.length >= challengesBook.MAX_CHALLENGES) {
+      return sendJson(res, 400, { error: 'troppe sfide in archivio (massimo ' + challengesBook.MAX_CHALLENGES + ')' });
+    }
+    const before = state.challenges.slice();
+    const challenge = Object.assign({
+      id: 'ch_' + crypto.randomBytes(4).toString('hex'),
+      createdBy: sess.role,
+      createdAt: Date.now()
+    }, cleaned.challenge);
+    state.challenges.push(challenge);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.challenges = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'challenge.create', challenge.id, { groupId: challenge.groupId, metric: challenge.metric }));
+    const enriched = challengesBook.enrich(challenge, {
+      groups: state.groups,
+      athletes: state.athletes,
+      today: today(),
+      consentFor: challengeConsentFor
+    });
+    return sendJson(res, 200, {
+      ok: true,
+      challenge: enriched,
+      challenges: challengesView(sess),
+      metrics: challengesBook.metricsForClient(),
+      privacyNote: challengesBook.PRIVACY_NOTE
+    });
+  }
+
+  if (pathname === '/api/challenges' && req.method === 'DELETE') {
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'solo il coach' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    ensureGroups();
+    const body = (await bodyJson(req)) || {};
+    const id = String(body.id || '');
+    const at = state.challenges.findIndex(function (ch) { return ch && ch.id === id; });
+    if (at < 0) return sendJson(res, 404, { error: 'sfida non trovata' });
+    const removed = state.challenges[at];
+    const before = state.challenges.slice();
+    state.challenges.splice(at, 1);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      state.challenges = before;
+      return sendJson(res, 503, { error: 'salvataggio non riuscito' });
+    }
+    audit(auditFrom(req, sess, 'challenge.delete', id, { groupId: removed.groupId || '' }));
+    return sendJson(res, 200, { ok: true, removed: id, challenges: challengesView(sess) });
   }
 
 
@@ -10052,6 +10185,7 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/coaching.js': ['coaching.js', 'application/javascript; charset=utf-8'],
   '/workout.js': ['workout.js', 'application/javascript; charset=utf-8'],
+  '/challenges.js': ['challenges.js', 'application/javascript; charset=utf-8'],
   '/product.js': ['product.js', 'application/javascript; charset=utf-8'],
   '/operational-day.js': ['operational-day.js', 'application/javascript; charset=utf-8'],
   '/fueling-plan.js': ['fueling-plan.js', 'application/javascript; charset=utf-8'],
