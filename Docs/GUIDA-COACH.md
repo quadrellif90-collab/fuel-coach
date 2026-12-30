@@ -67,7 +67,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Oggi | il piano del giorno, calorie e macro | — |
 | Diario | sei pasti, grammature modificabili, ricerca alimenti | importa anche un CSV da MyFitnessPal o simili; senza bilancia si sceglie una **porzione a occhio** (cucchiaio, tazza, palmo) e la dose stimata si corregge dopo; il **piatto del ristorante** si salva una volta con «Salva nei miei piatti» e torna nella ricerca |
 | Check-in | peso, sonno, energia, aderenza | **richiede il consenso ai dati di salute** (sezione 4) |
-| Allenamenti | attività sincronizzate dai servizi collegati, **foto e video dell'attività** sulla mappa della traccia, **attrezzatura e manutenzione** (bici, scarpe, parti, interventi, scadenze, associazione alle attività) | Garmin, Polar, COROS o Intervals.icu; le foto e i video sono allegati protetti visibili all’atleta e al suo staff e non entrano nel piano alimentare |
+| Allenamenti | attività sincronizzate dai servizi collegati, **foto e video dell'attività** sulla mappa della traccia, **segmenti personali sui percorsi** con miglior tempo, storico e heatmap delle uscite, **attrezzatura e manutenzione** (bici, scarpe, parti, interventi, scadenze, associazione alle attività) | Garmin, Polar, COROS o Intervals.icu; le foto e i video sono allegati protetti visibili all’atleta e al suo staff e non entrano nel piano alimentare; i segmenti restano dell’atleta, li vede lo staff e non ci sono classifiche pubbliche |
 | Radar | confronto fra serie fisiologiche | — |
 | Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto), **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) e **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale, con fase e previsione indicative) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica e nessuna modifica automatica al piano |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
@@ -89,6 +89,17 @@ GPS del file (EXIF nelle foto JPEG, metadati ISO 6709 nei video): il file
 compare numerato sulla mappa della traccia nel punto in cui è stato scattato,
 oppure resta nell’elenco come «senza posizione». Solo l’atleta aggiunge i file;
 li vedono l’atleta e il suo staff e non entrano nel piano alimentare.
+
+**Segmenti personali sui percorsi**: nella scheda Allenamenti si sceglie
+un’attività con traccia GPS e il tratto fra due valori (chilometri
+dell’attività, oppure minuti se la traccia non porta la distanza), si dà un nome
+e si preme «Crea segmento»: il segmento prende il percorso dalla traccia. Per
+ogni segmento il riquadro mostra il **miglior tempo**, lo **storico dei
+passaggi** e la **heatmap delle uscite**; i tempi si confrontano su tutte le
+attività dell’atleta che passano dallo stesso percorso (un passaggio al
+contrario o lontano non conta). I segmenti restano dell’atleta, li vede il suo
+staff in sola lettura e non esistono classifiche pubbliche; piano alimentare e
+diario non cambiano.
 
 **Feed del calendario**: Profilo → *Apri il feed del calendario* → si copia un
 indirizzo privato (`/api/calendar/ics_….ics`) e lo si incolla in Calendario →

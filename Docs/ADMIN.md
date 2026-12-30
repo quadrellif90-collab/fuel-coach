@@ -850,6 +850,24 @@ stati scattati; la traccia disegnata viene dalle coordinate dei file TCX/FIT.
 L'archivio delle attività non cambia e il piano alimentare non viene toccato.
 I video si leggono a pezzi (`Range`, `206`) dalla rotta protetta degli allegati.
 
+### 14.3-quinquies Segmenti personali sui percorsi
+
+Nella scheda **Allenamenti** (vista atleta e vista staff dell'atleta) l'atleta
+crea segmenti personali da un tratto di una propria attività con traccia GPS con
+`POST /api/segments` (solo atleta; lo staff riceve `403`), li legge con
+`GET /api/segments` (per l'atleta solo i propri; lo staff con `athleteId`) e li
+elimina con `DELETE /api/segments`. Il segmento conserva nome, attività di
+origine, percorso e lunghezza nell'archivio dell'atleta (`athlete.segments`),
+con nome e punti sigillati a riposo; i tempi sullo stesso percorso richiedono
+ogni punto del percorso entro 40 metri dalla traccia dell'attività, in ordine.
+Per ogni segmento il riquadro mostra miglior tempo, storico dei passaggi e una
+heatmap schematica 8×8 delle uscite (attività distinte per cella, nessun
+servizio esterno). I segmenti restano dell'atleta e visibili al suo staff,
+senza classifiche pubbliche; non toccano piano alimentare né diario. Errori:
+`400` per nome, tratto o traccia non validi o limite di 50 segmenti, `403` per
+ruolo o proprietà, `404` per attività o segmento assenti, `409` archivio in
+caricamento, `503` con ripristino; registro `segment.create`/`segment.delete`.
+
 ### 14.4 Lavoro periodico e sveglia
 
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia

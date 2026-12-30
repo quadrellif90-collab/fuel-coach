@@ -272,6 +272,14 @@ sincronizzazione.
   del file e coordinate sigillati; sulla mappa schematica dell’attività i file
   compaiono nei punti in cui sono stati scattati. La cancellazione dell’atleta
   toglie anche questi allegati.
+- **Segmenti personali sui percorsi**: l’atleta crea segmenti personali da un
+  tratto delle proprie tracce GPS; il segmento conserva nome, attività di
+  origine, percorso e lunghezza nel record dell’atleta, con nome e punti del
+  percorso sigillati a riposo. I tempi, il miglior tempo, lo storico e la
+  heatmap delle uscite si calcolano solo dalle attività dell’atleta e restano
+  visibili all’atleta e al suo staff; nessun altro atleta li vede e non ci sono
+  classifiche pubbliche. Segmenti e heatmap non toccano il piano alimentare né
+  il diario e si cancellano con l’atleta.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)

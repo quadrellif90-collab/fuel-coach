@@ -1001,6 +1001,7 @@
       '</section>' +
       activityAnalysisCard(a) +
       bestEffortsCard(a) +
+      segmentsCard(a) +
       '<section class="card"><div class="card-head"><h2>Servizi di allenamento</h2>' +
         '<span class="chip">' + ((a.integrations && a.integrations.strava && a.integrations.strava.connected) ? 'Strava attivo' : 'Strava non collegato') + '</span></div>' +
         '<p class="hint">Garmin Connect ha qui il suo collegamento diretto con la chiave personale dell’atleta. Polar, COROS, Wahoo, Suunto e Zwift si collegano una volta sola in Intervals.icu: da lì le attività arrivano qui e le <b>sedute pianificate</b> partono dal calendario. Strava non passa da Intervals.icu per scelta loro: ha il suo collegamento diretto qui sopra. TrainingPeaks non ha un’API aperta; esporta TCX o CSV e importalo.</p>' +
@@ -1673,6 +1674,145 @@
     '</section>';
   }
 
+  /* Segmenti personali e record sui percorsi: legge le tracce GPS dell'atleta,
+     confronta i tempi sullo stesso percorso e mostra miglior tempo, storico e
+     heatmap delle uscite. L'atleta crea un segmento da un tratto di una propria
+     attività; lo staff lo vede in sola lettura. Nessuna classifica pubblica. */
+  function segmentsCard(a) {
+    var book = window.FCSegments;
+    if (!book || typeof book.compute !== 'function' || typeof book.segmentsHtml !== 'function') return '';
+    var report = book.compute(a);
+    var canCreate = role() === 'atleta';
+    var form = '';
+    if (canCreate) {
+      var eligible = typeof book.eligibleActivities === 'function' ? book.eligibleActivities(a && a.activities) : [];
+      if (!eligible.length) {
+        form = '<p class="hint">Per creare un segmento serve un’attività con traccia GPS: quando ne arriva una con le coordinate, il tratto si sceglie qui.</p>';
+      } else {
+        var first = eligible[0];
+        var firstRange = book.rangeFor(first) || { unit: 'km', max: 0 };
+        var unitLabel = firstRange.unit === 'km' ? 'km' : 'min';
+        var options = eligible.slice(0, 60).map(function (act) {
+          var range = book.rangeFor(act) || { unit: 'km', max: 0 };
+          var label = ((act.date || '') + ' · ' + (act.name || act.sport || act.type || 'Attività')).replace(/^ · /, '');
+          return '<option value="' + esc(act.id) + '" data-unit="' + esc(range.unit) + '" data-max="' + esc(range.max) + '"' +
+            (act === first ? ' selected' : '') + '>' + esc(label) + '</option>';
+        }).join('');
+        form = '<div class="segments-create">' +
+          '<h3 class="activity-analysis-title">Crea un segmento personale</h3>' +
+          '<p class="hint">Scegli un’attività con traccia GPS e il tratto fra due valori (chilometri dell’attività, oppure minuti se la traccia non porta la distanza): il percorso del segmento viene preso dalla traccia. I tempi si confrontano su tutte le tue attività che passano da quello stesso percorso, con miglior tempo, storico e heatmap delle uscite. I segmenti restano tuoi e visibili al tuo staff; nessuna classifica pubblica.</p>' +
+          '<label class="field"><span>Attività con traccia GPS</span>' +
+            '<select class="input" data-x-segment-activity="1" data-x-segment-athlete="' + esc(a && a.id) + '">' + options + '</select></label>' +
+          '<label class="field"><span>Nome del segmento</span>' +
+            '<input class="input" id="segmentName" maxlength="60" placeholder="es. Salita del Colle" data-x-segment-name="1"></label>' +
+          '<div class="segments-range">' +
+            '<label class="field"><span>Da (<span id="segmentFromUnit">' + unitLabel + '</span>)</span>' +
+              '<input class="input num" type="number" min="0" step="0.1" id="segmentFrom" value="0" data-x-segment-from="1"></label>' +
+            '<label class="field"><span>A (<span id="segmentToUnit">' + unitLabel + '</span>)</span>' +
+              '<input class="input num" type="number" min="0" step="0.1" id="segmentTo" value="' + esc(firstRange.max) + '" data-x-segment-to="1"></label>' +
+          '</div>' +
+          '<div class="row wrap"><button type="button" class="btn primary" data-x-segment-save="1" data-x-segment-athlete="' + esc(a && a.id) + '">Crea segmento</button></div>' +
+          '<div id="segmentFormState" class="hint" role="status"></div>' +
+        '</div>';
+      }
+    }
+    var html = book.segmentsHtml(report, {
+      athleteId: a && a.id,
+      dateLabel: X.dateLabel,
+      activities: a && a.activities,
+      canDelete: canCreate
+    });
+    return '<section class="card chart-card activity-analysis-card segments-card" id="xSegmentsCard" aria-labelledby="segmentsTitle">' +
+      '<div class="card-head"><div><h2 id="segmentsTitle">Segmenti e record sui percorsi</h2>' +
+        '<div class="hint">Dalle tracce GPS nascono segmenti personali: per ognuno il miglior tempo, lo storico dei passaggi e la heatmap delle uscite. Restano dell’atleta e visibili al suo staff, senza classifiche pubbliche. Sola lettura sui dati delle attività.</div></div>' +
+        '<span class="chip">' + esc(report.count ? report.count + (report.count === 1 ? ' segmento' : ' segmenti') : 'nessun segmento') + '</span></div>' +
+      form +
+      '<div id="segmentsResult" class="activity-analysis-result" role="region" aria-label="Segmenti e record sui percorsi">' +
+        html +
+      '</div>' +
+    '</section>';
+  }
+
+  function saveSegment(button) {
+    if (role() !== 'atleta' || !button) return;
+    var athleteId = String(button.getAttribute('data-x-segment-athlete') || '');
+    var a = athleteById(athleteId) || currentAthlete();
+    if (!a) return;
+    var select = document.querySelector('[data-x-segment-activity]');
+    var activityId = select ? String(select.value || '') : '';
+    var nameEl = X.byId('segmentName');
+    var name = nameEl ? String(nameEl.value || '').trim() : '';
+    var fromEl = X.byId('segmentFrom');
+    var toEl = X.byId('segmentTo');
+    var fromRaw = fromEl ? String(fromEl.value || '').trim() : '';
+    var toRaw = toEl ? String(toEl.value || '').trim() : '';
+    var stateEl = X.byId('segmentFormState');
+    function fail(message) {
+      if (stateEl) stateEl.textContent = message;
+      X.toast(message, true);
+    }
+    if (!activityId) { fail('Scegli un’attività con traccia GPS'); return; }
+    if (!name) { fail('Dai un nome al segmento'); return; }
+    if (fromRaw === '' || toRaw === '') { fail('Indica dove inizia e dove finisce il segmento'); return; }
+    var from = Number(fromRaw.replace(',', '.'));
+    var to = Number(toRaw.replace(',', '.'));
+    if (!isFinite(from) || !isFinite(to)) { fail('Indica dove inizia e dove finisce il segmento'); return; }
+    if (stateEl) stateEl.textContent = 'Creo il segmento…';
+    api('POST', '/api/segments', {
+      athleteId: athleteId,
+      activityId: activityId,
+      name: name,
+      from: from,
+      to: to
+    }).then(function (r) {
+      if (r && r.segment) {
+        if (!Array.isArray(a.segments)) a.segments = [];
+        if (!a.segments.some(function (row) { return row && String(row.id) === String(r.segment.id); })) a.segments.push(r.segment);
+      }
+      X.toast('Segmento creato');
+      X.render();
+      var card = X.byId('xSegmentsCard');
+      if (card && typeof card.scrollIntoView === 'function') {
+        try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* nulla */ }
+      }
+    }).catch(function (error) {
+      fail((error && error.message) || 'Segmento non creato');
+    });
+  }
+
+  function deleteSegment(button) {
+    if (role() !== 'atleta' || !button) return;
+    var athleteId = String(button.getAttribute('data-x-segment-athlete') || '');
+    var segmentId = String(button.getAttribute('data-x-segment-del') || '');
+    var a = athleteById(athleteId) || currentAthlete();
+    if (!a || !segmentId) return;
+    api('DELETE', '/api/segments', { athleteId: athleteId, id: segmentId }).then(function () {
+      a.segments = (Array.isArray(a.segments) ? a.segments : []).filter(function (row) {
+        return !row || String(row.id) !== segmentId;
+      });
+      X.toast('Segmento eliminato');
+      X.render();
+    }).catch(function (error) {
+      X.toast((error && error.message) || 'Segmento non eliminato', true);
+    });
+  }
+
+  function segmentsActivityChanged(target) {
+    var options = target && target.options ? target.options : [];
+    var option = target && target.selectedIndex >= 0 ? options[target.selectedIndex] : null;
+    var unit = option ? String(option.getAttribute('data-unit') || 'km') : 'km';
+    var max = option ? String(option.getAttribute('data-max') || '') : '';
+    var label = unit === 'km' ? 'km' : 'min';
+    var fromUnit = X.byId('segmentFromUnit');
+    var toUnit = X.byId('segmentToUnit');
+    if (fromUnit) fromUnit.textContent = label;
+    if (toUnit) toUnit.textContent = label;
+    var fromEl = X.byId('segmentFrom');
+    var toEl = X.byId('segmentTo');
+    if (fromEl) fromEl.value = '0';
+    if (toEl) toEl.value = max;
+  }
+
   /* Le attività sincronizzate in righe che vanno a capo: data, nome e sport
      davanti, i numeri e la decisione del coach come pillole compatte. */
   function activityRows(list) {
@@ -2282,7 +2422,7 @@
     '<div class="card"><div class="card-head"><h2>Ultime attività</h2></div>' +
       (rows ? '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Attività</th><th>Durata</th><th>Distanza</th><th>FC media</th><th>Fonte</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty">Nessuna attività registrata.</div>') +
-    '</div>' + activityAnalysisCard(a) + bestEffortsCard(a);
+    '</div>' + activityAnalysisCard(a) + bestEffortsCard(a) + segmentsCard(a);
   }
 
   /* Commento del coach su un singolo pasto: resta attaccato a quella voce, e
@@ -3146,6 +3286,10 @@
     if (mediaOpenBtn) { openActivityMedia(mediaOpenBtn); return; }
     var mediaSaveBtn = t.closest('[data-x-media-save]');
     if (mediaSaveBtn) { saveActivityMedia(mediaSaveBtn); return; }
+    var segmentSaveBtn = t.closest('[data-x-segment-save]');
+    if (segmentSaveBtn) { saveSegment(segmentSaveBtn); return; }
+    var segmentDelBtn = t.closest('[data-x-segment-del]');
+    if (segmentDelBtn) { deleteSegment(segmentDelBtn); return; }
 
     /* Un record dei migliori sforzi porta all’attività che lo ha prodotto:
        si sceglie nell’analisi e si porta il fuoco sul riquadro dell’analisi. */
@@ -3899,6 +4043,7 @@
     if (!t) return;
     if (t.hasAttribute && t.hasAttribute('data-x-session-answer')) { sessionAnswerChanged(t); return; }
     if (t.hasAttribute && t.hasAttribute('data-x-media-file')) { readActivityMediaFile(t); return; }
+    if (t.hasAttribute && t.hasAttribute('data-x-segment-activity')) { segmentsActivityChanged(t); return; }
     if (t.hasAttribute && t.hasAttribute('data-x-food-exclude')) {
       syncFoodFilterControl(t);
       return;

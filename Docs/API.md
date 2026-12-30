@@ -536,3 +536,33 @@ staff; un altro atleta riceve `404`) e `/api/attachments/<id>/raw` serve il
 contenuto, anche a pezzi con `Range` (`206`) per i video. La mappa dell'attività
 disegna la traccia (coordinate dai file TCX/FIT) e i punti dei file con
 posizione; il piano alimentare e il diario non cambiano.
+
+
+## Segmenti personali sui percorsi — `/api/segments`
+
+I segmenti restano dell’atleta e sono visibili al suo staff; non esistono
+classifiche pubbliche né lettura senza sessione. `GET /api/segments` legge i
+segmenti con i tempi calcolati dalle attività dell’atleta: l’atleta vede solo i
+propri (`403 segments-own-athlete` su un altro), lo staff indica `athleteId`
+(`400` se manca, `404` se l’atleta non esiste). La risposta porta `segments`,
+uno per segmento con `id`, `name`, `distanceM`, `points`, `count`, `best` e
+`history` (tempi, data e attività).
+
+`POST /api/segments` è dell’atleta sulle proprie attività (`403` allo staff e su
+un altro atleta, `404` se l’attività manca). Il corpo è `{ "activityId": "<id>",
+"name": "<nome>", "from": <numero>, "to": <numero> }`: `from` e `to` sono i
+chilometri dell’attività (oppure i minuti se la traccia non porta la distanza) e
+il percorso del segmento viene preso dalla traccia GPS fra quei due valori;
+`400` per nome mancante, tratto non valido o fuori traccia, attività senza
+traccia GPS o limite di 50 segmenti, `409` ad archivio in caricamento, `503`
+con ripristino; registro `segment.create`. Nome, punti del percorso e lunghezza
+sono conservati nell’atleta.
+
+`DELETE /api/segments` con `{ "id": "<id>" }` elimina un proprio segmento
+(`403` allo staff, `404` se il segmento non è dell’atleta, `503` con
+ripristino); registro `segment.delete`. Il confronto dei tempi richiede che
+ogni punto del percorso del segmento trovi una posizione vicina sulla traccia
+dell’attività, in ordine, entro 40 metri: il passaggio al contrario o lontano
+non entra. La heatmap è una griglia schematica 8×8 senza servizi esterni che
+conta le attività distinte per cella nel riquadro del segmento; il piano
+alimentare e il diario non cambiano.

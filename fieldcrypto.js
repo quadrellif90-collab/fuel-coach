@@ -27,6 +27,7 @@ const FIELDS = {
   visits: ['doctor', 'place', 'outcome'],
   injuries: ['note'],
   attachments: ['name', 'date', 'note', 'lat', 'lon'],
+  segments: ['name', 'points'],
   cycleLog: ['date', 'period', 'symptoms', 'temperature']
 };
 

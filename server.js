@@ -32,6 +32,7 @@ const calendarBook = require('./calendar.js');
 const activityFixesBook = require('./activity-fixes.js');
 const activityWeatherBook = require('./activity-weather.js');
 const activityMediaBook = require('./activity-media.js');
+const segmentsBook = require('./segments.js');
 const workoutBook = require('./workout.js');
 const challengesBook = require('./challenges.js');
 const progressShareBook = require('./progress-share.js');
@@ -71,7 +72,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.197.0';
+let APP_VERSION = '5.198.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3913,6 +3914,10 @@ function preserveAthlete(a, p, sess) {
       !Array.isArray(p.equipmentAssignments) && Object.keys(p.equipmentAssignments).length) {
     a.equipmentAssignments = JSON.parse(JSON.stringify(p.equipmentAssignments));
   } else delete a.equipmentAssignments;
+  /* I segmenti personali nascono dalla rotta dedicata dell'atleta: un
+     salvataggio stato li conserva com'erano e non aggiunge elenchi vuoti. */
+  if (Array.isArray(p.segments) && p.segments.length) a.segments = p.segments;
+  else delete a.segments;
   /* SEC-04: campi classificati preservati se il ruolo non può scriverli;
      omissione/null non cancella dieta, carico, macro o salute. */
   const separation = settings().separationOfDuties;
@@ -3956,6 +3961,7 @@ function sanitizeNewAthlete(a, sess) {
   delete a.cycleLog;
   delete a.equipment;
   delete a.equipmentAssignments;
+  delete a.segments;
   delete a.coachingIntro; delete a.planRevision; delete a.streak; delete a.notify; delete a.hydrationReminder; delete a.coachMemory;
   const separation = settings().separationOfDuties;
   if (separation && sess && !access.canWriteNutrition(sess.role, separation)) {
@@ -8435,6 +8441,121 @@ async function api(req, res, pathname, searchParams) {
     });
   }
 
+  /* Segmenti personali sui percorsi GPS: l'atleta crea un segmento da un tratto
+     di una propria attività con traccia GPS e lo elimina; lo staff legge quelli
+     dell'atleta scelto. Tempi, miglior tempo, storico e heatmap si ricavano
+     dalle tracce delle proprie attività (segments.js). I segmenti restano
+     dell'atleta e visibili al suo staff, senza classifiche pubbliche. */
+  if (pathname === '/api/segments' && req.method === 'GET') {
+    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
+    if (sess.role !== 'atleta' && !access.isStaff(sess.role)) return sendJson(res, 403, { error: 'accesso non consentito' });
+    var segmentsWanted = String((searchParams && searchParams.get('athleteId')) || '').trim();
+    var segmentsTarget = null;
+    if (sess.role === 'atleta') {
+      if (segmentsWanted && segmentsWanted !== String(sess.athleteId || '')) {
+        return sendJson(res, 403, { error: 'puoi vedere solo i tuoi segmenti', code: 'segments-own-athlete' });
+      }
+      segmentsTarget = state.athletes.find(function (x) { return x && x.id === sess.athleteId; });
+    } else {
+      if (!segmentsWanted) return sendJson(res, 400, { error: 'indica l’atleta' });
+      segmentsTarget = state.athletes.find(function (x) { return x && x.id === segmentsWanted; });
+    }
+    if (!segmentsTarget) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var segmentsReport = segmentsBook.compute(segmentsTarget);
+    audit(auditFrom(req, sess, 'segments.read', segmentsTarget.id, { segments: segmentsReport.count }));
+    return sendJson(res, 200, {
+      ok: true,
+      athleteId: segmentsTarget.id,
+      segments: segmentsReport.segments,
+      report: segmentsReport
+    });
+  }
+
+  if (pathname === '/api/segments' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'i segmenti li crea l’atleta', code: 'segments-athlete-only' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var segmentBody = (await bodyJson(req)) || {};
+    var segmentRequestedAthlete = String(segmentBody.athleteId || '').trim();
+    if (segmentRequestedAthlete && segmentRequestedAthlete !== String(sess.athleteId || '')) {
+      return sendJson(res, 403, { error: 'puoi creare segmenti solo per le tue attività', code: 'segments-own-athlete' });
+    }
+    var segmentAthlete = state.athletes.find(function (x) { return x && x.id === sess.athleteId; });
+    if (!segmentAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var segmentActivityId = String(segmentBody.activityId || '').trim();
+    if (!segmentActivityId) return sendJson(res, 400, { error: 'attività mancante' });
+    var segmentActivity = (Array.isArray(segmentAthlete.activities) ? segmentAthlete.activities : [])
+      .find(function (x) { return x && String(x.id) === segmentActivityId; });
+    if (!segmentActivity) return sendJson(res, 404, { error: 'attività non trovata' });
+    var cleanedSegment = segmentsBook.cleanSegment({
+      name: segmentBody.name,
+      activity: segmentActivity,
+      from: segmentBody.from,
+      to: segmentBody.to
+    });
+    if (cleanedSegment.error) return sendJson(res, 400, { error: cleanedSegment.error });
+    if (!Array.isArray(segmentAthlete.segments)) segmentAthlete.segments = [];
+    if (segmentAthlete.segments.length >= segmentsBook.MAX_SEGMENTS) {
+      return sendJson(res, 400, { error: 'limite segmenti raggiunto' });
+    }
+    var previousSegments = segmentAthlete.segments.slice();
+    var segment = Object.assign({
+      id: 'seg_' + crypto.randomBytes(6).toString('hex'),
+      createdAt: Date.now()
+    }, cleanedSegment.segment);
+    segmentAthlete.segments.push(segment);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      segmentAthlete.segments = previousSegments;
+      if (!segmentAthlete.segments.length) delete segmentAthlete.segments;
+      return sendJson(res, 503, { error: 'segmento non salvato, riprova' });
+    }
+    audit(auditFrom(req, sess, 'segment.create', segmentAthlete.id, {
+      segmentId: segment.id,
+      activityId: segmentActivityId,
+      distanceM: segment.distanceM
+    }));
+    return sendJson(res, 200, {
+      ok: true,
+      athleteId: segmentAthlete.id,
+      segment: segment,
+      report: segmentsBook.compute(segmentAthlete)
+    });
+  }
+
+  if (pathname === '/api/segments' && req.method === 'DELETE') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'i segmenti li elimina l’atleta', code: 'segments-athlete-only' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    var deleteSegmentBody = (await bodyJson(req)) || {};
+    var deleteSegmentWanted = String(deleteSegmentBody.athleteId || '').trim();
+    if (deleteSegmentWanted && deleteSegmentWanted !== String(sess.athleteId || '')) {
+      return sendJson(res, 403, { error: 'puoi eliminare solo i tuoi segmenti', code: 'segments-own-athlete' });
+    }
+    var deleteSegmentAthlete = state.athletes.find(function (x) { return x && x.id === sess.athleteId; });
+    if (!deleteSegmentAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    var deleteSegmentId = String(deleteSegmentBody.id || '');
+    var segmentList = Array.isArray(deleteSegmentAthlete.segments) ? deleteSegmentAthlete.segments : [];
+    var segmentIndex = segmentList.findIndex(function (row) { return row && String(row.id) === deleteSegmentId; });
+    if (segmentIndex < 0) return sendJson(res, 404, { error: 'segmento non trovato' });
+    var beforeSegments = segmentList.slice();
+    var removedSegment = segmentList[segmentIndex];
+    segmentList.splice(segmentIndex, 1);
+    if (!segmentList.length) delete deleteSegmentAthlete.segments;
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      deleteSegmentAthlete.segments = beforeSegments;
+      return sendJson(res, 503, { error: 'segmento non eliminato, riprova' });
+    }
+    audit(auditFrom(req, sess, 'segment.delete', deleteSegmentAthlete.id, {
+      segmentId: String(removedSegment.id || '')
+    }));
+    return sendJson(res, 200, {
+      ok: true,
+      athleteId: deleteSegmentAthlete.id,
+      removed: deleteSegmentId,
+      report: segmentsBook.compute(deleteSegmentAthlete)
+    });
+  }
+
   /* Il coach registra la decisione sul piano relativo a un'attività; non
      modifica automaticamente alimenti o grammature. */
   if (pathname === '/api/activities/review' && req.method === 'POST') {
@@ -10463,6 +10584,8 @@ const STATIC = {
   '/activity-weather.js': ['activity-weather.js', 'application/javascript; charset=utf-8'],
   /* Foto e video dell’attività: posizione dal file, mappa schematica e allegati protetti. */
   '/activity-media.js': ['activity-media.js', 'application/javascript; charset=utf-8'],
+  /* Segmenti personali sui percorsi GPS: tempi, miglior tempo, storico e heatmap. */
+  '/segments.js': ['segments.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
   '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],
