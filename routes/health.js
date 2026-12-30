@@ -582,13 +582,36 @@ async function handle(ctx) {
     if (raw) {
       const local = attachments.readLocal(meta, { env: process.env });
       if (!local.ok) return ctx.json(ctx.res, 404, { error: local.error });
-      ctx.res.writeHead(200, {
+      /* I video si leggono a pezzi (Range): senza, il telefono non li manda
+         avanti e non li fa scorrere. Il file resta privato e senza cache. */
+      const rangeHeader = String((ctx.req && ctx.req.headers && ctx.req.headers.range) || '');
+      let start = 0;
+      let end = local.buffer.length - 1;
+      let status = 200;
+      const ranged = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+      if (ranged && local.buffer.length > 0) {
+        if (ranged[1] === '' && ranged[2] !== '') {
+          const tail = Number(ranged[2]);
+          start = Math.max(0, local.buffer.length - tail);
+          end = local.buffer.length - 1;
+          status = 206;
+        } else if (ranged[1] !== '') {
+          start = Number(ranged[1]);
+          end = ranged[2] !== '' ? Math.min(local.buffer.length - 1, Number(ranged[2])) : local.buffer.length - 1;
+          if (start <= end && start < local.buffer.length) status = 206;
+          else { start = 0; end = local.buffer.length - 1; status = 200; }
+        }
+      }
+      const headers = {
         'Content-Type': local.mime,
-        'Content-Length': local.buffer.length,
+        'Content-Length': end - start + 1,
+        'Accept-Ranges': 'bytes',
         'Content-Disposition': 'inline; filename="' + String(local.name).replace(/["\\]/g, '') + '"',
         'Cache-Control': 'private, no-store'
-      });
-      ctx.res.end(local.buffer);
+      };
+      if (status === 206) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + local.buffer.length;
+      ctx.res.writeHead(status, headers);
+      ctx.res.end(local.buffer.subarray(start, end + 1));
       return true;
     }
     const signed = await attachments.signedUrl(meta, 60, { env: process.env });

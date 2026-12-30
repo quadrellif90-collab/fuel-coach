@@ -31,6 +31,7 @@ const offsiteBook = require('./offsite.js');
 const calendarBook = require('./calendar.js');
 const activityFixesBook = require('./activity-fixes.js');
 const activityWeatherBook = require('./activity-weather.js');
+const activityMediaBook = require('./activity-media.js');
 const workoutBook = require('./workout.js');
 const challengesBook = require('./challenges.js');
 const progressShareBook = require('./progress-share.js');
@@ -70,7 +71,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.196.0';
+let APP_VERSION = '5.197.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1335,12 +1336,16 @@ function readBody(req) {
     let size = 0;
     const chunks = [];
     let settled = false;
+    /* Foto e video di un'attività viaggiano in base64 dentro il corpo JSON:
+       per quella rotta il limite sale a 10 MB, il resto resta a 4 MB. */
+    const isMediaUpload = !!(req.url && req.url.indexOf('/api/activities/media') === 0);
+    const limit = isMediaUpload ? 10 * 1024 * 1024 : BODY_LIMIT_BYTES;
     req.on('data', (c) => {
       if (settled) return;
       size += c.length;
-      if (size > BODY_LIMIT_BYTES) {
+      if (size > limit) {
         settled = true;
-        const error = new Error('richiesta troppo grande: il limite è 4 MB');
+        const error = new Error('richiesta troppo grande: il limite è ' + Math.round(limit / (1024 * 1024)) + ' MB');
         error.code = 'BODY_TOO_LARGE';
         error.status = 413;
         reject(error);
@@ -8369,6 +8374,67 @@ async function api(req, res, pathname, searchParams) {
     return sendJson(res, 200, { ok: true, athleteId: fixAthleteId, activity: fixResult.activity });
   }
 
+  /* Foto e video allegati dall'atleta a una propria attività: allegati protetti
+     (lo stesso archivio dei referti) con la posizione GPS letta dal file, se
+     c'è. Visibili all'atleta e al suo staff; non toccano il piano alimentare. */
+  if (pathname === '/api/activities/media' && req.method === 'POST') {
+    if (sess.role !== 'atleta') return sendJson(res, 403, { error: 'riservato agli atleti' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const mediaBody = (await bodyJson(req)) || {};
+    const requestedMediaAthlete = String(mediaBody.athleteId || '').trim();
+    if (requestedMediaAthlete && requestedMediaAthlete !== String(sess.athleteId || '')) {
+      return sendJson(res, 403, { error: 'puoi allegare file solo alle tue attività', code: 'activity-own-athlete' });
+    }
+    const mediaAthlete = state.athletes.find(function (x) { return x && x.id === sess.athleteId; });
+    if (!mediaAthlete) return sendJson(res, 404, { error: 'atleta non trovato' });
+    const mediaActivityId = String(mediaBody.activityId || '').trim();
+    const mediaActivity = (Array.isArray(mediaAthlete.activities) ? mediaAthlete.activities : [])
+      .find(function (x) { return x && String(x.id) === mediaActivityId; });
+    if (!mediaActivity) return sendJson(res, 404, { error: 'attività non trovata' });
+    const cleanedMedia = activityMediaBook.cleanUpload(mediaBody);
+    if (cleanedMedia.error) return sendJson(res, 400, { error: cleanedMedia.error });
+    if (!Array.isArray(mediaAthlete.attachments)) mediaAthlete.attachments = [];
+    if (mediaAthlete.attachments.length >= activityMediaBook.MAX_ATTACHMENTS) {
+      return sendJson(res, 400, { error: 'limite allegati raggiunto' });
+    }
+    const previousMedia = mediaAthlete.attachments.slice();
+    const oldMediaQueue = (Array.isArray(state.attachmentDeletes) ? state.attachmentDeletes : []).slice();
+    const storedMedia = await attachmentsBook.put({
+      athleteId: mediaAthlete.id,
+      name: cleanedMedia.media.name,
+      mime: cleanedMedia.media.mime,
+      data: mediaBody.data,
+      kind: 'activity-media'
+    }, { env: process.env });
+    if (!storedMedia.ok) return sendJson(res, 400, { error: storedMedia.error });
+    storedMedia.meta.activityId = String(mediaActivity.id);
+    if (cleanedMedia.media.lat != null && cleanedMedia.media.lon != null) {
+      storedMedia.meta.lat = cleanedMedia.media.lat;
+      storedMedia.meta.lon = cleanedMedia.media.lon;
+    }
+    mediaAthlete.attachments = previousMedia.concat([storedMedia.meta]);
+    state.updatedAt = Date.now();
+    if (!(await persist())) {
+      mediaAthlete.attachments = previousMedia;
+      state.attachmentDeletes = oldMediaQueue;
+      attachmentDeletes.enqueue(state, [storedMedia.meta]);
+      await persist();
+      await attachmentDeletes.drain(state, persist);
+      return sendJson(res, 503, { error: 'file non allegato: riprova' });
+    }
+    audit(auditFrom(req, sess, 'activity.media', mediaAthlete.id, {
+      activityId: String(mediaActivity.id),
+      mediaKind: cleanedMedia.media.mediaKind,
+      bytes: storedMedia.meta.bytes,
+      hasPoint: cleanedMedia.media.lat != null
+    }));
+    return sendJson(res, 200, {
+      ok: true,
+      media: activityMediaBook.publicMeta(storedMedia.meta),
+      mediaList: activityMediaBook.listFor(mediaAthlete, mediaActivity.id)
+    });
+  }
+
   /* Il coach registra la decisione sul piano relativo a un'attività; non
      modifica automaticamente alimenti o grammature. */
   if (pathname === '/api/activities/review' && req.method === 'POST') {
@@ -10395,6 +10461,8 @@ const STATIC = {
   '/activity-fixes.js': ['activity-fixes.js', 'application/javascript; charset=utf-8'],
   /* Meteo e vento dell’attività con traccia GPS: soglie, coordinate e risposta. */
   '/activity-weather.js': ['activity-weather.js', 'application/javascript; charset=utf-8'],
+  /* Foto e video dell’attività: posizione dal file, mappa schematica e allegati protetti. */
+  '/activity-media.js': ['activity-media.js', 'application/javascript; charset=utf-8'],
   '/comms.js': ['comms.js', 'application/javascript; charset=utf-8'],
   '/extras-clinic.js': ['extras-clinic.js', 'application/javascript; charset=utf-8'],
   '/extras-calendar.js': ['extras-calendar.js', 'application/javascript; charset=utf-8'],
@@ -10499,7 +10567,7 @@ const SECURITY_HEADERS = {
      decorativa — qualunque testo iniettato poteva eseguire codice. `style-src`
      invece lo tiene: gli attributi `style` sono generati dall'app in centinaia
      di punti, e uno stile iniettato non esegue codice. */
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; " +
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; " +
     "script-src 'self'; connect-src 'self'; form-action 'self'; " +
     "base-uri 'none'; frame-ancestors 'none'"
 };

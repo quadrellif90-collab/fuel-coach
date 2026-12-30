@@ -78,7 +78,9 @@
         power: num(point.power),
         altitude: num(point.altitude),
         distance: num(point.distance),
-        speed: num(point.speed)
+        speed: num(point.speed),
+        lat: num(point.lat),
+        lon: num(point.lon)
       });
     });
     list.sort(function (a, b) { return a.t - b.t; });
@@ -105,7 +107,7 @@
         groups[index].push(row);
       });
     }
-    var keys = ['hr', 'power', 'altitude', 'distance', 'speed'];
+    var keys = ['hr', 'power', 'altitude', 'distance', 'speed', 'lat', 'lon'];
     var out = { t: [] };
     keys.forEach(function (key) { out[key] = []; });
     groups.forEach(function (group) {
@@ -114,7 +116,7 @@
       keys.forEach(function (key) {
         var raw = key === 'distance' ? maxChannel(group, key) : averageChannel(group, key);
         if (raw == null) { out[key].push(null); return; }
-        var digits = key === 'hr' || key === 'power' ? 0 : (key === 'distance' ? 2 : 1);
+        var digits = key === 'hr' || key === 'power' ? 0 : (key === 'distance' ? 2 : (key === 'lat' || key === 'lon' ? 6 : 1));
         out[key].push(round(raw, digits));
       });
     });

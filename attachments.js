@@ -18,7 +18,10 @@ const ALLOWED = {
   'application/pdf': 'pdf',
   'image/jpeg': 'jpg',
   'image/png': 'png',
-  'image/heic': 'heic'
+  'image/heic': 'heic',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm'
 };
 
 function config(env) {
@@ -97,10 +100,11 @@ async function put(input, options) {
   const file = input || {};
   const mime = String(file.mime || '').toLowerCase();
   const ext = extFor(mime, file.name);
-  /* Si accettano solo i formati che un referto usa davvero: un allegato non
-     deve diventare un modo per conservare file arbitrari. */
-  const admitted = ['pdf', 'jpg', 'jpeg', 'png', 'heic'];
-  if (!ext || admitted.indexOf(ext) < 0) return { ok: false, error: 'formato non ammesso: servono PDF, JPG o PNG' };
+  /* Si accettano solo i formati che servono davvero (referti, foto dei
+     progressi, foto e video delle attività): un allegato non deve diventare un
+     modo per conservare file arbitrari. */
+  const admitted = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'mp4', 'mov', 'webm'];
+  if (!ext || admitted.indexOf(ext) < 0) return { ok: false, error: 'formato non ammesso: servono PDF, JPG, PNG, HEIC, MP4, MOV o WEBM' };
   const decoded = decodeBase64(file.data);
   if (decoded.error) return { ok: false, error: decoded.error };
 

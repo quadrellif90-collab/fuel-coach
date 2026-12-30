@@ -836,6 +836,20 @@ dopo 30 giorni. Rotte: `GET /api/progress-shares`, `POST /api/progress-shares` e
 `DELETE /api/progress-shares` (solo atleta; lo staff riceve `403`). Un
 ripristino dell'archivio azzera i link attivi, come per gli inviti.
 
+### 14.3-quater Foto e video delle attività
+
+Nella scheda **Allenamenti** (vista atleta e vista staff dell'atleta) l'atleta
+allega foto (JPG, PNG o HEIC) e video (MP4, MOV o WEBM, fino a 6 MB) a una
+propria attività con la rotta `POST /api/activities/media` (solo atleta; lo
+staff riceve `403`). I file sono allegati protetti con `kind: 'activity-media'`
+nello stesso archivio dei referti, visibili solo all'atleta e al suo staff con
+link temporaneo; nome e coordinate sono sigillati a riposo. La posizione si
+legge dal file (EXIF nelle foto JPEG, metadati ISO 6709 con `xyz` nei video) e
+i file compaiono sulla mappa schematica dell'attività nei punti in cui sono
+stati scattati; la traccia disegnata viene dalle coordinate dei file TCX/FIT.
+L'archivio delle attività non cambia e il piano alimentare non viene toccato.
+I video si leggono a pezzi (`Range`, `206`) dalla rotta protetta degli allegati.
+
 ### 14.4 Lavoro periodico e sveglia
 
 Il server elabora coda, promemoria, scadenze e riepilogo ogni minuto, purché sia

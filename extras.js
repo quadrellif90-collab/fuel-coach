@@ -1372,6 +1372,249 @@
     }
   }
 
+  /* Foto e video dell'attività: allegati protetti con la posizione letta dal
+     file (EXIF o metadati del video), mostrati sulla mappa della traccia nei
+     punti in cui sono stati scattati. Solo l'atleta allega; l'atleta e il suo
+     staff vedono. Il piano alimentare non cambia. */
+  var activityMediaDraft = null;
+  var activityMediaUrls = {};
+
+  function activityMediaListFor(a, activityId) {
+    var book = window.FCActivityMedia;
+    if (book && typeof book.listFor === 'function') return book.listFor(a, activityId);
+    return ((a && Array.isArray(a.attachments)) ? a.attachments : []).filter(function (meta) {
+      return meta && meta.kind === 'activity-media' && String(meta.activityId || '') === String(activityId || '');
+    });
+  }
+
+  function activityMediaOpenButton(media, athleteId, label) {
+    return '<button type="button" class="btn sm" data-x-media-open="' + esc(media.id) + '" data-x-media-athlete="' + esc(athleteId) + '">' +
+      esc(label || 'Apri') + '</button>';
+  }
+
+  function activityMediaCard(a, activity) {
+    if (!activity) return '';
+    var book = window.FCActivityMedia;
+    if (!book || typeof book.listFor !== 'function') return '';
+    var media = activityMediaListFor(a, activity.id);
+    var canAdd = role() === 'atleta';
+    var mapHtml = typeof book.activityMapHtml === 'function'
+      ? book.activityMapHtml(activity, media, { label: 'Mappa dell’attività con foto e video' })
+      : '';
+    var rows = media.map(function (item, index) {
+      var hasPoint = item.lat != null && item.lon != null;
+      var kindLabel = item.mediaKind === 'video' ? 'Video' : 'Foto';
+      var pointText = hasPoint
+        ? 'punto ' + (index + 1) + ' sulla mappa · ' + book.pointLabel(item.lat, item.lon)
+        : 'senza posizione';
+      return '<div class="list-row activity-media-row">' +
+        '<div class="grow"><b>' + esc(item.name) + '</b>' +
+          '<div class="hint">' + esc(kindLabel) + ' · ' + esc(pointText) + '</div></div>' +
+        activityMediaOpenButton(item, a && a.id, item.mediaKind === 'video' ? 'Apri video' : 'Apri foto') +
+      '</div>';
+    }).join('');
+    var uploader = '';
+    if (canAdd) {
+      var draft = activityMediaDraft
+        && activityMediaDraft.activityId === String(activity.id)
+        && activityMediaDraft.athleteId === String(a && a.id) ? activityMediaDraft : null;
+      uploader = '<div class="activity-media-add">' +
+        '<label class="field"><span>Aggiungi una foto o un video all’attività</span>' +
+        '<input class="input" type="file" id="activityMediaFile" accept="image/jpeg,image/png,image/heic,video/mp4,video/quicktime,video/webm" data-x-media-file="1" data-x-media-athlete="' + esc(a && a.id) + '" data-x-media-activity="' + esc(activity.id) + '"></label>' +
+        '<div id="activityMediaState" class="hint" role="status">' + (draft ? esc(draft.status || 'File pronto') : 'Nessun file scelto.') + '</div>' +
+        '<button type="button" class="btn primary" data-x-media-save="1" data-x-media-athlete="' + esc(a && a.id) + '" data-x-media-activity="' + esc(activity.id) + '"' + (draft ? '' : ' disabled') + '>Allega all’attività</button>' +
+        '<img id="activityMediaPreview" class="activity-media-preview" alt="File scelto" hidden>' +
+        '<p class="hint">Allegato protetto: lo vedono l’atleta e il suo staff. La posizione si legge dai dati GPS del file (EXIF nelle foto JPEG, metadati ISO 6709 nei video); senza posizione il file resta nell’elenco. Non entra nel piano alimentare.</p>' +
+      '</div>';
+    }
+    return '<section class="activity-analysis-section" id="activityMediaCard" aria-label="Foto e video dell’attività">' +
+      '<h3 class="activity-analysis-title">Foto e video dell’attività</h3>' +
+      '<p class="activity-analysis-lead">Le foto e i video allegati all’attività, con il punto in cui sono stati scattati sulla mappa della traccia. ' +
+        (canAdd ? 'Solo tu puoi aggiungerli; li vedi tu e il tuo staff.' : 'Allegati protetti: li vedono l’atleta e il suo staff.') + '</p>' +
+      mapHtml +
+      (media.length ? '<div class="activity-media-list">' + rows + '</div>'
+        : '<div class="empty-box">Nessuna foto o video allegato a questa attività.</div>') +
+      uploader +
+    '</section>';
+  }
+
+  function bytesFromDataUrl(dataUrl) {
+    var text = String(dataUrl || '');
+    var raw = text.indexOf(',') >= 0 ? text.slice(text.indexOf(',') + 1) : text;
+    try {
+      var binary = atob(raw);
+      var out = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+      return out;
+    } catch (e) { return null; }
+  }
+
+  function fitActivityMediaImage(dataUrl, done) {
+    var image = new Image();
+    image.onload = function () {
+      try {
+        var max = 1600;
+        var w = image.naturalWidth || image.width || 1;
+        var h = image.naturalHeight || image.height || 1;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { done(dataUrl); return; }
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        var jpeg = canvas.toDataURL('image/jpeg', 0.82);
+        done(jpeg && /^data:image\/jpeg/.test(jpeg) && jpeg.length < dataUrl.length ? jpeg : dataUrl);
+      } catch (e) { done(dataUrl); }
+    };
+    image.onerror = function () { done(dataUrl); };
+    image.src = dataUrl;
+  }
+
+  function readActivityMediaFile(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    var book = window.FCActivityMedia;
+    var athleteId = String(input.getAttribute('data-x-media-athlete') || '');
+    var activityId = String(input.getAttribute('data-x-media-activity') || '');
+    if (!book || !athleteId || !activityId) return;
+    var mime = book.mimeForFile(file.name, file.type);
+    if (!mime) {
+      X.toast('Scegli una foto (JPG, PNG, HEIC) o un video (MP4, MOV, WEBM)', true);
+      input.value = '';
+      return;
+    }
+    var type = book.typeOf(mime);
+    if (type.kind === 'video' && file.size > book.MAX_MEDIA_BYTES) {
+      X.toast('Video troppo grande: il limite è 6 MB', true);
+      input.value = '';
+      return;
+    }
+    if (type.kind === 'photo' && file.size > 15 * 1024 * 1024) {
+      X.toast('Foto troppo grande: il limite è 15 MB', true);
+      input.value = '';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var dataUrl = String((event && event.target && event.target.result) || '');
+      if (!dataUrl) { X.toast('File non leggibile: riprova', true); return; }
+      var bytes = bytesFromDataUrl(dataUrl);
+      var point = bytes ? book.gpsFromBytes(mime, bytes) : null;
+      function finish(ready, finalMime) {
+        if (ready.length > 7900000) {
+          X.toast(type.kind === 'video' ? 'Video troppo grande: il limite è 6 MB' : 'Foto troppo grande: scegline una più piccola', true);
+          return;
+        }
+        activityMediaDraft = {
+          athleteId: athleteId,
+          activityId: activityId,
+          name: String(file.name || 'media').slice(0, 120),
+          mime: finalMime,
+          data: ready,
+          lat: point ? point.lat : null,
+          lon: point ? point.lon : null,
+          preview: type.kind === 'photo' ? ready : '',
+          busy: false,
+          status: 'File pronto: ' + String(file.name || 'media') + ' · ' +
+            (point ? 'posizione ' + book.pointLabel(point.lat, point.lon) : 'senza posizione')
+        };
+        var stateEl = X.byId('activityMediaState');
+        if (stateEl) stateEl.textContent = activityMediaDraft.status;
+        var preview = X.byId('activityMediaPreview');
+        if (preview) {
+          if (type.kind === 'photo') {
+            preview.src = ready;
+            if (preview.removeAttribute) preview.removeAttribute('hidden');
+          } else if (preview.setAttribute) {
+            preview.setAttribute('hidden', '');
+          }
+        }
+        var saveBtn = document.querySelector('[data-x-media-save]');
+        if (saveBtn) saveBtn.disabled = false;
+      }
+      if (type.kind === 'photo') {
+        fitActivityMediaImage(dataUrl, function (ready) {
+          var outMime = 'image/jpeg';
+          var match = /^data:([^;]+);/.exec(ready);
+          if (match && /^image\//.test(match[1])) outMime = match[1];
+          finish(ready, outMime);
+        });
+      } else {
+        finish(dataUrl, mime);
+      }
+    };
+    reader.onerror = function () { X.toast('File non leggibile: riprova', true); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  function saveActivityMedia(button) {
+    if (role() !== 'atleta' || !button) return;
+    var athleteId = String(button.getAttribute('data-x-media-athlete') || '');
+    var activityId = String(button.getAttribute('data-x-media-activity') || '');
+    var a = athleteById(athleteId) || currentAthlete();
+    if (!a || !activityId || !activityMediaDraft || activityMediaDraft.busy) {
+      X.toast('Scegli un file da allegare', true);
+      return;
+    }
+    if (activityMediaDraft.athleteId !== athleteId || activityMediaDraft.activityId !== activityId) {
+      X.toast('Scegli un file per questa attività', true);
+      return;
+    }
+    activityMediaDraft.busy = true;
+    button.disabled = true;
+    api('POST', '/api/activities/media', {
+      athleteId: athleteId,
+      activityId: activityId,
+      name: activityMediaDraft.name,
+      mime: activityMediaDraft.mime,
+      data: activityMediaDraft.data,
+      lat: activityMediaDraft.lat,
+      lon: activityMediaDraft.lon
+    }).then(function (r) {
+      if (r && r.media) {
+        if (!Array.isArray(a.attachments)) a.attachments = [];
+        if (!a.attachments.some(function (meta) { return meta && meta.id === r.media.id; })) a.attachments.push(r.media);
+      }
+      activityMediaDraft = null;
+      X.toast('File allegato all’attività');
+      X.render();
+      var host = X.byId('activityMediaCard');
+      if (host && typeof host.scrollIntoView === 'function') {
+        try { host.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* nulla */ }
+      }
+    }).catch(function (error) {
+      activityMediaDraft.busy = false;
+      button.disabled = false;
+      X.toast((error && error.message) || 'File non allegato', true);
+    });
+  }
+
+  function openActivityMedia(element) {
+    var id = element && element.getAttribute ? String(element.getAttribute('data-x-media-open') || '') : String(element || '');
+    if (!id) return;
+    var cached = activityMediaUrls[id];
+    function show(r) {
+      if (!r || !r.url) { X.toast('File non disponibile', true); return; }
+      var meta = r.attachment || {};
+      var name = String(meta.name || 'File dell’attività');
+      var isVideo = /^video\//i.test(String(meta.mime || ''));
+      var media = isVideo
+        ? '<video class="activity-media-full" controls playsinline preload="metadata" src="' + esc(r.url) + '">Video non supportato dal browser.</video>'
+        : '<img class="activity-media-full" src="' + esc(r.url) + '" alt="' + esc(name) + '">';
+      FC.util.openModal('<h2>' + esc(name) + '</h2>' +
+        '<div class="activity-media-view">' + media +
+        '<p class="hint">Allegato protetto dell’attività: visibile solo all’atleta e al suo staff. Il link scade dopo ' + esc(r.expiresIn || 60) + ' secondi.</p>' +
+        '<div class="row"><button class="btn" type="button" data-close>Chiudi</button></div></div>');
+    }
+    if (cached && Date.now() - cached.at < 45000) { show(cached.data); return; }
+    api('GET', '/api/attachments/' + encodeURIComponent(id)).then(function (r) {
+      activityMediaUrls[id] = { data: r, at: Date.now() };
+      show(r);
+    }).catch(function (error) { X.toast((error && error.message) || 'File non disponibile', true); });
+  }
+
   function activityAnalysisCard(a) {
     var book = window.FCActivityAnalysis;
     if (!book || typeof book.analysisHtml !== 'function') return '';
@@ -1405,6 +1648,7 @@
       picker +
       '<div id="activityAnalysisResult" class="activity-analysis-result" role="region" aria-label="Analisi dell’attività">' +
         book.analysisHtml(analyzeActivity(a, selected)) +
+        activityMediaCard(a, selected) +
         activityFixesBox(a, selected) +
         activityWeatherBox(a, selected) +
         activitySessionBox(a, selected) +
@@ -2898,6 +3142,11 @@
     var tab = t.closest('[data-x-tab]');
     if (tab) { view.tab = tab.getAttribute('data-x-tab'); view.more = false; closePopover(); X.render(); window.scrollTo(0, 0); return; }
 
+    var mediaOpenBtn = t.closest('[data-x-media-open]');
+    if (mediaOpenBtn) { openActivityMedia(mediaOpenBtn); return; }
+    var mediaSaveBtn = t.closest('[data-x-media-save]');
+    if (mediaSaveBtn) { saveActivityMedia(mediaSaveBtn); return; }
+
     /* Un record dei migliori sforzi porta all’attività che lo ha prodotto:
        si sceglie nell’analisi e si porta il fuoco sul riquadro dell’analisi. */
     var bestOpen = t.closest('[data-x-best-open]');
@@ -3649,6 +3898,7 @@
     var t = e.target;
     if (!t) return;
     if (t.hasAttribute && t.hasAttribute('data-x-session-answer')) { sessionAnswerChanged(t); return; }
+    if (t.hasAttribute && t.hasAttribute('data-x-media-file')) { readActivityMediaFile(t); return; }
     if (t.hasAttribute && t.hasAttribute('data-x-food-exclude')) {
       syncFoodFilterControl(t);
       return;
@@ -3663,6 +3913,7 @@
         : null;
       if (host && athlete && activity && window.FCActivityAnalysis) {
         host.innerHTML = window.FCActivityAnalysis.analysisHtml(analyzeActivity(athlete, activity)) +
+          activityMediaCard(athlete, activity) +
           activityFixesBox(athlete, activity) +
           activityWeatherBox(athlete, activity) +
           activitySessionBox(athlete, activity);

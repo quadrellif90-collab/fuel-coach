@@ -511,3 +511,28 @@ salute nella versione corrente (senza consenso la sezione dice
 14 giorni con data, pasto, alimento, grammi, calorie e macro; **costanza**
 riporta i giorni con pasti, idratazione e check-in degli ultimi 30 e 7 giorni,
 senza valori di salute. Nessun'altra sezione, nota o altro atleta esce.
+
+
+## Foto e video delle attività — `/api/activities/media`
+
+Solo l'atleta, per una propria attività (`403` allo staff, `403` su un altro
+atleta, `404` se l'attività non esiste). `POST /api/activities/media` accetta
+`activityId`, `name`, `mime`, `data` (base64 o data URL) e, facoltativamente,
+`lat` e `lon` (latitudine fra -90 e 90, longitudine fra -180 e 180, entrambe o
+nessuna). I formati ammessi sono foto JPG, PNG o HEIC e video MP4, MOV o WEBM,
+fino a 6 MB; il corpo JSON di questa rotta arriva fino a 10 MB. Il file diventa
+un **allegato protetto** con `kind: 'activity-media'` e `activityId`; nome e
+coordinate sono sigillati nell'archivio. Risponde con `media` (id, nome, tipo,
+`mediaKind` `photo`/`video`, `activityId`, `lat`, `lon`, byte, data; nessun
+riferimento interno allo storage) e `mediaList` dell'attività. Errori: `400`
+per formato, dati o posizione non validi o limite di allegati raggiunto, `401`
+senza sessione, `403` per ruolo o proprietà, `404` per attività mancante, `409`
+ad archivio in caricamento, `503` con ripristino; registro `activity.media` con
+solo attività, tipo, byte e se c'è un punto, senza coordinate.
+
+Gli allegati si leggono con le stesse rotte protette degli altri file:
+`GET` su `/api/attachments/<id>` firma un link temporaneo (atleta proprietario o
+staff; un altro atleta riceve `404`) e `/api/attachments/<id>/raw` serve il
+contenuto, anche a pezzi con `Range` (`206`) per i video. La mappa dell'attività
+disegna la traccia (coordinate dai file TCX/FIT) e i punti dei file con
+posizione; il piano alimentare e il diario non cambiano.

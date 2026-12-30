@@ -1158,10 +1158,9 @@ function parseTcx(xmlText) {
     var tpMatch;
     while ((tpMatch = tpPattern.exec(block))) {
       var body = tpMatch[1] || '';
-      if (!gps) {
-        var position = /<Position>[\s\S]*?<LatitudeDegrees>([^<]+)<\/LatitudeDegrees>[\s\S]*?<LongitudeDegrees>([^<]+)<\/LongitudeDegrees>[\s\S]*?<\/Position>/i.exec(body);
-        if (position) gps = cleanGps(position[1], position[2]);
-      }
+      var position = /<Position>[\s\S]*?<LatitudeDegrees>([^<]+)<\/LatitudeDegrees>[\s\S]*?<LongitudeDegrees>([^<]+)<\/LongitudeDegrees>[\s\S]*?<\/Position>/i.exec(body);
+      var pointGps = position ? cleanGps(position[1], position[2]) : null;
+      if (!gps && pointGps) gps = pointGps;
       var at = Date.parse(((/<Time>([^<]+)<\/Time>/i.exec(body) || [])[1] || ''));
       if (!isFinite(at)) continue;
       var distM = parseFloat((/<DistanceMeters>([^<]+)<\/DistanceMeters>/i.exec(body) || [])[1]);
@@ -1173,7 +1172,9 @@ function parseTcx(xmlText) {
         hr: isFinite(hrValue) ? hrValue : null,
         power: isFinite(watts) ? Math.round(watts) : null,
         altitude: isFinite(altM) ? altM : null,
-        distance: isFinite(distM) ? distM / 1000 : null
+        distance: isFinite(distM) ? distM / 1000 : null,
+        lat: pointGps ? pointGps.lat : null,
+        lon: pointGps ? pointGps.lon : null
       });
     }
     records.sort(function (a, b) { return a.at - b.at; });
@@ -1192,7 +1193,9 @@ function parseTcx(xmlText) {
           power: record.power,
           altitude: record.altitude,
           distance: record.distance,
-          speed: null
+          speed: null,
+          lat: record.lat,
+          lon: record.lon
         };
       }));
     }
@@ -1371,7 +1374,9 @@ function fitRecordsToSamples(records) {
       power: record.power != null ? record.power : null,
       altitude: record.altitudeM != null ? record.altitudeM : null,
       distance: record.distanceM != null ? record.distanceM / 1000 : null,
-      speed: record.speedMs != null ? record.speedMs * 3.6 : null
+      speed: record.speedMs != null ? record.speedMs * 3.6 : null,
+      lat: record.lat != null ? record.lat : null,
+      lon: record.lon != null ? record.lon : null
     });
   });
   return activityAnalysis.compressSamples(points);
@@ -1469,10 +1474,11 @@ function parseFitSummary(buffer) {
           recordHrCount += 1;
           if (values[3] > recordMaxHr) recordMaxHr = values[3];
         }
-        if (!gps && values[0] != null && values[1] != null) {
-          var semi = 180 / 2147483648;
-          gps = cleanGps(fitSigned(values[0], 4) * semi, fitSigned(values[1], 4) * semi);
-        }
+        var semi = 180 / 2147483648;
+        var recPosition = values[0] != null && values[1] != null
+          ? cleanGps(fitSigned(values[0], 4) * semi, fitSigned(values[1], 4) * semi)
+          : null;
+        if (!gps && recPosition) gps = recPosition;
         if (values[253] != null && (recordFirstSeconds == null || values[253] < recordFirstSeconds)) {
           recordFirstSeconds = values[253];
         }
@@ -1489,7 +1495,9 @@ function parseFitSummary(buffer) {
             power: values[7] != null ? Math.round(values[7]) : null,
             altitudeM: recAltitude,
             distanceM: values[5] != null ? values[5] / 100 : null,
-            speedMs: recSpeed
+            speedMs: recSpeed,
+            lat: recPosition ? recPosition.lat : null,
+            lon: recPosition ? recPosition.lon : null
           });
         }
       } else if (def.global === FIT_LAP_MESSAGE) {

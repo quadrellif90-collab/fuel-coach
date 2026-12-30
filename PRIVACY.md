@@ -263,6 +263,15 @@ sincronizzazione.
   link scade, smette subito di valere alla revoca e la cancellazione
   dell’atleta toglie le sue condivisioni. Un ripristino dell’archivio azzera i
   link attivi.
+- **Foto e video delle attività**: l’atleta allega foto (JPG, PNG o HEIC) e
+  video (MP4, MOV o WEBM, fino a 6 MB) a una propria attività come **allegati
+  protetti** nello stesso archivio dei referti (`kind: 'activity-media'`): li
+  vedono solo l’atleta e il suo staff, con link temporaneo a scadenza, e non
+  entrano nel piano alimentare. La posizione si legge dal file (EXIF nelle foto
+  JPEG, metadati ISO 6709 con `xyz` nei video) e resta nell’archivio con nome
+  del file e coordinate sigillati; sulla mappa schematica dell’attività i file
+  compaiono nei punti in cui sono stati scattati. La cancellazione dell’atleta
+  toglie anche questi allegati.
 - Il consenso è **personale dell'atleta**: il coach non può darlo al suo posto.
 
 ### Feed del calendario (iCalendar)
