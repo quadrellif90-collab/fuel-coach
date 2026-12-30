@@ -279,6 +279,45 @@ numero delle richieste in attesa resta quello del tetto.
 | `409` | archivio in caricamento, oppure richiesta già decisa o scaduta, o accesso revocato |
 | `503` | dati ricevuti ma salvataggio non riuscito: rimanda la richiesta |
 
+## Accesso OAuth 2.1 per l’MCP
+
+Oltre al token Bearer creato dall’atleta, un assistente remoto può autorizzarsi
+con **OAuth 2.1** e **PKCE S256** chiedendo il consenso dell’atleta. Il flusso
+usa gli stessi scope, la stessa scadenza (30, 90 o 365 giorni), gli stessi tetti
+di chiamate e lo stesso registro degli accessi manuali.
+
+| Rotta | Cosa fa |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` (anche `/api/mcp`) | metadati della risorsa protetta: `resource` è l’origine più `/api/mcp`, `authorization_servers` è l’origine dell’installazione, `scopes_supported` sono tutti gli scope dell’MCP e `bearer_methods_supported` è `header` |
+| `GET /.well-known/oauth-authorization-server` | metadati del server di autorizzazione: endpoint di autorizzazione, token, registrazione e revoca, `response_types_supported: ["code"]`, `grant_types_supported: ["authorization_code"]`, PKCE solo `S256` e metodi `none`, `client_secret_post`, `client_secret_basic` |
+| `POST /oauth/register` | registrazione dinamica del client: `client_name`, da 1 a 5 `redirect_uris` (https, oppure http solo su `localhost` o `127.0.0.1`, senza frammento né credenziali) e `token_endpoint_auth_method`; risponde `201` con `client_id` e, solo per un client riservato, `client_secret` una volta sola (in archivio resta l’impronta) |
+| `GET /oauth/authorize` | pagina del server: se manca la sessione chiede l’accesso dell’atleta, se la sessione è dello staff chiede di uscire e accedere come atleta; con l’atleta aperto mostra il consenso con gli scope richiesti come caselle, la scadenza e il consenso esplicito. Parametri: `client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state` e, se presente, `resource` uguale all’indirizzo di `/api/mcp`. Senza `scope` si chiedono le sole letture |
+| `POST /oauth/authorize/consent` | invio del modulo di consenso: `request_id`, `decision` (`allow` o `deny`), `consent=1`, gli `scope` scelti (un sottoinsieme di quelli richiesti) e `expiresInDays` (30, 90 o 365). Con `allow` rimanda al client con `code` e `state`; con `deny` rimanda con `error=access_denied`. Una richiesta in attesa vale dieci minuti ed è legata all’atleta che l’ha aperta |
+| `POST /oauth/token` | scambio del codice: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` (con `client_secret` o autenticazione Basic per i client riservati) e `code_verifier`. Il codice vale cinque minuti, è monouso e legato a client, redirect, atleta e PKCE. Risponde `access_token`, `token_type: Bearer`, `expires_in` e `scope`; non emette refresh token, alla scadenza si riautorizza |
+| `POST /oauth/revoke` | revoca il token OAuth del client richiedente (stessa autenticazione del token endpoint) e risponde `{}`; un token già scaduto, revocato o sconosciuto dà la stessa risposta |
+
+Le risposte JSON portano `Access-Control-Allow-Origin: *` e accettano il
+preflight `OPTIONS`; le risposte del token portano `Cache-Control: no-store` e
+`Pragma: no-cache`. Sul `401` di `/api/mcp` l’header `WWW-Authenticate` indica
+`Bearer resource_metadata="<origine>/.well-known/oauth-protected-resource"`.
+
+Il token OAuth diventa un normale accesso dell’atleta: compare in **Diario →
+Assistenti esterni → Accessi per assistenti**, si può sospendere, ruotare o
+revocare da lì, e ha lo stesso tetto di chiamate al minuto (30), quello
+giornaliero predefinito (500) e quello delle richieste in attesa (20). Gli errori
+seguono OAuth: `invalid_request`, `invalid_client`, `invalid_grant`,
+`invalid_scope`, `invalid_target`, `unsupported_response_type`,
+`access_denied` e `temporarily_unavailable` (`503` se il salvataggio non riesce,
+con ripristino dello stato precedente).
+
+Il registro annota `assistant.oauth-register`, `assistant.oauth-authorize`,
+`assistant.oauth-deny`, `assistant.oauth-token` e `assistant.oauth-revoke` con
+soli identificativi e conteggi: token, codice, `code_verifier`, `code_challenge`
+e segreti non compaiono nel registro né nei log, e nello stato restano solo le
+loro impronte. Client, richieste in attesa e codici sono nascosti dallo stato
+letto dal browser; la cancellazione dell’account toglie richieste e codici
+dell’atleta.
+
 ## Traccia GPX — `POST /api/race-fuel/gpx`
 
 Serve una sessione (coach o atleta). Il corpo è `{ "gpx": "<contenuto del file>" }`,

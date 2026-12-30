@@ -397,6 +397,20 @@ promesso.
   settimanali (Settimana e Forma e fatica); lo staff legge il diario in sola
   lettura.
 
+### Assistenti esterni con OAuth 2.1 (atleta → Diario → Assistenti esterni)
+- Oltre al token che l’atleta crea a mano, un assistente remoto può collegarsi
+  con OAuth 2.1: l’assistente apre la pagina di autorizzazione, l’atleta accede
+  con il proprio account e vede il consenso con gli scope richiesti. Sceglie
+  quali concedere (le stesse letture e richieste di scrittura degli accessi
+  manuali), la scadenza (30, 90 o 365 giorni) e spunta il consenso esplicito;
+  può anche negare e tornare all’assistente senza creare nulla.
+- Lo staff non autorizza al posto dell’atleta: se la sessione è dello staff la
+  pagina chiede di uscire e accedere come atleta.
+- L’accesso che nasce così compare nello stesso elenco, con lo stesso tetto di
+  chiamate, lo stesso registro e la stessa conferma delle scritture; si sospende,
+  si ruota o si revoca da lì. Alla scadenza l’assistente deve autorizzarsi di
+  nuovo. I token pieni non compaiono nel registro né nei log.
+
 ### Riepilogo settimanale del coach
 - Atleti senza check-in da sette giorni, aderenza media al piano, richieste del
   piano ancora aperte e visite in scadenza nei prossimi trenta giorni. Sono

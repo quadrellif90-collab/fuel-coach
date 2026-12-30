@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.190.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.191.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -486,6 +486,7 @@ assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
 - `GET /api/connections/catalog` — catalogo delle integrazioni disponibili per lo staff: quali sono pronte sul server, quali vivono sull’istanza condivisa e quali chiedono la chiave personale dell’atleta, senza segreti
 - `POST /api/connections/openhealthsync/webhook` · `POST /api/connections/openhealthsync/hook` — salva il segreto o registra il webhook su Open Health Sync; l’endpoint pubblico verifica la firma Standard Webhooks, deduplica su `webhook-id` e avvia la sincronizzazione
 - `POST /api/mcp` — server MCP per assistenti e partner: ogni accesso ha solo gli scope scelti dall'atleta (letture di piano, diario, check-in, attività, test, calendario, ricette e piano gara approvato; richieste di scrittura), si revoca subito e il token si vede una sola volta. Le scritture entrano solo dopo la conferma dell'atleta e il registro dice chi l'ha chiesta; dettagli in `Docs/API.md`
+- `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/authorize/consent`, `POST /oauth/token`, `POST /oauth/revoke` — **OAuth 2.1** per il server MCP: registrazione dinamica del client, PKCE S256 obbligatorio, consenso esplicito dell’atleta con gli stessi scope, scadenza di 30, 90 o 365 giorni e revoca; l’accesso OAuth entra nell’elenco degli accessi con gli stessi tetti di chiamate e lo stesso registro, e nessun token, codice o verifier finisce nei log né nello stato leggibile dal browser. Sul `401` di `/api/mcp` la risposta indica `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource"`
 - Garmin si collega con la **chiave personale dell'atleta** (Garmin Connect → Impostazioni → API personale, valida 30–365 giorni); Wahoo e TrainingPeaks non hanno un connettore aperto e si importano come file FIT/TCX/CSV
 
 ### Accessi e inviti
@@ -555,7 +556,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | **Salute** | parametri biometrici con grafici e intervalli, prontezza sulla baseline personale (HRV, FC a riposo, sonno e check-in sugli ultimi 30 giorni, componenti e dati mancanti dichiarati), esami del sangue con soglie per sesso ed età, visite con allegati e scadenze, infortuni con stato e ritorno all'attività |
 | **Calendario** | viste giorno/settimana/mese, ricorrenze, conflitti, promemoria un'ora prima, avvio e sollecito per sedute lunghe e gare (solo se non segnate come fatte), riferimento al piano gara approvato, riepilogo giornaliero al coach; ogni seduta porta durata e carico, si scarica come **file ZWO** per Zwift e il rullo, ed è segnalata quando le manca qualcosa; **priorità delle gare** A (obiettivo), B (allenamento) o C (partecipazione), con le gare A in evidenza e le altre di contorno; **pianificato e svolto** (sedute e carico stimato, con scostamenti in evidenza, anche in sola lettura per l’atleta); **giornate speciali** (malattia, infortunio, ferie, viaggio, riposo o nota) che spostano dopo il periodo o sospendono le sedute coperte, con annullamento dell’operazione: l’atleta le vede in sola lettura e pasti e piano non cambiano |
 | **Comunicazioni** | messaggi, promemoria e recap programmati per singolo, gruppo o tutti; coda con tentativi, stato per destinatario, registro errori, fasce di silenzio |
-| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); segreti cifrati AES-256-GCM |
+| **Connessioni** | OAuth 2.0 e 1.0a per Strava, Garmin, Polar, COROS, WHOOP, FatSecret; chiavi per Edamam e Nutritionix; Slack; Open Health Sync (URL, chiave API e webhook firmato); OAuth 2.1 del server MCP per assistenti esterni; segreti cifrati AES-256-GCM |
 
 ### File nuovi
 
@@ -574,6 +575,7 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `mailer.js` | Resend, SendGrid, Mailgun, Brevo |
 | `secrets.js` | cifratura a riposo delle credenziali |
 | `oauth.js` | flussi OAuth e normalizzazione delle attività |
+| `mcp-oauth.js`, `oauth-login.js` | OAuth 2.1 del server MCP: registrazione client, PKCE, consenso e pagina di accesso |
 | `routes/health.js`, `routes/equipment.js`, `routes/planning.js`, `routes/connections.js` | rotte raggruppate per area |
 | `routes/passkeys.js`, `webauthn.js` | accesso con passkey: rotte e verifica della firma |
 | `routes/public.js` | licenza, ping, condizioni, colori: le rotte senza sessione |

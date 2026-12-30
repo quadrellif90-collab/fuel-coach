@@ -67,7 +67,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.190.0';
+let APP_VERSION = '5.191.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1367,6 +1367,17 @@ async function bodyJson(req) {
   let parsed = {};
   if (raw) {
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (parsed === null && String(req.headers && req.headers['content-type'] || '').toLowerCase().indexOf('application/x-www-form-urlencoded') >= 0) {
+      parsed = {};
+      new URLSearchParams(raw).forEach(function (value, key) {
+        if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+          if (Array.isArray(parsed[key])) parsed[key].push(value);
+          else parsed[key] = [parsed[key], value];
+        } else {
+          parsed[key] = value;
+        }
+      });
+    }
   }
   req.fcBody = parsed;
   return parsed;
@@ -1692,6 +1703,7 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   ['sessions', 'mfa', 'passkeys', 'ops', 'attachmentDeletes', 'assistantAccesses', 'assistantRequests',
+    'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes',
     'aiProfiles', 'invites', 'providers', 'pushKeys', 'pushSubscriptions', 'adminProfile'].forEach(function (key) {
     delete out[key];
   });
@@ -1786,7 +1798,7 @@ function stripExportSecrets(value, includeCredentials) {
 function minimizedAdminCopy(includeCredentials, sourceState) {
   const raw = JSON.parse(JSON.stringify(sourceState || state));
   ['sessions', 'invites', 'mfa', 'passkeys', 'providers', 'aiProfiles', 'ops', 'attachmentDeletes',
-    'adminProfile', 'emailSettings', 'adminReset', 'emailSendLog'].forEach(function (key) {
+    'adminProfile', 'emailSettings', 'adminReset', 'emailSendLog', 'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
     delete raw[key];
   });
   if (!includeCredentials) {
@@ -3887,11 +3899,14 @@ function cleanupRemovedAthletes(previous) {
     /* Le bozze da condivisione di un atleta eliminato non hanno più padrone. */
     state.shareDrafts = (Array.isArray(state.shareDrafts) ? state.shareDrafts : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
-    /* Gli accessi per assistenti e le loro richieste seguono l'atleta. */
+    /* Gli accessi per assistenti, le loro richieste e i codici OAuth seguono l'atleta. */
     state.assistantAccesses = (Array.isArray(state.assistantAccesses) ? state.assistantAccesses : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
     state.assistantRequests = (Array.isArray(state.assistantRequests) ? state.assistantRequests : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    ['mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
+      if (Array.isArray(state[key])) state[key] = state[key].filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    });
   }
 }
 
@@ -9626,7 +9641,7 @@ async function api(req, res, pathname, searchParams) {
     restored.audit = Array.isArray(state.audit) ? state.audit : [];
     /* SEC-10: i bucket di sicurezza correnti non vengono né resuscitati da
        una copia vecchia né azzerati da una copia minimizzata. */
-    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog', 'assistantAccesses', 'assistantRequests'].forEach(function (key) {
+    ['mfa', 'passkeys', 'providers', 'aiProfiles', 'emailSettings', 'adminProfile', 'coachProfile', 'adminReset', 'ops', 'emailSendLog', 'assistantAccesses', 'assistantRequests', 'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
       if (state[key] !== undefined) restored[key] = JSON.parse(JSON.stringify(state[key]));
       else delete restored[key];
     });
@@ -9903,6 +9918,8 @@ const STATIC = {
   '/extras-channels.js': ['extras-channels.js', 'application/javascript; charset=utf-8'],
   /* Accessi per assistenti: token con scope, richieste da confermare e revoca. */
   '/extras-assistants.js': ['extras-assistants.js', 'application/javascript; charset=utf-8'],
+  /* Pagina OAuth dell'MCP: accesso atleta, poi consenso e ritorno al client. */
+  '/oauth-login.js': ['oauth-login.js', 'application/javascript; charset=utf-8'],
   '/extras-recipes.js': ['extras-recipes.js', 'application/javascript; charset=utf-8'],
   '/extras-invites.js': ['extras-invites.js', 'application/javascript; charset=utf-8'],
   '/health.js': ['health.js', 'application/javascript; charset=utf-8'],
@@ -10109,6 +10126,19 @@ const server = http.createServer((req, res) => {
           memory: memoryInfo(process.memoryUsage())
         })));
     })();
+    return;
+  }
+
+  /* OAuth 2.1 per il server MCP: metadati in /.well-known e pagine/rotte del
+     consenso e del token in /oauth, prima del ripiego su index.html. La
+     sessione atleta serve solo alla pagina di autorizzazione; token e
+     registrazione si autenticano da soli. */
+  if (pathname.indexOf('/oauth/') === 0 || pathname.indexOf('/.well-known/oauth-') === 0) {
+    const oauthSess = sessionOf(req);
+    assistantRoutes.oauthHandle(routeContext(req, res, oauthSess, pathname, parsedUrl.searchParams)).catch(function (e) {
+      console.error('OAuth MCP: ' + ((e && e.message) || e));
+      if (!res.headersSent) sendJson(res, 500, { error: 'errore interno' });
+    });
     return;
   }
 

@@ -13,6 +13,7 @@
 
 const crypto = require('node:crypto');
 const assistant = require('../assistant.js');
+const mcpOAuth = require('../mcp-oauth.js');
 const calendarBook = require('../calendar.js');
 const ingestBook = require('../ingest.js');
 const nutritionBook = require('../nutrition.js');
@@ -1560,6 +1561,17 @@ function rpcError(ctx, id, code, message) {
   return ctx.json(ctx.res, 200, rpcErrorPayload(id, code, message));
 }
 
+/* Sul 401 il client MCP trova dove chiedere il token OAuth: la risposta resta
+   quella di prima, con l'indicazione della risorsa protetta (RFC 9728). */
+function mcpUnauthorized(ctx, message) {
+  const origin = String(ctx && ctx.origin ? ctx.origin : '').replace(/\/+$/, '').replace(/"/g, '%22');
+  const metadata = (origin ? origin : '') + '/.well-known/oauth-protected-resource';
+  if (ctx.res && typeof ctx.res.setHeader === 'function') {
+    try { ctx.res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="' + metadata + '"'); } catch (e) { /* nulla */ }
+  }
+  return ctx.json(ctx.res, 401, { error: message });
+}
+
 function accepted(ctx) {
   ctx.res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8' });
   ctx.res.end();
@@ -1576,7 +1588,7 @@ async function mcpHandle(ctx) {
   const match = /^Bearer\s+(.+)$/i.exec(header);
   const presented = match ? match[1].trim() : '';
   if (!presented) {
-    return ctx.json(ctx.res, 401, { error: 'serve il token dell’accesso nell’header Authorization' });
+    return mcpUnauthorized(ctx, 'serve il token dell’accesso nell’header Authorization');
   }
   if (!ctx.ready || !ctx.state) {
     return ctx.json(ctx.res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -1584,7 +1596,7 @@ async function mcpHandle(ctx) {
   const now = Date.now();
   const row = assistant.accessByToken(ctx.state, presented);
   if (!row) {
-    return ctx.json(ctx.res, 401, { error: 'token non valido, revocato o scaduto: creane uno nuovo dall’app' });
+    return mcpUnauthorized(ctx, 'token non valido, revocato o scaduto: creane uno nuovo dall’app');
   }
   if (!assistant.isOpen(row, now)) {
     const swept = assistant.expireAccesses(ctx.state, now);
@@ -1592,15 +1604,15 @@ async function mcpHandle(ctx) {
       ctx.state.updatedAt = now;
       try { await ctx.save(); } catch (e) { /* la scadenza non deve fermare la risposta 401 */ }
     }
-    return ctx.json(ctx.res, 401, { error: 'token non valido, revocato o scaduto: creane uno nuovo dall’app' });
+    return mcpUnauthorized(ctx, 'token non valido, revocato o scaduto: creane uno nuovo dall’app');
   }
   if (assistant.isPaused(row)) {
-    return ctx.json(ctx.res, 401, { error: 'accesso sospeso: riattivalo dall’app per usarlo di nuovo' });
+    return mcpUnauthorized(ctx, 'accesso sospeso: riattivalo dall’app per usarlo di nuovo');
   }
   const access = row;
   const athlete = athleteOf(ctx, access.athleteId);
   if (!athlete) {
-    return ctx.json(ctx.res, 401, { error: 'atleta dell’accesso non trovato' });
+    return mcpUnauthorized(ctx, 'atleta dell’accesso non trovato');
   }
 
   /* La richiesta si legge prima del tetto: una richiesta non valida non
@@ -1761,6 +1773,488 @@ async function publicHandle(ctx) {
   if (ctx.pathname !== '/api/mcp') return false;
   await mcpHandle(ctx);
   return true;
+}
+
+/* ---------------- OAuth 2.1 per il server MCP ---------------- */
+/* Il consenso è una pagina del server, senza script nella pagina del consenso;
+   il modulo di accesso usa /api/login da /oauth-login.js. I token pieni non
+   finiscono mai nel registro: si conservano impronte e conteggi. */
+
+function oauthEsc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+  });
+}
+
+function oauthOrigin(ctx) {
+  return String(ctx && ctx.origin ? ctx.origin : '').replace(/\/+$/, '');
+}
+
+/* La CSP generale ammette il solo invio del modulo a sé stessa; il consenso
+   rimanda poi al client registrato (https o loopback http), quindi qui
+   form-action ammette quei ritorni senza toccare script-src. */
+const OAUTH_CSP = "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; " +
+  "script-src 'self'; connect-src 'self'; form-action 'self' https: http://localhost:* http://127.0.0.1:*; " +
+  "base-uri 'none'; frame-ancestors 'none'";
+
+function oauthPage(ctx, title, inner, scripts) {
+  const version = String(ctx && ctx.version ? ctx.version : '');
+  const query = version ? '?v=' + encodeURIComponent(version) : '';
+  const brand = '<div class="row between login-brand-row"><div class="brand">' +
+    '<span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>' +
+    '<span>Fuel <em>Coach</em></span></div></div>';
+  const tags = list(scripts).map(function (src) {
+    return '<script defer src="' + oauthEsc(String(src) + query) + '"></script>';
+  }).join('');
+  return '<!doctype html><html lang="it"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
+    '<meta name="robots" content="noindex, nofollow"><title>' + oauthEsc(title) + ' — Fuel Coach</title>' +
+    '<link rel="stylesheet" href="/app.css' + oauthEsc(query) + '"></head>' +
+    '<body data-role="none"><div class="app"><main class="main"><section class="view on">' +
+    '<div class="login-wrap">' + brand + inner + '</div></section></main></div>' + tags + '</body></html>';
+}
+
+function oauthSendHtml(ctx, status, title, inner, scripts) {
+  const html = oauthPage(ctx, title, inner, scripts);
+  const res = ctx.res;
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': OAUTH_CSP,
+    'Content-Length': Buffer.byteLength(html)
+  });
+  res.end(html);
+  return true;
+}
+
+function oauthJson(ctx, status, body, headers) {
+  if (ctx.res && typeof ctx.res.setHeader === 'function') {
+    try {
+      ctx.res.setHeader('Access-Control-Allow-Origin', '*');
+      ctx.res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      ctx.res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    } catch (e) { /* nulla */ }
+    if (headers && typeof headers === 'object') {
+      Object.keys(headers).forEach(function (name) { ctx.res.setHeader(name, headers[name]); });
+    }
+    try { ctx.res.setHeader('Pragma', 'no-cache'); } catch (e) { /* nulla */ }
+  }
+  return ctx.json(ctx.res, status, body);
+}
+
+function oauthErrorJson(ctx, status, error, description) {
+  return oauthJson(ctx, status, {
+    error: String(error || 'invalid_request'),
+    error_description: String(description || error || 'richiesta non valida')
+  });
+}
+
+function oauthMethodNotAllowed(ctx, allow) {
+  if (ctx.res && typeof ctx.res.setHeader === 'function') ctx.res.setHeader('Allow', allow);
+  return oauthErrorJson(ctx, 405, 'invalid_request', 'metodo non consentito: usa ' + allow);
+}
+
+function oauthErrorInner(message) {
+  return '<h1 class="login-title">Autorizzazione non valida</h1>' +
+    '<p class="lead">' + oauthEsc(message || 'La richiesta non è valida.') + '</p>' +
+    '<p class="hint">Torna all’assistente e riprova a collegarlo.</p>';
+}
+
+function oauthRedirect(ctx, location) {
+  ctx.res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-store',
+    'Content-Length': 0
+  });
+  ctx.res.end();
+  return true;
+}
+
+function oauthRedirectUrl(base, params) {
+  const url = new URL(String(base));
+  Object.keys(params || {}).forEach(function (key) {
+    const value = params[key];
+    if (value === undefined || value === null) return;
+    if (value === '' && key !== 'state') url.searchParams.delete(key);
+    else url.searchParams.set(key, String(value));
+  });
+  return url.toString();
+}
+
+function oauthSameOrigin(ctx) {
+  const headers = (ctx.req && ctx.req.headers) || {};
+  const origin = String(headers.origin || '').trim();
+  if (!origin) return true;
+  const expected = oauthOrigin(ctx);
+  if (!expected) return true;
+  try { return new URL(origin).origin === expected; } catch (e) { return false; }
+}
+
+async function oauthReadBody(ctx) {
+  let body = null;
+  try { body = await ctx.body(ctx.req); } catch (e) { body = null; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {};
+  return body;
+}
+
+function oauthSnapshot(ctx) {
+  const state = ctx.state || {};
+  function copy(key) {
+    return state[key] === undefined ? null : JSON.parse(JSON.stringify(state[key]));
+  }
+  return {
+    clients: copy('mcpClients'),
+    requests: copy('mcpAuthRequests'),
+    codes: copy('mcpAuthCodes'),
+    accesses: copy('assistantAccesses'),
+    audit: Array.isArray(state.audit) ? state.audit.slice() : null,
+    updatedAt: state.updatedAt
+  };
+}
+
+function oauthRestore(ctx, snap) {
+  const state = ctx.state || {};
+  function put(key, value) {
+    if (value === null) delete state[key];
+    else state[key] = value;
+  }
+  put('mcpClients', snap.clients);
+  put('mcpAuthRequests', snap.requests);
+  put('mcpAuthCodes', snap.codes);
+  put('assistantAccesses', snap.accesses);
+  if (snap.audit) state.audit = snap.audit;
+  else delete state.audit;
+  state.updatedAt = snap.updatedAt;
+}
+
+function oauthAuditEntry(ctx, role, user, action, target, meta) {
+  return {
+    role: role,
+    user: String(user || ''),
+    action: action,
+    target: String(target || ''),
+    ip: String(ctx.ip || ''),
+    ok: true,
+    meta: meta && typeof meta === 'object' ? meta : {}
+  };
+}
+
+async function oauthSave(ctx, snap, entry) {
+  if (entry) {
+    if (typeof ctx.auditEntry === 'function') ctx.auditEntry(entry);
+    else if (typeof ctx.audit === 'function') ctx.audit(entry.action, entry.target, entry.meta);
+  }
+  ctx.state.updatedAt = Date.now();
+  let saved = true;
+  try { saved = typeof ctx.save === 'function' ? await ctx.save() : true; } catch (e) { saved = false; }
+  if (saved) return true;
+  oauthRestore(ctx, snap);
+  return false;
+}
+
+function oauthBasicAuth(req) {
+  const header = String((req && req.headers && req.headers.authorization) || '');
+  const match = /^Basic\s+(.+)$/i.exec(header);
+  if (!match) return null;
+  try {
+    const decoded = Buffer.from(match[1].trim(), 'base64').toString('utf8');
+    const at = decoded.indexOf(':');
+    if (at < 0) return null;
+    function decodePart(value) {
+      try { return decodeURIComponent(String(value || '')); } catch (e) { return String(value || ''); }
+    }
+    return {
+      clientId: decodePart(decoded.slice(0, at)),
+      clientSecret: decodePart(decoded.slice(at + 1))
+    };
+  } catch (e) { return null; }
+}
+
+function oauthClientAuth(ctx, body) {
+  const basic = oauthBasicAuth(ctx.req);
+  const bodyId = body.client_id == null ? '' : String(body.client_id);
+  if (basic && bodyId && basic.clientId !== bodyId) {
+    return { ok: false, status: 401, error: 'invalid_client', description: 'client_id non corrispondente' };
+  }
+  const clientId = basic ? basic.clientId : bodyId;
+  if (!clientId) return { ok: false, status: 401, error: 'invalid_client', description: 'client_id obbligatorio' };
+  const client = mcpOAuth.clientById(ctx.state, clientId);
+  if (!client) return { ok: false, status: 401, error: 'invalid_client', description: 'client sconosciuto' };
+  const presented = basic ? basic.clientSecret : (body.client_secret == null ? '' : String(body.client_secret));
+  if (String(client.tokenEndpointAuthMethod || 'none') !== 'none' && !mcpOAuth.verifyClientSecret(client, presented)) {
+    return { ok: false, status: 401, error: 'invalid_client', description: 'client_secret non valido' };
+  }
+  return { ok: true, client: client };
+}
+
+function oauthLoginInner(clientName, staff) {
+  const client = oauthEsc(clientName || 'Assistente esterno');
+  if (staff) {
+    return '<h1 class="login-title">Accedi come atleta</h1>' +
+      '<p class="lead">Per autorizzare «' + client + '» serve l’account dell’atleta: sei entrato con un account dello staff.</p>' +
+      '<div class="notice" role="status">Esci dall’account staff e accedi con il nome utente e la password dell’atleta per continuare.</div>' +
+      '<p class="err" id="oauthError" role="alert"></p>' +
+      '<button class="btn primary block" id="oauthSwitch" type="button">Esci e accedi come atleta</button>';
+  }
+  return '<h1 class="login-title">Accedi per autorizzare</h1>' +
+    '<p class="lead">«' + client + '» vuole collegarsi al tuo account Fuel Coach. Accedi con l’account atleta per scegliere cosa può fare.</p>' +
+    '<noscript><p class="err">Per accedere serve JavaScript attivo.</p></noscript>' +
+    '<form id="oauthLoginForm">' +
+      '<label class="field"><span>Nome utente</span><input class="input" id="oauthUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus></label>' +
+      '<label class="field"><span>Password</span><input class="input" id="oauthPass" type="password" autocomplete="current-password" required></label>' +
+      '<details id="oauthMfa" class="login-verification"><summary>Hai un codice di verifica?</summary>' +
+        '<label class="field"><span>Codice di verifica</span><input class="input" id="oauthOtp" autocomplete="one-time-code" maxlength="32"></label>' +
+      '</details>' +
+      '<p class="err" id="oauthError" role="alert"></p>' +
+      '<button class="btn primary block" id="oauthSubmit" type="submit">Accedi</button>' +
+    '</form>';
+}
+
+function oauthConsentInner(request, options) {
+  const opts = options || {};
+  const client = oauthEsc(request.clientName || 'Assistente esterno');
+  const selected = Array.isArray(opts.selectedScopes) ? opts.selectedScopes : null;
+  const requested = list(request.scopes);
+  const scopeRows = assistant.SCOPES.filter(function (row) { return requested.indexOf(row.key) >= 0; }).map(function (row) {
+    const checked = selected === null ? true : selected.indexOf(row.key) >= 0;
+    return '<label class="food-compare-pick"><input type="checkbox" name="scope" value="' + oauthEsc(row.key) + '"' +
+      (checked ? ' checked' : '') + '><span>' + oauthEsc(row.label) + ' <span class="hint">(' + oauthEsc(row.key) + ')</span></span></label>';
+  }).join('');
+  const expiry = Number(opts.expiresInDays) || assistant.DEFAULT_EXPIRY_DAYS;
+  const expiryOptions = assistant.EXPIRY_DAYS.map(function (days) {
+    return '<option value="' + days + '"' + (days === expiry ? ' selected' : '') + '>' + days + ' giorni</option>';
+  }).join('');
+  const consentChecked = opts.consent === true ? ' checked' : '';
+  return '<h1 class="login-title">Autorizza «' + client + '»</h1>' +
+    '<p class="lead">«' + client + '» chiede di collegarsi al tuo account Fuel Coach. Scegli gli scope da concedere: l’assistente riceverà solo quelli selezionati.</p>' +
+    (opts.error ? '<p class="err" role="alert">' + oauthEsc(opts.error) + '</p>' : '') +
+    '<form method="post" action="/oauth/authorize/consent">' +
+      '<input type="hidden" name="request_id" value="' + oauthEsc(request.id) + '">' +
+      '<div class="hint">Cosa può fare</div>' +
+      '<div class="health-chips">' + scopeRows + '</div>' +
+      '<label class="field"><span>Scadenza dell’accesso</span><select class="input" name="expiresInDays">' + expiryOptions + '</select></label>' +
+      '<label class="food-compare-pick"><input type="checkbox" name="consent" value="1"' + consentChecked + ' required>' +
+        '<span class="hint">' + oauthEsc(assistant.CONSENT_TEXT) + '</span></label>' +
+      '<p class="hint">Dopo l’autorizzazione tornerai a <code>' + oauthEsc(request.redirectUri) + '</code>. Potrai sospendere, ruotare o revocare l’accesso da Diario → Assistenti esterni → Accessi per assistenti; alla scadenza l’assistente dovrà autorizzarsi di nuovo.</p>' +
+      '<div class="health-actions-row">' +
+        '<button class="btn primary" type="submit" name="decision" value="allow">Autorizza</button>' +
+        '<button class="btn ghost" type="submit" name="decision" value="deny" formnovalidate>Nega</button>' +
+      '</div>' +
+    '</form>';
+}
+
+async function oauthHandle(ctx) {
+  const path = String(ctx.pathname || '');
+  const method = String((ctx.req && ctx.req.method) || '').toUpperCase();
+  const origin = oauthOrigin(ctx);
+  if (method === 'OPTIONS' && (path.indexOf('/oauth/') === 0 || path.indexOf('/.well-known/oauth-') === 0)) {
+    if (ctx.res && typeof ctx.res.writeHead === 'function') {
+      ctx.res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Max-Age': '600',
+        'Cache-Control': 'no-store'
+      });
+      ctx.res.end();
+    }
+    return true;
+  }
+
+  if (path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/api/mcp') {
+    if (method !== 'GET') return oauthMethodNotAllowed(ctx, 'GET');
+    return oauthJson(ctx, 200, mcpOAuth.protectedResourceMetadata(origin));
+  }
+  if (path === '/.well-known/oauth-authorization-server' || path === '/.well-known/oauth-authorization-server/api/mcp') {
+    if (method !== 'GET') return oauthMethodNotAllowed(ctx, 'GET');
+    return oauthJson(ctx, 200, mcpOAuth.authorizationServerMetadata(origin));
+  }
+
+  if (path === '/oauth/authorize') {
+    if (method !== 'GET') return oauthMethodNotAllowed(ctx, 'GET');
+    if (!ctx.ready || !ctx.state) return oauthSendHtml(ctx, 503, 'Archivio in caricamento', oauthErrorInner('L’archivio non è ancora pronto: riprova tra poco.'));
+    const checked = mcpOAuth.cleanAuthorizeParams(ctx.state, ctx.params, {
+      expectedResource: origin ? origin + '/api/mcp' : ''
+    });
+    if (checked.error && checked.fatal) {
+      return oauthSendHtml(ctx, 400, 'Autorizzazione non valida', oauthErrorInner(checked.description));
+    }
+    if (checked.error) {
+      return oauthRedirect(ctx, oauthRedirectUrl(checked.redirectUri, {
+        error: checked.error,
+        error_description: checked.description,
+        state: checked.state
+      }));
+    }
+    const request = checked.request;
+    const sess = ctx.sess || null;
+    if (!sess) {
+      return oauthSendHtml(ctx, 200, 'Accedi per autorizzare', oauthLoginInner(request.clientName, false), ['/oauth-login.js']);
+    }
+    if (sess.role !== 'atleta') {
+      return oauthSendHtml(ctx, 200, 'Accedi come atleta', oauthLoginInner(request.clientName, true), ['/oauth-login.js']);
+    }
+    const athlete = athleteOf(ctx, sess.athleteId);
+    if (!athlete) {
+      return oauthSendHtml(ctx, 404, 'Atleta non trovato', oauthErrorInner('L’account atleta non è stato trovato in questo archivio.'));
+    }
+    const snap = oauthSnapshot(ctx);
+    const made = mcpOAuth.createAuthorizationRequest(ctx.state, sess.athleteId, request, Date.now());
+    if (made.error) {
+      return oauthSendHtml(ctx, 400, 'Autorizzazione non valida', oauthErrorInner(made.description));
+    }
+    if (!(await oauthSave(ctx, snap))) {
+      return oauthSendHtml(ctx, 503, 'Salvataggio non riuscito', oauthErrorInner('Salvataggio non riuscito: riprova tra poco.'));
+    }
+    const stored = mcpOAuth.findAuthorizationRequest(ctx.state, made.request.id) || made.request;
+    return oauthSendHtml(ctx, 200, 'Autorizza «' + request.clientName + '»', oauthConsentInner(stored, {}));
+  }
+
+  if (path === '/oauth/authorize/consent') {
+    if (method !== 'POST') return oauthMethodNotAllowed(ctx, 'POST');
+    if (!ctx.ready || !ctx.state) return oauthSendHtml(ctx, 503, 'Archivio in caricamento', oauthErrorInner('L’archivio non è ancora pronto: riprova tra poco.'));
+    if (!oauthSameOrigin(ctx)) return oauthSendHtml(ctx, 403, 'Richiesta non valida', oauthErrorInner('La richiesta di consenso non proviene da questa pagina.'));
+    const sess = ctx.sess || null;
+    if (!sess || sess.role !== 'atleta') {
+      return oauthSendHtml(ctx, 401, 'Accesso richiesto', oauthErrorInner('Accedi con l’account atleta e riprova ad autorizzare l’assistente.'));
+    }
+    const body = await oauthReadBody(ctx);
+    const requestId = String(body.request_id || '');
+    const requestRow = mcpOAuth.findAuthorizationRequest(ctx.state, requestId);
+    if (!requestRow) return oauthSendHtml(ctx, 400, 'Richiesta non valida', oauthErrorInner('La richiesta di autorizzazione non esiste più o è scaduta: torna all’assistente e riprova.'));
+    if (String(requestRow.athleteId || '') !== String(sess.athleteId || '')) {
+      return oauthSendHtml(ctx, 403, 'Richiesta di un altro atleta', oauthErrorInner('Questa richiesta di autorizzazione appartiene a un altro atleta.'));
+    }
+    const decision = String(body.decision || 'allow').toLowerCase();
+    const snap = oauthSnapshot(ctx);
+    if (decision === 'deny' || decision === 'reject') {
+      const denied = mcpOAuth.denyAuthorizationRequest(ctx.state, requestId, sess.athleteId, Date.now());
+      if (denied.error) return oauthSendHtml(ctx, 400, 'Autorizzazione non valida', oauthErrorInner(denied.description));
+      const saved = await oauthSave(ctx, snap, oauthAuditEntry(ctx, 'atleta', String(sess.athleteId), 'assistant.oauth-deny', String(sess.athleteId), {
+        client: denied.clientId
+      }));
+      if (!saved) return oauthSendHtml(ctx, 503, 'Salvataggio non riuscito', oauthErrorInner('Autorizzazione non salvata: riprova tra poco.'));
+      return oauthRedirect(ctx, oauthRedirectUrl(denied.redirectUri, {
+        error: 'access_denied',
+        error_description: 'L’atleta ha negato l’autorizzazione',
+        state: denied.state
+      }));
+    }
+    const rawScopes = body.scope !== undefined ? body.scope : body.scopes;
+    const approved = mcpOAuth.approveAuthorizationRequest(ctx.state, requestId, sess.athleteId, {
+      consent: body.consent,
+      scopes: rawScopes,
+      expiresInDays: body.expiresInDays
+    }, Date.now());
+    if (approved.error) {
+      if (approved.keepRequest) {
+        const still = mcpOAuth.findAuthorizationRequest(ctx.state, requestId) || requestRow;
+        return oauthSendHtml(ctx, 400, 'Autorizza «' + (still.clientName || 'assistente') + '»', oauthConsentInner(still, {
+          error: approved.description,
+          selectedScopes: rawScopes === undefined ? [] : mcpOAuth.listOf(rawScopes),
+          expiresInDays: body.expiresInDays,
+          consent: body.consent === '1' || body.consent === 'on' || body.consent === true || body.consent === 'true'
+        }));
+      }
+      return oauthSendHtml(ctx, 400, 'Autorizzazione non valida', oauthErrorInner(approved.description));
+    }
+    const saved = await oauthSave(ctx, snap, oauthAuditEntry(ctx, 'atleta', String(sess.athleteId), 'assistant.oauth-authorize', String(sess.athleteId), {
+      client: approved.clientId,
+      scopes: approved.scopes.length,
+      expiryDays: approved.expiresInDays
+    }));
+    if (!saved) return oauthSendHtml(ctx, 503, 'Salvataggio non riuscito', oauthErrorInner('Autorizzazione non salvata: riprova tra poco.'));
+    return oauthRedirect(ctx, oauthRedirectUrl(approved.redirectUri, {
+      code: approved.code,
+      state: approved.state
+    }));
+  }
+
+  if (path === '/oauth/register') {
+    if (method !== 'POST') return oauthMethodNotAllowed(ctx, 'POST');
+    if (!ctx.ready || !ctx.state) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'archivio in caricamento, riprova tra poco');
+    const body = await oauthReadBody(ctx);
+    const snap = oauthSnapshot(ctx);
+    const made = mcpOAuth.registerClient(ctx.state, body, Date.now());
+    if (made.error) return oauthErrorJson(ctx, 400, made.error, made.description);
+    const saved = await oauthSave(ctx, snap, oauthAuditEntry(ctx, 'sistema', 'oauth-client', 'assistant.oauth-register', made.client.client_id, {
+      redirects: made.client.redirect_uris.length,
+      authMethod: made.client.token_endpoint_auth_method
+    }));
+    if (!saved) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'salvataggio non riuscito: riprova');
+    const out = Object.assign({}, made.client);
+    if (made.clientSecret) {
+      out.client_secret = made.clientSecret;
+      out.client_secret_expires_at = 0;
+    }
+    return oauthJson(ctx, 201, out);
+  }
+
+  if (path === '/oauth/token') {
+    if (method !== 'POST') return oauthMethodNotAllowed(ctx, 'POST');
+    if (!ctx.ready || !ctx.state) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'archivio in caricamento, riprova tra poco');
+    const body = await oauthReadBody(ctx);
+    if (String(body.grant_type || '') !== 'authorization_code') {
+      return oauthErrorJson(ctx, 400, 'unsupported_grant_type', 'grant_type supportato: authorization_code');
+    }
+    const auth = oauthClientAuth(ctx, body);
+    if (!auth.ok) return oauthErrorJson(ctx, auth.status, auth.error, auth.description);
+    const code = String(body.code || '');
+    const verifier = String(body.code_verifier || '');
+    let redirectUri = body.redirect_uri == null ? '' : String(body.redirect_uri);
+    if (!code) return oauthErrorJson(ctx, 400, 'invalid_request', 'code obbligatorio');
+    if (!verifier) return oauthErrorJson(ctx, 400, 'invalid_request', 'code_verifier PKCE obbligatorio');
+    if (!redirectUri && list(auth.client.redirectUris).length === 1) redirectUri = auth.client.redirectUris[0];
+    if (!redirectUri) return oauthErrorJson(ctx, 400, 'invalid_request', 'redirect_uri obbligatorio');
+    const snap = oauthSnapshot(ctx);
+    const redeemed = mcpOAuth.redeemAuthorizationCode(ctx.state, {
+      code: code,
+      clientId: auth.client.id,
+      redirectUri: redirectUri,
+      codeVerifier: verifier
+    }, Date.now());
+    if (redeemed.error) {
+      return oauthErrorJson(ctx, redeemed.error === 'invalid_client' ? 401 : 400, redeemed.error, redeemed.description);
+    }
+    const scopeCount = String(redeemed.scope || '').split(/\s+/).filter(Boolean).length;
+    const saved = await oauthSave(ctx, snap, oauthAuditEntry(ctx, 'assistente', String(auth.client.name || 'assistente'), 'assistant.oauth-token', redeemed.athleteId, {
+      client: auth.client.id,
+      access: redeemed.accessId,
+      scopes: scopeCount
+    }));
+    if (!saved) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'salvataggio non riuscito: riprova');
+    return oauthJson(ctx, 200, {
+      access_token: redeemed.token,
+      token_type: 'Bearer',
+      expires_in: redeemed.expiresIn,
+      scope: redeemed.scope
+    }, { Pragma: 'no-cache' });
+  }
+
+  if (path === '/oauth/revoke') {
+    if (method !== 'POST') return oauthMethodNotAllowed(ctx, 'POST');
+    if (!ctx.ready || !ctx.state) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'archivio in caricamento, riprova tra poco');
+    const body = await oauthReadBody(ctx);
+    const auth = oauthClientAuth(ctx, body);
+    if (!auth.ok) return oauthErrorJson(ctx, auth.status, auth.error, auth.description);
+    const token = String(body.token || '');
+    if (!token) return oauthErrorJson(ctx, 400, 'invalid_request', 'token obbligatorio');
+    const access = assistant.accessByToken(ctx.state, token);
+    if (!access) return oauthJson(ctx, 200, {});
+    if (access.oauthClientId && String(access.oauthClientId) !== String(auth.client.id)) return oauthJson(ctx, 200, {});
+    if (!assistant.isOpen(access, Date.now())) return oauthJson(ctx, 200, {});
+    const snap = oauthSnapshot(ctx);
+    const revoked = assistant.revokeAccess(ctx.state, access.athleteId, access.id, Date.now());
+    if (!revoked.ok) return oauthJson(ctx, 200, {});
+    const saved = await oauthSave(ctx, snap, oauthAuditEntry(ctx, 'assistente', String(auth.client.name || 'assistente'), 'assistant.oauth-revoke', access.athleteId, {
+      client: auth.client.id,
+      access: access.id
+    }));
+    if (!saved) return oauthErrorJson(ctx, 503, 'temporarily_unavailable', 'salvataggio non riuscito: riprova');
+    return oauthJson(ctx, 200, {});
+  }
+
+  return oauthSendHtml(ctx, 404, 'Pagina non trovata', oauthErrorInner('Questa pagina OAuth non esiste.'));
 }
 
 async function handle(ctx) {
@@ -2291,6 +2785,7 @@ async function handle(ctx) {
 module.exports = {
   handle,
   publicHandle,
+  oauthHandle,
   TOOLS,
   PROTOCOL_VERSION,
   toolsFor,

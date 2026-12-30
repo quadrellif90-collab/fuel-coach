@@ -432,6 +432,9 @@ function createAccess(state, athleteId, input, now) {
     pendingLimit: pendingLimit,
     calls: []
   };
+  if (source.oauthClientId) row.oauthClientId = String(source.oauthClientId);
+  if (source.oauth === true) row.oauth = true;
+  if (source.clientName) row.clientName = cleanClientPart(source.clientName, MAX_CLIENT_NAME);
   state.assistantAccesses.push(row);
   pruneAccesses(state, owner);
   return { ok: true, access: publicAccess(row), token: token };

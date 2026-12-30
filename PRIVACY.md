@@ -63,6 +63,14 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
   porta solo gli scope scelti. Le richieste di scrittura in attesa non leggono né
   modificano altri atleti; la cancellazione dell'account toglie accessi e
   richieste, e la revoca dell'accesso chiude quelle ancora in attesa.
+- L’**accesso OAuth 2.1 dell’MCP** segue le stesse regole: dei client registrati
+  si conservano nome, indirizzi di ritorno e, per i client riservati, solo
+  l’impronta del segreto; le richieste di autorizzazione in attesa valgono dieci
+  minuti ed è legata all’atleta che le ha aperte, i codici di autorizzazione
+  valgono cinque minuti, sono monouso e in archivio resta solo l’impronta; anche
+  del token resta solo l’impronta SHA-256 e il valore pieno compare soltanto
+  nella risposta del token, mai nel registro. Revoca, scadenza e cancellazione
+  dell’account tolgono richieste, codici e accessi.
 - Il codice monouso per collegare Telegram scade dopo 15 minuti e viene
   cancellato appena usato.
 - Il **link di invito** per scegliere la password vale 72 ore, si usa una sola

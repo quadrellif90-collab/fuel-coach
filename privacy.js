@@ -123,9 +123,13 @@ function removeAthlete(state, athleteId, options) {
   state.athletes = (state.athletes || []).filter(function (a) { return a.id !== id; });
   if (state.auth && typeof state.auth === 'object') delete state.auth[id];
   if (Array.isArray(state.invites)) state.invites = state.invites.filter(function (invite) { return !invite || invite.athleteId !== id; });
-  /* Gli accessi per assistenti e le richieste in attesa spariscono con l'atleta. */
+  /* Gli accessi per assistenti, le richieste in attesa e i codici OAuth
+     spariscono con l'atleta. */
   if (Array.isArray(state.assistantAccesses)) state.assistantAccesses = state.assistantAccesses.filter(function (row) { return !row || row.athleteId !== id; });
   if (Array.isArray(state.assistantRequests)) state.assistantRequests = state.assistantRequests.filter(function (row) { return !row || row.athleteId !== id; });
+  ['mcpAuthRequests', 'mcpAuthCodes'].forEach(function (key) {
+    if (Array.isArray(state[key])) state[key] = state[key].filter(function (row) { return !row || row.athleteId !== id; });
+  });
   if (Array.isArray(state.notifications)) state.notifications = state.notifications.filter(function (n) { return !n || n.to !== id; });
   if (Array.isArray(state.groups)) {
     state.groups.forEach(function (group) {
