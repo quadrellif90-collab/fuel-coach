@@ -153,7 +153,7 @@ consenso, altrimenti il check-in non passa.
 - **Evidenze** — articoli scientifici salvati, da collegare a schemi, alimenti, ricette, protocolli gara e note sull'andamento; dal contesto si ritrovano le «Evidenze collegate».
 - **Analytics** — numeri di utilizzo.
 - **Integrazioni** — servizi di allenamento e nutrizionali, con stato e costo.
-- **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica.
+- **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica; il riquadro **Consegne recenti** mostra in sola lettura data e ora, canale, esito, motivo dell'errore e destinatario breve delle ultime consegne (email, Telegram, WhatsApp e Web Push), con filtri per canale ed esito e senza testo del messaggio né dati di salute.
 - **Assistenza** — FAQ per ruolo, contatti configurati dall'amministratore e richieste di assistenza (proprie e degli atleti per lo staff autorizzato) con stato aperta/chiusa.
 
 ---

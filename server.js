@@ -16,6 +16,7 @@ const integrations = require('./integrations.js');
 const recipeBook = require('./recipes.js');
 const recipeImportBook = require('./recipe-import.js');
 const channels = require('./channels.js');
+const deliveryLogBook = require('./delivery-log.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
 const gpxBook = require('./gpx.js');
@@ -75,7 +76,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.207.0';
+let APP_VERSION = '5.208.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -1781,7 +1782,7 @@ function sanitizeStateForClient(stateObj) {
   /* Le sessioni restano sul server: il browser non deve nemmeno sapere quali
      impronte di token sono attive. */
   ['sessions', 'mfa', 'passkeys', 'ops', 'attachmentDeletes', 'assistantAccesses', 'assistantRequests',
-    'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'idempotency',
+    'mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'idempotency', 'deliveryLog',
     'aiProfiles', 'invites', 'providers', 'pushKeys', 'pushSubscriptions', 'adminProfile'].forEach(function (key) {
     delete out[key];
   });
@@ -2123,6 +2124,37 @@ function notifyCoachOfAthlete(athlete, kind, detail) {
   return channels.deliver(contact, text, { channels: wanted, subject: 'Fuel Coach · ' + (athlete.name || 'atleta') }).catch(function () { return {}; });
 }
 
+/* Registro delle consegne: solo canale, esito, motivo e destinatario breve.
+   Il salvataggio è rimandato di poco per non scrivere l'archivio a ogni invio
+   di un gruppo numeroso; il registro in memoria è subito leggibile. */
+let deliveryLogTimer = null;
+function recordDelivery(channel, ok, error, recipient) {
+  if (!state) return null;
+  try {
+    const entry = deliveryLogBook.append(state, {
+      channel: channel,
+      ok: !!ok,
+      error: error,
+      recipient: recipient
+    });
+    if (entry) {
+      state.updatedAt = Date.now();
+      if (typeof storageReady !== 'undefined' && storageReady && !deliveryLogTimer) {
+        deliveryLogTimer = setTimeout(function () {
+          deliveryLogTimer = null;
+          if (storageReady) void persist();
+        }, 250);
+        if (deliveryLogTimer.unref) deliveryLogTimer.unref();
+      }
+    }
+    return entry;
+  } catch (e) { return null; }
+}
+channels.useDeliverySink(function (attempt) {
+  recordDelivery(attempt.channel, attempt.ok, attempt.error,
+    deliveryLogBook.recipientLabel(attempt.channel, attempt.target));
+});
+
 /* Consegna il messaggio ai canali esterni scelti dal destinatario; quelli
    spenti dall'amministratore vengono riportati come non disponibili. */
 async function deliverToContact(contact, text, requested, subject) {
@@ -2139,7 +2171,10 @@ async function deliverToContact(contact, text, requested, subject) {
     available.push(channel);
   });
   const results = available.length ? await channels.deliver(contact, text, { channels: available, subject: subject }) : {};
-  Object.keys(skipped).forEach(function (channel) { results[channel] = { ok: false, error: skipped[channel], disabled: true }; });
+  Object.keys(skipped).forEach(function (channel) {
+    results[channel] = { ok: false, error: skipped[channel], disabled: true };
+    recordDelivery(channel, false, skipped[channel], deliveryLogBook.recipientLabel(channel, contact));
+  });
   return results;
 }
 
@@ -2891,7 +2926,14 @@ async function sendPushForNotification(item) {
     tag: String(item.id || 'fuel-coach'),
     url: '/?push=' + encodeURIComponent(kind)
   });
-  const outcome = await pushBook.sendAll(rows, payload, { vapid: vapid, subject: pushSubject() });
+  const outcome = await pushBook.sendAll(rows, payload, {
+    vapid: vapid,
+    subject: pushSubject(),
+    onResult: function (row, result) {
+      recordDelivery('web_push', !!(result && result.ok), result && result.error || '',
+        deliveryLogBook.recipientLabel('web_push', row));
+    }
+  });
   if (outcome.gone.length) {
     state.pushSubscriptions = (state.pushSubscriptions || []).filter(function (row) {
       return row && outcome.gone.indexOf(String(row.id || '')) < 0;
@@ -6889,11 +6931,26 @@ async function api(req, res, pathname, searchParams) {
      del coach. I due webhook restano pubblici per necessità. */
   const channelsPath = pathname === '/api/channels' || pathname.indexOf('/api/channels/') === 0;
   const channelsWebhook = pathname === '/api/channels/telegram/webhook' || pathname === '/api/channels/whatsapp/webhook';
-  if (channelsPath && !channelsWebhook && !access.canUsePersonalChannels(sess.role)) {
+  const channelsDeliveries = pathname === '/api/channels/deliveries';
+  if (channelsPath && !channelsWebhook && !channelsDeliveries && !access.canUsePersonalChannels(sess.role)) {
     return sendJson(res, 403, {
       error: 'i canali di notifica sono del coach, dell’amministratore e dell’atleta',
       code: 'channels-role-required'
     });
+  }
+
+  /* Registro consegne: in sola lettura, per lo staff. Il filtro per canale ed
+     esito vive nella richiesta e non tocca archivio, preferenze o code. */
+  if (channelsDeliveries) {
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'metodo non consentito' });
+    if (!access.isStaff(sess.role)) return sendJson(res, 403, { error: 'il registro delle consegne è dello staff' });
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const result = deliveryLogBook.listForClient(state.deliveryLog, {
+      channel: String(searchParams.get('channel') || 'all'),
+      outcome: String(searchParams.get('outcome') || 'all')
+    });
+    if (result.error) return sendJson(res, 400, { error: result.error });
+    return sendJson(res, 200, result);
   }
 
   if (pathname === '/api/channels' && req.method === 'GET') {

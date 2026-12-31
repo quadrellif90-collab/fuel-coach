@@ -318,11 +318,16 @@ function canDeliver(state, row, to) {
    sottoscrizioni che il servizio non conosce più tornano in `gone`. */
 async function sendAll(subscriptions, payload, options) {
   const rows = Array.isArray(subscriptions) ? subscriptions : [];
+  const opts = options && typeof options === 'object' ? options : {};
+  const onResult = typeof opts.onResult === 'function' ? opts.onResult : null;
   const gone = [];
   let sent = 0;
   let failed = 0;
   for (let i = 0; i < rows.length; i += 1) {
-    const result = await send(rows[i], payload, options);
+    const result = await send(rows[i], payload, opts);
+    if (onResult) {
+      try { onResult(rows[i], result); } catch (e) { /* il registro non blocca l'invio */ }
+    }
     if (result.ok) sent += 1;
     else if (result.gone) gone.push(String(rows[i].id || ''));
     else failed += 1;

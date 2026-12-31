@@ -305,6 +305,15 @@ pannello.
 Si configurano da entrambi i lati, in **Canali**. Ognuno sceglie su quali canali
 ricevere una copia dei messaggi.
 
+Nella stessa scheda **Canali** lo staff (coach, amministratore, nutrizionista e
+nutricoach) vede il riquadro **Consegne recenti** in sola lettura: data e ora,
+canale (email, Telegram, WhatsApp o Web Push), esito, motivo dell'errore e
+destinatario in forma breve (email mascherata, ultime quattro cifre di numero o
+chat, identificativo breve del push). Il registro conserva al massimo 300 voci
+e ne mostra 100, filtrabili per canale ed esito; non contiene il testo del
+messaggio né dati di salute, non è visibile all'atleta e non modifica archivio,
+preferenze o code di invio. La rotta è `GET /api/channels/deliveries`.
+
 ### Email (Resend)
 
 1. Crea l'account su resend.com e la API key.

@@ -48,7 +48,7 @@ COPY extras-clinic.js extras-calendar.js extras-comms.js extras-connections.js e
 COPY workout.js challenges.js progress-share.js progress-share-page.js progress.html ./
 COPY radar.js timeline.js statepatch.js extras-timeline.js coaching.js extras-coaching.js ics.js nutrition.js portions.js install.js push-prompt.js extras-nutrition.js ai.js outbound.js auto.js extras-ai.js share.js extras-share.js sweat.js ./
 COPY readiness.js security.js securitytxt.js mfa.js device.js extras-security.js attachment-deletes.js client-errors.js ./
-COPY activity-load.js operational-day.js fueling-plan.js carb-codes.js product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js assistant.js webauthn.js fieldcrypto.js push.js offsite.js admin-reset.js monitor.js support.js extras-support.js ./
+COPY activity-load.js operational-day.js fueling-plan.js carb-codes.js product.js offline.js extras-product.js extras-governance.js extras-admin.js restore-drill.js engagement.js privacy.js staff.js adaptation.js report.js repair.js status.js ingest.js assistant.js webauthn.js fieldcrypto.js push.js offsite.js admin-reset.js monitor.js support.js extras-support.js delivery-log.js ./
 COPY scripts ./scripts
 COPY fonts ./fonts
 COPY roadmap.js ./

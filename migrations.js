@@ -4,6 +4,7 @@
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
 const supportBook = require('./support.js');
+const deliveryLogBook = require('./delivery-log.js');
 const CURRENT_SCHEMA_VERSION = 18;
 
 function migrateState(input) {
@@ -257,6 +258,9 @@ function migrateState(input) {
   /* Centro assistenza: contatti scelti dall'amministratore e richieste.
      Additivo e idempotente, un archivio che non ce l'ha lo riceve vuoto. */
   state.support = supportBook.normalizeSupport(state.support);
+  /* Registro delle consegne notifiche: additivo e idempotente, solo metadati
+     non sensibili (canale, esito, motivo, destinatario mascherato). */
+  state.deliveryLog = deliveryLogBook.normalizeLog(state.deliveryLog);
   /* Dal 4.44.49 la tavolozza è panna, rosso e blu notte. Una tavolozza che
      nessuno ha mai toccato (quella predefinita di prima) si porta alla nuova
      una volta sola; una scelta dall'amministratore resta com'è. */

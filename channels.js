@@ -15,6 +15,10 @@ const TELEGRAM_API = 'https://api.telegram.org';
    equivalenti, senza che mai escano verso il browser. */
 let envSource = null;
 function useEnvSource(fn) { envSource = typeof fn === 'function' ? fn : null; }
+/* Ogni esito di consegna (riuscito o no) può essere registrato dal server: il
+   registro conserva solo canale, esito, motivo e destinatario mascherato. */
+let deliverySink = null;
+function useDeliverySink(fn) { deliverySink = typeof fn === 'function' ? fn : null; }
 function source() { return (envSource && envSource()) || process.env; }
 function env(name) { return String(source()[name] || '').trim(); }
 
@@ -297,6 +301,19 @@ async function deliver(contact, text, options) {
       catch (e) { results.whatsapp = { ok: false, error: e.message }; }
     }
   }
+  if (deliverySink) {
+    Object.keys(results).forEach(function (channel) {
+      const result = results[channel] || {};
+      try {
+        deliverySink({
+          channel: channel,
+          ok: !!result.ok,
+          error: result.ok ? '' : String(result.error || ''),
+          target: target
+        });
+      } catch (e) { /* il registro non deve bloccare l'invio */ }
+    });
+  }
   return results;
 }
 
@@ -408,6 +425,7 @@ function parseTelegramUpdate(update) {
 
 module.exports = {
   useEnvSource,
+  useDeliverySink,
   DEFAULT_CONTACT,
   isEmail,
   normalizePhone,

@@ -121,6 +121,11 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Il registro delle operazioni conserva le ultime 500 azioni: ruolo, azione,
   bersaglio, indirizzo IP e ora. Non contiene password, token né il contenuto di
   messaggi o note.
+- Il registro delle consegne notifiche (`state.deliveryLog`) conserva le ultime
+  300 consegne su email, Telegram, WhatsApp e Web Push con data, canale, esito,
+  motivo dell'errore e destinatario in forma breve (email mascherata, ultime
+  quattro cifre di numero o chat, identificativo breve del push): nessun testo
+  del messaggio e nessun dato di salute. Lo vede solo lo staff.
 
 ## Diritti degli interessati
 

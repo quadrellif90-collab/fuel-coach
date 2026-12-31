@@ -13,6 +13,9 @@
   var api = FC.util.api;
   var statusCache = null;
   var statusLoading = false;
+  /* Registro consegne nel riquadro Canali dello staff: si legge e si filtra
+     soltanto, senza toccare archivio, preferenze o code di invio. */
+  var deliveryState = { channel: 'all', outcome: 'all', data: null, loading: false, error: '' };
   /* Lo stato del Web Push di questa persona su questo browser (chiave e
      sottoscrizione): si legge quando servono le impostazioni, non all'avvio. */
   var pushCache = null;
@@ -441,6 +444,98 @@
     }).catch(function (error) { X.toast((error && error.message) || 'Non disattivati', true); });
   }
 
+  /* ---------------- registro delle consegne ---------------- */
+
+  function deliveryWhen(at) {
+    if (!at) return '—';
+    try {
+      return new Date(Number(at)).toLocaleString('it-IT', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    } catch (e) { return String(at); }
+  }
+
+  function deliveryRowHtml(row) {
+    if (!row) return '';
+    var ok = row.ok === true;
+    return '<div class="list-row chan-delivery-row">' +
+      '<div class="grow"><b>' + esc(row.channelLabel || row.channel || '') + '</b> ' +
+      '<span class="chip ' + (ok ? 'ok' : 'bad') + '">' + esc(row.outcomeLabel || (ok ? 'Riuscita' : 'Non riuscita')) + '</span>' +
+      '<div class="hint">' + esc(deliveryWhen(row.at)) + ' · Destinatario: ' + esc(row.recipient || '—') + '</div>' +
+      (ok ? '' : '<div class="hint">Motivo: ' + esc(row.error || 'motivo non indicato') + '</div>') +
+      '</div></div>';
+  }
+
+  function deliveriesHtml() {
+    if (deliveryState.loading) {
+      return '<div class="empty-box" data-chan-delivery="loading">Caricamento delle consegne…</div>';
+    }
+    if (deliveryState.error) {
+      return '<div class="notice notice-bad" role="alert"><p>Registro consegne non disponibile: ' +
+        esc(deliveryState.error) + '</p>' +
+        '<button type="button" class="btn sm" data-act="x-deliveries-retry">Riprova</button></div>';
+    }
+    var data = deliveryState.data;
+    if (!data) return '<div class="empty-box" data-chan-delivery="loading">Caricamento delle consegne…</div>';
+    var channels = [{ key: 'all', label: 'Tutti i canali' }].concat(Array.isArray(data.channels) ? data.channels : []);
+    var outcomes = Array.isArray(data.outcomes) && data.outcomes.length
+      ? data.outcomes
+      : [{ key: 'all', label: 'Tutti gli esiti' }, { key: 'ok', label: 'Riuscite' }, { key: 'failed', label: 'Non riuscite' }];
+    var currentChannel = data.filters && data.filters.channel ? data.filters.channel : deliveryState.channel;
+    var currentOutcome = data.filters && data.filters.outcome ? data.filters.outcome : deliveryState.outcome;
+    var filters = '<div class="grid chan-delivery-filters">' +
+      '<label class="field"><span>Canale</span><select class="input" id="chanDeliveryChannel">' +
+        channels.map(function (row) {
+          return '<option value="' + esc(row.key) + '"' + (row.key === currentChannel ? ' selected' : '') + '>' + esc(row.label) + '</option>';
+        }).join('') + '</select></label>' +
+      '<label class="field"><span>Esito</span><select class="input" id="chanDeliveryOutcome">' +
+        outcomes.map(function (row) {
+          return '<option value="' + esc(row.key) + '"' + (row.key === currentOutcome ? ' selected' : '') + '>' + esc(row.label) + '</option>';
+        }).join('') + '</select></label>' +
+      '</div>';
+    var entries = Array.isArray(data.entries) ? data.entries : [];
+    var body;
+    if (!entries.length) {
+      body = data.total > 0
+        ? '<div class="empty-box" data-chan-delivery="empty-filtered">Nessuna consegna con questi filtri.</div>'
+        : '<div class="empty-box" data-chan-delivery="empty">Nessuna consegna registrata: le consegne su email, Telegram, WhatsApp e Web Push compariranno qui.</div>';
+    } else {
+      body = entries.map(deliveryRowHtml).join('');
+    }
+    return '<div class="card chan-deliveries-card"><div class="card-head"><div>' +
+      '<h3>Consegne recenti</h3>' +
+      '<div class="hint">Sola lettura: data, canale, esito, motivo dell’errore e destinatario in forma breve. Nessun testo del messaggio né dato di salute.</div>' +
+      '</div><span class="chip">' + esc(String(data.shown || entries.length)) + ' di ' + esc(String(data.matched || 0)) + '</span></div>' +
+      filters + body + '</div>';
+  }
+
+  function renderDeliveries() {
+    var host = X.byId('chanDeliveries');
+    if (host) host.innerHTML = deliveriesHtml();
+  }
+
+  function loadDeliveries() {
+    if (deliveryState.loading) return;
+    deliveryState.loading = true;
+    deliveryState.data = null;
+    deliveryState.error = '';
+    renderDeliveries();
+    var query = '?channel=' + encodeURIComponent(deliveryState.channel || 'all') +
+      '&outcome=' + encodeURIComponent(deliveryState.outcome || 'all');
+    api('GET', '/api/channels/deliveries' + query).then(function (data) {
+      deliveryState.loading = false;
+      deliveryState.data = data;
+      deliveryState.error = '';
+      renderDeliveries();
+    }).catch(function (error) {
+      deliveryState.loading = false;
+      deliveryState.data = null;
+      deliveryState.error = (error && (error.message || error.error)) || 'registro non disponibile';
+      renderDeliveries();
+    });
+  }
+
   /* ---------------- riquadro canali ---------------- */
 
   function modal() {
@@ -448,10 +543,26 @@
        riquadro lo dice, invece di mostrare le impostazioni del coach. */
     var who = FC.getRole ? FC.getRole() : '';
     if (who !== 'coach' && who !== 'admin' && who !== 'atleta') {
+      deliveryState.channel = 'all';
+      deliveryState.outcome = 'all';
+      deliveryState.data = null;
+      deliveryState.error = '';
+      deliveryState.loading = false;
       FC.util.openModal('<h2>Canali e notifiche</h2>' +
         '<p class="hint">I canali personali sono del coach, dell’amministratore e dell’atleta, ciascuno con il proprio contatto. Il tuo ruolo non ne ha uno, e le impostazioni del coach non si modificano da qui.</p>' +
+        '<div class="section-title">Registro consegne</div>' +
+        '<div id="chanDeliveries" aria-live="polite">' + deliveriesHtml() + '</div>' +
         '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
+      loadDeliveries();
       return;
+    }
+    var isStaffViewer = who === 'coach' || who === 'admin';
+    if (isStaffViewer) {
+      deliveryState.channel = 'all';
+      deliveryState.outcome = 'all';
+      deliveryState.data = null;
+      deliveryState.error = '';
+      deliveryState.loading = false;
     }
     FC.util.openModal('<h2>Canali e notifiche</h2><p class="hint">Caricamento…</p>');
     /* Lo stato del webhook del bot è una informazione di servizio: la vede
@@ -527,12 +638,18 @@
 
         (isAdmin ? webhookBox(adminData) : '') +
 
+        (isStaffViewer
+          ? '<div class="section-title">Registro consegne</div>' +
+            '<div id="chanDeliveries" aria-live="polite">' + deliveriesHtml() + '</div>'
+          : '') +
+
         '<div id="chanResult" class="hint" style="margin-top:10px"></div>' +
         '<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:14px">' +
           '<button class="btn" data-act="x-channels-test">Invia una prova</button>' +
           '<button class="btn primary" data-act="x-channels-save">Salva</button>' +
         '</div>'
       );
+      if (isStaffViewer) loadDeliveries();
     }).catch(function (error) {
       FC.util.openModal('<h2>Canali</h2><p class="hint">' + esc(error.message || 'Non disponibili') + '</p>' +
         '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Chiudi</button></div>');
@@ -988,6 +1105,7 @@
     else if (name === 'x-channels-save') saveContact();
     else if (name === 'x-channels-test') testChannels();
     else if (name === 'x-channels-diagnose') diagnose();
+    else if (name === 'x-deliveries-retry') loadDeliveries();
     else if (name === 'x-mail-save') mailSave(false);
     else if (name === 'x-mail-clear') mailSave(true);
     else if (name === 'x-mail-test') mailTest();
@@ -1022,6 +1140,18 @@
     else handled = false;
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'chanDeliveryChannel') {
+      deliveryState.channel = String(t.value || 'all');
+      loadDeliveries();
+    } else if (t.id === 'chanDeliveryOutcome') {
+      deliveryState.outcome = String(t.value || 'all');
+      loadDeliveries();
+    }
+  });
 
   window.FCMessages = {
     athletePane: athletePane,
