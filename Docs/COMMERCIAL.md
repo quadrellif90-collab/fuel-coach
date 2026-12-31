@@ -1,5 +1,11 @@
 # Servizio a pagamento — cosa serve davvero prima del primo cliente
 
+> Confronto completo fra installazione dedicata, SaaS multi-tenant e licenza,
+> con sintesi di M2-04, M3-06, M4-04, M5-01, M5-02, M5-04, M5-05 e
+> M15-04/M15-05, costi verificati, rischi e decisioni richieste:
+> [MODELLO-DISTRIBUZIONE.md](MODELLO-DISTRIBUZIONE.md). Le decisioni restano
+> del proprietario e non sono ancora registrate in [DECISIONI.md](DECISIONI.md).
+
 > Aggiornamento 22/12/2026 (5.132.0): chiusi in codice pasti rimanenti
 > adattivi, carico automatico da seduta sincronizzata, registrazione lampo,
 > libreria ricette performance (62), focus/medaglie e prova di isolamento

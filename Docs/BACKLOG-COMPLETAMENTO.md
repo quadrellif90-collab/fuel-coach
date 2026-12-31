@@ -6,6 +6,8 @@ Verifica del 31/12/2026 sulla versione 5.203.0, registrata con la versione 5.204
 
 Aggiornamento 5.205.0: registro delle formule e fixture **solo sintetiche** pronti ([FORMULE-E-SOGLIE.md](FORMULE-E-SOGLIE.md), [fixture-sintetiche-formule.json](pilota/fixture-sintetiche-formule.json)) e protocollo pilota esteso ([PIL-01/02](pilota/PIL-01-02-reclutamento-baseline.md)); nessun dato reale e nessuna validazione professionale o pilota eseguito, quindi gli esiti delle attività 10 e 38 restano invariati.
 
+Aggiornamento 5.206.0: documento decisionale sul modello di distribuzione ([MODELLO-DISTRIBUZIONE.md](MODELLO-DISTRIBUZIONE.md)) con sintesi senza duplicati di M2-04, M3-06, M4-04, M5-01/M15-05, M5-02, M5-04, M5-05 e M15-04, opzioni A/B/C, costi, rischi e decisioni D-DIST-01–D-DIST-12 per il proprietario; verifica di consegna email/notifiche in ambiente di test con fornitori simulati (`test/distribution-delivery.test.js`). Nessuna decisione registrata, nessuna riscrittura del database, nessun pagamento/SLA/supporto implementato e nessuna comunicazione reale inviata; gli esiti delle attività collegate restano invariati.
+
 ## 1. Esito per attività (01–42)
 
 | ID | Attività | Esito | Evidenza / residuo |

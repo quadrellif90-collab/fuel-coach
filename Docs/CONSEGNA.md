@@ -1,5 +1,9 @@
 # Consegna al cliente — il pacchetto per la vendita
 
+> Confronto fra installazione dedicata, SaaS multi-tenant e licenza, e
+> decisioni da prendere prima di vendere:
+> [MODELLO-DISTRIBUZIONE.md](MODELLO-DISTRIBUZIONE.md).
+
 Cosa riceve chi compra Fuel Coach, in che ordine lo mette in piedi, cosa deve fare
 lui e cosa **non** è compreso. Prima di consegnare, il controllo del pacchetto:
 
