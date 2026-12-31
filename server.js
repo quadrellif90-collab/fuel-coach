@@ -17,6 +17,7 @@ const recipeBook = require('./recipes.js');
 const recipeImportBook = require('./recipe-import.js');
 const channels = require('./channels.js');
 const deliveryLogBook = require('./delivery-log.js');
+const opsReportBook = require('./ops-report.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
 const gpxBook = require('./gpx.js');
@@ -76,7 +77,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.208.0';
+let APP_VERSION = '5.209.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9690,6 +9691,30 @@ async function api(req, res, pathname, searchParams) {
       updatedAt: state.updatedAt || 0,
       sessionsSample: list.slice(0, 5)
     });
+  }
+
+  /* Rapporto operativo mensile del cliente: solo aggregati d'uso e stato dei
+     servizi, in un file di testo scaricabile. Sola lettura: non scrive
+     nell'archivio, non registra voci e non invia nulla. */
+  if (pathname === '/api/admin/ops-report' && req.method === 'GET') {
+    if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
+    const wanted = String((searchParams && searchParams.get('month')) || '').trim();
+    const month = wanted || today().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return sendJson(res, 400, { error: 'mese non valido: usa AAAA-MM' });
+    }
+    const report = opsReportBook.build(state, { month: month, now: Date.now(), version: APP_VERSION });
+    if (!report || report.error) {
+      return sendJson(res, 400, { error: (report && report.error) || 'mese non valido: usa AAAA-MM' });
+    }
+    const body = opsReportBook.text(report);
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-rapporto-operativo-' + month + '.txt"',
+      'Cache-Control': 'no-store',
+      'Content-Length': Buffer.byteLength(body)
+    });
+    return res.end(body);
   }
 
   if (pathname === '/api/admin/sessions' && req.method === 'GET') {

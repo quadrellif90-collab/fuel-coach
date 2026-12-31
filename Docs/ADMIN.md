@@ -194,7 +194,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 
 | Scheda | A cosa serve |
 |---|---|
-| **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori |
+| **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori; **Rapporto operativo mensile** con mese scelto e file di testo scaricabile |
 | **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
 | **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere; e **se** ognuno (staff e atleti) ha collegato il proprio assistente AI, senza chiavi né modelli |
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
@@ -204,6 +204,20 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio, con filtri per azione e per utente che restringono solo ciò che si vede («Azzera filtri» li toglie) senza cancellare voci né toccare l'archivio |
 | **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riepilogo in testo scaricabile con «Scarica riepilogo» (versione, data, righe dello stato con etichetta, esito, valore e soglia, quote e contatto di sicurezza; senza dati personali né segreti e senza toccare l’archivio), riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
+
+### Rapporto operativo mensile
+
+In **Panoramica** si sceglie il mese nel campo «Mese del rapporto» e si preme
+**Scarica rapporto operativo** (`GET /api/admin/ops-report?month=AAAA-MM`): arriva
+un file di testo con atleti attivi (almeno una voce tra diario, check-in o
+attività nel mese), pasti e check-in registrati, aderenza media al piano come
+aggregato di salute separato, proposte accettate e rifiutate, consegne notifiche
+per esito, stato di backup e ripristino, incidenti registrati dal registro
+operazioni (operazioni fallite ed errori del client) e conteggio degli accessi di
+supporto (richieste di assistenza ricevute nel mese). Non compaiono valori
+individuali di peso, sonno o referti, né nomi o destinatari; senza dati nel mese
+il rapporto elenca cosa manca e non inventa numeri. La generazione è in sola
+lettura: non modifica l'archivio, non scrive nel registro e non invia nulla.
 
 ### Inviti per gli atleti
 

@@ -4660,6 +4660,10 @@
         downloadExport();
         break;
 
+      case 'adminOpsReport':
+        downloadOpsReport();
+        break;
+
       case 'adminRevokeAll':
         if (!isAdmin()) return;
         confirmDialog('Chiudere le altre sessioni?', 'Restano attive solo le tue. Coach e atleti dovranno rientrare.', 'Chiudi', function () {
@@ -6003,6 +6007,43 @@
       .catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
   }
 
+  /* Rapporto operativo mensile: il file di testo arriva dal server con i soli
+     aggregati del mese scelto. Nessuna scrittura e nessun invio. */
+  function downloadOpsReport() {
+    if (!isAdmin()) return;
+    var input = document.getElementById('adminReportMonth');
+    var month = input && input.value ? String(input.value) : '';
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      toast('Scegli un mese valido per il rapporto', true);
+      return;
+    }
+    var headers = {};
+    var tk = token();
+    if (tk) headers.Authorization = 'Bearer ' + tk;
+    fetch('/api/admin/ops-report?month=' + encodeURIComponent(month), { credentials: 'same-origin', headers: headers })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          if (!r.ok) {
+            var message = null;
+            try { message = JSON.parse(text).error; } catch (e) { message = null; }
+            toast(message || 'Rapporto operativo non scaricato.', true);
+            return;
+          }
+          var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'fuel-coach-rapporto-operativo-' + month + '.txt';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          toast('Rapporto operativo mensile scaricato.');
+        });
+      })
+      .catch(function () { toast('Rapporto operativo non scaricato.', true); });
+  }
+
   /* ===================== amministrazione del sito ===================== */
   var ADMIN_TAB = 'panoramica';
   var ADMIN_DATA = {
@@ -6245,7 +6286,16 @@
         return '<span class="badge ' + (total > 20 ? 'bad' : 'warn') + '">' + esc(total) + ' in ' + esc(c.signatures || 0) + ' firme</span>' +
           (top ? ' <span class="hint admin-hint">più frequente: ' + esc(top.signature) + ' (' + esc(top.count) + ')</span>' : '');
       })()]
-    ]);
+    ]) +
+      '<section class="notice" aria-labelledby="adminReportTitle">' +
+        '<b id="adminReportTitle">Rapporto operativo mensile</b>' +
+        '<p class="hint">Scegli il mese e scarica un file di testo con atleti attivi, pasti e check-in registrati, aderenza media al piano, proposte accettate e rifiutate, consegne notifiche per esito, stato di backup e ripristino, incidenti registrati e accessi di supporto. Solo aggregati: nessun valore individuale di peso, sonno o referti; la generazione è in sola lettura, non cambia l’archivio e non invia nulla.</p>' +
+        '<div class="admin-inline-form">' +
+          '<label class="field"><span>Mese del rapporto</span>' +
+          '<input class="input" id="adminReportMonth" type="month" value="' + esc(todayStr().slice(0, 7)) + '"></label>' +
+          '<button type="button" class="btn sm" data-act="adminOpsReport">Scarica rapporto operativo</button>' +
+        '</div>' +
+      '</section>';
   }
 
   function adminUsers() {
