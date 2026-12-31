@@ -1117,6 +1117,17 @@ Actions → Run workflow. Per una sveglia garantita serve uno scheduler esterno
 gratuito (cron-job.org, UptimeRobot) su `/api/ping` ogni cinque minuti.
 Il monitor del servizio deve usare `/readyz`; un secondo monitor usa `/opsz`.
 
+Dal 5.200.0 il monitoraggio esterno è nel repository: `monitor.js`,
+`scripts/monitor-external.js` e `.github/workflows/monitor.yml` (avvio a mano)
+leggono solo `/healthz`, `/readyz` e `/opsz`, rilevano disponibilità, lavoro
+periodico fermo, backup mancante o vecchio, deploy non allineato, riavvio
+inatteso e, se richiesto, l'esito del workflow di backup, e mandano avvisi
+senza dati personali né segreti. Configurazione, codici di avviso, soglie,
+deduplica, proposta per lo scheduler (in attesa di approvazione) e limiti sono
+in [MONITORAGGIO-ESTERNO.md](MONITORAGGIO-ESTERNO.md). I monitor UptimeRobot
+storici qui sotto non sono stati modificati né verificati in questo giro; nulla
+è stato attivato in produzione.
+
 Nel browser persistono interfaccia, preferenze e, per l'atleta, l'ultima copia
 cifrata dello stato con la coda offline cifrata. Le API non vanno in Cache
 Storage; il logout pulisce copia, coda e chiave e avvisa le altre schede. Il

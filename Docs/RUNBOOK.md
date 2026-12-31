@@ -11,6 +11,7 @@ contiene credenziali: quelle stanno nei secret di Render e nel pannello.
 | Versione in esecuzione | `GET /healthz` → `version`, e Amministrazione → Panoramica |
 | Stato del lavoro periodico | `GET /opsz` — pubblica: `workMinutes` (età dell'ultimo giro concluso), `uptimeMinutes` (da quando è vivo il processo), `probes` (quante chiamate hanno ricevuto le sonde) e `memory` (RSS `rssMb` e heap usato `heapUsedMb` in MB, `thresholdMb` 256, `over` e `warning` oltre la soglia). Se `uptimeMinutes` riparte senza un deploy il servizio è stato sospeso; se `probes` resta fermo nessuno lo sta svegliando |
 | Copie di sicurezza | Amministrazione → Backup: storico nel database e copie giornaliere nello Storage (+ prova di ripristino); copia indipendente cifrata su GitHub con `Docs/BACKUP-INDIPENDENTE.md` (archivio, file e configurazione; avvio manuale finché Actions è spenta) |
+| Monitoraggio esterno | workflow GitHub «Monitor esterno» (avvio a mano, `workflow_dispatch`): legge `/healthz`, `/readyz`, `/opsz` e l'ultima esecuzione del workflow di backup, manda avvisi su webhook o Telegram se configurati e scrive il riepilogo del job; configurazione, avvisi, soglie, proposta per lo scheduler e limiti in [Docs/MONITORAGGIO-ESTERNO.md](MONITORAGGIO-ESTERNO.md) |
 | Database | Supabase, tabella `fuel_state` (stato), `fuel_state_history` (copie orarie) e bucket `fuel-backups` (copie giornaliere) |
 | Log del servizio | Render → il servizio → Logs |
 

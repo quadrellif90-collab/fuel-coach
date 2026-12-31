@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.199.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.200.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -25,6 +25,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/SENZA-EMAIL.md` | `Docs/` | **il prodotto senza email**: cosa c'è già, Telegram come canale principale, Web Push, WhatsApp solo per rispondere |
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, idempotenza, limiti, errori |
 | `Docs/BACKUP-INDIPENDENTE.md` | `Docs/` | backup indipendenti cifrati: strategia, destinazioni, chiavi, RPO/RTO, ripristino QA isolato e rollback |
+| `Docs/MONITORAGGIO-ESTERNO.md` | `Docs/` | monitoraggio esterno: configurazione, avvisi, soglie, deduplica, proposta per lo scheduler, prove e limiti |
 | `openapi.json` | radice | la specifica OpenAPI 3.1 di rotte pubbliche, ingest, MCP e OAuth, servita a `/openapi.json` |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
@@ -57,7 +58,7 @@ fuel-coach/
 ├── index.html · app.js · extras*.js                       interfaccia
 ├── server.js · routes/                                    server e rotte
 ├── *.js (state, coaching, diary, nutrition, …)             logica pura condivisa
-├── scripts/                                              roadmap, provenienza, backup
+├── scripts/                                              roadmap, provenienza, backup, monitor
 ├── supabase/                                             tabelle dell'archivio
 └── test/                                                 prove, con browser/ per Playwright
 ```
@@ -110,6 +111,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `manifest.json` — manifest PWA per installazione su dispositivo
 - `sw.js` — service worker per caching offline
 - `.github/workflows/backup.yml` — copia cifrata su GitHub, solo a mano (i workflow non partono più da soli); `keepalive.yml` ha il job spento (`if: false`) finché Render resta sospeso, per riaccenderlo basta togliere quella riga
+- `.github/workflows/monitor.yml` — monitoraggio esterno indipendente da Render e Supabase: legge solo `/healthz`, `/readyz`, `/opsz` e l'ultima esecuzione del workflow di backup, manda avvisi sui canali configurati, conserva lo stato nella cache e parte a mano (pianificazione pronta ma commentata; dettagli in `Docs/MONITORAGGIO-ESTERNO.md`)
 - `SECURITY.md` — controlli prima di ogni commit e deploy
 - `PRIVACY.md` — come l'applicazione tratta i dati
 
@@ -142,6 +144,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Messaggi e gruppi**: thread per atleta fra coach, nutrizionisti e atleta (ogni messaggio dice chi lo ha scritto, l'atleta sceglie a chi rispondere; l'amministratore legge e non scrive), invio di gruppo, canali esterni per i due lati
 - **Sfide di gruppo**: il coach crea nella scheda Gruppi una sfida a tempo su un'abitudine misurabile (idratazione, proteine, check-in o costanza) con titolo, periodo e regola dichiarata; la classifica mostra solo nome e punteggio, con pari merito allo stesso posto, e per il check-in serve il consenso ai dati di salute; l'atleta vede solo le sfide dei propri gruppi nel Profilo e nessun valore di salute compare in classifica
 - **Backup indipendenti cifrati**: `backup-kit.js` e `scripts/independent-backup.js` preparano un artefatto cifrato unico con tre sezioni separate — archivio (`database`), file degli allegati (`files`) e configurazione di ripristino (`config`) — con AES-256-GCM, chiave derivata da passphrase con scrypt e HKDF, impronte SHA-256 e verifica di coerenza database ↔ file. La destinazione già autorizzata è GitHub (workflow `.github/workflows/backup.yml`, artifact con conservazione 30 giorni, avvio manuale finché le Actions sono spente); altre destinazioni sono opzioni con requisiti in `Docs/BACKUP-INDIPENDENTE.md`, senza creare account. Il ripristino in una cartella QA isolata rifiuta la produzione, salva una copia pre-ripristino per il rollback e avvia l'istanza con gli allegati su disco; RPO 24 ore e RTO 60 minuti (QA) / 2 ore (produzione) sono proposti da approvare
+- **Monitoraggio esterno**: `monitor.js` e `scripts/monitor-external.js` (workflow `.github/workflows/monitor.yml`, avvio manuale finché la pianificazione è commentata) leggono solo le rotte pubbliche `/healthz`, `/readyz` e `/opsz` e, se richiesto, l'ultima esecuzione del workflow di backup. Rilevano servizio non raggiungibile o non pronto, lavoro periodico fermo o non eseguito, backup mancante o troppo vecchio, deploy non allineato alla versione attesa e riavvio inatteso; mandano avvisi su webhook o Telegram se configurati (altrimenti il job fallito e il riepilogo sono il segnale), con deduplica, promemoria e recupero. Nessun dato personale né segreto nei messaggi; nessun account nuovo né servizio a pagamento attivato. Configurazione, soglie, proposta per lo scheduler e limiti in `Docs/MONITORAGGIO-ESTERNO.md`
 - **Backup**: esportazione/importazione stato JSON
 
 ### Viste atleta
@@ -586,6 +589,8 @@ Node, un archivio JSON su Supabase, nessuna dipendenza npm.
 | `segments.js` | segmenti personali e record sui percorsi: tratto dalla traccia GPS, confronto dei tempi sullo stesso percorso con miglior tempo, storico e heatmap delle uscite |
 | `backup-kit.js` | backup indipendenti cifrati: artefatto unico con archivio, file degli allegati e configurazione di ripristino, integrità, chiavi, rotazione e ripristino QA isolato |
 | `scripts/independent-backup.js` | riga di comando per creare, verificare, ruotare e ripristinare gli artefatti di `backup-kit.js` |
+| `monitor.js` | monitoraggio esterno: valutazione delle sonde pubbliche e dell'esito del workflow di backup, avvisi, deduplica, messaggi senza dati personali |
+| `scripts/monitor-external.js` | riga di comando del monitor esterno: controlli, notifica, stato e riepilogo del job |
 | `progress-share.js` | condivisione in sola lettura dei progressi: categorie scelte, scadenza, impronta del token e sezioni filtrate |
 | `progress-share-page.js`, `progress.html` | pagina pubblica della condivisione: legge il codice o il link e mostra solo le categorie scelte, senza modifiche |
 | `ics.js` | feed iCalendar (RFC 5545) del calendario di un atleta |

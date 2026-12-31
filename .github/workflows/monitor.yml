@@ -1,0 +1,58 @@
+name: Monitor esterno
+
+# Indipendente da Render e Supabase: legge solo le rotte pubbliche /healthz,
+# /readyz e /opsz (e, se autorizzato, l'ultima esecuzione del workflow Backup
+# dati su GitHub) e manda gli avvisi sui canali configurati. Non tocca
+# l'archivio né richiede chiavi di Render o Supabase.
+#
+# Avvio a mano: Actions → Monitor esterno → Run workflow. La pianificazione è
+# pronta ma commentata: le Actions del repository pubblico girano sui push, i
+# workflow pianificati del progetto restano ad avvio manuale finché il titolare
+# non li riattiva. Per accendere un controllo ogni mezz'ora togliere il
+# commento alle due righe di `schedule` (sono anche nel documento
+# Docs/MONITORAGGIO-ESTERNO.md):
+#   schedule:
+#     - cron: '17,47 * * * *'
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MONITOR_SITE_URL: ${{ vars.MONITOR_SITE_URL }}
+      MONITOR_WEBHOOK_URL: ${{ secrets.MONITOR_WEBHOOK_URL }}
+      MONITOR_TELEGRAM_TOKEN: ${{ secrets.MONITOR_TELEGRAM_TOKEN }}
+      MONITOR_TELEGRAM_CHAT_ID: ${{ secrets.MONITOR_TELEGRAM_CHAT_ID }}
+      MONITOR_REQUIRE_BACKUP_WORKFLOW: ${{ vars.MONITOR_REQUIRE_BACKUP_WORKFLOW }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Recupera lo stato del monitor
+        uses: actions/cache/restore@v4
+        with:
+          path: monitor-state.json
+          key: monitor-state-${{ github.run_id }}
+          restore-keys: monitor-state-
+      - name: Controlla disponibilità, lavoro periodico, backup e deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node scripts/monitor-external.js \
+            --state-file monitor-state.json \
+            --expected-since "$(git show -s --format=%cI HEAD)" \
+            --check-backup-workflow
+      - name: Salva lo stato del monitor
+        if: always() && hashFiles('monitor-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: monitor-state.json
+          key: monitor-state-${{ github.run_id }}

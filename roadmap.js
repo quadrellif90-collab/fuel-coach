@@ -77,7 +77,7 @@ const RULES = [
     { file: 'app.js', has: 'If-None-Match' },
     { file: 'test/state-etag.test.js' }
   ] },
-  { id: 'M1-03', manual: 'un monitor esterno su /opsz con un avviso: non è nel repository' },
+  { id: 'M1-03', manual: 'un monitor esterno su /opsz con un avviso: codice e workflow sono nel repository, manca attivare lo scheduler e ricevere un avviso reale' },
   { id: 'M1-04', manual: 'serve un secondo ambiente (Supabase e Render di prova)' },
 
   /* ---------- M2 — dati e archivio ---------- */

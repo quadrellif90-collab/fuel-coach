@@ -166,6 +166,7 @@ sincronizzazione.
 | Edamam / Nutritionix / FatSecret | il testo cercato | valori nutrizionali |
 | Fornitore AI scelto dalla persona (chiave personale o account collegato) | la richiesta scritta e, per la stima di un pasto o la ricetta da foto, la foto scelta o la descrizione dettata; la chiave resta nell'intestazione e non entra nel corpo inviato | proposta di piano, voci stimate (alimento, grammi, macro, confidenza) o bozza di ricetta da verificare |
 | Open-Meteo (meteo dell’attività) | solo coordinate arrotondate a due decimali e data/ora di inizio dell’attività, quando l’attività ha una traccia GPS; nessun dato di salute, nome o identificativo | temperatura, condizioni, vento e direzione |
+| Monitoraggio esterno (workflow GitHub Actions, webhook o Telegram configurati dal titolare) | solo richieste HTTP pubbliche a `/healthz`, `/readyz` e `/opsz` e, se attivato, lo stato dell’ultimo workflow di backup su GitHub; nessun dato personale, di salute o segreto | stato del servizio, versione, conteggi operativi (uptime, età del lavoro periodico e del backup) e avvisi con codici e azioni: nessun dato personale |
 | Slack | il testo della comunicazione scelta | nessuno |
 | Apple Health / Health Connect (import manuale) | nulla: il file viene letto nel browser | misure del file |
 
