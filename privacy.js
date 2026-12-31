@@ -105,7 +105,7 @@ function collectDeletion(state, athleteId) {
     equipment: count(athlete.equipment),
     messages: count(athlete.notes),
     attachments: count(athlete.attachments),
-    tests: count(athlete.athleteTests),
+    tests: count(athlete.tests),
     recipes: count(athlete.recipes),
     progressShares: (Array.isArray(state.progressShares) ? state.progressShares : []).filter(function (row) { return row && row.athleteId === id; }).length
   };

@@ -7,16 +7,20 @@
 > Protocollo: [PIL-01-02-reclutamento-baseline.md](PIL-01-02-reclutamento-baseline.md)
 
 ## 1. Partecipanti e consensi
-| Codice | Ruolo | Reclutato il | Informativa v. | Consenso salute | Consenso AI | Notifiche | Integrazioni | Stato |
-|---|---|---|---|---|---|---|---|---|
-| C1 | coach | | | n/a | | | | |
-| N1 | nutrizionista/nutricoach | | | n/a | | | | |
-| A1 | atleta | | | | | | | |
-| A2 | atleta | | | | | | | |
-| A3 | atleta | | | | | | | |
-| A4 | atleta | | | | | | | |
-| A5 | atleta | | | | | | | |
-| A6 | atleta (riserva) | | | | | | | |
+| Codice | Ruolo | Reclutato il | Informativa v. | Consenso salute | Consenso AI | Consenso revisione | Notifiche | Integrazioni | Stato |
+|---|---|---|---|---|---|---|---|---|---|
+| C1 | coach osservatore | | | n/a | | | | | |
+| N1 | nutrizionista/nutricoach | | | n/a | | | | | |
+| A1 | atleta | | | | | | | | |
+| A2 | atleta | | | | | | | | |
+| A3 | atleta | | | | | | | | |
+| A4 | atleta | | | | | | | | |
+| A5 | atleta | | | | | | | | |
+| A6 | atleta (riserva) | | | | | | | | |
+
+Consenso informato alla revisione: bozza da approvare con PRIV-01, non ancora
+raccolta. Registrare versione del testo, data/ora, canale, esito e revoca;
+nessun consenso è firmato dallo staff al posto dell'atleta.
 
 Revoche: | Codice | Consenso | Revocato il | Effetti applicati | Verificato da |
 
@@ -66,3 +70,38 @@ Definizione "pilota riuscito" concordata: ___
 - Intenzione pagamento e obiezioni: ___
 - Consensi citazioni/caso studio: ___
 - Decisione proprietario e data: ___
+
+## 9. Dati d'uso e dati di salute (separati)
+| Insieme | Cosa contiene | Dove vive (fuori Git) | Accesso | Responsabile | Note |
+|---|---|---|---|---|---|
+| Dati d'uso | accessi, tempi, passaggi, errori, giorni attivi, minuti staff, ticket | | | | nessun valore clinico |
+| Dati di salute | peso, sonno, HRV/FC, referti, allergie | | | | solo con consenso art. 9 |
+| Incroci | codice pseudonimo, campi minimi | | | | foglio separato, senza nomi |
+
+Nessun dato reale in Git: nei file condivisi entrano solo codici, aggregati e
+testi senza nomi, email, screenshot o misure riconoscibili.
+
+## 10. Feedback
+| Data | Codice | Canale (osservazione/micro-check/intervista/app/ticket) | Facilità 1–5 | Chiarezza 1–5 | Parole esatte / attrito | Classificazione | Decisione / responsabile |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+## 11. Pseudonimizzazione e cancellazione
+- Chiave codici→identità custodita da ___ (fuori dal repository), accesso
+  registrato: ___
+- Export consegnato (data, codice, supporto): ___
+- Cancellazione richiesta/eseguita (data, codice, cosa cancellato, allegati,
+  token, integrazioni, residui backup dichiarati): ___
+- Verifica esito e annotazione nel registro: ___
+
+## 12. Modello di rapporto finale
+- [ ] Sintesi e decisione continua/correggi/ferma
+- [ ] Partecipanti, flusso, abbandoni e scostamenti (solo codici)
+- [ ] Metriche d'uso: 4/5 attivi, mediana pasto <30 s, tempo operativo coach,
+      cambio carico→piano, proposte, sync, chiarezza, soddisfazione
+- [ ] Metriche di salute separate e aggregate, senza dati individuali non
+      autorizzati
+- [ ] Feedback, attriti, incidenti, accessi di supporto
+- [ ] Validazione formule e limiti aperti (D-01–D-12)
+- [ ] Appendici: consensi, registro pseudonimo, conservazione/cancellazione,
+      firme del titolare e del professionista di riferimento

@@ -1,5 +1,12 @@
 # Fuel Coach — piano ultracompleto per agenti futuri
 
+> **Riconciliazione 5.204.0 (31/12/2026):** la roadmap operativa unica è
+> [`ROADMAP.md`](../ROADMAP.md); il registro delle attività, delle evidenze e del
+> lavoro manuale è [`BACKLOG-COMPLETAMENTO.md`](BACKLOG-COMPLETAMENTO.md); la
+> classificazione di ogni voce, la mappa degli ID e i doppioni sono in
+> [`RICONCILIAZIONE-ROADMAP.md`](RICONCILIAZIONE-ROADMAP.md). Questo documento
+> resta il contratto storico degli epic; `GOV-02` è `FATTO`.
+
 Per lo stato corrente e gli ambienti seguire l'[Agent Handoff](AGENT-HANDOFF.md)
 e la [guida operativa](SVILUPPO-E-ALLINEAMENTO.md#ambienti-e-quando-usarli).
 Dal 16 dicembre 2026 il flusso ordinario usa locale e CI. Le righe di piano
@@ -479,6 +486,7 @@ Aggiornare questa tabella o collegare registro equivalente. Non cancellare righe
 | ID | Stato | Ramo/PR | SHA | Prove | Blocco/prossima azione |
 |---|---|---|---|---|---|
 | GOV-01 | IN CORSO | PR #22 / piano agenti | da aggiornare | Questo documento | Collegare da AGENTS/HANDOFF e verificare su GitHub |
+| GOV-02 | FATTO | riconciliazione 5.204.0 | 5.204.0 | `Docs/RICONCILIAZIONE-ROADMAP.md` (classificazione 90 passi e 42 attività, mappa ID, doppioni, registro aperto) e `Docs/ARCHIVIO-BACKLOG-COMPLETAMENTO.md`; `ROADMAP.md` unica roadmap operativa | Prossima riconciliazione solo con nuova evidenza esterna o chiusura di un passo |
 | SEC-01..12 | IN REVISIONE | agent/sec-01-12 / PR #23 draft stacked | SHA finale in PR #23 | test/sec-01-03, sec-04-07, sec08-12, sec-review-fixes; equivalente CI locale e UI offline riportati in PR; D-01 confermata dal proprietario il 15/12/2026 | CI GitHub manuale sullo SHA, staging/provider/restore isolato prima di FATTO/merge |
 | OPS-01..05 | TODO | — | — | — | Staging/backup/monitoraggio/CI |
 | DAY-01..06 | TODO | — | — | — | Specifica pasti rimanenti |

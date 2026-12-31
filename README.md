@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.200.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.205.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -11,7 +11,11 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 |---|---|---|
 | `README.md` | radice | avvio, configurazione, rotte, architettura |
 | `CHANGELOG.md` | radice | cosa è cambiato, versione per versione |
-| `ROADMAP.md` | radice | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
+| `ROADMAP.md` | radice | **l'unica roadmap operativa**: milestone, obiettivi e prossimo passo; lo stato si calcola dal codice |
+| `Docs/BACKLOG-COMPLETAMENTO.md` | `Docs/` | registro delle attività 01–42, delle evidenze e del lavoro manuale o esterno |
+| `Docs/RICONCILIAZIONE-ROADMAP.md` | `Docs/` | classificazione di roadmap, piano e backlog, mappa ID, doppioni e limiti della verifica |
+| `Docs/PIANO-COMPLETAMENTO.md` | `Docs/` | piano storico archiviato della base 5.69.1 (non più operativo) |
+| `Docs/ARCHIVIO-BACKLOG-COMPLETAMENTO.md` | `Docs/` | testo originale delle 42 attività del 15/12/2026, conservato integralmente |
 | `WORKLOG.md` | radice | stato e ripresa del lavoro da un altro modello o computer |
 | `audit/PLAN.md` | `audit/` | il controllo a tappeto: metodo, fronti, persone, ciclo di lavoro del progetto e protocollo per chi riprende; il prossimo passo sta in `audit/STATE.md`, la superficie in `audit/MATRIX.md` |
 | `SECURITY.md` | radice | modello di sicurezza, cifratura, ruoli, token di ripristino |
@@ -26,22 +30,36 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, idempotenza, limiti, errori |
 | `Docs/BACKUP-INDIPENDENTE.md` | `Docs/` | backup indipendenti cifrati: strategia, destinazioni, chiavi, RPO/RTO, ripristino QA isolato e rollback |
 | `Docs/MONITORAGGIO-ESTERNO.md` | `Docs/` | monitoraggio esterno: configurazione, avvisi, soglie, deduplica, proposta per lo scheduler, prove e limiti |
+| `Docs/PROVA-MEMORIA.md` | `Docs/` | prova di memoria e CI: falso allarme RSS riprodotto, componenti misurate, soglie, referto e limiti |
+| `Docs/PROTEZIONE-DATI.md` | `Docs/` | matrice dei dati e dei flussi: finalità, dove vivono, ruoli, cifratura, destinatari, log, backup, AI, RLS e verifica |
+| `Docs/DPIA-REGISTRO-TRATTAMENTI.md` | `Docs/` | bozza tecnica di registro dei trattamenti, rischi, TOM, retention, diritti, incidenti e valutazione di necessità della DPIA (non è una DPIA) |
+| `Docs/RAPPORTO-VISIBILITA.md` | `Docs/` | rapporto decisionale su repository pubblico/privato, licenza proprietaria, proprietà e provenienza |
 | `openapi.json` | radice | la specifica OpenAPI 3.1 di rotte pubbliche, ingest, MCP e OAuth, servita a `/openapi.json` |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
 | `Docs/PILOT.md` | `Docs/` | prova con atleti reali e criteri per fermarsi |
+| `Docs/FORMULE-E-SOGLIE.md` | `Docs/` | registro di validazione di formule e soglie, fonti o razionali, unità, limiti, astensioni e contraddizioni |
 | `Docs/DESIGN.md` | `Docs/` | regole visive: colori, spazi, movimento, accessibilità |
 | `Docs/PROPRIETA.md` | `Docs/` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
 | `supabase/schema.sql` | `supabase/` | le due tabelle e l'indice dello storico |
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) ha 15 milestone e 91 passi con un obiettivo verificabile
-ciascuno. Lo stato non è scritto a mano: `roadmap.js` dichiara per ogni passo la
-prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
-riepilogo; il workflow **Roadmap** lo salva quando lo si avvia a mano (Actions →
-Run workflow) o in locale con `node scripts/roadmap.js`. La CI controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
-roadmap non può restare indietro rispetto al lavoro fatto.
+[ROADMAP.md](ROADMAP.md) è **l'unica roadmap operativa** e ha 15 milestone e 90 passi
+con un obiettivo verificabile ciascuno. Lo stato non è scritto a mano: `roadmap.js`
+dichiara per ogni passo la prova nel codice, `scripts/roadmap.js` la ricalcola e
+aggiorna le caselle e il riepilogo; il workflow **Roadmap** lo salva quando lo si
+avvia a mano (Actions → Run workflow) o in locale con `node scripts/roadmap.js`.
+La CI controlla che ogni passo abbia una regola e ogni regola abbia un passo, così
+una roadmap non può restare indietro rispetto al lavoro fatto.
+
+Il registro delle attività, delle evidenze e del lavoro manuale è
+[Docs/BACKLOG-COMPLETAMENTO.md](Docs/BACKLOG-COMPLETAMENTO.md); la classificazione
+di ogni voce, la mappa degli ID e i doppioni sono in
+[Docs/RICONCILIAZIONE-ROADMAP.md](Docs/RICONCILIAZIONE-ROADMAP.md). Il piano del
+15/12/2026 ([Docs/PIANO-COMPLETAMENTO.md](Docs/PIANO-COMPLETAMENTO.md)) è archiviato;
+[CHANGELOG.md](CHANGELOG.md) e la storia raccontano i rilasci, non sono una seconda
+roadmap.
 
 ## Struttura delle cartelle
 
@@ -409,13 +427,17 @@ presenza dell'utente, e una credenziale con il contatore indietro viene rifiutat
 come possibile clone. La password resta valida: una passkey persa non deve
 chiudere nessuno fuori. Le credenziali si gestiscono da **Sicurezza accesso**.
 
-**Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami, visite, infortuni e
-nomi dei referti escono dal processo solo sigillati con AES-256-GCM (chiave
-`FC_SECRET_KEY`, o derivata dalla chiave di servizio Supabase). Il server lavora
-in chiaro in memoria, quindi fabbisogni, radar e referti funzionano come prima.
-Un campo che non si apre con la chiave corrente viene tolto e contato: meglio
-assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
-**Stato del sistema** lo dice invece di lasciarlo credere.
+**Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami, visite, infortuni,
+referti, foto dei progressi, diario del ciclo, **parametri biometrici e check-in**,
+**misure corporee**, **valutazioni BIA e test di endurance** e **ciclo mestruale
+importato da Garmin** escono dal processo solo sigillati con AES-256-GCM (chiave
+`FC_SECRET_KEY`, o derivata dalla chiave di servizio Supabase; per la rotazione
+`FC_SECRET_KEY_PREVIOUS`). Il server lavora in chiaro in memoria, quindi
+fabbisogni, radar e referti funzionano come prima. Un campo che non si apre con la
+chiave corrente viene tolto e contato: meglio assente che sbagliato. Senza chiave
+la cifratura non è attiva e il pannello **Stato del sistema** lo dice invece di
+lasciarlo credere. La matrice di dati e flussi è in
+[Docs/PROTEZIONE-DATI.md](Docs/PROTEZIONE-DATI.md).
 
 ## Ricerca alimenti e studi
 
@@ -793,5 +815,5 @@ e sessione scaduta. La coda di scrittura tiene al massimo 100 righe per 30 giorn
 le invia una volta sola con la chiave del dispositivo e si svuota al logout. Le API
 non vanno in cache del service worker.
 
-Protocollo con cinque utenti, metriche volontarie e pilota in `Docs/PILOT.md`.
+Protocollo con cinque atleti, un coach osservatore, quattro settimane, metriche volontarie e pilota in `Docs/PILOT.md`; registro formule e fixture solo sintetiche in `Docs/FORMULE-E-SOGLIE.md` e `Docs/pilota/fixture-sintetiche-formule.json`.
 I risultati di persone reali e le consegne email non vengono simulati come successi.

@@ -111,3 +111,23 @@ test('generateKey produce una chiave esadecimale utilizzabile', function () {
   assert.strictEqual(key.length, 64);
   assert.strictEqual(secrets.available({ FC_SECRET_KEY: key }), true);
 });
+
+test('rotazione: la chiave precedente apre i valori vecchi, la nuova sigilla i nuovi', function () {
+  const oldKey = 'a'.repeat(64);
+  const newKey = 'b'.repeat(64);
+  const oldBlob = secrets.seal('token-di-prima', { FC_SECRET_KEY: oldKey });
+  const env = { FC_SECRET_KEY: newKey, FC_SECRET_KEY_PREVIOUS: oldKey };
+  assert.strictEqual(secrets.open(oldBlob, env), 'token-di-prima', 'la vecchia chiave resta valida per aprire');
+  const newBlob = secrets.seal('token-di-dopo', env);
+  assert.strictEqual(secrets.open(newBlob, { FC_SECRET_KEY: newKey }), 'token-di-dopo', 'la chiave nuova apre da sola');
+  assert.strictEqual(secrets.open(newBlob, { FC_SECRET_KEY: oldKey }), '', 'la vecchia chiave non apre i valori nuovi');
+  assert.strictEqual(secrets.open(oldBlob, { FC_SECRET_KEY: newKey }), '', 'senza la precedente il vecchio valore non si apre');
+  const status = secrets.status(env);
+  assert.strictEqual(status.previousKeys, 1);
+  assert.strictEqual(secrets.status({ FC_SECRET_KEY: newKey }).previousKeys, 0);
+  /* Più chiavi precedenti separate da virgola: si provano tutte. */
+  const multi = { FC_SECRET_KEY: 'c'.repeat(64), FC_SECRET_KEY_PREVIOUS: oldKey + ', ' + newKey };
+  assert.strictEqual(secrets.open(oldBlob, multi), 'token-di-prima');
+  assert.strictEqual(secrets.open(newBlob, multi), 'token-di-dopo');
+  assert.strictEqual(secrets.status(multi).previousKeys, 2);
+});

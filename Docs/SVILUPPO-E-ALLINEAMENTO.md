@@ -21,7 +21,10 @@ migrazioni e servizi usare fixture, test di integrazione e ripristino
 isolato in locale o in CI. Se una prova essenziale richiede un provider
 reale, descrivere nella PR il caso e l'accesso ancora necessario.
 
-Per ogni rilascio registrare il commit, l'ambiente, gli esiti e i limiti.
+La prova di memoria con 200 atleti (`test/memory.test.js`) separa heap usato
+dopo GC, memoria esterna e nativa dal solo RSS; soglie, ragioni e limiti sono
+in [PROVA-MEMORIA.md](PROVA-MEMORIA.md). Per ogni rilascio registrare il commit,
+l'ambiente, gli esiti e i limiti.
 Dopo il deploy autorizzato, confrontare lo SHA live con `main` e verificare
 salute, versione e flussi già autorizzati. Usare account di prova e recapiti
 autorizzati per i test con fornitori. Le prove distruttive e i ripristini

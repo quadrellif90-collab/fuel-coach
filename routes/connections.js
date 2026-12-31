@@ -33,6 +33,23 @@ const CONSENT_TEXT = {
 
 const WHOOP_HEALTH_TEXT = 'WHOOP importa dati di salute (recupero, HRV, FC a riposo, sonno, strain e allenamenti): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti e la revoca ferma la sincronizzazione.';
 const OPENHEALTHSYNC_HEALTH_TEXT = 'Open Health Sync importa dati di salute (sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti, il consenso per sorgente di Open Health Sync viene rispettato e la revoca ferma la sincronizzazione.';
+const GARMIN_HEALTH_TEXT = 'Garmin Connect importa anche dati di salute (Body Battery, stress, saturazione, idratazione e, se tracciati, i dati del ciclo mestruale): serve anche il consenso esplicito ai dati di salute, separato da quello del collegamento. I valori inseriti a mano non vengono sovrascritti e la revoca della chiave ferma la sincronizzazione.';
+
+/* I servizi che importano dati di salute richiedono il consenso esplicito
+   dell'atleta, oltre al consenso al collegamento. */
+function needsHealthConsent(provider) {
+  return provider === 'whoop' || provider === 'openhealthsync' || provider === 'garmin';
+}
+
+function healthLabelOf(provider) {
+  if (provider === 'garmin') return 'Garmin Connect';
+  return provider === 'whoop' ? 'WHOOP' : 'Open Health Sync';
+}
+
+function healthTextOf(provider) {
+  if (provider === 'garmin') return GARMIN_HEALTH_TEXT;
+  return provider === 'whoop' ? WHOOP_HEALTH_TEXT : (provider === 'openhealthsync' ? OPENHEALTHSYNC_HEALTH_TEXT : '');
+}
 
 function healthConsentGranted(athlete) {
   if (!athlete) return false;
@@ -165,7 +182,7 @@ function statusOf(ctx, athlete, provider) {
     account: String(slot.accountName || slot.athleteName || ''),
     consent: consent ? { at: consent.at, version: consent.version } : null
   };
-  if (provider === 'whoop' || provider === 'openhealthsync') {
+  if (needsHealthConsent(provider)) {
     status.healthConsentRequired = true;
     status.healthConsent = healthConsentGranted(athlete);
   }
@@ -911,8 +928,8 @@ async function syncProvider(ctx, athlete, provider) {
   const slot = integrationOf(athlete, provider);
   if (!info) return { provider: provider, ok: false, error: 'servizio sconosciuto' };
   if (!slot || !slot.connected) return { provider: provider, ok: false, error: 'servizio non collegato' };
-  if ((provider === 'whoop' || provider === 'openhealthsync') && !healthConsentGranted(athlete)) {
-    const label = provider === 'whoop' ? 'WHOOP' : 'Open Health Sync';
+  if (needsHealthConsent(provider) && !healthConsentGranted(athlete)) {
+    const label = healthLabelOf(provider);
     slot.error = 'serve il consenso ai dati di salute per importare i dati ' + label;
     await ctx.save();
     return { provider: provider, ok: false, error: slot.error, code: 'health-consent', needsReauth: false };
@@ -1085,7 +1102,7 @@ async function handle(ctx) {
     const provider = String(ctx.params.get('provider') || '');
     const info = oauthBook.PROVIDERS[provider];
     if (!info) return ctx.json(ctx.res, 404, { error: 'servizio sconosciuto' });
-    const needsHealth = provider === 'whoop' || provider === 'openhealthsync';
+    const needsHealth = needsHealthConsent(provider);
     return ctx.json(ctx.res, 200, {
       provider: provider,
       label: info.label,
@@ -1094,7 +1111,7 @@ async function handle(ctx) {
       text: CONSENT_TEXT[info.kind] || '',
       version: CONSENT_VERSION,
       healthConsent: needsHealth,
-      healthConsentText: provider === 'whoop' ? WHOOP_HEALTH_TEXT : (provider === 'openhealthsync' ? OPENHEALTHSYNC_HEALTH_TEXT : '')
+      healthConsentText: healthTextOf(provider)
     });
   }
 
@@ -1111,9 +1128,9 @@ async function handle(ctx) {
     if (body.consent !== true) {
       return ctx.json(ctx.res, 400, { error: 'serve il consenso esplicito prima di collegare il servizio', consentText: CONSENT_TEXT[info.kind] || '' });
     }
-    if ((provider === 'whoop' || provider === 'openhealthsync') && !healthConsentGranted(athlete)) {
+    if (needsHealthConsent(provider) && !healthConsentGranted(athlete)) {
       return ctx.json(ctx.res, 409, {
-        error: 'serve il consenso ai dati di salute prima di collegare ' + (provider === 'whoop' ? 'WHOOP' : 'Open Health Sync'),
+        error: 'serve il consenso ai dati di salute prima di collegare ' + healthLabelOf(provider),
         code: 'health-consent'
       });
     }

@@ -9,11 +9,18 @@
    chiave resta nell'ambiente. Chi legge una copia senza `FC_SECRET_KEY` trova
    testo cifrato, non il referto di un atleta.
 
-   Cosa si sigilla, e perché questi campi: il testo libero e i valori che
-   identificano una persona o una condizione clinica. Le misure numeriche
-   (peso, sonno, BIA) restano in chiaro perché mezzo programma le legge di
-   continuo; sigillarLe vorrebbe dire decifrare l'archivio intero a ogni
-   richiesta. È un limite dichiarato, non una dimenticanza.
+   Cosa si sigilla: il testo libero, i valori che identificano una persona o
+   una condizione clinica e, dalla 5.202.0, anche le misure sanitarie e
+   biometriche che prima restavano in chiaro (parametri e check-in, misure
+   corporee, bioimpedenziometria e test di endurance, dati del ciclo importati
+   dal dispositivo). Si sigillano campo per campo: gli identificativi, le date
+   di creazione («at», «by», «source», «syncedAt»), i conteggi e i valori che
+   il programma usa per collegare tra loro i record restano in chiaro.
+
+   Restano fuori da questa cifratura il peso e la composizione corporea del
+   profilo (`athlete.weight`, `height`, `bodyFat`), il diario alimentare, le
+   note di coaching e gli altri dati non sanitari: sono un limite dichiarato,
+   non una dimenticanza.
 
    Senza chiave non si finge niente: il campo resta com'è e `sealState` lo
    conta in `plain`, così il pannello può dire che la cifratura non è attiva. */
@@ -22,14 +29,39 @@ const vault = require('./secrets.js');
 
 const PREFIX = 'sealed_';
 
+/* Misure sanitarie e biometriche: prima restavano in chiaro. Valgono per le
+   misure (`metrics`), per i check-in (`log`) e per l'alias legacy `biometrics`,
+   che `routes/health.js` migra in `metrics` alla prima lettura. */
+const MEASURE_FIELDS = [
+  'date', 'note', 'weight', 'rhr', 'hrv', 'spo2', 'temp', 'bpSys', 'bpDia',
+  'sleep', 'recovery', 'strain', 'bodyFat', 'leanMass', 'glucose',
+  'bodyBattery', 'stress', 'hydration', 'sleepHours', 'restingHr', 'energy',
+  'soreness', 'adherence'
+];
+
 const FIELDS = {
   bloodPanels: ['lab', 'note', 'values'],
   visits: ['doctor', 'place', 'outcome'],
   injuries: ['note'],
   attachments: ['name', 'date', 'note', 'lat', 'lon'],
   segments: ['name', 'points'],
-  cycleLog: ['date', 'period', 'symptoms', 'temperature']
+  cycleLog: ['date', 'period', 'symptoms', 'temperature'],
+  metrics: MEASURE_FIELDS,
+  log: MEASURE_FIELDS,
+  biometrics: MEASURE_FIELDS,
+  bodyMeasures: ['date', 'site', 'label', 'value', 'unit', 'cm'],
+  tests: [
+    'kind', 'date', 'note', 'weight', 'fatPct', 'leanMass', 'fatMass',
+    'muscleMass', 'bodyWater', 'ecwTbw', 'basalMetabolicRate', 'phaseAngle',
+    'bmi', 'sport', 'protocol', 'vo2max', 'vo2maxRel', 'maxHr', 'restingHr',
+    'thresholdHr', 'thresholdPower', 'ftp', 'map', 'cp', 'wPrime',
+    'thresholdPace', 'vam', 'economy', 'steps'
+  ]
 };
+
+/* Oggetti singoli dell'atleta (non elenchi): il ciclo mensile importato da
+   Garmin è uno di questi e si sigilla come blocco unico. */
+const OBJECTS = ['menstrualCycle'];
 
 /**
  * Nome del campo cifrato che sostituisce quello in chiaro nell'archivio.
@@ -99,6 +131,19 @@ function sealState(stateObj, env) {
       copy = copy || Object.assign({}, athlete);
       copy[collection] = rows;
     });
+    OBJECTS.forEach(function (prop) {
+      const key = sealedKey(prop);
+      if (athlete[key] !== undefined) { stats.sealed += 1; return; }
+      const value = athlete[prop];
+      if (!value || typeof value !== 'object' || !Object.keys(value).length) return;
+      let blob = '';
+      try { blob = sealValue(value, env); } catch (e) { blob = ''; }
+      if (!blob) { stats.plain += 1; return; }
+      copy = copy || Object.assign({}, athlete);
+      copy[key] = blob;
+      delete copy[prop];
+      stats.sealed += 1;
+    });
     return copy || athlete;
   });
   return { state: out, stats: stats };
@@ -146,6 +191,20 @@ function openState(stateObj, env) {
       copy = copy || Object.assign({}, athlete);
       copy[collection] = rows;
     });
+    OBJECTS.forEach(function (prop) {
+      const key = sealedKey(prop);
+      if (athlete[key] === undefined) return;
+      copy = copy || Object.assign({}, athlete);
+      delete copy[key];
+      const plain = vault.open(athlete[key], env);
+      if (!plain) { stats.failed += 1; return; }
+      try {
+        copy[prop] = JSON.parse(plain);
+        stats.opened += 1;
+      } catch (e) {
+        stats.failed += 1;
+      }
+    });
     return copy || athlete;
   });
   return { state: out, stats: stats };
@@ -173,6 +232,10 @@ function count(stateObj) {
         });
       });
     });
+    OBJECTS.forEach(function (prop) {
+      if (athlete[sealedKey(prop)] !== undefined) out.sealed += 1;
+      else if (athlete[prop] && typeof athlete[prop] === 'object' && Object.keys(athlete[prop]).length) out.plain += 1;
+    });
   });
   return out;
 }
@@ -180,6 +243,7 @@ function count(stateObj) {
 module.exports = {
   PREFIX,
   FIELDS,
+  OBJECTS,
   sealedKey,
   keyAvailable,
   sealValue,

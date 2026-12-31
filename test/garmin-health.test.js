@@ -86,6 +86,7 @@ function garminAthlete(today) {
     id: 'a1',
     name: 'Prova',
     activities: [],
+    consents: [{ id: 'cs_garmin', subject: 'a1', kind: 'health-data', version: '2026-11', granted: true, at: Date.now() }],
     metrics: [{ id: 'hm_1', date: today, weight: 70, rhr: 50, source: 'manuale', note: 'mio' }],
     integrations: {
       garmin: {
@@ -234,6 +235,40 @@ test('Garmin: la sincronizzazione importa recupero, idratazione, SpO2 e ciclo se
   assert.ok(ctx.rows.audits.some(function (a) {
     return a.action === 'connections.sync' && a.extra && a.extra.provider === 'garmin' && a.extra.metrics === 1;
   }));
+});
+
+test('Garmin: senza consenso ai dati di salute non importa né si collega', async function () {
+  const today = new Date().toISOString().slice(0, 10);
+  const ctx = context();
+  const athlete = garminAthlete(today);
+  athlete.consents = [];
+  let calls = 0;
+  await withFetch(function () { calls += 1; return jsonResponse({}); }, async function () {
+    const result = await connections.syncProvider(ctx, athlete, 'garmin');
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'health-consent', result.error);
+    assert.match(result.error, /Garmin Connect/);
+  });
+  assert.equal(calls, 0, 'senza consenso non si chiama Garmin');
+  assert.equal(athlete.metrics.length, 1, 'nessuna misura sanitaria importata');
+
+  const authorize = routeContext({
+    athlete: athlete,
+    body: { provider: 'garmin', consent: true, apiKey: 'chiave-garmin' },
+    ctx: { pathname: '/api/connections/authorize' }
+  });
+  await connections.handle(authorize.ctx);
+  assert.equal(authorize.res.status, 409, JSON.stringify(authorize.res.body));
+  assert.equal(authorize.res.body.code, 'health-consent');
+
+  const consent = routeContext({
+    athlete: athlete,
+    ctx: { pathname: '/api/connections/consent', req: { method: 'GET' }, params: new URLSearchParams('provider=garmin') }
+  });
+  await connections.handle(consent.ctx);
+  assert.equal(consent.res.status, 200);
+  assert.equal(consent.res.body.healthConsent, true, 'Garmin dichiara il consenso salute richiesto');
+  assert.match(consent.res.body.healthConsentText, /Garmin/);
 });
 
 test('Garmin: i dati mancanti restano vuoti e il ciclo assente non ferma la sincronizzazione', async function () {

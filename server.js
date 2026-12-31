@@ -73,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.200.0';
+let APP_VERSION = '5.205.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9070,7 +9070,7 @@ async function api(req, res, pathname, searchParams) {
     if (!athlete) return sendJson(res, 404, { error: 'atleta non trovato' });
     const built = buildAssessment(body);
     if (built.error) return sendJson(res, 400, { error: built.error });
-    if (built.test.kind === 'bia' && !healthConsentOf(athlete).granted) return sendJson(res, 409, { error: 'serve il consenso ai dati di salute prima di registrarli', code: 'health-consent' });
+    if (!healthConsentOf(athlete).granted) return sendJson(res, 409, { error: 'serve il consenso ai dati di salute prima di registrarli', code: 'health-consent' });
     athlete.tests = Array.isArray(athlete.tests) ? athlete.tests : [];
     const entry = Object.assign({ id: 't_' + crypto.randomBytes(4).toString('hex'), createdAt: Date.now(), createdBy: sess.role }, built.test);
     athlete.tests.push(entry);

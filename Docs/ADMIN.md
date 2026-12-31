@@ -573,7 +573,8 @@ a ogni riavvio si torna ai dati dimostrativi.
 
 - Dati trattati: nomi, contatti, peso, composizione corporea, diario alimentare,
   idratazione, allenamenti, valutazioni fisiologiche, messaggi. Sono **dati
-  sanitari**: trattali come tali (vedi `../PRIVACY.md`).
+  sanitari**: trattali come tali (vedi `../PRIVACY.md` e la matrice
+  [PROTEZIONE-DATI.md](PROTEZIONE-DATI.md)).
 - Le tabelle Supabase hanno RLS attiva e **nessuna policy**: nessuno può leggere
   via Data API con la chiave anon (che il progetto non usa). L'unica chiave che
   circola è la `service_role`, solo nelle variabili del server.
@@ -648,7 +649,9 @@ a ogni riavvio si torna ai dati dimostrativi.
 6. **Garmin** ha un collegamento diretto con la **chiave personale** dell'atleta
    (Garmin Connect → Impostazioni → API personale, gratuita, valida 30–365
    giorni): l'atleta la incolla in Profilo → Connessioni e le attività arrivano
-   ogni mezz'ora. **Polar, COROS, Wahoo, Suunto e Zwift** si collegano tramite
+   ogni mezz'ora. Per i dati di salute (Body Battery, stress, SpO2, idratazione
+   e, se presenti, ciclo mestruale) serve il consenso esplicito ai dati di salute:
+   senza, si importano solo le attività. **Polar, COROS, Wahoo, Suunto e Zwift** si collegano tramite
    Intervals.icu, che non inoltra però le attività Strava. La chiave personale
    Garmin è di **sola lettura** per attività e salute: la seduta strutturata del
    calendario può partire direttamente verso Garmin, COROS o Suunto quando il
@@ -931,6 +934,11 @@ La lacuna si vede da sola, con i campi in `GET /opsz` (pubblica):
 | `workMinutes` | età dell'ultimo giro di coda, promemoria e riepilogo concluso | se cresce oltre 25 minuti, il lavoro periodico non gira |
 | `memory` | memoria dell'istanza: `rssMb` e `heapUsedMb` in MB, `thresholdMb` 256, `over` e `warning` | oltre la soglia dichiarata di 256 MB l'avviso dice quanto pesa il processo: riavviare o profilare prima che il contenitore finisca la memoria |
 
+La prova automatica della memoria (`test/memory.test.js`, con il referto di
+`test/memory-probe.js`) separa heap usato dopo GC, memoria esterna, memoria
+nativa e capacità `heapTotal`; soglie, ragioni, riproduzione del falso allarme
+RSS e limiti della misura sono in [PROVA-MEMORIA.md](PROVA-MEMORIA.md).
+
 ## 15. Integrazioni e cifratura
 
 ### 15.1 La chiave dei segreti
@@ -945,14 +953,24 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 La chiave sta fuori dal database, quindi un backup non basta a leggere le
 credenziali. Cambiarla invalida i token esistenti: gli atleti devono ricollegare
-i servizi.
+i servizi. **Per ruotarla senza perdere i campi già cifrati** si imposta la
+chiave nuova in `FC_SECRET_KEY` e la vecchia in `FC_SECRET_KEY_PREVIOUS` (anche
+più di una, separate da virgola): il server sigilla con la corrente e apre con la
+corrente o con le precedenti; i campi si riscrivono con la chiave nuova al
+salvataggio successivo. La vecchia si toglie solo dopo aver verificato che
+«Stato del sistema» non segnali campi non aperti. Vale per i dati sanitari
+(`fieldcrypto.js`) e per i segreti (`secrets.js`): stessa chiave, stessa
+rotazione.
 
 **Ripiego automatico**: se `FC_SECRET_KEY` manca ma `SUPABASE_SERVICE_KEY` è
 presente, la chiave viene derivata da quella (HKDF-SHA256, salt `fuel-coach`,
 info `fc-secrets-v1`). La cifratura è quindi attiva dal primo avvio, senza un
-passo manuale; `GET /api/connections` riporta `encryption.source = "derived"`.
-Attenzione: ruotare la chiave di servizio Supabase invalida i token salvati.
-Impostare `FC_SECRET_KEY` esplicita resta la scelta consigliata.
+passo manuale; `GET /api/connections` riporta `encryption.source = "derived"` e
+`previousKeys`. Attenzione: ruotare la chiave di servizio Supabase invalida i
+token salvati. Impostare `FC_SECRET_KEY` esplicita resta la scelta consigliata.
+
+La matrice completa di dati, flussi, ruoli, cifratura, log, backup e strumenti AI
+è in [PROTEZIONE-DATI.md](PROTEZIONE-DATI.md).
 
 ### 15.2 Chi configura cosa
 
@@ -1039,6 +1057,7 @@ esplicitamente di ri-esporre i propri dati tramite intermediari.
 - `../README.md` — struttura, funzioni, API
 - `../SECURITY.md` — ruoli, permessi, segreti, checklist
 - `../PRIVACY.md` — dati trattati e servizi esterni
+- `PROTEZIONE-DATI.md` — matrice dei dati e dei flussi, ruoli, cifratura, log, backup, AI
 - `../CHANGELOG.md` — cosa è cambiato in ogni versione
 - `supabase/schema.sql` — le due tabelle e l'indice dello storico
 

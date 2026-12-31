@@ -69,6 +69,20 @@ revoca) — lo staff non accetta per l'atleta:
 | Integrazioni per servizio | Strava, Intervals.icu, altri | Off | Revoca token, stop sync, destino dati importati |
 | Registrazione sessioni | Note/schermo usabilità | Off | Stop registrazione, cancellazione materiali |
 | Citazioni/caso studio | Uso nome/parole/risultati | Off | Rimozione da materiali non ancora pubblicati |
+| Revisione formule/protocollo | Revisione pseudonima di dati d'uso e, se concesso, salute da parte di coach osservatore e professionista | Off finché non concesso | Stop nuove revisioni; i dati già aggregati restano solo se previsto |
+
+### 3.1 Separazione dati d'uso / salute e pseudonimizzazione (bozza)
+
+Regola proposta, da approvare col consulente: i **dati d'uso** (accessi,
+tempi, passaggi, errori, ticket, minuti staff) e i **dati di salute** (peso,
+sonno, HRV/FC, referti, allergie) vivono in insiemi separati e si incrociano
+solo per codice pseudonimo (`C1`, `N1`, `A1..A7`), senza nome. La chiave
+codici→identità resta fuori dal repository presso il titolare. Il consenso
+informato alla revisione è una bozza in
+[PIL-01/02 §6.1](PIL-01-02-reclutamento-baseline.md) e non è ancora stato
+raccolto. Export e cancellazione seguono la tabella §6, con verifica
+dell'esito e dichiarazione dei limiti dei backup; nessun dato reale è stato
+trattato.
 
 Verifiche tecniche collegate: HEALTH-01 (revoca operativa), AI-02 (utente
 vede cosa esce, provider non elencato non usato), SEC-05/SEC-08 (consenso

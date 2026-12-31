@@ -20,7 +20,14 @@ function sample() {
         id: 'a_1',
         name: 'Mattia',
         weight: 71,
-        metrics: [{ id: 'hm1', date: '2026-03-01', weight: 71 }],
+        metrics: [{ id: 'hm1', date: '2026-03-01', weight: 71, hrv: 62, note: 'misura a digiuno', source: 'manuale' }],
+        log: [{ id: 'l1', date: '2026-03-01', weight: 71, energy: 4, sleepHours: 7.5, restingHr: 48, hrv: 62, soreness: 2, note: 'gambe stanche', author: 'atleta' }],
+        bodyMeasures: [{ id: 'bm1', date: '2026-03-01', site: 'waist', label: 'Vita', value: 80.4, unit: 'cm', cm: 80.4 }],
+        tests: [
+          { id: 't1', kind: 'bia', date: '2026-03-02', weight: 71, fatPct: 14, leanMass: 61, note: 'BIA di controllo' },
+          { id: 't2', kind: 'endurance', date: '2026-03-03', sport: 'ciclismo', protocol: 'ftp', ftp: 280, steps: [{ load_fixed_speed: 250, unit: 'W', hr: 150, lactate: 2.1 }] }
+        ],
+        menstrualCycle: { lastPeriodStart: '2026-03-01', periodLength: 5, cycleLength: 28, source: 'Garmin' },
         bloodPanels: [
           {
             id: 'bl1',
@@ -51,9 +58,29 @@ test('la copia per l’archivio non contiene i campi clinici in chiaro', functio
   assert.equal(athlete.attachments[0].name, undefined);
   assert.ok(secrets.isSealed(athlete.bloodPanels[0].sealed_values));
   assert.ok(secrets.isSealed(athlete.attachments[0].sealed_name));
-  /* Quello che il programma legge di continuo resta leggibile. */
-  assert.equal(athlete.weight, 71);
-  assert.deepEqual(athlete.metrics, state.athletes[0].metrics);
+  /* Misure sanitarie e biometriche: sigillate una per una, gli identificativi restano. */
+  assert.equal(athlete.metrics[0].weight, undefined);
+  assert.equal(athlete.metrics[0].date, undefined);
+  assert.equal(athlete.metrics[0].note, undefined);
+  assert.equal(athlete.metrics[0].source, 'manuale', 'la fonte resta leggibile per la fusione');
+  assert.equal(athlete.metrics[0].id, 'hm1', 'l’identificativo resta');
+  assert.ok(secrets.isSealed(athlete.metrics[0].sealed_weight));
+  assert.ok(secrets.isSealed(athlete.metrics[0].sealed_date));
+  assert.ok(secrets.isSealed(athlete.metrics[0].sealed_note));
+  assert.equal(athlete.log[0].note, undefined);
+  assert.equal(athlete.log[0].sleepHours, undefined);
+  assert.equal(athlete.log[0].author, 'atleta');
+  assert.ok(secrets.isSealed(athlete.log[0].sealed_note));
+  assert.equal(athlete.bodyMeasures[0].value, undefined);
+  assert.equal(athlete.bodyMeasures[0].site, undefined);
+  assert.ok(secrets.isSealed(athlete.bodyMeasures[0].sealed_site));
+  assert.equal(athlete.tests[0].fatPct, undefined);
+  assert.equal(athlete.tests[0].note, undefined);
+  assert.equal(athlete.tests[0].kind, undefined);
+  assert.ok(secrets.isSealed(athlete.tests[0].sealed_fatPct));
+  assert.ok(secrets.isSealed(athlete.tests[1].sealed_steps));
+  assert.equal(athlete.menstrualCycle, undefined, 'il ciclo Importato da Garmin è sigillato come blocco unico');
+  assert.ok(secrets.isSealed(athlete.sealed_menstrualCycle));
   assert.ok(sealed.stats.sealed >= 7);
 });
 
@@ -73,7 +100,27 @@ test('la lettura restituisce gli stessi dati, tipi compresi', function () {
   assert.deepEqual(read.state.athletes[0].visits, state.athletes[0].visits);
   assert.deepEqual(read.state.athletes[0].injuries, state.athletes[0].injuries);
   assert.deepEqual(read.state.athletes[0].attachments, state.athletes[0].attachments);
+  assert.deepEqual(read.state.athletes[0].metrics, state.athletes[0].metrics);
+  assert.deepEqual(read.state.athletes[0].log, state.athletes[0].log);
+  assert.deepEqual(read.state.athletes[0].bodyMeasures, state.athletes[0].bodyMeasures);
+  assert.deepEqual(read.state.athletes[0].tests, state.athletes[0].tests);
+  assert.deepEqual(read.state.athletes[0].menstrualCycle, state.athletes[0].menstrualCycle);
   assert.equal(read.state.athletes[0].name, 'Mattia');
+});
+
+test('un record legacy in chiaro e uno nuovo sigillato convivono e si rileggono', function () {
+  const state = sample();
+  const sealed = fieldcrypto.sealState(state, ENV_A);
+  const legacyRow = { id: 'hm_legacy', date: '2023-01-01', weight: 73 };
+  sealed.state.athletes[0].metrics.push(legacyRow);
+  const reopened = fieldcrypto.openState(JSON.parse(JSON.stringify(sealed.state)), ENV_A);
+  assert.equal(reopened.stats.failed, 0);
+  assert.deepEqual(reopened.state.athletes[0].metrics[0], state.athletes[0].metrics[0]);
+  assert.deepEqual(reopened.state.athletes[0].metrics[1], legacyRow, 'il record legacy resta leggibile com’era');
+  const resealed = fieldcrypto.sealState(reopened.state, ENV_A);
+  const legacyOnDisk = resealed.state.athletes[0].metrics[1];
+  assert.equal(legacyOnDisk.weight, undefined, 'al salvataggio successivo anche il record legacy passa alla cifratura');
+  assert.ok(secrets.isSealed(legacyOnDisk.sealed_weight));
 });
 
 test('con un’altra chiave il campo sparisce e viene contato, non inventato', function () {

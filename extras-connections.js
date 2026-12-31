@@ -210,14 +210,18 @@
     if (!athlete) return '';
     if (!(FC.getRole && FC.getRole() === 'atleta')) return '';
     var slot = (athlete.integrations && athlete.integrations.garmin) || null;
+    var me = FC.getMe ? FC.getMe() : null;
+    var consentMissing = !!(me && me.healthConsent === false);
     if (slot && slot.connected) {
       var when = slot.lastSync ? new Date(slot.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato';
       return '<div class="health-row"><div class="health-main"><b>Garmin Connect</b> <span class="chan-pill on">collegato</span>' +
         '<div class="health-meta">attività e dati di salute del tuo account (Body Battery, stress, SpO2, idratazione, ciclo mestruale quando presente) con fonte Garmin e data · ultima ' + esc(when) + '</div>' +
         '<div class="health-meta">Le sedute pianificate partono dal calendario dell’app: dirette a Garmin se il collegamento lo consente, altrimenti tramite Intervals.icu.</div>' +
+        (consentMissing ? '<div class="health-meta">Serve il consenso ai dati di salute: senza, Garmin importa solo le attività e non i dati di salute.</div>' : '') +
         (slot.error ? '<div class="health-meta connection-error">' + esc(String(slot.error).slice(0, 160)) + '</div>' : '') +
         '</div><div class="health-actions">' +
-          '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>' +
+          (consentMissing ? '<button class="btn sm" data-conn-health-grant="1">Concedi consenso salute</button>'
+            : '<button class="btn sm" data-conn-sync="garmin">Sincronizza</button>') +
           '<button class="btn sm ghost danger" data-conn-revoke="garmin">Scollega</button>' +
         '</div></div>';
     }
@@ -225,7 +229,7 @@
       '<div class="health-meta">Crea la <b>chiave personale</b> in ' +
         '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect → API personale</a> ' +
         '(gratuita, scade dopo 30–365 giorni) e incollala qui.</div>' +
-      '<div class="health-meta">Serve alle attività e alla salute del tuo account: Body Battery, stress, SpO2, idratazione e, se tracciato, il ciclo mestruale entrano nella scheda Salute con fonte Garmin e data. Le <b>sedute pianificate</b> partono dal calendario dell’app: dirette a Garmin se il collegamento lo consente, altrimenti tramite Intervals.icu.</div>' +
+      '<div class="health-meta">Serve alle attività e alla salute del tuo account: Body Battery, stress, SpO2, idratazione e, se tracciato, il ciclo mestruale entrano nella scheda Salute con fonte Garmin e data. Per la salute serve il consenso esplicito ai dati di salute (art. 9): senza, si importano solo le attività. Le <b>sedute pianificate</b> partono dal calendario dell’app: dirette a Garmin se il collegamento lo consente, altrimenti tramite Intervals.icu.</div>' +
       '</div><div class="health-actions connection-key">' +
         '<input class="input" id="connGarminKey" type="password" autocomplete="off" placeholder="chiave personale Garmin">' +
         '<button class="btn sm primary" data-conn-garmin-save="1">Collega</button>' +
@@ -710,11 +714,22 @@
       var garminField = X.byId('connGarminKey');
       var garminKey = garminField ? String(garminField.value || '').trim() : '';
       if (!garminKey) { X.toast('Incolla la chiave personale che trovi in Garmin Connect → API personale', true); return; }
-      api('POST', '/api/connections/authorize', {
-        provider: 'garmin',
-        apiKey: garminKey,
-        consent: true,
-        athleteId: cache.athleteId
+      /* Garmin importa anche dati di salute: prima il consenso esplicito
+         dell'atleta, poi la chiave. Senza consenso il server rifiuta. */
+      var garminMe = FC.getMe ? FC.getMe() : null;
+      var garminGrant = Promise.resolve();
+      if (garminMe && garminMe.healthConsent === false) {
+        garminGrant = api('POST', '/api/me/health-consent', { accept: true }).then(function (r) {
+          if (garminMe) garminMe.healthConsent = !!(r && r.consent && r.consent.granted);
+        });
+      }
+      garminGrant.then(function () {
+        return api('POST', '/api/connections/authorize', {
+          provider: 'garmin',
+          apiKey: garminKey,
+          consent: true,
+          athleteId: cache.athleteId
+        });
       }).then(function () {
         X.toast('Garmin collegato');
         cache.at = 0;

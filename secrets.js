@@ -11,16 +11,24 @@ const crypto = require('crypto');
 const PREFIX = 'fc1';
 const KEY_BYTES = 32;
 
+function parseKey(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return { key: null, error: '' };
+  if (/^[0-9a-f]{64}$/i.test(text)) {
+    return { key: Buffer.from(text, 'hex'), source: 'hex' };
+  }
+  const buffer = Buffer.from(text, 'base64');
+  if (buffer.length === KEY_BYTES) return { key: buffer, source: 'base64' };
+  return { key: null, error: 'FC_SECRET_KEY non valida: servono 32 byte (64 caratteri esadecimali oppure base64)' };
+}
+
 function keyFromEnv(env) {
   const source = env || process.env || {};
   const raw = String(source.FC_SECRET_KEY || '').trim();
   if (raw) {
-    if (/^[0-9a-f]{64}$/i.test(raw)) {
-      return { key: Buffer.from(raw, 'hex'), source: 'hex' };
-    }
-    const buffer = Buffer.from(raw, 'base64');
-    if (buffer.length === KEY_BYTES) return { key: buffer, source: 'base64' };
-    return { key: null, error: 'FC_SECRET_KEY non valida: servono 32 byte (64 caratteri esadecimali oppure base64)' };
+    const parsed = parseKey(raw);
+    if (parsed.key) return parsed;
+    return { key: null, error: parsed.error };
   }
   /* Ripiego: la chiave si deriva dalla chiave di servizio Supabase, che il
      server già possiede e che non esce mai dall'ambiente. Così la cifratura è
@@ -33,6 +41,23 @@ function keyFromEnv(env) {
     return { key: Buffer.from(derived), source: 'derived' };
   }
   return { key: null, error: 'FC_SECRET_KEY non impostata e nessuna chiave di servizio da cui derivarla' };
+}
+
+/* Chiavi con cui APRIRE: prima la corrente (quella con cui si sigilla), poi
+   eventuali chiavi precedenti in `FC_SECRET_KEY_PREVIOUS` (separate da virgola)
+   per completare una rotazione senza perdere i campi già sigillati. */
+function keysFromEnv(env) {
+  const primary = keyFromEnv(env);
+  const out = [];
+  if (primary.key) out.push(primary.key);
+  const source = env || process.env || {};
+  String(source.FC_SECRET_KEY_PREVIOUS || '').split(',').forEach(function (raw) {
+    const text = raw.trim();
+    if (!text) return;
+    const parsed = parseKey(text);
+    if (parsed.key) out.push(parsed.key);
+  });
+  return { keys: out, primary: primary };
 }
 
 function available(env) {
@@ -65,18 +90,19 @@ function open(blob, env) {
   if (!text) return '';
   const parts = text.split(':');
   if (parts.length !== 4 || parts[0] !== PREFIX) return '';
-  const { key } = keyFromEnv(env);
-  if (!key) return '';
-  try {
-    const iv = Buffer.from(parts[1], 'base64');
-    const tag = Buffer.from(parts[2], 'base64');
-    const data = Buffer.from(parts[3], 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
-  } catch (e) {
-    return '';
+  const keys = keysFromEnv(env).keys;
+  if (!keys.length) return '';
+  const iv = Buffer.from(parts[1], 'base64');
+  const tag = Buffer.from(parts[2], 'base64');
+  const data = Buffer.from(parts[3], 'base64');
+  for (let i = 0; i < keys.length; i += 1) {
+    try {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', keys[i], iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+    } catch (e) { /* provo la chiave successiva */ }
   }
+  return '';
 }
 
 function isSealed(value) {
@@ -104,11 +130,13 @@ function fingerprint(value, env) {
 /* Stato per il pannello Amministrazione. */
 function status(env) {
   const parsed = keyFromEnv(env);
+  const previous = keysFromEnv(env).keys.length - (parsed.key ? 1 : 0);
   return {
     configured: !!parsed.key,
     source: parsed.source || '',
     derived: parsed.source === 'derived',
     error: parsed.error || '',
+    previousKeys: Math.max(0, previous),
     algorithm: 'AES-256-GCM'
   };
 }
@@ -117,6 +145,7 @@ module.exports = {
   PREFIX,
   KEY_BYTES,
   keyFromEnv,
+  keysFromEnv,
   available,
   generateKey,
   seal,

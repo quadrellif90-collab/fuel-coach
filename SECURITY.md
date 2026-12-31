@@ -393,11 +393,22 @@ all'account, non alla sessione.
 dal processo — scrittura su Supabase, file locale, copia oraria, copia
 pre-ripristino, ripristino da snapshot — i campi clinici vengono sigillati con
 AES-256-GCM (`secrets.seal`) e sostituiti da `sealed_<campo>`; alla lettura si
-aprono in memoria. Campi protetti: `values`, `lab`, `note` degli esami;
-`doctor`, `place`, `outcome` delle visite; `note` degli infortuni; `name` degli
-allegati. **Limite dichiarato**: le misure numeriche (peso, sonno, BIA, FC a
-riposo) restano in chiaro, perché fabbisogni, radar e referti le leggono di
-continuo e cifrarle vorrebbe dire decifrare l'archivio a ogni richiesta.
+aprono in memoria. Campi protetti (dalla 5.202.0): `values`, `lab`, `note` degli
+esami; `doctor`, `place`, `outcome` delle visite; `note` degli infortuni; `name`,
+`date`, `note`, `lat`, `lon` degli allegati; `name`, `points` dei segmenti;
+`date`, `period`, `symptoms`, `temperature` del diario del ciclo; `date`, `note`
+e tutte le misure numeriche di `metrics` e `log` (peso, FC, pressione, HRV,
+saturazione, temperatura, sonno, recupero, strain, composizione corporea,
+glicemia, Body Battery, stress, idratazione, energia, dolori, aderenza); `date`,
+`site`, `label`, `value`, `unit`, `cm` delle misure corporee; `kind`, `date`,
+`note` e tutte le misure e i passi di `tests` (BIA e test di endurance); l'oggetto
+`menstrualCycle` importato da Garmin (blocco unico `sealed_menstrualCycle`).
+Restano in chiaro gli identificativi e i metadati di servizio (`id`, `at`, `by`,
+`source`, `syncedAt`, `author`, `createdAt`, `createdBy`), i conteggi, il peso e
+la composizione corporea del profilo (`athlete.weight`, `height`, `bodyFat`), il
+diario alimentare, le attività, le note, i messaggi e la memoria del coach.
+**Limite dichiarato**: la cifratura è campo per campo, non dell'intero documento;
+chi legge l'archivio vede comunque quali record esistono, le date e la struttura.
 
 Conseguenze operative, da non scoprire dopo:
 
@@ -405,10 +416,19 @@ Conseguenze operative, da non scoprire dopo:
   perde, i campi sigillati non si aprono più: vengono tolti e contati (`failed`),
   non inventati. Il pannello **Stato del sistema** dice se la cifratura è attiva
   e quanti campi risultano protetti.
+- **Rotazione**: `FC_SECRET_KEY` è la chiave corrente (con cui si sigilla);
+  `FC_SECRET_KEY_PREVIOUS` accetta una o più chiavi vecchie separate da virgola,
+  provate in apertura dopo la corrente. I campi sigillati con le vecchie si
+  leggono durante la rotazione e si riscrivono con la nuova al salvataggio
+  successivo; i segreti (token, chiavi, password hash) seguono la stessa regola
+  perché condividono `secrets.open`.
 - **Un backup contiene i campi cifrati**: è il motivo per cui esiste. Ripristinare
-  su un'altra installazione richiede la stessa chiave.
+  su un'altra installazione richiede la stessa chiave (o una di
+  `FC_SECRET_KEY_PREVIOUS`).
 - Senza chiave il programma funziona lo stesso, ma i campi restano in chiaro:
   la riga «Dati sanitari a riposo» diventa «attenzione», non «ok».
+- La matrice completa di dati, flussi, ruoli, log, backup e strumenti AI è in
+  `Docs/PROTEZIONE-DATI.md`.
 
 ## Tranche SEC-01..SEC-12 (15 dicembre 2026)
 

@@ -355,7 +355,9 @@ dati che sembrano sbagliati, accesso da revocare, password dimenticate).
 | `COMMERCIAL.md` | servizio a pagamento: cosa manca davvero |
 | `PILOT.md` | prova con atleti reali e criteri per fermarsi |
 | `DESIGN.md` | regole visive: colori, spazi, movimento, accessibilità |
-| `../ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale |
+| `../ROADMAP.md` | cosa è fatto, cosa è aperto e cosa è manuale (unica roadmap operativa) |
+| `BACKLOG-COMPLETAMENTO.md` | registro delle attività, delle evidenze e del lavoro manuale |
+| `RICONCILIAZIONE-ROADMAP.md` | classificazione, mappa ID e doppioni fra roadmap, piano e backlog |
 | `../WORKLOG.md` | stato e ripresa del lavoro |
 | `../LICENSE` | condizioni d'uso proprietarie |
 

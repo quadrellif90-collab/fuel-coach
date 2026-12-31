@@ -152,6 +152,23 @@ tecnica del backup, quindi **senza aprire il pannello di Render**:
 - Registro: nessun `login` fallito a raffica, nessun `client-error` nuovo.
 - Staff: nessun accesso attivo che non serva più.
 
+## Chiave di cifratura persa o da ruotare
+
+- **Ruotare**: imposta la nuova chiave in `FC_SECRET_KEY` e la vecchia in
+  `FC_SECRET_KEY_PREVIOUS` (anche più di una, separate da virgola). Riavvia:
+  il server apre con corrente e precedenti e riscrive con la corrente al
+  salvataggio successivo. Controlla **Stato del sistema** → «Dati sanitari a
+  riposo» e `GET /api/admin/system` (`crypto.sealed`); poi togli la precedente.
+- **Chiave persa o sbagliata**: senza la vecchia chiave i campi sigillati non
+  si aprono e `openState` li toglie dalla copia in memoria contandoli in
+  `failed` (la prova di ripristino li mostra). Un salvataggio successivo
+  scriverebbe lo stato senza quei campi: prima di fare scritture ripristina la
+  chiave giusta o una copia di sicurezza; non salvare con `failed > 0`.
+- **Senza chiave**: `FC_SECRET_KEY` mancante e `SUPABASE_SERVICE_KEY` corta
+  significano dati in chiaro; il pannello lo dice («non cifrati»).
+- Dettagli, elenco esatto dei campi cifrati e matrice dei flussi in
+  [PROTEZIONE-DATI.md](PROTEZIONE-DATI.md).
+
 ## Ambiente di prova
 
 Non esiste uno staging pubblico: si prova in locale con un archivio separato.
