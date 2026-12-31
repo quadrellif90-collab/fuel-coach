@@ -395,8 +395,8 @@ collegare i record e a contare la cancellazione.
 **Cosa resta in chiaro (limite dichiarato)**: il peso e la composizione corporea
 del profilo (`athlete.weight`, `height`, `bodyFat`, `sex`, `age`), il diario
 alimentare, l'idratazione, le attività, le note e i messaggi, la memoria del
-coach e gli altri dati non sanitari; le misure salvo quanto elencato sopra
-restano illeggibili senza chiave solo perché non sono cifrate. La cifratura è
+coach e gli altri dati non sanitari: le misure e i dati non elencati sopra
+restano in chiaro nell'archivio. La cifratura è
 campo per campo, non dell'intero documento: chi legge l'archivio vede comunque
 quali record esistono, la loro data e la loro struttura.
 
