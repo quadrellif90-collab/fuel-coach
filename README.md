@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.200.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.201.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -26,6 +26,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/API.md` | `Docs/` | le automazioni: token personale, `POST /api/ingest`, idempotenza, limiti, errori |
 | `Docs/BACKUP-INDIPENDENTE.md` | `Docs/` | backup indipendenti cifrati: strategia, destinazioni, chiavi, RPO/RTO, ripristino QA isolato e rollback |
 | `Docs/MONITORAGGIO-ESTERNO.md` | `Docs/` | monitoraggio esterno: configurazione, avvisi, soglie, deduplica, proposta per lo scheduler, prove e limiti |
+| `Docs/PROVA-MEMORIA.md` | `Docs/` | prova di memoria e CI: falso allarme RSS riprodotto, componenti misurate, soglie, referto e limiti |
 | `openapi.json` | radice | la specifica OpenAPI 3.1 di rotte pubbliche, ingest, MCP e OAuth, servita a `/openapi.json` |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |

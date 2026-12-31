@@ -931,6 +931,11 @@ La lacuna si vede da sola, con i campi in `GET /opsz` (pubblica):
 | `workMinutes` | età dell'ultimo giro di coda, promemoria e riepilogo concluso | se cresce oltre 25 minuti, il lavoro periodico non gira |
 | `memory` | memoria dell'istanza: `rssMb` e `heapUsedMb` in MB, `thresholdMb` 256, `over` e `warning` | oltre la soglia dichiarata di 256 MB l'avviso dice quanto pesa il processo: riavviare o profilare prima che il contenitore finisca la memoria |
 
+La prova automatica della memoria (`test/memory.test.js`, con il referto di
+`test/memory-probe.js`) separa heap usato dopo GC, memoria esterna, memoria
+nativa e capacità `heapTotal`; soglie, ragioni, riproduzione del falso allarme
+RSS e limiti della misura sono in [PROVA-MEMORIA.md](PROVA-MEMORIA.md).
+
 ## 15. Integrazioni e cifratura
 
 ### 15.1 La chiave dei segreti
