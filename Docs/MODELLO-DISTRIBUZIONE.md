@@ -355,8 +355,10 @@ Web Push reale e non è stata usata alcuna credenziale.
   destinatario autorizzato. Le credenziali non sono state chieste né usate in
   questo giro.
 
-L'esito della prova nella build di anteprima è registrato in
-[CHANGELOG.md](../CHANGELOG.md) e [WORKLOG.md](../WORKLOG.md).
+L'esito della prova nella build di anteprima è **superato**: il test è verde
+insieme alla suite Node e alla build Docker; l'esito è registrato anche in
+[CHANGELOG.md](../CHANGELOG.md) e [WORKLOG.md](../WORKLOG.md). Resta fermo il
+limite dichiarato sopra: nessuna consegna reale è stata fatta.
 
 ---
 
