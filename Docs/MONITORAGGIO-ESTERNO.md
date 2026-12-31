@@ -336,13 +336,15 @@ separata.
 - collegamenti statici: modulo, script, workflow, Dockerfile, documenti,
   versione e nota manuale di M1-03.
 
-Esito di questo giro: anteprima pubblicata, suite Node e build Docker verdi;
-commit di questo giro su `main`; Render è sospeso dal billing (`suspenders:
-["billing"]`) e `/healthz`, `/api/ping` e `/opsz` rispondono `503` «This
-service has been suspended»; produzione non raggiungibile (resta 5.187.0) e
-rilascio di 5.188.0–5.200.0 in attesa. Nessun deploy in produzione, nessun
-account nuovo, nessun servizio a pagamento attivato, nessuna notifica reale
-inviata fuori dalle prove locali.
+Esito di questo giro: anteprima pubblicata, suite Node e build Docker verdi (la
+build esegue sintassi, scansione dei segreti, registri, prova di ripristino e
+suite con soglia di copertura); commit `ab47c13` su `main`; verificato il
+31/12/2026 che Render ha il servizio sospeso dal billing (`suspenders:
+["billing"]`, aggiornato `2026-12-29T16:51:24.895201Z`) e che `/healthz`,
+`/api/ping` e `/opsz` rispondono `503` «This service has been suspended»;
+produzione non raggiungibile (resta 5.187.0) e rilascio di 5.188.0–5.200.0 in
+attesa. Nessun deploy in produzione, nessun account nuovo, nessun servizio a
+pagamento attivato, nessuna notifica reale inviata fuori dalle prove locali.
 
 ## 9. Decisioni richieste
 
