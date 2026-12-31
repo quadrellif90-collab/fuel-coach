@@ -1148,7 +1148,8 @@
     { id: 'ricette', label: 'Ricette' },
     { id: 'evidenze', label: 'Evidenze' },
     { id: 'analytics', label: 'Analytics' },
-    { id: 'integrazioni', label: 'Integrazioni' }
+    { id: 'integrazioni', label: 'Integrazioni' },
+    { id: 'assistenza', label: 'Assistenza' }
   ];
 
   var NAV_PRIMARY = {
@@ -1176,7 +1177,7 @@
       { label: 'Priorità', items: items.filter(function (item) { return priority.indexOf(item.id) >= 0; }) },
       { label: 'Libreria', items: inGroup(NAV_LIBRARY) },
       { label: 'Coordinamento', items: inGroup(['calendario', 'gruppi', 'comunicazioni']) },
-      { label: 'Sistema', items: inGroup(['analytics', 'integrazioni', 'admin']) }
+      { label: 'Sistema', items: inGroup(['assistenza', 'analytics', 'integrazioni', 'admin']) }
     ].filter(function (group) { return group.items.length; });
   }
 
@@ -1195,6 +1196,7 @@
     comunicazioni: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>',
     integrazioni: '<path d="M9 3v6M15 3v6"/><rect x="6" y="9" width="12" height="6" rx="2"/><path d="M9 15v6M15 15v6"/>',
     admin: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/>',
+    assistenza: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17.2" r=".8"/>',
     more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
   };
 
@@ -1282,7 +1284,7 @@
     if (shell) shell.style.gridTemplateColumns = staff ? '' : '1fr';
     if (window.FCTheme && S && S.settings && S.settings.theme) window.FCTheme.setPalette(S.settings.theme);
 
-    ['login', 'consenso', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'mio'].forEach(function (v) {
+    ['login', 'consenso', 'atleti', 'atleta', 'inbox', 'evidenze', 'schemi', 'alimenti', 'gruppi', 'ricette', 'calendario', 'comunicazioni', 'integrazioni', 'analytics', 'admin', 'assistenza', 'mio'].forEach(function (v) {
       var el = document.getElementById('view-' + v);
       if (el) el.classList.remove('on');
     });
@@ -1343,11 +1345,21 @@
     else if (UI.view === 'evidenze') { show('evidenze'); renderEvidence(); }
     else if (UI.view === 'gruppi') { show('gruppi'); renderGruppi(); }
     else if (UI.view === 'analytics') { show('analytics'); renderAnalytics(); }
+    else if (UI.view === 'assistenza') { show('assistenza'); renderAssistenza(); }
     else if (UI.view === 'atleta' && athlete()) { show('atleta'); renderAthletePage(); }
     else { UI.view = 'atleti'; show('atleti'); renderDashboard(); }
     syncNotifBatch();
   }
 
+
+  /* ===================== vista: assistenza ===================== */
+  function renderAssistenza() {
+    var host = $('#view-assistenza');
+    if (!host) return;
+    host.innerHTML = '<div class="page-head"><div><h1>Assistenza</h1>' +
+      '<p class="hint">FAQ, contatti e richieste di assistenza dell’installazione.</p></div></div>' +
+      (window.FCSupport ? window.FCSupport.staffScreen() : '<div class="empty-box">Centro assistenza non disponibile.</div>');
+  }
 
   /* ===================== vista: elenco atleti ===================== */
   function renderDashboard() {

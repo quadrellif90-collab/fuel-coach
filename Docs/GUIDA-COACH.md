@@ -72,7 +72,7 @@ la versione delle condizioni la fa ricomparire a tutti.
 | Salute | misure, esami, visite, infortuni, referti, **foto dei progressi** con data e nota (timeline e confronto di due foto), **misure corporee personalizzate** (vita, fianchi, torace, braccio, coscia, polpaccio o voce libera con unità e data, trend e differenza) e **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale, con fase e previsione indicative) | solo dopo il consenso; le foto sono allegati protetti visibili all’atleta e al suo staff; nessuna interpretazione clinica automatica e nessuna modifica automatica al piano |
 | Ricette | ricette con ingredienti e macro, modalità cucina passo per passo | — |
 | Messaggi | scrive al coach, al nutrizionista e al nutricoach, riceve le risposte | ogni messaggio dice chi lo ha scritto; le notifiche sono in app |
-| Profilo | dati, canali, **Avvisi su Telegram**, consenso, **feed del calendario**, **progressi condivisi**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
+| Profilo | dati, canali, **Avvisi su Telegram**, **centro assistenza**, consenso, **feed del calendario**, **progressi condivisi**, **stampa la settimana**, password, **installa l'app sul telefono**, esci | «Installa l'app»: su Android e desktop il pulsante quando il browser lo offre (altrimenti dice quale browser lo offre), su iPhone e iPad i passi di Safari; «Non ora» la rimanda di trenta giorni |
 
 **Progressi condivisi**: Profilo → *Progressi condivisi* → si scelgono le
 categorie da mostrare (peso, diario alimentare, costanza) e la durata (24 ore,
@@ -117,6 +117,8 @@ bot si preme Start. Il codice è monouso, scade dopo 15 minuti e il profilo
 mostra «Telegram collegato» con il nome; *Scollega* toglie la chat dall'atleta.
 Il campo a mano del chat id resta in Canali e notifiche come ripiego.
 
+**Assistenza**: dal Profilo dell'atleta o dal menu dello staff si apre il **centro assistenza** con le FAQ del proprio ruolo (accesso, diario, notifiche, backup, privacy), ricercabili e richiudibili; sotto ci sono i contatti scelti dall'amministratore e il modulo per inviare una richiesta con categoria, descrizione e consenso facoltativo ai soli dati tecnici (versione app, browser, schermo e sezione, mai peso, sonno o altri dati di salute). Le richieste si vedono solo da chi le invia e dallo staff autorizzato, con stato **Aperta** o **Chiusa** (lo staff autorizzato le chiude o riapre). Se non ci sono FAQ per il ruolo o contatti configurati, la schermata dice cosa manca: senza contatti l'amministratore può aggiungerli dallo stesso centro assistenza. Il canale umano, la persona responsabile e il tempo di risposta restano da concordare.
+
 ---
 
 ## 4. Consenso ai dati di salute (importante)
@@ -152,6 +154,7 @@ consenso, altrimenti il check-in non passa.
 - **Analytics** — numeri di utilizzo.
 - **Integrazioni** — servizi di allenamento e nutrizionali, con stato e costo.
 - **Canali** — email, Telegram, WhatsApp: prove di consegna e diagnostica.
+- **Assistenza** — FAQ per ruolo, contatti configurati dall'amministratore e richieste di assistenza (proprie e degli atleti per lo staff autorizzato) con stato aperta/chiusa.
 
 ---
 

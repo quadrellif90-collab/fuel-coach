@@ -1167,6 +1167,33 @@ manualmente il numero dello schema. Le chiavi di cifratura esterne restano
 necessarie per recuperare token e segreti TOTP, anche quando il JSON è integro.
 
 
+## Centro assistenza: contatti e richieste
+
+Il **centro assistenza** si apre dal menu dello staff (voce **Assistenza**) e, per
+l'atleta, dal Profilo. Contiene le FAQ brevi divise per ruolo nelle cinque
+categorie (accesso, diario, notifiche, backup, privacy), ricercabili e
+richiudibili; se non ce ne sono per il ruolo la schermata lo dice.
+
+L'**amministratore** imposta i contatti di assistenza dallo stesso centro
+assistenza: email, telefono, link (`https://` o `http://`), orari e nota. I
+campi vuoti si tolgono lasciandoli vuoti; un'email, un telefono o un link non
+valido non entra. I contatti sono visibili a tutto lo staff e agli atleti; se
+mancano, la schermata dice che nessun contatto è configurato. Li salva solo
+l'amministratore (`PUT /api/support/contacts`).
+
+Le **richieste** le invia l'atleta o lo staff con categoria, descrizione e un
+consenso facoltativo ai soli dati tecnici (versione dell'app, browser schermo
+e sezione; mai peso, sonno, HRV o altri dati di salute). Le vedono chi le
+invia e lo staff autorizzato (coach, nutrizionista, nutricoach,
+amministratore); l'atleta vede solo le proprie. Lo staff autorizzato le segna
+come **Chiuse** o le riapre (`PATCH /api/support/requests`), mentre il mittente
+ne vede lo stato. Le richieste stanno in `state.support` e vengono rimosse
+quando l'atleta viene cancellato; il registro annota `support.request-create`,
+`support.request-status` e `support.contacts` senza il testo della richiesta.
+Il canale umano, la persona responsabile e il tempo di risposta promesso
+restano decisioni del titolare (attività 30 del backlog): il centro assistenza
+li rende visibili quando configurati nei contatti, non li inventa.
+
 ## 4.12.0: diario, gara e pilota
 
 Inbox riunisce richieste aperte, messaggi, controlli in scadenza, errori noti

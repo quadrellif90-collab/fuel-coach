@@ -24,6 +24,7 @@ l'informativa che il titolare del trattamento deve fornire agli atleti.
 | Gamification | achievement ottenuti, streak consecutivi | stesso archivio |
 | Backup | esportazione JSON manuale, storico nel database e copia giornaliera nello Storage | file scaricato, tabella `fuel_state_history`, bucket privato `fuel-backups` |
 | Registro operazioni | chi ha fatto cosa e quando (accessi, password, ripristini, impostazioni) | stesso archivio, visibile solo all'amministratore |
+| Richieste di assistenza | categoria, descrizione libera, stato aperta/chiusa, autore e, solo con consenso, dati tecnici (versione app, browser, schermo e sezione) | stesso archivio (`state.support`), visibile a chi invia e allo staff autorizzato; nessun dato di salute viene aggiunto d'ufficio |
 
 Alcune categorie rientrano nei **dati particolari** dell'art. 9 GDPR: il
 trattamento richiede base giuridica adeguata e consenso esplicito quando previsto.
@@ -104,6 +105,13 @@ trattamento richiede base giuridica adeguata e consenso esplicito quando previst
 - Lo stato resta finché il titolare non lo elimina.
 - Eliminare un atleta dall'app rimuove i suoi dati dallo stato condiviso; le
   copie di sicurezza già esportate restano dove sono state salvate.
+- Le richieste di assistenza inviate da un atleta vengono rimosse con lui
+  (`privacy.js`, `cleanupRemovedAthletes`, `/api/me/erasure`) e il registro
+  `support.*` non conserva il testo della richiesta. Il testo libero scritto
+  dal mittente può contenere dati di salute scelti da lui: i dati tecnici
+  allegati sono facoltativi e non includono peso, sonno o HRV.
+- I contatti di assistenza configurati dall'amministratore (email, telefono,
+  link, orari, nota) stanno in `state.support.contacts` e non sono segreti.
 - Gli snapshot di backup su Supabase (`fuel_state_history`) si conservano per il
   periodo configurato (14 giorni in partenza, con un tetto di 200 copie), poi
   vengono rimossi automaticamente dal server.

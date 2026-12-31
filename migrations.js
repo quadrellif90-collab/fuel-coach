@@ -3,6 +3,7 @@
 /* Le migrazioni sono additive e conservano i campi che non conoscono: client
    vecchi e server nuovi possono convivere senza perdere dati. */
 const access = require('./access.js');
+const supportBook = require('./support.js');
 const CURRENT_SCHEMA_VERSION = 18;
 
 function migrateState(input) {
@@ -253,6 +254,9 @@ function migrateState(input) {
     if (!a.weightGoal) a.weightGoal = null;
   });
   state.settings = access.normalizeSettings(state.settings);
+  /* Centro assistenza: contatti scelti dall'amministratore e richieste.
+     Additivo e idempotente, un archivio che non ce l'ha lo riceve vuoto. */
+  state.support = supportBook.normalizeSupport(state.support);
   /* Dal 4.44.49 la tavolozza è panna, rosso e blu notte. Una tavolozza che
      nessuno ha mai toccato (quella predefinita di prima) si porta alla nuova
      una volta sola; una scelta dall'amministratore resta com'è. */

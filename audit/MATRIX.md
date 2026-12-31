@@ -233,6 +233,8 @@ fiducia.
 | /api/barcode | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | lettura di un codice a barre | — |
 | /api/coaching | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | riepilogo del rapporto di coaching | — |
 | /api/coaching/* | — | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | richieste, carburante, coda, allergeni, equivalenze | — |
+| /api/support | GET | 401 | 200 | 200 | 200 | 200 | 200 | 200 | 200 | FAQ filtrate per ruolo, contatti scelti dall’amministratore e richieste visibili al mittente o allo staff; senza sessione `401`, archivio non pronto `409` | test/support-http.test.js · «HTTP: il centro assistenza rispetta ruoli, contatti, richieste, stato e cancellazione» |
+| /api/support/* | PUT, POST, PATCH | 401 | 200/400/403/404/503 | 200/400/403/404/503 | 200/400/403/404/503 | 200/400/403/404/503 | 200/400/403/404/503 | 200/400/403/503 | 200/400/403/503 | l’amministratore imposta i contatti (`PUT`, `403` agli altri, `400` se email, telefono o link non validi); qualsiasi persona con sessione invia una richiesta (`POST`, `400` per categoria, descrizione o consenso non validi, `409` al limite o archivio non pronto, `503` con ripristino) con dati tecnici facoltativi senza dati di salute; solo lo staff autorizzato cambia lo stato aperta/chiusa (`PATCH`, `403` all’atleta, `400` stato non valido, `404` richiesta assente); il mittente vede solo le proprie richieste | test/support-http.test.js · «HTTP: il centro assistenza rispetta ruoli, contatti, richieste, stato e cancellazione» |
 
 ## Come si aggiorna questa matrice
 

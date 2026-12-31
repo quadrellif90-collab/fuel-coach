@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.206.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.207.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -123,6 +123,9 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `extras-governance.js` — governo dell'app: account staff e, per l'amministratore, **se** ognuno ha collegato il proprio assistente (senza chiavi né modelli)
 - `share.js` — condivisione verso l'app: legge titolo, testo e link dai parametri, li limita e scarta i link non http/https; bozze da verificare (nota, ricetta, alimento) con la chiave della persona (`ownerKeyOf`), `draftOf`, `visibleDrafts` e `confirmDraft`
 - `extras-share.js` — il riquadro di ciò che è stato condiviso dal browser: «Copia il testo», tipo di bozza e «Crea bozza da verificare»; l'elenco «Bozze da verificare» con «Conferma» e «Scarta»; la condivisione non registra niente da sola (UX-10)
+- `support.js` — centro assistenza: categorie (accesso, diario, notifiche, backup, privacy), FAQ brevi filtrate per ruolo e ricerca, contatti scelti dall'amministratore con validazione, richieste con categoria, descrizione e consenso facoltativo ai soli dati tecnici (versione app, browser, schermo e sezione; mai peso, sonno, HRV o altri dati di salute), stato aperta/chiusa, visibilità per mittente e staff e rimozione con l'atleta cancellato
+- `routes/support.js` — rotte del centro assistenza: `GET /api/support` (FAQ del ruolo, contatti e richieste visibili), `PUT /api/support/contacts` (solo amministratore), `POST /api/support/requests` (qualsiasi sessione), `PATCH /api/support/requests` (solo staff autorizzato); registro `support.*` senza descrizione né contenuti sanitari
+- `extras-support.js` — schermata «Assistenza» raggiungibile dal Profilo dell'atleta e dal menu dello staff: ricerca e FAQ richiudibili, contatti configurati, modulo della richiesta con consenso ai soli dati tecnici, elenco delle richieste con stato e modulo dei contatti per l'amministratore
 - `migrations.js` — migrazioni additive e versionate dello stato (schema v18)
 - `data.js` — alimenti, schemi e atleti dimostrativi (dati fittizi)
 - `supabase/schema.sql` — tabelle dell'archivio persistente e dello storico
@@ -165,6 +168,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Backup indipendenti cifrati**: `backup-kit.js` e `scripts/independent-backup.js` preparano un artefatto cifrato unico con tre sezioni separate — archivio (`database`), file degli allegati (`files`) e configurazione di ripristino (`config`) — con AES-256-GCM, chiave derivata da passphrase con scrypt e HKDF, impronte SHA-256 e verifica di coerenza database ↔ file. La destinazione già autorizzata è GitHub (workflow `.github/workflows/backup.yml`, artifact con conservazione 30 giorni, avvio manuale finché le Actions sono spente); altre destinazioni sono opzioni con requisiti in `Docs/BACKUP-INDIPENDENTE.md`, senza creare account. Il ripristino in una cartella QA isolata rifiuta la produzione, salva una copia pre-ripristino per il rollback e avvia l'istanza con gli allegati su disco; RPO 24 ore e RTO 60 minuti (QA) / 2 ore (produzione) sono proposti da approvare
 - **Monitoraggio esterno**: `monitor.js` e `scripts/monitor-external.js` (workflow `.github/workflows/monitor.yml`, avvio manuale finché la pianificazione è commentata) leggono solo le rotte pubbliche `/healthz`, `/readyz` e `/opsz` e, se richiesto, l'ultima esecuzione del workflow di backup. Rilevano servizio non raggiungibile o non pronto, lavoro periodico fermo o non eseguito, backup mancante o troppo vecchio, deploy non allineato alla versione attesa e riavvio inatteso; mandano avvisi su webhook o Telegram se configurati (altrimenti il job fallito e il riepilogo sono il segnale), con deduplica, promemoria e recupero. Nessun dato personale né segreto nei messaggi; nessun account nuovo né servizio a pagamento attivato. Configurazione, soglie, proposta per lo scheduler e limiti in `Docs/MONITORAGGIO-ESTERNO.md`
 - **Backup**: esportazione/importazione stato JSON
+- **Centro assistenza**: schermata «Assistenza» dal Profilo dell'atleta e dal menu dello staff, con FAQ per ruolo nelle cinque categorie (accesso, diario, notifiche, backup, privacy) ricercabili e richiudibili, contatti configurati dall'amministratore, modulo di richiesta con categoria, descrizione e consenso facoltativo ai soli dati tecnici (versione app, browser, schermo e sezione; mai peso, sonno, HRV o altri dati di salute) ed elenco delle richieste visibili a chi le invia e allo staff autorizzato con stato aperta/chiusa. Se FAQ o contatti mancano la schermata dice cosa manca; le richieste stanno nell'archivio (`state.support`) e spariscono con l'atleta cancellato
 
 ### Viste atleta
 - **Oggi**: box per calorie, idratazione, peso, recupero, allenamenti, messaggi e ricette
@@ -177,7 +181,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - **Salute**: check-in (peso, energia, sonno, FC a riposo, HRV, dolori), **prontezza** sulla baseline personale (HRV, FC a riposo, sonno e check-in confrontati con gli ultimi 30 giorni, con i singoli componenti e i dati mancanti dichiarati, in Salute e in Oggi; non è una diagnosi e non modifica piano né diario), **foto dei progressi** con data e nota (timeline e confronto di due foto; dati di salute con consenso, allegati protetti visibili solo all’atleta e al suo staff), **misure corporee personalizzate** (circonferenze come vita, fianchi, torace, braccio, coscia e polpaccio o voce libera, con unità cm/in e data, trend e differenza in cm senza interpretazioni cliniche automatiche), **diario del ciclo** facoltativo (mestruazioni, sintomi e temperatura basale con consenso ai dati di salute; fase, prossimo periodo e finestra fertile indicativa come stime dichiarate, senza diagnosi e senza modifiche automatiche al piano), BIA e test in sola lettura, traguardi
 - **Ricette**: assegnate dal coach, catalogo e personali, con generatore dal pasto e modalità cucina passo per passo (ingredienti porzionati, timer, avanzamento; funziona senza rete dopo la prima apertura)
 - **Messaggi**: thread con il coach e il nutrizionista, scelta del destinatario, notifiche, canali e suoni
-- **Profilo**: dati, canali, **Avvisi su Telegram**, **sfide del gruppo** con regola e classifica (solo proprie sfide e soli nomi e punteggi), **progressi condivisi** (link o codice a scadenza con le categorie scelte — peso, diario o costanza — in sola lettura e revoca immediata), password, uscita
+- **Profilo**: dati, canali, **Avvisi su Telegram**, **centro assistenza** (FAQ per ruolo, contatti e richieste), **sfide del gruppo** con regola e classifica (solo proprie sfide e soli nomi e punteggi), **progressi condivisi** (link o codice a scadenza con le categorie scelte — peso, diario o costanza — in sola lettura e revoca immediata), password, uscita
 - **Primo accesso guidato**: `coaching.onboardingSteps` dice cosa manca in tre passi (peso e fabbisogno, obiettivo, avvisi nell’app con Telegram se collegato) senza bloccare nessuno
 
 ### Assistente AI e conti del giorno
@@ -533,6 +537,12 @@ lasciarlo credere. La matrice di dati e flussi è in
 - `GET /api/invite/:token` · `POST /api/invite/:token` — pagina pubblica del link: dice atleta, nome utente e se il profilo è da completare (`newProfile`); il POST con `password` (e `name` alla creazione) imposta la password, crea l'accesso se mancava, chiude gli altri inviti aperti e le sessioni vecchie. Il link è monouso e nell'archivio resta solo l'impronta del token
 - `GET /api/invites?athleteId=` · `POST /api/invites/revoke` — gli inviti di un atleta e la revoca
 
+### Centro assistenza
+- `GET /api/support` — FAQ filtrate per ruolo, contatti di assistenza e richieste visibili (le proprie per l'atleta, tutte per lo staff autorizzato); `409` se l'archivio non è pronto
+- `PUT /api/support/contacts` — contatti di assistenza (email, telefono, link, orari, nota) impostati dal solo amministratore, con validazione
+- `POST /api/support/requests` — richiesta di atleta o staff con categoria, descrizione e consenso facoltativo ai soli dati tecnici; `400` su dati non validi, `409` al limite o archivio non pronto
+- `PATCH /api/support/requests` — stato `open`/`closed` cambiato dal solo staff autorizzato (`403` all'atleta, `404` se la richiesta non c'è)
+
 ### Backup
 - `POST /api/backup/export` — esporta stato
 - `POST /api/backup/import` — importa stato
@@ -577,7 +587,7 @@ Dataset alimentare, migrazioni dello schema (v1→v18), parser di attività (TCX
 - L'inbox e la scheda progressi mostrano i dati dei check-in senza sostituire la valutazione professionale.
 - Le password atleta sono generate dal server e possono essere modificate dall'atleta o rigenerate dal coach dalla scheda atleta.
 
-Su telefono la barra laterale è sostituita dalla navigazione in basso e dal menu **Altro**, che contiene archivio e versione, backup, password ed esci.
+Su telefono la barra laterale è sostituita dalla navigazione in basso e dal menu **Altro**, che contiene centro assistenza, archivio e versione, backup, password ed esci.
 
 ## Limiti e responsabilità
 

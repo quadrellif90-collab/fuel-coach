@@ -183,6 +183,7 @@
     { id: 'settimana', label: 'Settimana', icon: '<path d="M4 20V12M10 20V6M16 20v-9M22 20H2"/>' },
     { id: 'ricette', label: 'Ricette', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
     { id: 'messaggi', label: 'Messaggi', icon: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/>' },
+    { id: 'assistenza', label: 'Assistenza', icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17.2" r=".8"/>' },
     { id: 'profilo', label: 'Profilo', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' }
   ];
 
@@ -288,6 +289,7 @@
     else if (view.tab === 'salute') body = tabSalute(a);
     else if (view.tab === 'ricette') body = tabRicette(a);
     else if (view.tab === 'messaggi') body = tabMessaggi(a);
+    else if (view.tab === 'assistenza') body = window.FCSupport ? window.FCSupport.athleteScreen(a) : '<div class="empty-box">Centro assistenza non disponibile.</div>';
     else if (view.tab === 'profilo') body = tabProfilo(a);
     else body = tabOggi(a);
 
@@ -325,6 +327,7 @@
       salute: ['La tua salute', 'Misurazioni, esami e controlli: segui i dati nel tempo.'],
       ricette: ['Le tue ricette', 'Idee e porzioni per mettere in pratica il piano.'],
       messaggi: ['Parla con il coach', 'Aggiornamenti e indicazioni per il tuo percorso.'],
+      assistenza: ['Assistenza', 'FAQ, contatti e richieste per il tuo account.'],
       profilo: ['Profilo e preferenze', 'Personalizza l’esperienza e gestisci i tuoi collegamenti.']
     }[view.tab];
     var intro = context ? '<div class="athlete-intro"><p class="eyebrow">Il tuo percorso</p><h1>' + context[0] + '</h1><p>' + context[1] + '</p></div>' : '';
@@ -2611,6 +2614,9 @@
         '<button class="btn ghost danger" data-x-logout="1">Esci</button>' +
       '</div></section>';
     return '<div class="profile-view">' + profile +
+      '<section class="card profile-card" id="xSupportCard"><div class="card-head"><div><h2>Assistenza</h2>' +
+        '<div class="hint">Domande frequenti, contatti dello staff e richieste.</div></div></div>' +
+        '<div class="profile-actions"><button class="btn" data-x-tab="assistenza">Apri il centro assistenza</button></div></section>' +
       (window.FCMessages ? window.FCMessages.settingsCard(a) : '') +
       telegramCard(a) +
       calendarFeedCard() +

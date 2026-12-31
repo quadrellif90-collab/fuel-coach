@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Fuel Coach API",
-    "version": "5.206.0",
+    "version": "5.207.0",
     "summary": "Rotte pubbliche, scritture esterne e server MCP di Fuel Coach",
     "description": "Specifica OpenAPI 3.1 delle rotte pubbliche, dell’ingest con token personale, del server MCP con OAuth 2.1 e delle scritture esterne. Le scritture esterne (POST /api/ingest e gli strumenti MCP di scrittura) accettano una chiave di idempotenza: un ritentativo con la stessa chiave e lo stesso contenuto non duplica la scrittura e restituisce l’esito già registrato; il registro delle operazioni ne riporta chiave ed esito. I limiti sono descritti nelle singole operazioni e riepilogati in x-limits.",
     "contact": {
@@ -209,7 +209,7 @@
                     "summary": "Licenza proprietaria",
                     "value": {
                       "software": "Fuel Coach",
-                      "version": "5.206.0",
+                      "version": "5.207.0",
                       "license": "Proprietary",
                       "holder": "Francesco Quadrelli",
                       "year": 2026,
@@ -245,7 +245,7 @@
                     "summary": "Risposta di ping",
                     "value": {
                       "ok": true,
-                      "version": "5.206.0",
+                      "version": "5.207.0",
                       "time": 1767225600000
                     }
                   }
@@ -344,7 +344,7 @@
                     "summary": "Archivio pronto",
                     "value": {
                       "ok": true,
-                      "version": "5.206.0",
+                      "version": "5.207.0",
                       "ready": true
                     }
                   }
@@ -751,7 +751,7 @@
                         },
                         "serverInfo": {
                           "name": "fuel-coach",
-                          "version": "5.206.0"
+                          "version": "5.207.0"
                         },
                         "instructions": "Accesso limitato agli scope di questo atleta. Le scritture sono richieste da confermare nell’app: senza conferma non cambiano diario, ricette, piano o piano gara."
                       }

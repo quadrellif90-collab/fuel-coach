@@ -8,6 +8,8 @@ Aggiornamento 5.205.0: registro delle formule e fixture **solo sintetiche** pron
 
 Aggiornamento 5.206.0: documento decisionale sul modello di distribuzione ([MODELLO-DISTRIBUZIONE.md](MODELLO-DISTRIBUZIONE.md)) con sintesi senza duplicati di M2-04, M3-06, M4-04, M5-01/M15-05, M5-02, M5-04, M5-05 e M15-04, opzioni A/B/C, costi, rischi e decisioni D-DIST-01–D-DIST-12 per il proprietario; verifica di consegna email/notifiche in ambiente di test con fornitori simulati (`test/distribution-delivery.test.js`). Nessuna decisione registrata, nessuna riscrittura del database, nessun pagamento/SLA/supporto implementato e nessuna comunicazione reale inviata; gli esiti delle attività collegate restano invariati.
 
+Aggiornamento 5.207.0: centro assistenza in app (`support.js`, `routes/support.js`, `extras-support.js`): FAQ per ruolo nelle cinque categorie ricercabili e richiudibili, contatti configurati dall'amministratore, modulo di richiesta con categoria, descrizione e consenso facoltativo ai soli dati tecnici (senza dati di salute), richieste visibili al mittente e allo staff autorizzato con stato aperta/chiusa e rimozione con l'atleta cancellato. L'attività 30 resta **aperta**: restano da decidere e provare il canale umano, la persona responsabile e il tempo di risposta; il centro assistenza li può mostrare nei contatti ma non li inventa.
+
 ## 1. Esito per attività (01–42)
 
 | ID | Attività | Esito | Evidenza / residuo |
@@ -41,7 +43,7 @@ Aggiornamento 5.206.0: documento decisionale sul modello di distribuzione ([MODE
 | 27 | Applicare un piano collettivo con eccezioni | completato e verificato | `/api/groups/plan`, UI, `test/group-plan.test.js` |
 | 28 | Consegnare flussi chef e buffet | aperto | lista spesa aggregata gruppo/chef fatta (`test/group-shopping.test.js`); mancano vista chef e flusso buffet |
 | 29 | Rendere il percorso guidato misurabile | implementato ma non verificato | focus, progresso e medaglie (`test/focus-medals.test.js`); manca la prova di completamento/ripresa/cambio focus nel pilota |
-| 30 | Offrire guida e passaggio a supporto umano | aperto | guide presenti (`GUIDA-COACH.md`, `RUNBOOK.md`, `SENZA-EMAIL.md`); mancano help contestuale/FAQ, canale, responsabile e tempo di risposta |
+| 30 | Offrire guida e passaggio a supporto umano | aperto | guide (`GUIDA-COACH.md`, `RUNBOOK.md`, `SENZA-EMAIL.md`) e centro assistenza in app con FAQ per ruolo, contatti configurabili e richieste con stato (`test/support.test.js`, `test/support-http.test.js`, `test/support-ui.test.js`); mancano canale, responsabile e tempo di risposta concordati |
 | 31 | Evolvere l'assistente AI con contesto autorizzato | implementato ma non verificato | ambiti, proposte, conferma, conflitti, memoria, pasti e ricette da foto, lettura seduta (`test/ai*.test.js`, `test/meal-estimate.test.js`, `test/recipe-photo-ai.test.js`); manca la prova con provider reale |
 | 32 | Collaudare notifiche, inviti e recupero account | implementato ma non verificato | `mailer.js`, `channels.js`, `push.js`, inviti, passkey e recupero con test; manca la consegna reale su destinatario autorizzato e iOS/Android |
 | 33 | Rendere verificabile l'allineamento dei servizi | aperto | `scripts/sync-status.js` esiste; mancano chiavi, registro live e prova di divergenza |
@@ -75,7 +77,7 @@ Aggiornamento 5.206.0: documento decisionale sul modello di distribuzione ([MODE
 | 26 | bloccato da decisione | P2 | Titolare | Gruppi, assegnazioni e isolamento atleta esistono | Scegliere il confine installazione/cliente; per SaaS provare isolamento e sostituzione membro | M2-04; M5-01; 02; 37 |
 | 28 | aperto | P2 | Titolare con Responsabile nutrizionale e Dev | Lista spesa aggregata gruppo/chef con allergeni già coperta | Vista chef con quantità, ricette, varianti e allergeni; flusso buffet e ritorno al Diario; prova da telefono | 16; 27 |
 | 29 | implementato ma non verificato | P1 | Titolare con Dev | Focus, progresso, medaglie e dati mancanti con test | Prova di completamento, ripresa e cambio focus nel pilota | 12; 14; 38 |
-| 30 | aperto | P1 | Titolare (canale/SLA) con Dev | Guide e help contestuale/FAQ da completare | Canale, persona responsabile e tempo di risposta; prova richiesta, risposta e chiusura | 24; 29; 38 |
+| 30 | aperto | P1 | Titolare (canale/SLA) con Dev | FAQ per ruolo, ricerca, contatti e richieste con stato in app (`test/support.test.js`, `test/support-http.test.js`, `test/support-ui.test.js`) | Canale, persona responsabile e tempo di risposta; prova richiesta, risposta e chiusura | 24; 29; 38 |
 | 31 | implementato ma non verificato | P1 | Dev con Titolare (provider/costi) | Ambiti, proposte, conferma, rifiuto, conflitti, memoria e lettura seduta con test | Provider reale con due atleti/ruoli; lingua, costi, fallback e consenso registrati | 11; 12; 30; 36 |
 | 32 | implementato ma non verificato | P0 | Titolare con Operations e QA | Inviti, logout, recupero, revoca, preferenze, quiet hours, deduplica e Web Push con test | Consegna reale su destinatario QA autorizzato; iOS/Android e canale mancante | 02; 36; M3-06 |
 | 33 | aperto | P1 | Operations con Titolare (chiavi) | `scripts/sync-status.js` come base | Registro unico con commit desktop/GitHub, Render, schema Supabase, domini, Resend e FreeMilk; prova di divergenza | 34; chiavi di lettura |

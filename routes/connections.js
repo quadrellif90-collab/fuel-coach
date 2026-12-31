@@ -1657,6 +1657,8 @@ async function handle(ctx) {
     state.athletes = state.athletes.filter(function (a) { return a.id !== target.id; });
     if (state.auth) delete state.auth[target.id];
     state.invites = (state.invites || []).filter(function (inv) { return inv.athleteId !== target.id; });
+    /* Le richieste di assistenza dell’atleta spariscono con lui. */
+    require('../support.js').removeForAthlete(state, target.id);
     /* Gli accessi per assistenti e le richieste in attesa seguono l'atleta:
        senza, un token cancellato potrebbe ancora leggere dopo la cancellazione. */
     state.assistantAccesses = (state.assistantAccesses || []).filter(function (row) { return !row || row.athleteId !== target.id; });

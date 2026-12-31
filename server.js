@@ -40,6 +40,7 @@ const progressShareBook = require('./progress-share.js');
 const commsBook = require('./comms.js');
 const staffBook = require('./staff.js');
 const privacyBook = require('./privacy.js');
+const supportBook = require('./support.js');
 const drillBook = require('./restore-drill.js');
 const engagementBook = require('./engagement.js');
 const adaptationBook = require('./adaptation.js');
@@ -68,12 +69,13 @@ const operationalDayBook = require('./operational-day.js');
 /* Passkey, rotte pubbliche e cifratura dei dati sanitari a riposo. */
 const passkeyRoutes = require('./routes/passkeys.js');
 const publicRoutes = require('./routes/public.js');
+const supportRoutes = require('./routes/support.js');
 const fieldcrypto = require('./fieldcrypto.js');
 const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.206.0';
+let APP_VERSION = '5.207.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -3985,6 +3987,8 @@ function cleanupRemovedAthletes(previous) {
     /* Anche le condivisioni in sola lettura dei progressi spariscono con lui. */
     state.progressShares = (Array.isArray(state.progressShares) ? state.progressShares : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
+    /* Le richieste di assistenza dell’atleta spariscono con lui. */
+    supportBook.removeForAthlete(state, athlete.id);
     /* Gli accessi per assistenti, le loro richieste e i codici OAuth seguono l'atleta. */
     state.assistantAccesses = (Array.isArray(state.assistantAccesses) ? state.assistantAccesses : [])
       .filter(function (row) { return !row || row.athleteId !== athlete.id; });
@@ -5656,6 +5660,7 @@ async function api(req, res, pathname, searchParams) {
   if (await equipmentRoutes.handle(moduleCtx)) return true;
   if (await planningRoutes.handle(moduleCtx)) return true;
   if (await connectionRoutes.handle(moduleCtx)) return true;
+  if (await supportRoutes.handle(moduleCtx)) return true;
 
   /* ==================== inviti: dallo staff all'atleta ==================== */
   /* Lo staff invita: coach, nutrizionista, nutricoach e amministratore creano
@@ -10618,6 +10623,8 @@ const STATIC = {
   '/extras-radar.js': ['extras-radar.js', 'application/javascript; charset=utf-8'],
   '/timeline.js': ['timeline.js', 'application/javascript; charset=utf-8'],
   '/extras-timeline.js': ['extras-timeline.js', 'application/javascript; charset=utf-8'],
+  /* Centro assistenza: FAQ, contatti e richieste per atleta e staff. */
+  '/extras-support.js': ['extras-support.js', 'application/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/json; charset=utf-8'],
   /* I termini della licenza si leggono anche dal sito: l'intestazione
      X-License rimanda qui. */

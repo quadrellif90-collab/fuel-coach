@@ -5,6 +5,7 @@
    server. Nessuna password o impronta di sessione esce nell'esportazione. */
 
 const crypto = require('crypto');
+const supportBook = require('./support.js');
 
 const EXPORT_FORMAT = 'fuel-coach-export';
 const HEALTH_CONSENT = 'health-data';
@@ -107,7 +108,8 @@ function collectDeletion(state, athleteId) {
     attachments: count(athlete.attachments),
     tests: count(athlete.tests),
     recipes: count(athlete.recipes),
-    progressShares: (Array.isArray(state.progressShares) ? state.progressShares : []).filter(function (row) { return row && row.athleteId === id; }).length
+    progressShares: (Array.isArray(state.progressShares) ? state.progressShares : []).filter(function (row) { return row && row.athleteId === id; }).length,
+    supportRequests: (state.support && Array.isArray(state.support.requests) ? state.support.requests : []).filter(function (row) { return row && row.athleteId === id; }).length
   };
   return { athlete: athlete, counts: counts };
 }
@@ -133,6 +135,8 @@ function removeAthlete(state, athleteId, options) {
   });
   if (Array.isArray(state.idempotency)) state.idempotency = state.idempotency.filter(function (row) { return !row || row.athleteId !== id; });
   if (Array.isArray(state.progressShares)) state.progressShares = state.progressShares.filter(function (row) { return !row || row.athleteId !== id; });
+  /* Le richieste di assistenza del mittente seguono l'atleta cancellato. */
+  supportBook.removeForAthlete(state, id);
   if (Array.isArray(state.notifications)) state.notifications = state.notifications.filter(function (n) { return !n || n.to !== id; });
   if (Array.isArray(state.groups)) {
     state.groups.forEach(function (group) {
@@ -163,7 +167,7 @@ function removeAthlete(state, athleteId, options) {
   if (!Array.isArray(state.deletions)) state.deletions = [];
   state.deletions.push(receipt);
   if (state.deletions.length > 500) state.deletions = state.deletions.slice(-500);
-  return { receipt: receipt, attachments: Array.isArray(athlete.attachments) ? athlete.attachments : [] };
+  return { receipt: receipt, athlete: athlete, attachments: Array.isArray(athlete.attachments) ? athlete.attachments : [] };
 }
 
 /* Cancellazione e ripristini: una richiesta di cancellazione non deve poter
