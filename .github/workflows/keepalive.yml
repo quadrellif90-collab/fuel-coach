@@ -1,23 +1,27 @@
 name: Keepalive
 
-# Non parte da solo. Girava ogni dieci minuti e ogni corsa veniva rifiutata per
-# la fatturazione: erano circa 144 email al giorno. La sveglia non serve più:
-# il health check di Render chiama `/readyz` ogni pochi secondi e `/readyz` fa
-# partire il lavoro periodico. SITE_URL è facoltativo; con CRON_SECRET la coda
-# parte subito, senza il segreto si usa `/api/ping`. Da avviare a mano
-# (Actions → Keepalive → Run workflow) solo se serve una sveglia esplicita.
-# Il job è spento (`if: false`): Render è sospeso, così nessuna corsa lo chiama
-# invano. Per riaccenderlo basta togliere la riga `if: false`.
+# Sveglia diurna di fuel-coach (piano Free di Render: si spegne dopo 15 minuti
+# senza richieste). Piano A: sveglio 11 ore al giorno, 08:00–19:00 ora italiana
+# d'inverno (07:00–17:55 UTC; d'estate slitta di un'ora: 09:00–20:00).
+# ~346 h/mese delle 750 gratuite del workspace (condivise con pedale-bellariese
+# e health-athlete-ai-hub). SITE_URL è facoltativo; con CRON_SECRET la coda
+# parte subito, senza il segreto si usa `/api/ping`. Avviabile anche a mano
+# (Actions → Keepalive → Run workflow).
 
 on:
+  schedule:
+    - cron: "*/5 7-17 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: keepalive-fuel-coach
+  cancel-in-progress: true
+
 jobs:
   ping:
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -33,8 +37,7 @@ jobs:
           else
             # Senza segreto il ping pubblico fa lo stesso coda, promemoria,
             # scadenze e riepilogo: una corsa verde è meglio di un errore
-            # ogni dieci minuti.
+            # ogni cinque minuti.
             curl -fsS --max-time 90 "$site/api/ping"
             echo '::warning::CRON_SECRET non impostata: uso /api/ping invece di /api/cron/tick.'
           fi
-
