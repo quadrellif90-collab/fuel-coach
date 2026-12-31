@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.201.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.202.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -27,6 +27,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/BACKUP-INDIPENDENTE.md` | `Docs/` | backup indipendenti cifrati: strategia, destinazioni, chiavi, RPO/RTO, ripristino QA isolato e rollback |
 | `Docs/MONITORAGGIO-ESTERNO.md` | `Docs/` | monitoraggio esterno: configurazione, avvisi, soglie, deduplica, proposta per lo scheduler, prove e limiti |
 | `Docs/PROVA-MEMORIA.md` | `Docs/` | prova di memoria e CI: falso allarme RSS riprodotto, componenti misurate, soglie, referto e limiti |
+| `Docs/PROTEZIONE-DATI.md` | `Docs/` | matrice dei dati e dei flussi: finalità, dove vivono, ruoli, cifratura, destinatari, log, backup, AI, RLS e verifica |
 | `openapi.json` | radice | la specifica OpenAPI 3.1 di rotte pubbliche, ingest, MCP e OAuth, servita a `/openapi.json` |
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
@@ -410,13 +411,17 @@ presenza dell'utente, e una credenziale con il contatore indietro viene rifiutat
 come possibile clone. La password resta valida: una passkey persa non deve
 chiudere nessuno fuori. Le credenziali si gestiscono da **Sicurezza accesso**.
 
-**Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami, visite, infortuni e
-nomi dei referti escono dal processo solo sigillati con AES-256-GCM (chiave
-`FC_SECRET_KEY`, o derivata dalla chiave di servizio Supabase). Il server lavora
-in chiaro in memoria, quindi fabbisogni, radar e referti funzionano come prima.
-Un campo che non si apre con la chiave corrente viene tolto e contato: meglio
-assente che sbagliato. Senza chiave la cifratura non è attiva e il pannello
-**Stato del sistema** lo dice invece di lasciarlo credere.
+**Dati sanitari cifrati a riposo** (`fieldcrypto.js`): esami, visite, infortuni,
+referti, foto dei progressi, diario del ciclo, **parametri biometrici e check-in**,
+**misure corporee**, **valutazioni BIA e test di endurance** e **ciclo mestruale
+importato da Garmin** escono dal processo solo sigillati con AES-256-GCM (chiave
+`FC_SECRET_KEY`, o derivata dalla chiave di servizio Supabase; per la rotazione
+`FC_SECRET_KEY_PREVIOUS`). Il server lavora in chiaro in memoria, quindi
+fabbisogni, radar e referti funzionano come prima. Un campo che non si apre con la
+chiave corrente viene tolto e contato: meglio assente che sbagliato. Senza chiave
+la cifratura non è attiva e il pannello **Stato del sistema** lo dice invece di
+lasciarlo credere. La matrice di dati e flussi è in
+[Docs/PROTEZIONE-DATI.md](Docs/PROTEZIONE-DATI.md).
 
 ## Ricerca alimenti e studi
 

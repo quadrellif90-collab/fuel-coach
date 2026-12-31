@@ -140,13 +140,15 @@ esiste ancora un flusso automatico di autoservizio.
 
 | Dato | Base | Dove sta | Per quanto |
 |---|---|---|---|
-| Misure biometriche (peso, FC, pressione, HRV, saturazione, temperatura) | consenso dell'atleta, finalità di coaching | archivio dell'atleta | fino alla cancellazione o alla potatura del tetto (3000 misure) |
-| Esami del sangue (valori e referto PDF) | consenso, finalità sanitaria | archivio + bucket privato | referto finché l'atleta non lo elimina |
-| Visite mediche e allegati | consenso | archivio + bucket privato | come sopra |
-| Foto dei progressi (immagine, data e nota) | consenso, finalità di coaching | archivio + bucket privato | finché l’atleta non le elimina con il profilo |
-| Misure corporee personalizzate (circonferenze, data e unità) | consenso, finalità di coaching | archivio dell’atleta | fino alla cancellazione o alla potatura del tetto (2000 misure) |
+| Misure biometriche (peso, FC, pressione, HRV, saturazione, temperatura) e check-in | consenso dell'atleta, finalità di coaching | archivio dell'atleta, campi sigillati | fino alla cancellazione o alla potatura del tetto (3000 misure) |
+| Esami del sangue (valori e referto PDF) | consenso, finalità sanitaria | archivio + bucket privato, campi sigillati | referto finché l'atleta non lo elimina |
+| Visite mediche e allegati | consenso | archivio + bucket privato, campi sigillati | come sopra |
+| Foto dei progressi (immagine, data e nota) | consenso, finalità di coaching | archivio + bucket privato, campi sigillati | finché l’atleta non le elimina con il profilo |
+| Misure corporee personalizzate (circonferenze, data e unità) | consenso, finalità di coaching | archivio dell’atleta, campi sigillati | fino alla cancellazione o alla potatura del tetto (2000 misure) |
 | Diario del ciclo (data, mestruazioni, sintomi e temperatura basale) | consenso, finalità di coaching | archivio dell’atleta, campi sigillati | fino alla cancellazione o alla potatura del tetto (730 voci) |
-| Infortuni | consenso | archivio | come sopra |
+| Valutazioni BIA e test di endurance | consenso, finalità di coaching | archivio dell’atleta, campi sigillati | fino alla cancellazione o alla potatura del tetto (200 valutazioni) |
+| Ciclo mestruale importato da Garmin | consenso ai dati di salute, finalità di coaching | archivio dell’atleta, sigillato come blocco unico | fino alla cancellazione o alla nuova sincronizzazione |
+| Infortuni | consenso | archivio, campi sigillati | come sopra |
 | Messaggi e comunicazioni programmate | esecuzione del rapporto di coaching | archivio | ultime 2000 righe di coda e 2000 di registro |
 | Preferenze di notifica e fasce di silenzio | consenso | archivio | fino a modifica |
 | Token OAuth e chiavi personali | consenso esplicito registrato | archivio **cifrato**, chiave fuori dal database | fino alla revoca |
@@ -188,6 +190,16 @@ sincronizzazione.
   collegamento: senza, non si collega e la sincronizzazione si ferma; i dati
   importati restano con fonte `WHOOP` e data dell'ultima sincronizzazione e non
   sovrascrivono i valori inseriti a mano.
+- **Garmin Connect** con la chiave personale importa anche Body Battery, stress,
+  saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: per
+  questi dati di salute serve lo stesso **consenso esplicito** dell'atleta
+  (`409 health-consent` senza, sia al collegamento sia alla sincronizzazione;
+  senza consenso si importano solo le attività). I dati restano con fonte
+  `Garmin` e data dell'ultima sincronizzazione, i valori inseriti a mano non
+  vengono sovrascritti e la revoca della chiave ferma la sincronizzazione. Lo
+  stesso token serve all'invio diretto di una seduta strutturata, solo quando
+  l'atleta lo chiede dal calendario; **COROS** e **Suunto** ricevono la seduta
+  con lo stesso principio e il loro token resta cifrato nell'archivio.
 - **Open Health Sync** richiede lo stesso consenso ai dati di salute e rispetta
   il consenso per sorgente e categoria configurato nell’istanza; i dati
   importati restano con fonte `Open Health Sync`, data e data di
@@ -218,9 +230,10 @@ sincronizzazione.
 - **Misure corporee personalizzate**: nella scheda Salute si registrano
   circonferenze (vita, fianchi, torace, braccio, coscia, polpaccio o voce
   libera) con data, valore e unità (cm o in); trend e differenza sono calcolati
-  in cm nel browser e non producono interpretazioni cliniche automatiche. I
-  valori numerici restano in chiaro nell’archivio come le altre misure, mentre
-  le note cliniche e i referti restano cifrati.
+  in cm nel browser e non producono interpretazioni cliniche automatiche. Dalla
+  5.202.0 data, sede, etichetta, valore, unità e cm sono sigillati nell’archivio
+  con AES-256-GCM, come le altre misure biometriche; restano in chiaro solo
+  l’identificativo e i metadati di servizio del record.
 - **Diario del ciclo**: nella scheda Salute l’atleta registra in modo facoltativo
   mestruazioni, sintomi e temperatura basale per data; una voce per data e al
   massimo 730 voci. Fase, prossimo periodo e finestra fertile indicativa sono
@@ -236,13 +249,14 @@ sincronizzazione.
   restano i dati dell’atleta. La lettura è dell’atleta e del suo staff; non è
   un dato di salute e non richiede il consenso dell’art. 9.
 - **Garmin** con la chiave personale importa anche Body Battery, stress,
-  saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: restano
-  con fonte `Garmin` e data dell’ultima sincronizzazione, i valori inseriti a
-  mano non vengono sovrascritti e la revoca della chiave ferma la
-  sincronizzazione. Lo stesso token serve all’invio diretto di una seduta
-  strutturata, solo quando l’atleta lo chiede dal calendario; **COROS** e
-  **Suunto** ricevono la seduta con lo stesso principio e il loro token resta
-  cifrato nell’archivio.
+  saturazione, idratazione e, se tracciati, i dati del ciclo mestruale: per
+  questi serve il consenso esplicito ai dati di salute (famiglia art. 9), senza
+  il quale si importano solo le attività. I dati restano con fonte `Garmin` e
+  data dell’ultima sincronizzazione, i valori inseriti a mano non vengono
+  sovrascritti e la revoca della chiave ferma la sincronizzazione. Lo stesso
+  token serve all’invio diretto di una seduta strutturata, solo quando l’atleta
+  lo chiede dal calendario; **COROS** e **Suunto** ricevono la seduta con lo
+  stesso principio e il loro token resta cifrato nell’archivio.
 - **Sfide di gruppo**: la classifica mostra solo nome e punteggio dei membri del
   gruppo, con pari merito allo stesso posto; non espone peso, sonno, frequenza
   cardiaca, HRV, energia o altri valori di salute. Per l’abitudine **check-in**
@@ -353,22 +367,52 @@ perde copia e coda; un dispositivo già compromesso resta fuori dalla garanzia.
 
 
 
-## Cifratura dei dati sanitari nell'archivio (4.44.0)
+## Cifratura dei dati sanitari nell'archivio (4.44.0, ampliata nella 5.202.0)
 
-I dati dell'art. 9 (esami del sangue, visite, infortuni, nomi dei referti, data e
-nota delle foto dei progressi, data, mestruazioni, sintomi e temperatura basale
-del diario del ciclo) sono conservati **cifrati** nel documento d'archivio
-e nelle copie di sicurezza, con AES-256-GCM e chiave custodita nell'ambiente del
-servizio (non nel database). Si aprono solo nella memoria del server, per il tempo
-necessario a mostrarli a chi ha diritto di vederli; l'esportazione dell'atleta e il
-referto stampabile contengono gli stessi dati in chiaro, perché sono richiesti
-dall'interessato.
+I dati dell'art. 9 sono conservati **cifrati** nel documento d'archivio e nelle
+copie di sicurezza, con AES-256-GCM e chiave custodita nell'ambiente del
+servizio (non nel database). Si aprono solo nella memoria del server, per il
+tempo necessario a mostrarli a chi ha diritto di vederli; l'esportazione
+dell'atleta e il referto stampabile contengono gli stessi dati in chiaro, perché
+sono richiesti dall'interessato.
 
-Le misure numeriche (peso, sonno, bioimpedenza, frequenza a riposo, HRV) restano
-in chiaro nell'archivio: servono ai calcoli di fabbisogno, agli avvisi e ai
-grafici a ogni richiesta. È un limite dichiarato e non una svista.
+**Cosa è cifrato a riposo** (campo per campo, sostituito da `sealed_<campo>`):
+esami del sangue (`lab`, `note`, `values`); visite (`doctor`, `place`, `outcome`);
+infortuni (`note`); nomi, date, note, coordinate e punti degli allegati, delle foto
+dei progressi, dei video delle attività e dei segmenti; diario del ciclo (`date`,
+`period`, `symptoms`, `temperature`); **parametri biometrici e check-in** (`date`,
+`note`, `weight`, `rhr`, `hrv`, `spo2`, `temp`, `bpSys`, `bpDia`, `sleep`,
+`recovery`, `strain`, `bodyFat`, `leanMass`, `glucose`, `bodyBattery`, `stress`,
+`hydration`, `sleepHours`, `restingHr`, `energy`, `soreness`, `adherence`);
+**misure corporee personalizzate** (`date`, `site`, `label`, `value`, `unit`,
+`cm`); **valutazioni BIA e test di endurance** (`kind`, `date`, `note`, tutte le
+misure e i passi del test); **ciclo mestruale importato da Garmin**
+(`menstrualCycle`, come blocco unico). Restano in chiaro soltanto gli
+identificativi e i metadati di servizio dei record (`id`, `at`, `by`, `source`,
+`syncedAt`, `author`, `createdAt`, `createdBy`) e i conteggi, perché servono a
+collegare i record e a contare la cancellazione.
+
+**Cosa resta in chiaro (limite dichiarato)**: il peso e la composizione corporea
+del profilo (`athlete.weight`, `height`, `bodyFat`, `sex`, `age`), il diario
+alimentare, l'idratazione, le attività, le note e i messaggi, la memoria del
+coach e gli altri dati non sanitari; le misure salvo quanto elencato sopra
+restano illeggibili senza chiave solo perché non sono cifrate. La cifratura è
+campo per campo, non dell'intero documento: chi legge l'archivio vede comunque
+quali record esistono, la loro data e la loro struttura.
+
+**Chiave e rotazione**: `FC_SECRET_KEY` (32 byte esadecimali o base64) resta
+nell'ambiente. Senza, la chiave si deriva con HKDF-SHA256 da
+`SUPABASE_SERVICE_KEY`. Per ruotare senza perdere i campi già sigillati si
+imposta la nuova chiave in `FC_SECRET_KEY` e la vecchia in
+`FC_SECRET_KEY_PREVIOUS` (anche più di una, separate da virgola): i campi nuovi
+si sigillano con la corrente, quelli vecchi si aprono con la precedente finché
+non vengono riscritti. Senza vecchia chiave i campi sigillati non si aprono più:
+vengono tolti e contati (`failed`) nelle statistiche, non inventati.
 
 Se la chiave di cifratura viene persa, i campi cifrati non sono più leggibili: il
 titolare deve conservarla insieme alle copie di sicurezza. La perdita della
 chiave non compromette l'archivio, ma rende illeggibili i dati clinici
 precedenti — motivo per cui la chiave va trattata come parte del backup.
+
+La matrice completa dei dati, dei flussi, dei ruoli, dei log, dei backup e degli
+strumenti AI è in [Docs/PROTEZIONE-DATI.md](Docs/PROTEZIONE-DATI.md).

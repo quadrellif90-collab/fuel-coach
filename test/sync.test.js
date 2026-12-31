@@ -72,6 +72,10 @@ function stravaAthlete(overrides) {
   }, overrides || {});
 }
 
+function garminConsent() {
+  return [{ id: 'cs_garmin', subject: 'a1', kind: 'health-data', version: '2026-11', granted: true, at: Date.now() }];
+}
+
 const STRAVA_RUN = {
   id: 42,
   name: 'Corsa del mattino',
@@ -162,7 +166,8 @@ test('Garmin: senza la chiave personale non si scarica nulla', async function ()
   const ctx = context();
   const athlete = {
     id: 'a1',
-    integrations: { garmin: { connected: true, error: '' } }
+    integrations: { garmin: { connected: true, error: '' } },
+    consents: garminConsent()
   };
   let calls = 0;
   await withFetch(function () { calls += 1; return jsonResponse([]); }, async function () {
@@ -180,7 +185,8 @@ test('Garmin: la chiave diventa un token e le attività arrivano normalizzate', 
     id: 'a1',
     integrations: {
       garmin: { connected: true, sealedApiKey: sealed('chiave-garmin'), error: '' }
-    }
+    },
+    consents: garminConsent()
   };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const payload = Buffer.from(JSON.stringify({ exp: exp })).toString('base64')
@@ -234,7 +240,8 @@ test('Garmin: una chiave rifiutata chiede di ricollegare', async function () {
   const ctx = context();
   const athlete = {
     id: 'a1',
-    integrations: { garmin: { connected: true, sealedApiKey: sealed('chiave-sbagliata'), error: '' } }
+    integrations: { garmin: { connected: true, sealedApiKey: sealed('chiave-sbagliata'), error: '' } },
+    consents: garminConsent()
   };
   await withFetch(function () {
     return jsonResponse({ message: 'unauthorized' }, 401);

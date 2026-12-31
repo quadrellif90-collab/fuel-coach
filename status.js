@@ -90,8 +90,8 @@ function build(metrics, options) {
       ? 'cifrati' + (Number(crypto.sealed) > 0 ? ' · ' + Number(crypto.sealed) + ' campi' : '')
       : (crypto.configured === false ? 'non cifrati' : 'non dichiarata'),
     crypto.configured === false
-      ? 'Senza chiave esami, visite, infortuni e nomi dei referti restano in chiaro nell’archivio: imposta FC_SECRET_KEY.'
-      : 'Esami, visite, infortuni e nomi dei referti sono sigillati nell’archivio (AES-256-GCM).'));
+      ? 'Senza chiave esami, visite, infortuni, referti e misure sanitarie restano in chiaro nell’archivio: imposta FC_SECRET_KEY.'
+      : 'Esami, visite, infortuni, referti e misure sanitarie (parametri, check-in, circonferenze, BIA, ciclo importato) sono sigillati nell’archivio (AES-256-GCM).'));
 
   const quotas = m.quotas && typeof m.quotas === 'object' ? m.quotas : {};  const alarmed = Number(quotas.alarmed) || 0;
   const full = Number(quotas.full) || 0;
