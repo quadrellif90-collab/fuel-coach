@@ -95,7 +95,9 @@ solo senza Supabase, per un archivio a file che si perde al riavvio.
 - **Pagamenti, fatture e ricevute**: nel programma non c'è nessun abbonamento.
 - **Supporto**: indirizzo e tempo di risposta vanno concordati per iscritto.
 - **DPIA e registro dei trattamenti**: sono del titolare (il cliente) e restano suoi.
-  Vedi [PRIVACY.md](../PRIVACY.md) e [COMMERCIAL.md](COMMERCIAL.md).
+  Bozza tecnica di input in [DPIA-REGISTRO-TRATTAMENTI.md](DPIA-REGISTRO-TRATTAMENTI.md):
+  non è una DPIA né una certificazione di conformità. Vedi [PRIVACY.md](../PRIVACY.md)
+  e [COMMERCIAL.md](COMMERCIAL.md).
 - **Dominio verificato su Resend**: senza, l'invio arriva solo all'indirizzo del titolare.
 - **Istanza sempre accesa e monitoraggio**: il piano gratuito di Render dorme dopo 15
   minuti di inattività; per promemoria e gara serve un'istanza sempre accesa.

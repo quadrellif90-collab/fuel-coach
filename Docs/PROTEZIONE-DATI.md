@@ -353,3 +353,16 @@ leggibile da tutto lo staff (l'admin non scrive).
   inventati; nessun blocco automatico dei salvataggi con `failed > 0`.
 - **Nessuna migrazione reale, nessun deploy**: le prove sono su archivi
   temporanei sintetici.
+
+---
+
+## Documenti collegati
+
+- [DPIA-REGISTRO-TRATTAMENTI.md](DPIA-REGISTRO-TRATTAMENTI.md) — bozza
+  tecnica del registro dei trattamenti, mappa dei flussi, analisi dei rischi,
+  misure tecniche e organizzative, retention e cancellazione, richieste degli
+  interessati, incident response/data breach e valutazione di necessità della
+  DPIA. Non è una DPIA né una dichiarazione di conformità GDPR.
+- [RAPPORTO-VISIBILITA.md](RAPPORTO-VISIBILITA.md) — rapporto decisionale su
+  repository pubblico/privato, `LICENSE`, proprietà, provenienza e diritti;
+  nessuna modifica a visibilità, licenza, copyright o accessi.
