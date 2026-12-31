@@ -77,8 +77,8 @@ const RULES = [
     { file: 'app.js', has: 'If-None-Match' },
     { file: 'test/state-etag.test.js' }
   ] },
-  { id: 'M1-03', manual: 'un monitor esterno su /opsz con un avviso: codice e workflow sono nel repository, manca attivare lo scheduler e ricevere un avviso reale' },
-  { id: 'M1-04', manual: 'serve un secondo ambiente (Supabase e Render di prova)' },
+  { id: 'M1-03', manual: 'un monitor esterno su /opsz con un avviso: codice, workflow e repository pronti; manca attivare lo scheduler e ricevere un avviso reale' },
+  { id: 'M1-04', manual: 'backup cifrato e ripristino QA provati nei test; manca ricreare un secondo ambiente Supabase e Render da uno snapshot vecchio e misurarne il tempo' },
 
   /* ---------- M2 — dati e archivio ---------- */
   { id: 'M2-01', evidence: [
@@ -117,7 +117,7 @@ const RULES = [
   { id: 'M3-05', evidence: [
     { file: 'server.js', has: 'foglioSettimana' }
   ] },
-  { id: 'M3-06', manual: 'serve un account Resend e una chiave: RESEND_API_KEY + EMAIL_FROM' },
+  { id: 'M3-06', manual: 'canali esterni (email facoltativa, Telegram, Web Push, WhatsApp) con codice e test; manca una consegna reale su un canale configurato e autorizzato' },
 
   /* ---------- M4 — conformità ---------- */
   { id: 'M4-01', evidence: [
@@ -129,12 +129,12 @@ const RULES = [
   { id: 'M4-02', evidence: [
     { file: 'privacy.js', has: 'tombstone' }
   ] },
-  { id: 'M4-03', manual: 'DPIA e registro dei trattamenti: documenti, non codice' },
-  { id: 'M4-04', manual: 'scelta: togliere la password leggibile al coach o accettare un audit più debole' },
+  { id: 'M4-03', manual: 'bozze tecniche pronte (DPIA-REGISTRO-TRATTAMENTI.md, PROTEZIONE-DATI.md); mancano DPIA formale, registro approvato, ruoli e responsabili, DPA e registro delle violazioni' },
+  { id: 'M4-04', manual: 'account staff personali e registro per persona presenti; resta la scelta su «questo check-in non l\'ho scritto io»: togliere la password leggibile dell\'atleta al coach o accettare un\'attribuzione più debole' },
 
   /* ---------- M5 — servizio a pagamento ---------- */
-  { id: 'M5-01', manual: 'scegliere fra installazione dedicata, servizio unico e licenza d\'uso' },
-  { id: 'M5-02', manual: 'piano Render a pagamento o pinger esterno ogni cinque minuti' },
+  { id: 'M5-01', manual: 'scegliere fra installazione dedicata, servizio unico e licenza d\'uso; assorbe il duplicato M15-05' },
+  { id: 'M5-02', manual: 'monitor esterno con codice e test; resta la decisione su piano Render a pagamento o pinger esterno ogni cinque minuti e il servizio attivo' },
   { id: 'M5-03', evidence: [
     /* `mfaRequired` esiste già come campo di risposta: non è la regola. Il
        marcatore è l'obbligo, che oggi non c'è. */
@@ -144,8 +144,8 @@ const RULES = [
      fornitore (Stripe o equivalente), un contratto, la fattura elettronica e un
      «cliente» nel modello. Finché quella scelta non è fatta, un marcatore nel
      codice direbbe il falso. */
-  { id: 'M5-04', manual: 'fornitore di pagamenti, contratto e fattura elettronica: una decisione, non codice' },
-  { id: 'M5-05', manual: 'un indirizzo di supporto con un tempo di risposta dichiarato' },
+  { id: 'M5-04', manual: 'fornitore di pagamenti, contratto e fattura elettronica: una decisione dopo M5-01, non codice' },
+  { id: 'M5-05', manual: 'un indirizzo di supporto con un tempo di risposta dichiarato nel contratto' },
 
   /* ---------- M6 — qualità misurabile ---------- */
   { id: 'M6-01', evidence: [
@@ -397,7 +397,8 @@ const RULES = [
 
   /* ---------- M15 — quello che manca davvero ----------
      Quattro passi sono codice; gli altri richiedono una decisione o un fornitore
-     (banca dati ristoranti, modello di vendita).
+     (banca dati ristoranti, modello di vendita). M15-05 era duplicato di M5-01
+     ed è stato ritirato nella riconciliazione 5.204.0.
      Decisioni prese il 02/12/2026: la foto del piatto non ha fornitore di visione
      (la porzione si stima dalle misure di casa, M15-06), il piatto del ristorante
      si salva una volta (M15-07) e si resta **PWA**, senza app negli store
@@ -407,10 +408,9 @@ const RULES = [
     { file: 'routes/coaching.js', has: '/api/coaching/sweat' },
     { file: 'test/sweat.test.js' }
   ] },
-  { id: 'M15-02', manual: 'decisione del 02/12/2026: si resta PWA, nessuna app negli store; fuori dall’app si arriva con email, Telegram e WhatsApp, mai con una notifica a app chiusa' },
-  { id: 'M15-03', manual: 'decisione del 02/12/2026: nessun fornitore di visione, resta l’inserimento manuale con le porzioni a occhio' },
-  { id: 'M15-04', manual: 'serve la banca dati dei ristoranti o un fornitore che la vende' },
-  { id: 'M15-05', manual: 'M5-01: scegliere il modello di vendita prima di pagamenti e ricevute' },
+  { id: 'M15-02', manual: 'decisione del 02/12/2026: si resta PWA, nessuna app negli store; install.js e test/install.test.js verificano l\'installazione; Web Push supera la nota «mai notifica a app chiusa»' },
+  { id: 'M15-03', manual: 'decisione del 02/12/2026: nessun fornitore di visione dedicato; portions.js e test verificano le porzioni a occhio; dalla 5.170/5.183 esistono stime AI da foto con chiave personale, da confermare' },
+  { id: 'M15-04', manual: 'serve la banca dati dei ristoranti o un fornitore che la vende, con diritto d\'uso dei dati' },
   { id: 'M15-06', evidence: [
     { file: 'portions.js', has: 'function estimate' },
     { file: 'extras.js', has: 'data-x-portion-unit' },

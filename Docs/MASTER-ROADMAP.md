@@ -1,9 +1,18 @@
 # Fuel Coach — Master Roadmap (ciclo continuo)
 
-Aggiornata 2026-12-23. Metodo: Zero Drift / Zero Downtime — verità su
+Aggiornata 2026-12-31. Metodo: Zero Drift / Zero Downtime — verità su
 ipotesi, gate obbligatorio prima del rilascio, stato sempre allineato
 (repo, CI, host, database, configurazioni, documenti), pubblicazione solo
 di ciò che è verde, verifica live dopo ogni deploy.
+
+> **Riconciliazione 5.204.0 (31/12/2026).** La roadmap operativa unica è
+> [`ROADMAP.md`](../ROADMAP.md): 15 milestone, 90 passi, 79/90 chiusi (88%).
+> Il registro delle attività, delle evidenze e del lavoro manuale è
+> [`Docs/BACKLOG-COMPLETAMENTO.md`](BACKLOG-COMPLETAMENTO.md); classificazione,
+> mappa ID e doppioni sono in
+> [`Docs/RICONCILIAZIONE-ROADMAP.md`](RICONCILIAZIONE-ROADMAP.md). Il piano del
+> 15/12/2026 è archiviato in [`Docs/PIANO-COMPLETAMENTO.md`](PIANO-COMPLETAMENTO.md).
+> Le voci sotto restano il racconto storico dei rilasci e della baseline.
 
 ## Fase 0 — Baseline verificata (2026-12-22)
 
@@ -19,13 +28,16 @@ di ciò che è verde, verifica live dopo ogni deploy.
 - Allineamento verificabile: `npm run sync:status` (GitHub, produzione;
   Render/Supabase/Resend richiedono chiavi di lettura non configurate in
   questa sessione: dichiarato, non presunto).
-- Roadmap storica `ROADMAP.md`: 79/91 chiusi; i 12 aperti sono tutti
-  **manuali** (monitoraggio esterno, restore su installazione di prova,
-  notifiche fuori app provate, DPIA, modello di vendita, pagamenti,
-  supporto, menu ristorante, isolamento per cliente).
-- Backlog di completamento `Docs/BACKLOG-COMPLETAMENTO.md`: attività
-  09–11 (giorno operativo, pasti rimanenti, conferma) avviate e in gran
-  parte consegnate in 5.122.0–5.123.0.
+- Roadmap storica `ROADMAP.md`: alla baseline 2026-12-22 erano 79/91 chiusi;
+  i 12 aperti erano tutti **manuali** (monitoraggio esterno, restore su
+  installazione di prova, notifiche fuori app provate, DPIA, modello di vendita,
+  pagamenti, supporto, menu ristorante, isolamento per cliente). Dopo la
+  riconciliazione 5.204.0 il duplicato `M15-05` è ritirato in favore di `M5-01`:
+  la roadmap operativa unica ha **79/90 chiusi** e **11 aperti manuali**.
+- Backlog di completamento `Docs/BACKLOG-COMPLETAMENTO.md`: alla baseline le
+  attività 09–11 (giorno operativo, pasti rimanenti, conferma) erano avviate e
+  consegnate in 5.122.0–5.123.0; dal 5.204.0 il file è il registro riconciliato
+  con esito per ogni attività 01–42 e registro del lavoro aperto.
 
 ## Fase 1 — Audit sintetico
 
@@ -94,6 +106,7 @@ Debiti e rischi concreti:
 
 ## Fase 3 — Registro esecuzione
 
+- **5.204.0** (31/12/2026): riconciliazione di roadmap, piano e backlog — nuovo `Docs/RICONCILIAZIONE-ROADMAP.md` (classificazione dei 90 passi di `ROADMAP.md` e delle 42 attività del backlog nei cinque esiti, mappa ID, `M15-05` ritirato perché duplicato di `M5-01`, registro aperto con priorità, responsabile, accettazione, dipendenze e separazione codice/manuale, verifica di `CHANGELOG.md` e storia, limiti dichiarati e voci non completate senza evidenza esterna); nuovo `Docs/ARCHIVIO-BACKLOG-COMPLETAMENTO.md` (testo originale 01–42); `Docs/BACKLOG-COMPLETAMENTO.md` registro riconciliato; `Docs/PIANO-COMPLETAMENTO.md` archiviato con banner e classificazione delle sezioni; `Docs/PIANO-AGENTI-ULTRACOMPLETO.md` con `GOV-02` fatto; `ROADMAP.md` unica roadmap operativa (15 milestone, 90 passi, 79/90 chiusi, 88%) con M9/M15 corretti; `roadmap.js` e `test/roadmap.test.js` aggiornati; nuova `test/reconciliation.test.js`; `README.md`, `Docs/GUIDA-COACH.md`, `Docs/AGENT-HANDOFF.md`, `audit/STATE.md` e `WORKLOG.md` aggiornati; versione 5.204.0. **Anteprima pubblicata, suite Node e build Docker verdi**; commit sul ramo `agent/memoria-deterministica` (PR #39); Render sospeso dal billing (`/healthz`, `/api/ping`, `/opsz` → `503`); nessun deploy.
 - **5.117.0–5.121.0** (2026-12-22): quattro lavori messaggi ai gruppi +
   giro UI/UX, pubblicati e verificati live uno alla volta.
 - **5.122.0** (2026-12-22): giorno operativo + pasti rimanenti adattivi

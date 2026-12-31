@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.203.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.204.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -11,7 +11,11 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 |---|---|---|
 | `README.md` | radice | avvio, configurazione, rotte, architettura |
 | `CHANGELOG.md` | radice | cosa è cambiato, versione per versione |
-| `ROADMAP.md` | radice | milestone, obiettivi e prossimo passo: lo stato si calcola dal codice |
+| `ROADMAP.md` | radice | **l'unica roadmap operativa**: milestone, obiettivi e prossimo passo; lo stato si calcola dal codice |
+| `Docs/BACKLOG-COMPLETAMENTO.md` | `Docs/` | registro delle attività 01–42, delle evidenze e del lavoro manuale o esterno |
+| `Docs/RICONCILIAZIONE-ROADMAP.md` | `Docs/` | classificazione di roadmap, piano e backlog, mappa ID, doppioni e limiti della verifica |
+| `Docs/PIANO-COMPLETAMENTO.md` | `Docs/` | piano storico archiviato della base 5.69.1 (non più operativo) |
+| `Docs/ARCHIVIO-BACKLOG-COMPLETAMENTO.md` | `Docs/` | testo originale delle 42 attività del 15/12/2026, conservato integralmente |
 | `WORKLOG.md` | radice | stato e ripresa del lavoro da un altro modello o computer |
 | `audit/PLAN.md` | `audit/` | il controllo a tappeto: metodo, fronti, persone, ciclo di lavoro del progetto e protocollo per chi riprende; il prossimo passo sta in `audit/STATE.md`, la superficie in `audit/MATRIX.md` |
 | `SECURITY.md` | radice | modello di sicurezza, cifratura, ruoli, token di ripristino |
@@ -40,12 +44,21 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) ha 15 milestone e 91 passi con un obiettivo verificabile
-ciascuno. Lo stato non è scritto a mano: `roadmap.js` dichiara per ogni passo la
-prova nel codice, `scripts/roadmap.js` la ricalcola e aggiorna le caselle e il
-riepilogo; il workflow **Roadmap** lo salva quando lo si avvia a mano (Actions →
-Run workflow) o in locale con `node scripts/roadmap.js`. La CI controlla che ogni passo abbia una regola e ogni regola abbia un passo, così una
-roadmap non può restare indietro rispetto al lavoro fatto.
+[ROADMAP.md](ROADMAP.md) è **l'unica roadmap operativa** e ha 15 milestone e 90 passi
+con un obiettivo verificabile ciascuno. Lo stato non è scritto a mano: `roadmap.js`
+dichiara per ogni passo la prova nel codice, `scripts/roadmap.js` la ricalcola e
+aggiorna le caselle e il riepilogo; il workflow **Roadmap** lo salva quando lo si
+avvia a mano (Actions → Run workflow) o in locale con `node scripts/roadmap.js`.
+La CI controlla che ogni passo abbia una regola e ogni regola abbia un passo, così
+una roadmap non può restare indietro rispetto al lavoro fatto.
+
+Il registro delle attività, delle evidenze e del lavoro manuale è
+[Docs/BACKLOG-COMPLETAMENTO.md](Docs/BACKLOG-COMPLETAMENTO.md); la classificazione
+di ogni voce, la mappa degli ID e i doppioni sono in
+[Docs/RICONCILIAZIONE-ROADMAP.md](Docs/RICONCILIAZIONE-ROADMAP.md). Il piano del
+15/12/2026 ([Docs/PIANO-COMPLETAMENTO.md](Docs/PIANO-COMPLETAMENTO.md)) è archiviato;
+[CHANGELOG.md](CHANGELOG.md) e la storia raccontano i rilasci, non sono una seconda
+roadmap.
 
 ## Struttura delle cartelle
 

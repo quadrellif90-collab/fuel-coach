@@ -1,5 +1,7 @@
 # Fuel Coach · piano per il completamento
 
+> **Documento archiviato — base 5.69.1 (15/12/2026, commit `a61efa3`).** Non è più la roadmap operativa e non va eseguito come piano corrente. La roadmap operativa unica è [`ROADMAP.md`](../ROADMAP.md) (stato calcolato dal codice); il registro delle attività, delle evidenze e del lavoro manuale è [`BACKLOG-COMPLETAMENTO.md`](BACKLOG-COMPLETAMENTO.md); la classificazione di ogni voce, la mappa degli ID e i doppioni sono in [`RICONCILIAZIONE-ROADMAP.md`](RICONCILIAZIONE-ROADMAP.md). Il testo che segue è conservato come archivio storico del 15/12/2026: dove dice «Avviare 01 e 02», «sei temi» o «produzione 5.69.1» descrive quella base. Dalla 5.141.0 i sei temi sono sostituiti dalla tavolozza sola; dalla 5.122.0–5.126.0 il percorso quotidiano, il piano collettivo e la lista spesa gruppo sono stati consegnati; dalla 5.143–5.152/5.177 la UI è passata alla grafica sola; dalla 5.170.0/5.183.0 esistono stime AI da foto con chiave personale. La tabella di classificazione delle sezioni è in fondo al documento.
+
 Base del piano del 15 dicembre 2026. **Produzione 5.69.1, commit `a61efa3`**. La [PR #22](https://github.com/quadrellif90-collab/fuel-coach/pull/22) raccoglie audit e piano. Le attività sono ancora da eseguire. Il [backlog operativo](BACKLOG-COMPLETAMENTO.md) contiene ordine, dipendenze, punti di ingresso e prove di chiusura. L’[Agent Handoff](AGENT-HANDOFF.md) è il primo documento da aprire a ogni cambio di agente.
 
 ## Dove partire
@@ -97,3 +99,18 @@ A fine sessione aggiornare il relativo punto nel [backlog](BACKLOG-COMPLETAMENTO
 | Prima dell’applicazione automatica di una modifica al piano | Responsabile nutrizionale e titolare | Portare esempi sintetici di proposta, risultato, vincoli e spiegazione. Decidere in quali casi proporre, richiedere conferma o proseguire con una regola già autorizzata. |
 | Prima del connettore diretto o della vista team | Titolare e fornitore quando necessario | Dimostrare requisiti di accesso del provider e valore del percorso diretto. Per Team verificare il confine dei dati e chi vede i dettagli. Lasciare in parallelo il lavoro su import, connessioni esistenti e bulk con fixture. |
 | Prima del lancio commerciale | Titolare con responsabili operativi e competenti | Consolidare installazione o servizio condiviso, costi, supporto e verifiche privacy e fiscali. Presentare esiti del pilota, uso dei servizi, rollback e work item ancora aperti. |
+
+## Classificazione delle sezioni (archivio, 5.204.0)
+
+| Sezione | Esito | Nota |
+|---|---|---|
+| Intestazione e base 5.69.1 / PR #22 | obsoleto come stato corrente | Conserva data, commit e provenienza; la versione corrente è in `README.md` e `CHANGELOG.md` |
+| «Dove partire» | obsoleto come istruzione operativa | Il difetto WebKit e l'approvazione gara sono stati affrontati (backlog 01–02); il percorso quotidiano è stato consegnato in 5.122–5.123; i sei temi sono superati dalla tavolozza sola 5.141.0 |
+| «Cosa significa completato al 100%» | criterio ancora valido | Restano validi flusso quotidiano, parità, operatività e consegna; la riga «Temi» va letta come UI unica |
+| «Contratto dei sei temi» | obsoleto | Sostituito dalla tavolozza sola 5.141.0 e dalla UI unica 5.142–5.152/5.177; restano utili i criteri di accessibilità, tastiera e 320 px |
+| «Matrice competitiva e ordine di realizzazione» | storico, non prova di parità | Fotografia dei concorrenti al 15/12/2026; le attività sono nel registro 01–42; nessuna parità è dichiarata senza prova |
+| «Scelte di implementazione da custodire» | principi ancora validi, esempi storici | Restano piano proposto/effettivo, provider verificabili, dati e ruoli, metriche; i riferimenti ai temi sono storici |
+| «Rilasci e passaggio di consegne» | storico | La sequenza è stata in parte superata dai rilasci 5.122–5.203; restano i passaggi di consegne e le prove |
+| «Decisioni da assegnare durante il lavoro» | misto | Approvazione gara chiusa con D-01; prototipo due temi obsoleto; applicazione automatica, provider/team e lancio commerciale restano decisioni del titolare |
+
+Classificazione completa, evidenze e registro operativo: [`RICONCILIAZIONE-ROADMAP.md`](RICONCILIAZIONE-ROADMAP.md) e [`BACKLOG-COMPLETAMENTO.md`](BACKLOG-COMPLETAMENTO.md).

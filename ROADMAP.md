@@ -1,8 +1,8 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 79/91 chiusi · 87% -->
+<!-- riepilogo: 79/90 chiusi · 88% -->
 
-Questa è la roadmap di lavoro del progetto. **Non è un elenco di desideri**: lo
+Questa è **l'unica roadmap operativa** del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
 passo, quale prova lo chiude — un file che deve esistere, una riga che deve
 comparire nel codice, una riga che non deve più comparire — e
@@ -10,6 +10,14 @@ comparire nel codice, una riga che non deve più comparire — e
 workflow **Roadmap** salva l'allineamento quando lo si avvia a mano (Actions →
 Run workflow) o in locale (`node scripts/roadmap.js`); la CI
 controlla che ogni passo abbia una regola e ogni regola abbia un passo.
+
+Il registro delle attività, delle evidenze e del lavoro manuale o esterno è
+[`Docs/BACKLOG-COMPLETAMENTO.md`](Docs/BACKLOG-COMPLETAMENTO.md); la
+classificazione di ogni voce, la mappa degli ID e i doppioni sono in
+[`Docs/RICONCILIAZIONE-ROADMAP.md`](Docs/RICONCILIAZIONE-ROADMAP.md). Il
+piano del 15/12/2026 ([`Docs/PIANO-COMPLETAMENTO.md`](Docs/PIANO-COMPLETAMENTO.md))
+è archiviato; [`CHANGELOG.md`](CHANGELOG.md) e la storia raccontano i rilasci,
+non sono una seconda roadmap.
 
 Chiudere un passo significa **scrivere il codice**, non barrare una casella.
 
@@ -65,8 +73,10 @@ il processo sveglio, non perché qualcuno l'abbia garantito.
   - *Prova*: `server.js` definisce e usa `sendStateJson`, `app.js` manda l'header `If-None-Match`, test HTTP dedicato.
   - *Accetta quando*: `/api/state` risponde 304 su una richiesta condizionale e il client non rielabora 256 kB ogni due minuti.
 - [ ] **M1-03** Una sosta del servizio non passa inosservata (P0) — **manuale**
-  - *Accetta quando*: un monitor esterno avvisa se `workMinutes` cresce o `uptimeMinutes` riparte senza un deploy.
+  - *Prova*: `monitor.js`, `scripts/monitor-external.js`, `.github/workflows/monitor.yml`, `Docs/MONITORAGGIO-ESTERNO.md` e `test/monitor.test.js` sono nel repository.
+  - *Accetta quando*: un monitor esterno avvisa se `workMinutes` cresce o `uptimeMinutes` riparte senza un deploy, e un avviso reale viene ricevuto.
 - [ ] **M1-04** Ripristino di una copia vecchia su un'installazione di prova (P0) — **manuale**
+  - *Prova*: `backup-kit.js`, `scripts/independent-backup.js` e `test/independent-backup.test.js` provano il ripristino sintetico in QA.
   - *Accetta quando*: un secondo ambiente Supabase/Render viene ricreato da uno snapshot vecchio, con il tempo misurato. È il bloccante numero uno di `COMMERCIAL.md`.
 
 ## M2 — Dati e archivio
@@ -108,7 +118,8 @@ le altre tre sono i buchi reali rispetto a un servizio che si vende.
   - *Prova*: `server.js` contiene `foglioSettimana` e la rotta `GET /api/athlete/week`, il Profilo dell'atleta ha «Stampa la settimana».
   - *Accetta quando*: l'atleta scarica la settimana corrente in un foglio leggibile, senza aprire l'app. Il foglio non contiene dati di salute.
 - [ ] **M3-06** Le notifiche arrivano fuori dall'app (P0) — **manuale**
-  - *Accetta quando*: `RESEND_API_KEY` ed `EMAIL_FROM` sono configurati e un promemoria arriva per email.
+  - *Prova*: email facoltativa, Telegram, Web Push e WhatsApp hanno codice e test (`mailer.js`, `channels.js`, `push.js`, `test/push-http.test.js`, `test/email-optional.test.js`, `test/telegram-*.test.js`).
+  - *Accetta quando*: un canale configurato e autorizzato (email con dominio verificato, Telegram o Web Push) consegna un promemoria reale; senza canale, l'app lo dice.
 
 ## M4 — Conformità
 
@@ -123,8 +134,10 @@ Qui il codice non basta: per i dati sanitari servono prova e documenti.
   - *Prova*: `privacy.js` ha `recordTombstone`/`applyTombstones`, la cancellazione la registra e il ripristino la rispetta (con il numero di atleti rimasti cancellati), test dedicato.
   - *Accetta quando*: una «pietra tombale» impedisce che un ripristino di snapshot riporti indietro un atleta cancellato.
 - [ ] **M4-03** DPIA e registro dei trattamenti (P0) — **manuale**
+  - *Prova*: bozze tecniche in `Docs/DPIA-REGISTRO-TRATTAMENTI.md` e `Docs/PROTEZIONE-DATI.md`; non sono DPIA formale né registro approvato.
   - *Accetta quando*: valutazione d'impatto, elenco dei trattamenti e dei responsabili (Supabase, Render, GitHub, fornitori di attività, posta), registro delle violazioni.
 - [ ] **M4-04** Il registro dice chi ha scritto, non solo il ruolo (P2) — **manuale**
+  - *Prova*: account staff personali e registro per persona già presenti (`access.auditCsv`, `test/audit-csv.test.js`); la password dell'atleta resta leggibile al coach finché non si decide.
   - *Accetta quando*: scelta la posizione su una domanda concreta — «questo check-in non l'ho scritto io» — togliendo la password leggibile al coach o accettando un'attribuzione più debole.
 
 ## M5 — Servizio a pagamento
@@ -135,8 +148,9 @@ Non è codice, nella maggior parte dei casi. Sono le condizioni per incassare
 senza promettere una cosa che il servizio non regge.
 
 - [ ] **M5-01** Modello di vendita scelto e scritto (P2) — **manuale**
-  - *Accetta quando*: scelto fra installazione dedicata, servizio unico multi-inquilino e licenza d'uso.
+  - *Accetta quando*: scelto fra installazione dedicata, servizio unico multi-inquilino e licenza d'uso, con contratto e fattura elettronica. Assorbe il ritirato `M15-05`.
 - [ ] **M5-02** Istanza sempre accesa con monitoraggio (P2) — **manuale**
+  - *Prova*: monitor esterno, workflow e test presenti (`monitor.js`, `test/monitor.test.js`).
   - *Accetta quando*: piano Render a pagamento o pinger esterno ogni cinque minuti, con avviso se il servizio si ferma.
 - [x] **M5-03** Secondo fattore obbligatorio per amministratore e coach (P2)
   - *Prova*: impostazione `mfaRequiredForStaff`, `mfaEnforcedBlocked` in `server.js`, casella in Amministrazione → Impostazioni.
@@ -227,8 +241,8 @@ dichiarazione.
 
 <!-- stato: 10/10 chiusi -->
 
-I dieci passi che restano per arrivare a tutti gli ambiti. Sono aperti: la
-prova è un marcatore che ancora non c'è, così nessuno li spunta a memoria.
+I dieci passi che restano per arrivare a tutti gli ambiti. Sono chiusi: la
+prova è un marcatore che c'è e la suite la verifica, così nessuno li spunta a memoria.
 
 - [x] **M9-01** Le zone si prescrivono dai test, non a mano (P1)
   - *Prova*: `physio.js` (`trainingZones`) e `test/zones.test.js`.
@@ -403,26 +417,30 @@ rispondere.
 
 ## M15 — Quello che manca davvero
 
-<!-- stato: 6/8 chiusi -->
+<!-- stato: 6/7 chiusi -->
 
 Qui ci sono i buchi rispetto alle piattaforme della categoria. Quattro sono
 codice; gli altri richiedono una decisione di prodotto o un fornitore. Il
 02/12/2026 tre decisioni sono state prese: niente fornitore di visione (la
 porzione si stima dalle misure di casa), niente app negli store (si resta PWA, e
 l'installazione si spiega dall'app) e il piatto del ristorante si salva una volta.
+Due note sono state riconciliate il 31/12/2026: il Web Push ora avvisa anche ad
+app chiusa (la decisione PWA resta) e le stime AI da foto con chiave personale
+(5.170.0/5.183.0) affiancano le porzioni a occhio senza un fornitore di visione
+dedicato. `M15-05` era duplicato di `M5-01` ed è stato ritirato.
 
 - [x] **M15-01** Il test del sudore dice quanto bere all'ora (P1)
   - *Prova*: `sweat.js` (`calc`), `POST /api/coaching/sweat`, `test/sweat.test.js`.
   - *Accetta quando*: peso prima e dopo, liquidi e durata danno il tasso in ml/h e quanto bere all'ora, e il sodio **non** viene inventato: serve un test con il cerotto.
 - [x] **M15-02** L'app è negli store, oppure si resta PWA (P2) — **manuale**
-  - *Prova*: decisione del 02/12/2026 — **si resta PWA**: nessuna build e nessuna revisione per gli store, e fuori dall'app si arriva con email, Telegram e WhatsApp (M3-06), mai con una notifica a app chiusa.
-  - *Accetta quando*: deciso — due build e due revisioni per ogni rilascio, oppure nessuna build e nessuna notifica quando l'app è chiusa.
+  - *Prova*: decisione del 02/12/2026 — **si resta PWA**: nessuna build e nessuna revisione per gli store; l'installazione è spiegata dall'app (`install.js`, `test/install.test.js`). La frase storica «mai con una notifica a app chiusa» è superata dal Web Push (`push.js`, `sw.js`, test push).
+  - *Accetta quando*: deciso — due build e due revisioni per ogni rilascio, oppure nessuna build e l'app si installa dalla schermata di avvio; gli avvisi ad app chiusa passano dal Web Push.
 - [x] **M15-03** La foto del piatto diventa una stima delle porzioni (P2) — **manuale**
-  - *Prova*: decisione del 02/12/2026 — **nessun fornitore di visione**: si resta sull'inserimento manuale, e la stima arriva dalle porzioni a occhio (`portions.js`, M15-06) invece che da un'immagine, senza dipendenze né costo per foto.
+  - *Prova*: decisione del 02/12/2026 — **nessun fornitore di visione dedicato**: le porzioni a occhio sono in `portions.js` (`estimate`, M15-06) e `test/portions.test.js`. Dalla 5.170.0/5.183.0 esistono anche stime AI di pasti e ricette da foto con la chiave personale, da confermare; non è un fornitore di visione della piattaforma.
+  - *Accetta quando*: deciso — nessun fornitore di visione dedicato e le stime restano da confermare; nessun costo per foto a carico del servizio.
 - [ ] **M15-04** Si legge il menù di un ristorante (P3) — **manuale**
+  - *Prova*: il piatto del ristorante si salva una volta (`M15-07`, `test/dish.test.js`); manca la banca dati o il fornitore dei menù.
   - *Accetta quando*: comprata o costruita la banca dati dei ristoranti, con il diritto d'uso dei dati.
-- [ ] **M15-05** Il modello di vendita è scelto prima di pagamenti e ricevute (P2) — **manuale**
-  - *Accetta quando*: scelto fra installazione dedicata, servizio multi-inquilino e licenza d'uso, con contratto e fattura elettronica.
 - [x] **M15-06** La porzione si stima senza bilancia, e i grammi si correggono (P2)
   - *Prova*: `portions.js` (`estimate`), la scelta «porzione a occhio» in `extras.js`, `test/portions.test.js`.
   - *Accetta quando*: cucchiaio, tazza, palmo e manciata danno grammi e macro coerenti con i valori per 100 g dell'alimento; un'unità che non ha senso per l'alimento non viene proposta (niente tazze di pane, niente cucchiai di tonno sott'olio); la pasta e il riso si pesano a crudo; e la dose stimata resta correggibile nel diario.
@@ -432,3 +450,5 @@ l'installazione si spiega dall'app) e il piatto del ristorante si salva una volt
 - [x] **M15-08** L'app si installa dal telefono, e lo dice quando il browser non offre il pulsante (P1)
   - *Prova*: `install.js` (`plan`), il riquadro «Installa l'app» in `extras.js`, `test/install.test.js`.
   - *Accetta quando*: su Android e desktop il pulsante compare solo quando il browser offre la scelta; su iPhone e iPad si leggono i passi di Safari (Condividi → Aggiungi a Home), compreso l'iPad che si presenta come un Mac; già installata non si chiede più niente; e «Non ora» vale trenta giorni invece di tornare a ogni giro.
+
+> **Archivio:** `M15-05` («Il modello di vendita è scelto prima di pagamenti e ricevute») duplicava `M5-01` ed è stato ritirato il 31/12/2026; mappa e verifica in [`Docs/RICONCILIAZIONE-ROADMAP.md`](Docs/RICONCILIAZIONE-ROADMAP.md).
