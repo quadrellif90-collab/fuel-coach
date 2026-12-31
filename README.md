@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.204.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.205.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -38,6 +38,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 | `Docs/COMMERCIAL.md` | `Docs/` | servizio a pagamento: cosa c'è, cosa manca, in ordine |
 | `Docs/CONSEGNA.md` | `Docs/` | pacchetto per la vendita: passo per passo al cliente, variabili, cosa non è compreso, checklist |
 | `Docs/PILOT.md` | `Docs/` | prova con atleti reali e criteri per fermarsi |
+| `Docs/FORMULE-E-SOGLIE.md` | `Docs/` | registro di validazione di formule e soglie, fonti o razionali, unità, limiti, astensioni e contraddizioni |
 | `Docs/DESIGN.md` | `Docs/` | regole visive: colori, spazi, movimento, accessibilità |
 | `Docs/PROPRIETA.md` | `Docs/` | cosa è protetto (diritto d'autore, segreto, marchio, brevetti), come si dimostra la paternità, cosa fare se qualcuno copia |
 | `supabase/schema.sql` | `supabase/` | le due tabelle e l'indice dello storico |
@@ -814,5 +815,5 @@ e sessione scaduta. La coda di scrittura tiene al massimo 100 righe per 30 giorn
 le invia una volta sola con la chiave del dispositivo e si svuota al logout. Le API
 non vanno in cache del service worker.
 
-Protocollo con cinque utenti, metriche volontarie e pilota in `Docs/PILOT.md`.
+Protocollo con cinque atleti, un coach osservatore, quattro settimane, metriche volontarie e pilota in `Docs/PILOT.md`; registro formule e fixture solo sintetiche in `Docs/FORMULE-E-SOGLIE.md` e `Docs/pilota/fixture-sintetiche-formule.json`.
 I risultati di persone reali e le consegne email non vengono simulati come successi.

@@ -1,0 +1,1004 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "disclaimer": "Fixture esclusivamente sintetiche per la validazione delle formule e la preparazione del pilota. Nessun partecipante, nessun dato sanitario o personale reale: nomi, date, pesi e valori sono di laboratorio. Non costituiscono raccomandazioni cliniche né risultati di pilota.",
+  "referenceDate": "2026-12-31",
+  "cases": [
+    {
+      "id": "SYN-COMPLETE-01",
+      "category": "dati-completi",
+      "synthetic": true,
+      "description": "Atleta sintetico con profilo, diario, pesate, test di soglia e tolleranza completi: verifica dei conti principali e dei valori attesi.",
+      "humanReview": "Valori tondi di laboratorio; rivedere con responsabile nutrizionale/scientifico prima del pilota reale.",
+      "probes": [
+        {
+          "target": "operational-day.hydrationGoal",
+          "args": [{ "weight": 68, "base": 2400, "targetKcal": 3240 }],
+          "expect": { "equals": { ".": 3050 } }
+        },
+        {
+          "target": "auto.fluidTarget",
+          "args": [{ "weight": 68 }, "intenso"],
+          "expect": { "equals": { ".": 2900 } }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{
+            "minutes": 180,
+            "load": "intenso",
+            "race": false,
+            "weight": 68,
+            "trials": [{ "symptoms": 2, "duration": 90, "carbsPerHour": 80 }],
+            "sweatRateMlPerHour": 1100,
+            "products": [{ "name": "Gel sintetico", "carbs": 30 }]
+          }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 80,
+              "totalCarbs": 240,
+              "fluidPerHourMl": 900,
+              "sodiumPerHourMg": 800,
+              "steps.0.minute": 20,
+              "steps.0.carbs": 27,
+              "steps.7.minute": 160,
+              "units.0.count": 8,
+              "pre.carbsGrams.0": 68,
+              "pre.carbsGrams.1": 136,
+              "post.proteinGrams": 20,
+              "post.carbsGrams": 68
+            },
+            "length": { "steps": 8 }
+          }
+        },
+        {
+          "target": "physio.trainingZones",
+          "args": [{ "ftp": 280, "lthr": 170 }],
+          "expect": {
+            "equals": {
+              "state": "calcolate",
+              "power.0.toW": 154,
+              "power.5.toW": 420,
+              "heart.0.toBpm": 116,
+              "heart.3.toBpm": 179
+            },
+            "length": { "power": 6, "heart": 4 }
+          }
+        },
+        {
+          "target": "health.readiness",
+          "args": [
+            [
+              { "date": "2026-12-25", "hrv": 60, "rhr": 50, "sleep": 7 },
+              { "date": "2026-12-26", "hrv": 60, "rhr": 50, "sleep": 7 },
+              { "date": "2026-12-27", "hrv": 60, "rhr": 50, "sleep": 7 },
+              { "date": "2026-12-28", "hrv": 60, "rhr": 50, "sleep": 7 },
+              { "date": "2026-12-31", "hrv": 72, "rhr": 46, "sleep": 8 }
+            ],
+            [{ "date": "2026-12-31", "author": "atleta", "energy": 4, "soreness": 2 }],
+            { "today": "2026-12-31" }
+          ],
+          "expect": {
+            "equals": { "ok": true, "score": 88, "bandKey": "above" },
+            "length": { "missing": 0 }
+          }
+        },
+        {
+          "target": "adaptation.propose",
+          "args": [{
+            "today": "2026-12-31",
+            "foods": [],
+            "athlete": {
+              "base": 2400,
+              "log": [
+                { "date": "2026-12-17", "weight": 68 },
+                { "date": "2026-12-21", "weight": 68 },
+                { "date": "2026-12-25", "weight": 68 },
+                { "date": "2026-12-30", "weight": 68 }
+              ],
+              "foodLog": [
+                { "date": "2026-12-20", "kcal": 2400 },
+                { "date": "2026-12-21", "kcal": 2400 },
+                { "date": "2026-12-22", "kcal": 2400 },
+                { "date": "2026-12-23", "kcal": 2400 },
+                { "date": "2026-12-24", "kcal": 2400 },
+                { "date": "2026-12-25", "kcal": 2400 },
+                { "date": "2026-12-26", "kcal": 2400 }
+              ]
+            }
+          }],
+          "expect": {
+            "equals": {
+              "available": true,
+              "estimate": 2400,
+              "proposedBase": 2400,
+              "delta": 0,
+              "capped": false,
+              "confidence": "discreta"
+            }
+          }
+        },
+        {
+          "target": "expenditure.estimate",
+          "args": [
+            [
+              { "date": "2026-12-20", "kcal": 2400 },
+              { "date": "2026-12-21", "kcal": 2400 },
+              { "date": "2026-12-22", "kcal": 2400 },
+              { "date": "2026-12-23", "kcal": 2400 },
+              { "date": "2026-12-24", "kcal": 2400 },
+              { "date": "2026-12-25", "kcal": 2400 },
+              { "date": "2026-12-26", "kcal": 2400 }
+            ],
+            [
+              { "date": "2026-12-17", "weight": 68 },
+              { "date": "2026-12-30", "weight": 68 }
+            ],
+            { "from": "2026-12-17", "to": "2026-12-30" }
+          ],
+          "expect": {
+            "equals": { "ok": true, "perDay": 2400, "days": 7, "confidence": "media" }
+          }
+        },
+        {
+          "target": "product.focusProgress",
+          "args": [{
+            "weight": 68,
+            "foodLog": [{ "date": "2026-12-31", "p": 120 }],
+            "hydration": [{ "date": "2026-12-31", "amount": 2100 }],
+            "log": []
+          }, "2026-12-31"],
+          "expect": {
+            "equals": {
+              "options.1.available": true,
+              "options.1.value": 1,
+              "options.1.done": false,
+              "options.2.value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-INCOMPLETE-01",
+      "category": "dati-incompleti",
+      "synthetic": true,
+      "description": "Atleta sintetico senza peso, schema o diario: ogni modulo deve dichiarare cosa manca e astenersi invece di inventare valori.",
+      "humanReview": "Verificare in interfaccia che i motivi siano visibili al coach e all'atleta.",
+      "probes": [
+        {
+          "target": "auto.brief",
+          "args": [
+            { "schemes": [], "foods": [] },
+            {
+              "id": "syn_incomplete",
+              "name": "Atleta Sintetico Incompleto",
+              "foodLog": [],
+              "log": [],
+              "hydration": [],
+              "activities": []
+            },
+            { "today": "2026-12-31" }
+          ],
+          "expect": {
+            "equals": {
+              "targets.kcal": 0,
+              "targets.fluidMl": 2000,
+              "completeness.done": 0,
+              "completeness.total": 4
+            },
+            "length": { "missing": 4 },
+            "contains": { "missing.0": "nessuno schema" }
+          }
+        },
+        {
+          "target": "adaptation.propose",
+          "args": [{ "today": "2026-12-31", "foods": [], "athlete": { "base": 2400 } }],
+          "expect": {
+            "equals": { "available": false },
+            "contains": { "reason": "almeno 4 pesate" }
+          }
+        },
+        {
+          "target": "expenditure.estimate",
+          "args": [[], [], { "from": "2026-12-17", "to": "2026-12-30" }],
+          "expect": { "contains": { "error": "almeno 7 giorni" } }
+        },
+        {
+          "target": "carb-codes.energyAvailability",
+          "args": [{ "intakeKcal": 0, "weightKg": 68 }],
+          "expect": {
+            "equals": { "available": false },
+            "contains": { "reason": "Registra i pasti" }
+          }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 120, "load": "moderato", "weight": 0 }],
+          "expect": {
+            "equals": {
+              "fluidPerHourMl": null,
+              "fluidRangeMl": [500, 750],
+              "pre": null,
+              "post": null,
+              "sodiumPerHourMg": 500
+            }
+          },
+          "note": "Il sodio resta stimato 500 mg/h anche senza test del sudore: limite noto D-02."
+        },
+        {
+          "target": "product.focusProgress",
+          "args": [{ "weight": 0, "foodLog": [], "hydration": [], "log": [] }, "2026-12-31"],
+          "expect": { "equals": { "options.1.available": false, "options.1.value": null } }
+        },
+        {
+          "target": "physio.trainingZones",
+          "args": [{}],
+          "expect": {
+            "equals": { "state": "dato mancante" },
+            "length": { "power": 0, "heart": 0 }
+          }
+        },
+        {
+          "target": "health.readiness",
+          "args": [[], [], { "today": "2026-12-31" }],
+          "expect": {
+            "equals": { "ok": false, "score": null, "band": "dati insufficienti" },
+            "length": { "missing": 4 }
+          }
+        },
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{ "available": true, "schemeId": "", "meals": [] }],
+          "expect": {
+            "equals": { "available": false },
+            "contains": { "reason": "nessun piano" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-UNITS-01",
+      "category": "unita-sbagliate",
+      "synthetic": true,
+      "description": "Unità sbagliate: peso in grammi, minuti scambiati per secondi, millilitri scambiati per litri, statura in metri. Dove il modulo non rifiuta, il limite è dichiarato.",
+      "humanReview": "Peso in grammi e litri/ml sono accettati o saturati senza avviso in alcuni moduli: serve controllo in inserimento.",
+      "probes": [
+        {
+          "target": "sweat.calc",
+          "args": [{ "weightBeforeKg": 68000, "weightAfterKg": 67800, "fluidMl": 600, "durationMin": 60 }],
+          "expect": { "contains": { "error": "peso prima" } }
+        },
+        {
+          "target": "expenditure.estimate",
+          "args": [
+            [
+              { "date": "2026-12-20", "kcal": 2400 },
+              { "date": "2026-12-21", "kcal": 2400 },
+              { "date": "2026-12-22", "kcal": 2400 },
+              { "date": "2026-12-23", "kcal": 2400 },
+              { "date": "2026-12-24", "kcal": 2400 },
+              { "date": "2026-12-25", "kcal": 2400 },
+              { "date": "2026-12-26", "kcal": 2400 }
+            ],
+            [
+              { "date": "2026-12-17", "weight": 68000 },
+              { "date": "2026-12-30", "weight": 67800 }
+            ],
+            { "from": "2026-12-17", "to": "2026-12-30" }
+          ],
+          "expect": { "contains": { "error": "due pesi distanti" } }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 7200, "load": "moderato" }],
+          "expect": { "contains": { "error": "20 e 900" } }
+        },
+        {
+          "target": "operational-day.hydrationGoal",
+          "args": [{ "weight": 68000, "base": 2400, "targetKcal": 3240 }],
+          "expect": { "equals": { ".": 4500 } },
+          "note": "Peso in grammi non rifiutato: l'obiettivo satura al limite di 4500 ml."
+        },
+        {
+          "target": "physio.bmi",
+          "args": [68, 1.75],
+          "expect": { "equals": { ".": null } }
+        },
+        {
+          "target": "sweat.calc",
+          "args": [{ "weightBeforeKg": 68, "weightAfterKg": 67.8, "fluidMl": 0.6, "durationMin": 60 }],
+          "expect": {
+            "equals": {
+              "ok": true,
+              "sweatRateMlPerHour": 201,
+              "refillPerHourMl": 200
+            }
+          },
+          "note": "0,6 litri inseriti come ml: il test accetta il valore e sottostima il tasso (201 ml/h invece di circa 800)."
+        }
+      ]
+    },
+    {
+      "id": "SYN-EXTREME-01",
+      "category": "valori-estremi-impossibili",
+      "synthetic": true,
+      "description": "Valori estremi o impossibili: peso 300 kg, perdita nulla, introito/dispendio estremi, durata oltre il limite, metriche senza denominatore, lattato vuoto, modifica in blocco fuori range.",
+      "humanReview": "Verificare che i rifiuti siano comprensibili e che i valori estremi accettati non diventino prescrizioni.",
+      "probes": [
+        {
+          "target": "sweat.calc",
+          "args": [{ "weightBeforeKg": 300, "weightAfterKg": 290, "fluidMl": 500, "durationMin": 60 }],
+          "expect": { "contains": { "error": "peso prima" } }
+        },
+        {
+          "target": "sweat.calc",
+          "args": [{ "weightBeforeKg": 68, "weightAfterKg": 69, "fluidMl": 500, "durationMin": 60 }],
+          "expect": { "contains": { "error": "hai bevuto" } }
+        },
+        {
+          "target": "operational-day.hydrationGoal",
+          "args": [{ "weight": 300, "base": 9000, "targetKcal": 15000 }],
+          "expect": { "equals": { ".": 4500 } }
+        },
+        {
+          "target": "carb-codes.energyAvailability",
+          "args": [{ "intakeKcal": 100, "exerciseKcal": 5000, "leanMassKg": 54, "weightKg": 68 }],
+          "expect": {
+            "equals": {
+              "available": true,
+              "value": -90.7,
+              "band": "bassa",
+              "basis": "massa magra registrata"
+            }
+          }
+        },
+        {
+          "target": "physio.wattsPerKg",
+          "args": [300, 0],
+          "expect": { "equals": { ".": null } }
+        },
+        {
+          "target": "physio.lactateAnalysis",
+          "args": [[]],
+          "expect": {
+            "equals": { "baseline": null, "lt1": null, "lt2": null, "dmax": null },
+            "length": { "steps": 0 }
+          }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 901, "load": "gara" }],
+          "expect": { "contains": { "error": "20 e 900" } }
+        },
+        {
+          "target": "workout.zwo",
+          "args": [{ "type": "allenamento", "minutes": 601, "load": "intenso", "title": "Seduta sintetica" }],
+          "expect": { "contains": { "error": "durata utilizzabile" } }
+        },
+        {
+          "target": "coaching.bulkScale",
+          "args": [{ "week": [{ "meals": [{ "items": [{ "grams": 100 }] }] }] }, { "percent": 50 }],
+          "expect": { "contains": { "error": "modifica in blocco va da" } }
+        }
+      ]
+    },
+    {
+      "id": "SYN-CARB-01",
+      "category": "valori-estremi-impossibili",
+      "synthetic": true,
+      "description": "Codici carboidrati e disponibilità energetica; caso sintetico di periodizzazione con grassi negativi (90 kg, base 2500 kcal, gara).",
+      "humanReview": "Il caso grassi negativi è un limite del calcolo server da correggere o validare prima del pilota (D-04).",
+      "probes": [
+        {
+          "target": "carb-codes.mealCode",
+          "args": ["gara", "riposo", "Cena"],
+          "expect": { "equals": { ".": "alto" } }
+        },
+        {
+          "target": "carb-codes.mealCode",
+          "args": ["gara", "riposo", "Pranzo"],
+          "expect": { "equals": { ".": "carico" } }
+        },
+        {
+          "target": "carb-codes.mealCode",
+          "args": ["moderato", "gara", "Cena"],
+          "expect": { "equals": { ".": "carico" } }
+        },
+        {
+          "target": "carb-codes.mealCode",
+          "args": ["riposo", "riposo", "Cena"],
+          "expect": { "equals": { ".": "basso" } }
+        },
+        {
+          "target": "carb-codes.mealCode",
+          "args": ["intenso", "riposo", "Colazione"],
+          "expect": { "equals": { ".": "alto" } }
+        },
+        {
+          "target": "carb-codes.energyAvailability",
+          "args": [{ "intakeKcal": 2200, "exerciseKcal": 600, "weightKg": 68 }],
+          "expect": {
+            "equals": {
+              "available": true,
+              "value": 23.5,
+              "band": null,
+              "basis": "peso corporeo (massa magra non registrata)"
+            },
+            "contains": { "note": "massa magra" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-SHORT-01",
+      "category": "allenamento-breve",
+      "synthetic": true,
+      "description": "Sedute brevi: 45 minuti leggeri e intensi, nessun sodio sotto i 90 minuti, scaletta minima, attività sotto la soglia di carico.",
+      "humanReview": "Confermare che lo zero carboidrati nelle sedute brevi leggere sia coerente con il protocollo nutrizionale.",
+      "probes": [
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 45, "load": "leggero", "weight": 68 }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 0,
+              "totalCarbs": 0,
+              "fluidPerHourMl": null,
+              "fluidRangeMl": [500, 750],
+              "sodiumPerHourMg": null
+            },
+            "length": { "steps": 0 }
+          }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 45, "load": "intenso", "weight": 68 }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 30,
+              "totalCarbs": 23,
+              "sodiumPerHourMg": null,
+              "steps.0.minute": 20,
+              "steps.0.carbs": 10,
+              "steps.1.minute": 40,
+              "steps.1.carbs": 10
+            },
+            "length": { "steps": 2 }
+          }
+        },
+        {
+          "target": "activity-load.classifyDay",
+          "args": [[
+            { "date": "2026-12-31", "duration": 25, "calories": 200, "type": "allenamento", "name": "Corsa sintetica" }
+          ], "2026-12-31"],
+          "expect": { "equals": { "load": "leggero", "minutes": 25 } }
+        },
+        {
+          "target": "activity-load.classifyDay",
+          "args": [[
+            { "date": "2026-12-31", "duration": 15, "calories": 100, "type": "allenamento", "name": "Mini seduta sintetica" }
+          ], "2026-12-31"],
+          "expect": { "equals": { "load": "riposo", "minutes": 15 } }
+        }
+      ]
+    },
+    {
+      "id": "SYN-LONG-01",
+      "category": "allenamento-lungo",
+      "synthetic": true,
+      "description": "Seduta lunga di 240 minuti moderati: 90 g/h, tolleranza 100 g/h, scaletta di 11 passaggi, carico molto e decisione automatica solo in aumento.",
+      "humanReview": "Verificare che 240 minuti moderati e 11 passaggi siano sostenibili nel test reale del pilota.",
+      "probes": [
+        {
+          "target": "fueling-plan.plan",
+          "args": [{
+            "minutes": 240,
+            "load": "moderato",
+            "race": false,
+            "weight": 68,
+            "trials": [{ "symptoms": 1, "duration": 120, "carbsPerHour": 100 }]
+          }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 90,
+              "totalCarbs": 360,
+              "toleratedCarbsPerHour": 100,
+              "fluidPerHourMl": null,
+              "fluidRangeMl": [500, 750],
+              "sodiumPerHourMg": 500,
+              "steps.0.minute": 20,
+              "steps.0.carbs": 30,
+              "steps.10.minute": 220
+            },
+            "length": { "steps": 11 }
+          }
+        },
+        {
+          "target": "activity-load.classifyDay",
+          "args": [[
+            { "date": "2026-12-31", "duration": 190, "calories": 1800, "type": "allenamento", "name": "Uscita lunga sintetica" }
+          ], "2026-12-31"],
+          "expect": { "equals": { "load": "molto", "minutes": 190 } }
+        },
+        {
+          "target": "activity-load.autoLoadDecision",
+          "args": ["intenso", { "load": "molto" }],
+          "expect": { "equals": { "apply": true, "from": "intenso", "to": "molto" } }
+        },
+        {
+          "target": "activity-load.autoLoadDecision",
+          "args": ["gara", { "load": "molto" }],
+          "expect": {
+            "equals": { "apply": false },
+            "contains": { "reason": "entro il carico" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-INTENSE-01",
+      "category": "allenamento-intenso",
+      "synthetic": true,
+      "description": "Seduta intensa di 75 minuti molto intensi: 60 g/h, scaletta di 3 passaggi, carico giornaliero alzato da calorie/min e struttura ZWO.",
+      "humanReview": "Verificare le soglie calorie/min e la struttura ZWO con il coach prima dell'uso in gara.",
+      "probes": [
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 75, "load": "molto", "weight": 68 }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 60,
+              "totalCarbs": 75,
+              "sodiumPerHourMg": null,
+              "steps.0.carbs": 20,
+              "steps.2.minute": 60
+            },
+            "length": { "steps": 3 }
+          }
+        },
+        {
+          "target": "activity-load.classifyDay",
+          "args": [[
+            { "date": "2026-12-31", "duration": 90, "calories": 1300, "type": "allenamento", "name": "Soglie sintetiche" }
+          ], "2026-12-31"],
+          "expect": { "equals": { "load": "intenso", "minutes": 90 } }
+        },
+        {
+          "target": "activity-load.autoLoadDecision",
+          "args": ["moderato", { "load": "intenso" }],
+          "expect": { "equals": { "apply": true, "from": "moderato", "to": "intenso" } }
+        },
+        {
+          "target": "physio.dailyLoad",
+          "args": [[{ "date": "2026-12-31", "duration": 60, "intensity": "intenso" }]],
+          "expect": { "equals": { "2026-12-31": 57 } }
+        },
+        {
+          "target": "physio.dailyLoad",
+          "args": [[{ "date": "2026-12-31", "duration": 60, "intensity": "intenso", "load": 120 }]],
+          "expect": { "equals": { "2026-12-31": 120 } }
+        },
+        {
+          "target": "workout.zwo",
+          "args": [{ "type": "allenamento", "minutes": 60, "load": "intenso", "title": "Soglie sintetiche", "startDate": "2026-12-31" }],
+          "expect": {
+            "equals": { "power": 0.9, "minutes": 60, "load": "intenso" },
+            "contains": { "xml": "<SteadyState Duration=\"2400\" Power=\"0.9\"/>" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-RACE-01",
+      "category": "gara-endurance-multiora",
+      "synthetic": true,
+      "description": "Gara endurance sintetica di 300 minuti: tolleranza 90 g/h, sudore 1300 ml/h, sodio 800 mg/h, 14 passaggi, tre prodotti, pre/post, codici gara e GPX con tempi.",
+      "humanReview": "Questo piano è un esempio di laboratorio, non un piano gara reale: prova gastroenterica e test del sudore da fare con il professionista.",
+      "probes": [
+        {
+          "target": "fueling-plan.plan",
+          "args": [{
+            "minutes": 300,
+            "load": "gara",
+            "race": true,
+            "weight": 68,
+            "trials": [
+              { "symptoms": 2, "duration": 180, "carbsPerHour": 90 },
+              { "symptoms": 1, "duration": 120, "carbsPerHour": 60 }
+            ],
+            "sweatRateMlPerHour": 1300,
+            "products": [
+              { "name": "Gel sintetico", "carbs": 25 },
+              { "name": "Barretta sintetica", "carbs": 40 },
+              { "name": "Bevanda sintetica", "carbs": 80 }
+            ]
+          }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 90,
+              "totalCarbs": 450,
+              "toleratedCarbsPerHour": 90,
+              "fluidPerHourMl": 1000,
+              "sodiumPerHourMg": 800,
+              "steps.0.minute": 20,
+              "steps.0.carbs": 30,
+              "steps.13.minute": 280,
+              "units.0.count": 18,
+              "units.1.count": 12,
+              "units.2.count": 6,
+              "pre.carbsGrams.0": 68,
+              "pre.carbsGrams.1": 136,
+              "post.proteinGrams": 20,
+              "post.carbsGrams": 68
+            },
+            "length": { "steps": 14 },
+            "contains": { "notes.0": "Limitato a 90" }
+          }
+        },
+        {
+          "target": "gpx.summary",
+          "args": ["<?xml version=\"1.0\"?><gpx><trk><trkseg><trkpt lat=\"45.0\" lon=\"7.0\"><ele>200</ele><time>2026-06-01T08:00:00Z</time></trkpt><trkpt lat=\"45.5\" lon=\"7.5\"><ele>500</ele><time>2026-06-01T10:00:00Z</time></trkpt><trkpt lat=\"46.0\" lon=\"8.0\"><ele>300</ele><time>2026-06-01T13:00:00Z</time></trkpt></trkseg></trk></gpx>"],
+          "expect": {
+            "equals": { "ok": true, "durationMin": 300, "points": 3, "intensity": "intenso", "ascentM": 300 }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-ALLERGENS-01",
+      "category": "allergeni-preferenze",
+      "synthetic": true,
+      "description": "Allergeni e preferenze: filtro di alimenti con allergeni e tracce, conflitti dell'AI con allergene dichiarato e memoria del coach.",
+      "humanReview": "Le etichette degli alimenti reali e la memoria del coach vanno verificate da una persona; il filtro non è una dichiarazione di sicurezza.",
+      "probes": [
+        {
+          "target": "product.foodHasAllergen",
+          "args": [{ "name": "Pane sintetico", "allergens": "glutine, lattosio" }, "glutine"],
+          "expect": { "equals": { ".": true } }
+        },
+        {
+          "target": "product.foodHasAllergen",
+          "args": [{ "name": "Pane sintetico", "allergens": "glutine, lattosio" }, "soia"],
+          "expect": { "equals": { ".": false } }
+        },
+        {
+          "target": "product.filterFoodResults",
+          "args": [[
+            { "id": "f_syn_1", "name": "Pane sintetico", "allergens": "glutine" },
+            { "id": "f_syn_2", "name": "Barretta sintetica", "traces": "mandorle" },
+            { "id": "f_syn_3", "name": "Riso sintetico", "allergens": "" }
+          ], { "exclude": ["glutine", "frutta a guscio"] }],
+          "expect": {
+            "length": { ".": 1 },
+            "equals": { "0.id": "f_syn_3" }
+          }
+        },
+        {
+          "target": "ai.proposalConflicts",
+          "args": [
+            {
+              "kind": "nutrition",
+              "title": "Colazione sintetica",
+              "load": "moderato",
+              "meals": [{ "name": "Colazione", "items": [{ "foodId": "f_syn_bread", "grams": 80 }] }]
+            },
+            {
+              "foods": [{ "id": "f_syn_bread", "name": "Pane sintetico", "category": "Carboidrati", "allergens": "glutine" }]
+            },
+            {
+              "allergens": ["glutine"],
+              "coachMemory": { "avoidFoods": "pane bianco" }
+            },
+            { "today": "2026-12-31" }
+          ],
+          "expect": {
+            "some": {
+              ".": [
+                { "field": "type", "equals": "allergens" },
+                { "field": "type", "equals": "coach-memory" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "SYN-ABSTAIN-01",
+      "category": "casi-astensione",
+      "synthetic": true,
+      "description": "Casi in cui il sistema deve astenersi e dire perché: baseline HRV corta, zone senza FTP/LTHR, perdita di sudore nulla, GPX senza tempi, risposta AI non valida, nessuna prova di tolleranza.",
+      "humanReview": "Controllare che in interfaccia questi motivi siano leggibili e non nascosti.",
+      "probes": [
+        {
+          "target": "health.readiness",
+          "args": [
+            [
+              { "date": "2026-12-30", "hrv": 60, "rhr": 50, "sleep": 7 },
+              { "date": "2026-12-31", "hrv": 60, "rhr": 50, "sleep": 7 }
+            ],
+            [],
+            { "today": "2026-12-31" }
+          ],
+          "expect": {
+            "equals": {
+              "ok": false,
+              "score": null,
+              "components.0.status": "missing"
+            },
+            "contains": { "components.0.reason": "servono almeno 3 giorni" }
+          }
+        },
+        {
+          "target": "auto.hrvBaseline",
+          "args": [
+            [
+              { "date": "2026-12-30", "hrv": 60 },
+              { "date": "2026-12-31", "hrv": 62 }
+            ],
+            "2026-12-31"
+          ],
+          "expect": { "equals": { "state": "pochi dati", "days": 2 } }
+        },
+        {
+          "target": "physio.trainingZones",
+          "args": [{ "ftp": 0, "lthr": 0 }],
+          "expect": { "equals": { "state": "dato mancante" } }
+        },
+        {
+          "target": "sweat.calc",
+          "args": [{ "weightBeforeKg": 68, "weightAfterKg": 68, "fluidMl": 0, "durationMin": 60 }],
+          "expect": { "contains": { "error": "nessuna perdita" } }
+        },
+        {
+          "target": "gpx.summary",
+          "args": ["<gpx><trk><trkseg><trkpt lat=\"45\" lon=\"7\"><ele>100</ele></trkpt></trkseg></trk></gpx>"],
+          "expect": { "contains": { "error": "non ha i tempi" } }
+        },
+        {
+          "target": "ai.parseMealEstimate",
+          "args": ["non è un JSON"],
+          "expect": { "contains": { "error": "JSON valido" } }
+        },
+        {
+          "target": "fueling-plan.plan",
+          "args": [{ "minutes": 180, "load": "gara", "race": true }],
+          "expect": {
+            "equals": {
+              "carbsPerHour": 90,
+              "toleratedCarbsPerHour": null,
+              "fluidPerHourMl": null,
+              "fluidRangeMl": [500, 750],
+              "sodiumPerHourMg": 800
+            },
+            "contains": { "notes.0": "Nessuna prova" }
+          },
+          "note": "Anche qui il sodio è stimato 800 mg/h senza sudore: limite D-02."
+        }
+      ]
+    },
+    {
+      "id": "SYN-TIMING-01",
+      "category": "timing-pasti",
+      "synthetic": true,
+      "description": "Timing dei pasti e registrazione rapida: confini dell'ora, alias delle fasce, chip preferiti/recenti, «come ieri».",
+      "humanReview": "L'ora del dispositivo e il fuso possono spostare il pasto suggerito: l'utente deve poter correggere.",
+      "probes": [
+        { "target": "product.mealForHour", "args": [9.99], "expect": { "equals": { ".": "Colazione" } } },
+        { "target": "product.mealForHour", "args": [10], "expect": { "equals": { ".": "Spuntino mattina" } } },
+        { "target": "product.mealForHour", "args": [12], "expect": { "equals": { ".": "Pranzo" } } },
+        { "target": "product.mealForHour", "args": [15], "expect": { "equals": { ".": "Spuntino pomeriggio" } } },
+        { "target": "product.mealForHour", "args": [18], "expect": { "equals": { ".": "Cena" } } },
+        { "target": "product.mealForHour", "args": [22], "expect": { "equals": { ".": "Spuntino sera" } } },
+        { "target": "product.mealForHour", "args": [-5], "expect": { "equals": { ".": "Colazione" } } },
+        { "target": "operational-day.slotOf", "args": ["pre attività"], "expect": { "equals": { ".": "Spuntino mattina" } } },
+        { "target": "operational-day.slotOf", "args": ["merenda"], "expect": { "equals": { ".": "Spuntino pomeriggio" } } },
+        { "target": "operational-day.slotOf", "args": ["pre nanna"], "expect": { "equals": { ".": "Spuntino sera" } } },
+        { "target": "operational-day.slotOf", "args": ["nome sconosciuto"], "expect": { "equals": { ".": "" } } },
+        {
+          "target": "product.quickChips",
+          "args": [
+            {
+              "foodFavorites": ["f_syn_1"],
+              "foodLog": [
+                { "date": "2026-12-31", "foodId": "f_syn_1", "grams": 150 },
+                { "date": "2026-12-31", "foodId": "f_syn_2", "grams": 80 },
+                { "date": "2026-12-31", "foodId": "f_syn_3", "grams": 0 }
+              ]
+            },
+            [
+              { "id": "f_syn_1", "name": "Alimento sintetico uno" },
+              { "id": "f_syn_2", "name": "Alimento sintetico due" },
+              { "id": "f_syn_3", "name": "Alimento sintetico tre" }
+            ]
+          ],
+          "expect": {
+            "length": { ".": 3 },
+            "equals": {
+              "0.foodId": "f_syn_1",
+              "0.grams": 150,
+              "0.favorite": true,
+              "1.foodId": "f_syn_3",
+              "1.grams": 100
+            }
+          }
+        },
+        {
+          "target": "product.yesterdayMeal",
+          "args": [
+            {
+              "foodLog": [
+                { "date": "2026-12-30", "meal": "Cena", "kcal": 800 },
+                { "date": "2026-12-30", "meal": "Colazione", "kcal": 300 }
+              ]
+            },
+            "2026-12-31",
+            "Cena"
+          ],
+          "expect": { "equals": { "date": "2026-12-30", "entries": 1, "kcal": 800 } }
+        }
+      ]
+    },
+    {
+      "id": "SYN-PASTI-01",
+      "category": "pasti-rimanenti",
+      "synthetic": true,
+      "description": "Pasti rimanenti: soglia del 4% (minimo 100 kcal), tetti 15/25%, pavimento, residuo parziale dichiarato, astensioni senza diario o senza pasti rimanenti.",
+      "humanReview": "Soglie e tetti sono di prodotto: la validazione registrata del responsabile nutrizionale è ancora mancante.",
+      "probes": [
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{
+            "available": true,
+            "date": "2026-12-31",
+            "schemeId": "s1",
+            "loggedEntries": 2,
+            "loggedTotal": { "kcal": 4400, "p": 120, "c": 500, "fat": 150 },
+            "plannedConsumed": { "kcal": 1800, "p": 60, "c": 220, "fat": 50 },
+            "plannedTotal": { "kcal": 2000, "p": 70, "c": 250, "fat": 60 },
+            "targetKcal": 2000,
+            "sessionChange": null,
+            "meals": [{
+              "id": "m1",
+              "name": "Cena",
+              "slot": "Cena",
+              "planned": { "kcal": 400, "p": 20, "c": 50, "fat": 12 },
+              "state": "rimanente"
+            }]
+          }],
+          "expect": {
+            "equals": {
+              "available": true,
+              "deviation": 2600,
+              "threshold": 100,
+              "applied": -100,
+              "residual": 2500,
+              "partial": true,
+              "meals.0.deltaKcal": -100
+            }
+          }
+        },
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{
+            "available": true,
+            "date": "2026-12-31",
+            "schemeId": "s1",
+            "loggedEntries": 1,
+            "loggedTotal": { "kcal": 2000, "p": 60, "c": 200, "fat": 60 },
+            "plannedConsumed": { "kcal": 1000, "p": 30, "c": 100, "fat": 30 },
+            "plannedTotal": { "kcal": 2000, "p": 60, "c": 220, "fat": 60 },
+            "targetKcal": 2000,
+            "sessionChange": null,
+            "meals": [
+              {
+                "id": "m_fuel",
+                "name": "Pre attività",
+                "slot": "Spuntino mattina",
+                "planned": { "kcal": 400, "p": 10, "c": 80, "fat": 3 },
+                "state": "rimanente"
+              },
+              {
+                "id": "m_main",
+                "name": "Cena",
+                "slot": "Cena",
+                "planned": { "kcal": 400, "p": 20, "c": 50, "fat": 12 },
+                "state": "rimanente"
+              }
+            ]
+          }],
+          "expect": {
+            "equals": {
+              "available": true,
+              "deviation": 1000,
+              "applied": -160,
+              "residual": 840,
+              "partial": true,
+              "meals.0.kind": "fueling",
+              "meals.0.deltaKcal": -60,
+              "meals.0.proposed.kcal": 340,
+              "meals.1.kind": "main",
+              "meals.1.deltaKcal": -100,
+              "meals.1.proposed.kcal": 300
+            }
+          }
+        },
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{
+            "available": true,
+            "date": "2026-12-31",
+            "schemeId": "s1",
+            "loggedEntries": 1,
+            "loggedTotal": { "kcal": 1000, "p": 30, "c": 100, "fat": 30 },
+            "plannedConsumed": { "kcal": 1000, "p": 30, "c": 100, "fat": 30 },
+            "plannedTotal": { "kcal": 2000, "p": 60, "c": 220, "fat": 60 },
+            "targetKcal": 2000,
+            "sessionChange": null,
+            "meals": [{
+              "id": "m1",
+              "name": "Cena",
+              "slot": "Cena",
+              "planned": { "kcal": 400, "p": 20, "c": 50, "fat": 12 },
+              "state": "rimanente"
+            }]
+          }],
+          "expect": {
+            "equals": { "available": false, "deviation": 0, "threshold": 100 },
+            "contains": { "reason": "in linea" }
+          }
+        },
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{
+            "available": true,
+            "date": "2026-12-31",
+            "schemeId": "s1",
+            "loggedEntries": 0,
+            "loggedTotal": { "kcal": 0, "p": 0, "c": 0, "fat": 0 },
+            "plannedConsumed": { "kcal": 0, "p": 0, "c": 0, "fat": 0 },
+            "plannedTotal": { "kcal": 2000, "p": 60, "c": 220, "fat": 60 },
+            "targetKcal": 2000,
+            "sessionChange": null,
+            "meals": []
+          }],
+          "expect": {
+            "equals": { "available": false },
+            "contains": { "reason": "registra prima un pasto" }
+          }
+        },
+        {
+          "target": "operational-day.remainingMealsProposal",
+          "args": [{
+            "available": true,
+            "date": "2026-12-31",
+            "schemeId": "s1",
+            "loggedEntries": 1,
+            "loggedTotal": { "kcal": 3000, "p": 80, "c": 300, "fat": 100 },
+            "plannedConsumed": { "kcal": 1000, "p": 30, "c": 100, "fat": 30 },
+            "plannedTotal": { "kcal": 2000, "p": 60, "c": 220, "fat": 60 },
+            "targetKcal": 2000,
+            "sessionChange": null,
+            "meals": []
+          }],
+          "expect": {
+            "equals": { "available": false, "deviation": 2000, "residual": 2000 },
+            "contains": { "reason": "nessun pasto rimanente" }
+          }
+        }
+      ]
+    }
+  ],
+  "sourceChecks": [
+    {
+      "file": "server.js",
+      "contains": [
+        "var weight = cpa.weight || 70;",
+        "var baseKcal = Number(cpa.base) || 2500;",
+        "var fatKcal = remainingKcal - proteinKcal;",
+        "var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;",
+        "Non superare mai 90g di carboidrati/ora"
+      ],
+      "note": "Ancoraggi delle contraddizioni D-03, D-04 e D-05 documentate in Docs/FORMULE-E-SOGLIE.md."
+    }
+  ]
+}

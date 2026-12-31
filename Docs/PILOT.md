@@ -1,6 +1,6 @@
 # Fuel Coach — prova assistita e pilota commerciale
 
-Stato: protocollo pronto; reclutamento, sessioni reali e accordi non ancora eseguiti. Metriche aggregate disponibili solo staff in `/api/product/pilot`: atleti attivi 7 giorni e tasso, mediana giorni di diario, giorni adattati confermati, focus scelti, tempi autovalutati per attività.
+Stato: protocollo pronto; reclutamento, sessioni reali, consensi firmati e accordi non ancora eseguiti. Registro di validazione delle formule in [FORMULE-E-SOGLIE.md](FORMULE-E-SOGLIE.md) e fixture **solo sintetiche** in [fixture-sintetiche-formule.json](pilota/fixture-sintetiche-formule.json): verificano il codice e i casi di astensione, non sostituiscono la validazione scientifica o professionale, che resta bloccata. Metriche aggregate disponibili solo staff in `/api/product/pilot`: atleti attivi 7 giorni e tasso, mediana giorni di diario, giorni adattati confermati, focus scelti, tempi autovalutati per attività.
 Non sono stati inventati partecipanti, osservazioni, prezzi o risultati.
 
 ## Prova di usabilità (punto 14)
@@ -31,8 +31,19 @@ personali: conservarli nel canale concordato con il titolare.
 
 ## Pilota (punto 15)
 
-Assunzione operativa: un'installazione dedicata, un coach, cinque atleti,
-quattro settimane. Nessuna sottoscrizione o spesa attivata automaticamente.
+Assunzione operativa: un'installazione dedicata, **un coach osservatore,
+cinque atleti, quattro settimane**. Nessuna sottoscrizione o spesa attivata
+automaticamente. Il protocollo operativo completo (criteri di inclusione ed
+esclusione, consenso informato alla revisione in bozza non approvata,
+onboarding, metriche e baseline, raccolta del feedback, gestione degli
+incidenti, separazione tra dati d'uso e dati di salute, pseudonimizzazione e
+cancellazione, modello di rapporto finale) è in
+[PIL-01/02](pilota/PIL-01-02-reclutamento-baseline.md); il registro operativo
+è in [template-registro-pilota.md](pilota/template-registro-pilota.md) e i
+gap privacy in [PRIV-01](pilota/PRIV-01-gap-pre-pilota.md). Le fixture delle
+formule sono esclusivamente sintetiche e non contengono dati reali; nessun
+partecipante è stato reclutato, nessun consenso è stato raccolto, nessuna
+sessione è stata eseguita e nessuna validazione professionale è dichiarata.
 
 - Settimana 0: responsabili nominati, contatto di supporto reale, informativa e
   ruoli GDPR verificati, conservazione e uscita dal pilota concordate, test

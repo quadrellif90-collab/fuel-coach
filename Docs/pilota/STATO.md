@@ -2,7 +2,12 @@
 
 **Stato corrente.** I documenti della PR #27 sono recuperati nella
 [PR #29](https://github.com/quadrellif90-collab/fuel-coach/pull/29).
-Il pilota resta in preparazione. Seguire l'[handoff](../AGENT-HANDOFF.md)
+Il pilota resta in preparazione. Il registro di validazione delle formule
+([FORMULE-E-SOGLIE.md](../FORMULE-E-SOGLIE.md)) e le fixture **solo
+sintetiche** ([fixture-sintetiche-formule.json](fixture-sintetiche-formule.json))
+sono pronti e verificati dal test; la revisione scientifica/professionale e il
+consenso informato alla revisione restano bozze/bloccati, e nessun
+partecipante, consenso o dato reale è stato raccolto. Seguire l'[handoff](../AGENT-HANDOFF.md)
 per la ripresa e registrare privacy, backup e autorizzazioni prima degli inviti.
 
 ## Registro storico · 15 dicembre 2026
@@ -37,6 +42,7 @@ per la ripresa e registrare privacy, backup e autorizzazioni prima degli inviti.
 | PRIV-01 | Gap analysis pronta, non approvata | [PRIV-01-gap-pre-pilota.md](PRIV-01-gap-pre-pilota.md): ruoli GDPR, informativa, consensi salute/AI/notifiche/integrazioni, DPA/subfornitori, registro, DPIA, retention/cancellazione/export, breach, allegati, backup/staging, checklist owner/legale | Decisione ruoli GDPR, revisione consulente competente, DPA raccolti, prove tecniche cancellazione/restore; non è consulenza legale definitiva |
 | BENCH-01 | Protocollo pronto, non eseguito | [BENCH-01-protocollo-benchmark.md](BENCH-01-protocollo-benchmark.md): scenari identici vs FoodCoach/Hexis/Fuelin, account leciti, tempi/errori/assistenza, diario/barcode/pasti rimanenti/cambio carico/gara/staff, evidenze, limiti statistici e claim consentiti | DAY-08 percorso quotidiano, account competitor leciti, riverifica piani/prezzi il giorno del test |
 | COM-01 | Bozza pronta, non presentata | [COM-01-packaging-founding.md](COM-01-packaging-founding.md): segmento ipotesi, promessa, offerta pilota/founding, prezzi ipotesi da testare, obiezioni, demo 15 minuti, decisioni D-02..D-05 con opzioni/default/conseguenze | Decisioni Filippo D-02..D-05 (default ≠ decisioni), test prezzo COM-02 con ≥5 studi, contratto/DPA COM-03 dopo PRIV-01 |
+| Validazione formule | Registro e fixture sintetiche pronti; validazione professionale non approvata | [FORMULE-E-SOGLIE.md](../FORMULE-E-SOGLIE.md): formule, soglie, input e unità, limiti, astensioni, contraddizioni D-01–D-12; [fixture-sintetiche-formule.json](fixture-sintetiche-formule.json): casi solo sintetici per dati completi/incompleti, unità sbagliate, estremi, allenamenti brevi/lunghi/intensi, gara multi-ora, allergeni/preferenze e astensioni | Revisione registrata del responsabile nutrizionale/scientifico, decisione sulle contraddizioni D-01–D-06 e D-10, consenso alla revisione; nessun dato reale |
 
 ## Verifiche eseguite
 
