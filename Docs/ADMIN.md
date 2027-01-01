@@ -194,7 +194,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 
 | Scheda | A cosa serve |
 |---|---|
-| **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori; **Rapporto operativo mensile** con mese scelto e file di testo scaricabile |
+| **Panoramica** | versione e schema, archivio (Supabase/scrittura), copie di sicurezza e ultima, memoria e uptime, conteggi, manutenzione, errori; **Rapporto operativo mensile** con mese scelto e file di testo o PDF scaricabile |
 | **Utenti** | chi può entrare, ruolo, ultimo accesso, cambio password, chiusura sessioni |
 | **Staff** | gli account personali di coach, nutrizionisti e altri amministratori: creazione (nome, utente, ruolo), cambio di ruolo, disattivazione, nuova password e eliminazione — l'ultimo amministratore non si può togliere; e **se** ognuno (staff e atleti) ha collegato il proprio assistente AI, senza chiavi né modelli |
 | **Sessioni** | sessioni attive con dispositivo e indirizzo, revoca singola o totale |
@@ -214,7 +214,10 @@ attività nel mese), pasti e check-in registrati, aderenza media al piano come
 aggregato di salute separato, proposte accettate e rifiutate, consegne notifiche
 per esito, stato di backup e ripristino, incidenti registrati dal registro
 operazioni (operazioni fallite ed errori del client) e conteggio degli accessi di
-supporto (richieste di assistenza ricevute nel mese). Non compaiono valori
+supporto (richieste di assistenza ricevute nel mese). **Scarica PDF**
+(`GET /api/admin/ops-report?month=AAAA-MM&format=pdf`) produce un PDF con lo
+stesso contenuto: titolo, mese, data di generazione, le stesse sezioni e voci,
+l'elenco «Cosa manca nel mese» e le note. Non compaiono valori
 individuali di peso, sonno o referti, né nomi o destinatari; senza dati nel mese
 il rapporto elenca cosa manca e non inventa numeri. La generazione è in sola
 lettura: non modifica l'archivio, non scrive nel registro e non invia nulla.

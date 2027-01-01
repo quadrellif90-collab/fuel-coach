@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.210.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.211.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -113,7 +113,7 @@ che i test leggono (`README`, `CHANGELOG`, `ROADMAP`, `WORKLOG`, `SECURITY`,
 - `push-prompt.js` — dopo un avviso perso, quando mostrare la riga del permesso Web Push e il limite di iPhone
 - `channels.js` — invio su email, Telegram e WhatsApp, contatti e preferenze
 - `delivery-log.js` — registro delle consegne notifiche: email, Telegram, WhatsApp e Web Push con data, esito, motivo dell'errore e destinatario breve (email mascherata, ultime cifre di numero o chat, identificativo breve del push), senza testo del messaggio né dati di salute; al massimo 300 voci conservate, 100 mostrate, filtri per canale ed esito e lettura in sola lettura
-- `ops-report.js` — rapporto operativo mensile del cliente: solo aggregati d'uso (atleti attivi, pasti e check-in registrati, proposte accettate e rifiutate, consegne notifiche per esito, incidenti dal registro operazioni, accessi di supporto), aderenza media al piano come aggregato di salute separato, stato di backup e ripristino; nessun valore individuale di peso, sonno o referti, nessun destinatario; senza dati nel mese elenca cosa manca e non inventa numeri; lettura pura senza modifiche all'archivio
+- `ops-report.js` — rapporto operativo mensile del cliente: solo aggregati d'uso (atleti attivi, pasti e check-in registrati, proposte accettate e rifiutate, consegne notifiche per esito, incidenti dal registro operazioni, accessi di supporto), aderenza media al piano come aggregato di salute separato, stato di backup e ripristino; nessun valore individuale di peso, sonno o referti, nessun destinatario; senza dati nel mese elenca cosa manca e non inventa numeri; lettura pura senza modifiche all'archivio; rende il rapporto in file di testo o in PDF (con il generatore di `report.js`)
 - `delivery-checklist.js` — checklist di consegna di una nuova installazione: otto controlli puri in sola lettura (chiavi Supabase, chiave di cifratura, amministratore e account staff, backup o ripristino recente, monitoraggio con ultima ricevuta, email verificata o facoltativa, canali scelti, versione e schema allineati) con passo da fare per ogni voce mancante
 - `openhealthsync.js` — Open Health Sync: istanza condivisa configurata dal servizio (`OPENHEALTHSYNC_BASE_URL`, `OPENHEALTHSYNC_API_KEY` o dall’amministratore) oppure propria dell’atleta, chiave API, webhook firmato Standard Webhooks, consenso per sorgente e normalizzazione di sonno, HRV, FC a riposo, peso, composizione corporea, glicemia e allenamenti
 - `server.js` — server Node, API, autenticazione, header di sicurezza e persistenza
@@ -560,7 +560,7 @@ lasciarlo credere. La matrice di dati e flussi è in
 
 ### Amministrazione (solo ruolo admin)
 - `GET /api/admin/overview` — stato completo dell'installazione
-- `GET /api/admin/ops-report?month=AAAA-MM` — rapporto operativo mensile in file di testo (solo aggregati d'uso e stato di servizi, aderenza media come aggregato di salute separato, senza valori individuali né destinatari; senza dati nel mese elenca cosa manca; sola lettura, non scrive nell'archivio e non invia nulla)
+- `GET /api/admin/ops-report?month=AAAA-MM` — rapporto operativo mensile in file di testo (`?format=pdf` lo rende in PDF, `application/pdf` con lo stesso contenuto e lo stesso nome file; un formato diverso da `txt` o `pdf` risponde `400`) (solo aggregati d'uso e stato di servizi, aderenza media come aggregato di salute separato, senza valori individuali né destinatari; senza dati nel mese elenca cosa manca; sola lettura, non scrive nell'archivio e non invia nulla)
 - `GET /api/admin/users` — amministratore, coach e atleti con accessi e sessioni
 - `GET /api/admin/sessions` · `POST /api/admin/sessions/revoke` — sessioni attive e revoca
 - `GET /api/admin/settings` · `POST /api/admin/settings` — impostazioni operative

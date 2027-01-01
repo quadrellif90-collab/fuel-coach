@@ -78,7 +78,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.210.0';
+let APP_VERSION = '5.211.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 let PACKAGE_VERSION = '';
 try { PACKAGE_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { PACKAGE_VERSION = APP_VERSION; }
@@ -9729,7 +9729,7 @@ async function api(req, res, pathname, searchParams) {
   }
 
   /* Rapporto operativo mensile del cliente: solo aggregati d'uso e stato dei
-     servizi, in un file di testo scaricabile. Sola lettura: non scrive
+     servizi, in un file di testo o PDF scaricabile. Sola lettura: non scrive
      nell'archivio, non registra voci e non invia nulla. */
   if (pathname === '/api/admin/ops-report' && req.method === 'GET') {
     if (!storageReady) return sendJson(res, 409, { error: 'archivio in caricamento, riprova tra poco' });
@@ -9738,14 +9738,19 @@ async function api(req, res, pathname, searchParams) {
     if (!/^\d{4}-\d{2}$/.test(month)) {
       return sendJson(res, 400, { error: 'mese non valido: usa AAAA-MM' });
     }
+    const format = String((searchParams && searchParams.get('format')) || '').trim().toLowerCase();
+    if (format && format !== 'txt' && format !== 'pdf') {
+      return sendJson(res, 400, { error: 'formato non valido: usa txt o pdf' });
+    }
     const report = opsReportBook.build(state, { month: month, now: Date.now(), version: APP_VERSION });
     if (!report || report.error) {
       return sendJson(res, 400, { error: (report && report.error) || 'mese non valido: usa AAAA-MM' });
     }
-    const body = opsReportBook.text(report);
+    const isPdf = format === 'pdf';
+    const body = isPdf ? opsReportBook.pdf(report) : opsReportBook.text(report);
     res.writeHead(200, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="fuel-coach-rapporto-operativo-' + month + '.txt"',
+      'Content-Type': isPdf ? 'application/pdf' : 'text/plain; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="fuel-coach-rapporto-operativo-' + month + (isPdf ? '.pdf' : '.txt') + '"',
       'Cache-Control': 'no-store',
       'Content-Length': Buffer.byteLength(body)
     });

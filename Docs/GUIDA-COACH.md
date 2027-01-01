@@ -255,7 +255,7 @@ strade.
 
 | Scheda | Cosa fa |
 |---|---|
-| Panoramica | versione, schema, archivio, copie, **dimensione archivio**, **errori del client**, **rapporto operativo mensile** scaricabile per il mese scelto (solo aggregati, sola lettura) |
+| Panoramica | versione, schema, archivio, copie, **dimensione archivio**, **errori del client**, **rapporto operativo mensile** scaricabile in file di testo o PDF per il mese scelto (solo aggregati, sola lettura) |
 | Utenti | atleti, password visibili (per consegnarle), sessioni |
 | Staff | account personali per altre persone (così il registro dice chi ha scritto) |
 | Sessioni | chi è collegato adesso, revoca |

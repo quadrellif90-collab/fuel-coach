@@ -4664,6 +4664,10 @@
         downloadOpsReport();
         break;
 
+      case 'adminOpsReportPdf':
+        downloadOpsReport('pdf');
+        break;
+
       case 'adminRevokeAll':
         if (!isAdmin()) return;
         confirmDialog('Chiudere le altre sessioni?', 'Restano attive solo le tue. Coach e atleti dovranno rientrare.', 'Chiudi', function () {
@@ -6007,10 +6011,11 @@
       .catch(function (e) { toast((e && e.message) || 'Non riuscito', true); });
   }
 
-  /* Rapporto operativo mensile: il file di testo arriva dal server con i soli
-     aggregati del mese scelto. Nessuna scrittura e nessun invio. */
-  function downloadOpsReport() {
+  /* Rapporto operativo mensile: il file di testo o PDF arriva dal server con i
+     soli aggregati del mese scelto. Nessuna scrittura e nessun invio. */
+  function downloadOpsReport(format) {
     if (!isAdmin()) return;
+    var isPdf = format === 'pdf';
     var input = document.getElementById('adminReportMonth');
     var month = input && input.value ? String(input.value) : '';
     if (!/^\d{4}-\d{2}$/.test(month)) {
@@ -6020,28 +6025,31 @@
     var headers = {};
     var tk = token();
     if (tk) headers.Authorization = 'Bearer ' + tk;
-    fetch('/api/admin/ops-report?month=' + encodeURIComponent(month), { credentials: 'same-origin', headers: headers })
+    fetch('/api/admin/ops-report?month=' + encodeURIComponent(month) + (isPdf ? '&format=pdf' : ''),
+      { credentials: 'same-origin', headers: headers })
       .then(function (r) {
-        return r.text().then(function (text) {
-          if (!r.ok) {
+        if (!r.ok) {
+          return r.text().then(function (text) {
             var message = null;
             try { message = JSON.parse(text).error; } catch (e) { message = null; }
-            toast(message || 'Rapporto operativo non scaricato.', true);
-            return;
-          }
-          var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            toast(message || (isPdf ? 'Rapporto operativo PDF non scaricato.' : 'Rapporto operativo non scaricato.'), true);
+          });
+        }
+        return r.blob().then(function (blob) {
           var url = URL.createObjectURL(blob);
           var link = document.createElement('a');
           link.href = url;
-          link.download = 'fuel-coach-rapporto-operativo-' + month + '.txt';
+          link.download = 'fuel-coach-rapporto-operativo-' + month + (isPdf ? '.pdf' : '.txt');
           document.body.appendChild(link);
           link.click();
           link.remove();
           setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-          toast('Rapporto operativo mensile scaricato.');
+          toast(isPdf ? 'Rapporto operativo mensile in PDF scaricato.' : 'Rapporto operativo mensile scaricato.');
         });
       })
-      .catch(function () { toast('Rapporto operativo non scaricato.', true); });
+      .catch(function () {
+        toast(isPdf ? 'Rapporto operativo PDF non scaricato.' : 'Rapporto operativo non scaricato.', true);
+      });
   }
 
   /* ===================== amministrazione del sito ===================== */
@@ -6289,11 +6297,12 @@
     ]) +
       '<section class="notice" aria-labelledby="adminReportTitle">' +
         '<b id="adminReportTitle">Rapporto operativo mensile</b>' +
-        '<p class="hint">Scegli il mese e scarica un file di testo con atleti attivi, pasti e check-in registrati, aderenza media al piano, proposte accettate e rifiutate, consegne notifiche per esito, stato di backup e ripristino, incidenti registrati e accessi di supporto. Solo aggregati: nessun valore individuale di peso, sonno o referti; la generazione è in sola lettura, non cambia l’archivio e non invia nulla.</p>' +
+        '<p class="hint">Scegli il mese e scarica un file di testo o in PDF con atleti attivi, pasti e check-in registrati, aderenza media al piano, proposte accettate e rifiutate, consegne notifiche per esito, stato di backup e ripristino, incidenti registrati e accessi di supporto. Solo aggregati: nessun valore individuale di peso, sonno o referti; la generazione è in sola lettura, non cambia l’archivio e non invia nulla.</p>' +
         '<div class="admin-inline-form">' +
           '<label class="field"><span>Mese del rapporto</span>' +
           '<input class="input" id="adminReportMonth" type="month" value="' + esc(todayStr().slice(0, 7)) + '"></label>' +
           '<button type="button" class="btn sm" data-act="adminOpsReport">Scarica rapporto operativo</button>' +
+          '<button type="button" class="btn sm" data-act="adminOpsReportPdf">Scarica PDF</button>' +
         '</div>' +
       '</section>';
   }

@@ -30,10 +30,13 @@ test('il comando del rapporto è in Amministrazione e il modulo è collegato', f
   const pkg = JSON.parse(read('package.json'));
   assert.match(app, /id="adminReportMonth"/);
   assert.match(app, /data-act="adminOpsReport"/);
+  assert.match(app, /data-act="adminOpsReportPdf"/);
+  assert.match(app, /downloadOpsReport\('pdf'\)/);
   assert.match(app, /function downloadOpsReport\(/);
   assert.match(app, /\/api\/admin\/ops-report\?month=/);
   assert.match(server, /'\/api\/admin\/ops-report'/);
   assert.match(server, /opsReportBook\.build/);
+  assert.match(server, /opsReportBook\.pdf/);
   assert.match(docker, /ops-report\.js/);
   assert.ok(pkg.scripts.check.includes('ops-report.js'));
 });
@@ -163,6 +166,36 @@ test('rapporto del mese: conteggi aggregati, separazione dei dati e nessun valor
     .forEach(function (needle) {
       assert.equal(text.includes(needle), false, 'il rapporto espone ' + needle);
     });
+
+  const pdf = reportBook.pdf(report);
+  assert.ok(Buffer.isBuffer(pdf), 'il PDF è un Buffer');
+  const pdfText = pdf.toString('latin1');
+  assert.match(pdfText, /^%PDF-1\.4\n/);
+  assert.match(pdfText, /Rapporto operativo mensile/);
+  assert.match(pdfText, /Mese: dicembre 2026/);
+  assert.match(pdfText, /2026-12/);
+  assert.match(pdfText, /Dati d'uso/);
+  assert.match(pdfText, /Aggregati di salute/);
+  assert.match(pdfText, /Consegne notifiche per esito/);
+  assert.match(pdfText, /Stato di backup e ripristino/);
+  assert.match(pdfText, /Incidenti e supporto/);
+  assert.match(pdfText, /Atleti attivi: 3/);
+  assert.match(pdfText, /Pasti registrati: 3/);
+  assert.match(pdfText, /Check-in registrati: 3/);
+  assert.match(pdfText, /Aderenza media al piano: 67%/);
+  assert.match(pdfText, /Proposte accettate: 2/);
+  assert.match(pdfText, /Proposte rifiutate: 1/);
+  assert.match(pdfText, /Consegne notifiche riuscite: 2/);
+  assert.match(pdfText, /Consegne notifiche non riuscite: 1/);
+  assert.match(pdfText, /Incidenti registrati: 3/);
+  assert.match(pdfText, /Accessi di supporto: 2/);
+  assert.match(pdfText, /Cosa manca nel mese/);
+  assert.match(pdfText, /Sola lettura/);
+  ['Mario', 'Anna', 'Luca', 'Pasta', 'Riso', '93.7', '7.25', 'm***@e***.test', 'Push HTTP 410']
+    .forEach(function (needle) {
+      assert.equal(pdfText.includes(needle), false, 'il PDF espone ' + needle);
+    });
+  assert.equal(JSON.stringify(state), before, 'anche il PDF non modifica l’archivio');
 });
 
 test('mese senza dati: dice cosa manca e non inventa numeri', function () {
@@ -218,6 +251,26 @@ test('mese senza dati: dice cosa manca e non inventa numeri', function () {
   assert.doesNotMatch(text, /\d+%/, 'nessuna percentuale inventata senza check-in');
   assert.doesNotMatch(text, /NaN|undefined|\bnull\b/);
   assert.equal(text.includes('Atleta Vecchio'), false);
+
+  const pdf = reportBook.pdf(report);
+  assert.ok(Buffer.isBuffer(pdf));
+  const pdfText = pdf.toString('latin1');
+  assert.match(pdfText, /^%PDF-1\.4\n/);
+  assert.match(pdfText, /Nessun dato d'uso nel mese scelto/);
+  assert.match(pdfText, /Cosa manca nel mese/);
+  assert.match(pdfText, /Nessun atleta attivo nel mese/);
+  assert.match(pdfText, /Nessun pasto registrato nel mese/);
+  assert.match(pdfText, /Nessun check-in registrato nel mese/);
+  assert.match(pdfText, /Aderenza media al piano: nessun dato nel mese/);
+  assert.match(pdfText, /Nessuna proposta accettata o rifiutata nel mese/);
+  assert.match(pdfText, /Nessuna consegna notifiche registrata nel mese/);
+  assert.match(pdfText, /Nessuna copia di sicurezza registrata/);
+  assert.match(pdfText, /Nessuna prova di ripristino registrata/);
+  assert.match(pdfText, /Nessun dato sugli incidenti/);
+  assert.match(pdfText, /Nessuna richiesta di assistenza/);
+  assert.doesNotMatch(pdfText, /\d+%/, 'nessuna percentuale inventata nel PDF');
+  assert.doesNotMatch(pdfText, /NaN|undefined|\bnull\b/);
+  assert.equal(pdfText.includes('Atleta Vecchio'), false);
 });
 
 test('prova di ripristino fallita e mese non valido sono dichiarati', function () {
@@ -243,6 +296,9 @@ test('prova di ripristino fallita e mese non valido sono dichiarati', function (
   assert.equal(reportBook.monthLabel('2026-12'), 'dicembre 2026');
   assert.match(reportBook.build({}, { month: '2026-13' }).error, /mese non valido/);
   assert.match(reportBook.text({ error: 'mese non valido' }), /non disponibile: mese non valido/);
+  const badPdf = reportBook.pdf({ error: 'mese non valido' }).toString('latin1');
+  assert.match(badPdf, /^%PDF-1\.4\n/);
+  assert.match(badPdf, /non disponibile: mese non valido/);
 });
 
 test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e senza dati nel mese', { timeout: 120000 }, async function (t) {
@@ -306,6 +362,16 @@ test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e
     try { parsed = text ? JSON.parse(text) : {}; } catch (_) { parsed = {}; }
     return { status: response.status, body: parsed, text: text, headers: response.headers };
   }
+  async function download(url, token) {
+    const response = await fetch(base + url, {
+      headers: Object.assign(
+        { 'X-Requested-With': 'fuel-coach' },
+        token ? { Authorization: 'Bearer ' + token } : {}
+      )
+    });
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, headers: response.headers, buffer: buffer, latin1: buffer.toString('latin1') };
+  }
   async function login(user, pass) {
     const result = await request('POST', '/api/login', '', { user: user, pass: pass });
     assert.equal(result.status, 200, 'login ' + user + ': ' + result.text.slice(0, 160));
@@ -317,8 +383,11 @@ test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e
 
   assert.equal((await request('GET', '/api/admin/ops-report?month=2001-01')).status, 401);
   assert.equal((await request('GET', '/api/admin/ops-report?month=2001-01', coach)).status, 403);
+  assert.equal((await download('/api/admin/ops-report?month=2001-01&format=pdf')).status, 401);
+  assert.equal((await download('/api/admin/ops-report?month=2001-01&format=pdf', coach)).status, 403);
   assert.equal((await request('GET', '/api/admin/ops-report?month=2026-13', admin)).status, 400);
   assert.equal((await request('GET', '/api/admin/ops-report?month=abc', admin)).status, 400);
+  assert.equal((await request('GET', '/api/admin/ops-report?month=2001-01&format=xml', admin)).status, 400);
   const empty = await request('GET', '/api/admin/ops-report?month=2001-01', admin);
   assert.equal(empty.status, 200);
   assert.match(empty.headers.get('content-type'), /^text\/plain/);
@@ -335,6 +404,21 @@ test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e
   assert.equal(defaultMonth.status, 200);
   assert.match(defaultMonth.headers.get('content-disposition') || '', /fuel-coach-rapporto-operativo-\d{4}-\d{2}\.txt/);
 
+  const emptyPdf = await download('/api/admin/ops-report?month=2001-01&format=pdf', admin);
+  assert.equal(emptyPdf.status, 200);
+  assert.match(emptyPdf.headers.get('content-type'), /^application\/pdf/);
+  assert.match(emptyPdf.headers.get('content-disposition') || '', /fuel-coach-rapporto-operativo-2001-01\.pdf/);
+  assert.equal(emptyPdf.headers.get('cache-control'), 'no-store');
+  assert.equal(emptyPdf.buffer.subarray(0, 8).toString('latin1'), '%PDF-1.4');
+  assert.match(emptyPdf.latin1, /Rapporto operativo mensile/);
+  assert.match(emptyPdf.latin1, /Mese: gennaio 2001/);
+  assert.match(emptyPdf.latin1, /Cosa manca nel mese/);
+  assert.match(emptyPdf.latin1, /Nessun atleta attivo nel mese/);
+  assert.match(emptyPdf.latin1, /Nessun pasto registrato nel mese/);
+  assert.match(emptyPdf.latin1, /Nessuna consegna notifiche registrata nel mese/);
+  assert.match(emptyPdf.latin1, /Nessun dato sugli incidenti/);
+  assert.doesNotMatch(emptyPdf.latin1, /\d+%/, 'nessuna percentuale inventata nel PDF');
+
   /* La generazione non cambia l'archivio e non scrive voci nel registro. */
   const archivePath = path.join(dir, 'state.json');
   await new Promise(function (resolve) { setTimeout(resolve, 300); });
@@ -343,6 +427,7 @@ test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e
   const beforeAuditTotal = auditBefore.body.total;
   assert.equal((await request('GET', '/api/admin/ops-report?month=2001-01', admin)).status, 200);
   assert.equal((await request('GET', '/api/admin/ops-report?month=2026-12', admin)).status, 200);
+  assert.equal((await download('/api/admin/ops-report?month=2001-01&format=pdf', admin)).status, 200);
   await new Promise(function (resolve) { setTimeout(resolve, 200); });
   assert.equal(fs.readFileSync(archivePath, 'utf8'), beforeFile, 'il file dell’archivio non cambia');
   const auditAfter = await request('GET', '/api/admin/audit?limit=1', admin);
@@ -412,4 +497,28 @@ test('HTTP: il rapporto è dell’amministratore, scaricabile, in sola lettura e
   assert.equal(filled.text.includes('88.8'), false, 'nessun valore individuale di peso');
   assert.equal(filled.text.includes('6.75'), false, 'nessun valore individuale di sonno');
   assert.equal(filled.text.includes('m***@e***.test'), false, 'nessun destinatario');
+
+  const filledPdf = await download('/api/admin/ops-report?month=' + injectedMonth + '&format=pdf', admin);
+  assert.equal(filledPdf.status, 200);
+  assert.match(filledPdf.headers.get('content-type'), /^application\/pdf/);
+  assert.match(filledPdf.headers.get('content-disposition') || '', /fuel-coach-rapporto-operativo-\d{4}-\d{2}\.pdf/);
+  assert.equal(filledPdf.headers.get('cache-control'), 'no-store');
+  assert.equal(filledPdf.latin1.startsWith('%PDF-1.4'), true);
+  assert.match(filledPdf.latin1, /Atleti attivi: 1/);
+  assert.match(filledPdf.latin1, /Pasti registrati: 1/);
+  assert.match(filledPdf.latin1, /Check-in registrati: 1/);
+  assert.match(filledPdf.latin1, /Aderenza media al piano: 100%/);
+  assert.match(filledPdf.latin1, /Proposte accettate: 1/);
+  assert.match(filledPdf.latin1, /Proposte rifiutate: 1/);
+  assert.match(filledPdf.latin1, /Consegne notifiche riuscite: 1/);
+  assert.match(filledPdf.latin1, /Consegne notifiche non riuscite: 1/);
+  assert.match(filledPdf.latin1, /Incidenti registrati: 2/);
+  assert.match(filledPdf.latin1, /Accessi di supporto: 1/);
+  assert.match(filledPdf.latin1, /Ultima copia di sicurezza/);
+  assert.match(filledPdf.latin1, /Prova di ripristino: riuscita/);
+  assert.match(filledPdf.latin1, /controlli superati 2\/2/);
+  assert.equal(filledPdf.latin1.includes('Piatto di prova'), false, 'nessun nome di alimento nel PDF');
+  assert.equal(filledPdf.latin1.includes('88.8'), false, 'nessun valore individuale di peso nel PDF');
+  assert.equal(filledPdf.latin1.includes('6.75'), false, 'nessun valore individuale di sonno nel PDF');
+  assert.equal(filledPdf.latin1.includes('m***@e***.test'), false, 'nessun destinatario nel PDF');
 });

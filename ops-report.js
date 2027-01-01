@@ -7,6 +7,7 @@
    nulla. */
 
 const readiness = require('./readiness.js');
+const pdfWriter = require('./report.js');
 
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 const MONTH_NAMES = [
@@ -434,9 +435,57 @@ function text(report) {
   return lines.join('\n') + '\n';
 }
 
+function pdf(report) {
+  if (!report || typeof report !== 'object' || report.error) {
+    return pdfWriter.buildPdf({
+      title: 'Fuel Coach — Rapporto operativo mensile',
+      subtitle: 'Rapporto operativo non disponibile' +
+        (report && report.error ? ': ' + report.error : '.'),
+      meta: [],
+      sections: [],
+      footer: 'Fuel Coach · rapporto operativo mensile'
+    });
+  }
+  const doc = {
+    title: 'Fuel Coach — Rapporto operativo mensile',
+    subtitle: 'Mese: ' + report.monthLabel + ' (' + report.month + ')',
+    meta: [
+      'Generato il: ' + isoTime(report.generatedAt) +
+        (report.version ? ' · versione ' + report.version : ''),
+      'Sola lettura: la generazione non modifica l\'archivio e non invia nulla.'
+    ],
+    sections: [],
+    footer: 'Fuel Coach · rapporto operativo mensile · solo aggregati, nessun dato individuale'
+  };
+  if (!report.hasUsageData) {
+    doc.meta.push('Nessun dato d\'uso nel mese scelto: il rapporto dice cosa manca e non inventa numeri.');
+  }
+  (report.sections || []).forEach(function (section) {
+    doc.sections.push({
+      heading: section.title,
+      rows: (section.rows || []).map(function (item) {
+        const value = item.value == null || item.value === '' ? 'nessun dato nel mese' : item.value;
+        return [item.label, value + (item.note ? ' (' + item.note + ')' : '')];
+      })
+    });
+  });
+  doc.sections.push({
+    heading: 'Cosa manca nel mese',
+    rows: Array.isArray(report.missing) && report.missing.length
+      ? report.missing.map(function (item) { return ['Manca', item]; })
+      : [['Cosa manca', 'Niente: tutte le voci del rapporto hanno dati nel mese.']]
+  });
+  doc.sections.push({
+    heading: 'Note',
+    rows: (report.notes || []).map(function (note) { return ['Nota', note]; })
+  });
+  return pdfWriter.buildPdf(doc);
+}
+
 module.exports = {
   monthBounds: monthBounds,
   monthLabel: monthLabel,
   build: build,
-  text: text
+  text: text,
+  pdf: pdf
 };
