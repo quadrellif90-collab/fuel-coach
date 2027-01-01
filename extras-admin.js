@@ -212,7 +212,35 @@
       '<div class="staff-actions"><button type="button" class="btn sm" data-admin-system="summary-download" aria-describedby="systemSummaryHint">Scarica riepilogo</button></div>');
   }
 
-  function pane() { return providersCard() + statusCard() + summaryCard() + contactCard() + quotasCard() + repairsCard(); }
+  /* Checklist di consegna di una nuova installazione: ogni voce dice esito e,
+     se manca, il passo da fare. I dati sono già nella lettura di Sistema e il
+     riquadro non configura niente, non invia messaggi e non tocca l'archivio. */
+  function deliveryChecklistCard() {
+    var system = data.system;
+    if (!system) return card('Consegna nuova installazione', failure('system') || '<p class="hint">Lettura in corso…</p>');
+    var checklist = system.deliveryChecklist && typeof system.deliveryChecklist === 'object' ? system.deliveryChecklist : null;
+    var items = checklist && Array.isArray(checklist.items) ? checklist.items : [];
+    if (!items.length) {
+      return card('Consegna nuova installazione', '<p class="hint">Elenco non disponibile: riprova appena la lettura è pronta.</p>');
+    }
+    var rows = items.map(function (item) {
+      var ok = !!(item && item.status === 'ok');
+      var step = !ok && item && item.step
+        ? '<div class="hint"><b>Passo:</b> ' + esc(item.step) + '</div>' : '';
+      return '<div class="list-row admin-row"><div class="grow"><b>' + esc(item && item.label) + '</b> ' +
+        '<span class="badge ' + (ok ? 'ok' : 'warn') + '">' + (ok ? 'ok' : 'da fare') + '</span>' +
+        '<div class="hint">' + esc(item && item.value) + '</div>' +
+        (item && item.detail ? '<div class="hint">' + esc(item.detail) + '</div>' : '') + step +
+        '</div></div>';
+    }).join('');
+    var summary = String(checklist.summary || (checklist.ready
+      ? 'Tutte le voci sono in ordine: installazione pronta per la consegna.'
+      : 'Completa le voci mancanti prima della consegna.'));
+    return card('Consegna nuova installazione', '<div class="staff-list">' + rows + '</div>',
+      esc(summary) + ' Controllo in sola lettura: non configura servizi esterni, non invia messaggi e non modifica l’archivio.');
+  }
+
+  function pane() { return providersCard() + statusCard() + deliveryChecklistCard() + summaryCard() + contactCard() + quotasCard() + repairsCard(); }
 
   /* Il documento arriva in markdown: si legge come un documento, non con i
      marcatori a vista. Prima si sfugge tutto il testo — il documento non può

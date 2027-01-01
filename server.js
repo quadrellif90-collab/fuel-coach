@@ -18,6 +18,7 @@ const recipeImportBook = require('./recipe-import.js');
 const channels = require('./channels.js');
 const deliveryLogBook = require('./delivery-log.js');
 const opsReportBook = require('./ops-report.js');
+const deliveryChecklistBook = require('./delivery-checklist.js');
 const inviteBook = require('./invites.js');
 const adminResetBook = require('./admin-reset.js');
 const gpxBook = require('./gpx.js');
@@ -77,8 +78,10 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.209.0';
+let APP_VERSION = '5.210.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
+let PACKAGE_VERSION = '';
+try { PACKAGE_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { PACKAGE_VERSION = APP_VERSION; }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
    subito dopo un risveglio il lavoro periodico parte da solo, e un processo
@@ -2859,6 +2862,38 @@ function channelsAvailable() {
     whatsapp: !!status.whatsapp.configured,
     slack: true
   };
+}
+
+/* Canali per la checklist di consegna: legge solo configurazione e contatti,
+   senza normalizzare né creare profili (nessuna modifica all'archivio). */
+function deliveryChecklistChannels() {
+  const status = channels.status();
+  const configured = [];
+  if (status.email.configured) configured.push('Email');
+  if (status.telegram.configured) configured.push('Telegram');
+  if (status.whatsapp.configured) configured.push('WhatsApp');
+  const contacts = [];
+  if (state && state.coachProfile && state.coachProfile.contact) contacts.push(state.coachProfile.contact);
+  if (state && state.adminProfile && state.adminProfile.contact) contacts.push(state.adminProfile.contact);
+  (Array.isArray(state && state.athletes) ? state.athletes : []).forEach(function (athlete) {
+    if (athlete && athlete.contact) contacts.push(athlete.contact);
+  });
+  let email = false;
+  let telegram = false;
+  let whatsapp = false;
+  contacts.forEach(function (contact) {
+    if (!contact || typeof contact !== 'object') return;
+    const pref = contact.pref && typeof contact.pref === 'object' ? contact.pref : {};
+    if (pref.email === true && String(contact.email || '').trim()) email = true;
+    if (pref.telegram === true && String(contact.telegramChatId || '').trim()) telegram = true;
+    if (pref.whatsapp === true && String(contact.whatsapp || '').trim()) whatsapp = true;
+  });
+  const chosen = [];
+  if (email) chosen.push('Email');
+  if (telegram) chosen.push('Telegram');
+  if (whatsapp) chosen.push('WhatsApp');
+  if (state && Array.isArray(state.pushSubscriptions) && state.pushSubscriptions.length) chosen.push('Web Push');
+  return { configured: configured, chosen: chosen };
 }
 
 /* ---------------- Web Push: chiavi, sottoscrizioni, invio ---------------- */
@@ -9856,6 +9891,43 @@ async function api(req, res, pathname, searchParams) {
       env, mail, storage: metrics.storage, version: APP_VERSION,
       verify: !(process.env.NODE_ENV === 'test' || process.env.FC_DISABLE_JOBS === '1') && searchParams.get('verifyProviders') === '1'
     }, fetch);
+    const staffRows = staffBook.list(state && state.staff).filter(function (row) { return row && !row.disabled; });
+    let staffCount = staffRows.length;
+    if (hasCoachCredential() && !staffRows.some(function (row) {
+      return String(row.user || '').toLowerCase() === String(COACH_USER || 'coach').toLowerCase();
+    })) staffCount += 1;
+    const adminCreated = !!(state && state.adminPass && state.adminPass.salt && state.adminPass.hash) ||
+      staffRows.some(function (row) { return row.role === 'admin'; });
+    const probes = probesSnapshot();
+    probes.lastAt = PROBE_HITS.lastAt;
+    summary.deliveryChecklist = deliveryChecklistBook.build({
+      supabase: {
+        url: !!String(env.SUPABASE_URL || '').trim(),
+        key: !!String(env.SUPABASE_SERVICE_KEY || '').trim(),
+        configured: USE_SUPABASE,
+        error: SB_CONFIG_ERROR || ''
+      },
+      crypto: secretsBook.status(env),
+      accounts: { admin: adminCreated, staff: staffCount },
+      backup: {
+        lastBackupAt: Number(state.ops && state.ops.lastBackupAt) || 0,
+        restoreAt: Number(state.ops && (state.ops.restoreDrillAt || (state.ops.restoreDrill && state.ops.restoreDrill.at))) || 0,
+        restoreOk: !!(state.ops && state.ops.restoreDrill && state.ops.restoreDrill.ok === true)
+      },
+      monitoring: { probes: probes },
+      email: {
+        configured: !!mail.ready,
+        verified: !!(mail.ready && state.emailSettings && state.emailSettings.verified === true)
+      },
+      channels: deliveryChecklistChannels(),
+      version: {
+        app: APP_VERSION,
+        package: PACKAGE_VERSION,
+        schema: state.schemaVersion,
+        currentSchema: CURRENT_SCHEMA_VERSION,
+        archiveTooNew: archiveTooNew
+      }
+    }, { now: Date.now() });
     return sendJson(res, 200, summary);
   }
 

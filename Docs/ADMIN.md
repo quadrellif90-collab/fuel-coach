@@ -202,7 +202,7 @@ Si apre dalla barra in basso con **Admin**, oppure da **Altro → Amministrazion
 | **Manutenzione** | attiva l'accesso riservato al solo amministratore |
 | **Impostazioni** | tentativi di login, richieste API al minuto, intervallo e conservazione delle copie, durata sessione, password atleta, **separazione dei compiti**, **colori del sito** |
 | **Registro** | le ultime azioni con esito, indirizzo IP e bersaglio, con filtri per azione e per utente che restringono solo ciò che si vede («Azzera filtri» li toglie) senza cancellare voci né toccare l'archivio |
-| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riepilogo in testo scaricabile con «Scarica riepilogo» (versione, data, righe dello stato con etichetta, esito, valore e soglia, quote e contatto di sicurezza; senza dati personali né segreti e senza toccare l’archivio), riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
+| **Sistema** | stato del servizio con la sua soglia (lavoro periodico, copie, email, cifratura, memoria dell’istanza con RSS e heap in MB e soglia dichiarata di 256 MB, avviso oltre), **Consegna nuova installazione** (checklist in sola lettura con esito e passo per ogni voce mancante), contatto di sicurezza (recapito `mailto:` o `https://` salvato nell’archivio e pubblicato in `/.well-known/security.txt`), quote con numero in uso e tetto, riepilogo in testo scaricabile con «Scarica riepilogo» (versione, data, righe dello stato con etichetta, esito, valore e soglia, quote e contatto di sicurezza; senza dati personali né segreti e senza toccare l’archivio), riparazioni guidate: prima l'anteprima, poi solo le voci spuntate e solo dopo la conferma |
 | **Integrità** | controlli sui dati: atleti senza credenziali, giorni che puntano a schemi inesistenti, ricette con ingredienti assenti, notifiche orfane |
 
 ### Rapporto operativo mensile
@@ -218,6 +218,37 @@ supporto (richieste di assistenza ricevute nel mese). Non compaiono valori
 individuali di peso, sonno o referti, né nomi o destinatari; senza dati nel mese
 il rapporto elenca cosa manca e non inventa numeri. La generazione è in sola
 lettura: non modifica l'archivio, non scrive nel registro e non invia nulla.
+
+### Consegna nuova installazione
+
+Nella scheda **Sistema** il riquadro **Consegna nuova installazione** elenca otto
+controlli con esito chiaro (`ok` oppure `da fare`) e, per ogni voce mancante, il
+passo da fare:
+
+1. **Chiavi Supabase**: `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` presenti e
+   archivio Supabase attivo.
+2. **Chiave di cifratura**: `FC_SECRET_KEY` presente (oppure derivata dalla
+   chiave di servizio Supabase; una chiave dedicata è segnalata come preferibile).
+3. **Amministratore e account staff**: password dell'amministratore presente e
+   almeno un account staff attivo (account personale o coach iniziale).
+4. **Backup o ripristino recente**: copia di sicurezza entro 36 ore oppure prova
+   di ripristino riuscita entro 40 ore.
+5. **Monitoraggio con ultima ricevuta**: almeno un controllo su `/opsz`,
+   `/readyz` o `/api/ping` ricevuto negli ultimi 120 minuti (la ricevuta si
+   azzera al riavvio dell'istanza; `/healthz` da solo può essere la sonda
+   dell'hosting e non basta).
+6. **Email verificata o facoltativa**: dominio verificato oppure email
+   dichiarata facoltativa (non configurata o non verificata: il prodotto
+   funziona senza).
+7. **Canali scelti**: almeno un canale configurato sul server o scelto dalle
+   persone (email, Telegram, WhatsApp, Web Push; l'app resta sempre attiva).
+8. **Versione e schema allineati**: versione in esecuzione uguale a
+   `package.json`, schema dell'archivio uguale a quello atteso e archivio non
+   più nuovo del codice.
+
+Il controllo è in sola lettura: legge ambiente e archivio senza configurare
+servizi esterni, senza inviare messaggi e senza modificare l'archivio. I dati
+arrivano nella risposta di `GET /api/admin/system` (`deliveryChecklist`).
 
 ### Inviti per gli atleti
 

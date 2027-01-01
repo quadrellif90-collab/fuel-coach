@@ -263,6 +263,7 @@ strade.
 | Manutenzione | modalità manutenzione, pulizia, reimpostazione password |
 | Impostazioni | tentativi di accesso, limiti, copie, tema a tre colori, **secondo fattore obbligatorio** |
 | Registro | ultime operazioni, senza password e senza dati clinici |
+| Sistema | stato del servizio, quote, contatto di sicurezza, riparazioni guidate e checklist **Consegna nuova installazione** in sola lettura |
 | Integrità | controllo di coerenza dei dati |
 
 **Secondo fattore**: se lo attivi per lo staff, chi non lo ha ancora configurato
