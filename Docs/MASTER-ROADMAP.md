@@ -1,6 +1,6 @@
 # Fuel Coach — Master Roadmap (ciclo continuo)
 
-Aggiornata 2026-12-31. Metodo: Zero Drift / Zero Downtime — verità su
+Aggiornata 2027-01-01 (ciclo master: baseline main 5.205.0, produzione 5.187.0 da riallineare; 5.206.0 chiude D-04/D-05). Metodo: Zero Drift / Zero Downtime — verità su
 ipotesi, gate obbligatorio prima del rilascio, stato sempre allineato
 (repo, CI, host, database, configurazioni, documenti), pubblicazione solo
 di ciò che è verde, verifica live dopo ogni deploy.

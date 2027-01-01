@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.206.0
+
+- **Periodizzazione carboidrati corretta (D-04/D-05)**: nuovo calcolo puro condiviso `nutrition.carbPeriodizationMacros` usato da `/api/carb-periodization/calculate` e `/api/dynamic-plan`. Mai grassi negativi: pavimento grassi 0,5 g/kg e carboidrati limitati con nota dichiarata quando non stanno nel fabbisogno. Mai default silenziosi: peso o fabbisogno mancanti danno 409 con motivo, carico non valido 400. Prove in `test/carb-periodization-macros.test.js` su tutti i carichi/pesi/fabbisogni.
+- **Ciclo master 01/01/2027**: baseline riallineata (main 5.205.0, produzione ferma a 5.187.0 dopo la sospensione Render: questa release la riallinea se il deploy parte), roadmap operativa 79/90 con 11 aperti manuali, contraddizioni D-01–D-12 come registro di lavoro.
+
 ## 5.205.0
 
 - **Validazione delle formule e soglie**: nuovo `Docs/FORMULE-E-SOGLIE.md` con il registro di fabbisogno, macronutrienti, timing dei pasti, carboidrati in allenamento e gara, idratazione e sodio, fueling, carichi/FTP/soglie/metriche fisiologiche e suggerimenti AI. Per ogni formula o soglia sono dichiarati fonte o razionale disponibile nel codice, unità e input, ipotesi, limiti e range, gestione di input mancanti o anomali e intervento umano richiesto; nessuna fonte scientifica primaria è inventata e la validazione scientifica/professionale resta **bloccata**. Il registro elenca le contraddizioni e i limiti rilevati (D-01–D-12): due formule di idratazione, sodio stimato contro sodio non calcolabile, due calcolatori di fueling con il vecchio limite di 90 g/h, grassi negativi nella periodizzazione carboidrati, default silenziosi 70 kg/2500 kcal, validazione debole del vecchio `/api/race-fuel`, assenza di equazione BMR, provider AI non provato con account reale, data UTC nei conti di forma, euristiche non diagnostiche e assenza di pilota eseguito.

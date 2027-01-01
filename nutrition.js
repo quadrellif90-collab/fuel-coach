@@ -376,6 +376,40 @@ function transitionReview(row, body, schemes, by, at) {
   return { row: { ...row, status: 'approved', approvedAt: at, schemeId: body.schemeId, note: String(body.note || '').trim().slice(0, 500), updatedAt: at, version: row.version + 1 } };
 }
 
+
+/* Periodizzazione carboidrati: g/kg dal carico, proteine 20% del fabbisogno,
+   grassi a residuo con pavimento 0,5 g/kg. Se i carboidrati richiesti non
+   stanno nel fabbisogno vengono limitati e dichiarato (mai grassi negativi,
+   D-04); peso o fabbisogno mancanti sono dichiarati, mai sostituiti da
+   default silenziosi 70 kg / 2500 kcal (D-05). */
+const CARB_PER_KG = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 };
+function carbPeriodizationMacros(athlete, load) {
+  if (!isLoad(load)) return { error: 'carico non valido' };
+  const weight = Number(athlete && athlete.weight) || 0;
+  const baseKcal = Number(athlete && athlete.base) || 0;
+  if (!weight || !baseKcal) {
+    return { available: false, reason: !weight ? 'peso mancante' : 'fabbisogno base mancante' };
+  }
+  const method = athlete.carbPeriodization && athlete.carbPeriodization.method;
+  let carbPerKg = CARB_PER_KG[load];
+  if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
+  else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
+  const protein = Math.round(baseKcal * 0.20 / 4);
+  const fatFloor = Math.round(weight * 0.5);
+  const wantedCarbs = Math.round(carbPerKg * weight);
+  const maxCarbs = Math.max(0, Math.floor((baseKcal - protein * 4 - fatFloor * 9) / 4));
+  const carbs = Math.min(wantedCarbs, maxCarbs);
+  const fat = Math.max(fatFloor, Math.round((baseKcal - carbs * 4 - protein * 4) / 9));
+  return {
+    available: true, load: load, method: method || 'moderate', weight: weight,
+    carbPerKg: carbPerKg, carbs: carbs, protein: protein, fat: fat, kcal: baseKcal,
+    capped: carbs < wantedCarbs,
+    note: carbs < wantedCarbs
+      ? 'Carboidrati limitati a ' + carbs + ' g: ' + wantedCarbs + ' g non stanno in ' + baseKcal + ' kcal con proteine e grassi minimi. Alza il fabbisogno o riduci il metodo.'
+      : ''
+  };
+}
+
 module.exports = {
   LOADS: LOADS,
   MODES: MODES,
@@ -395,5 +429,6 @@ module.exports = {
   applyMenu: applyMenu,
   shoppingList: shoppingList,
   groupShoppingList: groupShoppingList,
-  shoppingText: shoppingText
+  shoppingText: shoppingText,
+  carbPeriodizationMacros: carbPeriodizationMacros
 };

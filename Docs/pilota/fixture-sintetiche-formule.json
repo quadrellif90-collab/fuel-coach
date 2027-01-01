@@ -992,13 +992,10 @@
     {
       "file": "server.js",
       "contains": [
-        "var weight = cpa.weight || 70;",
-        "var baseKcal = Number(cpa.base) || 2500;",
-        "var fatKcal = remainingKcal - proteinKcal;",
-        "var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;",
+        "carbPeriodizationMacros",
         "Non superare mai 90g di carboidrati/ora"
       ],
-      "note": "Ancoraggi delle contraddizioni D-03, D-04 e D-05 documentate in Docs/FORMULE-E-SOGLIE.md."
+      "note": "Ancoraggi: D-03 resta, D-04/D-05 risolte in 5.206.0 con carbPeriodizationMacros; contraddizioni documentate in Docs/FORMULE-E-SOGLIE.md."
     }
   ]
 }

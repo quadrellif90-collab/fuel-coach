@@ -435,7 +435,8 @@ test('i workflow si accendono solo dove deciso: CI su main e rami agent', functi
       assert.doesNotMatch(triggers, /^\s+schedule:/m, 'ci.yml: niente orari programmati');
     } else {
       assert.doesNotMatch(triggers, /^\s+push:/m, name + ': fuori dalla CI non parte a ogni push');
-      assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': non parte a un orario');
+      if (name === 'keepalive.yml') assert.match(triggers, /^\s+schedule:/m, 'keepalive.yml: sveglia diurna programmata');
+      else assert.doesNotMatch(triggers, /^\s+schedule:/m, name + ': non parte a un orario');
       assert.doesNotMatch(triggers, /^\s+pull_request:/m, name + ': non parte a ogni richiesta');
     }
   });

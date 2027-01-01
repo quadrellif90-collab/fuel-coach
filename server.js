@@ -73,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.205.0';
+let APP_VERSION = '5.206.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9361,47 +9361,24 @@ async function api(req, res, pathname, searchParams) {
     if (!cpa) return sendJson(res, 404, { error: 'atleta non trovato' });
     var cpBody = await bodyJson(req);
     var load = String((cpBody && cpBody.load) || 'moderato');
-    var baseKcal = Number(cpa.base) || 2500;
-    var method = (cpa.carbPeriodization && cpa.carbPeriodization.method) || 'moderate';
-
-    // Carboidrati per kg in base al carico
-    var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
-    var weight = cpa.weight || 70;
-
-    // Aggiustamento per metodo
-    if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
-    else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
-
-    var totalCarbs = Math.round(carbPerKg * weight);
-    var carbKcal = totalCarbs * 4;
-    var remainingKcal = baseKcal - carbKcal;
-    var proteinKcal = Math.round(baseKcal * 0.20);
-    var fatKcal = remainingKcal - proteinKcal;
-    var protein = Math.round(proteinKcal / 4);
-    var fat = Math.round(fatKcal / 9);
-
-    // Distribuzione per pasto (percentuali)
+    var macros = nutritionBook.carbPeriodizationMacros(cpa, load);
+    if (macros.error) return sendJson(res, 400, { error: macros.error });
+    if (!macros.available) return sendJson(res, 409, { error: 'periodizzazione non calcolabile: ' + macros.reason, reason: macros.reason });
     var mealDist = { colazione: 0.25, spuntino: 0.10, pranzo: 0.30, merenda: 0.10, cena: 0.25 };
     var meals = Object.keys(mealDist).map(function (meal) {
       return {
         meal: meal,
-        carbs: Math.round(totalCarbs * mealDist[meal]),
-        protein: Math.round(protein * mealDist[meal]),
-        fat: Math.round(fat * mealDist[meal]),
-        kcal: Math.round(baseKcal * mealDist[meal])
+        carbs: Math.round(macros.carbs * mealDist[meal]),
+        protein: Math.round(macros.protein * mealDist[meal]),
+        fat: Math.round(macros.fat * mealDist[meal]),
+        kcal: Math.round(macros.kcal * mealDist[meal])
       };
     });
-
     return sendJson(res, 200, {
-      load: load,
-      method: method,
-      weight: weight,
-      totalCarbs: totalCarbs,
-      totalProtein: protein,
-      totalFat: fat,
-      totalKcal: baseKcal,
-      carbPerKg: carbPerKg,
-      meals: meals
+      load: macros.load, method: macros.method, weight: macros.weight,
+      totalCarbs: macros.carbs, totalProtein: macros.protein, totalFat: macros.fat,
+      totalKcal: macros.kcal, carbPerKg: macros.carbPerKg,
+      capped: macros.capped, note: macros.note, meals: meals
     });
   }
 
@@ -9425,19 +9402,12 @@ async function api(req, res, pathname, searchParams) {
       carbPeriodization: cpEnabled
     };
     if (cpEnabled) {
-      // Calcola macros dinamici
-      var baseKcal = dpa.base || 2500;
-      var weight = dpa.weight || 70;
-      var carbPerKg = { riposo: 3, leggero: 4, moderato: 5, intenso: 6, molto: 7, gara: 8 }[load] || 5;
-      var method = (dpa.carbPeriodization && dpa.carbPeriodization.method) || 'moderate';
-      if (method === 'conservative') carbPerKg = Math.round(carbPerKg * 0.85);
-      else if (method === 'aggressive') carbPerKg = Math.round(carbPerKg * 1.15);
-      plan.dynamicMacros = {
-        carbs: Math.round(carbPerKg * weight),
-        protein: Math.round(baseKcal * 0.20 / 4),
-        fat: Math.round((baseKcal - carbPerKg * weight * 4 - baseKcal * 0.20) / 9),
-        kcal: baseKcal
-      };
+      var dynMacros = nutritionBook.carbPeriodizationMacros(dpa, load);
+      plan.dynamicMacros = dynMacros.available ? {
+        carbs: dynMacros.carbs, protein: dynMacros.protein, fat: dynMacros.fat,
+        kcal: dynMacros.kcal, capped: dynMacros.capped, note: dynMacros.note
+      } : null;
+      if (!dynMacros.available) plan.dynamicMacrosReason = dynMacros.reason;
     }
     return sendJson(res, 200, { plan: plan });
   }
