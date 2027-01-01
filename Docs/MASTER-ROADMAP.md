@@ -1,6 +1,6 @@
 # Fuel Coach — Master Roadmap (ciclo continuo)
 
-Aggiornata 2027-01-01 (ciclo master: baseline main 5.205.0, produzione 5.187.0 da riallineare; 5.206.0 chiude D-04/D-05, 5.207.0 dismette race-fuel legacy (D-03/D-06), 5.208.0 idratazione unica e sodio etichettato (D-01/D-02), 5.209.0 data Europe/Rome ed etichette indicatori (D-10/D-11)). Metodo: Zero Drift / Zero Downtime — verità su
+Aggiornata 2027-01-01 (ciclo master: baseline main 5.205.0, produzione 5.187.0 da riallineare; 5.206.0 chiude D-04/D-05, 5.207.0 dismette race-fuel legacy (D-03/D-06), 5.208.0 idratazione unica e sodio etichettato (D-01/D-02), 5.209.0 data Europe/Rome ed etichette indicatori (D-10/D-11), 5.210.0 note pilota Simone). Metodo: Zero Drift / Zero Downtime — verità su
 ipotesi, gate obbligatorio prima del rilascio, stato sempre allineato
 (repo, CI, host, database, configurazioni, documenti), pubblicazione solo
 di ciò che è verde, verifica live dopo ogni deploy.

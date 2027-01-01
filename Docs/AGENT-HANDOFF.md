@@ -1,5 +1,7 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+**Pilota Simone (01/01/2027, 5.210.0)**: nutrizionista crea profili, BIA da testo referto incollato. Schemi: creazione in app, diario CSV/TXT, attività FIT/TCX/GPX; import schemi da file non esiste ancora.
+
 **Ciclo master (01/01/2027, 5.209.0)**: D-10/D-11 chiuse; 5.208.0 verificata live.
 
 **Ciclo master (01/01/2027, 5.208.0)**: idratazione a formula unica (D-01) e sodio etichettato come fascia stimata (D-02); 5.207.0 verificata live.

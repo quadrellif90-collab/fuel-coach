@@ -1,6 +1,10 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.209.0**: D-10/D-11 chiuse.
+Ultimo aggiornamento: 01/01/2027 — **5.210.0**: note pilota Simone (profili nutrizionista, BIA da testo).
+
+Non verificato: prova con referto BIA reale di Simone.
+
+Storico — **5.209.0**: D-10/D-11 chiuse.
 
 Non verificato: modale fueling gara non provata su iPhone fisico; Render/Supabase/Resend senza accesso di lettura in sync:status.
 

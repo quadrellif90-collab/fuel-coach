@@ -402,7 +402,9 @@
     FC.util.openModal(
       '<div class="row between"><div><span class="chip">BIA</span><h2 style="margin-top:8px">Nuova bioimpedenziometria</h2></div>' +
       '<button class="btn ghost" data-close aria-label="Chiudi">×</button></div>' +
-      '<p class="hint">Inserisci i valori della bilancia: quelli mancanti restano vuoti e non entrano nei grafici.</p>' +
+      '<p class="hint">Inserisci i valori della bilancia, oppure incolla il testo del referto BIA (anche copiato dal PDF o da Drive) e premi «Leggi valori»: compila solo ciò che riconosce, controlla prima di salvare.</p>' +
+      '<label class="field"><span>Testo referto BIA (facoltativo)</span><textarea class="input" id="biaPaste" rows="4" placeholder="Peso 73,2 kg · Massa grassa 12,5 % · Massa magra 64,1 kg · Acqua 58 %"></textarea></label>' +
+      '<div class="row" style="justify-content:flex-end;margin:6px 0"><button class="btn sm" data-act="x-parse-bia">Leggi valori</button></div>' +
       '<div class="grid g2">' +
         '<label class="field"><span>Data</span><input class="input" id="biaDate" type="date" value="' + X.today() + '"></label>' +
         numberField('biaWeight', 'Peso', a.weight || '', 'kg') +
@@ -574,9 +576,33 @@
     X.toast('Valutazioni esportate');
   }
 
+  /* Legge i valori BIA da testo incollato (referto PDF/Drive): compila solo
+     ciò che riconosce, l'utente controlla prima di salvare. */
+  function parseBiaPaste() {
+    var text = String((X.byId('biaPaste') || {}).value || '');
+    if (!text.trim()) { X.toast('Incolla prima il testo del referto', true); return; }
+    var fields = [
+      ['biaWeight', /(?:peso|weight)\D{0,12}(\d+[.,]?\d*)/i],
+      ['biaFat', /(?:massa grassa|grasso corporeo|body fat|fat %)\D{0,12}(\d+[.,]?\d*)\s*%/i],
+      ['biaLean', /(?:massa magra|lean mass|ffm)\D{0,12}(\d+[.,]?\d*)/i],
+      ['biaMuscle', /(?:massa muscolare|muscle mass|smm)\D{0,12}(\d+[.,]?\d*)/i],
+      ['biaWater', /(?:acqua corporea|acqua totale|tbw)\D{0,12}(\d+[.,]?\d*)\s*%/i],
+      ['biaPhase', /(?:angolo di fase|phase angle)\D{0,12}(\d+[.,]?\d*)/i],
+      ['biaBmr', /(?:metabolismo basale|bmr)\D{0,12}(\d+[.,]?\d*)/i]
+    ];
+    var found = 0;
+    fields.forEach(function (pair) {
+      var m = text.match(pair[1]);
+      var input = X.byId(pair[0]);
+      if (m && input) { input.value = m[1].replace(',', '.'); found += 1; }
+    });
+    X.toast(found ? 'Letti ' + found + ' valori: controllali prima di salvare' : 'Nessun valore riconosciuto nel testo', !found);
+  }
+
   function onAct(name, el) {
     if (name === 'x-add-bia') { addBiaModal(el.getAttribute('data-id')); return true; }
     if (name === 'x-add-endurance') { addEnduranceModal(el.getAttribute('data-id')); return true; }
+    if (name === 'x-parse-bia') { parseBiaPaste(); return true; }
     if (name === 'x-save-bia') { saveBia(el.getAttribute('data-id')); return true; }
     if (name === 'x-save-endurance') { saveEndurance(el.getAttribute('data-id')); return true; }
     if (name === 'x-clear-weight-goal') { clearWeightGoal(el); return true; }

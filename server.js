@@ -73,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.209.0';
+let APP_VERSION = '5.210.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -7174,7 +7174,7 @@ async function api(req, res, pathname, searchParams) {
        della dieta: vale per chi ha `athletes:write` (coach, nutricoach,
        amministratore) e non per il nutrizionista, che pure entra nel
        gestionale. La variante sotto `/admin/` resta del solo amministratore. */
-    const canSetAthletePassword = access.can(sess.role, 'athletes:write');
+    const canSetAthletePassword = access.can(sess.role, 'athletes:write') && sess.role !== 'nutrizionista';
     if (!canSetAthletePassword || (pathname.indexOf('/admin/') >= 0 && sess.role !== 'admin')) {
       return sendJson(res, 403, { error: 'impostare la password di un atleta spetta al coach o all’amministratore', code: 'athletes-role-required' });
     }
@@ -9097,7 +9097,7 @@ async function api(req, res, pathname, searchParams) {
 
 
   /* ==================== Traccia GPX per il piano fueling (coach/atleta) ==================== */
-  /* Il calcolatore legacy /api/race-fuel è stato dismesso in 5.209.0 (D-03/D-06):
+  /* Il calcolatore legacy /api/race-fuel è stato dismesso in 5.210.0 (D-03/D-06):
      l'unico motore è fueling-plan.js, usato dalla scheda atleta e da questa modale. */
   /* Una traccia GPX diventa i tre numeri che servono al piano: durata, distanza
      e dislivello positivo. La traccia non si conserva: si legge e si scarta. */

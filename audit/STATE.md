@@ -7,6 +7,8 @@ mappa ID e doppioni sono in
 [RICONCILIAZIONE-ROADMAP.md](../Docs/RICONCILIAZIONE-ROADMAP.md). Il registro che
 segue riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 01/01/2027 — 5.210.0.** Note pilota Simone. Versione 5.210.0.
+
 **Giro del 01/01/2027 — 5.209.0.** D-10/D-11 chiuse. Versione 5.209.0.
 
 **Giro del 01/01/2027 — 5.208.0.** Idratazione formula unica (D-01), sodio etichettato (D-02). Versione 5.208.0.

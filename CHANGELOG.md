@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.210.0
+
+- **Note pilota Simone**: il nutrizionista può creare profili atleta (`athletes:write`, prima mancava); la BIA accetta il testo del referto incollato (anche da PDF/Drive) e compila i valori riconosciuti da controllare prima del salvataggio.
+
 ## 5.209.0
 
 - **Data Europe/Rome nei conti di forma (D-10)**: fitness/fatica ancorate a oggi in Europe/Rome, non UTC. **Etichette indicatori (D-11)**: readiness/HRV/forma dichiarati indicatori di carico/recupero, non diagnosi, nelle superfici che li mostrano.

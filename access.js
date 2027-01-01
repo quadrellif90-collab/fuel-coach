@@ -86,6 +86,7 @@ const PERMISSIONS = {
        salvarli. */
     'state:write',
     'athletes:read',
+    'athletes:write',
     'plans:write',
     'nutrition:presets',
     'foods:read',
