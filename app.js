@@ -5160,9 +5160,7 @@
           '<div class="grid" style="gap:12px;margin-top:12px">' +
           '<input class="input" id="rfDuration" type="number" min="30" value="240" placeholder="Durata (minuti)">' +
           '<select class="input" id="rfIntensity"><option value="leggero">Leggero</option><option value="moderato" selected>Moderato</option><option value="intenso">Intenso</option><option value="gara">Gara</option></select>' +
-          '<input class="input" id="rfWeight" type="number" min="40" max="120" value="70" placeholder="Peso (kg)">' +
-          '<input class="input" id="rfTemp" type="number" min="0" max="45" value="20" placeholder="Temperatura (°C)">' +
-          '<select class="input" id="rfGut"><option value="low">Tolleranza bassa</option><option value="medium" selected>Media</option><option value="high">Alta</option></select>' +
+          '<input class="input" id="rfWeight" type="number" min="40" max="120" value="' + ((athlete() && athlete().weight) || '') + '" placeholder="Peso (kg)">' +
           '</div>' +
           /* La traccia GPX compila durata e intensità: il file non si conserva. */
           '<div class="row" style="gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">' +
@@ -5198,34 +5196,31 @@
       }
 
       case 'rfCalc': {
-        var rfDur = +$('#rfDuration').value || 240;
-        var rfInt = $('#rfIntensity').value;
-        var rfW = +$('#rfWeight').value || 70;
-        var rfT = +$('#rfTemp').value || 20;
-        var rfG = $('#rfGut').value;
-        api('POST', '/api/race-fuel', { duration: rfDur, intensity: rfInt, weight: rfW, temp: rfT, gutTolerance: rfG }).then(function (r) {
-          if (r.ok) {
-            var resEl = $('#rfResult');
-            if (resEl) {
-              var hourlyHtml = r.hourlyPlan.map(function (h) {
-                return '<div class="list-row"><div class="grow"><b>Ora ' + h.hour + '</b> (' + h.duration + ' min)</div>' +
-                  '<div class="hint">Carb ' + h.carbs + 'g · Fluidi ' + h.fluid + 'ml · Sodio ' + h.sodium + 'mg</div></div>';
-              }).join('');
-              resEl.innerHTML = '<div class="card" style="margin-top:10px"><div class="card-head"><h3>Piano fueling</h3></div>' +
-                '<div class="card-body">' +
-                '<div class="grid g3" style="gap:8px;margin-bottom:10px">' +
-                '<div><b>Carb totali</b><br>' + r.totalCarbs + 'g (' + r.totalKcal + ' kcal)</div>' +
-                '<div><b>Fluidi totali</b><br>' + r.totalFluid + 'ml</div>' +
-                '<div><b>Sodio totale</b><br>' + r.totalSodium + 'mg</div>' +
-                '</div>' +
-                '<div class="hint" style="margin-bottom:6px"><b>Carb/h:</b> ' + r.carbPerHour + 'g · <b>Fluidi/h:</b> ' + r.fluidPerHour + 'ml · <b>Sodio/h:</b> ' + r.sodiumPerHour + 'mg</div>' +
-                '<div class="hint" style="margin-bottom:8px"><b>Carb-load (3gg prima):</b> ' + r.carbLoadPerDay + 'g/giorno</div>' +
-                hourlyHtml +
-                '<div class="hint" style="margin-top:8px">' + r.tips.map(function (t) { return '• ' + t; }).join('<br>') + '</div>' +
-                '</div></div>';
-            }
-          } else { toast(r.error || 'Errore calcolo', true); }
-        });
+        /* Unico motore: fueling-plan.js, con prove di tolleranza e test del
+           sudore dell'atleta corrente quando ci sono. Niente default inventati. */
+        var rfAthlete = athlete();
+        var rfSweat = rfAthlete && (rfAthlete.sweatTests || []).slice(-1)[0];
+        var rfPlan = window.FCFuelingPlan ? window.FCFuelingPlan.plan({
+          minutes: +$('#rfDuration').value,
+          load: $('#rfIntensity').value,
+          weight: +$('#rfWeight').value || (rfAthlete && rfAthlete.weight) || 0,
+          trials: rfAthlete ? rfAthlete.fuelTrials : [],
+          sweatRateMlPerHour: rfSweat ? rfSweat.sweatRateMlPerHour : 0
+        }) : { error: 'calcolatore non disponibile' };
+        var rfOut = $('#rfResult');
+        if (rfPlan.error) { toast(rfPlan.error, true); break; }
+        if (rfOut) {
+          rfOut.innerHTML = '<div class="card" style="margin-top:10px"><div class="card-head"><h3>Piano fueling</h3></div>' +
+            '<div class="card-body">' +
+            '<div class="hint" style="margin-bottom:6px"><b>Carboidrati:</b> ' + rfPlan.carbsPerHour + ' g/h · totale ' + rfPlan.totalCarbs + ' g</div>' +
+            '<div class="hint" style="margin-bottom:6px"><b>Liquidi:</b> ' + (rfPlan.fluidPerHourMl ? rfPlan.fluidPerHourMl + ' ml/h' : rfPlan.fluidRangeMl[0] + '–' + rfPlan.fluidRangeMl[1] + ' ml/h (fascia generica)') +
+            (rfPlan.sodiumPerHourMg ? ' · <b>Sodio:</b> ' + rfPlan.sodiumPerHourMg + ' mg/h' : '') + '</div>' +
+            (rfPlan.steps.length ? '<div class="hint" style="margin-bottom:6px">Ogni 20 minuti: ' + rfPlan.steps[0].carbs + ' g di carboidrati.</div>' : '') +
+            (rfPlan.pre ? '<div class="hint" style="margin-bottom:6px">' + esc(rfPlan.pre.text) + '</div>' : '') +
+            (rfPlan.post ? '<div class="hint" style="margin-bottom:6px">' + esc(rfPlan.post.text) + '</div>' : '') +
+            rfPlan.notes.map(function (n) { return '<div class="hint">• ' + esc(n) + '</div>'; }).join('') +
+            '</div></div>';
+        }
         break;
       }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.207.0
+
+- **Calcolatore legacy dismesso (D-03/D-06)**: rimosso `POST /api/race-fuel` (default silenziosi, nessun range, tetto contraddittorio 90 g/h). Unico motore di fueling: `fueling-plan.js` con prove di tolleranza e test del sudore, usato anche dalla modale «Calcolatore fueling gara» che conserva la lettura GPX (`POST /api/race-fuel/gpx`, invariata). Peso precompilato dall'atleta, nessun 70 kg inventato. Matrice rotte, API e registro formule allineati.
+
 ## 5.206.0
 
 - **Periodizzazione carboidrati corretta (D-04/D-05)**: nuovo calcolo puro condiviso `nutrition.carbPeriodizationMacros` usato da `/api/carb-periodization/calculate` e `/api/dynamic-plan`. Mai grassi negativi: pavimento grassi 0,5 g/kg e carboidrati limitati con nota dichiarata quando non stanno nel fabbisogno. Mai default silenziosi: peso o fabbisogno mancanti danno 409 con motivo, carico non valido 400. Prove in `test/carb-periodization-macros.test.js` su tutti i carichi/pesi/fabbisogni.

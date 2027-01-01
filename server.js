@@ -73,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.206.0';
+let APP_VERSION = '5.207.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -9096,7 +9096,9 @@ async function api(req, res, pathname, searchParams) {
   }
 
 
-  /* ==================== Race fueling calculator (coach/atleta) ==================== */
+  /* ==================== Traccia GPX per il piano fueling (coach/atleta) ==================== */
+  /* Il calcolatore legacy /api/race-fuel è stato dismesso in 5.207.0 (D-03/D-06):
+     l'unico motore è fueling-plan.js, usato dalla scheda atleta e da questa modale. */
   /* Una traccia GPX diventa i tre numeri che servono al piano: durata, distanza
      e dislivello positivo. La traccia non si conserva: si legge e si scarta. */
   if (pathname === '/api/race-fuel/gpx' && req.method === 'POST') {
@@ -9107,84 +9109,6 @@ async function api(req, res, pathname, searchParams) {
     const track = gpxBook.summary(text);
     if (track.error) return sendJson(res, 400, { error: track.error });
     return sendJson(res, 200, track);
-  }
-
-  if (pathname === '/api/race-fuel' && req.method === 'POST') {
-    if (!sess) return sendJson(res, 401, { error: 'Accesso richiesto' });
-    var rfBody = await bodyJson(req);
-    var duration = Number(rfBody && rfBody.duration) || 0; // minuti
-    var intensity = String((rfBody && rfBody.intensity) || 'moderato');
-    var weight = Number(rfBody && rfBody.weight) || 70;
-    var temp = Number(rfBody && rfBody.temp) || 20;
-    var gutTolerance = String((rfBody && rfBody.gutTolerance) || 'medium');
-    
-    // Carboidrati per ora in base all'intensità
-    var carbPerHour = 60;
-    if (intensity === 'leggero') carbPerHour = 40;
-    else if (intensity === 'moderato') carbPerHour = 60;
-    else if (intensity === 'intenso') carbPerHour = 80;
-    else if (intensity === 'gara') carbPerHour = 90;
-    
-    // Aggiustamento per tolleranza gastrointestinale
-    if (gutTolerance === 'low') carbPerHour = Math.round(carbPerHour * 0.7);
-    else if (gutTolerance === 'high') carbPerHour = Math.round(carbPerHour * 1.15);
-    
-    // Aggiustamento per temperatura
-    var fluidPerHour = 500; // ml
-    if (temp > 25) fluidPerHour = 750;
-    if (temp > 30) fluidPerHour = 1000;
-    
-    // Sodio per ora (mg)
-    var sodiumPerHour = 400;
-    if (temp > 25) sodiumPerHour = 600;
-    if (temp > 30) sodiumPerHour = 800;
-    
-    // Totale
-    var totalCarbs = Math.round(carbPerHour * (duration / 60));
-    var totalFluid = Math.round(fluidPerHour * (duration / 60));
-    var totalSodium = Math.round(sodiumPerHour * (duration / 60));
-    var totalKcal = totalCarbs * 4;
-    
-    // Carb-load (3 giorni prima)
-    var carbLoadPerDay = Math.round(weight * 8); // g/kg per giorno
-    
-    // Piano per ora
-    var hourlyPlan = [];
-    for (var h = 0; h < Math.ceil(duration / 60); h++) {
-      var remaining = duration - (h * 60);
-      var hourDur = Math.min(60, remaining);
-      hourlyPlan.push({
-        hour: h + 1,
-        duration: hourDur,
-        carbs: Math.round(carbPerHour * (hourDur / 60)),
-        fluid: Math.round(fluidPerHour * (hourDur / 60)),
-        sodium: Math.round(sodiumPerHour * (hourDur / 60))
-      });
-    }
-    
-    return sendJson(res, 200, {
-      duration: duration,
-      intensity: intensity,
-      weight: weight,
-      temp: temp,
-      gutTolerance: gutTolerance,
-      carbPerHour: carbPerHour,
-      fluidPerHour: fluidPerHour,
-      sodiumPerHour: sodiumPerHour,
-      totalCarbs: totalCarbs,
-      totalFluid: totalFluid,
-      totalSodium: totalSodium,
-      totalKcal: totalKcal,
-      carbLoadPerDay: carbLoadPerDay,
-      hourlyPlan: hourlyPlan,
-      tips: [
-        'Inizia a bere 500ml di fluidi 2-3 ore prima della gara',
-        'Consuma l\'ultimo solido 2-3 ore prima del via',
-        'Usa gel ogni 20-30 minuti durante la gara',
-        'Non superare mai 90g di carboidrati/ora (limite assorbimento intestinale)',
-        'Testa il piano in allenamento prima della gara'
-      ]
-    });
   }
 
   /* ==================== Analytics (coach) ==================== */

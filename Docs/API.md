@@ -371,7 +371,8 @@ dell’atleta.
 Serve una sessione (coach o atleta). Il corpo è `{ "gpx": "<contenuto del file>" }`,
 al massimo **4 MB**. Risponde `durataMin`, `distanceKm`, `ascentM`, `speedKmh` e
 `intensity` (`leggero`, `moderato`, `intenso`, `gara`), gli stessi numeri che
-servono a `/api/race-fuel`.
+servono al piano fueling (`fueling-plan.js`; il calcolatore legacy
+`/api/race-fuel` è stato dismesso in 5.207.0).
 
 | Stato | Significato |
 |---|---|

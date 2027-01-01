@@ -615,13 +615,11 @@ test('HTTP: i cinque ruoli, uno per uno, con i loro permessi e i loro divieti', 
   assert.equal((await request('POST', '/api/activities/review', athlete, {
     athleteId, activityId: 'act_inesistente', decision: 'keep'
   })).status, 403, 'l’atleta non registra la decisione');
-  /* Il piano di gara si calcola dai dati di chi lo chiede: non è di un ruolo. */
-  is('coach: piano gara', await request('POST', '/api/race-fuel', coach, {
+  /* Il calcolatore legacy /api/race-fuel è dismesso (5.207.0, D-03/D-06):
+     l'unico motore è fueling-plan.js nel client. */
+  assert.equal((await request('POST', '/api/race-fuel', coach, {
     duration: 180, intensity: 'moderato', weight: 70
-  }), 200);
-  is('atleta: piano gara', await request('POST', '/api/race-fuel', athlete, {
-    duration: 180, intensity: 'moderato', weight: 70
-  }), 200);
+  })).status, 404, 'endpoint legacy dismesso');
 
   /* ---------------- A6 · salute: check-in, diario, nota, annotazioni --------
      Il check-in, l'import del diario e la nota sono dell'atleta (F-021: la
