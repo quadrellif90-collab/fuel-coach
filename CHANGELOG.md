@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.211.0
+
+- **Correzioni test umano ruoli**: «Crea senza accesso» chiede conferma prima di creare il profilo; obiettivo peso disabilitato per il nutrizionista (solo coach); elimina atleta nascosto al nutrizionista; BIA legge anche «Acqua 58 %».
+
 ## 5.210.0
 
 - **Note pilota Simone**: il nutrizionista può creare profili atleta (`athletes:write`, prima mancava); la BIA accetta il testo del referto incollato (anche da PDF/Drive) e compila i valori riconosciuti da controllare prima del salvataggio.

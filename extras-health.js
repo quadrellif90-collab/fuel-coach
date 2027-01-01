@@ -361,6 +361,9 @@
   /* ---------------- controlli del coach ---------------- */
 
   function coachControls(a) {
+    var role = FC.getRole ? FC.getRole() : '';
+    var coachOnly = role === 'coach' || role === 'nutricoach' || role === 'admin';
+    var dis = coachOnly ? '' : ' disabled';
     var wg = a.weightGoal;
     var cp = a.carbPeriodization || { enabled: false, method: 'moderate' };
     return '<div class="card"><div class="card-head"><h2>Obiettivo peso</h2>' +
@@ -369,9 +372,9 @@
         (wg.deadline ? ' entro il ' + esc(wg.deadline) : '') +
         (wg.dailyDeficit ? ' · deficit stimato ' + wg.dailyDeficit + ' kcal/giorno' : '') + '</div>' : '') +
       '<div class="row wrap" style="gap:8px">' +
-        '<input class="input num" id="wgTarget" type="number" min="30" max="150" step="0.1" placeholder="Peso target (kg)" style="max-width:150px" value="' + (wg ? wg.target : '') + '">' +
-        '<input class="input" id="wgDeadline" type="date" style="max-width:170px" value="' + (wg && wg.deadline ? esc(wg.deadline) : '') + '">' +
-        '<button class="btn primary sm" data-act="setWeightGoal" data-id="' + esc(a.id) + '">Salva</button>' +
+        '<input class="input num"' + dis + ' id="wgTarget" type="number" min="30" max="150" step="0.1" placeholder="Peso target (kg)" style="max-width:150px" value="' + (wg ? wg.target : '') + '">' +
+        '<input class="input"' + dis + ' id="wgDeadline" type="date" style="max-width:170px" value="' + (wg && wg.deadline ? esc(wg.deadline) : '') + '">' +
+        '<button class="btn primary sm"' + dis + ' data-act="setWeightGoal" data-id="' + esc(a.id) + '">Salva</button>' +
         (wg ? '<button class="btn ghost sm danger" data-act="x-clear-weight-goal" data-id="' + esc(a.id) + '">Rimuovi</button>' : '') +
       '</div></div>' +
 
@@ -586,7 +589,7 @@
       ['biaFat', /(?:massa grassa|grasso corporeo|body fat|fat %)\D{0,12}(\d+[.,]?\d*)\s*%/i],
       ['biaLean', /(?:massa magra|lean mass|ffm)\D{0,12}(\d+[.,]?\d*)/i],
       ['biaMuscle', /(?:massa muscolare|muscle mass|smm)\D{0,12}(\d+[.,]?\d*)/i],
-      ['biaWater', /(?:acqua corporea|acqua totale|tbw)\D{0,12}(\d+[.,]?\d*)\s*%/i],
+      ['biaWater', /(?:acqua corporea|acqua totale|acqua|tbw)\D{0,12}(\d+[.,]?\d*)\s*%/i],
       ['biaPhase', /(?:angolo di fase|phase angle)\D{0,12}(\d+[.,]?\d*)/i],
       ['biaBmr', /(?:metabolismo basale|bmr)\D{0,12}(\d+[.,]?\d*)/i]
     ];

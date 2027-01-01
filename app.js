@@ -1853,7 +1853,7 @@
     var tools = '<button class="btn" data-act="x-invite" data-id="' + esc(a.id) + '">Invito</button>' +
       '<button class="btn" data-act="printWeek">Stampa settimana</button>' +
       '<a class="btn ghost" href="/api/athlete/report?athleteId=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">Report del mese</a>' +
-      (can('athletes:write') ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '');
+      (can('athletes:write') && ROLE !== 'nutrizionista' ? '<button class="btn ghost danger" data-act="delAthlete">Elimina</button>' : '');
     host.innerHTML =
       '<div class="page-head">' +
         '<div class="row" style="gap:12px;align-items:flex-start">' +
@@ -5265,6 +5265,11 @@
 
       case 'newAthlete': {
         if (!can('athletes:write')) return;
+        confirmDialog('Creare un nuovo atleta senza accesso?', 'Verrà creato subito un profilo vuoto da compilare. Per invitare una persona vera usa «Invita atleta».', 'Crea profilo', function () { act('newAthleteConfirmed', el); });
+        break;
+      }
+
+      case 'newAthleteConfirmed': {
         var n = S.athletes.length + 1;
         var na = {
           id: uid('a_'), name: 'Nuovo atleta ' + n, base: 3400, weight: '', height: '', birth: '',
@@ -6120,6 +6125,7 @@
       frame.src = '/api/admin/role-preview?' + new URLSearchParams({ role: role.value }).toString();
     }
     $('#previewApply').addEventListener('click', updatePreview);
+    role.addEventListener('change', updatePreview);
     format.addEventListener('change', function () { frame.classList.toggle('phone', format.value === 'mobile'); });
     updatePreview();
     role.focus();

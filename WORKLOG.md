@@ -1,6 +1,10 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.210.0**: note pilota Simone (profili nutrizionista, BIA da testo).
+Ultimo aggiornamento: 01/01/2027 — **5.211.0**: correzioni test umano ruoli.
+
+Non verificato: ruolo atleta da browser, problemi medi/bassi restanti.
+
+Storico — **5.210.0**: note pilota Simone (profili nutrizionista, BIA da testo).
 
 Non verificato: prova con referto BIA reale di Simone.
 

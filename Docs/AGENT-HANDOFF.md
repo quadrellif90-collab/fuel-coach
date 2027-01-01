@@ -1,5 +1,7 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+**Test umano ruoli (01/01/2027, 5.211.0)**: corretti N1 conferma creazione, N3 obiettivo peso, N4 elimina, N7 acqua BIA. Aperti da decidere: salute vuota, consegne senza atleta, radar, menu coach, duplicati/refusi.
+
 **Pilota Simone (01/01/2027, 5.210.0)**: nutrizionista crea profili, BIA da testo referto incollato. Schemi: creazione in app, diario CSV/TXT, attività FIT/TCX/GPX; import schemi da file non esiste ancora.
 
 **Ciclo master (01/01/2027, 5.209.0)**: D-10/D-11 chiuse; 5.208.0 verificata live.
