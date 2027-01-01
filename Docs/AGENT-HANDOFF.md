@@ -1,5 +1,7 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+**Ciclo master (01/01/2027, 5.209.0)**: D-10/D-11 chiuse; 5.208.0 verificata live.
+
 **Ciclo master (01/01/2027, 5.208.0)**: idratazione a formula unica (D-01) e sodio etichettato come fascia stimata (D-02); 5.207.0 verificata live.
 
 **Ciclo master (01/01/2027, 5.207.0)**: dismesso il calcolatore legacy `/api/race-fuel` (D-03/D-06), unico motore `fueling-plan.js` anche nella modale GPX; produzione riallineata a 5.206.0 e verificata live.

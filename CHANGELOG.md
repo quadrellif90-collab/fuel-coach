@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.209.0
+
+- **Data Europe/Rome nei conti di forma (D-10)**: fitness/fatica ancorate a oggi in Europe/Rome, non UTC. **Etichette indicatori (D-11)**: readiness/HRV/forma dichiarati indicatori di carico/recupero, non diagnosi, nelle superfici che li mostrano.
+
 ## 5.208.0
 
 - **Idratazione a formula unica (D-01)**: `auto.fluidTarget` delega a `operational-day.hydrationGoal` (33 ml/kg + extra dal carico, 2–4,5 litri): coach e atleta vedono lo stesso obiettivo. **Sodio etichettato (D-02)**: il piano fueling dichiara che i mg/h sono una fascia prudente stimata, non un dato da test con cerotto.

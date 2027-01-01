@@ -223,13 +223,14 @@
       }
     }
 
-    var fitness = P.fitnessFatigue(a.wellness, activities, 30);
+    var fitness = P.fitnessFatigue(a.wellness, activities, 30); /* indicatori di carico, non diagnosi (D-11) */
     if (fitness.length) {
       var lastForm = fitness[fitness.length - 1];
       if (lastForm.form < -20) notes.push('Forma (fitness − fatica) a ' + lastForm.form + ': carico acuto alto, meglio non aggiungere intensità.');
       else if (lastForm.form > 15) notes.push('Forma a +' + lastForm.form + ': atleta fresco, buon momento per una gara o un test.');
     }
 
+    notes.push('Indicatori di carico e recupero (forma, HRV, prontezza): non sono una diagnosi.');
     if (!notes.length) notes.push('Dati sufficienti non ancora raccolti: registra check-in, una BIA o un test per vedere la lettura automatica.');
     return notes;
   }

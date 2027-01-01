@@ -236,14 +236,23 @@
 
   /* Fitness (CTL, media 42 giorni) e fatica (ATL, media 7 giorni) giorno per
      giorno; forma = fitness − fatica. */
-  function fitnessFatigue(wellness, activities, days) {
+  /* Oggi nel fuso del prodotto (Europe/Rome), non UTC (D-10, 5.209.0). */
+  function todayRome(now) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now || new Date());
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+
+  function fitnessFatigue(wellness, activities, days, today) {
     var count = Math.max(7, Math.min(180, Number(days) || 60));
     var wByDate = {};
     (Array.isArray(wellness) ? wellness : []).forEach(function (w) {
       if (w && isDate(String(w.date || '').slice(0, 10))) wByDate[String(w.date).slice(0, 10)] = w;
     });
     var activitiesByDate = dailyLoad(activities);
-    var todayKey = new Date().toISOString().slice(0, 10);
+    var todayKey = isDate(String(today || '').slice(0, 10)) ? String(today).slice(0, 10) : todayRome();
     var start = new Date(todayKey + 'T00:00:00Z');
     start.setUTCDate(start.getUTCDate() - (count - 1));
     var ctl = 0, atl = 0;
