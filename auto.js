@@ -13,6 +13,7 @@
 
 const diary = require('./diary.js');
 const nutrition = require('./nutrition.js');
+const operationalDay = require('./operational-day.js');
 
 const HORIZON_DAYS = 7;
 
@@ -197,11 +198,17 @@ function adherenceBreak(athlete, state, options) {
   };
 }
 
-function fluidTarget(athlete, load) {
-  const weight = num(athlete && athlete.weight);
-  const base = weight > 0 ? weight * 35 : 2000;
-  const extra = load === 'intenso' || load === 'molto' || load === 'gara' ? 500 : 0;
-  return Math.min(5000, Math.max(1500, Math.round((base + extra) / 50) * 50));
+/* Formula unica di idratazione (D-01 chiusa in 5.208.0): stessa
+   operational-day.hydrationGoal che vede l'atleta, con obiettivo del giorno
+   dal carico quando non è passato esplicitamente. */
+function fluidTarget(athlete, load, targetKcal) {
+  const base = num(athlete && athlete.base);
+  const mult = operationalDay.LOAD_MULT[load] || 1;
+  return operationalDay.hydrationGoal({
+    weight: num(athlete && athlete.weight),
+    base: base,
+    targetKcal: num(targetKcal) || (base ? Math.round(base * mult) : 0)
+  });
 }
 
 /* La scheda del giorno di un atleta. Non solleva eccezioni su archivi

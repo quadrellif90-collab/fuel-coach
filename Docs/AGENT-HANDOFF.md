@@ -1,5 +1,7 @@
 # Fuel Coach — documento di passaggio per l'agente successivo
 
+**Ciclo master (01/01/2027, 5.208.0)**: idratazione a formula unica (D-01) e sodio etichettato come fascia stimata (D-02); 5.207.0 verificata live.
+
 **Ciclo master (01/01/2027, 5.207.0)**: dismesso il calcolatore legacy `/api/race-fuel` (D-03/D-06), unico motore `fueling-plan.js` anche nella modale GPX; produzione riallineata a 5.206.0 e verificata live.
 
 **Ciclo master (01/01/2027, 5.206.0)**: baseline riallineata — main 5.205.0, produzione Render ferma a 5.187.0 dopo la sospensione, roadmap 79/90 con 11 aperti manuali. Step 1: chiuse D-04/D-05 con `nutrition.carbPeriodizationMacros` (mai grassi negativi, pavimento 0,5 g/kg, carboidrati limitati dichiarati; peso/fabbisogno mancanti dichiarati, nessun default 70 kg/2500 kcal), usato da `/api/carb-periodization/calculate` e `/api/dynamic-plan`; prova `test/carb-periodization-macros.test.js`. Corretto anche il test workflow per la sveglia diurna keepalive già su main. Versione 5.206.0 in `package.json`, `sw.js`, `server.js`, `index.html`, `README.md`, `openapi.json`.

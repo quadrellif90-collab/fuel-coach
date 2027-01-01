@@ -1,6 +1,8 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.207.0**: dismesso calcolatore legacy race-fuel (D-03/D-06).
+Ultimo aggiornamento: 01/01/2027 — **5.208.0**: idratazione unica (D-01), sodio etichettato (D-02).
+
+Storico — **5.207.0**: dismesso calcolatore legacy race-fuel (D-03/D-06).
 
 Non verificato: modale fueling gara non provata su iPhone fisico; Render/Supabase/Resend senza accesso di lettura in sync:status.
 

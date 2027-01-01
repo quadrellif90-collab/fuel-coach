@@ -54,7 +54,7 @@ test('la scheda del giorno prende carico, schema, fabbisogno e registrato', func
   assert.equal(brief.logged.entries, 1);
   assert.equal(brief.logged.kcal, 700, 'il registrato viene dal diario, non dallo schema');
   assert.equal(brief.hydration.ml, 500);
-  assert.equal(brief.hydration.targetMl, 2600, '60 kg × 35 ml più 500 ml per il carico intenso');
+  assert.equal(brief.hydration.targetMl, 2000, 'formula unica: 60 kg × 33 ml, pavimento 2 litri (D-01)');
   assert.equal(brief.weight.last, 60);
   assert.equal(brief.weight.delta, -1, 'la differenza è con la misura di almeno sette giorni prima');
   assert.equal(brief.trainingMinutes7, 90, 'gli allenamenti vecchi non contano');

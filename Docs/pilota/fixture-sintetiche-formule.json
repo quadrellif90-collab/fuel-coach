@@ -18,8 +18,8 @@
         },
         {
           "target": "auto.fluidTarget",
-          "args": [{ "weight": 68 }, "intenso"],
-          "expect": { "equals": { ".": 2900 } }
+          "args": [{ "weight": 68, "base": 2400 }, "molto"],
+          "expect": { "equals": { ".": 3050 } }
         },
         {
           "target": "fueling-plan.plan",
@@ -182,7 +182,7 @@
           "expect": {
             "equals": {
               "targets.kcal": 0,
-              "targets.fluidMl": 2000,
+              "targets.fluidMl": 2500,
               "completeness.done": 0,
               "completeness.total": 4
             },

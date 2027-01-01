@@ -53,6 +53,7 @@
     var fluid = sweat > 0 ? Math.max(400, Math.min(1000, Math.round(sweat * 0.8 / 50) * 50)) : null;
     if (!fluid) notes.push('Liquidi: fascia generica 500–750 ml/h finché non registri un test del sudore.');
     var sodium = minutes >= 90 ? (race || sweat >= 1000 ? 800 : 500) : null;
+    if (sodium) notes.push('Sodio ' + sodium + ' mg/h: fascia prudente stimata, non da test del sudore con cerotto. Con sudorazione alta o problemi clinici va misurato.');
     /* Scaletta ogni 20 minuti dal minuto 20. */
     var steps = [];
     if (carbs > 0) {

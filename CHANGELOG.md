@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.208.0
+
+- **Idratazione a formula unica (D-01)**: `auto.fluidTarget` delega a `operational-day.hydrationGoal` (33 ml/kg + extra dal carico, 2–4,5 litri): coach e atleta vedono lo stesso obiettivo. **Sodio etichettato (D-02)**: il piano fueling dichiara che i mg/h sono una fascia prudente stimata, non un dato da test con cerotto.
+
 ## 5.207.0
 
 - **Calcolatore legacy dismesso (D-03/D-06)**: rimosso `POST /api/race-fuel` (default silenziosi, nessun range, tetto contraddittorio 90 g/h). Unico motore di fueling: `fueling-plan.js` con prove di tolleranza e test del sudore, usato anche dalla modale «Calcolatore fueling gara» che conserva la lettura GPX (`POST /api/race-fuel/gpx`, invariata). Peso precompilato dall'atleta, nessun 70 kg inventato. Matrice rotte, API e registro formule allineati.

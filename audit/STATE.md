@@ -7,6 +7,8 @@ mappa ID e doppioni sono in
 [RICONCILIAZIONE-ROADMAP.md](../Docs/RICONCILIAZIONE-ROADMAP.md). Il registro che
 segue riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 01/01/2027 — 5.208.0.** Idratazione formula unica (D-01), sodio etichettato (D-02). Versione 5.208.0.
+
 **Giro del 01/01/2027 — 5.207.0.** Dismesso `/api/race-fuel` legacy (D-03/D-06), unico motore fueling-plan.js, GPX invariato. Versione 5.207.0.
 
 **Giro del 01/01/2027 — 5.206.0.** Ciclo master: baseline main 5.205.0, produzione 5.187.0 da riallineare; chiuse D-04/D-05 (periodizzazione carboidrati senza grassi negativi né default silenziosi, `nutrition.carbPeriodizationMacros`); test workflow allineato alla sveglia diurna keepalive. Versione 5.206.0.
