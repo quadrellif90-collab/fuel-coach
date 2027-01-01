@@ -1160,6 +1160,9 @@
   var NAV_LIBRARY = ['schemi', 'alimenti', 'ricette', 'evidenze'];
 
   function navForRole() {
+    /* Amministratore di installazione: solo backend del servizio.
+       Coach/atleta si vedono con Anteprima per ruolo / account demo. */
+    if (isInstallationAdmin()) return NAV.filter(function (item) { return item.id === 'admin'; });
     var primary = NAV_PRIMARY[ROLE] || [];
     var items = NAV.filter(function (item) { return item.id !== 'admin' || isAdmin(); });
     return primary.map(function (id) { return items.find(function (item) { return item.id === id; }); })
@@ -1939,7 +1942,7 @@
 
         '<div class="summary">' +
           '<span class="big">' + r0(p.tot.kcal) + ' kcal</span>' +
-          '<span class="hint">obiettivo ' + r0(p.target) + ' · scarto ' + (diff >= 0 ? '+' : '') + r0(diff) + ' (' + (diff >= 0 ? '+' : '') + Math.round(diff / (p.target || 1) * 100) + '%)</span>' +
+          '<span class="hint">pasti pianificati · obiettivo ' + r0(p.target) + ' · scarto ' + (diff >= 0 ? '+' : '') + r0(diff) + ' (' + (diff >= 0 ? '+' : '') + Math.round(diff / (p.target || 1) * 100) + '%)</span>' +
         '</div>' +
         '<div class="bar' + (p.tot.kcal > p.target * 1.03 ? ' over' : '') + '"><i style="width:' + clamp(pct, 0, 100) + '%"></i></div>' +
 
@@ -3996,6 +3999,7 @@
         macroBox('Carboidrati', p.tot.c, mt.c) +
         macroBox('Grassi', p.tot.fat, mt.f) +
       '</div>' +
+      (Math.abs(diff) > p.target * 0.15 ? '<p class="hint notice-warn">Schema lontano dall’obiettivo: le grammature sono al limite di scala, chiedi allo staff di rivedere lo schema.</p>' : '') +
       (sc.rule ? '<p class="hint">' + esc(sc.rule) + '</p>' : '') +
       '<div class="plan-meals">' + meals + '</div>' +
     '</section>';
@@ -4963,7 +4967,7 @@
             '<button class="btn" data-act="storageInfo">Archivio e versione</button>' +
             (can('backup:export') ? '<button class="btn" data-act="openBackup">Backup dei dati</button>' : '') +
             '<button class="btn" data-act="changePass">' + (isInstallationAdmin() ? 'Password amministratore' : 'La mia password') + '</button>' +
-            '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>' +
+            (isInstallationAdmin() ? '' : '<button class="btn" data-act="raceFuel">Calcolatore race fueling</button>') +
           '</div>' +
           '<div class="staff-menu-exit"><button class="btn danger" data-act="logout">Esci</button></div>'
         );

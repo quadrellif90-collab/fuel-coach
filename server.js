@@ -73,7 +73,7 @@ const pushBook = require('./push.js');
 
 /* Versione della build in esecuzione: visibile in /api/health e nella scheda
    Archivio, così su Render si capisce subito cosa è stato pubblicato. */
-let APP_VERSION = '5.211.0';
+let APP_VERSION = '5.212.0';
 try { APP_VERSION = require('./package.json').version || APP_VERSION; } catch (e) { /* immagine senza package.json */ }
 
 /* Istante di avvio e interruttore dei lavori periodici. Le sonde li usano:
@@ -5348,7 +5348,10 @@ async function api(req, res, pathname, searchParams) {
       state.comms.queue.push({
         id: 'cq_' + crypto.randomBytes(6).toString('hex'),
         at: Date.now(),
-        kind: 'recap',
+        kind: 'recap-log',
+        athleteId: athlete.id,
+        status: 'done',
+        channels: ['app'],
         to: [athlete.id, 'coach'],
         text: text,
         reason: kind
@@ -5465,7 +5468,7 @@ async function api(req, res, pathname, searchParams) {
       const text = 'Nuovi predefiniti di nutrizione: ' + affected.length + ' atleti in automatico cambiano la dieta secondo il carico di allenamento.';
       pushNotificationTo('nutrition-presets', 'coach', text, { athletes: affected.length });
       if (state.comms && Array.isArray(state.comms.queue)) {
-        state.comms.queue.push({ id: 'cq_' + crypto.randomBytes(6).toString('hex'), at: Date.now(), kind: 'recap', to: ['coach'], text: text, reason: 'nutrition-presets' });
+        state.comms.queue.push({ id: 'cq_' + crypto.randomBytes(6).toString('hex'), at: Date.now(), kind: 'recap-log', athleteId: '', status: 'done', channels: ['app'], to: ['coach'], text: text, reason: 'nutrition-presets' });
       }
     }
     return sendJson(res, 200, { ok: true, presets: state.nutritionPresets, affected: affected.length });
@@ -9097,7 +9100,7 @@ async function api(req, res, pathname, searchParams) {
 
 
   /* ==================== Traccia GPX per il piano fueling (coach/atleta) ==================== */
-  /* Il calcolatore legacy /api/race-fuel è stato dismesso in 5.211.0 (D-03/D-06):
+  /* Il calcolatore legacy /api/race-fuel è stato dismesso in 5.212.0 (D-03/D-06):
      l'unico motore è fueling-plan.js, usato dalla scheda atleta e da questa modale. */
   /* Una traccia GPX diventa i tre numeri che servono al piano: durata, distanza
      e dislivello positivo. La traccia non si conserva: si legge e si scarta. */

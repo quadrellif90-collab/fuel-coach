@@ -11,7 +11,7 @@
   var B = window.FCBlood;
   var P = window.FCPhysio;
   var CY = window.FCCycle;
-  if (!FC || !X || !H) return;
+  if (!FC || !X || !H) { if (window.console) console.error('FCClinic non avviato: dipendenza mancante', { FC: !!FC, X: !!X, H: !!H }); return; }
 
   var esc = X.esc;
   var api = FC.util.api;

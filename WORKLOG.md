@@ -1,6 +1,10 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.211.0**: correzioni test umano ruoli.
+Ultimo aggiornamento: 01/01/2027 — **5.212.0**: step fix test umano.
+
+Non verificato: kcal verità unica, console staff N2, integrazioni reali.
+
+Storico — **5.211.0**: correzioni test umano ruoli.
 
 Non verificato: ruolo atleta da browser, problemi medi/bassi restanti.
 

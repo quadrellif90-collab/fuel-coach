@@ -134,7 +134,7 @@
   }
 
   function queueTable(data) {
-    var rows = (data.queue || []).slice(0, 40);
+    var rows = (data.queue || []).filter(function (q) { return q && q.kind !== 'recap' && q.kind !== 'recap-log' && q.status; }).slice(0, 40);
     if (!rows.length) return '';
     return '<div class="card"><div class="card-head"><h2>Consegne</h2>' +
         '<span class="hint" style="margin:0">ultime ' + rows.length + '</span></div>' +

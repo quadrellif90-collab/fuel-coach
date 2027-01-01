@@ -7,6 +7,8 @@ mappa ID e doppioni sono in
 [RICONCILIAZIONE-ROADMAP.md](../Docs/RICONCILIAZIONE-ROADMAP.md). Il registro che
 segue riporta le verifiche storiche delle versioni indicate.
 
+**Giro del 01/01/2027 — 5.212.0.** Step fix A1/A2/N2/N5/N6. Versione 5.212.0.
+
 **Giro del 01/01/2027 — 5.211.0.** Correzioni test umano. Versione 5.211.0.
 
 **Giro del 01/01/2027 — 5.210.0.** Note pilota Simone. Versione 5.210.0.

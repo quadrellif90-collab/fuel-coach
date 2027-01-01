@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.212.0
+
+- **A2**: dettaglio Piano atleta segue la data selezionata (niente lunedì con venerdì evidenziato).
+- **A1**: etichetta «pasti pianificati · obiettivo» e avviso schema lontano dall'obiettivo.
+- **N5**: riepiloghi fuori dalla coda consegne, righe fantasma IN CODA escluse.
+- **N6**: radar senza sovrapposizione, VO2max assente n/d non 0.
+- **N2**: guard FCClinic con errore console esplicito.
+- **Admin solo backend**: nav solo Amministrazione, race fueling nascosto admin.
+
 ## 5.211.0
 
 - **Correzioni test umano ruoli**: «Crea senza accesso» chiede conferma prima di creare il profilo; obiettivo peso disabilitato per il nutrizionista (solo coach); elimina atleta nascosto al nutrizionista; BIA legge anche «Acqua 58 %».

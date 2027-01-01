@@ -797,8 +797,7 @@
   }
 
   function tabPiano(a) {
-    var index = view.day || 0;
-    if (FC.getDay) index = FC.getDay();
+    var index = weekdayOf(view.calDate || X.today());
     var extra = (window.FCNutrition ? window.FCNutrition.trainingCard(a) + window.FCNutrition.shoppingCard(a) : '');
     var compare = weekCompareCard(a);
     var sc = dayScheme(a, index, view.calDate || X.today());
@@ -3613,7 +3612,8 @@
       if (!step) {
         view.calMonth = X.today().slice(0, 7);
         view.calDate = X.today();
-        view.day = FC.getDay ? FC.getDay() : 0;
+        view.day = weekdayOf(X.today());
+        if (FC.setDay) FC.setDay(view.day);
       } else {
         var current = monthAnchor();
         var shifted = new Date(Number(current.slice(0, 4)), Number(current.slice(5, 7)) - 1 + step, 1);

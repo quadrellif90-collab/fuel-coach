@@ -24,6 +24,7 @@
   }
 
   function num(value) {
+    if (value === null || value === undefined || value === '') return null;
     var n = Number(value);
     return isFinite(n) ? n : null;
   }
@@ -270,7 +271,7 @@
           '<select class="input" id="radarCompare">' + compareOptions + '</select></label>' +
         others +
       '</div>' +
-      '<div class="chart-body radar-wrap">' + R.radarChart({ series: series, label: 'Profilo di ' + athlete.name }) + '</div>' +
+      '<div class="chart-body">' + R.radarChart({ series: series, label: 'Profilo di ' + athlete.name }) + '</div>' +
       (reading ? '<div class="health-list radar-reading">' + reading + '</div>' : '') +
       sources +
     '</section>';
