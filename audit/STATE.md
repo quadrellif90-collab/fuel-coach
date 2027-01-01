@@ -472,3 +472,5 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
   l'«Ultimo aggiornamento» in cima cambia.
 - Il «Prossimo passo esatto» si riscrive **sempre**: è la prima riga che un altro
   agente legge, e una riga vaga costa mezz'ora di ricerche.
+
+5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.

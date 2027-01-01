@@ -2,7 +2,7 @@
 
 Piattaforma web per organizzare piani settimanali di nutrizione per il ciclismo e la corsa, gestire gli atleti, monitorare l'alimentazione e consultare fonti nutrizionali e bibliografiche. Include cinque ruoli: amministratore del sito, coach, nutrizionista, nutricoach e atleta.
 
-Versione corrente: **5.212.0** (vedi `CHANGELOG.md`).
+Versione corrente: **5.213.0** (vedi `CHANGELOG.md`).
 
 Per amministrare il sito (credenziali, backup, canali, colori, altri host e
 database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
@@ -45,7 +45,7 @@ database) vedi la guida [Docs/ADMIN.md](Docs/ADMIN.md).
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) è **l'unica roadmap operativa** e ha 15 milestone e 90 passi
+[ROADMAP.md](ROADMAP.md) è **l'unica roadmap operativa** e ha 15 milestone e 102 passi
 con un obiettivo verificabile ciascuno. Lo stato non è scritto a mano: `roadmap.js`
 dichiara per ogni passo la prova nel codice, `scripts/roadmap.js` la ricalcola e
 aggiorna le caselle e il riepilogo; il workflow **Roadmap** lo salva quando lo si

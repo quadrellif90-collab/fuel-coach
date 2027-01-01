@@ -428,7 +428,19 @@ const RULES = [
     { file: 'extras.js', has: 'data-x-install' },
     { file: 'index.html', has: 'install.js?v=' },
     { file: 'test/install.test.js' }
-  ] }
+  ] },
+  { id: 'M16-01', manual: 'dayKcal server regressione' },
+  { id: 'M16-02', manual: 'console staff FCClinic' },
+  { id: 'M16-03', manual: 'admin backend completo' },
+  { id: 'M16-04', manual: 'menu per ruolo decisione' },
+  { id: 'M16-05', manual: 'dati pilota puliti' },
+  { id: 'M16-06', manual: 'backup trigger esterno' },
+  { id: 'M16-07', manual: 'integrazioni QA reali' },
+  { id: 'M16-08', manual: 'ricette evidenze OFF' },
+  { id: 'M16-09', manual: 'testi lista spesa' },
+  { id: 'M16-10', manual: 'non promettere integrazioni assenti' },
+  { id: 'M16-11', manual: 'formule validate D07 D12 D08' },
+  { id: 'M16-12', manual: 'canali ruoli SEC07' }
 ];
 
 function ruleOf(id) {

@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 79/90 chiusi · 88% -->
+<!-- riepilogo: 79/102 chiusi · 77% -->
 
 Questa è **l'unica roadmap operativa** del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -452,3 +452,46 @@ dedicato. `M15-05` era duplicato di `M5-01` ed è stato ritirato.
   - *Accetta quando*: su Android e desktop il pulsante compare solo quando il browser offre la scelta; su iPhone e iPad si leggono i passi di Safari (Condividi → Aggiungi a Home), compreso l'iPad che si presenta come un Mac; già installata non si chiede più niente; e «Non ora» vale trenta giorni invece di tornare a ogni giro.
 
 > **Archivio:** `M15-05` («Il modello di vendita è scelto prima di pagamenti e ricevute») duplicava `M5-01` ed è stato ritirato il 31/12/2026; mappa e verifica in [`Docs/RICONCILIAZIONE-ROADMAP.md`](Docs/RICONCILIAZIONE-ROADMAP.md).
+
+## M16 — Brainstorming verificato 01/01/2027
+
+<!-- stato: 0/12 chiusi -->
+
+Dal test umano per ruolo e dai brainstorming admin/notifiche/integrazioni: solo voci verificate e mancanti, non già in roadmap.
+
+- [ ] **M16-01** Kcal unica: obiettivo e pasti pianificati uguali ovunque (P0) — **manuale**
+  - *Prova*: dayKcal server, regressione stesso atleta/giorno.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-02** Salute staff verificata in sessione reale nutrizionista/coach (P0) — **manuale**
+  - *Prova*: console staff, FCClinic carica.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-03** Admin backend completo: sessioni, registro IT, utenti, Sistema unico (P1) — **manuale**
+  - *Prova*: badge corrente, scadenza, filtri, cruscotto canali/backup.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-04** Menu per ruolo deciso: coach/nutrizionista/nutricoach differenziati (P1) — **manuale**
+  - *Prova*: decisione Filippo, backup:export, grammature/BIA coach.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-05** Dati pilota puliti: duplicati, Nuovo atleta 23, password ruotate (P0) — **manuale**
+  - *Prova*: pulizia produzione verificata.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-06** Backup affidabile: trigger esterno, alert >36h, drill rieseguito (P0) — **manuale**
+  - *Prova*: copia giornaliera senza buchi.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-07** Integrazioni provate reali: Intervals, Strava, Garmin (P1) — **manuale**
+  - *Prova*: QA account veri, non mock.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-08** Ricette collassate, Evidenze pertinenti, OFF dedup/barcode (P2) — **manuale**
+  - *Prova*: UX verificata telefono.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-09** Testi e lista spesa corretti: spazi, plurali, ©, quantità piano (P2) — **manuale**
+  - *Prova*: revisione superfici.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-10** Non promettere Wahoo/TrainingPeaks/JOIN diretti; demo rimossa (P1) — **manuale**
+  - *Prova*: testi e dati produzione puliti.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-11** Formule validate: D-07 professionale, D-12 BMR, D-08 AI costi (P0) — **manuale**
+  - *Prova*: firma professionale e provider reale.
+  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [ ] **M16-12** Canali nutrizionista/nutricoach rivisti SEC-07 (P1) — **manuale**
+  - *Prova*: decisione e prova Telegram/email ruoli.
+  - *Accetta quando*: verificato in produzione/ruolo reale.

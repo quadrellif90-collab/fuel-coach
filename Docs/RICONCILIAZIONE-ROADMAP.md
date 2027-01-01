@@ -8,7 +8,7 @@ Verifica eseguita il 31/12/2026 sulla versione **5.203.0** (schema archivio v18)
 
 ## 1. Esito in una pagina
 
-- **Roadmap operativa unica:** `ROADMAP.md`, 15 milestone e **90 passi** dopo il ritiro del duplicato `M15-05`. **79/90 chiusi (88%)**: 77 passi di codice verificati dalla regola `roadmap.js` e 2 decisioni manuali storiche chiuse (`M15-02`, `M15-03`). **11 passi aperti**, tutti manuali: 3 implementati ma non verificati (`M1-03`, `M1-04`, `M3-06`), 1 aperto documentale/legale (`M4-03`) e 7 bloccati da decisione (`M2-04`, `M4-04`, `M5-01`, `M5-02`, `M5-04`, `M5-05`, `M15-04`).
+- **Roadmap operativa unica:** `ROADMAP.md`, 16 milestone e **102 passi** dopo il ritiro del duplicato `M15-05`. **79/102 chiusi (77%)**: 77 passi di codice verificati dalla regola `roadmap.js` e 2 decisioni manuali storiche chiuse (`M15-02`, `M15-03`). **23 passi aperti**, tutti manuali: 3 implementati ma non verificati (`M1-03`, `M1-04`, `M3-06`), 1 aperto documentale/legale (`M4-03`) e 7 bloccati da decisione (`M2-04`, `M4-04`, `M5-01`, `M5-02`, `M5-04`, `M5-05`, `M15-04`).
 - **Backlog 01–42:** 8 completati e verificati, 15 implementati ma non verificati, 9 aperti, 5 obsoleti (i cinque residui del contratto dei sei temi), 5 bloccati da decisione.
 - **Duplicati verificati e rimossi:** `M15-05` («Il modello di vendita è scelto prima di pagamenti e ricevute») duplicava `M5-01`; il requisito resta su `M5-01` e il passo è stato ritirato da `ROADMAP.md`, `roadmap.js` e `test/roadmap.test.js`. I sei temi del piano 5.69.1 sono obsoleti dopo la tavolozza sola della 5.141.0; il testo storico resta in archivio.
 - **Stale corretti in `ROADMAP.md`:** l'intro di M9 («Sono aperti» mentre è 10/10), le decisioni M15-02 e M15-03 (superate rispettivamente da Web Push e dalle stime AI da foto con chiave personale), le note manuali di M1-03, M1-04, M3-06, M4-03, M4-04, M5-01, M5-02 e M15-04.
@@ -201,6 +201,24 @@ Legenda degli esiti: **completato e verificato** = la regola in `roadmap.js` tro
 | M15-07 | completato e verificato | codice | `product.js` `cleanDish`, `/api/product/dish`, `test/dish.test.js` |
 | M15-08 | completato e verificato | codice | `install.js` `plan`, riquadro «Installa l'app», `test/install.test.js` |
 
+
+### M16 — Brainstorming verificato 01/01/2027 (0/12)
+
+| ID | Esito | Classificazione | Evidenza / nota |
+|---|---|---|---|
+| M16-01 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-02 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-03 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-04 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-05 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-06 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-07 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-08 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-09 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-10 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-11 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+| M16-12 | aperto | manuale | brainstorming verificato, vedi ROADMAP |
+
 ## 4. Passi aperti di `ROADMAP.md`: registro operativo
 
 | ID | Esito | Priorità | Responsabile/ruolo | Accettazione | Dipendenze | Codice verificabile / lavoro manuale |
@@ -215,6 +233,18 @@ Legenda degli esiti: **completato e verificato** = la regola in `roadmap.js` tro
 | M5-02 | bloccato da decisione | P2 | Titolare con Operations | Piano Render a pagamento o pinger esterno ogni cinque minuti, con avviso se il servizio si ferma | Decisione di spesa/hosting; servizio Render riattivato; monitor `M1-03` attivo | Codice: `monitor.js`, `readiness.js`, `test/monitor.test.js`. Manuale: piano/pinger e avviso reale |
 | M5-04 | bloccato da decisione | P2 | Titolare | Un abbonamento genera un pagamento, una ricevuta e un «cliente» nel modello | `M5-01`; fornitore di pagamenti, contratto, fattura elettronica | Nessun codice di incasso nel repository; lavoro manuale e implementazione successiva |
 | M5-05 | bloccato da decisione | P2 | Titolare | Esiste un indirizzo di supporto e un tempo di risposta scritto nel contratto | `M5-01`; canale, persona responsabile e SLA scelti dal titolare | Lavoro manuale/organizzativo; rimanda all'attività 30 |
+| M16-01 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-02 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-03 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-04 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-05 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-06 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-07 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-08 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-09 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-10 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-11 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
+| M16-12 | aperto | P1 | Titolare | Brainstorming verificato 01/01/2027 | — | Vedi ROADMAP M16 |
 | M15-04 | bloccato da decisione | P3 | Titolare con Responsabile nutrizionale | Comprata o costruita la banca dati dei ristoranti con diritto d'uso dei dati, oppure dichiarata l'assenza e il limite | Fornitore o banca dati, licenza, valore del salvataggio manuale (attività 41) | Codice esistente: piatto salvato `M15-07`, `test/dish.test.js`; database e lettura del menù mancano |
 
 ## 5. Classificazione delle 42 attività del backlog

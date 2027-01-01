@@ -1,6 +1,10 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.212.0**: step fix test umano.
+Ultimo aggiornamento: 01/01/2027 — **5.213.0**: roadmap M16 brainstorming verificato, 79/102.
+
+Non verificato: kcal verità unica, console staff N2, integrazioni reali, push iPhone.
+
+Storico — **5.212.0**: step fix test umano.
 
 Non verificato: kcal verità unica, console staff N2, integrazioni reali.
 

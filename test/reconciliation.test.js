@@ -18,10 +18,10 @@ const backlog = read('Docs/BACKLOG-COMPLETAMENTO.md');
 const archive = read('Docs/ARCHIVIO-BACKLOG-COMPLETAMENTO.md');
 const piano = read('Docs/PIANO-COMPLETAMENTO.md');
 
-test('la roadmap operativa è una sola: 90 passi e nessun duplicato M15-05', function () {
+test('la roadmap operativa è una sola: 102 passi e nessun duplicato M15-05', function () {
   const parsed = roadmap.parse(roadmapDoc);
-  assert.equal(parsed.milestones.length, 15);
-  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 90);
+  assert.equal(parsed.milestones.length, 16);
+  assert.equal(parsed.milestones.reduce((sum, m) => sum + m.steps.length, 0), 102);
   const ids = parsed.milestones.reduce((list, m) => list.concat(m.steps.map((s) => s.id)), []);
   assert.ok(!ids.includes('M15-05'), 'M15-05 è stato ritirato in favore di M5-01');
   assert.ok(!roadmap.RULES.some((rule) => rule.id === 'M15-05'), 'regola M15-05 ancora in roadmap.js');
@@ -59,7 +59,7 @@ test('piano archiviato, backlog riconciliato e archivio conservano la storia', f
   assert.match(backlog, /Registro delle attività aperte/);
   assert.match(archive, /01 · Stabilizzare Decisione settimanale su WebKit/);
   assert.match(archive, /42 · Chiudere parità, rilascio e handoff/);
-  assert.match(read('README.md'), /90 passi/);
+  assert.match(read('README.md'), /102 passi/);
   assert.match(read('README.md'), /RICONCILIAZIONE-ROADMAP\.md/);
   assert.match(read('Docs/AGENT-HANDOFF.md'), /5\.204\.0/);
   assert.match(read('audit/STATE.md'), /5\.204\.0/);

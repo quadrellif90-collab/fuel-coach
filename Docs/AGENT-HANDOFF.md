@@ -1038,3 +1038,5 @@ codice** — ma segnalalo come difetto prima di correggerlo.
 | «Come si consegna a un cliente?» | `Docs/CONSEGNA.md`; il controllo è `scripts/package.js` |
 | «Come si ricostruisce lo stato?» | `Docs/RUNBOOK.md`, `Docs/ADMIN.md` |
 | «Com'è fatto il visuale?» | `Docs/DESIGN.md` + i token in `theme.js` |
+
+5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.

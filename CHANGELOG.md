@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.213.0
+
+- **Roadmap M16**: aggiunte 12 voci verificate dai brainstorming 01/01/2027 (test umano, admin backend, notifiche, integrazioni). Totale 79/102. Brevo email e Telegram @fuelcoach_bot verificati reali in produzione.
+
+
 ## 5.212.0
 
 - **A2**: dettaglio Piano atleta segue la data selezionata (niente lunedì con venerdì evidenziato).

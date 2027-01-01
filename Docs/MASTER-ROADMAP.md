@@ -219,3 +219,5 @@ Debiti e rischi concreti:
   **F-074** (aperto, S3, fronte A9) e il fronte A9 è tornato «difetti aperti».
   La produzione non dipende da quel job, quindi il rosso non ha fermato i
   rilasci: la copertura dell’interfaccia va ripristinata dal PC con Docker.
+
+5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.
