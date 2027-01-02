@@ -1042,3 +1042,5 @@ codice** — ma segnalalo come difetto prima di correggerlo.
 5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.
 
 5.214.0 (01/01/2027): M16-01 kcal unica dayKcal (operational-day.js), delega app.js, superfici etichettate, test/day-kcal.test.js; roadmap 80/102.
+
+5.214.1 (02/01/2027): test ICS con data futura dinamica Europe/Rome +7 giorni; gate deploy 5.214.0 fallito per data fissa passata.

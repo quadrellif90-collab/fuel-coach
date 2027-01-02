@@ -89,11 +89,18 @@ test('HTTP: feed iCalendar dell’atleta, con token revocabile e senza dati clin
   assert.equal((await get('/api/calendar/ics_' + 'a'.repeat(36) + '.ics')).status, 404);
   assert.equal((await get('/api/calendar/non-un-token.ics')).status, 404);
 
-  /* L'evento lo crea il coach, come nella realtà. */
+  /* L'evento lo crea il coach, come nella realtà. Data futura dinamica
+     (oggi Europe/Rome + 7 giorni): il feed esclude gli eventi passati, quindi
+     una data fissa prima o poi esce dal feed e la prova cade a calendario. */
+  const romeToday = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+  const eventDate = new Date(romeToday + 'T12:00:00Z');
+  eventDate.setUTCDate(eventDate.getUTCDate() + 7);
+  const eventDateStr = eventDate.toISOString().slice(0, 10);
+  const eventBasic = eventDateStr.replace(/-/g, '');
   const created = await post('/api/calendar/events', {
     title: 'Ripetute in salita',
     type: 'allenamento',
-    date: '2026-12-02',
+    date: eventDateStr,
     time: '18:00',
     endTime: '19:30',
     place: 'Colle',
@@ -120,8 +127,8 @@ test('HTTP: feed iCalendar dell’atleta, con token revocabile e senza dati clin
   const text = await feed.text();
   assert.match(text, /^BEGIN:VCALENDAR/);
   assert.match(text, /SUMMARY:Ripetute in salita/);
-  assert.match(text, /DTSTART:20261202T180000/);
-  assert.match(text, /DTEND:20261202T193000/);
+  assert.match(text, new RegExp('DTSTART:' + eventBasic + 'T180000'));
+  assert.match(text, new RegExp('DTEND:' + eventBasic + 'T193000'));
   /* Nessun dato di salute, di peso o del diario nel feed. */
   assert.doesNotMatch(text, /peso|weight|kcal|check-?in|massa grassa|hrv|bmi/i,
     'il feed non deve contenere dati clinici o del diario');

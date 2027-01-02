@@ -1,6 +1,6 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.214.0**: M16-01 kcal unica dayKcal, roadmap 80/102.
+Ultimo aggiornamento: 02/01/2027 — **5.214.1**: test ICS data futura dinamica, sblocco gate deploy.
 
 Non verificato: console staff N2, integrazioni reali, push iPhone, verifica visiva superfici kcal in produzione.
 

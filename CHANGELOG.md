@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.214.1
+
+- **Test ICS a prova di calendario**: evento con data futura dinamica (Europe/Rome +7 giorni), DTSTART/DTEND coerenti; il feed esclude gli eventi passati e la data fissa 2026-12-02 faceva fallire il gate di deploy.
+
 ## 5.214.0
 
 - **M16-01 kcal unica**: `dayKcal` in operational-day.js è la sola verità (obiettivo base×mult×(1+adj), pasti pianificati scalati con clamp 0,6–1,6 dichiarato, etichette obiettivo/pianificato); app.js dayTarget/computeDay delegano, strip atleta/staff card/settimana/stampa etichettati. Roadmap 80/102.
