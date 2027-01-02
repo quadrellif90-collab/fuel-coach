@@ -474,3 +474,5 @@ il difetto non c'era e mancava solo la prova. Il conteggio esatto lo stampa
   agente legge, e una riga vaga costa mezz'ora di ricerche.
 
 5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.
+
+5.214.0 (01/01/2027): M16-01 kcal unica dayKcal (operational-day.js), delega app.js, superfici etichettate, test/day-kcal.test.js; roadmap 80/102.

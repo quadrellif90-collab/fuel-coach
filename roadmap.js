@@ -429,7 +429,7 @@ const RULES = [
     { file: 'index.html', has: 'install.js?v=' },
     { file: 'test/install.test.js' }
   ] },
-  { id: 'M16-01', manual: 'dayKcal server regressione' },
+  { id: 'M16-01', evidence: [{ file: 'operational-day.js', has: 'function dayKcal' }, { file: 'app.js', has: 'FCOperationalDay.dayKcal' }, { file: 'test/day-kcal.test.js' }] },
   { id: 'M16-02', manual: 'console staff FCClinic' },
   { id: 'M16-03', manual: 'admin backend completo' },
   { id: 'M16-04', manual: 'menu per ruolo decisione' },

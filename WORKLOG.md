@@ -1,8 +1,10 @@
 # Registro di lavoro — Fuel Coach
 
-Ultimo aggiornamento: 01/01/2027 — **5.213.0**: roadmap M16 brainstorming verificato, 79/102.
+Ultimo aggiornamento: 01/01/2027 — **5.214.0**: M16-01 kcal unica dayKcal, roadmap 80/102.
 
-Non verificato: kcal verità unica, console staff N2, integrazioni reali, push iPhone.
+Non verificato: console staff N2, integrazioni reali, push iPhone, verifica visiva superfici kcal in produzione.
+
+Storico — **5.213.0**: roadmap M16 brainstorming verificato, 79/102.
 
 Storico — **5.212.0**: step fix test umano.
 

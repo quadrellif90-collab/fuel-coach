@@ -663,10 +663,15 @@
     return { scal: scal, fix: fix, total: scal.kcal + fix.kcal };
   }
 
-  function dayTarget(a, sc) {
-    var l = LOADS[sc.load] || LOADS.moderato;
-    return Math.round(a.base * l.mult * (1 + ((sc.adj || 0) / 100)));
+  /* Verità unica kcal (M16-01): delega a operational-day.js, stessa
+     funzione del server. Fallback identico solo se il modulo manca. */
+  function dayKcal(a, sc, opts) {
+    if (window.FCOperationalDay && window.FCOperationalDay.dayKcal) return window.FCOperationalDay.dayKcal(a, sc, opts);
+    var l = LOADS[sc && sc.load] || LOADS.moderato;
+    var target = Math.round((a && a.base || 0) * l.mult * (1 + (((sc && sc.adj) || 0) / 100)));
+    return { target: target, planned: null, factor: 1, clamped: false, labels: { target: 'obiettivo ' + target + ' kcal', planned: '', both: 'obiettivo ' + target + ' kcal' } };
   }
+  function dayTarget(a, sc) { return dayKcal(a, sc).target; }
 
   /* ===================== superficie per le viste aggiuntive ===================== */
   /* app.js espone qui ciò che extras.js deve usare: stato, ruoli, modelli e
@@ -690,7 +695,7 @@
   };
   FC.model = {
     athlete: athlete, athleteById: athleteById, schemeById: schemeById, foodById: foodById,
-    computeDay: computeDay, dayTarget: dayTarget, macroTargets: macroTargets, nutr: nutr,
+    computeDay: computeDay, dayTarget: dayTarget, dayKcal: dayKcal, macroTargets: macroTargets, nutr: nutr,
     zeroN: zeroN, schemeMacros: schemeMacros
   };
   /* Le evidenze collegate ai contesti decisionali: le viste aggiuntive
@@ -801,10 +806,9 @@
   /* pasti del giorno già scalati sul fabbisogno dell'atleta */
   function computeDay(a, sc) {
     var base = schemeMacros(sc);
-    var target = dayTarget(a, sc);
-    var factor = base.scal.kcal > 0
-      ? clamp((target - base.fix.kcal) / base.scal.kcal, 0.6, 1.6)
-      : 1;
+    var kcal = dayKcal(a, sc, { scalKcal: base.scal.kcal, fixKcal: base.fix.kcal });
+    var target = kcal.target;
+    var factor = kcal.factor;
     var tot = zeroN();
     var ovs = a.overrides || {};
 
@@ -830,7 +834,7 @@
       return { id: m.id, name: m.name, items: items, kcal: items.reduce(function (s, i) { return s + i.kcal; }, 0) };
     });
 
-    return { target: target, factor: factor, meals: meals, tot: tot, baseKcal: base.total };
+    return { target: target, factor: factor, clamped: kcal.clamped, kcal: kcal, meals: meals, tot: tot, baseKcal: base.total };
   }
 
   /* ===================== interfaccia: avvisi ===================== */
@@ -979,7 +983,7 @@
       (S.athletes || []).forEach(function (a) {
         if (!a || a._deleted) return;
         var sc = a.week && a.week[day] ? schemeById(a.week[day]) : null;
-        add('Atleti', a.name || a.id, sc ? (LOADS[sc.load] ? LOADS[sc.load].label : '') + ' · ' + r0(dayTarget(a, sc)) + ' kcal' : 'giorno libero', function () {
+        add('Atleti', a.name || a.id, sc ? (LOADS[sc.load] ? LOADS[sc.load].label : '') + ' · ' + 'obiettivo ' + r0(dayTarget(a, sc)) + ' kcal' : 'giorno libero', function () {
           UI.athleteId = a.id; UI.view = 'atleta'; render();
         });
       });
@@ -1387,7 +1391,7 @@
         '</div>' +
         '<div class="row between">' +
           '<span class="chip' + (sc ? ' ok' : '') + '"><i class="dot"' + (sc ? ' data-load="' + esc(sc.load) + '"' : '') + '></i>' + (sc ? LOADS[sc.load].label : 'libero') + '</span>' +
-          '<span class="kcal">' + (sc ? r0(dayTarget(a, sc)) : '—') + ' <small>kcal</small></span>' +
+           '<span class="kcal">' + (sc ? 'obiettivo ' + r0(dayTarget(a, sc)) : '—') + ' <small>kcal</small></span>' +
         '</div>' +
         '<div class="foot">' +
           '<span class="mt">' + wk + '/7 giorni pianificati</span>' +
@@ -1464,7 +1468,7 @@
         return '<tr><th scope="row">' + mealIcon(meal.name) + esc(meal.name) + '</th>' + cells(macros) + '</tr>';
       }).join('') + '</tbody><tfoot><tr><th scope="row">Totale</th>' + cells(day.tot) + '</tr></tfoot></table></dd>' : '';
     return '<dt>' + label + '</dt><dd>' + esc(LOADS[item.load] ? LOADS[item.load].label : item.load) +
-      '</dd><dd>' + esc(scheme ? scheme.name + ' · ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + '</dd>' + meals;
+      '</dd><dd>' + esc(scheme ? scheme.name + ' · obiettivo ' + r0(dayTarget(person, scheme)) + ' kcal' : 'Giorno senza schema') + '</dd>' + meals;
   }
 
   function nutritionReviewPanel() {
@@ -1974,7 +1978,7 @@
       return '<button class="day-btn' + (i === UI.day ? ' on' : '') + (sc ? '' : ' empty') + '" data-day="' + i + '">' +
         '<span class="dow">' + d + '</span>' +
         '<span class="nm">' + (sc ? esc(sc.name) : '— libero —') + '</span>' +
-        '<span class="kc">' + (sc ? r0(dayTarget(a, sc)) + ' kcal' : '&nbsp;') + '</span>' +
+         '<span class="kc">' + (sc ? 'obiettivo ' + r0(dayTarget(a, sc)) + ' kcal' : '&nbsp;') + '</span>' +
         '<span class="chip" style="font-size:9.5px;padding:2px 6px;align-self:flex-start"><i class="dot" style="background:' + (sc ? LOADS[sc.load].color : 'var(--line-strong)') + '"></i>' + (sc ? LOADS[sc.load].label : '') + '</span>' +
       '</button>';
     }).join('') + '</div>';
@@ -2721,7 +2725,7 @@
     printHtml(
       '<div style="font-family:-apple-system,sans-serif;padding:8px">' +
         '<h1 style="font-size:22px">' + esc(a.name) + ' — ' + DAYS_FULL[UI.day] + '</h1>' +
-        '<p style="color:#666;font-size:13px;margin:4px 0 16px">' + esc(sc.name) + ' · ' + r0(p.tot.kcal) + ' kcal' +
+        '<p style="color:#666;font-size:13px;margin:4px 0 16px">' + esc(sc.name) + ' · pasti pianificati ' + r0(p.tot.kcal) + ' kcal · obiettivo ' + r0(p.target) + ' kcal' +
           ' · P ' + r0(p.tot.p) + ' g · C ' + r0(p.tot.c) + ' g · G ' + r0(p.tot.fat) + ' g</p>' +
         (sc.rule ? '<p style="font-size:13px;margin-bottom:14px">' + esc(sc.rule) + '</p>' : '') +
         meals +
@@ -2744,7 +2748,7 @@
           }).join('') + '</div>';
       }).join('');
       return '<div class="card"><b>' + DAYS_FULL[i] + '</b>' +
-        '<div style="font-size:12px;color:#777">' + esc(sc.name) + ' · ' + r0(p.tot.kcal) + ' kcal</div>' + meals + '</div>';
+        '<div style="font-size:12px;color:#777">' + esc(sc.name) + ' · pasti pianificati ' + r0(p.tot.kcal) + ' kcal · obiettivo ' + r0(p.target) + ' kcal</div>' + meals + '</div>';
     }).join('');
 
     printHtml('<div style="font-family:-apple-system,sans-serif;padding:8px">' +
@@ -3992,7 +3996,7 @@
         '<span class="chip"><i class="dot" style="background:' + LOADS[sc.load].color + '"></i>' + LOADS[sc.load].label + '</span>' +
       '</div>' +
       '<div class="summary"><span class="big">' + r0(p.tot.kcal) + ' kcal</span>' +
-        '<span class="hint">obiettivo ' + r0(p.target) + ' · ' + (diff >= 0 ? '+' : '') + r0(diff) + ' kcal</span></div>' +
+         '<span class="hint">pasti pianificati · obiettivo ' + r0(p.target) + ' · ' + (diff >= 0 ? '+' : '') + r0(diff) + ' kcal</span></div>' +
       '<div class="bar' + (p.tot.kcal > p.target * 1.03 ? ' over' : '') + '"><i style="width:' + clamp(pct, 0, 100) + '%"></i></div>' +
       '<div class="macros">' +
         macroBox('Proteine', p.tot.p, mt.p) +

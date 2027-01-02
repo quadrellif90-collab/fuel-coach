@@ -1040,3 +1040,5 @@ codice** — ma segnalalo come difetto prima di correggerlo.
 | «Com'è fatto il visuale?» | `Docs/DESIGN.md` + i token in `theme.js` |
 
 5.213.0 (01/01/2027): roadmap M16 con 12 voci brainstorming verificato, totale 79/102; Brevo e Telegram reali verificati.
+
+5.214.0 (01/01/2027): M16-01 kcal unica dayKcal (operational-day.js), delega app.js, superfici etichettate, test/day-kcal.test.js; roadmap 80/102.

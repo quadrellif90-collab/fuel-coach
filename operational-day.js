@@ -108,6 +108,41 @@
   }
   function roundGrams(g) { return g >= 20 ? Math.round(g / 5) * 5 : Math.max(1, Math.round(g)); }
 
+
+  /* Verità unica kcal del giorno (M16-01): obiettivo e pasti pianificati
+     hanno un solo calcolo e un'etichetta esplicita ovunque. Il fattore di
+     scala delle grammature è limitato 0,6–1,6 e il limite è dichiarato
+     (clamped), mai silenzioso: se scatta, i pianificati non raggiungono
+     l'obiettivo e chi mostra i numeri deve dirlo. */
+  function dayKcal(athlete, scheme, options) {
+    var opts = options || {};
+    var load = LOADS.indexOf(opts.load) >= 0 ? opts.load
+      : (LOADS.indexOf(scheme && scheme.load) >= 0 ? scheme.load : 'moderato');
+    var base = num(athlete && athlete.base);
+    var adj = num(scheme && scheme.adj);
+    var target = Math.round(base * LOAD_MULT[load] * (1 + adj / 100));
+    var scal = num(opts.scalKcal), fix = num(opts.fixKcal);
+    var hasPlan = opts.scalKcal != null || opts.fixKcal != null;
+    var factorRaw = scal > 0 ? (target - fix) / scal : 1;
+    var factor = Math.max(0.6, Math.min(1.6, factorRaw));
+    var planned = hasPlan ? Math.round(fix + scal * factor) : null;
+    return {
+      available: base > 0, load: load, mult: LOAD_MULT[load], adj: adj, base: base,
+      target: target, planned: planned,
+      factor: Math.round(factor * 1000) / 1000,
+      factorRaw: Math.round(factorRaw * 1000) / 1000,
+      clamped: hasPlan && scal > 0 && factor !== factorRaw,
+      clampMin: 0.6, clampMax: 1.6,
+      diff: planned == null ? null : planned - target,
+      labels: {
+        target: 'obiettivo ' + target + ' kcal',
+        planned: planned == null ? '' : 'pasti pianificati ' + planned + ' kcal',
+        both: planned == null ? 'obiettivo ' + target + ' kcal'
+          : 'pasti pianificati ' + planned + ' kcal · obiettivo ' + target + ' kcal'
+      }
+    };
+  }
+
   /* Pasti pianificati del giorno, scalati sul fabbisogno come computeDay in
      app.js (fattore 0,6–1,6, sostituzioni dell'atleta rispettate). */
   function plannedMeals(athlete, scheme, foods) {
@@ -120,9 +155,9 @@
         if (food) add(food.scale ? scal : fix, nutr(food, item.grams));
       });
     });
-    var load = LOADS.indexOf(scheme && scheme.load) >= 0 ? scheme.load : 'moderato';
-    var target = Math.round(num(athlete && athlete.base) * LOAD_MULT[load] * (1 + num(scheme && scheme.adj) / 100));
-    var factor = scal.kcal > 0 ? Math.max(0.6, Math.min(1.6, (target - fix.kcal) / scal.kcal)) : 1;
+    var kcal = dayKcal(athlete, scheme, { scalKcal: scal.kcal, fixKcal: fix.kcal });
+    var target = kcal.target;
+    var factor = kcal.factor;
     var overrides = (athlete && athlete.overrides) || {};
     var meals = list(scheme && scheme.meals).map(function (meal) {
       var totals = zero();
@@ -141,7 +176,7 @@
     });
     var total = zero();
     meals.forEach(function (m) { add(total, m.planned); });
-    return { target: target, factor: Math.round(factor * 1000) / 1000, meals: meals, plannedTotal: clean(total) };
+    return { target: target, factor: kcal.factor, clamped: kcal.clamped, kcal: kcal, meals: meals, plannedTotal: clean(total) };
   }
 
   /* Giorno operativo: una sola verità per data, carico, schema, obiettivo,
@@ -202,7 +237,8 @@
       /* Obiettivo del giorno dal carico vero di oggi: se la seduta cambia e
          la dieta è fissata (manuale), schema e obiettivo divergono e la
          proposta deve colmare proprio quella divergenza. */
-      targetKcal: scheme ? Math.round(num(athlete.base) * LOAD_MULT[load] * (1 + num(scheme.adj) / 100)) : 0,
+      targetKcal: scheme ? dayKcal(athlete, scheme, { load: load }).target : 0,
+      kcal: scheme ? Object.assign({}, plan.kcal, { target: dayKcal(athlete, scheme, { load: load }).target, load: load }) : null,
       schemeTargetKcal: plan ? plan.target : 0,
       sessionChange: list(athlete.sessionChanges).filter(function (row) {
         return row && String(row.date || '').slice(0, 10) === date;
@@ -320,6 +356,6 @@
     RULES: RULES, thresholdKcal: thresholdKcal, mealKind: mealKind,
     slotOf: slotOf, weekdayIndex: weekdayIndex,
     operationalDay: operationalDay, remainingMealsProposal: remainingMealsProposal,
-    hydrationGoal: hydrationGoal
+    hydrationGoal: hydrationGoal, dayKcal: dayKcal, plannedMeals: plannedMeals
   };
 });

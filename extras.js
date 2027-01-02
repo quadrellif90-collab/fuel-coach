@@ -553,7 +553,7 @@
           var s = dayScheme(a, i);
           return '<button class="day-btn' + (i === index ? ' on' : '') + (s ? '' : ' empty') + '" data-x-day="' + i + '">' +
             '<span class="dow">' + d + '</span><span class="nm">' + (s ? esc(s.name) : '— libero —') + '</span>' +
-            '<span class="kc">' + (s ? X.r0(FC.model.dayTarget(a, s)) + ' kcal' : '&nbsp;') + '</span></button>';
+            '<span class="kc">' + (s ? 'obiettivo ' + X.r0(FC.model.dayTarget(a, s)) + ' kcal' : '&nbsp;') + '</span></button>';
         }).join('') + '</div></section>';
 
     var sections = {

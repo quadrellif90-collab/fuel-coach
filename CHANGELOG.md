@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.214.0
+
+- **M16-01 kcal unica**: `dayKcal` in operational-day.js è la sola verità (obiettivo base×mult×(1+adj), pasti pianificati scalati con clamp 0,6–1,6 dichiarato, etichette obiettivo/pianificato); app.js dayTarget/computeDay delegano, strip atleta/staff card/settimana/stampa etichettati. Roadmap 80/102.
+
 ## 5.213.0
 
 - **Roadmap M16**: aggiunte 12 voci verificate dai brainstorming 01/01/2027 (test umano, admin backend, notifiche, integrazioni). Totale 79/102. Brevo email e Telegram @fuelcoach_bot verificati reali in produzione.

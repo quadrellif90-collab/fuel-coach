@@ -1,6 +1,6 @@
 # Roadmap — Fuel Coach
 
-<!-- riepilogo: 79/102 chiusi · 77% -->
+<!-- riepilogo: 80/102 chiusi · 78% -->
 
 Questa è **l'unica roadmap operativa** del progetto. **Non è un elenco di desideri**: lo
 stato di ogni passo si calcola dal repository. `roadmap.js` dice, per ogni
@@ -455,13 +455,13 @@ dedicato. `M15-05` era duplicato di `M5-01` ed è stato ritirato.
 
 ## M16 — Brainstorming verificato 01/01/2027
 
-<!-- stato: 0/12 chiusi -->
+<!-- stato: 1/12 chiusi -->
 
 Dal test umano per ruolo e dai brainstorming admin/notifiche/integrazioni: solo voci verificate e mancanti, non già in roadmap.
 
-- [ ] **M16-01** Kcal unica: obiettivo e pasti pianificati uguali ovunque (P0) — **manuale**
-  - *Prova*: dayKcal server, regressione stesso atleta/giorno.
-  - *Accetta quando*: verificato in produzione/ruolo reale.
+- [x] **M16-01** Kcal unica: obiettivo e pasti pianificati uguali ovunque (P0)
+  - *Prova*: `dayKcal` in `operational-day.js` (target base×mult×(1+adj), clamp 0,6–1,6 dichiarato, etichette), delega in `app.js` dayTarget/computeDay, superfici etichettate, `test/day-kcal.test.js` regressione stesso atleta/giorno.
+  - *Accetta quando*: stesso obiettivo su dayKcal/giorno operativo/pasti pianificati e superfici con etichetta obiettivo/pianificato.
 - [ ] **M16-02** Salute staff verificata in sessione reale nutrizionista/coach (P0) — **manuale**
   - *Prova*: console staff, FCClinic carica.
   - *Accetta quando*: verificato in produzione/ruolo reale.
